@@ -13,6 +13,7 @@
 | "o que está aberto?" | Diz os programas com janela aberta |
 | "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
 | "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
+| "me avisa quando o render terminar" | Fala quando o render, o download ou o programa acabar |
 | "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca só onde você liberou |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
@@ -48,6 +49,16 @@ Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta a
 - Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força.
 - Não mexe em janelas do sistema nem em programas abertos como administrador.
 - Só enxerga as janelas da área de trabalho atual do Windows.
+
+### Avisar quando terminar
+
+- **Download:** "me avisa quando o download terminar". Olha a pasta Downloads.
+- **Render ou gravação:** "me avisa quando o render terminar". Ele acha o arquivo que está crescendo nas pastas que pode acessar. Se houver mais de um, pergunta qual: diga "me avisa quando o render da pasta Exportados terminar".
+- **Programa:** "me avisa quando o Blender fechar".
+
+O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
+
+Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
 
 ### Como ele escuta
 

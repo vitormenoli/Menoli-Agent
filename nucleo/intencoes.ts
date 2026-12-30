@@ -88,6 +88,27 @@ function interpretarJanela(texto: string, n: string): Pedido | null {
   return null;
 }
 
+/** "me avisa quando o render terminar". Com hora, é lembrete; sem saber o que é, fica para a IA. */
+function interpretarVigia(texto: string, n: string): Pedido | null {
+  if (/^o que (?:e que )?(?:voce|vc) (?:esta|ta) (?:vigiando|olhando|de olho)$|^(?:voce|vc)? ?(?:esta|ta) de olho em (?:que|quais coisas|alguma coisa)$/.test(n)) return { acao: 'ver_vigias', args: {} };
+  if (/^(?:para|pare) de (?:vigiar|ficar de olho)(?: tudo| nisso)?$/.test(n)) return { acao: 'parar_de_vigiar', args: {} };
+  const parar = /^(?:para|pare) de (?:vigiar |ficar de olho n?)(?:(?:o|a|os|as) )?(download|render|programa)s?$/.exec(n);
+  if (parar) return { acao: 'parar_de_vigiar', args: { alvo: parar[1] === 'render' ? 'arquivo' : parar[1]! } };
+
+  const inicio = /^(?:(?:me )?(?:avis[ae]|fal[ae]|cham[ae])(?: me)? (?:quando|assim que|na hora que) |fi(?:ca|que) de olho (?:n)?(?=[oa]s? ))/.exec(n);
+  if (!inicio) return null;
+  const r = semGentileza(texto.slice(inicio[0].length));
+  const t = normalizar(r).replace(/^(?:(?:o|a|os|as|um|uma|meu|minha|esse|essa|este|esta) )+/, '');
+  const FIM = '(?:terminar(?:em)?|acabar(?:em)?|finalizar|ficar(?:em)? pront[oa]s?|completar)';
+  if (new RegExp(`^(?:downloads?(?: ${FIM})?|${FIM} (?:de baixar|o download|os downloads)|(?:arquivo |jogo |programa )?${FIM} de baixar|baixar tudo)$`).test(t)) return { acao: 'vigiar', args: { tipo: 'download' } };
+  const RENDER = '(?:render(?:izacao)?|exportacao|gravacao|video|export)';
+  if (new RegExp(`^(?:${RENDER}(?: (?:do|da|no) [a-z0-9 ]{2,30}?)?(?: ${FIM})?|(?:[a-z0-9 ]{2,30} )?${FIM} (?:de (?:renderizar|exportar)|o render|a exportacao|a renderizacao))$`).test(t)) return { acao: 'vigiar', args: { tipo: 'arquivo' } };
+  const pasta = new RegExp(`^${RENDER} (?:n|d)a pasta .+? ${FIM}$`).test(t) && /\bpasta (.+?) \S+(?: pront[oa]s?)?$/i.exec(r);
+  if (pasta) return { acao: 'vigiar', args: { tipo: 'arquivo', alvo: pasta[1]! } };
+  const programa = /^(?:(?:o|a|os|as|meu|minha) )*(?:programa |aplicativo |app )?(.+?) (?:fechar|encerrar|for fechado|sair do ar)$/i.exec(r);
+  return programa && !/^(?:ele|ela|isso|eu|voce)$/.test(normalizar(programa[1]!)) ? { acao: 'vigiar', args: { tipo: 'programa', alvo: programa[1]! } } : null;
+}
+
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
@@ -149,6 +170,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
   if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
 
+  const daVigia = interpretarVigia(texto, n);
+  if (daVigia) return daVigia;
   const daJanela = interpretarJanela(texto, n);
   if (daJanela) return daJanela;
 

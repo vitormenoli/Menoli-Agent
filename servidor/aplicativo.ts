@@ -11,6 +11,7 @@ import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
+import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
@@ -25,6 +26,7 @@ import { paraLixeira } from './lixeira';
 import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { JanelasDoPc } from './ferramentas/janelas';
+import { OlheiroDoPc } from './ferramentas/vigia';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
@@ -99,6 +101,7 @@ export class Aplicativo {
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
   private readonly janelas = new JanelasDoPc();
+  private readonly vigia: Vigia;
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
   private readonly vozEstudio: VozPronta;
@@ -135,8 +138,9 @@ export class Aplicativo {
       texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
     }));
     const lugares = new Lugares();
+    this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
@@ -188,6 +192,7 @@ export class Aplicativo {
     this.relogios.push(
       // Sem tela aberta ninguém veria o aviso, então o lembrete espera a próxima.
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
+      setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
