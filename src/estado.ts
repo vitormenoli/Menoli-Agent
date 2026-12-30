@@ -1,4 +1,5 @@
 import type { Fonte } from '../nucleo/internet';
+import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
 import { contar } from '../nucleo/anexos';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
@@ -30,6 +31,8 @@ interface Estado {
   falas: Fala[];
   /** Links do que ele pesquisou ou leu, pelo id da resposta. */
   fontes: Record<string, Fonte[]>;
+  /** O que cada IA respondeu em uma segunda opinião, pelo id da resposta. */
+  opinioes: Record<string, Opiniao[]>;
   passo: string;
   confirmacao: PedidoConfirmacao | null;
   recados: Recado[];
@@ -58,7 +61,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
+  falas: [], fontes: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -105,7 +108,7 @@ export function receber(m: DoServidor): void {
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
-    case 'conversa_limpa': return mudar({ falas: [], fontes: {}, ouviu: '', passo: '' });
+    case 'conversa_limpa': return mudar({ falas: [], fontes: {}, opinioes: {}, ouviu: '', passo: '' });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });
     case 'copia': return salvarArquivo(m.nome, m.conteudo);
@@ -123,6 +126,10 @@ export function receber(m: DoServidor): void {
       const fontes = { ...s.fontes, [m.id]: todas.filter((f, i) => todas.findIndex((x) => x.endereco === f.endereco) === i) };
       // Na conversa ao vivo, a fala dele tem outro id: os links entram como uma linha própria.
       return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fontes, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'O que eu achei:', pronta: true }] } : { fontes };
+    });
+    case 'opinioes': return mudar((s) => {
+      const opinioes = { ...s.opinioes, [m.id]: m.opinioes };
+      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { opinioes, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'O que cada uma respondeu:', pronta: true }] } : { opinioes };
     });
     case 'trecho': return mudar((s) => {
       const i = s.falas.findIndex((f) => f.id === m.id);

@@ -13,6 +13,7 @@ import { falarContagem } from '../nucleo/copia';
 import { Copiados } from '../nucleo/copiados';
 import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
 import { ferramentasDeDiario } from '../nucleo/ferramentas/diario';
+import { ferramentaDeOpiniao } from '../nucleo/ferramentas/opinioes';
 import { discoCheio } from '../nucleo/ferramentas/pc';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
@@ -290,7 +291,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -317,6 +318,7 @@ export class Aplicativo {
       nomesPrivados: nomesDestePc(),
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
+      cerebros: () => this.cerebros(),
       telaAgora: async () => { this.olhos.conferir(); return this.olhos.estado().ate ? (await this.olhos.ver()).imagem : null; },
       semCensura: () => {
         if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
@@ -375,6 +377,11 @@ export class Aplicativo {
 
   private estadoEstudio(): EstadoEstudio { return Object.fromEntries(PACOTES.map((p) => [p.id, this.estudio[p.id].estado()])); }
 
+  /** `pronto`: dá para usar agora, sem configurar mais nada. */
+  private cerebros() {
+    return this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) }));
+  }
+
   /** O que os ajustes por voz enxergam e podem fazer. */
   private painel(): Painel {
     const ler = () => this.o.deposito.ler().config;
@@ -394,7 +401,7 @@ export class Aplicativo {
         return falta(this.vozes.estado()) + (extra ? falta(extra) : 0);
       },
       baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
-      cerebros: () => this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) })),
+      cerebros: () => this.cerebros(),
       modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
       modelosDeVoz: () => this.modelosDeVoz().catch(() => []),
       convidado: (sim) => this.dono.convidar(sim),

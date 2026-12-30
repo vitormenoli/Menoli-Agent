@@ -1,5 +1,6 @@
 import { extrairQuando } from './datas';
 import { interpretarDitado } from './ditado';
+import { interpretarOpiniao } from './opinioes';
 import { interpretarMini } from './mini';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
@@ -402,6 +403,9 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
  * são entendidas por regra; se sobrar alguma, a frase inteira vai para a IA.
  */
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
+  // A pergunta pode ter várias frases e verbos: nada nela é outro pedido.
+  const opiniao = interpretarOpiniao(entrada);
+  if (opiniao) return [opiniao];
   const frases = entrada.split(/(?<=[.?!;])\s+/).filter((f) => f.trim());
   // "Abre o padaria.html que você criou. Ele está na área de trabalho." O resto só diz onde fica.
   const abrir = frases.length > 1 ? interpretar(frases[0]!, agora, recente) : null;

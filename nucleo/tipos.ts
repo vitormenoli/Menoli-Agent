@@ -160,6 +160,8 @@ export interface Config {
   cerebro: string;
   /** Provedores tentados em ordem quando o principal falha. */
   reserva: string[];
+  /** Quem dá a segunda opinião. Vazio: a primeira da reserva. */
+  opiniao: string;
   provedores: Record<string, ConfigProvedor>;
   niveis: Record<string, Nivel>;
   /** Mexer em arquivos só nas pastas liberadas, ou no PC inteiro menos sistema e segredos. */

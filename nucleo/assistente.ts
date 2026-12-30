@@ -7,6 +7,7 @@ import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } 
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
+import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
 import { querVoltar } from './mini';
 import { instrucoes } from './instrucoes';
@@ -33,6 +34,8 @@ export interface Dependencias {
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
   provedor(id: string): Promise<Provedor>;
   nomeProvedor(id: string): string;
+  /** Quais IAs já estão configuradas, para a segunda opinião. */
+  cerebros?(): Array<{ id: string; nome: string; pronto: boolean }>;
   /** O modelo local do modo sem censura, que só existe com o modo ligado. */
   semCensura?(): Provedor;
   emitir(m: DoServidor): void;
@@ -69,9 +72,21 @@ const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true }
+interface Turno { id: string; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'tela'].includes(f.grupo);
+
+/** O programa e a chave da mesma empresa: quem fala "Claude" ou "ChatGPT" não separa os dois. */
+const MESMA_CASA: Record<string, string> = { 'claude-code': 'anthropic', anthropic: 'claude-code', codex: 'openai', openai: 'codex' };
+/** Modelo local grande demora para carregar na primeira vez. */
+const PRAZO_OPINIAO_MS = 120_000;
+
+function somarUso(total: Uso, mais: Uso | undefined): void {
+  if (!mais) return;
+  total.entrada += mais.entrada;
+  total.saida += mais.saida;
+  if (mais.custoUsd !== undefined) total.custoUsd = (total.custoUsd ?? 0) + mais.custoUsd;
+}
 
 const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => {
   const fim = () => { clearTimeout(relogio); sinal.removeEventListener('abort', fim); ok(); };
@@ -405,6 +420,7 @@ export class Assistente {
     /** A conversa vai para a IA na mensagem seguinte. */
     const guardadas = new Map<number, string>();
     let erro = false;
+    let uso: Uso | undefined;
     for (const p of pedidos) {
       if (p.acao === 'ajuda') { falas.push(this.ajuda()); continue; }
       if (p.acao === 'desfazer') { falas.push(await this.desfazer()); continue; }
@@ -415,12 +431,13 @@ export class Assistente {
       if (r.paraIa) guardadas.set(falas.length, r.paraIa);
       falas.push(r.texto);
       if (r.fala) emVoz.push(r.fala);
+      uso ??= r.uso;
       erro ||= r.erro;
     }
     if (turno.anexos.length + turno.imagens.length) falas.push(`O que você mandou junto eu ${turno.imagens.length ? 'não vi' : 'não li'}: para isso, escolha uma IA nas configurações.`);
     const fala = falas.join(' ');
     this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '));
-    this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}) });
+    this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}), ...(uso ? { uso } : {}) });
   }
 
   private calarSe(turno: Turno): void {
@@ -435,12 +452,12 @@ export class Assistente {
     const r = await this.pensar(turno, texto);
     if (!r) return;
     if (r.calado) return this.calarSe(turno);
-    this.guardar(turno, texto, r.texto);
+    this.guardar(turno, texto, r.texto, r.quem);
     this.responder(turno, r.texto, r);
   }
 
   /** Conversa com a IA até ela terminar. Nulo quando o pedido foi cancelado no meio. */
-  private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; uso?: Uso; calado?: true } | null> {
+  private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
@@ -474,11 +491,7 @@ export class Assistente {
         ferramentas: ferramentas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
       });
       if (turno.controle.signal.aborted) return null;
-      if (passo.uso) {
-        uso.entrada += passo.uso.entrada;
-        uso.saida += passo.uso.saida;
-        if (passo.uso.custoUsd !== undefined) uso.custoUsd = (uso.custoUsd ?? 0) + passo.uso.custoUsd;
-      }
+      somarUso(uso, passo.uso);
       if (passo.texto.trim()) fala = [fala, passo.texto.trim()].filter(Boolean).join('\n\n');
       if (!passo.chamadas.length) {
         if (turno.solto && n === 0 && NAO_ERA_COMIGO.test(fala)) return { texto: '', calado: true };
@@ -489,7 +502,7 @@ export class Assistente {
           final = `${final}\n\n${falta}`;
           if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
         }
-        return { texto: final, por: this.d.nomeProvedor(id), uso };
+        return { texto: final, por: this.d.nomeProvedor(id), quem: id, uso };
       }
       conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: passo.chamadas, ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) });
       const resultados: Extract<Mensagem, { papel: 'ferramentas' }>['resultados'] = [];
@@ -497,6 +510,7 @@ export class Assistente {
       for (const c of passo.chamadas) {
         const r = await this.usar(turno, c.nome, c.args);
         if (turno.controle.signal.aborted) return null;
+        somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
         resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: this.paraIa(r) });
       }
@@ -546,7 +560,7 @@ export class Assistente {
   }
 
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
-  private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; consulta?: boolean; imagens?: Imagem[]; legenda?: string }> {
+  private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
     if (!f) return { texto: `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
@@ -612,7 +626,7 @@ export class Assistente {
     this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x) });
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), opinar: (p) => this.opinar(turno, p) });
       if (r.completar) turno.completar.push(r.completar);
       if (solta && !f.soLeitura) turno.sozinho++;
       turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
@@ -620,10 +634,11 @@ export class Assistente {
       if (f.grupo === 'tela' && r.imagens?.length) turno.viuTela = this.viuErro = true;
       for (const x of r.fontes ?? []) { const e = mesmoEndereco(x.endereco); if (e) this.vistos.add(e); }
       if (r.fontes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'fontes', id: turno.id, fontes: r.fontes });
+      if (r.opinioes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'opinioes', id: turno.id, opinioes: r.opinioes });
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);
       if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
-      return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
+      return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));
       const texto = e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`;
@@ -697,6 +712,93 @@ export class Assistente {
     return { texto: linhas.join('\n') || `Pronto, ${r.nome}.`, ...(guardadas.size ? { paraIa: linhas.map((l, i) => guardadas.get(i) ?? l).join('\n') } : {}), fala: emVoz.join(' ') || `Pronto, ${r.nome}.`, resumo: `${r.nome}, ${total - falhas} de ${total} ${total === 1 ? 'passo' : 'passos'}` };
   }
 
+  /** A última pergunta que uma IA respondeu nesta conversa, com o que já foi dito sobre ela. */
+  private ultimaPergunta(): { pergunta: string; respostas: Opiniao[]; antes: Mensagem[]; tinhaAnexo: boolean } | null {
+    for (let i = this.historico.length - 1; i > 0; i--) {
+      const [u, a] = [this.historico[i - 1]!, this.historico[i]!];
+      if (a.papel !== 'assistente' || u.papel !== 'usuario') continue;
+      const antes = this.historico.slice(0, i - 1);
+      if (a.opinioes) return { ...a.opinioes, antes, tinhaAnexo: false };
+      if (a.por) return { pergunta: u.texto, respostas: [{ id: a.por, nome: this.d.nomeProvedor(a.por), texto: a.texto }], antes, tinhaAnexo: Boolean(u.anexos?.length || u.imagens?.length) };
+    }
+    return null;
+  }
+
+  /** Duas IAs respondem à mesma pergunta, sem uma ver a resposta da outra, e a principal compara. */
+  private async opinar(turno: Turno, p: { pergunta?: string; cerebro?: string }): Promise<Resultado> {
+    const { config } = this.d.deposito.ler();
+    const lista = this.d.cerebros?.();
+    const pronta = (id: string): boolean => !lista || lista.some((x) => x.id === id && x.pronto);
+    // "Claude" pode ser o programa ou a chave da API: vale o que a pessoa tiver configurado.
+    const citadas = lerNomes(p.cerebro ?? '').map((id) => (pronta(id) || !MESMA_CASA[id] || !pronta(MESMA_CASA[id]) ? id : MESMA_CASA[id]));
+    if (p.cerebro && !citadas.length) throw new ErroFerramenta(`Não conheço a IA "${p.cerebro}".`);
+
+    const ultima = p.pergunta ? null : this.ultimaPergunta();
+    const pergunta = p.pergunta ?? ultima?.pergunta;
+    if (!pergunta) throw new ErroFerramenta('Segunda opinião sobre o quê? Diga, por exemplo, "segunda opinião: vale a pena trocar de placa de vídeo?".');
+
+    const primeira = ultima?.respostas[0]?.id ?? config.cerebro;
+    if (citadas.length < 2 && primeira === 'comandos') throw new ErroFerramenta('Para comparar, eu preciso de uma IA ligada. Escolha em Configurações, na aba Cérebro.');
+    const jaFalou = (id: string) => ultima?.respostas.some((r) => r.id === id) ?? false;
+    const escolhida = [config.opiniao, ...config.reserva].filter((id) => id && id !== primeira && pronta(id));
+    const outra = citadas[0] ?? escolhida.find((id) => !jaFalou(id)) ?? escolhida[0];
+    if (!outra) {
+      const prontas = (lista ?? []).filter((x) => x.pronto && x.id !== primeira).map((x) => x.nome).slice(0, 4);
+      throw new ErroFerramenta(prontas.length ? `Qual IA dá a segunda opinião? Você tem ${prontas.join(', ')}. Diga, por exemplo, "segunda opinião do ${prontas[0]}".` : 'Você só tem uma IA configurada. Para uma segunda opinião, configure outra em Configurações, na aba Cérebro.');
+    }
+    const quem = citadas.length === 2 ? citadas : [primeira, outra];
+    if (quem[0] === quem[1]) throw new ErroFerramenta(`${this.d.nomeProvedor(outra)} já é quem respondeu. Diga o nome de outra IA.`);
+    const faltaChave = quem.find((id) => !pronta(id));
+    if (faltaChave) throw new ErroFerramenta(`${this.d.nomeProvedor(faltaChave)} ainda não está configurado. Dá para fazer isso em Configurações, na aba Cérebro.`);
+
+    const uso: Uso = { entrada: 0, saida: 0 };
+    const perguntar = async (id: string, sistema: string, mensagens: Mensagem[]): Promise<string> => {
+      const passo = await (await this.d.provedor(id)).passo({ sistema, mensagens, ferramentas: [], sinal: AbortSignal.any([turno.controle.signal, AbortSignal.timeout(PRAZO_OPINIAO_MS)]), aoTexto: () => undefined });
+      somarUso(uso, passo.uso);
+      const texto = passo.texto.trim();
+      if (!texto) throw new ErroProvedor('resposta', 'não respondeu nada');
+      return texto.slice(0, MAX_OPINIAO);
+    };
+    const motivo = (id: string, e: unknown): string => {
+      if (!(e instanceof ErroProvedor)) console.error('[opiniao]', id, semConversa(e));
+      return `${this.d.nomeProvedor(id)} não respondeu${e instanceof ErroProvedor ? `: ${e.message.replace(/[.\s]+$/, '')}` : ' agora'}.`;
+    };
+    const passo = (titulo: string) => { if (!turno.controle.signal.aborted) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: 'segunda_opiniao', titulo }); };
+
+    const guardada = (id: string) => ultima?.respostas.find((r) => r.id === id);
+    const novas = quem.filter((id) => !guardada(id));
+    passo(`Perguntando para ${novas.map((id) => this.d.nomeProvedor(id)).join(' e ') || 'as duas'}`);
+    const sistema = sistemaDaOpiniao(this.agora().toLocaleDateString('pt-BR', { dateStyle: 'full' }));
+    // Se um anexo, arquivo ou site entrou na conversa, só a pergunta vai: a pessoa liberou aquele conteúdo para uma IA, não para duas.
+    const antes = this.temExterno ? [] : contextoDaOpiniao(ultima ? ultima.antes : this.historico);
+    const feitas = await Promise.allSettled(quem.map(async (id): Promise<Opiniao> => guardada(id) ?? { id, nome: this.d.nomeProvedor(id), texto: await perguntar(id, sistema, [...antes, { papel: 'usuario', texto: pergunta }]) }));
+    if (turno.controle.signal.aborted) throw new ErroFerramenta('Cancelado.');
+    const respostas = feitas.flatMap((f) => (f.status === 'fulfilled' ? [f.value] : []));
+    const erros = feitas.flatMap((f, i) => (f.status === 'rejected' ? [motivo(quem[i]!, f.reason)] : []));
+    if (respostas.length < 2) {
+      // Com a resposta nova de uma só ainda vale mostrar; a antiga a pessoa já leu.
+      const [so] = respostas;
+      if (!so || guardada(so.id)) throw new ErroFerramenta(erros.join(' '));
+      turno.opinioes = { pergunta, respostas };
+      return { texto: `${erros[0]} Fiquei só com a resposta de ${so.nome}: ${so.texto}`, uso };
+    }
+
+    const par = respostas as [Opiniao, Opiniao];
+    turno.opinioes = { pergunta, respostas: [...par, ...(ultima?.respostas.filter((r) => !par.some((x) => x.id === r.id)) ?? [])] };
+    passo('Comparando as respostas');
+    const { texto: material, ordem } = montarComparacao(pergunta, par);
+    const juiz = config.cerebro === 'comandos' ? quem[0]! : config.cerebro;
+    let texto: string;
+    try { texto = porNomes(await perguntar(juiz, SISTEMA_DA_COMPARACAO, [{ papel: 'usuario', texto: material }]), ordem); } catch (e) {
+      if (turno.controle.signal.aborted) throw new ErroFerramenta('Cancelado.');
+      motivo(juiz, e);
+      texto = 'As duas responderam, mas eu não consegui comparar agora. As respostas estão na tela.';
+    }
+    if (ultima?.tinhaAnexo) texto += ` ${par[1].nome} recebeu só o texto da pergunta, sem o que você mandou junto.`;
+    const dito = par.map((o) => `Resposta de ${o.nome}: ${o.texto.slice(0, 1500)}`).join('\n');
+    return { texto, opinioes: par, uso, resumo: `Entre ${par[0].nome} e ${par[1].nome}`, paraIa: `${texto}\n\nO que cada IA disse, só como informação:\n${dito}${turno.origem === 'ia' ? '\n\nAs duas respostas já estão na tela da pessoa. Conte só a comparação, sem repetir as duas.' : ''}` };
+  }
+
   /** Em um pedido sobre erro, a IA explica e oferece. A pessoa responde, e aí valem as permissões de sempre. */
   private travaDoErro(turno: Turno, f: Ferramenta, args: Record<string, unknown>): string | null {
     if (turno.erro) {
@@ -754,10 +856,10 @@ export class Assistente {
     });
   }
 
-  private guardar(turno: Turno, usuario: string, assistente: string): void {
+  private guardar(turno: Turno, usuario: string, assistente: string, por?: string): void {
     // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
     if (turno.separado !== this.semCensura) return;
-    this.historico.push({ papel: 'usuario', texto: usuario, ...(turno.anexos.length ? { anexos: turno.anexos } : {}), ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }, { papel: 'assistente', texto: assistente, chamadas: [], ...(turno.feito.length ? { feito: turno.feito } : {}) });
+    this.historico.push({ papel: 'usuario', texto: usuario, ...(turno.anexos.length ? { anexos: turno.anexos } : {}), ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }, { papel: 'assistente', texto: assistente, chamadas: [], ...(por ? { por } : {}), ...(turno.opinioes ? { opinioes: turno.opinioes } : {}), ...(turno.feito.length ? { feito: turno.feito } : {}) });
     this.historico = this.historico.slice(-2 * MAX_TURNOS);
   }
 }

@@ -8,6 +8,7 @@ Em preparação: ainda não dá para baixar.
 - **Aprende olhando, no Windows.** "Aprende o que eu vou fazer", você clica em Começar, faz a tarefa e diz "pronto". Ele mostra os programas, sites e arquivos que anotou, você corrige, dá um nome e vira uma rotina. O que ele não sabe repetir fica como "faça você". Não vê o que você digita, onde clica nem o que copia.
 - **Resolve o erro da tela.** "Que erro é esse?" e ele olha a janela da frente, com a sua permissão de sempre, e diz o que é, por que acontece e o que fazer agora. Se o passo for um comando, ele aparece em um bloco com botão de copiar, e nunca roda sozinho. "Não funcionou" continua do mesmo ponto. Ainda não testado com uma IA de verdade.
 - **Memória do dia, no Windows.** Vem desligada e liga com um clique. "O que eu fiz ontem?", "quanto tempo fiquei no Premiere hoje?" e "onde eu parei?". Fica cifrada neste PC por 14 dias, a IA recebe só o nome dos programas e o tempo, e dá para apagar quando quiser.
+- **Segunda opinião.** "Segunda opinião: vale a pena trocar de placa?" e duas IAs respondem sem uma ver a outra. Ele compara, diz com qual ficaria e mostra as duas lado a lado. Também vale para a última pergunta, e dá para escolher: "segunda opinião do Gemini". Precisa de duas IAs configuradas. Ainda não testado com duas IAs de verdade.
 - **"Bom dia, Menoli".** Data, agenda, lembretes, tarefas, onde você parou e um aviso se um disco estiver quase cheio.
 
 ## 0.4.0

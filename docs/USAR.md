@@ -420,6 +420,18 @@ O app do ChatGPT não deixa outros programas conversarem com ele, mas o Codex, q
 - Se aparecer que falta a conta, rode `codex login` uma vez e entre pelo navegador.
 - Aqui o Codex só escreve texto: comandos, internet e arquivos dele ficam desligados, e as ações passam pelas permissões do Menoli.
 
+### Segunda opinião
+
+Duas IAs respondem à mesma pergunta, sem uma ver a resposta da outra. A sua principal compara as duas, diz onde concordam, onde discordam e com qual ficaria, e as respostas inteiras aparecem lado a lado.
+
+- "segunda opinião" usa a última pergunta da conversa e aproveita a resposta que você já teve.
+- "segunda opinião: vale a pena trocar de placa de vídeo?" pergunta para as duas na hora.
+- "segunda opinião do Gemini", "o que o ChatGPT acha disso?" ou "compara o Claude com o Gemini: qual linguagem aprender primeiro?" escolhem quem responde.
+
+Para deixar uma fixa, abra a IA em Configurações, na aba Cérebro, e ligue **Dar a segunda opinião**, ou diga "usa o Gemini para segunda opinião". Sem uma fixa, vale a primeira da sua reserva. Se não houver nenhuma, eu pergunto, nunca escolho sozinho.
+
+A outra IA recebe só o texto da pergunta e das últimas mensagens. Anexos, imagens, a memória e o que foi lido de arquivos ou sites não vão. Cada pedido gasta das duas contas, e a comparação gasta mais uma resposta da principal.
+
 ### Modo direto
 
 Desligado por padrão. Ligado, ele vai direto à resposta, dá opinião franca e não repete aviso. Vale para qualquer IA e muda só o estilo: o que cada IA aceita ou recusa continua igual. Diga "ativa o modo direto" ou use a chave em Configurações, na aba Cérebro.

@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'avisos_do_escritorio', 'jogo_sozinho', 'ditado', 'janela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'avisos_do_escritorio', 'jogo_sozinho', 'ditado', 'janela'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -174,6 +174,13 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (jeito) return { acao: 'ajustar', args: { opcao: 'jeito', valor: jeito.slice(0, 120) } };
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
+
+  if (/\bsegunda opiniao\b/.test(n)) {
+    const quem = new RegExp(`^${MUDA} (?:o |a )?(.{2,24}?) (?:pra|para|como|na|de|para dar|pra dar) (?:a |uma |minha |sua )?segunda opiniao$`).exec(n)?.[1]
+      ?? new RegExp(`^(?:${MUDA} )?(?:a |sua |minha )?segunda opiniao (?:agora |sempre )*(?:e|vem|vai ser|fica|para|pra|pro|vira)(?: sempre)? (?:com )?(?:d[oae] |[oa] )?(.{2,24})$`).exec(n)?.[1];
+    if (quem && acharCerebro(quem)) return ajuste('segunda_opiniao', quem);
+    return /^(?:tira|remove|desliga|limpa) a (?:ia da )?segunda opiniao$/.test(n) ? ajuste('segunda_opiniao', 'nenhuma') : null;
+  }
 
   if (/\bteleprompter\b/.test(n) && /\b(?:espelh\w*|desespelh\w*|velocidade|rapido|devagar|lento|letra|fonte|maior|menor|voz|acelera|desacelera)\b/.test(n) && !/^(?:como|o que|qual|por ?que)\b/.test(n)) return { acao: 'ajustar', args: { opcao: 'teleprompter', valor: texto.slice(0, 120) } };
 
