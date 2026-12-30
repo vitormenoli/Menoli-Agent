@@ -200,11 +200,56 @@ describe('pedido inteiro, com pausas no meio', () => {
     vi.advanceTimersByTime(3000);
     expect(enviados[2]).not.toHaveProperty('solto');
   });
+  it('gravando, sem o nome só "marca aí" é com ele, nem com a opção de atender sem o nome', () => {
+    voz({ semNome: true });
+    const gravacao = { inicio: new Date().toISOString(), marcas: [], avisos: [] };
+    fala('Menoli');
+    useEstado.setState((s) => ({ retrato: { ...s.retrato!, gravacao } }));
+    const antes = pedidos.length;
+    fala('então pessoal, hoje eu vou abrir o bloco de notas');
+    vi.advanceTimersByTime(5000);
+    expect(pedidos).toHaveLength(antes);
+    fala('marca aí, corta esse erro');
+    vi.advanceTimersByTime(5000);
+    expect(pedidos.slice(antes)).toEqual(['marca aí, corta esse erro']);
+    fala('Menoli, terminei de gravar');
+    vi.advanceTimersByTime(5000);
+    expect(pedidos.at(-1)).toBe('terminei de gravar');
+    useEstado.setState((s) => ({ retrato: { ...s.retrato!, gravacao: null } }));
+  });
   it('barulho não segura a janela aberta para sempre', () => {
     fala('Menoli');
     for (let i = 0; i < 8; i++) { vi.advanceTimersByTime(1400); eu().daEscuta({ tipo: 'comecou' }); eu().daEscuta({ tipo: 'descartada' }); }
     vi.advanceTimersByTime(1600);
     expect(useEstado.getState().escutando).toBe(false);
+  });
+});
+
+describe('modo gravação', () => {
+  const gravar = (sim: boolean) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, gravacao: { inicio: new Date().toISOString(), marcas: [], avisos: [], ...(sim ? {} : { fim: new Date().toISOString() }) } } }));
+  afterEach(async () => { gravar(false); await respiro(); });
+
+  it('não fala nada, e volta a falar quando termina', async () => {
+    const falar = vi.spyOn(speechSynthesis, 'speak');
+    gravar(true);
+    await responde('Marquei 00:10.');
+    expect(falar).not.toHaveBeenCalled();
+    gravar(false);
+    await responde('Gravação encerrada.');
+    expect(falar).toHaveBeenCalled();
+    falar.mockRestore();
+  });
+  it('pausa a leitura em voz alta e só continua depois de terminar', async () => {
+    controle!.lerTexto('a', 'Uma parte.\n\nOutra parte.');
+    await respiro();
+    gravar(true);
+    expect(useEstado.getState().leitura).toMatchObject({ feito: 0, lendo: false });
+    controle!.continuarLeitura(true);
+    expect(useEstado.getState().leitura).toMatchObject({ feito: 0, lendo: false });
+    gravar(false);
+    controle!.continuarLeitura();
+    expect(useEstado.getState().leitura).toMatchObject({ lendo: true });
+    controle!.pararLeitura();
   });
 });
 

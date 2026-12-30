@@ -11,6 +11,7 @@ import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } f
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
+import { ferramentasDeGravacao } from '../../nucleo/ferramentas/gravacao';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
 import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
@@ -138,7 +139,7 @@ export function ligarDemo(): void {
   } }, (a) => entregar({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: 'ok' }));
   setInterval(() => void vigia.tique(), 5000);
   const registro: Registro = new Registro([
-    ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia),
+    ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(),
     ...ferramentasDaInternet({
       ligada: () => deposito.ler().config.internet, comIa: () => true, abrirPesquisa: () => undefined,
       buscar: async (termo) => ({ quem: 'wikipedia', achados: [{ titulo: `Resultado de mentira sobre ${termo}`, endereco: 'https://example.com/', resumo: 'Isto é a demonstração: nada foi pesquisado.' }] }),
@@ -196,7 +197,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };

@@ -5,6 +5,7 @@ import { semConversa } from './erro';
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
+import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
 import { instrucoes } from './instrucoes';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -110,6 +111,9 @@ export class Assistente {
 
   /** O que a frase pede, sem contar as rotinas da pessoa. */
   comando(texto: string): Pedido[] | null {
+    // Fora da gravação, "marca aí dentista amanhã" é um compromisso.
+    const marca = gravando(this.d.deposito.ler()) ? lerMarca(texto) : null;
+    if (marca && this.d.registro.obter('marcar_gravacao')) return [{ acao: 'marcar_gravacao', args: marca.nota ? { nota: marca.nota } : {} }];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos);
     return pedido ? [pedido] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
   }
@@ -283,6 +287,13 @@ export class Assistente {
     if (autonomo && !autonomoLigado({ autonomo }, agora)) {
       this.d.deposito.mudar((d) => { d.config.autonomo = ''; });
       this.avisar('Modo autônomo desligado', 'O tempo acabou. Voltei a pedir confirmação.', 'info');
+    }
+    const { gravacao } = this.d.deposito.ler();
+    if (gravacao && !gravacao.fim) {
+      // Lembretes e rotinas esperam: ninguém quer um barulho no meio do vídeo.
+      if (agora.getTime() - new Date(gravacao.inicio).getTime() < GRAVACAO_ESQUECIDA_MS) return;
+      this.d.deposito.mudar((d) => { d.gravacao!.fim = agora.toISOString(); });
+      this.avisar('Modo gravação desligado', ['Ele estava ligado há 12 horas. As marcas continuam guardadas.', ...gravacao.avisos].join('\n'), 'info');
     }
     this.rotinasDoHorario(agora);
     const vencidos = this.d.deposito.ler().lembretes.filter((l) => !l.avisado && new Date(l.quando) <= agora);

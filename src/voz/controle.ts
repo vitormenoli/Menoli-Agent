@@ -1,3 +1,4 @@
+import { gravando, lerMarca } from '../../nucleo/gravacao';
 import type { DoServidor } from '../../nucleo/protocolo';
 import type { DaEscuta } from '../../nucleo/protocolo';
 import { decidirInterrupcao, ehSoBarulho } from '../../nucleo/interrupcao';
@@ -74,7 +75,8 @@ export class ControleDeVoz {
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
-      cfg: () => this.cfg(), token,
+      // Gravando, ele responde só na tela.
+      cfg: () => { const c = this.cfg(); return c && this.gravando ? { ...c, falar: 'desligado' } : c; }, token,
       aoMudar: (falando) => {
         useEstado.setState({ falando });
         this.ajustarDetector(falando);
@@ -88,9 +90,14 @@ export class ControleDeVoz {
     aoReceber((m) => this.mensagem(m));
     let ultima = '';
     let eraMudo = false;
+    let gravava = false;
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
       if (this.aoVivo && v && !podeAoVivo(v)) this.encerrarAoVivo();
+      if (this.gravando !== gravava) {
+        gravava = this.gravando;
+        if (gravava) { this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela(); }
+      }
       if (this.leitura && v?.falar === 'desligado') this.pararLeitura();
       else if (this.lendo && this.precisaDeClique()) this.pausarLeitura();
       else if (s.leitura && this.leitura && s.leitura.fora !== this.precisaDeClique()) this.mostrarLeitura();
@@ -113,6 +120,7 @@ export class ControleDeVoz {
   }
 
   private cfg(): ConfigVoz | null { return useEstado.getState().retrato?.config.voz ?? null; }
+  private get gravando(): boolean { return gravando({ gravacao: useEstado.getState().retrato?.gravacao ?? undefined }); }
   private get nome(): string { return useEstado.getState().retrato?.config.nome ?? 'Menoli'; }
 
   /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
@@ -178,6 +186,7 @@ export class ControleDeVoz {
   lerTexto(titulo: string, texto: string): void {
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
     if (this.cfg()?.falar === 'desligado') { useEstado.setState({ avisoVoz: 'A minha voz está desligada. Ligue no botão de som para eu poder ler.' }); return; }
+    if (this.gravando) { useEstado.setState({ avisoVoz: 'Estou mudo no modo gravação. Peça para ler quando terminar de gravar.' }); return; }
     this.encerrarAoVivo();
     this.pararLeitura();
     this.foraAceita = '';
@@ -198,7 +207,7 @@ export class ControleDeVoz {
 
   /** `clicou`: só um clique aceita mandar o texto para uma voz de fora. */
   continuarLeitura(clicou = false): void {
-    if (!this.leitura || this.lendo) return;
+    if (!this.leitura || this.lendo || this.gravando) return;
     if (clicou) this.foraAceita = this.vozDeFora;
     if (!this.precisaDeClique()) { this.lendo = true; this.falante.ler(this.leitura); }
     this.mostrarLeitura();
@@ -377,7 +386,7 @@ export class ControleDeVoz {
 
   private querAoVivo(): boolean {
     const c = this.cfg();
-    return c !== null && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
+    return c !== null && !this.gravando && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
   }
 
   private abrirAoVivo(texto: string): void {
@@ -509,9 +518,12 @@ export class ControleDeVoz {
       this.interromper();
       if (!final) { this.abrirJanela(); return; }
     }
-    const aberta = this.montando !== '' || Date.now() < this.abertoAte;
-    const solto = !chamou && !aberta;
-    if (solto && !this.cfg()?.semNome) {
+    // Gravando, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
+    const aberta = this.montando !== '' || (Date.now() < this.abertoAte && !(this.gravando && this.abertaSozinha));
+    // Sem o nome, só "marca aí" é com ele.
+    const marca = this.gravando && lerMarca(limpo) !== null;
+    const solto = !chamou && !aberta && !marca;
+    if (solto && (this.gravando || !this.cfg()?.semNome)) {
       if (final) this.mostrarOuvido(limpo);
       return;
     }
@@ -663,7 +675,8 @@ export class ControleDeVoz {
       this.noLugar = false;
       // Só depois da resposta, porque ela cala o que estiver tocando.
       if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
-    } else if (m.tipo === 'previas' && m.agora) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
+    } else if (m.tipo === 'previas' && m.agora && !this.gravando) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
+    else if (m.tipo === 'previas' && this.gravando) return;
     else if (m.tipo === 'previas') this.previas = m.vozes;
     // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
     else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }

@@ -12,6 +12,8 @@ import { falarContagem } from '../nucleo/copia';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { caminhosDaLembranca, resumirMemoria } from '../nucleo/lembrancas';
+import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
+import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
@@ -163,6 +165,7 @@ export class Aplicativo {
   private readonly olhos: OlhosDoPc;
   private semCensura: EstadoSemCensura & { ferramentas: boolean } = { modelo: '', estado: 'desligado', ferramentas: false };
   private ligandoLivre: AbortController | null = null;
+  private gravava: boolean;
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -173,7 +176,7 @@ export class Aplicativo {
     this.estudio = instaladoresDeEstudio(pastaVozes, mudou);
     // Outro programa lê os áudios de referência, e ele não enxerga dentro do pacote do aplicativo.
     const referencias = fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
-    const placa = { ...pcDeVerdade, jogando: () => this.vigiaDeJogo.jogando() };
+    const placa = { ...pcDeVerdade, jogando: () => gravando(deposito.ler()) || this.vigiaDeJogo.jogando() };
     const carregando = (sim: boolean) => this.emitir({ tipo: 'carregando_voz', sim });
     this.vozEstudio = new VozPronta(() => new VozEstudio(pastaVozes, o.pastaDados, referencias, placa, carregando, () => deposito.ler().config.voz.semprePronta), placa);
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
@@ -204,13 +207,14 @@ export class Aplicativo {
       pasta: join(o.pastaDados, 'copias'), deposito, versao: o.versao, mudou: () => this.agendarRetrato(),
       conferir: (c) => lugares.paraLiberar(c, false), mudarPasta: (pasta) => this.configurar({ copias: { pasta } }),
     });
+    const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeRotinas({
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
       }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
@@ -242,7 +246,8 @@ export class Aplicativo {
       },
       provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre),
     });
-    deposito.eventos.em('mudou', () => this.agendarRetrato());
+    this.gravava = gravando(deposito.ler());
+    deposito.eventos.em('mudou', () => { this.verGravacao(); this.agendarRetrato(); });
     deposito.lembrancas.eventos.em('mudou', () => this.agendarRetrato());
     this.http = createServer((req, res) => void this.atender(req, res));
     this.http.on('upgrade', (req, socket, head) => {
@@ -817,7 +822,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista,
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null,
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
@@ -843,7 +848,19 @@ export class Aplicativo {
     try { this.emitir({ tipo: 'pc', pc: await this.pc.estado() }); } catch { /* tenta de novo no próximo ciclo */ }
   }
 
+  /** Começou ou terminou de gravar. A tela sabe antes da resposta, para não falar no começo do vídeo. */
+  private verGravacao(): void {
+    const agora = gravando(this.o.deposito.ler());
+    if (agora === this.gravava) return;
+    this.gravava = agora;
+    this.emitir({ tipo: 'retrato', retrato: this.retrato() });
+    // Solta a placa já, em vez de esperar a próxima olhada.
+    if (agora) void this.vozEstudio.olhar().catch(() => undefined);
+  }
+
   private emitir(m: DoServidor): void {
+    // Erro de um clique aparece na hora, sem som. O resto espera o fim da gravação.
+    if (m.tipo === 'aviso' && this.gravava && (m.falar || m.tom !== 'erro')) return this.o.deposito.mudar((d) => guardarAviso(d, `${m.titulo}: ${m.texto}`));
     const texto = JSON.stringify(m);
     for (const c of this.clientes) if (c.readyState === c.OPEN) c.send(texto);
   }

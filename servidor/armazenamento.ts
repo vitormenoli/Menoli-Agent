@@ -18,6 +18,7 @@ function carregar(arquivo: string): Dados {
   try {
     const j = JSON.parse(cru) as Partial<Dados>;
     const lista = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
+    const g = j.gravacao;
     return {
       config: juntarConfig(configPadrao(), j.config),
       desenhos: lista(j.desenhos).filter((d) => typeof d?.id === 'string' && typeof d.nome === 'string' && typeof d.pecas === 'string'),
@@ -25,6 +26,10 @@ function carregar(arquivo: string): Dados {
       notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), atividades: lista(j.atividades),
       ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
       ...(typeof j.aoVivo?.dia === 'string' && Number.isFinite(j.aoVivo.segundos) ? { aoVivo: { dia: j.aoVivo.dia.slice(0, 10), segundos: Math.max(0, j.aoVivo.segundos) } } : {}),
+      ...(g && !Number.isNaN(Date.parse(g.inicio)) && (g.fim === undefined || !Number.isNaN(Date.parse(g.fim))) ? { gravacao: {
+        inicio: g.inicio, ...(g.fim ? { fim: g.fim } : {}),
+        marcas: lista(g.marcas).filter((m) => Number.isFinite(m?.em) && typeof m.nota === 'string'), avisos: lista(g.avisos).filter((a) => typeof a === 'string'),
+      } } : {}),
     };
   } catch {
     const copia = `${arquivo}.estragado-${Date.now()}`;
