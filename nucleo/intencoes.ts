@@ -81,6 +81,8 @@ export function interpretar(entrada: string, agora: Date): Pedido | null {
   if (
     /\b(?:estado|status|saude) (?:do|da|de) (?:pc|computador|maquina|placa)\b|\bcomo (?:esta|ta) (?:o |a |meu |minha )*(?:pc|computador|maquina|placa)\b/.test(n) ||
     /\b(?:quanto|quanta|qual)\b.*\b(?:memoria|ram|placa|gpu|cpu|disco|espaco|vram)\b/.test(n)
+    // O reconhecimento de voz troca "está" por "este é" e parecidos.
+    || /^como (?:e que )?(?:esta|este e|ta|anda|vai)(?: o)? (?:meu |este )?(?:pc|computador)$/.test(n)
   ) return { acao: 'estado_pc', args: {} };
 
   const busca = depois(/^(?:pesquis[ae]|busc[ae]|procur[ae])\b(?: (?:no google|na internet))?(?: (?:por|sobre))?/);

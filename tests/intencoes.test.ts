@@ -134,3 +134,8 @@ describe('pedidos com mais de uma frase', () => {
     expect(JSON.stringify(p)).toContain('gostou');
   });
 });
+
+it('entende o estado do PC mesmo com o reconhecimento de voz trocando palavras', () => {
+  for (const t of ['como este é o meu computador?', 'como está o meu computador', 'como tá meu pc']) expect(interpretarVarios(t, agora)?.[0]?.acao).toBe('estado_pc');
+  expect(interpretarVarios('como limpar meu computador', agora)).toBeNull();
+});

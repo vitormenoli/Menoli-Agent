@@ -71,11 +71,13 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Claude Code como agente, em "só analisar" | Testado de verdade |
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
-| Chamar pelo nome, responder e interromper por voz | Testado com microfone e servidor de voz simulados |
+| Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
+| Interromper falando | Testado com microfone e servidor de voz simulados |
 | Agente em "editar arquivos" | **Não testado** |
 | OpenCode como cérebro dentro do app | **Não testado** |
-| Ollama e LM Studio | **Não testado** |
+| Ollama com o qwen3.5:4b, conversando e criando tarefa | Testado de verdade |
+| LM Studio | **Não testado** |
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
 | APIs na nuvem, inclusive Claude, OpenAI e Gemini | **Não testado** com chave real |
-| Voz do navegador, voz no aparelho e whisper.cpp ou Kokoro | **Não testado** |
+| Microfone real, voz do navegador, voz no aparelho, whisper.cpp e Kokoro | **Não testado** |
 | Uso no macOS e no Linux | **Não testado** (o CI compila e roda os testes no Linux) |

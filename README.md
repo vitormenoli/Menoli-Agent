@@ -50,7 +50,7 @@ Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livrement
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 
 
-**Até agora, só o Claude Code foi testado com respostas reais.** Ollama, LM Studio, roteadores, OpenCode como cérebro, APIs com chave e voz com microfone real ainda **não foram testados**. A lista completa está em [Arquitetura](docs/ARQUITETURA.md#o-que-foi-testado).
+**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode como cérebro, APIs com chave e voz com microfone real ainda **não foram testados**. A lista completa está em [Arquitetura](docs/ARQUITETURA.md#o-que-foi-testado).
 
 ## Privacidade e segurança
 

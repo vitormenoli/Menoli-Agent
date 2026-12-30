@@ -21,7 +21,7 @@ npm start
 
 Your browser opens and a short setup asks for a name, color, AI and voice. macOS and Linux are **untested**; real use has only been checked on Windows 11.
 
-**So far only Claude Code has been tested with real answers.** Ollama, LM Studio, routers, OpenCode as the brain, keyed APIs and speech with a real microphone are still **untested**.
+**So far only Claude Code and Ollama have been tested with real answers.** LM Studio, routers, OpenCode as the brain, keyed APIs and speech with a real microphone are still **untested**.
 
 ## Features
 
