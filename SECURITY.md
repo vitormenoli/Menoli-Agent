@@ -25,4 +25,4 @@
 
 ## Avisar sobre uma falha
 
-Use [Report a vulnerability](https://github.com/vitormenoli/menoli-assistente/security/advisories/new). Não coloque chaves nem dados pessoais no relato.
+Use [Report a vulnerability](https://github.com/vitormenoli/Menoli-Agent/security/advisories/new). Não coloque chaves nem dados pessoais no relato.

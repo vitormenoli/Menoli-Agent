@@ -2,7 +2,7 @@
 
 A personal voice assistant with a sound-reactive 3D core. It runs on your PC and thinks with the AI you choose: cloud, router, Claude Code, OpenCode, or local models through Ollama. The interface and the built-in commands are in Brazilian Portuguese.
 
-[Try the demo](https://vitormenoli.github.io/menoli-assistente/) · [Português](README.md) · [Security](SECURITY.md)
+[Try the demo](https://vitormenoli.github.io/Menoli-Agent/) · [Português](README.md) · [Security](SECURITY.md)
 
 ![Menoli main screen](docs/imagens/principal.png)
 
@@ -13,8 +13,8 @@ The demo uses a simulated brain and a simulated PC.
 You need Git and Node.js 20.19 or newer.
 
 ```powershell
-git clone https://github.com/vitormenoli/menoli-assistente.git
-cd menoli-assistente
+git clone https://github.com/vitormenoli/Menoli-Agent.git
+cd Menoli-Agent
 npm install
 npm start
 ```

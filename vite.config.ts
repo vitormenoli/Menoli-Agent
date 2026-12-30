@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 const servidor = 'http://127.0.0.1:4721';
 
 export default defineConfig(({ mode }) => ({
-  base: mode === 'pages' ? '/menoli-assistente/' : '/',
+  base: mode === 'pages' ? './' : '/',
   define: { __DEMO__: JSON.stringify(mode === 'pages') },
   plugins: [react()],
   build: { chunkSizeWarningLimit: 900 },

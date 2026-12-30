@@ -6,10 +6,10 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "homepage": "https://vitormenoli.github.io/menoli-assistente/",
+  "homepage": "https://vitormenoli.github.io/Menoli-Agent/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vitormenoli/menoli-assistente.git"
+    "url": "git+https://github.com/vitormenoli/Menoli-Agent.git"
   },
   "engines": {
     "node": ">=20.19.0"

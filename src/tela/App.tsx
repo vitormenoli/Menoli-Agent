@@ -209,7 +209,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
-          {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="https://github.com/vitormenoli/menoli-assistente" rel="noreferrer">Baixe no GitHub</a> para usar de verdade.</p>}
+          {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="https://github.com/vitormenoli/Menoli-Agent" rel="noreferrer">Baixe no GitHub</a> para usar de verdade.</p>}
         </div>
       )}
       {janela === 'config' && <Configuracoes />}

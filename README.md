@@ -2,7 +2,7 @@
 
 Assistente pessoal de voz, em português, com um núcleo 3D que reage ao som. Roda no seu PC e pensa com a IA que você escolher: na nuvem, em um roteador, no Claude Code, no OpenCode ou local, com o Ollama.
 
-[Testar a demonstração](https://vitormenoli.github.io/menoli-assistente/) · [English](README.en.md) · [Arquitetura](docs/ARQUITETURA.md) · [Criar plugins](docs/PLUGINS.md) · [Voz local](docs/VOZ.md) · [Segurança](SECURITY.md)
+[Testar a demonstração](https://vitormenoli.github.io/Menoli-Agent/) · [English](README.en.md) · [Arquitetura](docs/ARQUITETURA.md) · [Criar plugins](docs/PLUGINS.md) · [Voz local](docs/VOZ.md) · [Segurança](SECURITY.md)
 
 ![Tela principal do Menoli](docs/imagens/principal.png)
 
@@ -13,8 +13,8 @@ A demonstração usa um cérebro e um PC simulados. Tarefas, agenda, lembretes e
 Você precisa do [Git](https://git-scm.com/) e do [Node.js](https://nodejs.org/) 20.19 ou mais novo.
 
 ```powershell
-git clone https://github.com/vitormenoli/menoli-assistente.git
-cd menoli-assistente
+git clone https://github.com/vitormenoli/Menoli-Agent.git
+cd Menoli-Agent
 npm install
 npm start
 ```
