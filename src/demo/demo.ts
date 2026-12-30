@@ -10,6 +10,7 @@ import { ferramentasDeDiario } from '../../nucleo/ferramentas/diario';
 import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
 import { SISTEMA_DA_COMPARACAO } from '../../nucleo/opinioes';
 import { Diario } from '../../nucleo/diario';
+import { SEM_CELULAR, type EstadoCelular } from '../../nucleo/celular';
 import { aplicarCopia, falarContagem, lerCopia, montarCopia, type ModoDeVolta } from '../../nucleo/copia';
 import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
@@ -259,6 +260,7 @@ export function ligarDemo(): void {
       emitir: entregar, vozDemora: () => false, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [], modelosDeVoz: async () => [],
       ditado: () => 'Na demonstração não dá para ditar. No aplicativo, no Windows, eu escrevo o que você falar em outro programa.',
       desligarSemCensura: () => false, soDono: async () => false, convidado: () => false,
+      donoDoCelular: () => celular.dono,
       aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
       temDiario: () => true,
       apertar: async () => {
@@ -284,6 +286,12 @@ export function ligarDemo(): void {
       executar: (a) => ({ texto: `Abrindo ${String(a.caminho)} (de mentira, porque isto é a demonstração).` }),
     },
     {
+      nome: 'mandar_para_o_celular', titulo: 'Mandar arquivo para o celular', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Manda um arquivo para o celular.',
+      parametros: esquema({ arquivo: { type: 'string', description: 'Nome do arquivo' } }, ['arquivo']),
+      detalhe: (a) => `${String(a.arquivo)}\nPara: ${celular.dono || 'nenhum celular conectado'}, pelo Telegram`,
+      executar: () => ({ texto: 'Na demonstração não há arquivo para mandar. No aplicativo, ele chega na sua conversa do Telegram.' }),
+    },
+    {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),
       detalhe: (a) => `${a.agente === 'opencode' ? 'OpenCode' : 'Claude Code'} em ~/projetos/site\nModo: só analisar, sem mudar arquivos\n\n${String(a.pedido)}`,
@@ -304,10 +312,22 @@ export function ligarDemo(): void {
   const outro = new CerebroSimulado(true);
   const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
+  // Na demonstração, alguém de mentira manda o código depois de uns segundos.
+  let celular: EstadoCelular = { ...SEM_CELULAR };
+  const mexerNoCelular = (fazer: string) => {
+    if (fazer === 'comecar') {
+      const este = celular = { ...celular, situacao: 'conectando', bot: 'exemplo_bot', codigo: '1234 5678', ate: Date.now() + 600_000, pedido: '' };
+      setTimeout(() => { if (celular === este) { celular = { ...celular, codigo: '', pedido: 'Pessoa de Exemplo' }; mandar(); } }, 4000);
+    } else if (fazer === 'aceitar') { celular = { ...SEM_CELULAR, situacao: 'ligado', bot: 'exemplo_bot', dono: celular.pedido }; deposito.mudar((d) => { d.config.celular.ligado = true; }); }
+    else if (fazer === 'apagar_bot') celular = { ...SEM_CELULAR };
+    else celular = { ...SEM_CELULAR, situacao: 'sem_celular', bot: 'exemplo_bot' };
+    mandar();
+  };
+
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -348,6 +368,7 @@ export function ligarDemo(): void {
       case 'desfazer': return void assistente.desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
+      case 'celular': return mexerNoCelular(m.fazer);
       case 'modelos': return entregar({ tipo: 'modelos', provedor: m.provedor, modelos: ['cerebro-simulado'] });
       case 'testar': return void setTimeout(() => entregar({ tipo: 'teste', provedor: m.provedor, ok: true, texto: `Teste simulado de ${provedorPorId(m.provedor)?.nome ?? m.provedor}.` }), 700);
       case 'procurar_memoria': return entregar({ tipo: 'lembrancas', busca: m.busca, itens: deposito.lembrancas.buscar(m.busca, 40) });

@@ -128,7 +128,7 @@ export function PainelRegistro() {
           {r.atividades.slice(0, 20).map((a) => (
             <li key={a.id} className={a.resultado}>
               <time>{new Date(a.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
-              <div><b>{a.titulo}{a.resultado === 'negada' ? ', não autorizado' : a.resultado === 'erro' ? ', com erro' : a.resultado === 'desfeita' ? ', desfeito' : ''}</b><span>{a.resumo}</span></div>
+              <div><b>{a.titulo}{a.resultado === 'negada' ? ', não autorizado' : a.resultado === 'erro' ? ', com erro' : a.resultado === 'desfeita' ? ', desfeito' : ''}{a.celular && ', pelo celular'}</b><span>{a.resumo}</span></div>
               {a.podeDesfazer && <button aria-label={`Desfazer ${a.titulo}`} title="Desfazer" onClick={() => enviar({ tipo: 'desfazer', id: a.id })}><Icone n="voltar" /></button>}
             </li>
           ))}

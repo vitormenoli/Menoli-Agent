@@ -49,12 +49,14 @@ export interface Painel {
   guardaCopiados?(): boolean;
   /** Este sistema consegue anotar o que a pessoa usou no dia. */
   temDiario?(): boolean;
+  /** Nome de quem conectou o celular. Vazio quando não há ninguém. */
+  donoDoCelular?(): string;
 }
 
 type Mudanca = Record<string, unknown>;
 /** O degrau acima do modo autônomo. */
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'escritorio', 'reuniao', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'celular', 'escritorio', 'reuniao', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela, o histórico do copiar e a memória do dia só ligam depois do clique na confirmação. */
@@ -65,6 +67,7 @@ export function soPermitido(m: Mudanca): Mudanca {
     && Object.keys((m.escritorio ?? {}) as Mudanca).every((k) => k === 'avisar')
     && Object.keys((m.reuniao ?? {}) as Mudanca).every((k) => k === 'mic' || k === 'pc')
     && Object.keys((m.copias ?? {}) as Mudanca).every((k) => k === 'automatica')
+    && Object.keys((m.celular ?? {}) as Mudanca).every((k) => ['ligado', 'avisos', 'arquivos'].includes(k))
     && Object.values((m.provedores ?? {}) as Record<string, Mudanca>).every((p) => Object.keys(p).every((k) => k === 'modelo'));
   if (!certo) throw new ErroFerramenta('Isso só dá para mudar com um clique em Configurações.');
   return m;
@@ -307,6 +310,19 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (ligar(valor)) return c.diario ? semMudar('A memória do dia já está ligada.') : { m: { diario: true }, texto: 'Pronto, a partir de agora anoto quais programas você usa. Depois pergunte "o que eu fiz hoje?" ou "onde eu parei?".' };
         return c.diario ? { m: { diario: false }, texto: 'Pronto, parei de anotar. O que já estava guardado continua: para apagar, diga "apaga a memória do dia".' } : semMudar('A memória do dia já está desligada.');
       }
+      case 'celular': case 'avisos_no_celular': case 'arquivos_no_celular': {
+        if (!p.donoDoCelular?.()) return semMudar('Ainda não há um celular conectado. Conecte em Configurações, na aba Celular: leva uns dois minutos.');
+        const quer = ligar(valor);
+        const chave = opcao === 'celular' ? 'ligado' : opcao === 'avisos_no_celular' ? 'avisos' : 'arquivos';
+        const nomes = { ligado: 'A conversa pelo celular', avisos: 'O envio de avisos para o celular', arquivos: 'Pedir arquivos pelo celular' };
+        if (c.celular[chave] === quer) return semMudar(`${nomes[chave]} já está ${quer ? 'ligad' : 'desligad'}${chave === 'ligado' ? 'a' : 'o'}.`);
+        const textos = {
+          ligado: quer ? 'Pronto, já respondo pelo Telegram.' : 'Pronto, não respondo mais pelo Telegram até você ligar de novo.',
+          avisos: quer ? 'Certo, lembretes e avisos vão também para o seu celular.' : 'Certo, lembretes e avisos ficam só aqui.',
+          arquivos: quer ? 'Pronto, agora dá para pedir arquivos pelo celular. Cada um ainda espera o seu toque.' : 'Pronto, não mando mais arquivos pedidos pelo celular.',
+        };
+        return { m: { celular: { [chave]: quer } }, texto: textos[chave] };
+      }
       case 'teleprompter': {
         const t = c.teleprompter;
         const n = normalizar(valor);
@@ -367,7 +383,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), memoria_do_dia ("sim" ou "não": anotar quais programas a pessoa usa; ligar mostra uma confirmação), avisos_do_escritorio ("sim" ou "não": avisar quando um agente do Escritório 3D terminar ou esperar a pessoa), reuniao_microfone e reuniao_som_do_pc ("sim" ou "não": o que já vem ligado no cartão de anotar reunião), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), memoria_do_dia ("sim" ou "não": anotar quais programas a pessoa usa; ligar mostra uma confirmação), celular ("sim" ou "não": responder pelo Telegram no celular já conectado; ligar mostra uma confirmação), avisos_no_celular ("sim" ou "não": mandar lembretes e avisos também para lá), arquivos_no_celular ("sim" ou "não": poder pedir arquivos por lá; ligar mostra uma confirmação), avisos_do_escritorio ("sim" ou "não": avisar quando um agente do Escritório 3D terminar ou esperar a pessoa), reuniao_microfone e reuniao_som_do_pc ("sim" ou "não": o que já vem ligado no cartão de anotar reunião), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
@@ -378,6 +394,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         }
         if (a.opcao === 'historico_do_copiar' && ligar(String(a.valor)) && !p.ler().guardarCopiados && p.guardaCopiados?.()) return { titulo: 'Guardar o que você copia', botao: 'Guardar', detalhe: 'Até 30 textos, só enquanto eu estiver aberto. Nada vai para o disco, e a IA só recebe um deles quando você pedir. O que parece senha, chave, código ou cartão fica de fora, mas isso pode falhar.' };
         if (a.opcao === 'memoria_do_dia' && ligar(String(a.valor)) && !p.ler().diario && p.temDiario?.()) return { titulo: 'Ligar a memória do dia', botao: 'Ligar', detalhe: DIARIO_DETALHE };
+        if (a.opcao === 'celular' && ligar(String(a.valor)) && !p.ler().celular.ligado && p.donoDoCelular?.()) return { titulo: 'Responder pelo celular', botao: 'Ligar', detalhe: `${p.donoDoCelular()} vai poder falar comigo pelo Telegram, de qualquer lugar.` };
+        if (a.opcao === 'arquivos_no_celular' && ligar(String(a.valor)) && !p.ler().celular.arquivos && p.donoDoCelular?.()) return { titulo: 'Pedir arquivos pelo celular', botao: 'Deixar', detalhe: `${p.donoDoCelular()} vai poder procurar, ler e receber arquivos das pastas liberadas, pelo Telegram. Cada arquivo ainda pede um toque no celular.` };
         if (a.opcao === 'ver_tela' && ligar(String(a.valor)) && !p.ler().verTela) return { titulo: 'Deixar eu ver sua tela', botao: 'Deixar', detalhe: 'Só fotografo quando você pedir, e pergunto antes de cada foto. Ela vai para a IA que você estiver usando, com tudo que aparecer na tela, e não é guardada neste PC.' };
         if (a.opcao !== 'voz' || soTom(String(a.valor)) || doGoogle(String(a.valor)) || /\b(?:pc|computador|embutida)\b/.test(normalizar(String(a.valor)))) return null;
         const voz = acharNoPainel(String(a.valor));
@@ -393,6 +411,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && String(a.opcao).startsWith('reuniao_') && !falouDeReuniao(pedido)) throw new ErroFerramenta('A pessoa não falou de anotar reunião.');
         if (origem === 'ia' && a.opcao === 'avisos_do_escritorio' && !falouDoEscritorio(pedido)) throw new ErroFerramenta('A pessoa não falou dos agentes do escritório.');
         if (origem === 'ia' && a.opcao === 'memoria_do_dia' && !falouDoDiario(pedido)) throw new ErroFerramenta('A pessoa não falou da memória do dia.');
+        if (origem === 'ia' && /celular$/.test(String(a.opcao)) && !/\b(?:celular|telefone|telegram)\b/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou do celular.');
         if (origem === 'ia' && a.opcao === 'ver_tela' && ligar(String(a.valor)) && !/\btela\b|\bmonitor|\bolh|\bve(?:r|ja|ndo|jo)?\b|\benxerg/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu para eu ver a tela.');
         // O texto livre entra nas instruções, então só vale o que a própria pessoa disse.
         if (origem === 'ia' && a.opcao === 'jeito') {
@@ -415,6 +434,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         // Desfazer nunca pode ligar de novo a memória do dia, o histórico do copiar, o modo autônomo nem ver a tela: para isso existe o clique.
         if ('guardarCopiados' in m) return { texto, ...(m.guardarCopiados ? { desfazer: async () => { await p.mudar({ guardarCopiados: false }); return 'Pronto, desliguei e esqueci o que estava guardado.'; } } : {}) };
         if ('diario' in m) return { texto, ...(m.diario ? { desfazer: async () => { await p.mudar({ diario: false }); return 'Pronto, parei de anotar.'; } } : {}) };
+        if ('celular' in m) { const [k, v] = Object.entries(m.celular as Record<string, boolean>)[0]!; return { texto, ...(v ? { desfazer: async () => { await p.mudar({ celular: { [k]: false } }); return 'Pronto, desliguei.'; } } : {}) }; }
         if ('autonomo' in m) return { texto, ...(m.autonomo ? { desfazer: async () => { await p.mudar({ autonomo: '' }); return 'Pronto, desliguei. Voltei a perguntar antes.'; } } : {}) };
         if ('verTela' in m) return { texto, ...(m.verTela ? { desfazer: async () => { await p.mudar({ verTela: false }); return 'Pronto, não vejo mais sua tela.'; } } : {}) };
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };

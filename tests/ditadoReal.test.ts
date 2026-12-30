@@ -43,7 +43,8 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
   const SEM_ADMIN = CSHARP.replace(' || alto != 0', '');
   const escritor = new EscritorDoWindows(SEM_ADMIN + DITADO_CSHARP);
   const estado = () => { try { const [foco = '', texto = '', resto = ''] = readFileSync(join(pasta, 'estado'), 'utf8').split('|'); return { foco, texto, resto }; } catch { return { foco: '', texto: '', resto: '' }; } };
-  const focar = async (nome: string) => { writeFileSync(join(pasta, 'foco'), nome); await vi.waitFor(() => expect(estado().foco).toBe(nome), { timeout: 10_000, interval: 50 }); };
+  // A janela lê este arquivo o tempo todo, e o Windows recusa escrever no instante da leitura.
+  const focar = async (nome: string) => { await vi.waitFor(() => writeFileSync(join(pasta, 'foco'), nome), { timeout: 5000, interval: 20 }); await vi.waitFor(() => expect(estado().foco).toBe(nome), { timeout: 10_000, interval: 50 }); };
   const tem = (texto: string) => vi.waitFor(() => expect(estado().texto).toBe(texto), { timeout: 5000, interval: 50 });
 
   beforeAll(async () => {

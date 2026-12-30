@@ -35,6 +35,7 @@
 | "fica pequeno", "fica grande", "some da tela" | Vira uma janelinha no canto da tela: veja [Modo mini](#modo-mini) |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
 | "quem está trabalhando no escritório?", "alguém está esperando por mim?" | Conta o que os agentes do Escritório 3D estão fazendo: veja [Escritório 3D](#escritório-3d) |
+| "me avisa no celular", "manda o contrato.pdf pro meu celular" | Continua a conversa pelo Telegram: veja [No celular](#no-celular) |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
 Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livremente e ela usa as mesmas ferramentas.
@@ -302,6 +303,33 @@ Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta a
 O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
+
+### No celular
+
+Fale com ele pelo Telegram, de qualquer lugar. O PC precisa estar ligado, com o aplicativo aberto, nem que seja na bandeja.
+
+Para conectar, uma vez só:
+
+1. No Telegram, abra a conversa com o [@BotFather](https://t.me/BotFather), mande `/newbot` e escolha um nome e um @.
+2. Copie o código que ele devolver e cole em Configurações, na aba **Celular**. Esse código é uma senha: não mostre em gravação nem em live.
+3. No celular, abra o seu bot, toque em Começar e mande o número de 8 dígitos que aparece no PC.
+4. No PC, confira o nome e clique em **Sou eu, conectar**.
+
+| Do celular | O que acontece |
+|---|---|
+| "me lembra de ligar pro João às 15h", "o que tenho amanhã?" | Mexe na mesma agenda, tarefas, notas e memória do PC |
+| "como está o PC?", "me avisa quando o render terminar" | Conta ou avisa por lá |
+| "pesquisa o preço do dólar", "segunda opinião: ..." | Usa a IA que você já configurou |
+| Um áudio de até 2 minutos | Ele transcreve no PC, mostra o que ouviu e responde. Precisa da escuta deste app e do `ffmpeg` |
+| Uma foto, com ou sem legenda | Vai para a IA em uso, que precisa entender imagens |
+| "manda o contrato.pdf pro meu celular" | Procura nas pastas liberadas e pede o seu toque antes de mandar. Vem desligado; até 49 MB |
+| `/parar`, `/nova`, `/ajuda` | Para o que está fazendo, começa outra conversa, mostra o que dá para pedir |
+
+**De longe ele pode menos.** Pelo celular ele não abre programas, não mexe em janelas, não vê a tela, não cria nem apaga arquivos, não manda serviço para agentes e não muda ajustes, nem com o "Permitir tudo" ligado. O que pede confirmação aparece como dois botões na conversa.
+
+A conversa do celular é separada da que está na tela, mas as ações aparecem em "O que eu fiz", marcadas com "pelo celular". Mensagem com mais de 10 minutos, mandada com o PC desligado, não é executada: ele avisa quando voltar. Mensagem encaminhada é lida como texto de outra pessoa, nunca como pedido seu.
+
+Por voz, no PC: "desliga o celular", "para de me avisar no celular", "liga os arquivos no celular". Se o celular sumir, diga "desliga o celular" ou clique em **Desconectar**.
 
 ### Ver a sua tela
 
