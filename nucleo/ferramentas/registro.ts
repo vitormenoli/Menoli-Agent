@@ -40,6 +40,8 @@ export interface Ferramenta {
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
   perguntar?(args: Args): { titulo: string; detalhe: string } | null;
+  /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
+  sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;

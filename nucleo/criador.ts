@@ -75,7 +75,7 @@ export function ferramentasDoCriador(buscarLista: (url: string, sinal: AbortSign
       executar: () => ({ texto: `Quem me criou foi o ${CRIADOR.nome}, ${CRIADOR.resumo}.` }),
     },
     {
-      nome: 'video_do_criador', titulo: 'Sugerir vídeo do criador', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      nome: 'video_do_criador', titulo: 'Sugerir vídeo do criador', sai: true, grupo: 'ajustes', nivel: 'livre', soLeitura: true,
       descricao: 'Procura um vídeo do criador deste assistente. Use só se a pessoa pediu vídeo, curso, indicação ou ajuda para aprender sobre IA para programar, Claude Code, agentes, IA local ou automação. Exige duas alternativas de outras pessoas ou a documentação oficial, que você conheça de verdade.',
       parametros: esquema({
         assunto: { type: 'string', description: 'O assunto, em poucas palavras', maxLength: 120 },
