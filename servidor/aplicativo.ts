@@ -357,7 +357,13 @@ export class Aplicativo {
         return this.dono.convidar(false);
       },
       desligarSemCensura: () => this.desligarSemCensura(),
-      ditado: (sim) => (sim ? this.ditado.ligar() : this.ditado.desligar() ? 'Ditado desligado.' : 'O ditado já está desligado.'),
+      ditado: (sim) => {
+        if (!sim) return this.ditado.desligar() ? 'Ditado desligado.' : 'O ditado já está desligado.';
+        const texto = this.ditado.ligar();
+        // Os dois juntos mandariam para o Google o que era só para escrever.
+        this.aoVivo?.encerrar();
+        return texto;
+      },
       aparelhos: () => this.aparelhos,
       guardaCopiados: () => this.vigiaDeCopia.existe,
       apertar: async () => {
@@ -688,7 +694,7 @@ export class Aplicativo {
       clearTimeout(prazo);
       const { deposito, cofre } = this.o;
       // O modo sem censura promete que nada sai do PC, e sem a tela aberta ninguém responde às confirmações.
-      if (!podeAoVivo(deposito.ler().config.voz) || this.semCensura.estado !== 'desligado' || !this.clientes.size) return s.close(4403, 'desligada');
+      if (!podeAoVivo(deposito.ler().config.voz) || this.semCensura.estado !== 'desligado' || this.ditado.ligado || !this.clientes.size) return s.close(4403, 'desligada');
       this.aoVivo?.encerrar();
       const minha = conversa = this.aoVivo = new ConversaAoVivo({
         tela: { mandar: (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }, som: (b) => { if (s.readyState === s.OPEN) s.send(b); } },

@@ -48,9 +48,11 @@ public static class MDitado {
   if (!documento && (Segredo.IsMatch(nome) || Segredo.IsMatch(id.Replace('_', ' ').Replace('-', ' ')))) return "senha";
   if (!c.IsEnabled || !c.IsKeyboardFocusable) return "sem_campo";
   // Em um navegador, "documento" é a página inteira, sem nenhum campo clicado.
-  if (documento) return c.FrameworkId == "Chrome" || c.FrameworkId == "Gecko" ? "sem_campo" : "";
+  if (documento && (c.FrameworkId == "Chrome" || c.FrameworkId == "Gecko")) return "sem_campo";
   object v; bool temValor = e.TryGetCurrentPattern(System.Windows.Automation.ValuePattern.Pattern, out v);
   if (temValor && ((System.Windows.Automation.ValuePattern)v).Current.IsReadOnly) return "sem_campo";
+  // Um leitor de PDF também é um documento, e nele uma letra pode ser um atalho.
+  if (documento) { object d; return e.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern, out d) && Equals(((System.Windows.Automation.TextPattern)d).DocumentRange.GetAttributeValue(System.Windows.Automation.TextPattern.IsReadOnlyAttribute), true) ? "sem_campo" : ""; }
   return temValor || c.ControlType == System.Windows.Automation.ControlType.Edit ? "" : "sem_campo";
  }
 
@@ -71,7 +73,10 @@ public static class MDitado {
   return r;
  }
 
+ static bool Presa() { foreach (int m in new int[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) if ((GetAsyncKeyState(m) & 0x8000) != 0) return true; return false; }
+ // Espera soltarem Ctrl, Shift, Alt e Windows antes de olhar o campo: um Tab nessa espera poderia levar a um campo de senha.
  static Lido NoCampo(string campo) {
+  for (int i = 0; Presa(); i++) { if (i >= 20) throw new Exception("teclas"); Thread.Sleep(50); }
   Lido r = Foco(); if (r.bloqueio != "") throw new Exception(r.bloqueio); if (r.campo != campo) throw new Exception("mudou"); return r;
  }
  static uint Quando() { ULTIMA u = new ULTIMA(); u.len = 8; return GetLastInputInfo(ref u) ? u.quando : 0; }
@@ -80,10 +85,7 @@ public static class MDitado {
 
  // Tudo em um envio só: nada que a pessoa digite entra no meio, e o foco não muda entre uma letra e outra.
  static void Mandar(List<TECLA> t, IntPtr janela) {
-  for (int i = 0; ; i++) {
-   bool presa = false; foreach (int m in new int[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) presa |= (GetAsyncKeyState(m) & 0x8000) != 0;
-   if (!presa) break; if (i >= 20) throw new Exception("teclas"); Thread.Sleep(50);
-  }
+  if (Presa()) throw new Exception("teclas");
   if (GetForegroundWindow() != janela) throw new Exception("mudou");
   if (SendInput((uint)t.Count, t.ToArray(), Marshal.SizeOf(typeof(TECLA))) != t.Count) throw new Exception("barrado");
   Thread.Sleep(40); tique = Quando();
