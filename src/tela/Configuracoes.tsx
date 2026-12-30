@@ -1,4 +1,4 @@
-import { PACOTES, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
+import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { separarAtivacao } from '../../nucleo/texto';
@@ -209,7 +209,7 @@ function EscolherVozLocal({ url, valor, aoMudar }: { url: string; valor: string;
   const provar = async (id: string) => {
     setOuvindo(id); setErro('');
     try {
-      tocarSom(await pedirFala(pegarToken(), 'Oi! Eu posso falar assim. O que você acha desta voz?', undefined, id), () => undefined);
+      tocarSom(await pedirFala(pegarToken(), 'Oi! Eu posso falar assim. O que você acha desta voz?', null, undefined, id), () => undefined);
     } catch (e) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); }
     setOuvindo('');
   };
@@ -227,6 +227,34 @@ function EscolherVozLocal({ url, valor, aoMudar }: { url: string; valor: string;
 }
 
 /** Todas as vozes embutidas, com prévia gravada: dá para ouvir antes de baixar qualquer coisa. */
+const memoriaDaVoz = (id: number): string => {
+  const p = PACOTES.find((x) => x.id === pacoteDaVoz(id));
+  return p?.placa ? `Usa cerca de ${(MEMORIA_MB[p.id] / 1000).toFixed(1).replace('.', ',')} GB da placa de vídeo. OBS, editor de vídeo, render e jogo em tela cheia têm preferência, e a voz volta depois.` : 'Usa a memória do PC, não a da placa de vídeo.';
+};
+
+function Tom() {
+  const c = useEstado((s) => s.retrato!.config.voz);
+  const [tom, setTom] = useState(c.tom);
+  const [erro, setErro] = useState('');
+  const parar = useRef<() => void>(() => undefined);
+  useEffect(() => { setTom(c.tom); }, [c.tom]);
+  useEffect(() => () => parar.current(), []);
+  const ouvir = async () => {
+    parar.current();
+    setErro('');
+    try { const som = await pegarPrevia(c.vozEmbutida, { ...c, tom }); parar.current = tocarSom(som, () => undefined, c.volume).parar; } catch (e) { setErro(e instanceof Error ? e.message : 'A prévia falhou.'); }
+  };
+  const nome = Math.abs(tom) < 0.01 ? 'normal' : `${Math.abs(tom).toFixed(1).replace('.', ',')} ${tom < 0 ? 'mais grosso' : 'mais fino'}`;
+  return (
+    <div className="campo"><label htmlFor="tom">Tom: {nome}</label>
+      <input id="tom" type="range" min={-4} max={4} step={0.5} value={tom} onChange={(e) => { const t = Number(e.target.value); setTom(t); configurar({ voz: { tom: t } }); }} />
+      {c.falar === 'embutido' && <span className="junto"><button onClick={() => void ouvir()}>Ouvir como fica</button>{tom !== 0 && <button onClick={() => { setTom(0); configurar({ voz: { tom: 0 } }); }}>Tom normal</button>}</span>}
+      <small>Trocar de voz volta o tom para o normal.</small>
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
 function LojaDeVozes() {
   const r = useEstado((s) => s.retrato)!;
   const atual = r.config.voz.vozEmbutida;
@@ -252,9 +280,9 @@ function LojaDeVozes() {
     <ul className="vozes" role="radiogroup" aria-label={pacote === 'leve' ? 'Vozes leves' : `Vozes do ${PACOTES.find((p) => p.id === pacote)!.nome}`}>
       {VOZES.filter((v) => v.pacote === pacote).map((v) => (
         <li key={v.id}>
-          <label><input type="radio" name="voz-embutida" disabled={!pronta} checked={v.id === atual} onChange={() => configurar({ voz: { vozEmbutida: v.id } })} />{v.nome}</label>
-          {pronta && <button aria-label={`Testar ${v.nome} com o meu nome`} onClick={() => void tocar(`t${v.id}`, () => pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, undefined, String(v.id)))}>{tocando === `t${v.id}` ? 'Falando…' : 'Testar'}</button>}
-          <button aria-label={`${tocando === `p${v.id}` ? 'Parar' : 'Ouvir'} a prévia de ${v.nome}`} onClick={() => { if (tocando === `p${v.id}`) parar.current(); else void tocar(`p${v.id}`, () => pegarPrevia(v.id)); }}>{tocando === `p${v.id}` ? 'Parar' : 'Prévia'}</button>
+          <label><input type="radio" name="voz-embutida" disabled={!pronta} checked={v.id === atual} onChange={() => { configurar({ voz: { vozEmbutida: v.id, tom: 0 } }); void tocar(`p${v.id}`, () => pegarPrevia(v.id, null)); }} />{v.nome}</label>
+          {pronta && <button aria-label={`Testar ${v.nome} com o meu nome`} onClick={() => void tocar(`t${v.id}`, () => pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, v.id === atual ? r.config.voz : null, undefined, String(v.id)))}>{tocando === `t${v.id}` ? 'Falando…' : 'Testar'}</button>}
+          <button aria-label={`${tocando === `p${v.id}` ? 'Parar' : 'Ouvir'} a prévia de ${v.nome}`} onClick={() => { if (tocando === `p${v.id}`) parar.current(); else void tocar(`p${v.id}`, () => pegarPrevia(v.id, r.config.voz)); }}>{tocando === `p${v.id}` ? 'Parar' : 'Prévia'}</button>
         </li>
       ))}
     </ul>
@@ -355,7 +383,9 @@ export function Voz({ simples }: { simples?: boolean }) {
           <select value={v.vozNavegador} onChange={(e) => mudar({ vozNavegador: e.target.value })}><option value="">Escolher sozinho</option>{vozes.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}</select>
         </Campo>
       )}
-      {v.falar !== 'desligado' && !(v.falar === 'embutido' && v.vozEmbutida > 10) && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {v.falar === 'embutido' && v.vozEmbutida > 10 && !simples && <Chave nome="Deixar a voz sempre pronta" dica={`Responde sem esperar. ${memoriaDaVoz(v.vozEmbutida)}`} ligada={v.semprePronta} aoMudar={(semprePronta) => mudar({ semprePronta })} />}
+      {v.falar !== 'desligado' && !simples && <Tom />}
+      {v.falar !== 'desligado' && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
       {v.falar !== 'desligado' && !simples && <Campo nome={`Volume: ${Math.round(v.volume * 100)}%`} dica={v.falar === 'navegador' ? 'A voz do navegador não passa de 100%.' : ''}><input type="range" min={0.05} max={1.5} step={0.05} value={v.volume} onChange={(e) => mudar({ volume: Number(e.target.value) })} /></Campo>}
       {embutido && !simples && <Campo nome="Pasta dos modelos de voz" dica={`Vazio usa a pasta de dados. Agora: ${r.vozes.pasta}`}><Texto valor={v.pastaModelos} aoSalvar={(pastaModelos) => mudar({ pastaModelos })} spellCheck={false} /></Campo>}
       {local && (

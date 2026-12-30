@@ -8,6 +8,7 @@ import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { Janela, Medidor } from './Pecas';
+import { Espera } from './Socorro';
 
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
 
@@ -21,7 +22,11 @@ function Palco() {
     try { cena.current = new Cena(caixa.current!); } catch { setSemVideo(true); }
     return () => { cena.current?.fechar(); cena.current = null; };
   }, []);
-  useEffect(() => { if (config) cena.current?.configurar(config); }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
+  useEffect(() => {
+    if (!config) return;
+    // Sem placa de vídeo livre, o núcleo simples entra no lugar e o resto da tela continua.
+    try { cena.current?.configurar(config); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
+  }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);
@@ -52,6 +57,7 @@ function Legenda() {
   const servidor = useEstado((s) => s.servidor);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const carregandoVoz = useEstado((s) => s.carregandoVoz);
+  const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const caixa = useRef<HTMLDivElement>(null);
   const era = ouviu ? comecoParecido(ouviu, nome) : '';
   const ensinar = () => {
@@ -72,7 +78,8 @@ function Legenda() {
           {resposta.texto.replace(/\*\*/g, '')}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
-        : !pergunta && !parcial && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
+        : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
+      {microfoneMudo && servidor === 'dormindo' && <div className="mic-mudo" role="status"><b>Seu microfone está no mudo</b>{microfoneMudo}. Ligue o som nele para eu te ouvir.</div>}
       {carregandoVoz && <p className="autor" role="status">Carregando a voz…</p>}
       {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
     </div>
@@ -143,7 +150,8 @@ function Conversa() {
   const falas = useEstado((s) => s.falas);
   const nome = useEstado((s) => s.retrato?.config.nome);
   const fim = useRef<HTMLDivElement>(null);
-  useEffect(() => fim.current?.scrollIntoView(), [falas.length]);
+  // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
+  useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length]);
   return (
     <Janela titulo="Conversa" estreita>
       <div className="rolar conversa">
@@ -172,6 +180,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const janela = useEstado((s) => s.janela);
   const esperandoNome = useEstado((s) => s.atento) && estado === 'dormindo';
   const gasto = useEstado((s) => s.gasto);
+  const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const [gaveta, setGaveta] = useState(false);
   const tema = retrato?.config.tema ?? 'verde';
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
@@ -185,10 +194,11 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   return (
     <>
       <Palco />
+      {!retrato && <Espera />}
       {retrato && (
         <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
           <header className="topo">
-            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : microfoneMudo && estado === 'dormindo' ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">

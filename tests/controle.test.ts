@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import type { DaEscuta, DoCliente, DoServidor } from '../nucleo/protocolo';
 
-const aberto = { nome: 'teste', trocado: false, temSom: true, fechar: () => undefined };
+const aberto = { nome: 'teste', trocado: false, temSom: true, sinalEm: Date.now(), fechar: () => undefined };
 let abrir: (id: string) => Promise<typeof aberto> = async () => aberto;
 vi.mock('../src/voz/audio', () => ({
   nivel: { fala: 0 }, audio: () => ({ state: 'running' }), paraWav: () => new Blob(), DetectorDeFala: class {},
