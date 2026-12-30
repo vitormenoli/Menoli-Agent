@@ -3,7 +3,6 @@ import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { Copiados, falouDoCopiado, interpretarCopiados, MAX_COPIADO, pareceSegredo } from '../nucleo/copiados';
-import { soPermitido } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
 import type { Contexto } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
@@ -44,15 +43,19 @@ describe('a lista', () => {
 it.each([
   ['o que eu copiei', 'ver_copiados'], ['mostra o histórico do copiar', 'ver_copiados'], ['limpa o que eu copiei', 'limpar_copiados'], ['Apaga tudo que eu copiei', 'limpar_copiados'], ['copia o 2 de novo', 'copiar_de_novo'],
 ])('"%s"', (t, acao) => expect(interpretar(t, agora)).toMatchObject({ acao }));
-it('ligar por voz vira ajuste, e o ajuste não deixa ligar', () => {
+it('ligar por voz vira ajuste', () => {
   expect(interpretarCopiados('liga o histórico do copiar')).toEqual({ acao: 'ajustar', args: { opcao: 'historico_do_copiar', valor: 'sim' } });
   expect(interpretarCopiados('para de guardar o que eu copio')).toMatchObject({ args: { valor: 'não' } });
-  expect(() => soPermitido({ guardarCopiados: true })).toThrow('clique');
-  expect(soPermitido({ guardarCopiados: false })).toEqual({ guardarCopiados: false });
   expect(configPadrao().guardarCopiados).toBe(false);
   expect(interpretarCopiados('resume o que eu copiei')).toBeNull();
   expect(falouDoCopiado('resume o que eu copiei')).toBe(true);
   expect(falouDoCopiado('que horas são')).toBe(false);
+});
+
+it('texto grande e estranho não trava o programa', () => {
+  const antes = performance.now();
+  for (const t of [`senha${' '.repeat(49_000)}x`, 'token '.repeat(8000), '1 '.repeat(24_000), 'a://b:'.repeat(8000)]) pareceSegredo(t);
+  expect(performance.now() - antes).toBeLessThan(2000);
 });
 
 describe('ferramentas', () => {

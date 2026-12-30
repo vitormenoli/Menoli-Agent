@@ -76,11 +76,11 @@ Velocidade, letra, espelho e voz ficam guardados. Dá para mudar antes de abrir:
 
 ### Histórico do copiar
 
-No Windows, ligue em **Configurações**, na aba **Memória**. Ele guarda os últimos 30 textos que você copiar, e tudo some quando o Menoli fecha ou quando você desliga a opção.
+No Windows, diga "liga o histórico do copiar" e confirme na tela, ou ligue em **Configurações**, na aba **Memória**. Ele guarda os últimos 30 textos que você copiar, e tudo some quando o Menoli fecha ou quando você desliga a opção.
 
 - "o que eu copiei" mostra a lista na tela. "Copia o 2 de novo" põe o segundo de volta para colar.
 - "resume o que eu copiei" entrega à IA só esse item. A lista ela nunca recebe.
-- "limpa o que eu copiei" esquece tudo. "Desliga o histórico do copiar" para de guardar. Para ligar, só com clique.
+- "limpa o que eu copiei" esquece tudo. "Desliga o histórico do copiar" para de guardar.
 
 Imagens e arquivos não entram, nem o que o programa de senhas marca como particular, nem o que parece senha, chave, código de verificação ou cartão. Essa última parte é um palpite pelo formato do texto: uma senha feita de palavras comuns pode passar.
 
