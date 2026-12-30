@@ -1,8 +1,9 @@
 /** Junta o microfone em blocos e manda para a página, que decide o que é fala. */
 class Gravador extends AudioWorkletProcessor {
-  constructor() {
+  constructor({ processorOptions }) {
     super();
-    this.bloco = new Float32Array(2048);
+    this.tamanho = processorOptions?.tamanho ?? 2048;
+    this.bloco = new Float32Array(this.tamanho);
     this.i = 0;
   }
   process([entrada]) {
@@ -12,7 +13,7 @@ class Gravador extends AudioWorkletProcessor {
         this.bloco[this.i++] = amostra;
         if (this.i === this.bloco.length) {
           this.port.postMessage(this.bloco);
-          this.bloco = new Float32Array(2048);
+          this.bloco = new Float32Array(this.tamanho);
           this.i = 0;
         }
       }

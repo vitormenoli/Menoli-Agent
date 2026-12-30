@@ -1,3 +1,4 @@
+import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -11,7 +12,7 @@ export function configPadrao(): Config {
     corpo: 'nucleo',
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', vozNavegador: '', velocidade: 1.05,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', interromper: 'fala', grafias: [], vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -56,10 +57,14 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const t = objeto(m.trabalhador);
   const a = atual.voz;
   const voz: ConfigVoz = {
-    ouvir: um(v.ouvir, ['navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
-    falar: um(v.falar, ['navegador', 'local', 'desligado'], a.falar),
+    ouvir: um(v.ouvir, ['embutido', 'navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
+    falar: um(v.falar, ['embutido', 'navegador', 'local', 'desligado'], a.falar),
     sempreOuvindo: typeof v.sempreOuvindo === 'boolean' ? v.sempreOuvindo : a.sempreOuvindo,
     microfone: texto(v.microfone, 200, a.microfone),
+    interromper: um(v.interromper, ['fala', 'nome'], a.interromper),
+    grafias: lista(v.grafias, a.grafias, 12).map((g) => g.slice(0, 40)),
+    vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(VOZES.length, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
+    pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
     velocidade: typeof v.velocidade === 'number' && Number.isFinite(v.velocidade) ? Math.min(1.8, Math.max(0.6, v.velocidade)) : a.velocidade,
     urlLocal: typeof v.urlLocal === 'string' ? urlSegura(v.urlLocal) ?? a.urlLocal : a.urlLocal,
@@ -85,6 +90,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
 
   const ids = CATALOGO.map((p) => p.id);
   const cerebro = um(m.cerebro, ['comandos', ...ids], atual.cerebro);
+  const nomeNovo = typeof m.nome === 'string' && m.nome.trim() !== atual.nome;
+  if (nomeNovo && !Array.isArray(v.grafias)) voz.grafias = [];
   const nome = texto(m.nome, 24, atual.nome).replace(/[^\p{L}\p{N} '-]/gu, '').trim();
   return {
     nome: nome.length >= 2 ? nome : atual.nome,

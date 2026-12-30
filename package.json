@@ -1,6 +1,6 @@
 {
   "name": "menoli-assistente",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Menoli: assistente pessoal de voz com núcleo 3D, em português, que roda no seu PC com a IA que você escolher.",
   "author": "Vitor Menoli (https://vitormenoli.com/)",
   "license": "MIT",
@@ -21,7 +21,9 @@
     "build:pages": "vite build --mode pages --outDir dist-pages",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run test && npm run build && npm run build:pages"
+    "check": "npm run typecheck && npm run test && npm run build && npm run build:pages",
+    "app": "npm run build && electron .",
+    "instalador": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -29,6 +31,7 @@
     "@fontsource-variable/space-grotesk": "^6.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sherpa-onnx-node": "^2.0.4",
     "three": "^0.188.0",
     "ws": "^8.23.4",
     "zustand": "^5.1.1"
@@ -40,9 +43,46 @@
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "~6.0.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "main": "dist-app/principal.cjs",
+  "build": {
+    "appId": "com.vitormenoli.assistente",
+    "productName": "Menoli",
+    "directories": {
+      "output": "instalador"
+    },
+    "files": [
+      "dist/**",
+      "dist-servidor/**",
+      "dist-app/**",
+      "plugins/**",
+      "vozes/**",
+      "build/*.png",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**",
+      "plugins/**",
+      "vozes/**"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": false,
+      "artifactName": "Menoli-Instalador-${version}.${ext}"
+    }
   }
 }

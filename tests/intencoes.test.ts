@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extrairQuando, falarQuando } from '../nucleo/datas';
 import { interpretar, interpretarVarios } from '../nucleo/intencoes';
-import { ehEco, normalizar, paraFalar, pedeSilencio, separarAtivacao } from '../nucleo/texto';
+import { ehEco, normalizar, paraFalar, pedeSilencio, emFrases, separarAtivacao } from '../nucleo/texto';
 
 // quarta-feira, 30/12/2026, 10:00
 const agora = new Date(2026, 11, 30, 10, 0, 0);
@@ -140,14 +140,30 @@ it('entende o estado do PC mesmo com o reconhecimento de voz trocando palavras',
   expect(interpretarVarios('como limpar meu computador', agora)).toBeNull();
 });
 
+describe('dividir a resposta para falar', () => {
+  it('não perde texto e não corta número', () => {
+    const t = 'Oi! Seu PC usa 3.5 GB. Posso abrir programas, criar tarefas, procurar arquivos, marcar compromissos, ver o clima, contar o que mudou no seu PC, desfazer o que fiz e avisar na hora certa.';
+    const f = emFrases(t);
+    expect(f.join(' ')).toBe(t);
+    expect(f.length).toBeGreaterThan(1);
+    expect(Math.max(...f.map((x) => x.length))).toBeLessThanOrEqual(165);
+  });
+  it('aguenta texto vazio e palavra enorme', () => { expect(emFrases(' ')).toEqual([]); expect(emFrases('a'.repeat(400)).join('')).toHaveLength(400); });
+});
+
 describe('nome mal transcrito pela voz', () => {
   it.each([
     ['Manoli, tudo bem?', 'tudo bem?'], ['Me não li, tudo bem?', 'tudo bem?'], ['Minha oli, que horas são?', 'que horas são?'],
-    ['Ô Menoli, como está meu PC?', 'como está meu PC?'], ['tudo bem, Menoli?', 'tudo bem'], ['Oi Menole', ''],
+    ['Ô Menoli, como está meu PC?', 'como está meu PC?'], ['tudo bem, Menoli?', 'tudo bem'], ['Oi Menole', ''], ['E Menoli, que horas são?', 'que horas são?'], ['Menoli, e que horas são?', 'que horas são?'], ['Menor lhe, tudo bem?', 'tudo bem?'],
   ])('%s chama', (t, resto) => expect(separarAtivacao(t, 'Menoli')).toEqual({ chamou: true, resto }));
   it.each([
     'melhor deixar para depois', 'me ouve agora', 'menos barulho aí', 'menina, vem cá', 'me ligue mais tarde', 'manual do carro', 'mais um minuto',
     'eu vi o vídeo do Menoli', 'o Menoli é legal', 'animal bonito', 'não me diga', '',
   ])('%s não chama', (t) => expect(separarAtivacao(t, 'Menoli').chamou).toBe(false));
+  it('aprende como o nome sai na voz da pessoa', () => {
+    expect(separarAtivacao('Mendo ali, tudo bem?', 'Menoli').chamou).toBe(false);
+    expect(separarAtivacao('Mendo ali, tudo bem?', 'Menoli', ['Mendo ali'])).toEqual({ chamou: true, resto: 'tudo bem?' });
+    expect(separarAtivacao('Zeh, toca aí', 'Zoe', ['Zeh oi']).chamou).toBe(false);
+  });
   it('nome curto só vale igual', () => expect(separarAtivacao('Zeca chegou', 'Zé').chamou).toBe(false));
 });

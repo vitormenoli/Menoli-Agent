@@ -2,12 +2,79 @@
 
 | Opção | Precisa instalar | O som sai do PC? |
 |---|---|---|
-| Navegador | Não | Pode sair, para o fabricante do navegador |
+| Embutida | Baixar uma vez, cerca de 620 MB, pelo próprio app | Não |
+| Navegador (só fora do aplicativo) | Não | Pode sair, para o fabricante do navegador |
 | No aparelho | O navegador baixa o pacote de português | Não |
 | Servidor local | Sim | Não |
 | Só texto | Não | Não |
 
-Sem "Ficar ouvindo o nome", o microfone só abre pelo botão ou com Ctrl+Espaço. Para interromper uma fala, diga o nome do assistente, diga "para" ou aperte Esc. Com caixas de som altas, use fone: o microfone pode ouvir o próprio assistente.
+Sem "Ficar ouvindo o nome", o microfone só abre pelo botão ou com Ctrl+Espaço. Para interromper uma fala, aperte Esc ou fale. Com caixas de som altas, use fone: o microfone pode ouvir o próprio assistente.
+
+## Voz embutida
+
+Em **Configurações > Voz**, clique em **Baixar as vozes**. O app baixa três modelos da página oficial do [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), confere cada arquivo e passa a ouvir e falar sozinho, no processador, sem outro programa aberto. São 10 vozes leves. Com os modelos carregados, o app usa cerca de 1,6 GB de memória.
+
+**Ouvir antes de baixar.** Toda voz tem um botão **Prévia**, que toca uma gravação pronta. Depois de baixada, **Testar** fala com o nome que você deu ao assistente.
+
+### Vozes de estúdio
+
+São vozes mais naturais. Cada modelo é um download separado e opcional, feito dentro do app. Por enquanto, só no Windows.
+
+| Modelo | Download | Placa de vídeo | Para que serve |
+|---|---|---|---|
+| Qwen3-TTS (recomendado) | 2,7 GB | Sim | Voz masculina grave, com o mesmo timbre em toda frase; começa em cerca de 0,2 s |
+| VoxCPM2 | 3,0 GB | Sim | Boa pronúncia; começa em cerca de 0,3 s |
+| Qwen3-TTS por descrição | 2,8 GB | Sim | Começa em cerca de 0,1 s, mas o timbre muda entre as frases |
+| Chatterbox | 2,1 GB | Sim | Demora 4 a 5 s para começar |
+| Pocket TTS | 155 MB | Não | Leve, mas erra o nome Menoli |
+
+O primeiro modelo baixado traz junto o programa que roda todos, de 59 MB. Os tempos são de uma RTX 3060, com o modelo já carregado. Carregar leva de 4 a 6 s.
+
+Tom medido em 10 frases diferentes, com a mesma voz:
+
+| Voz | Média | Menor | Maior |
+|---|---|---|---|
+| Qwen3-TTS, Homem calmo | 112 Hz | 93 Hz | 122 Hz |
+| Qwen3-TTS por descrição, Homem calmo | 106 Hz | 82 Hz | 141 Hz |
+| VoxCPM2, Homem calmo | 104 Hz | 82 Hz | 132 Hz |
+
+- As vozes foram criadas por descrição, seguem uma amostra feita assim ou vêm prontas no modelo. As do Pocket são de [vozes liberadas pelos autores](https://huggingface.co/kyutai/tts-voices). Os nomes seguem o tom medido de cada amostra: abaixo de 160 Hz é homem, acima de 180 Hz é mulher.
+- Rodam em um programa escondido, o [audio.cpp](https://github.com/0xShug0/audio.cpp), que só atende este PC.
+- Os modelos que usam a placa ocupam cerca de 3 GB dela e largam depois de 10 minutos parados.
+- A Voz 7 assume sozinha quando falta memória na placa ou quando o OBS, o Premiere, o After Effects, o DaVinci Resolve, o CapCut, o Blender ou o ffmpeg está aberto. Com a voz já carregada, o app confere isso a cada 30 s e devolve a placa.
+- Se a internet cair, o download continua de onde parou. O arquivo inteiro é conferido no fim.
+- Tudo fica na pasta `menoli-estudio`, dentro da pasta das vozes. **Remover** apaga só o que o app baixou.
+- O controle de velocidade não vale para elas.
+
+**Se ele não atender pelo nome,** use **Ensinar meu nome**: você fala o nome cinco vezes e ele guarda como o seu jeito de falar é escrito.
+
+**Interromper.** Quando você fala, ele pausa e decide:
+
+| Você | Ele |
+|---|---|
+| Faz barulho, tosse ou diz "ahã", "tá", "hum" | Continua de onde parou |
+| Diz "para", "pode parar", "tá bom, chega", "não" | Para |
+| Diz "espera", "peraí, deixa eu falar" | Para e fica ouvindo |
+| Diz "não para" ou "continua" | Continua |
+| Faz um pedido ou fala uma frase | Para e atende |
+
+Depois de cada resposta, ele ainda escuta por 8 s sem precisar do nome. Nesse tempo, tosse, "hum" e frases que o reconhecedor inventa no silêncio são ignoradas; "sim", "não" e "ok" valem.
+
+Uma frase dita para outra pessoa pode interromper. Se isso atrapalhar, escolha **Só o nome ou "para"**. A voz do navegador não pode ser pausada, então nela vale sempre essa opção.
+
+Medido em um PC com 6 núcleos, com vozes sintéticas no lugar do microfone:
+
+| Teste | Resultado |
+|---|---|
+| Chamar pelo nome "Menoli" | 36 de 40 |
+| Frases parecidas que não deviam chamar | 0 de 40 chamaram |
+| Pedido no meio da fala | 9 de 9 |
+| "Para", "chega", "Menoli, para" | 7 de 9 |
+| "Ahã", "hum", "tá", "é" | 12 de 12 ignorados |
+| Teclado, tosse e palma, simulados | 12 de 12 ignorados |
+| Tempo até pausar | 159 ms (mediana), 225 ms (pior) |
+
+O eco com caixas de som e o microfone de verdade ainda **não foram medidos**.
 
 ## Servidor local
 

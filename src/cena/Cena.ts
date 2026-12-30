@@ -7,6 +7,7 @@ import type { Config, EstadoNucleo } from '../../nucleo/tipos';
 import { nivel } from '../voz/audio';
 import { Avatar } from './Avatar';
 import { MODOS, PALETAS } from './paletas';
+import { aoMudarTela, telaVisivel } from '../visivel';
 
 const RUIDO = /* glsl */ `
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;} vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
@@ -80,6 +81,7 @@ export class Cena {
   private readonly ponteiro = new THREE.Vector2();
   private antes = 0;
   private quadro = 0;
+  private pararDeOlhar: () => void = () => undefined;
   private entrada = 0;
   private readonly calmo = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly observador: ResizeObserver;
@@ -100,13 +102,13 @@ export class Cena {
     this.observador = new ResizeObserver(() => this.medir());
     this.observador.observe(caixa);
     addEventListener('pointermove', this.mover, { passive: true });
-    document.addEventListener('visibilitychange', this.visivel);
+    this.pararDeOlhar = aoMudarTela(this.visivel);
   }
 
   private mover = (e: PointerEvent): void => { this.ponteiro.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
   private visivel = (): void => {
     cancelAnimationFrame(this.quadro);
-    if (!document.hidden) { this.antes = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
+    if (telaVisivel()) { this.antes = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
   };
 
   mostrar(estado: EstadoNucleo): void { this.estado = estado; }
@@ -268,7 +270,7 @@ export class Cena {
     cancelAnimationFrame(this.quadro);
     this.observador.disconnect();
     removeEventListener('pointermove', this.mover);
-    document.removeEventListener('visibilitychange', this.visivel);
+    this.pararDeOlhar();
     this.composer?.dispose();
     this.cena.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } });
     this.render.dispose();

@@ -43,39 +43,54 @@ export class DetectorDeFala {
   private falando = false;
   private silencio = 0;
   private forte = 0;
+  /** Tempo de som alto nesta fala, sem contar o trecho guardado de antes. */
+  private somMs = 0;
   private antes: Float32Array[] = [];
   private blocos: Float32Array[] = [];
 
-  constructor(private readonly taxa: number, private readonly aoTerminar: (blocos: Float32Array[]) => void) {}
+  /** Aumenta enquanto ele fala e o ambiente faz barulho, para não ficar pausando à toa. */
+  exigencia = 1;
+  /** Quanto silêncio encerra uma fala. */
+  silencioMs = 800;
+
+  constructor(
+    private readonly taxa: number,
+    private readonly aoTerminar: (blocos: Float32Array[], volumeMedio: number) => void,
+    private readonly aoComecar: () => void = () => undefined,
+    private readonly aoDescartar: () => void = () => undefined,
+  ) {}
 
   receber(b: Float32Array): void {
     const v = volume(b);
     const ms = (b.length / this.taxa) * 1000;
-    const alto = v > Math.max(0.012, this.ruido * 3);
+    const alto = v > Math.max(0.012, this.ruido * 3) * this.exigencia;
     if (!this.falando) {
       if (!alto) this.ruido = this.ruido * 0.95 + v * 0.05;
       this.antes.push(b);
       if (this.antes.length > 8) this.antes.shift();
       this.forte = alto ? this.forte + ms : 0;
-      if (this.forte > 90) { this.falando = true; this.silencio = 0; this.blocos = this.antes; this.antes = []; }
+      if (this.forte > 90) { this.falando = true; this.silencio = 0; this.somMs = this.forte; this.blocos = this.antes; this.antes = []; this.aoComecar(); }
       return;
     }
     this.blocos.push(b);
     this.silencio = alto ? 0 : this.silencio + ms;
+    if (alto) this.somMs += ms;
     const duracao = (this.blocos.length * b.length / this.taxa) * 1000;
-    if (this.silencio < 800 && duracao < 25_000) return;
+    if (this.silencio < this.silencioMs && duracao < 25_000) return;
     const pronta = this.blocos;
     this.falando = false;
     this.forte = 0;
     this.blocos = [];
-    if (duracao - this.silencio > 250) this.aoTerminar(pronta);
+    if (this.somMs <= 180) return this.aoDescartar();
+    const fortes = pronta.map(volume).filter((x) => x > 0.012);
+    this.aoTerminar(pronta, fortes.length ? fortes.reduce((s, x) => s + x, 0) / fortes.length : 0);
   }
 }
 
 export interface MicrofoneAberto { nome: string; /** O escolhido não estava ligado, então abriu o padrão. */ trocado: boolean; temSom: boolean; fechar: () => void }
 
 /** Abre o microfone para medir o volume e, no modo local, entregar os blocos de som. */
-export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Array, taxa: number) => void): Promise<MicrofoneAberto> {
+export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
   const som = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   let trocado = false;
   const fluxo = await navigator.mediaDevices.getUserMedia({ audio: microfone ? { ...som, deviceId: { exact: microfone } } : som }).catch((e: unknown) => {
@@ -84,16 +99,16 @@ export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Arr
     trocado = true;
     return navigator.mediaDevices.getUserMedia({ audio: som });
   });
-  const ctx = audio();
+  const ctx = proprio ?? audio();
   const fonte = ctx.createMediaStreamSource(fluxo);
-  const no = await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`).then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0 }));
+  const no = await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`).then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0, processorOptions: { tamanho: proprio ? 512 : 2048 } }));
   no.port.onmessage = (e: MessageEvent<Float32Array>) => {
     const v = volume(e.data);
     if (v > 0.0003) aberto.temSom = true;
     nivel.microfone = Math.min(1, v * 9);
     aoBloco?.(e.data, ctx.sampleRate);
   };
-  const aberto: MicrofoneAberto = { nome: fluxo.getAudioTracks()[0]?.label ?? '', trocado, temSom: false, fechar: () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; } };
+  const aberto: MicrofoneAberto = { nome: fluxo.getAudioTracks()[0]?.label ?? '', trocado, temSom: false, fechar: () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; if (proprio) void proprio.close(); } };
   fonte.connect(no);
   return aberto;
 }

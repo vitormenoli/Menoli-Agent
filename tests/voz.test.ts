@@ -1,0 +1,211 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { configPadrao, juntarConfig } from '../nucleo/config';
+import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES } from '../nucleo/vozes';
+import { Som } from '../src/voz/fala';
+import { InstaladorDeVozes, MODELOS_ESTUDIO } from '../servidor/voz/modelos';
+import { Registro } from '../app/registro';
+import { semConversa } from '../nucleo/erro';
+import { abrirWav, RECEITAS, VozEstudio } from '../servidor/voz/estudio';
+import { emWav, MotorDeVoz } from '../servidor/voz/motor';
+
+let pasta: string;
+let http: Server;
+let url: string;
+const conteudo = Buffer.from('modelo de mentira');
+const sha256 = createHash('sha256').update(conteudo).digest('hex');
+beforeEach(async () => {
+  pasta = mkdtempSync(join(tmpdir(), 'menoli-voz-'));
+  http = createServer((_q, r) => r.end(conteudo));
+  await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok));
+  url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/a.onnx`;
+});
+afterEach(() => { http.close(); rmSync(pasta, { recursive: true, force: true }); });
+
+describe('baixar os modelos de voz', () => {
+  const um = (extra = {}) => [{ pasta: '', url, bytes: conteudo.length, sha256, precisa: ['a.onnx'], ...extra }];
+  it('guarda o arquivo só quando ele é o esperado', async () => {
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um());
+    expect(i.estado().instaladas).toBe(false);
+    expect(await i.instalar()).toBe(true);
+    expect(i.estado()).toMatchObject({ instaladas: true, etapa: 'parado' });
+    expect(readFileSync(join(pasta, 'a.onnx'))).toEqual(conteudo);
+  });
+  it.each([{ sha256: '0'.repeat(64) }, { bytes: 5 }])('recusa arquivo trocado e não deixa sobra: %o', async (extra) => {
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um(extra));
+    expect(await i.instalar()).toBe(false);
+    expect(i.estado()).toMatchObject({ instaladas: false, erro: expect.stringMatching(/não usei/) });
+    expect(readdirSync(pasta)).toEqual([]);
+  });
+  it('continua de onde parou quando a internet cai no meio', async () => {
+    const pedidos: string[] = [];
+    http.removeAllListeners('request');
+    http.on('request', (q, res) => {
+      pedidos.push(q.headers.range ?? 'inteiro');
+      const de = Number(/bytes=(\d+)-/.exec(q.headers.range ?? '')?.[1] ?? 0);
+      if (de) { res.writeHead(206, { 'content-range': `bytes ${de}-${conteudo.length - 1}/${conteudo.length}` }); return res.end(conteudo.subarray(de)); }
+      res.writeHead(200, { 'content-length': conteudo.length });
+      res.write(conteudo.subarray(0, 6), () => setTimeout(() => res.destroy(), 30));
+    });
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um(), undefined, 1);
+    expect(await i.instalar()).toBe(true);
+    expect(pedidos).toEqual(['inteiro', 'bytes=6-']);
+    expect(readFileSync(join(pasta, 'a.onnx'))).toEqual(conteudo);
+  });
+  it('fechar o app no meio guarda o que já veio, e servidor que não continua manda tudo', async () => {
+    writeFileSync(join(pasta, 'a.onnx.parte'), 'xx');
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um());
+    expect(i.estado()).toMatchObject({ instaladas: false, parcial: 2, total: conteudo.length });
+    expect(await i.instalar()).toBe(true);
+    expect(readFileSync(join(pasta, 'a.onnx'))).toEqual(conteudo);
+  });
+  it('internet fora do ar deixa a parte guardada e explica', async () => {
+    writeFileSync(join(pasta, 'a.onnx.parte'), 'model');
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um({ url: 'http://127.0.0.1:1/' }), undefined, 1);
+    expect(await i.instalar()).toBe(false);
+    expect(i.estado()).toMatchObject({ parcial: 5, erro: expect.stringMatching(/está guardado/) });
+    i.remover();
+    expect(readdirSync(pasta)).toEqual([]);
+  });
+  it('não apaga pasta com o mesmo nome que não é dele', () => {
+    mkdirSync(join(pasta, 'motor'));
+    writeFileSync(join(pasta, 'motor', 'meu.txt'), 'meu');
+    mkdirSync(join(pasta, 'motor.incompleta-minha'));
+    new InstaladorDeVozes(() => pasta, () => undefined, [{ pasta: 'motor', url, bytes: 1, sha256, precisa: ['x.exe'] }]).remover();
+    expect(readFileSync(join(pasta, 'motor', 'meu.txt'), 'utf8')).toBe('meu');
+    expect(readdirSync(pasta)).toEqual(['motor', 'motor.incompleta-minha']);
+  });
+  it('o motor dividido só sai com o último modelo', async () => {
+    const comum = { modelos: um({ precisa: ['motor.exe'] }), emUso: () => existsSync(join(pasta, 'a.onnx')) || existsSync(join(pasta, 'b.onnx')) };
+    const [a, b] = ['a.onnx', 'b.onnx'].map((f) => new InstaladorDeVozes(() => pasta, () => undefined, um({ precisa: [f] }), comum)) as [InstaladorDeVozes, InstaladorDeVozes];
+    await a.instalar(); await b.instalar();
+    a.remover();
+    expect(readdirSync(pasta).sort()).toEqual(['b.onnx', 'motor.exe']);
+    b.remover();
+    expect(readdirSync(pasta)).toEqual([]);
+  });
+  it('não apaga nada enquanto outro modelo baixa', async () => {
+    const comum = { modelos: um({ precisa: ['motor.exe'] }), emUso: () => false };
+    const [a, b] = ['a.onnx', 'b.onnx'].map((f) => new InstaladorDeVozes(() => pasta, () => undefined, um({ precisa: [f] }), comum)) as [InstaladorDeVozes, InstaladorDeVozes];
+    await a.instalar();
+    const baixando = b.instalar();
+    a.remover();
+    expect(a.estado()).toMatchObject({ instaladas: true, erro: expect.stringMatching(/Espere/) });
+    expect(await baixando).toBe(true);
+    expect(readdirSync(pasta).sort()).toEqual(['a.onnx', 'b.onnx', 'motor.exe']);
+  });
+  it('remover apaga só o que ele baixa', async () => {
+    writeFileSync(join(pasta, 'outro.txt'), 'meu');
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um());
+    await i.instalar();
+    i.remover();
+    expect(i.estado().instaladas).toBe(false);
+    expect(readdirSync(pasta)).toEqual(['outro.txt']);
+  });
+  it('sem pacote para o sistema, nunca diz que está instalado', () => {
+    expect(new InstaladorDeVozes(() => pasta, () => undefined, []).estado()).toMatchObject({ instaladas: false, total: 0 });
+  });
+  it('não baixa de novo o que já está lá', async () => {
+    writeFileSync(join(pasta, 'a.onnx'), 'meu');
+    expect(await new InstaladorDeVozes(() => pasta, () => undefined, um({ url: 'http://127.0.0.1:1/' })).instalar()).toBe(true);
+    expect(readFileSync(join(pasta, 'a.onnx'), 'utf8')).toBe('meu');
+  });
+});
+
+describe('catálogo de vozes', () => {
+  it('toda voz tem prévia, e toda voz de estúdio tem receita', () => {
+    for (const v of VOZES) expect(existsSync(`public/previas/${v.id}.mp3`), `prévia ${v.id}`).toBe(true);
+    const deEstudio = VOZES.filter((v) => v.pacote !== 'leve');
+    expect(deEstudio.map((v) => v.id)).toEqual(Object.keys(RECEITAS).map(Number));
+    for (const r of Object.values(RECEITAS)) if ('referencia' in r) expect(existsSync(`vozes/${r.referencia}.wav`), r.referencia).toBe(true);
+    for (const v of deEstudio) if ('pronta' in RECEITAS[v.id]!) expect(v.nome.toLowerCase()).toBe((RECEITAS[v.id] as { pronta: string }).pronta);
+    expect(pacoteDaVoz(VOZ_LEVE_PADRAO)).toBe(null);
+  });
+  it('todo download tem endereço fixo, tamanho e código', () => {
+    for (const p of PACOTES) for (const m of MODELOS_ESTUDIO[p.id]) {
+      expect(m.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
+      expect(m.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(m.bytes).toBeGreaterThan(1e6);
+    }
+  });
+  it('som que chega em pedaços fica inteiro e na ordem', () => {
+    const s = new Som(1);
+    let avisos = 0;
+    s.aoChegar = () => { avisos++; };
+    for (let i = 0; i < 5; i++) s.juntar(new Int16Array(7).fill(i * 1000));
+    s.acabar();
+    expect([s.n, s.completo, avisos]).toEqual([35, true, 6]);
+    expect(Math.round(s.dados[34]! * 32768)).toBe(4000);
+    expect(Math.round(s.dados[7]! * 32768)).toBe(1000);
+  });
+});
+
+describe('voz de estúdio e a placa de vídeo', () => {
+  const pc = (programas: string, mb = '9000') => ({ programas: async () => programas, memoriaLivre: async () => mb });
+  const voz = (p: ReturnType<typeof pc>) => new VozEstudio(() => pasta, pasta, pasta, p);
+  it.each(['obs64.exe', 'blender.exe', 'ffmpeg.exe', 'Adobe Premiere Pro.exe'])('cede a placa para %s', async (nome) => {
+    const v = voz(pc(`"explorer.exe","1"\r\n"${nome}","2"`));
+    expect(await v.podeUsar(11)).toBe(false);
+    expect(await v.podeUsar(26)).toBe(true);
+  });
+  it('só usa a placa com memória livre', async () => {
+    expect(await voz(pc('"explorer.exe","1"', '900')).podeUsar(11)).toBe(false);
+    expect(await voz(pc('"explorer.exe","1"')).podeUsar(11)).toBe(true);
+    expect(await voz(pc('')).podeUsar(7)).toBe(false);
+  });
+  it('lê o WAV de quem não manda aos poucos', () => {
+    const { taxa, pcm } = abrirWav(emWav(new Int16Array([5, -5]).buffer, 24_000));
+    expect([taxa, pcm.readInt16LE(0), pcm.readInt16LE(2)]).toEqual([24_000, 5, -5]);
+    expect(() => abrirWav(Buffer.from('erro'))).toThrow();
+  });
+});
+
+describe('registro de erros', () => {
+  it('guarda o tipo e o lugar do erro, sem o texto dele', () => {
+    const t = semConversa(Object.assign(new TypeError('pedido: minha senha é 1234\n    at segredo falado'), { status: 429 }));
+    expect(t).toMatch(/^TypeError 429 \| at /);
+    expect(t).not.toMatch(/senha|segredo/);
+  });
+  it('aceita só linhas etiquetadas, esconde chaves e gira o arquivo', () => {
+    const r = new Registro(pasta, 200);
+    r.receber('[http] Error\ntexto solto de uma biblioteca\n[provedor] sk-ant-abcdefghijklmnop');
+    r.receber('qrst\n');
+    const t = readFileSync(r.arquivo, 'utf8');
+    expect(t.split('\n')).toHaveLength(3);
+    expect(t).toMatch(/\[http\] Error/);
+    expect(t).toMatch(/\[oculto\]/);
+    expect(t).not.toMatch(/solto|abcdef/);
+    for (let i = 0; i < 20; i++) r.anotar('[teste] linha');
+    expect(readdirSync(pasta).sort()).toEqual(['menoli.log', 'menoli.log.1']);
+  });
+});
+
+describe('motor de voz', () => {
+  it('sem os modelos, explica o que fazer', () => {
+    const m = new MotorDeVoz(() => pasta, () => 'Menoli', new URL('file:///nada.js'));
+    expect(() => m.ouvir(() => undefined, () => undefined)).toThrow(/ainda não foram baixadas/);
+    expect(() => m.prepararFala()).toThrow(/ainda não foram baixadas/);
+  });
+  it('monta um WAV válido', () => {
+    const w = emWav(new Int16Array([1, -1, 2]).buffer, 44_100);
+    expect([w.toString('latin1', 0, 4), w.readUInt32LE(4), w.readUInt32LE(24), w.readUInt32LE(40), w.length]).toEqual(['RIFF', 42, 44_100, 6, 50]);
+  });
+});
+
+describe('configuração da voz embutida', () => {
+  const c = configPadrao();
+  it('aceita só valores conhecidos', () => {
+    const v = juntarConfig(c, { voz: { ouvir: 'embutido', falar: 'embutido', vozEmbutida: 99, grafias: ['Minoli', 3], pastaModelos: '\\\\servidor\\x' } }).voz;
+    expect(v).toMatchObject({ ouvir: 'embutido', falar: 'embutido', vozEmbutida: 29, grafias: ['Minoli'], pastaModelos: '' });
+  });
+  it('trocar o nome esquece o que foi aprendido', () => {
+    const antes = juntarConfig(c, { voz: { grafias: ['Minoli'] } });
+    expect(juntarConfig(antes, { tema: 'claro' }).voz.grafias).toEqual(['Minoli']);
+    expect(juntarConfig(antes, { nome: 'Aurora' }).voz.grafias).toEqual([]);
+  });
+});

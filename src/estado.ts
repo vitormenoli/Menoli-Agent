@@ -64,6 +64,7 @@ export function dizer(texto: string): void {
 export function receber(m: DoServidor): void {
   switch (m.tipo) {
     case 'retrato': return mudar({ retrato: m.retrato, ligado: 'sim' });
+    case 'vozes': return mudar((s) => ({ retrato: s.retrato && { ...s.retrato, vozes: m.vozes, estudio: m.estudio } }));
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
     case 'passo': return mudar({ passo: m.titulo });

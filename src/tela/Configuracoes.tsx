@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react';
+import { PACOTES, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
 import type { Nivel, Tema } from '../../nucleo/tipos';
 import { PALETAS } from '../cena/paletas';
 import { acao, configurar, enviar, useEstado } from '../estado';
-import { reconhecedor } from '../voz/controle';
+import { pegarToken } from '../ligacao';
+import { audio } from '../voz/audio';
+import { reconhecedor, type ControleDeVoz } from '../voz/controle';
+import { pedirFala, Som, tocarSom } from '../voz/fala';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
+
+const Controle = createContext<ControleDeVoz | null>(null);
+export const ComVoz = Controle.Provider;
+const useVoz = (): ControleDeVoz => useContext(Controle)!;
 
 const COBRANCA = {
   pago: 'Pago: cada conversa é cobrada na sua conta desse serviço.',
@@ -120,6 +129,180 @@ function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: st
   );
 }
 
+const megas = (b: number): string => `${Math.round(b / 1e6)} MB`;
+
+/** Baixa uma vez os modelos que fazem o app ouvir e falar sozinho. */
+function BaixarVozes() {
+  const z = useEstado((s) => s.retrato!.vozes);
+  if (z.instaladas && z.etapa === 'parado') return null;
+  const pct = z.total ? Math.min(100, Math.round((z.feito / z.total) * 100)) : 0;
+  return (
+    <div className="baixar">
+      <b>Ouvir e falar sem depender de outro programa</b>
+      {z.etapa === 'parado' ? <>
+        <p>Baixo os modelos de voz uma vez, cerca de {megas(z.total)}. Depois disso tudo roda no seu PC, sem internet.</p>
+        <button className="principal" onClick={() => enviar({ tipo: 'vozes', fazer: 'baixar' })}>{z.parcial ? `Continuar: faltam ${megas(z.total - z.parcial)}` : 'Baixar as vozes'}</button>
+        <small>Vai para {z.pasta}. Os arquivos vêm da página oficial do sherpa-onnx no GitHub.</small>
+      </> : <>
+        <progress max={100} value={pct} aria-label="Andamento do download" />
+        <p>{z.etapa === 'baixando' ? `Baixando: ${megas(z.feito)} de ${megas(z.total)}` : 'Abrindo o pacote. Isso leva alguns minutos.'}</p>
+        <button onClick={() => enviar({ tipo: 'vozes', fazer: 'cancelar' })}>Cancelar</button>
+      </>}
+      {z.erro && <small className="ruim">{z.erro}</small>}
+    </div>
+  );
+}
+
+const VEZES = 5;
+
+/** A pessoa fala o nome algumas vezes, e o app guarda como o reconhecedor escreve o nome na voz dela. */
+function EnsinarNome() {
+  const nome = useEstado((s) => s.retrato!.config.nome);
+  const grafias = useEstado((s) => s.retrato!.config.voz.grafias);
+  const controle = useVoz();
+  const [ouvidas, setOuvidas] = useState<string[] | null>(null);
+  const [erro, setErro] = useState('');
+  const parar = useRef<() => void>(() => undefined);
+  useEffect(() => () => parar.current(), []);
+  const comecar = async () => {
+    setErro(''); setOuvidas([]);
+    const lista: string[] = [];
+    try {
+      const fim = await controle.ensinar((t) => {
+        // Uma frase inteira não é o nome: guardar isso faria qualquer conversa chamar.
+        if (t.split(/\s+/).length > 4) return setErro(`Ouvi "${t}". Fale só o nome.`);
+        setErro('');
+        lista.push(t);
+        setOuvidas([...lista]);
+        if (lista.length < VEZES) return;
+        parar.current();
+        const novas = lista.filter((x) => !separarAtivacao(x, nome).chamou);
+        if (novas.length) configurar({ voz: { grafias: [...new Set([...grafias, ...novas])] } });
+      });
+      parar.current = () => { fim(); parar.current = () => undefined; };
+    } catch (e) { setOuvidas(null); setErro(e instanceof Error ? e.message : 'Não consegui usar o microfone.'); }
+  };
+  const certas = ouvidas?.filter((x) => separarAtivacao(x, nome, grafias).chamou).length ?? 0;
+  const acabou = ouvidas?.length === VEZES;
+  return (
+    <div className="campo"><span>Ensinar meu nome</span>
+      {ouvidas === null || acabou ? <button onClick={() => void comecar()}>{acabou ? 'Ensinar de novo' : `Falar "${nome}" ${VEZES} vezes`}</button> : <><p>Diga "{nome}", espere aparecer aqui e repita: {ouvidas.length} de {VEZES}</p><button onClick={() => { parar.current(); setOuvidas(null); }}>Cancelar</button></>}
+      {ouvidas && ouvidas.length > 0 && <small>Ouvi: {ouvidas.join(' · ')}</small>}
+      {acabou && <small>Agora reconheço {certas} de {VEZES}.</small>}
+      {grafias.length > 0 && <small>Também atendo por: {grafias.join(', ')}. <button className="link" onClick={() => configurar({ voz: { grafias: [] } })}>Esquecer</button></small>}
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
+/** Lista as vozes do servidor local. Sem lista, dá para escrever o nome da voz. */
+function EscolherVozLocal({ url, valor, aoMudar }: { url: string; valor: string; aoMudar: (v: string) => void }) {
+  const [vozes, setVozes] = useState<Array<{ id: string; nome: string }>>([]);
+  const [ouvindo, setOuvindo] = useState('');
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    fetch('/api/vozes', { method: 'POST', headers: { authorization: `Bearer ${pegarToken()}` } }).then((r) => r.json()).then((j: { vozes?: typeof vozes }) => { if (vivo) setVozes(j.vozes ?? []); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [url]);
+  const provar = async (id: string) => {
+    setOuvindo(id); setErro('');
+    try {
+      tocarSom(await pedirFala(pegarToken(), 'Oi! Eu posso falar assim. O que você acha desta voz?', undefined, id), () => undefined);
+    } catch (e) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); }
+    setOuvindo('');
+  };
+  if (!vozes.length) return <Campo nome="Nome da voz"><Texto valor={valor} aoSalvar={aoMudar} /></Campo>;
+  return (
+    <div className="campo"><span>Voz</span>
+      <ul className="vozes" role="radiogroup" aria-label="Voz">
+        {[...(vozes.some((v) => v.id === valor) ? [] : [{ id: valor, nome: valor }]), ...vozes].map((v) => (
+          <li key={v.id}><label><input type="radio" name="voz-local" checked={v.id === valor} onChange={() => aoMudar(v.id)} />{v.nome}</label><button disabled={Boolean(ouvindo)} aria-label={`Ouvir ${v.nome}`} onClick={() => void provar(v.id)}>{ouvindo === v.id ? 'Gerando…' : 'Ouvir'}</button></li>
+        ))}
+      </ul>
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
+/** Todas as vozes embutidas, com prévia gravada: dá para ouvir antes de baixar qualquer coisa. */
+function LojaDeVozes() {
+  const r = useEstado((s) => s.retrato)!;
+  const atual = r.config.voz.vozEmbutida;
+  const { vozes: leves, estudio } = r;
+  const [tocando, setTocando] = useState('');
+  const [erro, setErro] = useState('');
+  const [remover, setRemover] = useState('');
+  const parar = useRef<() => void>(() => undefined);
+  useEffect(() => () => parar.current(), []);
+  const tocar = async (chave: string, pegar: () => Promise<Som>) => {
+    parar.current();
+    setErro(''); setTocando(chave);
+    let vale = true;
+    parar.current = () => { vale = false; };
+    try {
+      const som = await pegar();
+      if (!vale) return;
+      const t = tocarSom(som, () => { if (vale) setTocando(''); });
+      parar.current = () => { vale = false; t.parar(); setTocando(''); };
+    } catch (e) { if (vale) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); setTocando(''); } }
+  };
+  const previa = async (id: number): Promise<Som> => {
+    const p = await fetch(`previas/${id}.mp3`);
+    if (!p.ok) throw new Error('Não achei a prévia desta voz.');
+    const b = await audio().decodeAudioData(await p.arrayBuffer());
+    return new Som(b.sampleRate, b.getChannelData(0));
+  };
+  const lista = (pacote: PacoteId | 'leve', pronta: boolean) => (
+    <ul className="vozes" role="radiogroup" aria-label={pacote === 'leve' ? 'Vozes leves' : `Vozes do ${PACOTES.find((p) => p.id === pacote)!.nome}`}>
+      {VOZES.filter((v) => v.pacote === pacote).map((v) => (
+        <li key={v.id}>
+          <label><input type="radio" name="voz-embutida" disabled={!pronta} checked={v.id === atual} onChange={() => configurar({ voz: { vozEmbutida: v.id } })} />{v.nome}</label>
+          {pronta && <button aria-label={`Testar ${v.nome} com o meu nome`} onClick={() => void tocar(`t${v.id}`, () => pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, undefined, String(v.id)))}>{tocando === `t${v.id}` ? 'Falando…' : 'Testar'}</button>}
+          <button aria-label={`${tocando === `p${v.id}` ? 'Parar' : 'Ouvir'} a prévia de ${v.nome}`} onClick={() => { if (tocando === `p${v.id}`) parar.current(); else void tocar(`p${v.id}`, () => previa(v.id)); }}>{tocando === `p${v.id}` ? 'Parar' : 'Prévia'}</button>
+        </li>
+      ))}
+    </ul>
+  );
+  const baixando = PACOTES.some((p) => estudio[p.id] && estudio[p.id]!.etapa !== 'parado');
+  const pacote = (p: Pacote) => {
+    const e = estudio[p.id];
+    if (!e?.total) return null;
+    const pedir = (fazer: 'baixar' | 'cancelar' | 'remover') => enviar({ tipo: 'vozes', fazer, pacote: p.id });
+    return (
+      <section className="loja" key={p.id}>
+        <h4>{p.nome}{p.recomendado && <em>Recomendado</em>}</h4>
+        <p>{p.dica}</p>
+        {lista(p.id, e.instaladas)}
+        {e.etapa !== 'parado' ? <div className="baixar">
+          <progress max={100} value={Math.min(100, Math.round((e.feito / e.total) * 100))} aria-label={`Andamento do download do ${p.nome}`} />
+          <p>{e.etapa === 'baixando' ? `Baixando: ${megas(e.feito)} de ${megas(e.total)}` : 'Conferindo o arquivo.'}</p>
+          <button onClick={() => pedir('cancelar')}>Pausar</button>
+        </div> : !e.instaladas ? <span className="junto">
+          <button className={p.recomendado ? 'principal' : ''} disabled={baixando} onClick={() => pedir('baixar')}>{e.parcial ? `Continuar: faltam ${megas(e.total - e.parcial)}` : `Baixar, ${megas(e.total)}`}</button>
+          {e.parcial > 0 && <button disabled={baixando} onClick={() => pedir('remover')}>Descartar</button>}
+        </span>
+          : remover === p.id ? <span className="junto"><button className="perigo" disabled={baixando} onClick={() => { setRemover(''); pedir('remover'); }}>Apagar {megas(e.total)} do PC</button><button onClick={() => setRemover('')}>Manter</button></span>
+            : <button disabled={baixando} title={baixando ? 'Espere o download terminar' : ''} onClick={() => setRemover(p.id)}>Remover</button>}
+        {e.erro && <small className="ruim">{e.erro}</small>}
+        <small>Licença {p.licenca}.</small>
+      </section>
+    );
+  };
+  return (
+    <div className="campo"><span>Voz</span>
+      {PACOTES.some((p) => estudio[p.id]?.total) && <p className="dica">Cada modelo abaixo é um download à parte, e a prévia toca antes de baixar. Os que usam a placa de vídeo ocupam cerca de 3 GB dela e largam depois de 10 minutos parados. Com OBS, Blender ou editor de vídeo aberto, a Voz {VOZ_LEVE_PADRAO} assume.</p>}
+      {PACOTES.map(pacote)}
+      <section className="loja">
+        <h4>Vozes leves</h4>
+        <p>Vêm com o primeiro download e rodam no processador, em qualquer PC.</p>
+        {lista('leve', leves.instaladas)}
+      </section>
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
 export function Voz({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const v = r.config.voz;
@@ -133,13 +316,18 @@ export function Voz({ simples }: { simples?: boolean }) {
     if (!R?.available) return setAparelho('sem-suporte');
     R.available({ langs: ['pt-BR'], processLocally: true }).then(setAparelho, () => setAparelho('sem-suporte'));
   }, [v.ouvir]);
+  const noApp = Boolean(window.menoliApp);
+  const embutido = v.ouvir === 'embutido' || v.falar === 'embutido';
+  const pausa = v.falar === 'local' || v.falar === 'embutido';
   const local = v.ouvir === 'local' || v.falar === 'local';
   return (
     <div className="grade">
+      {!r.demonstracao && <BaixarVozes />}
       <div className="campo"><span>Como eu te ouço</span>
-        <Escolha nome="Como eu te ouço" valor={v.ouvir} aoMudar={(ouvir) => mudar({ ouvir })} opcoes={[['desligado', 'Só texto'], ['navegador', 'Navegador'], ['aparelho', 'No aparelho'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
+        <Escolha nome="Como eu te ouço" valor={v.ouvir} aoMudar={(ouvir) => mudar({ ouvir })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutido'] as const]), ...(noApp ? [] : [['navegador', 'Navegador'] as const, ['aparelho', 'No aparelho'] as const]), ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
         <small>
           {v.ouvir === 'desligado' && 'O microfone fica desligado.'}
+          {v.ouvir === 'embutido' && 'Funciona sozinho e sem internet. O som não sai do seu PC.'}
           {v.ouvir === 'navegador' && 'Fácil e bom, mas o navegador pode mandar o som da sua voz para o serviço dele (no Chrome, o Google; no Edge, a Microsoft).'}
           {v.ouvir === 'aparelho' && (aparelho === 'available' ? 'O português está instalado. O som não sai do seu PC.' : aparelho === 'sem-suporte' || aparelho === 'unavailable' ? 'Este navegador ainda não oferece o português no aparelho.' : 'O reconhecimento roda no seu PC. Antes, o navegador precisa baixar o pacote de português.')}
           {v.ouvir === 'local' && 'O som vai só para o servidor de voz que você configurar abaixo.'}
@@ -147,25 +335,34 @@ export function Voz({ simples }: { simples?: boolean }) {
         {v.ouvir === 'aparelho' && aparelho === 'downloadable' && <button onClick={() => { setAparelho('downloading'); void R!.install!({ langs: ['pt-BR'], processLocally: true }).then((ok) => setAparelho(ok ? 'available' : 'unavailable')); }}>Baixar o português</button>}
         {!R && (v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="ruim">Este navegador não reconhece voz. Use o Chrome ou o Edge.</small>}
       </div>
-      {v.ouvir === 'local' && <EscolherMicrofone valor={v.microfone} aoMudar={(microfone) => mudar({ microfone })} />}
+      {(v.ouvir === 'local' || v.ouvir === 'embutido') && <EscolherMicrofone valor={v.microfone} aoMudar={(microfone) => mudar({ microfone })} />}
       {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
+      {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
       <div className="campo"><span>Como eu falo</span>
-        <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ['navegador', 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
+        <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
       </div>
+      {v.falar !== 'desligado' && v.ouvir !== 'desligado' && (
+        <div className="campo"><span>Me interromper com</span>
+          <Escolha nome="Me interromper com" valor={pausa ? v.interromper : 'nome'} aoMudar={(interromper) => mudar({ interromper })} opcoes={[...(pausa ? [['fala', 'Qualquer fala'] as const] : []), ['nome', 'Só o nome ou "para"']]} />
+          <small>{pausa ? 'Com qualquer fala, eu pauso na hora e continuo se for só barulho.' : 'Para me interromper com qualquer fala, use a voz embutida: a do navegador não pode ser pausada direito.'}</small>
+        </div>
+      )}
+      {v.falar === 'embutido' && !simples && <LojaDeVozes />}
       {v.falar === 'navegador' && (
         <Campo nome="Voz" dica={vozes.length ? 'Vozes com "Online" ou "Google" no nome são geradas na internet.' : 'Nenhuma voz em português foi encontrada neste navegador.'}>
           <select value={v.vozNavegador} onChange={(e) => mudar({ vozNavegador: e.target.value })}><option value="">Escolher sozinho</option>{vozes.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}</select>
         </Campo>
       )}
-      {v.falar !== 'desligado' && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {v.falar !== 'desligado' && !(v.falar === 'embutido' && v.vozEmbutida > 10) && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {embutido && !simples && <Campo nome="Pasta dos modelos de voz" dica={`Vazio usa a pasta de dados. Agora: ${r.vozes.pasta}`}><Texto valor={v.pastaModelos} aoSalvar={(pastaModelos) => mudar({ pastaModelos })} spellCheck={false} /></Campo>}
       {local && (
         <fieldset><legend>Servidor de voz local</legend>
           <p className="dica">Serve qualquer programa no padrão da OpenAI, como whisper.cpp ou Kokoro-FastAPI. O guia de voz do projeto mostra os comandos.</p>
           <Campo nome="Endereço"><Texto valor={v.urlLocal} aoSalvar={(urlLocal) => mudar({ urlLocal })} spellCheck={false} /></Campo>
           <Campo nome="Modelo para ouvir"><Texto valor={v.modeloOuvir} aoSalvar={(modeloOuvir) => mudar({ modeloOuvir })} /></Campo>
           <Campo nome="Modelo para falar"><Texto valor={v.modeloFalar} aoSalvar={(modeloFalar) => mudar({ modeloFalar })} /></Campo>
-          <Campo nome="Nome da voz"><Texto valor={v.vozLocal} aoSalvar={(vozLocal) => mudar({ vozLocal })} /></Campo>
+          {v.falar === 'local' && <EscolherVozLocal url={v.urlLocal} valor={v.vozLocal} aoMudar={(vozLocal) => mudar({ vozLocal })} />}
           <Campo nome="Chave (se o servidor pedir)"><span className="junto"><input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} /><button disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: 'voz', chave }); setChave(''); }}>Guardar</button></span></Campo>
         </fieldset>
       )}
@@ -249,6 +446,7 @@ function Memoria() {
   return (
     <div className="grade">
       <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. Com uma IA na nuvem, o que está na memória vai junto em cada conversa.</p>
+      {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small></div>}
       <section className="fatos"><h3>O que eu sei sobre você</h3>
         {!r.fatos.length && <p className="nada">Diga "lembra que eu prefiro café sem açúcar".</p>}
         <ul>{r.fatos.map((f) => <li key={f.id}><span>{f.texto}</span><button aria-label={`Esquecer ${f.texto}`} onClick={() => acao('esquecer_fato', { texto: f.texto })}><Icone n="lixo" /></button></li>)}</ul>

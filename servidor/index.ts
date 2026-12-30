@@ -1,14 +1,22 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Aplicativo } from './aplicativo';
 import { DepositoEmArquivo, gravarSeguro } from './armazenamento';
 import { PASTA_DADOS, PASTA_PLUGINS, prepararPastas } from './caminhos';
 import { Cofre } from './cofre';
+import { semConversa } from '../nucleo/erro';
 import { novoToken } from './seguranca';
+
+// Um erro que derruba o servidor ainda deixa uma linha no registro, sem nada da conversa.
+process.on('uncaughtExceptionMonitor', (e) => { try { writeSync(2, `[queda] ${semConversa(e)}\n`); } catch { /* sem saída de erro */ } });
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const versao = (JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')) as { version: string }).version;
+
+/** O pai é o terminal ("npm start") ou o aplicativo de janela. */
+const janela = (process as NodeJS.Process & { parentPort?: { postMessage(m: unknown): void; on(e: 'message', f: (m: { data: unknown }) => void): void } }).parentPort;
+const aoPai = (m: unknown): void => { if (janela) janela.postMessage(m); else process.send?.(m); };
 
 prepararPastas();
 const sessao = join(PASTA_DADOS, 'sessao.json');
@@ -16,7 +24,12 @@ const sessao = join(PASTA_DADOS, 'sessao.json');
 try {
   const s = JSON.parse(readFileSync(sessao, 'utf8')) as { porta: number; token: string };
   const r = await fetch(`http://127.0.0.1:${s.porta}/api/saude`, { headers: { authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(1500) });
-  if (r.ok) { console.error('\n  O assistente já está aberto com estes dados.\n'); process.exit(1); }
+  if (r.ok) {
+    console.error('\n  O assistente já está aberto com estes dados.\n');
+    aoPai({ tipo: 'erro', texto: 'O assistente já está aberto no navegador. Feche a janela do terminal dele e abra o aplicativo de novo.' });
+    await new Promise((ok) => setTimeout(ok, 200));
+    process.exit(1);
+  }
 } catch { /* não tem outro rodando */ }
 const deposito = new DepositoEmArquivo(join(PASTA_DADOS, 'dados.json'));
 const cofre = new Cofre(join(PASTA_DADOS, 'chaves'));
@@ -34,7 +47,7 @@ const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 const url = `${origemDev ?? `http://127.0.0.1:${porta}`}/#t=${token}`;
 gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
 console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
-process.send?.({ tipo: 'pronto', url });
+aoPai({ tipo: 'pronto', url });
 
 let saindo = false;
 const sair = () => {
@@ -46,3 +59,4 @@ const sair = () => {
 process.on('SIGINT', sair);
 process.on('SIGTERM', sair);
 process.on('disconnect', sair);
+janela?.on('message', (m) => { if ((m.data as { tipo?: string } | null)?.tipo === 'sair') sair(); });

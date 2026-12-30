@@ -48,11 +48,19 @@ export type ModoAgente = 'analisar' | 'editar';
 export type Tema = 'verde' | 'ambar' | 'oceano' | 'violeta' | 'claro';
 
 export interface ConfigVoz {
-  ouvir: 'navegador' | 'aparelho' | 'local' | 'desligado';
-  falar: 'navegador' | 'local' | 'desligado';
+  ouvir: 'embutido' | 'navegador' | 'aparelho' | 'local' | 'desligado';
+  falar: 'embutido' | 'navegador' | 'local' | 'desligado';
   sempreOuvindo: boolean;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
+  /** O que faz ele parar de falar: qualquer fala de verdade ou só o nome. */
+  interromper: 'fala' | 'nome';
+  /** Como o reconhecedor escreve o nome na voz desta pessoa, aprendido em "Ensinar meu nome". */
+  grafias: string[];
+  /** Número da voz embutida, a partir de 1. */
+  vozEmbutida: number;
+  /** Onde ficam os modelos de voz. Vazio usa a pasta de dados. */
+  pastaModelos: string;
   vozNavegador: string;
   velocidade: number;
   /** Servidor no padrão da OpenAI: /audio/transcriptions e /audio/speech. */

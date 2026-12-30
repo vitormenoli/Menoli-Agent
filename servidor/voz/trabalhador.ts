@@ -1,0 +1,86 @@
+import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parentPort, workerData } from 'node:worker_threads';
+import type { DoTrabalhador, ParaTrabalhador } from './motor';
+
+/** Roda fora da linha principal, porque transcrever e falar ocupam o processador. */
+interface Som { samples: Float32Array; sampleRate: number }
+interface Sherpa {
+  Vad: new (c: unknown, segundos: number) => { acceptWaveform(s: Float32Array): void; isEmpty(): boolean; isDetected(): boolean; pop(): void; front(externo?: boolean): { start: number; samples: Float32Array }; reset(): void };
+  OfflineRecognizer: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void }; decode(s: unknown): void; getResult(s: unknown): { text: string } };
+  OfflineTts: new (c: unknown) => { numSpeakers: number; generate(p: unknown): Som };
+}
+
+const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
+const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa;
+const porta = parentPort!;
+const dizer = (m: DoTrabalhador, passar: ArrayBuffer[] = []) => porta.postMessage(m, passar);
+const LINHAS = 3;
+
+if (papel === 'ouvir') {
+  const p = (f: string) => join(base, pastaOuvir, f);
+  const vad = new sherpa.Vad({ sileroVad: { model: join(base, 'silero_vad.onnx'), threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.12, windowSize: 512, maxSpeechDuration: 20 }, sampleRate: 16_000, numThreads: 1, provider: 'cpu', debug: false }, 40);
+  // O reconhecedor nunca viu este nome, então ganha uma dica para não trocar por palavras comuns.
+  const dicas = mkdtempSync(join(tmpdir(), 'menoli-'));
+  const arquivoDicas = join(dicas, 'nome.txt');
+  writeFileSync(arquivoDicas, `${nome}\n${nome.toLowerCase()}\n`);
+  const ouvido = new sherpa.OfflineRecognizer({
+    featConfig: { sampleRate: 16_000, featureDim: 80 },
+    modelConfig: { transducer: { encoder: p('encoder.int8.onnx'), decoder: p('decoder.int8.onnx'), joiner: p('joiner.int8.onnx') }, tokens: p('tokens.txt'), modelType: 'nemo_transducer', modelingUnit: 'bpe', bpeVocab: p('bpe.vocab'), numThreads: LINHAS, provider: 'cpu', debug: false },
+    decodingMethod: 'modified_beam_search', maxActivePaths: 4, hotwordsFile: arquivoDicas, hotwordsScore: 3,
+  });
+  rmSync(dicas, { recursive: true, force: true });
+  let falando = false;
+  // Som recente guardado: o separador corta rente à voz, e palavra curta sem folga não é entendida.
+  const guarda = new Float32Array(16_000 * 30);
+  let total = 0;
+  const comFolga = (ini: number, n: number): Float32Array => {
+    const de = Math.max(0, total - guarda.length, ini - 5600);
+    const ate = Math.min(total, ini + n + 3200);
+    const r = new Float32Array(Math.max(0, ate - de) + 4800);
+    for (let i = de; i < ate; i++) r[i - de] = guarda[i % guarda.length]!;
+    return r;
+  };
+  porta.on('message', (m: ParaTrabalhador) => {
+    if (m.tipo === 'zerar') { vad.reset(); falando = false; total = 0; return; }
+    if (m.tipo !== 'som') return;
+    const cru = new Int16Array(m.pcm);
+    const som = new Float32Array(cru.length);
+    for (let i = 0; i < cru.length; i++) { som[i] = cru[i]! / 32768; guarda[total++ % guarda.length] = som[i]!; }
+    vad.acceptWaveform(som);
+    const agora = vad.isDetected();
+    if (agora && !falando) dizer({ tipo: 'comecou' });
+    let entregou = false;
+    while (!vad.isEmpty()) {
+      const { start, samples } = vad.front(false);
+      vad.pop();
+      entregou = true;
+      const t = Date.now();
+      const fluxo = ouvido.createStream();
+      fluxo.acceptWaveform({ samples: comFolga(start, samples.length), sampleRate: 16_000 });
+      ouvido.decode(fluxo);
+      let soma = 0;
+      for (const x of samples) soma += x * x;
+      dizer({ tipo: 'fala', texto: ouvido.getResult(fluxo).text.trim(), volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
+    }
+    if (falando && !agora && !entregou) dizer({ tipo: 'descartada' });
+    falando = agora;
+  });
+} else {
+  const p = (f: string) => join(base, pastaFalar, f);
+  const boca = new sherpa.OfflineTts({
+    model: { supertonic: { durationPredictor: p('duration_predictor.int8.onnx'), textEncoder: p('text_encoder.int8.onnx'), vectorEstimator: p('vector_estimator.int8.onnx'), vocoder: p('vocoder.int8.onnx'), ttsJson: p('tts.json'), unicodeIndexer: p('unicode_indexer.bin'), voiceStyle: p('voice.bin') }, numThreads: LINHAS, provider: 'cpu', debug: false },
+  });
+  porta.on('message', (m: ParaTrabalhador) => {
+    if (m.tipo !== 'falar') return;
+    try {
+      const a = boca.generate({ text: m.texto, enableExternalBuffer: false, generationConfig: { sid: Math.min(m.voz, boca.numSpeakers - 1), speed: m.velocidade, numSteps: 5, extra: { lang: 'pt' } } });
+      const pcm = new Int16Array(a.samples.length);
+      for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, a.samples[i]!)) * 0x7fff;
+      dizer({ tipo: 'som', id: m.id, pcm: pcm.buffer, taxa: a.sampleRate }, [pcm.buffer]);
+    } catch (e) { dizer({ tipo: 'erro', id: m.id, texto: e instanceof Error ? e.message.slice(0, 200) : 'A voz falhou.' }); }
+  });
+}
+dizer({ tipo: 'pronto' });

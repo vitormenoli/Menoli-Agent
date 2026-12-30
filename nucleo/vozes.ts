@@ -1,0 +1,35 @@
+/** Catálogo das vozes embutidas. As leves vêm no primeiro download; cada modelo de estúdio é um download à parte. */
+export type PacoteId = 'qwen' | 'vox' | 'imita' | 'chatterbox' | 'pocket';
+
+export interface Pacote { id: PacoteId; nome: string; dica: string; licenca: string; /** Usa a placa de vídeo. */ placa: boolean; recomendado?: boolean }
+export const PACOTES: readonly Pacote[] = [
+  { id: 'imita', nome: 'Qwen3-TTS', dica: 'Tem a voz masculina grave e mantém o mesmo timbre em toda frase. Começa a falar em cerca de 0,2 s.', licenca: 'Apache 2.0', placa: true, recomendado: true },
+  { id: 'vox', nome: 'VoxCPM2', dica: 'Pronuncia muito bem. Começa em cerca de 0,3 s.', licenca: 'Apache 2.0', placa: true },
+  { id: 'qwen', nome: 'Qwen3-TTS por descrição', dica: 'A mais rápida, cerca de 0,1 s, mas o timbre muda um pouco de uma frase para outra.', licenca: 'Apache 2.0', placa: true },
+  { id: 'chatterbox', nome: 'Chatterbox', dica: 'Demora 4 a 5 s para começar a falar.', licenca: 'MIT', placa: true },
+  { id: 'pocket', nome: 'Pocket TTS', dica: 'Leve e sem placa de vídeo, mas erra o nome Menoli.', licenca: 'CC BY 4.0', placa: false },
+];
+
+export interface VozEmbutida { id: number; nome: string; pacote: PacoteId | 'leve' }
+
+export const VOZ_LEVE_PADRAO = 7;
+/** Os nomes seguem o tom medido: homem abaixo de 160 Hz, mulher acima de 180 Hz. */
+const ESTUDIO: ReadonlyArray<readonly [PacoteId, string]> = [
+  ['qwen', 'Homem calmo'], ['qwen', 'Mulher animada'], ['qwen', 'Mulher jovem'], ['qwen', 'Mulher calma'],
+  ['vox', 'Homem calmo'], ['vox', 'Mulher jovem'], ['vox', 'Mulher calma'], ['vox', 'Mulher animada'], ['vox', 'Robô elegante'],
+  ['imita', 'Homem calmo'], ['imita', 'Mulher descontraída'], ['imita', 'Mulher calma'], ['imita', 'Mulher jovem'],
+  ['chatterbox', 'Mulher descontraída'], ['chatterbox', 'Mulher calma'],
+  ['pocket', 'Marius'], ['pocket', 'Rafael'], ['pocket', 'Vera'], ['pocket', 'Anna'],
+];
+
+export const VOZES: readonly VozEmbutida[] = [
+  ...Array.from({ length: 10 }, (_, i) => ({ id: i + 1, nome: `Voz ${i + 1}`, pacote: 'leve' as const })),
+  ...ESTUDIO.map(([pacote, nome], i) => ({ id: 11 + i, nome, pacote })),
+];
+export const pacoteDaVoz = (id: number): PacoteId | null => {
+  const p = VOZES.find((v) => v.id === id)?.pacote;
+  return p && p !== 'leve' ? p : null;
+};
+
+/** O que é dito em cada áudio de referência das vozes de estúdio. */
+export const TEXTO_REFERENCIA = 'Oi, eu sou o Menóli. Já abri o seu projeto e deixei o Chrome do lado. Quer que eu te lembre de gravar às três da tarde?';
