@@ -64,6 +64,18 @@ Enquanto está ligado, ele responde só na tela e não atende conversa sem o nom
 
 Ele não começa nem para a gravação no OBS, então o tempo das marcas conta de quando você ligou o modo. Se você esquecer ligado, ele sai sozinho depois de 12 horas.
 
+### Modo jogo
+
+Para jogar sem ele disputar a placa de vídeo.
+
+- **Ligar:** "modo jogo" ou "vou jogar". No Windows ele também entra sozinho quando vê um jogo em tela cheia, e sai uns 20 segundos depois que o jogo fecha.
+- **Sair:** "sai do modo jogo", "parei de jogar" ou o botão Sair na faixa do alto.
+- **Não entrar sozinho:** "não entra sozinho no modo jogo", ou em **Configurações**, na aba **Aparência**.
+
+Enquanto está ligado, a animação do núcleo para, a voz de estúdio sai da placa e quem responde é a voz leve. Ele só atende pelo nome, mesmo que você tenha ligado a opção de atender sem ele. Lembretes continuam chegando na hora. Os outros avisos esperam o fim, e uma rotina que passar de 15 minutos do horário é pulada, com aviso.
+
+Jogo em janela sem borda pode não ser reconhecido. Nesse caso, ligue falando. Se você usa uma IA local pelo Ollama e pedir algo no meio do jogo, ela volta para a placa de vídeo.
+
 ### Teleprompter
 
 - **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx e pdf das pastas liberadas, até 120 mil letras.

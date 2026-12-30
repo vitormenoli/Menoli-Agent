@@ -143,6 +143,8 @@ export interface Config {
   /** Pode pesquisar na web e ler páginas. No modo sem censura, a IA não usa mesmo com isto ligado. */
   internet: boolean;
   teleprompter: ConfigTeleprompter;
+  /** Entrar sozinho no modo jogo quando houver um jogo em tela cheia. */
+  jogoSozinho: boolean;
   /** Guardar na memória do programa os últimos textos copiados. Só liga com clique. */
   guardarCopiados: boolean;
   corpo: 'nucleo' | 'avatar';

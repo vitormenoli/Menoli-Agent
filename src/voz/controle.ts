@@ -523,7 +523,9 @@ export class ControleDeVoz {
     if (!limpo) return;
     if (this.aluno) { if (final) this.aluno(limpo); return; }
     const { chamou, resto } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
-    const noVideo = this.gravando || useEstado.getState().teleprompter !== null;
+    const { teleprompter, retrato } = useEstado.getState();
+    // Jogando, a pessoa fala com os amigos: só o nome chama.
+    const noVideo = this.gravando || teleprompter !== null || retrato?.jogo?.ligado === true;
     if (noVideo && final && !this.falante.falando && !this.montando && ouvirNoTeleprompter(resto || limpo, chamou)) { useEstado.setState({ ouviu: '' }); return; }
     if (this.falante.podePausar) return this.ouvidoNaFala(limpo, final, volume, continua);
     if (this.falante.falando) {

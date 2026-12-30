@@ -38,6 +38,9 @@ function Palco() {
     try { cena.current?.configurar(config, desenhos); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
   }, [config?.tema, config?.corpo, config?.forma, desenhos, config?.qualidade, config?.tamanho, config?.brilho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
+  const jogando = useEstado((s) => s.retrato?.jogo.ligado === true);
+  // Parada de verdade: nenhum quadro novo sai da placa de vídeo. O desenho simples fica no lugar.
+  useEffect(() => { cena.current?.pausar(jogando); }, [jogando]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);
   useEffect(() => {
@@ -45,7 +48,7 @@ function Palco() {
     const t = setTimeout(() => useEstado.setState({ erroAte: 0 }), Math.max(0, erroAte - Date.now()));
     return () => clearTimeout(t);
   }, [erroAte]);
-  return <div className="palco" ref={caixa}>{semVideo && <div className={`nucleo-simples ${estado}`} />}</div>;
+  return <div className={jogando ? 'palco parado' : 'palco'} ref={caixa}>{(semVideo || jogando) && <div className={`nucleo-simples ${estado}`} />}</div>;
 }
 
 function Relogio() {
@@ -132,6 +135,19 @@ function FaixaDitado() {
     <div className="gravando ditando" role="region" aria-label="Ditado">
       <i /><span role="status"><b>Ditado ligado</b>{d.aviso || (d.programa ? `Escrevendo em ${d.programa}` : 'Clique onde quer escrever')}</span>
       <button onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' })}>Parar</button>
+    </div>
+  );
+}
+
+/** O núcleo está parado: sem esta faixa pareceria um defeito. */
+function FaixaJogo() {
+  const jogo = useEstado((s) => s.retrato?.jogo);
+  const gravando = useEstado((s) => Boolean(s.retrato?.gravacao && !s.retrato.gravacao.fim));
+  if (!jogo?.ligado || gravando) return null;
+  return (
+    <div className="gravando jogando" role="region" aria-label="Modo jogo">
+      <span><b>Modo jogo</b> {jogo.avisos ? `${jogo.avisos === 1 ? '1 aviso guardado' : `${jogo.avisos} avisos guardados`}` : jogo.porque === 'tela_cheia' ? 'Vi um jogo em tela cheia' : 'Me chame pelo nome'}</span>
+      <button onClick={() => dizer('sai do modo jogo')}>Sair</button>
     </div>
   );
 }
@@ -378,7 +394,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaGravacao /><FaixaDitado /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaGravacao /><FaixaJogo /><FaixaDitado /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
