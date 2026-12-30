@@ -24,7 +24,7 @@ Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livrement
 
 Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
 
-Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
+Por voz ele nunca solta permissões, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
 
 ### Arquivos no PC todo
 
@@ -34,6 +34,19 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Editar guarda a versão anterior, e "desfaz" volta a última ação.
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+
+### Pastas e agentes
+
+Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, as pastas de trabalho dos agentes e os programas do Claude Code e do OpenCode. Também muda essa lista quando você pede, sempre perguntando antes e mostrando o caminho.
+
+- "Quais pastas você tem acesso?" ou "onde ficam os agentes?"
+- "Libera a pasta Downloads", "libera a pasta projetos do disco D" ou "tira o acesso da pasta Downloads". Só o nome basta quando a pasta está no começo de um disco ou nas pastas de costume.
+- "Libera o PC inteiro" ou "mexe só nas pastas escolhidas".
+- "Libera a pasta D:\projetos\site para os agentes" ou "tira a pasta site dos agentes".
+- "Usa a pasta site como padrão dos agentes".
+- "Usa o OpenCode como agente padrão" ou "deixa os agentes só analisar".
+
+Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
 
 ### Como ele escuta
 

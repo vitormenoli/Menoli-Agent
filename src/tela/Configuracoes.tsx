@@ -436,14 +436,17 @@ function Pastas({ titulo, dica, valor, aoMudar }: { titulo: string; dica: string
 
 function ArquivosEAgentes() {
   const c = useEstado((s) => s.retrato!.config);
+  const agentes = useEstado((s) => s.retrato!.agentes);
   const t = c.trabalhador;
   return (
     <div className="grade">
+      <p className="dica">Também dá para mudar falando: "libera a pasta Downloads", "usa o OpenCode como agente padrão". Eu sempre mostro o caminho e espero o seu clique.</p>
       <div className="campo"><span>Onde eu mexo em arquivos</span><Escolha nome="Onde eu mexo em arquivos" valor={c.acessoArquivos} opcoes={[['pastas', 'Só nas pastas escolhidas'], ['pc', 'PC inteiro']]} aoMudar={(acessoArquivos) => configurar({ acessoArquivos })} />
         <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar sempre pergunta e vai para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
       {c.acessoArquivos === 'pastas' && <Pastas titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
       <Pastas titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
-      <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} /></div>
+      <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} />
+        {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
     </div>
