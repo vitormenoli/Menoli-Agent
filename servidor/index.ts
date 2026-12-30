@@ -35,12 +35,25 @@ const deposito = new DepositoEmArquivo(join(PASTA_DADOS, 'dados.json'));
 const cofre = new Cofre(join(PASTA_DADOS, 'chaves'));
 await cofre.abrir();
 
+const fotos = new Map<number, () => void>();
+let foto = 0;
+/** Sem resposta do aplicativo a tempo, a foto sai do mesmo jeito: a janelinha só ficaria na imagem. */
+const semMini = (sim: boolean): Promise<void> => {
+  if (!sim) { aoPai({ tipo: 'foto', sim }); return Promise.resolve(); }
+  const n = ++foto;
+  return new Promise((ok) => {
+    const pronto = () => { clearTimeout(prazo); fotos.delete(n); ok(); };
+    const prazo = setTimeout(pronto, 500);
+    fotos.set(n, pronto);
+    aoPai({ tipo: 'foto', sim, n });
+  });
+};
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
 const token = novoToken();
 const app = new Aplicativo({
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 // O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
@@ -59,4 +72,8 @@ const sair = () => {
 process.on('SIGINT', sair);
 process.on('SIGTERM', sair);
 process.on('disconnect', sair);
-janela?.on('message', (m) => { if ((m.data as { tipo?: string } | null)?.tipo === 'sair') sair(); });
+janela?.on('message', (m) => {
+  const d = m.data as { tipo?: string; n?: number } | null;
+  if (d?.tipo === 'sair') sair();
+  else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();
+});

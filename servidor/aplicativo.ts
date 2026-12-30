@@ -89,6 +89,8 @@ export interface Opcoes {
   jogoAberto?: () => boolean;
   /** Só nos testes, para não mexer na área de transferência de verdade. */
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
+  /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
+  semMini?: (sim: boolean) => Promise<void>;
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -202,7 +204,7 @@ export class Aplicativo {
     });
     const lugares = new Lugares();
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
-    this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato() });
+    this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.midia = new MidiaDoPc({
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
@@ -255,6 +257,7 @@ export class Aplicativo {
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
       jogando: () => this.jogo.ligado,
+      pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       telaAgora: async () => { this.olhos.conferir(); return this.olhos.estado().ate ? (await this.olhos.ver()).imagem : null; },
       semCensura: () => {
@@ -780,7 +783,7 @@ export class Aplicativo {
       case 'configurar': return this.naFila(() => this.configurar(m.config));
       case 'aparelhos':
         this.aparelhos = {
-          noAplicativo: m.noAplicativo === true, iniciaSozinho: typeof m.iniciaSozinho === 'boolean' ? m.iniciaSozinho : null,
+          noAplicativo: m.noAplicativo === true, pequeno: m.pequeno === true, iniciaSozinho: typeof m.iniciaSozinho === 'boolean' ? m.iniciaSozinho : null,
           microfones: (Array.isArray(m.microfones) ? m.microfones : []).slice(0, 20).filter((x) => texto(x?.id) && texto(x?.nome) && x.nome).map((x) => ({ id: x.id, nome: x.nome })),
         };
         return;

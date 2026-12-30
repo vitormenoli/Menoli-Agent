@@ -1,0 +1,110 @@
+import { limparPontas, normalizar, semGentileza } from './texto';
+import type { EstadoNucleo } from './tipos';
+
+/** `ver`: algo precisa da janela grande agora. `aparecer`: volta de "some da tela". */
+export const PEDIDOS_DA_MINI = ['mini', 'sumir', 'aparecer', 'grande', 'ver'] as const;
+export type PedidoDaMini = (typeof PEDIDOS_DA_MINI)[number];
+export type ModoDaJanela = 'grande' | 'mini' | 'sumida';
+
+/** Tudo que a janelinha sabe. Ela não tem o token nem fala com o servidor. */
+export interface EstadoMini {
+  estado: EstadoNucleo;
+  /** A última frase, já cortada. */
+  frase: string;
+  microfone: 'aberto' | 'mutado' | 'fechado';
+  cor: string;
+  nome: string;
+  /** Há um cartão esperando a resposta da pessoa. */
+  cartao: boolean;
+  jogo: boolean;
+  /** Nulo com o ditado desligado. */
+  ditado: { programa: string; aviso: string } | null;
+}
+export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', cartao: false, jogo: false, ditado: null };
+
+const MAX_FRASE = 90;
+const ESTADOS: ReadonlySet<string> = new Set<EstadoNucleo>(['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro']);
+
+/** Uma linha só, sem as marcas de formatação que a IA põe. */
+export function cortarFrase(texto: string, max = MAX_FRASE): string {
+  // Uma resposta comprida não precisa ser limpa inteira para mostrar o começo.
+  const limpo = texto.slice(0, max * 6).replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>|]+/g, '').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  if (limpo.length <= max) return limpo;
+  const corte = limpo.slice(0, max - 1);
+  const espaco = corte.lastIndexOf(' ');
+  return `${(espaco > max / 2 ? corte.slice(0, espaco) : corte).replace(/[\s,.;:]+$/, '').replace(/[\ud800-\udbff]$/, '')}…`;
+}
+
+/** Confere o que veio da página antes de guardar no aplicativo e mandar para a janelinha. */
+export function lerEstadoMini(m: unknown): EstadoMini {
+  const o = Object(m) as Record<string, unknown>;
+  const texto = (v: unknown, max: number) => (typeof v === 'string' ? cortarFrase(v, max) : '');
+  const d = o.ditado && typeof o.ditado === 'object' ? o.ditado as Record<string, unknown> : null;
+  return {
+    estado: typeof o.estado === 'string' && ESTADOS.has(o.estado) ? o.estado as EstadoNucleo : 'dormindo',
+    frase: texto(o.frase, MAX_FRASE),
+    microfone: o.microfone === 'aberto' || o.microfone === 'mutado' ? o.microfone : 'fechado',
+    cor: typeof o.cor === 'string' && /^#[\da-f]{6}$/i.test(o.cor) ? o.cor : MINI_VAZIA.cor,
+    nome: texto(o.nome, 40) || MINI_VAZIA.nome,
+    cartao: o.cartao === true, jogo: o.jogo === true,
+    ditado: d && { programa: texto(d.programa, 40), aviso: texto(d.aviso, MAX_FRASE) },
+  };
+}
+
+/** Quem aparece agora. `grande` nulo deixa a janela principal como a pessoa deixou. */
+export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado'>, pedidaNoJogo = false): { grande: boolean | null; mini: boolean } {
+  // Ninguém aprova nada sem ler: o cartão só existe na janela grande.
+  if (modo !== 'grande' && e.cartao) return { grande: true, mini: false };
+  // O ditado escreve em outro programa, então a faixa dele precisa estar sempre à vista.
+  const mini = e.ditado !== null || (modo === 'mini' && (!e.jogo || pedidaNoJogo));
+  return { grande: modo === 'grande' ? null : false, mini };
+}
+
+export interface Retangulo { x: number; y: number; width: number; height: number }
+export interface Monitor { id: number; workArea: Retangulo }
+/** O canto mais perto e a distância até ele: continua certo se a resolução mudar. */
+export interface LugarDaMini { tela: number; area: Retangulo; direita: boolean; baixo: boolean; dx: number; dy: number }
+
+const prender = (v: number, de: number, ate: number) => Math.round(Math.max(de, Math.min(v, Math.max(de, ate))));
+export const LUGAR_PADRAO = { direita: true, baixo: true, dx: 16, dy: 16 };
+
+export function lerLugar(m: unknown): LugarDaMini | null {
+  const o = Object(m) as Partial<LugarDaMini>;
+  const a = Object(o.area) as Partial<Retangulo>;
+  const numeros = [o.tela, o.dx, o.dy, a.x, a.y, a.width, a.height];
+  return numeros.every((n) => typeof n === 'number' && Number.isFinite(n)) && typeof o.direita === 'boolean' && typeof o.baixo === 'boolean' ? o as LugarDaMini : null;
+}
+
+/** Sem o monitor de antes, vai para o principal, que é o primeiro da lista. */
+export function ondeFica(lugar: LugarDaMini | null, monitores: readonly Monitor[], lado: number): { x: number; y: number } {
+  const mesma = (a: Retangulo, b: Retangulo) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  // O Windows pode trocar o número do monitor ao reiniciar.
+  const m = (lugar && (monitores.find((x) => x.id === lugar.tela) ?? monitores.find((x) => mesma(x.workArea, lugar.area)))) || monitores[0]!;
+  const { direita, baixo, dx, dy } = lugar ?? LUGAR_PADRAO;
+  const a = m.workArea;
+  return {
+    x: prender(direita ? a.x + a.width - lado - dx : a.x + dx, a.x, a.x + a.width - lado),
+    y: prender(baixo ? a.y + a.height - lado - dy : a.y + dy, a.y, a.y + a.height - lado),
+  };
+}
+
+export function guardarLugar(p: { x: number; y: number }, m: Monitor, lado: number): LugarDaMini {
+  const a = m.workArea;
+  const direita = p.x + lado / 2 > a.x + a.width / 2;
+  const baixo = p.y + lado / 2 > a.y + a.height / 2;
+  return { tela: m.id, area: { ...a }, direita, baixo, dx: Math.max(0, direita ? a.x + a.width - lado - p.x : p.x - a.x), dy: Math.max(0, baixo ? a.y + a.height - lado - p.y : p.y - a.y) };
+}
+
+const MINI = /^(?:(?:(?:liga|ligue|ativa|ative|entra|entre|abre|abra|coloca|coloque|bota|bote|poe|ponha)(?: (?:o|no|em|a))? )?(?:modo mini|mini menoli|janelinha|modo janelinha)|(?:fica|fique|vira|vire)(?: (?:bem|mais))? (?:pequen[oa]|pequenin[oa]|pequenininh[oa]|mini)(?: no canto)?|fi(?:ca|que) no cant(?:o|inho)(?: da tela)?)$/;
+const GRANDE = /^(?:(?:fica|fique|volta a (?:ser|ficar)|volte a (?:ser|ficar)) grande|(?:volta|volte) (?:ao|para o|pro) tamanho normal|(?:sai|saia|sair|desliga|desligue|desativa|desative|fecha|feche|tira|tire)(?: (?:o|do|a|da))? (?:modo mini|mini menoli|janelinha|modo janelinha)|(?:abre|abra|mostra|mostre)(?: a)?(?: sua)? janela (?:grande|principal))$/;
+const SOME = /^(?:some|suma|desaparece|desapareca)(?: (?:da|dessa|desta) tela)?$/;
+const APARECE = /^(?:(?:pode )?(?:aparece|apareca|aparecer)(?: (?:de novo|na tela|de novo na tela))?|(?:volta|volte) (?:pra|para a|a) tela)$/;
+
+/** Só pequeno: com a janela grande, "volta ao normal" pode ser sobre qualquer coisa. */
+export const querVoltar = (texto: string): boolean => /^(?:volta|volte|voltar) (?:ao|para o|pro) normal$/.test(normalizar(semGentileza(limparPontas(texto.normalize('NFC')), true)));
+
+export function interpretarMini(texto: string): { acao: 'ajustar'; args: { opcao: 'janela'; valor: PedidoDaMini } } | null {
+  const n = normalizar(semGentileza(limparPontas(texto.normalize('NFC')), true)).replace(/,/g, '');
+  const valor = MINI.test(n) ? 'mini' : GRANDE.test(n) ? 'grande' : SOME.test(n) ? 'sumir' : APARECE.test(n) ? 'aparecer' : null;
+  return valor && { acao: 'ajustar', args: { opcao: 'janela', valor } };
+}

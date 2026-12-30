@@ -6,6 +6,7 @@ import type { Deposito } from './deposito';
 import { validar } from './esquema';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
+import { querVoltar } from './mini';
 import { instrucoes } from './instrucoes';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -22,6 +23,8 @@ export interface Dependencias {
   telaAgora?(): Promise<Imagem | null>;
   /** No modo jogo, as rotinas com horário esperam. */
   jogando?(): boolean;
+  /** A janela dele está no modo mini, ou sumiu da tela. */
+  pequeno?(): boolean;
   deposito: Deposito;
   registro: Registro;
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -116,6 +119,7 @@ export class Assistente {
     // Fora da gravação, "marca aí dentista amanhã" é um compromisso.
     const marca = gravando(this.d.deposito.ler()) ? lerMarca(texto) : null;
     if (marca && this.d.registro.obter('marcar_gravacao')) return [{ acao: 'marcar_gravacao', args: marca.nota ? { nota: marca.nota } : {} }];
+    if (this.d.pequeno?.() && querVoltar(texto)) return [{ acao: 'ajustar', args: { opcao: 'janela', valor: 'grande' } }];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos);
     return pedido ? [pedido] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
   }

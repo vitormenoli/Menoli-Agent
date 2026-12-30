@@ -23,6 +23,7 @@ Em preparação: ainda não dá para baixar.
 - **Modo jogo.** Entra sozinho com um jogo em tela cheia no Windows, ou quando você fala "vou jogar". A animação para, a voz pesada sai da placa de vídeo, ele só atende pelo nome e os avisos esperam o fim. Lembretes continuam.
 - **Teleprompter.** "Abre o teleprompter com o roteiro X", ou com o texto que você colou. Tela cheia, com velocidade, letra e espelho por voz ou teclado, e pode acompanhar a sua fala. O roteiro não vai para a IA.
 - **Histórico do copiar.** Desligado até você clicar. Guarda até 30 textos copiados só enquanto o programa está aberto, sem senhas, chaves, códigos ou cartões. Só no Windows por enquanto.
+- **Modo mini.** "Fica pequeno" e ele vira uma janelinha no canto da tela, por cima dos outros programas e sem tomar o teclado. Arraste para onde quiser, e clique duas vezes para voltar. "Some da tela" esconde até ela. Ainda não testado com a janela de verdade.
 - **Faxina.** "O que está ocupando espaço?" mostra repetidos, instaladores velhos, maiores arquivos e pastas vazias. Você escolhe o que sai, e tudo vai para a Lixeira depois do seu ok. Vídeos e projetos de editor nunca entram.
 - **Jeitos de falar.** Normal, direto, brincalhão, professor, calmo ou um descrito por você. Diga "fala de um jeito mais engraçado" ou escolha em Configurações, na aba Cérebro. Muda só o tom, nunca as permissões.
 - **Lê em voz alta.** "Lê o arquivo contrato.pdf pra mim" ou "lê o que eu colei". Durante a leitura, diga "pausa", "continua", "mais devagar", "volta um pouco" ou "para". O texto não passa pela IA.
