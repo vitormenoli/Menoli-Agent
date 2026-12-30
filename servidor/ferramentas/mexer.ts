@@ -174,7 +174,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
     const texto = contar('Movi', r, pares.length);
     if (!r.feitos.length) return { texto };
     return {
-      texto,
+      texto, rastro: r.feitos.map(([de, caminho]) => ({ fez: 'moveu', caminho, de })),
       desfazer: async () => {
         let n = 0;
         for (const [x, y] of [...r.feitos].reverse()) {
@@ -228,7 +228,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
           // Falha se alguém criar o mesmo nome neste instante.
           await writeFile(livre, texto, { flag: 'wx' });
           return {
-            texto: `Criei ${livre}.`,
+            texto: `Criei ${livre}.`, rastro: [{ fez: 'criou', caminho: livre }],
             desfazer: async () => {
               if (!(await existe(livre))) return 'Esse arquivo já não está mais lá.';
               if ((await readFile(livre, 'utf8')) !== texto) return 'O arquivo mudou depois que eu criei, então deixei como está.';
@@ -276,7 +276,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
           await writeFile(copia, antes, { flag: 'wx', mode: 0o600 });
           await writeFile(alvo, depois);
           return {
-            texto: `Editei ${basename(alvo)}. A versão anterior ficou guardada.`, resumo: alvo,
+            texto: `Editei ${basename(alvo)}. A versão anterior ficou guardada.`, resumo: alvo, rastro: [{ fez: 'editou', caminho: alvo }],
             desfazer: async () => {
               if (!(await existe(alvo)) || (await readFile(alvo, 'utf8')) !== depois) return `O arquivo mudou depois da minha edição, então não mexi. A versão anterior está em ${copia}.`;
               await writeFile(alvo, antes);
@@ -294,7 +294,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         const { caminho: alvo, existe: ja } = await lugares.conferir(String(a.caminho), deposito.ler().config);
         if (ja) return { texto: `A pasta ${basename(alvo)} já existe.` };
         try { await mkdir(alvo, { recursive: true }); } catch (e) { erroDoDisco(e, 'criar a pasta'); }
-        return { texto: `Criei a pasta ${alvo}.`, desfazer: () => rmdir(alvo).then(() => 'Tirei a pasta que eu tinha criado.', () => 'A pasta já tem coisas dentro, então deixei.') };
+        return { texto: `Criei a pasta ${alvo}.`, rastro: [{ fez: 'criou', caminho: alvo, pasta: true }], desfazer: () => rmdir(alvo).then(() => 'Tirei a pasta que eu tinha criado.', () => 'A pasta já tem coisas dentro, então deixei.') };
       },
     },
     {
@@ -409,7 +409,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         // No Windows, trocar só maiúsculas aponta para o mesmo arquivo, e isso pode.
         if (de.toLowerCase() !== para.toLowerCase() && await existe(para)) throw new ErroFerramenta(`Já existe "${basename(para)}" nessa pasta.`);
         try { await rename(de, para); } catch (e) { erroDoDisco(e, 'renomear'); }
-        return { texto: `Agora se chama ${basename(para)}.`, resumo: `${basename(de)} virou ${basename(para)}`, desfazer: async () => { if (de.toLowerCase() !== para.toLowerCase() && await existe(de)) return 'Já existe outro com o nome antigo, então não mexi.'; await rename(para, de); return `Voltou a se chamar ${basename(de)}.`; } };
+        return { texto: `Agora se chama ${basename(para)}.`, resumo: `${basename(de)} virou ${basename(para)}`, rastro: [{ fez: 'moveu', caminho: para, de }], desfazer: async () => { if (de.toLowerCase() !== para.toLowerCase() && await existe(de)) return 'Já existe outro com o nome antigo, então não mexi.'; await rename(para, de); return `Voltou a se chamar ${basename(de)}.`; } };
       },
     },
     {
@@ -427,7 +427,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       executar: async (a, { deposito }) => {
         const l = await origens(a, deposito.ler().config);
         await lixeira(l);
-        return { texto: l.length === 1 ? `Mandei ${basename(l[0]!)} para a Lixeira.` : `Mandei ${l.length} itens para a Lixeira.` };
+        return { rastro: l.map((c) => ({ fez: 'apagou', caminho: c })), texto: l.length === 1 ? `Mandei ${basename(l[0]!)} para a Lixeira.` : `Mandei ${l.length} itens para a Lixeira.` };
       },
     },
   ];

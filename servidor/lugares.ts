@@ -174,6 +174,12 @@ export class Lugares {
     return caminho;
   }
 
+  /** Só diz se está lá. Lugar fechado conta como não estar. */
+  async existe(caminho: string): Promise<boolean> {
+    await this.preparar();
+    return !this.fechado(caminho) && lstat(caminho).then(() => true, () => false);
+  }
+
   fechado(caminho: string): boolean {
     if (this.fechadas.some((p) => estaDentro(p, caminho))) return true;
     if (caminho.split(/[\\/]/).some((p) => NOMES_FECHADOS.has(p.toLowerCase()))) return true;

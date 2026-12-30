@@ -38,7 +38,7 @@ export class Servicos {
       : ['run', ...trava.args, '--format', 'json'];
     let proc: ReturnType<typeof iniciar>;
     try { proc = iniciar(programa, args, real, agente === 'opencode' ? trava.env : {}); } catch { throw new ErroFerramenta(`Não consegui iniciar o ${NOMES_AGENTES[agente]}.`); }
-    const s: Servico = { id: novoId(), agente, pasta: real, pedido, estado: 'rodando', andamento: 'Começando', inicio: new Date().toISOString() };
+    const s: Servico = { id: novoId(), agente, pasta: real, pedido, modo, estado: 'rodando', andamento: 'Começando', inicio: new Date().toISOString() };
     const controle = new AbortController();
     this.controles.set(s.id, controle);
     this.lista.unshift(s);

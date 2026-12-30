@@ -1,21 +1,13 @@
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { readFileSync, renameSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { configPadrao, dadosVazios, juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import { lerRotinas } from '../nucleo/rotinas';
 import type { Dados } from '../nucleo/tipos';
+import { gravarSeguro } from './arquivoSeguro';
+import { LembrancasEmArquivo } from './memoria';
 
-/** Grava em um arquivo novo e troca pelo antigo, para uma queda de energia não estragar os dados. */
-export function gravarSeguro(arquivo: string, conteudo: string): void {
-  const novo = `${arquivo}.novo`;
-  const fd = openSync(novo, 'w', 0o600);
-  try {
-    writeSync(fd, conteudo);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-  renameSync(novo, arquivo);
-}
+export { gravarSeguro };
 
 function carregar(arquivo: string): Dados {
   let cru: string;
@@ -46,8 +38,11 @@ export class DepositoEmArquivo extends Deposito {
   private relogio: NodeJS.Timeout | null = null;
 
   constructor(private readonly arquivo: string) {
-    super(carregar(arquivo));
+    const memoria = new LembrancasEmArquivo(join(dirname(arquivo), 'memoria', 'completa.md'));
+    super(carregar(arquivo), memoria);
     this.eventos.em('mudou', () => { this.relogio ??= setTimeout(() => this.salvar(), 250); });
+    // Primeira vez com a memória infinita: traz a antiga. Ela só sai do lugar velho depois de estar no novo.
+    if ((memoria.nova || this.dados.fatos.length) && memoria.trazerDaAntiga(this.dados.fatos, memoria.nova ? this.dados.atividades : []) && this.dados.fatos.length) this.mudar((d) => { d.fatos = []; });
   }
 
   salvar(): void {

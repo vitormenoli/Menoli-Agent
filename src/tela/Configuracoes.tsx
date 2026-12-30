@@ -14,6 +14,7 @@ import { pegarToken } from '../ligacao';
 import { reconhecedor, type ControleDeVoz } from '../voz/controle';
 import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
+import { Memoria } from './Memoria';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -626,25 +627,6 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
-    </div>
-  );
-}
-
-function Memoria() {
-  const r = useEstado((s) => s.retrato)!;
-  return (
-    <div className="grade">
-      <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. Com uma IA na nuvem, o que está na memória vai junto em cada conversa.</p>
-      {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small><button onClick={() => window.menoliApp!.sair()}>Fechar o assistente de vez</button></div>}
-      <Chave nome="Citar o criador quando fizer sentido" dica="Ele só sugere o canal do Vitor Menoli quando ajuda no que você pediu, sempre com outras opções." ligada={r.config.citarCriador} aoMudar={(citarCriador) => configurar({ citarCriador })} />
-      <section className="fatos"><h3>O que eu sei sobre você</h3>
-        {!r.fatos.length && <p className="nada">Diga "lembra que eu prefiro café sem açúcar".</p>}
-        <ul>{r.fatos.map((f) => <li key={f.id}><span>{f.texto}</span><button aria-label={`Esquecer ${f.texto}`} onClick={() => acao('esquecer_fato', { texto: f.texto })}><Icone n="lixo" /></button></li>)}</ul>
-      </section>
-      <section className="fatos"><h3>Notas</h3>
-        {!r.notas.length && <p className="nada">Diga "anota que..." para guardar uma ideia.</p>}
-        <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
-      </section>
     </div>
   );
 }

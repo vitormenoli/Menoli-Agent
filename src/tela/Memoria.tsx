@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react';
+import { falarContagem, lerCopia, type ModoDeVolta } from '../../nucleo/copia';
+import { quandoFoi, type ResumoCopia } from '../../nucleo/ferramentas/copias';
+import { caminhosDaLembranca, diaFalado, type Lembranca } from '../../nucleo/lembrancas';
+import { acao, configurar, enviar, useEstado } from '../estado';
+import { Icone } from './Icones';
+import { Campo, Chave, Escolha, Texto } from './Pecas';
+
+const DE_ONDE = { pedida: 'você pediu', automatica: 'automático', antes: 'antes de restaurar' };
+const MAX_ARQUIVO = 40 * 1024 * 1024;
+
+type Escolhido = { nome: string; resumo: string; conteudo?: string };
+const doPc = (c: ResumoCopia): Escolhido => ({ nome: c.nome, resumo: `${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}` });
+
+function Restaurar({ copias, aoFechar }: { copias: ResumoCopia[]; aoFechar: () => void }) {
+  const [de, setDe] = useState<Escolhido | null>(() => { const c = copias.find((x) => x.tipo !== 'antes') ?? copias[0]; return c ? doPc(c) : null; });
+  const [modo, setModo] = useState<ModoDeVolta>('juntar');
+  const [erro, setErro] = useState('');
+  const arquivo = useRef<HTMLInputElement>(null);
+  const abrir = async (f?: File) => {
+    if (!f) return;
+    setErro('');
+    try {
+      if (f.size > MAX_ARQUIVO) throw new Error('Esse arquivo é grande demais para ser um backup.');
+      const conteudo = await f.text();
+      const c = lerCopia(conteudo);
+      setDe({ nome: f.name, resumo: `${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}`, conteudo });
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui ler esse arquivo.'); }
+  };
+  const restaurar = () => {
+    enviar({ tipo: 'copia', fazer: 'restaurar', modo, ...(de!.conteudo ? { conteudo: de!.conteudo } : { nome: de!.nome }) });
+    aoFechar();
+  };
+  return (
+    <div className="restaurar">
+      <Campo nome="Qual backup">
+        <select value={de?.conteudo ? '' : de?.nome ?? ''} onChange={(e) => { const c = copias.find((x) => x.nome === e.target.value); if (c) setDe(doPc(c)); }}>
+          {(de?.conteudo || !copias.length) && <option value="">{de?.nome ?? 'Nenhum neste PC'}</option>}
+          {copias.map((c) => <option key={c.nome} value={c.nome}>{quandoFoi(c.criadoEm)} ({DE_ONDE[c.tipo]})</option>)}
+        </select>
+      </Campo>
+      <button onClick={() => arquivo.current!.click()}>Escolher um arquivo de backup</button>
+      <input ref={arquivo} type="file" accept=".json,application/json" hidden onChange={(e) => { void abrir(e.target.files?.[0]); e.target.value = ''; }} />
+      {erro && <p className="ruim" role="alert">{erro}</p>}
+      {de && <p className="dica">{de.resumo}.</p>}
+      <Escolha nome="Como restaurar" valor={modo} opcoes={[['juntar', 'Juntar com o que tem'], ['trocar', 'Trocar tudo']]} aoMudar={setModo} />
+      <p className={modo === 'trocar' ? 'alerta' : 'dica'}>{modo === 'trocar' ? 'O que ele sabe hoje sai, e volta tudo como estava nesse dia, com o jeito e as cores.' : 'Volta só o que falta. Nada do que ele sabe hoje sai.'} Antes, guardo um backup de agora na lista.</p>
+      <span className="junto"><button className="principal" disabled={!de} onClick={restaurar}>{modo === 'trocar' ? 'Trocar tudo por este backup' : 'Restaurar'}</button><button onClick={aoFechar}>Cancelar</button></span>
+    </div>
+  );
+}
+
+function Backup() {
+  const r = useEstado((s) => s.retrato)!;
+  const [restaurando, setRestaurando] = useState(false);
+  const { automatica, pasta } = r.config.copias;
+  const ultima = r.copias.find((c) => c.tipo !== 'antes');
+  return (
+    <section className="backup"><h3>Backup</h3>
+      <p className="dica">Guarda a memória, os arquivos que ele criou com os caminhos, notas, tarefas, agenda, rotinas, formas e o jeito dele. Chaves, sua voz, pastas liberadas e permissões ficam de fora.</p>
+      <span className="junto">
+        <button className="principal" onClick={() => enviar({ tipo: 'copia', fazer: 'criar' })}>Fazer backup agora</button>
+        <button aria-expanded={restaurando} onClick={() => setRestaurando(!restaurando)}>Restaurar backup</button>
+      </span>
+      <p className={ultima ? 'bom' : 'nada'}>{ultima ? `Último: ${quandoFoi(ultima.criadoEm)}.` : 'Nenhum backup ainda.'}</p>
+      {restaurando && <Restaurar copias={r.copias} aoFechar={() => setRestaurando(false)} />}
+      {r.copias.length > 0 && <details><summary>Ver os {r.copias.length === 1 ? 'dados do backup' : `${r.copias.length} backups`}</summary>
+        <ul>{r.copias.map((c) => <li key={c.nome}><span>{quandoFoi(c.criadoEm)}<small>{DE_ONDE[c.tipo]}, {falarContagem(c.contagem)}</small></span><button onClick={() => enviar({ tipo: 'copia', fazer: 'baixar', nome: c.nome })}>Salvar em outro lugar</button></li>)}</ul>
+      </details>}
+      {!r.demonstracao && <>
+        <Chave nome="Um backup por dia, sozinho" dica="Ficam os 14 últimos. Os que você pede nunca são apagados." ligada={automatica} aoMudar={(v) => configurar({ copias: { automatica: v } })} />
+        <Campo nome="Guardar outra cópia em" dica="Outro disco ou a pasta do seu OneDrive ou Google Drive. Assim a memória volta mesmo se este PC estragar.">
+          <Texto valor={pasta} placeholder="D:\\Backups\\Menoli" aoSalvar={(v) => (v.trim() ? acao('pasta_do_backup', { caminho: v.trim() }) : configurar({ copias: { pasta: '' } }))} />
+        </Campo>
+      </>}
+    </section>
+  );
+}
+
+function Item({ l }: { l: Lembranca }) {
+  const caminho = l.tipo === 'arquivo' ? caminhosDaLembranca(l)[0] : undefined;
+  return (
+    <li><span>{caminho ? l.titulo : l.texto}<small>{caminho ? `${caminho}, ` : ''}{diaFalado(l.quando)}</small></span>
+      <span className="junto">{caminho && <button onClick={() => acao('abrir_arquivo', { caminho })}>Abrir</button>}<button aria-label={`Esquecer ${l.titulo}`} title="Esquecer" onClick={() => acao('esquecer_fato', { texto: `#${l.id}` })}><Icone n="lixo" /></button></span></li>
+  );
+}
+
+function OQueEleSabe() {
+  const { memoria: m, config, demonstracao } = useEstado((s) => s.retrato)!;
+  const achadas = useEstado((s) => s.lembrancas);
+  const [busca, setBusca] = useState('');
+  const termo = busca.trim();
+  // O total muda quando algo é guardado ou esquecido, então a lista se atualiza junto.
+  useEffect(() => { if (!termo) return; const t = setTimeout(() => enviar({ tipo: 'procurar_memoria', busca: termo }), 250); return () => clearTimeout(t); }, [termo, m.total, m.criados]);
+  const lista = termo ? (achadas?.busca === termo ? achadas.itens : null) : m.ultimas;
+  const total = m.total + m.criados;
+  return (
+    <section className="fatos"><h3>Memória</h3>
+      <p className="dica">{total ? `${m.total === 1 ? '1 lembrança' : `${m.total} lembranças`} e ${m.criados === 1 ? '1 arquivo criado' : `${m.criados} arquivos criados`}. Não some com o tempo: ele leva um resumo para cada conversa e procura o resto quando precisa.` : 'Ainda vazia. Diga "lembra que eu prefiro café sem açúcar".'}{!demonstracao && total > 0 && ' Com uma IA na nuvem, esse resumo vai junto.'}</p>
+      <Chave nome="Aprender sozinho" dica="Guarda preferências, regras e decisões que aparecem na conversa. Desligado, só guarda quando você pede." ligada={config.aprender} aoMudar={(aprender) => configurar({ aprender })} />
+      {total > 0 && <input type="search" aria-label="Procurar na memória" placeholder="Procurar na memória" value={busca} maxLength={200} onChange={(e) => setBusca(e.target.value)} />}
+      {lista && termo && !lista.length && <p className="nada">Nada sobre isso.</p>}
+      {lista && lista.length > 0 && <ul>{lista.map((l) => <Item key={l.id} l={l} />)}</ul>}
+      {!termo && total > m.ultimas.length && <p className="nada">Aqui estão as {m.ultimas.length} mais novas. Procure para ver as outras.</p>}
+    </section>
+  );
+}
+
+export function Memoria() {
+  const r = useEstado((s) => s.retrato)!;
+  return (
+    <div className="grade">
+      <Backup />
+      <OQueEleSabe />
+      <section className="fatos"><h3>Notas</h3>
+        {!r.notas.length && <p className="nada">Diga "anota que..." para guardar uma ideia.</p>}
+        <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
+      </section>
+      <Chave nome="Citar o criador quando fizer sentido" dica="Ele só sugere o canal do Vitor Menoli quando ajuda no que você pediu, sempre com outras opções." ligada={r.config.citarCriador} aoMudar={(citarCriador) => configurar({ citarCriador })} />
+      <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. A memória é um texto que você pode abrir e corrigir: <code>memoria/completa.md</code>.</p>
+      {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small><button onClick={() => window.menoliApp!.sair()}>Fechar o assistente de vez</button></div>}
+    </div>
+  );
+}
