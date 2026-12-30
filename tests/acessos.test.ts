@@ -15,13 +15,15 @@ import { Lugares } from '../servidor/lugares';
 const p = (t: string) => interpretar(t, new Date(2026, 11, 30));
 
 describe('frases', () => {
-  it.each(['quais pastas você tem acesso?', 'Quais são as pastas liberadas?', 'onde você pode mexer?', 'onde ficam os agentes?', 'qual o caminho das pastas dos agentes', 'mostra os caminhos das pastas', 'em quais pastas os agentes trabalham'])('ver: %s', (t) => expect(p(t)).toEqual({ acao: 'ver_acessos', args: {} }));
+  it.each(['quais pastas você tem acesso?', 'Quais são as pastas liberadas?', 'onde você pode mexer?', 'onde ficam os agentes?', 'qual o caminho das pastas dos agentes', 'mostra os caminhos das pastas', 'em quais pastas os agentes trabalham', 'em quais pastas você pode mexer', 'onde fica o Claude Code?', 'qual agente você usa?', 'quais pastas você enxerga?'])('ver: %s', (t) => expect(p(t)).toEqual({ acao: 'ver_acessos', args: {} }));
   it.each([
     ['libera a pasta Downloads', 'liberar', 'arquivos', 'Downloads'], ['libera o acesso à pasta D:\\fotos pra mim', 'liberar', 'arquivos', 'D:\\fotos'], ['adiciona a pasta Vídeos nas pastas liberadas', 'liberar', 'arquivos', 'Vídeos'],
     ['libera a pasta D:\\projetos\\site para os agentes', 'liberar', 'agentes', 'D:\\projetos\\site'], ['adiciona a pasta site nos agentes', 'liberar', 'agentes', 'site'], ['dá acesso à pasta site pro Claude Code', 'liberar', 'agentes', 'site'],
     ['tira o acesso da pasta Downloads', 'tirar', 'arquivos', 'Downloads'], ['remove a pasta Downloads das pastas liberadas', 'tirar', 'arquivos', 'Downloads'], ['tira a pasta site dos agentes', 'tirar', 'agentes', 'site'],
     ['usa a pasta site como padrão dos agentes', 'padrao', 'agentes', 'site'],
   ])('%s', (t, acao, lista, pasta) => expect(p(t)).toEqual({ acao: 'mudar_pastas', args: { acao, lista, pasta } }));
+  it.each([['libera o PC inteiro', 'pc'], ['dá acesso ao computador todo', 'pc'], ['mexe só nas pastas escolhidas', 'pastas'], ['tira o acesso do PC inteiro', 'pastas']])('%s', (t, alcance) => expect(p(t)).toEqual({ acao: 'mudar_alcance', args: { alcance } }));
+  it('pasta em um disco', () => expect(p('libera a pasta projetos do disco D')).toEqual({ acao: 'mudar_pastas', args: { acao: 'liberar', lista: 'arquivos', pasta: 'D:\\projetos' } }));
   it.each([['usa o OpenCode como agente padrão', { agente: 'opencode' }], ['muda o agente padrão para o Claude Code', { agente: 'claude-code' }], ['deixa os agentes só analisar', { modo: 'analisar' }], ['deixa os agentes editarem arquivos', { modo: 'editar' }]])('%s', (t, args) => expect(p(t)).toEqual({ acao: 'mudar_agente', args }));
   it.each(['remove a pasta Downloads', 'apaga a pasta site', 'abre a pasta site', 'cria a pasta site', 'libera essa pasta', 'coloca a pasta site na área de trabalho', 'troca a IA para o Claude Code'])('não vira mudança de acesso: %s', (t) => expect(p(t)?.acao).not.toBe('mudar_pastas'));
 });
@@ -51,7 +53,7 @@ describe('mudar', () => {
       deposito, nomeProvedor: (id) => id, prazoConfirmacaoMs: 50,
       registro: new Registro([fora, ...ferramentasDeAcesso({
         mudar: async (m) => deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }), conferir: (c, para) => lugares.paraLiberar(c, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
-        agentes: () => [{ id: 'claude-code', nome: 'Claude Code', caminho: '/bin/claude' }, { id: 'opencode', nome: 'OpenCode', caminho: null }], lugares: () => [{ nome: 'Dados', caminho: '/dados' }],
+        agentes: () => [{ id: 'claude-code', nome: 'Claude Code', caminho: '/bin/claude' }, { id: 'opencode', nome: 'OpenCode', caminho: null }], lugares: async () => ({ meus: [{ nome: 'Dados', caminho: '/dados' }], doPc: await lugares.deCostume() }),
       })]),
       emitir: (m) => { saidas.push(m); if (m.tipo === 'confirmacao') { aoPerguntar(); queueMicrotask(() => assistente.confirmar(m.pedido.id, aceita)); } },
       provedor: async (id) => ({ id, listarModelos: async () => [], passo: async (x: PedidoPasso) => ia(x) }),
@@ -85,7 +87,7 @@ describe('mudar', () => {
     await falar('tira a pasta Downloads dos agentes');
     expect(cfg().trabalhador).toEqual({ pastas: [site], agente: 'claude-code', modo: 'analisar' });
     await falar('desfaz');
-    expect(cfg().trabalhador.pastas).toEqual([site]);
+    expect(cfg().trabalhador.pastas).toEqual([site, downloads]);
   });
   it('recusa sistema, senha, disco inteiro, arquivo, rede e pasta que não existe, sem nem perguntar', async () => {
     for (const x of [join(casa, '.ssh'), join(casa, 'projetos', 'fechada'), parse(casa).root, join(casa, 'nota.txt'), '\\\\outro\\pasta', join(casa, 'nada')]) await falar(`libera a pasta ${x}`);
@@ -100,6 +102,29 @@ describe('mudar', () => {
     deposito.mudar((d) => { d.config.acessoArquivos = 'pc'; });
     expect(await falar('libera a pasta Downloads')).toContain('PC inteiro');
   });
+  it('só o nome acha a pasta, com ou sem traço, e pergunta qual quando tem duas', async () => {
+    mkdirSync(join(casa, 'clube-menoli'));
+    await falar('libera a pasta clube menoli para os agentes');
+    expect(cfg().trabalhador.pastas).toEqual([join(casa, 'clube-menoli')]);
+    mkdirSync(join(casa, 'Documents', 'Clube Menoli'));
+    expect(await falar('libera a pasta clubemenoli')).toContain('mais de uma');
+    expect(await falar('libera a pasta fechada')).toContain('Não achei');
+    expect(cfg().pastasBusca).toEqual([]);
+  });
+  it('PC inteiro só com o clique, e volta para as pastas', async () => {
+    aceita = false;
+    await falar('libera o PC inteiro');
+    expect(cfg().acessoArquivos).toBe('pastas');
+    aceita = true;
+    deposito.mudar((d) => { d.config.niveis.mudar_alcance = 'livre'; });
+    await falar('libera o PC inteiro');
+    expect(perguntas()).toHaveLength(2);
+    expect(cfg().acessoArquivos).toBe('pc');
+    expect(await falar('libera o PC inteiro')).toContain('Já mexo');
+    expect(await falar('mexe só nas pastas escolhidas')).toContain('Ainda não tem nenhuma');
+    await falar('desfaz');
+    expect(cfg().acessoArquivos).toBe('pc');
+  });
   it('se a pasta mudar durante a pergunta, não mexe', async () => {
     deposito.mudar((d) => { d.config.pastasBusca = [downloads, site]; });
     aoPerguntar = () => deposito.mudar((d) => { d.config.pastasBusca = [join(casa, 'outra', 'Downloads'), site]; });
@@ -110,6 +135,8 @@ describe('mudar', () => {
     await falar('deixa os agentes editarem arquivos');
     expect(perguntas()[0]!.pedido.detalhe).toContain('sem perguntar a cada arquivo');
     expect(cfg().trabalhador.modo).toBe('editar');
+    await falar('desfaz');
+    expect(cfg().trabalhador.modo).toBe('analisar');
     expect(await falar('usa o OpenCode como agente padrão')).toContain('Não achei');
     expect(cfg().trabalhador.agente).toBe('claude-code');
   });

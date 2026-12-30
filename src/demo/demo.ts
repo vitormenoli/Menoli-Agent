@@ -69,7 +69,7 @@ export function ligarDemo(): void {
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
       conferir: async (p) => p, dentro: (a, b) => b === a || b.startsWith(`${a}/`),
       agentes: () => [{ id: 'claude-code', nome: 'Claude Code', caminho: '(de mentira, na demonstração)' }, { id: 'opencode', nome: 'OpenCode', caminho: null }],
-      lugares: () => [],
+      lugares: async () => ({ meus: [], doPc: [] }),
     }),
     ...ferramentasDeAjuste({
       ler: () => deposito.ler().config,
@@ -108,7 +108,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };

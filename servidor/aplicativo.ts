@@ -15,7 +15,6 @@ import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor } from '../nucleo/provedores/tipos';
-import type { AgenteId } from '../nucleo/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Cofre } from './cofre';
@@ -104,7 +103,7 @@ export class Aplicativo {
   private readonly relogios: NodeJS.Timeout[] = [];
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
-  private instalados: Partial<Record<AgenteId, boolean>> = {};
+  private agentes: Retrato['agentes'] = [];
   private filaConfig: Promise<void> = Promise.resolve();
   private readonly livre: OllamaSemCensura;
   private readonly dono: VozDoDono;
@@ -137,8 +136,8 @@ export class Aplicativo {
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
-        agentes: () => (['claude-code', 'opencode'] as const).map((id) => ({ id, nome: NOMES_AGENTES[id], caminho: acharAgente(id) })),
-        lugares: () => [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }],
+        agentes: () => { this.verAgentes(); return this.agentes; },
+        lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
@@ -589,7 +588,7 @@ export class Aplicativo {
   }
 
   private verAgentes(): void {
-    this.instalados = { 'claude-code': acharAgente('claude-code') !== null, opencode: acharAgente('opencode') !== null };
+    this.agentes = (['claude-code', 'opencode'] as const).map((id) => ({ id, nome: NOMES_AGENTES[id], caminho: acharAgente(id) }));
   }
 
   private retrato(): Retrato {
@@ -601,11 +600,11 @@ export class Aplicativo {
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
-        instalado: p.grupo !== 'agente' || Boolean(this.instalados[p.id as AgenteId]),
+        instalado: p.grupo !== 'agente' || this.agentes.some((a) => a.id === p.id && a.caminho !== null),
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins),
-      pastaDados: this.o.pastaDados, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
+      pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() },
     };

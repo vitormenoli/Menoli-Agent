@@ -4,6 +4,7 @@ import type { AgenteId, Config, ModoAgente } from '../tipos';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 type Lista = 'arquivos' | 'agentes';
+export interface Lugar { nome: string; caminho: string }
 
 /** O que esta parte precisa do programa em volta. A demonstração tem a versão dela. */
 export interface Acessos {
@@ -14,8 +15,8 @@ export interface Acessos {
   dentro(pai: string, filho: string): boolean;
   /** Onde está o programa de cada agente. Nulo quando não está instalado. */
   agentes(): Array<{ id: AgenteId; nome: string; caminho: string | null }>;
-  /** Lugares do próprio assistente, para ele saber responder. */
-  lugares(): Array<{ nome: string; caminho: string }>;
+  /** Onde ficam as coisas do próprio assistente e as pastas de costume do computador. */
+  lugares(): Promise<{ meus: Lugar[]; doPc: Lugar[] }>;
 }
 
 const MODOS: Record<ModoAgente, string> = { analisar: 'só analisar', editar: 'criar e editar arquivos' };
@@ -42,7 +43,7 @@ export function ferramentasDeAcesso(d: Acessos): Ferramenta[] {
   const resolver = async (a: Args, c: Readonly<Config>): Promise<string> => {
     const lista = a.lista as Lista;
     const pastas = daLista(c, lista);
-    if (lista === 'arquivos' && c.acessoArquivos === 'pc') throw new ErroFerramenta('Hoje eu mexo no PC inteiro, menos sistema e senhas, então a lista de pastas não vale. Para usar só as pastas escolhidas, troque em Configurações, na aba de arquivos.');
+    if (lista === 'arquivos' && c.acessoArquivos === 'pc') throw new ErroFerramenta('Hoje eu mexo no PC inteiro, menos sistema e senhas, então a lista de pastas não vale. Para usar só as pastas escolhidas, diga "mexe só nas pastas escolhidas".');
     if (a.acao !== 'liberar') {
       if (a.acao === 'padrao' && lista === 'arquivos') throw new ErroFerramenta('Pasta padrão só existe para os agentes.');
       return acharNaLista(pastas, String(a.pasta));
@@ -57,10 +58,11 @@ export function ferramentasDeAcesso(d: Acessos): Ferramenta[] {
   return [
     {
       nome: 'ver_acessos', titulo: 'Ver pastas e agentes', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Diz os caminhos completos das pastas liberadas para arquivos, das pastas de trabalho dos agentes, dos programas dos agentes (Claude Code e OpenCode) e das pastas do próprio assistente. Use quando precisar saber onde algo fica ou o que você pode acessar.',
+      descricao: 'Diz os caminhos completos das pastas liberadas para arquivos, das pastas de trabalho dos agentes, dos programas dos agentes (Claude Code e OpenCode), de Downloads, Documentos e parecidas, e das pastas do próprio assistente. Use quando precisar saber onde algo fica ou o que você pode acessar.',
       parametros: esquema(),
-      executar: (_a, { deposito }) => {
+      executar: async (_a, { deposito }) => {
         const c = deposito.ler().config;
+        const { meus, doPc } = await d.lugares();
         const t = c.trabalhador;
         const lista = (p: string[]) => (p.length ? p.map((x) => `\n- ${x}`).join('') : ' nenhuma ainda');
         const n = (q: number) => `${q} ${q === 1 ? 'pasta' : 'pastas'}`;
@@ -70,7 +72,7 @@ export function ferramentasDeAcesso(d: Acessos): Ferramenta[] {
             `Pastas de trabalho dos agentes, a primeira é a padrão:${lista(t.pastas)}`,
             `Agente padrão: ${d.agentes().find((x) => x.id === t.agente)?.nome ?? t.agente}, pode ${MODOS[t.modo]}`,
             `Programas dos agentes:${lista(d.agentes().map((x) => `${x.nome}: ${x.caminho ?? 'não instalado'}`))}`,
-            `Minhas pastas:${lista(d.lugares().map((x) => `${x.nome}: ${x.caminho}`))}`,
+            ...([['Pastas do computador', doPc], ['Onde guardo as minhas coisas', meus]] as const).filter(([, l]) => l.length).map(([t, l]) => `${t}:${lista(l.map((x) => `${x.nome}: ${x.caminho}`))}`),
           ].join('\n'),
           fala: `${c.acessoArquivos === 'pc' ? 'Mexo em arquivos no PC inteiro, menos sistema e senhas' : `Mexo em arquivos em ${n(c.pastasBusca.length)}`}, e os agentes trabalham em ${n(t.pastas.length)}. Os caminhos estão na tela.`,
           resumo: 'Mostrei os caminhos',
@@ -102,9 +104,10 @@ export function ferramentasDeAcesso(d: Acessos): Ferramenta[] {
         const sem = (l: string[]) => l.filter((p) => p !== pasta);
         await d.mudar(comLista(lista, a.acao === 'liberar' ? [...antes, pasta] : a.acao === 'tirar' ? sem(antes) : [pasta, ...sem(antes)]));
         if (a.acao === 'liberar') return { texto: `Pronto, liberei ${pasta}${lista === 'agentes' ? ' para os agentes' : ''}.`, desfazer: async () => { await d.mudar(comLista(lista, sem(agora()))); return 'Pronto, tirei o acesso.'; } };
-        // Sem desfazer: devolver um acesso é liberar de novo, e isso pergunta.
-        if (a.acao === 'tirar') return { texto: `Pronto, tirei o acesso a ${pasta}. A pasta continua no PC.` };
-        return { texto: `Pronto, a pasta padrão dos agentes agora é ${pasta}.` };
+        // Só a pessoa desfaz, nunca a IA, e volta para uma lista que ela mesma já tinha liberado.
+        const desfazer = async () => { const outras = agora().filter((p) => !antes.includes(p)); await d.mudar(comLista(lista, [...antes, ...outras])); return 'Pronto, a lista voltou como estava.'; };
+        if (a.acao === 'tirar') return { texto: `Pronto, tirei o acesso a ${pasta}. A pasta continua no PC.`, desfazer };
+        return { texto: `Pronto, a pasta padrão dos agentes agora é ${pasta}.`, desfazer };
       },
     },
     {
@@ -121,9 +124,30 @@ export function ferramentasDeAcesso(d: Acessos): Ferramenta[] {
         if ((a.agente ?? c.trabalhador.agente) === c.trabalhador.agente && (a.modo ?? c.trabalhador.modo) === c.trabalhador.modo) throw new ErroFerramenta('Já está assim.');
         return [qual ? `Agente padrão: ${qual.nome}` : '', a.modo ? `Os agentes podem: ${MODOS[a.modo as ModoAgente]}${a.modo === 'editar' ? ', nas pastas de trabalho, sem perguntar a cada arquivo' : ''}` : ''].filter(Boolean).join('\n');
       },
-      executar: async (a) => {
+      executar: async (a, { deposito }) => {
+        const { agente, modo } = deposito.ler().config.trabalhador;
         await d.mudar({ trabalhador: { ...(a.agente ? { agente: a.agente } : {}), ...(a.modo ? { modo: a.modo } : {}) } });
-        return { texto: `Pronto${a.agente ? `, o agente padrão é o ${d.agentes().find((x) => x.id === a.agente)!.nome}` : ''}${a.modo ? `, os agentes podem ${MODOS[a.modo as ModoAgente]}` : ''}.` };
+        return { texto: `Pronto${a.agente ? `, o agente padrão é o ${d.agentes().find((x) => x.id === a.agente)!.nome}` : ''}${a.modo ? `, os agentes podem ${MODOS[a.modo as ModoAgente]}` : ''}.`, desfazer: async () => { await d.mudar({ trabalhador: { agente, modo } }); return 'Pronto, os agentes voltaram como estavam.'; } };
+      },
+    },
+    {
+      nome: 'mudar_alcance', titulo: 'Mudar onde eu mexo em arquivos', grupo: 'ajustes', nivel: 'confirmar', nivelMinimo: 'confirmar', semExterno: true,
+      descricao: 'Troca entre mexer em arquivos só nas pastas liberadas ("pastas") ou no PC inteiro, menos sistema e senhas ("pc"), só quando a pessoa pedir. A pessoa sempre confirma.',
+      parametros: esquema({ alcance: { type: 'string', description: 'Onde mexer', enum: ['pastas', 'pc'] } }, ['alcance']),
+      detalhe: (a, c) => {
+        if (a.alcance === c.acessoArquivos) throw new ErroFerramenta(a.alcance === 'pc' ? 'Já mexo no PC inteiro, menos sistema e senhas.' : 'Já mexo só nas pastas escolhidas.');
+        return a.alcance === 'pc'
+          ? 'PC inteiro, em todos os discos.\nFico fora do Windows, dos programas instalados, das senhas e dos perfis. Apagar continua perguntando.'
+          : `Só nas pastas escolhidas:${c.pastasBusca.length ? c.pastasBusca.map((x) => `\n${x}`).join('') : ' nenhuma ainda, então fico sem acesso a arquivos.'}`;
+      },
+      executar: async (a, { deposito }) => {
+        const antes = deposito.ler().config.acessoArquivos;
+        await d.mudar({ acessoArquivos: a.alcance });
+        const vazia = a.alcance === 'pastas' && !deposito.ler().config.pastasBusca.length;
+        return {
+          texto: a.alcance === 'pc' ? 'Pronto, agora mexo em arquivos no PC inteiro, menos sistema e senhas.' : `Pronto, agora mexo só nas pastas escolhidas.${vazia ? ' Ainda não tem nenhuma: diga "libera a pasta" e o nome.' : ''}`,
+          desfazer: async () => { await d.mudar({ acessoArquivos: antes }); return 'Pronto, voltou como estava.'; },
+        };
       },
     },
   ];

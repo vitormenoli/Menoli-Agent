@@ -37,7 +37,7 @@ type Mudanca = Record<string, unknown>;
 const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'direto', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
-/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
+/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. */
 export function soPermitido(m: Mudanca): Mudanca {
   const certo = Object.keys(m).every((k) => RAIZ.includes(k))
     && Object.keys((m.voz ?? {}) as Mudanca).every((k) => DA_VOZ.includes(k))
@@ -210,7 +210,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Pastas e agentes mudam em mudar_pastas e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         if (a.opcao !== 'voz' || soTom(String(a.valor))) return null;
@@ -243,7 +243,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
           return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
         }
-        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
+        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Também mudo as pastas e os agentes que eu uso, com a sua confirmação. Permissões e chaves só com um clique em Configurações.` };
       },
     },
     {
@@ -278,7 +278,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     },
     {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar o PC inteiro, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
+      descricao: 'Use quando a pessoa pedir para soltar permissões, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
       parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura', enum: ['sem_censura'] } }),
       executar: ({ assunto }) => ({ texto: assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },

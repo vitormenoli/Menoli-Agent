@@ -3,7 +3,7 @@ import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
-import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
+import type { AgenteId, Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
 
 /** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
 
@@ -37,6 +37,8 @@ export interface Retrato {
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
   pastaDados: string;
+  /** Onde está o programa de cada agente. Nulo quando não está instalado. */
+  agentes: Array<{ id: AgenteId; nome: string; caminho: string | null }>;
   vozes: EstadoVozes;
   /** Modelos opcionais, cada um com o próprio download. Total zero: não existe para este sistema. */
   estudio: EstadoEstudio;
