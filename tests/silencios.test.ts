@@ -97,16 +97,18 @@ it('o XML aponta para o original e soma os trechos', () => {
   expect(x).not.toContain('a<b');
 });
 
+// No Mac a pasta de vídeos tem outro nome.
+const VIDEOS_DA_CASA = process.platform === 'darwin' ? 'Movies' : 'Videos';
 const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-silencios-')));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 let n = 0;
 let casa: string;
-beforeEach(() => { casa = join(base, String(++n)); for (const p of ['Documents', 'Downloads', 'Desktop', 'Videos/Aulas']) mkdirSync(join(casa, p), { recursive: true }); });
+beforeEach(() => { casa = join(base, String(++n)); for (const p of ['Documents', 'Downloads', 'Desktop', `${VIDEOS_DA_CASA}/Aulas`]) mkdirSync(join(casa, p), { recursive: true }); });
 const config = juntarConfig(configPadrao(), { acessoArquivos: 'pc' });
 const usar = (fs: Ferramenta[], nome: string, args: Record<string, unknown>) => fs.find((f) => f.nome === nome)!.executar(args as never, { deposito: { ler: () => ({ config }) }, agora: () => new Date(), sinal: new AbortController().signal, origem: 'regra', pedido: '', conversa: 1 } as unknown as Contexto);
 
 it('sem ffmpeg, explica como instalar', async () => {
-  writeFileSync(join(casa, 'Videos', 'a.mp4'), 'x');
+  writeFileSync(join(casa, VIDEOS_DA_CASA, 'a.mp4'), 'x');
   const fs = ferramentasDeSilencio(new Lugares(casa, [], false), new CortadorDeSilencios({ mudou: () => undefined, terminou: () => undefined, achar: () => null }), () => null);
   await expect(usar(fs, 'cortar_silencios', { arquivo: 'a.mp4' })).rejects.toThrow('winget install');
   await expect(usar(fs, 'cortar_silencios', { arquivo: 'nada.mp4' })).rejects.toThrow('Não achei');
@@ -120,7 +122,7 @@ describe.skipIf(!ffmpeg)('com o ffmpeg de verdade', () => {
   const ativo = 'lt(mod(t,5),2)';
   const gravar = (arquivo: string, segundos = 20) => execFileSync(ffmpeg!, ['-v', 'error', '-f', 'lavfi', '-i', `testsrc2=s=160x90:r=30:d=${segundos}`, '-f', 'lavfi', '-i', `sine=f=300:r=44100:d=${segundos},volume='if(${ativo},0.5,0.0008)':eval=frame`, '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', arquivo]);
   it('corta, avisa, não toca no original e não sobrescreve', async () => {
-    const de = join(casa, 'Videos', 'Aulas', 'minha aula.mp4');
+    const de = join(casa, VIDEOS_DA_CASA, 'Aulas', 'minha aula.mp4');
     gravar(de);
     const antes = readFileSync(de);
     const fins: Array<CortePronto | { nome: string; erro: string }> = [];
@@ -131,28 +133,28 @@ describe.skipIf(!ffmpeg)('com o ffmpeg de verdade', () => {
     await expect(usar(fs, 'cortar_silencios', { arquivo: 'minha aula' })).rejects.toThrow('Já estou cortando');
     await vi.waitFor(() => expect(fins).toHaveLength(1), { timeout: 30_000 });
     const { destino, analise } = fins[0] as CortePronto;
-    expect(destino).toBe(join(casa, 'Videos', 'Aulas', 'minha aula sem silêncios.mp4'));
+    expect(destino).toBe(join(casa, VIDEOS_DA_CASA, 'Aulas', 'minha aula sem silêncios.mp4'));
     expect(lerFicha(execErro(destino)).duracao).toBeCloseTo(analise.fica, 0);
     expect(readFileSync(de).equals(antes)).toBe(true);
     const xml = await usar(fs, 'cortar_silencios', { arquivo: 'minha aula.mp4', para: 'editor' });
-    expect(xml.rastro).toEqual([{ fez: 'criou', caminho: join(casa, 'Videos', 'Aulas', 'minha aula sem silêncios.xml') }]);
+    expect(xml.rastro).toEqual([{ fez: 'criou', caminho: join(casa, VIDEOS_DA_CASA, 'Aulas', 'minha aula sem silêncios.xml') }]);
     expect(await fs.find((f) => f.nome === 'cortar_silencios')!.detalhe!({ arquivo: 'minha aula.mp4' }, config)).toContain('sem silêncios (2).mp4');
   }, 60_000);
   it('parar no meio tira só o arquivo novo', async () => {
-    const de = join(casa, 'Videos', 'longa.mp4');
+    const de = join(casa, VIDEOS_DA_CASA, 'longa.mp4');
     gravar(de, 300);
     const fins: unknown[] = [];
     const c = new CortadorDeSilencios({ mudou: () => undefined, terminou: (r) => fins.push(r) });
     const fs = ferramentasDeSilencio(new Lugares(casa, [], false), c, () => null);
     await usar(fs, 'cortar_silencios', { arquivo: 'longa.mp4' });
-    await vi.waitFor(() => expect(existsSync(join(casa, 'Videos', 'longa sem silêncios.mp4'))).toBe(true), { timeout: 10_000, interval: 10 });
+    await vi.waitFor(() => expect(existsSync(join(casa, VIDEOS_DA_CASA, 'longa sem silêncios.mp4'))).toBe(true), { timeout: 10_000, interval: 10 });
     expect((await usar(fs, 'parar_corte', {})).texto).toContain('longa.mp4');
-    expect(readdirSync(join(casa, 'Videos')).filter((f) => f.startsWith('longa'))).toEqual(['longa.mp4']);
+    expect(readdirSync(join(casa, VIDEOS_DA_CASA)).filter((f) => f.startsWith('longa'))).toEqual(['longa.mp4']);
     expect(fins).toEqual([]);
     expect(c.corte).toBeNull();
   }, 60_000);
   it('um arquivo que só parece vídeo vira um erro claro', async () => {
-    writeFileSync(join(casa, 'Videos', 'falso.mp4'), '#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1:9/x.ts\n');
+    writeFileSync(join(casa, VIDEOS_DA_CASA, 'falso.mp4'), '#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1:9/x.ts\n');
     const fs = ferramentasDeSilencio(new Lugares(casa, [], false), new CortadorDeSilencios({ mudou: () => undefined, terminou: () => undefined }), () => null);
     await expect(usar(fs, 'medir_silencios', { arquivo: 'falso.mp4' })).rejects.toThrow('não tem som');
   }, 20_000);
