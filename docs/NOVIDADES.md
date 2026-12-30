@@ -1,5 +1,12 @@
 # Novidades
 
+## 0.4.0
+
+Em preparação: ainda não dá para baixar.
+
+- **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.
+- **Vê a sua tela, quando você pede.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai. Vem desligado, só no Windows, e não olha quando reconhece senhas, bancos ou janela privada. Ainda não testado com uma IA na nuvem de verdade.
+
 ## 0.3.0
 
 O Menoli agora mexe nos seus arquivos.
@@ -10,10 +17,8 @@ O Menoli agora mexe nos seus arquivos.
 - **Você escolhe o alcance:** só nas pastas escolhidas, que é o padrão, ou no PC inteiro. Pastas do sistema, chaves e senhas ficam de fora sempre.
 - **Sabe onde ficam as pastas dele e dos agentes**, e muda essa lista quando você pede. "Libera a pasta Downloads" mostra o caminho e pergunta antes.
 - **Cole textos grandes sem encher o campo.** Mais de 2.000 caracteres viram um anexo, e o campo agora cresce com o que você escreve. Shift+Enter pula linha.
-- **Conversa ao vivo com o Google, opcional e desligada por padrão.** Você fala e interrompe como em uma ligação. Precisa da sua chave do Gemini, e a sua voz vai para o Google só durante a conversa, com aviso na tela e limite de tempo por dia. Ainda não testada com o Google de verdade.
-- **Voz do Google, opcional.** Um bloco só para o Google na aba Voz: a chave, a conversa ao vivo e 30 vozes para ele falar. O texto do que ele fala vai para o Google. Se a cota acabar, a voz do PC continua. Ainda não testada com o Google de verdade.
-- **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.
-- **Vê a sua tela, quando você pede.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai. Vem desligado, só no Windows, e não olha quando reconhece senhas, bancos ou janela privada. Ainda não testado com uma IA na nuvem de verdade.
+- **Conversa ao vivo com o Google, opcional e desligada por padrão.** Você fala e interrompe como em uma ligação. Precisa da sua chave do Gemini, e a sua voz vai para o Google só durante a conversa, com aviso na tela e limite de tempo por dia. Testada no Windows com uma chave gratuita.
+- **Voz do Google, opcional.** Um bloco só para o Google na aba Voz: a chave, a conversa ao vivo e 30 vozes para ele falar. O texto do que ele fala vai para o Google. Se a cota acabar, a voz do PC continua. As 30 vozes ainda não foram testadas com o Google de verdade.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 - **ChatGPT com a sua conta.** Pelo Codex, sem chave de API, gastando do limite do seu plano.
 - **Modo autônomo.** Ligado, ele faz o pedido inteiro sem pedir autorização a cada passo. Ainda pergunta antes de apagar e do que é sério. O raio no alto da tela mostra e desliga.
