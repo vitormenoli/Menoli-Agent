@@ -1,3 +1,4 @@
+import type { ResumoCopiado } from './copiados';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
@@ -42,6 +43,8 @@ export interface Retrato {
   memoria: { total: number; criados: number; ultimas: Lembranca[] };
   copias: ResumoCopia[];
   gravacao: Gravacao | null;
+  /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
+  copiados: { existe: boolean; itens: ResumoCopiado[] };
   rotinas: Rotina[];
   atividades: Atividade[];
   servicos: Servico[];
@@ -126,7 +129,7 @@ export type DoServidor =
   | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
-  | { tipo: 'mostrar'; aba: 'voz' }
+  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }
   | { tipo: 'teste'; provedor: string; ok: boolean; texto: string };

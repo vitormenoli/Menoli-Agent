@@ -83,6 +83,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Modo gravação: silêncio, fila de avisos e marcas | Testado com voz e reconhecedor simulados. Durante uma gravação de verdade: **não testado** |
 | Teleprompter | Rolagem, teclado e espelho vistos em um navegador sem janela. Acompanhar a voz: testado com falas escritas. Tela cheia no aplicativo e microfone de verdade: **não testado** |
 | Ditado em outro programa | Comandos, travas e caminho da fala testados com escuta e campo simulados. O código que digita foi compilado no Windows, mas **não foi testado** em nenhum programa de verdade, nem com microfone |
+| Histórico do copiar | Regras, limites e tela testados com textos de mentira. Leitura da área de transferência do Windows e avisos dos programas de senha: **não testado** |
 | Lixeira no macOS e no Linux | **Não testado** |
 | Avisar quando terminar | Testado com arquivos de teste. **Não testado** com um editor de vídeo nem com um navegador baixando |
 | Janelas e abas: arrumar, desfazer, fechar e trocar de aba | **Não testado** em janelas de verdade. A lista de janelas foi testada no Windows; o resto, com janelas simuladas |

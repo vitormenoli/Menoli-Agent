@@ -260,7 +260,7 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .restaurar { display: grid; gap: 12px; justify-items: start; border: 1px solid var(--linha2); border-radius: 13px; padding: 16px; } .restaurar .campo { width: 100%; }
 .backup li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--linha); } .backup li button, .fatos li button:not([aria-label]) { flex: none; font-size: 13px; padding: 5px 10px; }
 .backup summary { cursor: pointer; color: var(--suave); font-size: 14px; } .backup li small, .fatos li small { display: block; color: var(--suave); font-size: 12.5px; }
-.fatos > input[type='search'] { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; margin: 12px 0 4px; } .fatos .chave { margin: 12px 0 0; } .fatos li .junto { flex: none; align-items: center; }
+.fatos > .junto { margin: 12px 0; } .fatos > input[type='search'] { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; margin: 12px 0 4px; } .fatos .chave { margin: 12px 0 0; } .fatos li .junto { flex: none; align-items: center; }
 .conversa { display: grid; gap: 14px; align-content: start; } .conversa article b { color: var(--cor); font-size: 14px; font-weight: 500; } .conversa .voce b { color: var(--suave); } .conversa article p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rodape { padding: 14px 24px; border-top: 1px solid var(--linha); }
 

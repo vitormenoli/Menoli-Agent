@@ -90,6 +90,16 @@ Ele não escreve em campo de senha, terminal, Executar, Explorador de Arquivos, 
 
 Se outra pessoa falar perto do microfone, a fala dela também é escrita. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz).
 
+### Histórico do copiar
+
+No Windows, diga "liga o histórico do copiar" e confirme na tela, ou ligue em **Configurações**, na aba **Memória**. Ele guarda os últimos 30 textos que você copiar, e tudo some quando o Menoli fecha ou quando você desliga a opção.
+
+- "o que eu copiei" mostra a lista na tela. "Copia o 2 de novo" põe o segundo de volta para colar.
+- "resume o que eu copiei" entrega à IA só esse item. A lista ela nunca recebe.
+- "limpa o que eu copiei" esquece tudo. "Desliga o histórico do copiar" para de guardar.
+
+Imagens e arquivos não entram, nem o que o programa de senhas marca como particular, nem o que parece senha, chave, código de verificação ou cartão. Essa última parte é um palpite pelo formato do texto: uma senha feita de palavras comuns pode passar.
+
 ### Escrever e colar
 
 Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem manda é o botão.

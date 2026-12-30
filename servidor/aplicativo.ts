@@ -9,7 +9,10 @@ import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { falarContagem } from '../nucleo/copia';
+import { Copiados } from '../nucleo/copiados';
+import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
+import { copiar, VigiaDeCopia } from './copiados';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { caminhosDaLembranca, resumirMemoria } from '../nucleo/lembrancas';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
@@ -82,6 +85,8 @@ export interface Opcoes {
   pastaDados: string;
   /** Trocado nos testes, que rodam sem os modelos de voz. */
   trabalhadorDeVoz?: URL;
+  /** Só nos testes, para não mexer na área de transferência de verdade. */
+  areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -152,6 +157,8 @@ export class Aplicativo {
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
   private readonly vozEstudio: VozPronta;
   private readonly vigiaDeJogo = new VigiaDeJogo();
+  private readonly copiados = new Copiados(() => this.agendarRetrato());
+  private readonly vigiaDeCopia: Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>;
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   /** Uma por vez: duas conversas juntas gastariam em dobro. */
@@ -224,6 +231,9 @@ export class Aplicativo {
       pasta: join(o.pastaDados, 'copias'), deposito, versao: o.versao, mudou: () => this.agendarRetrato(),
       conferir: (c) => lugares.paraLiberar(c, false), mudarPasta: (pasta) => this.configurar({ copias: { pasta } }),
     });
+    const aoCopiar = (t: string) => { if (deposito.ler().config.guardarCopiados) this.copiados.guardar(t, new Date()); };
+    this.vigiaDeCopia = o.areaDeCopia?.vigia(aoCopiar) ?? new VigiaDeCopia(aoCopiar);
+    this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
@@ -232,6 +242,7 @@ export class Aplicativo {
         comando: (t) => this.assistente.comando(t),
       }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
+      ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
@@ -341,6 +352,7 @@ export class Aplicativo {
       desligarSemCensura: () => this.desligarSemCensura(),
       ditado: (sim) => (sim ? this.ditado.ligar() : this.ditado.desligar() ? 'Ditado desligado.' : 'O ditado já está desligado.'),
       aparelhos: () => this.aparelhos,
+      guardaCopiados: () => this.vigiaDeCopia.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -535,6 +547,7 @@ export class Aplicativo {
     this.janelas.encerrar();
     this.vozEstudio.encerrar();
     this.vigiaDeJogo.fechar();
+    this.vigiaDeCopia.fechar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
@@ -836,6 +849,8 @@ export class Aplicativo {
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
     const falta = this.ditado.ligado && (depois.voz.mutado || depois.voz.ouvir !== 'embutido');
     if (falta) this.ditado.desligar('O microfone fechou.');
+    this.vigiaDeCopia.ligar(depois.guardarCopiados);
+    if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.ajustarDono();
     this.ajustarVoz();
@@ -851,7 +866,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, ditado: this.ditado.estado(),
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, ditado: this.ditado.estado(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
