@@ -7,6 +7,7 @@ import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
+import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
@@ -64,8 +65,15 @@ export function ligarDemo(): void {
     gpu: { nome: 'Placa simulada', uso: onda(36, 22, 7400), memoriaUsada: 5.2 * GB, memoriaTotal: 12 * GB, temperatura: onda(54, 5, 9000) },
   });
   const janelas: Janela[] = [['chrome', 'Google Chrome', 'Vídeo novo'], ['discord', 'Discord', 'Discord'], ['notepad', 'Bloco de Notas', 'Ideias']].map(([processo, nome, titulo], i) => ({ id: String(i + 1), pid: i + 1, processo: processo!, nome: nome!, titulo: `${titulo!} (de mentira)`, minimizada: false, protegida: false, ocupada: false }));
+  /** Tudo aqui termina 20 segundos depois. */
+  const vigia = new Vigia({ achar: async (tipo, alvo) => {
+    const nome = tipo === 'programa' ? alvo : tipo === 'download' ? 'o download de mentira' : 'render-de-mentira.mp4';
+    let falta = 20_000;
+    return { nome, olhar: async (passou) => ((falta -= passou) > 0 ? null : { texto: `Terminou: ${nome}.`, certo: true }) };
+  } }, (a) => entregar({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: 'ok' }));
+  setInterval(() => void vigia.tique(), 5000);
   const registro: Registro = new Registro([
-    ...ferramentasDoCriador(async () => ''),
+    ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia),
     ...ferramentasDeAjuste({
       ler: () => deposito.ler().config,
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },

@@ -9,6 +9,7 @@ O Menoli agora mexe nos seus arquivos e nas suas janelas.
 - **Apagar sempre pergunta** e só manda para a Lixeira.
 - **Você escolhe o alcance:** só nas pastas escolhidas, que é o padrão, ou no PC inteiro. Pastas do sistema, chaves e senhas ficam de fora sempre.
 - **Arruma as janelas, no Windows.** "Põe o Discord do lado esquerdo", "minimiza tudo menos o OBS", "próxima aba". Fechar programa ou aba sempre pergunta, e nunca é à força.
+- **Avisa quando terminar.** "Me avisa quando o render terminar" vale para render, download e programa que fechar.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 
 ## 0.2.3
