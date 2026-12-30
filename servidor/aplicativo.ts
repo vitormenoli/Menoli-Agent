@@ -204,9 +204,9 @@ export class Aplicativo {
   /** Ligado por um clique, nunca por voz, texto, plugin ou conteúdo lido. */
   private async ligarSemCensura(modelo: string): Promise<void> {
     if (this.semCensura.estado === 'ligando') return;
-    const aviso = (texto: string, tom: 'ok' | 'erro') => this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura', texto, falar: false, tom });
+    const aviso = (texto: string) => this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura', texto, falar: false, tom: 'erro' });
     const porque = vozQueSai(this.o.deposito.ler().config.voz);
-    if (porque) return aviso(porque, 'erro');
+    if (porque) return aviso(porque);
     this.desligarSemCensura();
     const corte = new AbortController();
     this.ligandoLivre = corte;
@@ -224,12 +224,11 @@ export class Aplicativo {
       this.vozEstudio.reservar(false);
       this.assistente.ligarSemCensura();
       this.emitir({ tipo: 'conversa_limpa' });
-      aviso(`Ligado com ${modelo}. Tudo que muda algo no PC pergunta antes.`, 'ok');
     } catch (e) {
       if (corte.signal.aborted) return;
       this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
       this.vozEstudio.reservar(false);
-      aviso(e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'O modelo demorou demais para carregar.' : 'Não consegui ligar.', 'erro');
+      aviso(e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'O modelo demorou demais para carregar.' : 'Não consegui ligar.');
     } finally {
       if (this.ligandoLivre === corte) this.ligandoLivre = null;
       this.agendarRetrato();

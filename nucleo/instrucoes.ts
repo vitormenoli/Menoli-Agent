@@ -11,7 +11,7 @@ export function instrucoes(d: Readonly<Dados>, agora: Date, separada = false): s
     'Se a pessoa quiser mudar algo em você (voz, volume, velocidade, nome, cor, microfone, escuta, IA), use a ferramenta ajustar. Se o pedido for vago, sugira uma ou duas mudanças em vez de escolher sozinho.',
     'Se não souber, diga que não sabe. Você não tem acesso à internet além das ferramentas.',
     `Agora é ${agora.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${local} no horário local.`,
-    separada ? 'Você está rodando só neste computador. Nunca escreva conteúdo sexual envolvendo menores de idade.' : '',
+    separada ? 'Você está rodando só neste computador. Conversar, explicar e escrever histórias ou textos você faz direto na resposta, sem ferramenta e no tamanho que a pessoa pedir. Nunca escreva conteúdo sexual envolvendo menores de idade.' : '',
     d.fatos.length && !separada ? `O que a pessoa pediu para você lembrar:\n${d.fatos.map((f) => `- ${f.texto}`).join('\n')}` : '',
   ].filter(Boolean).join('\n');
 }

@@ -26,7 +26,7 @@ describe('entende o pedido sem IA', () => {
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'voz'], ['troca pra voz mais grossa', 'voz'], ['fala mais grosso', 'voz'], ['fala mais fino', 'voz'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
     ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
-    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['volta ao modo normal', 'desligar_sem_censura'],
+    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'],
     ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 

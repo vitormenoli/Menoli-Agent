@@ -87,6 +87,17 @@ A tela mostra quando a opção é paga. Você também pode deixar uma IA de rese
 
 **Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode como cérebro, APIs com chave ainda **não foram testados**. A lista completa está em [Arquitetura](docs/ARQUITETURA.md#o-que-foi-testado).
 
+### Modo sem censura
+
+Opcional e desligado por padrão. Serve para conversar com um modelo local que não recusa assuntos, por exemplo em ficção, pesquisa ou estudo de segurança.
+
+- Usa o Ollama deste PC e só lista modelos já publicados com *abliteration* ou Heretic. O app não baixa, não treina e não altera modelo nenhum.
+- Liga em **Configurações > Sem censura**, com um clique e a confirmação de ter 18 anos ou mais. Voz, conversa, plugin e arquivo não ligam. "Desliga o modo sem censura" funciona por voz.
+- A conversa não vai para a nuvem, fica separada da normal e some ao desligar ou fechar o app. Ela não lê nem grava a sua memória.
+- Só a conversa muda. Tudo que altera algo no PC pergunta antes, e a IA perde as ferramentas que mandam dados para fora.
+
+O modelo pode errar, ofender ou sugerir algo perigoso. Você responde pelo uso. Não vale para nada ilegal nem para conteúdo sexual com menores.
+
 ## Privacidade e segurança
 
 - O servidor só atende este PC (`127.0.0.1`) e só a janela aberta por ele.

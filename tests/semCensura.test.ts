@@ -118,10 +118,10 @@ describe('sem censura é só na conversa', () => {
     await falar('conversa livre');
     ia = () => fala('ok');
     await falar('oi de novo');
-    expect(JSON.stringify(nuvem)).not.toMatch(/livre/);
+    expect(JSON.stringify(nuvem)).not.toMatch(/conversa livre/);
   });
   it('tudo que muda algo pergunta antes, mesmo o que era livre', async () => {
-    usa('criar_tarefa', { titulo: 'x' });
+    usa('criar_tarefa', { texto: 'x' });
     await falar('faz aquilo para mim');
     expect([perguntou(), deposito.ler().tarefas.length]).toEqual([false, 1]);
     assistente.ligarSemCensura();

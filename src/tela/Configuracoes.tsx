@@ -469,14 +469,14 @@ function SemCensura() {
   const impede = vozQueSai(r.config.voz);
   if (r.demonstracao) return <p className="dica">Este modo só existe no aplicativo instalado, porque a conversa roda em um modelo do seu PC.</p>;
   if (estado !== 'desligado') return (
-    <>
+    <div className="grade">
       <h3>{estado === 'ligando' ? 'Carregando o modelo' : 'Ligado'}</h3>
-      <p className="dica">{modelo}. {estado === 'ligando' ? 'Da primeira vez pode levar um minuto.' : 'A conversa fica só neste PC e some quando você desligar.'}</p>
+      <p className="dica">{modelo}. {estado === 'ligando' ? 'Da primeira vez pode levar um minuto.' : 'A conversa fica só neste PC e some quando você desligar. Tudo que muda algo no PC pergunta antes.'}</p>
       <button onClick={() => enviar({ tipo: 'sem_censura', ligar: false })}>{estado === 'ligando' ? 'Cancelar' : 'Desligar'}</button>
-    </>
+    </div>
   );
   return (
-    <>
+    <div className="grade">
       <p className="dica">Conversa com um modelo do seu Ollama que não recusa assuntos. Nada vai para a nuvem, e ele não lê nem guarda nada na sua memória. O modo desliga quando o app fecha.</p>
       <p className="dica">Vale só para a conversa: apagar, enviar, instalar e tudo que muda algo no PC continua perguntando antes.</p>
       {!lista ? <p className="dica">Procurando modelos no Ollama…</p> : lista.erro ? <p className="alerta">{lista.erro}</p> : lista.modelos.length > 0 && (
@@ -497,7 +497,7 @@ function SemCensura() {
         <button className="principal" disabled={!maior || !atual || Boolean(impede)} onClick={() => enviar({ tipo: 'sem_censura', ligar: true, modelo: atual, maior: true })}>Ligar</button>
         <button onClick={buscar}>Procurar de novo</button>
       </div>
-    </>
+    </div>
   );
 }
 
