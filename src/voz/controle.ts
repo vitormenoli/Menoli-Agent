@@ -44,6 +44,8 @@ export class ControleDeVoz {
   /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
   private volumeNormal = 0;
   private relogioPausa = 0;
+  /** Uma prévia está tocando no lugar da resposta: a voz nova ainda carrega. */
+  private noLugar = false;
   private previas: Array<{ id: number; nome: string }> | null = null;
   /** Muda a cada começo e parada, para uma tentativa velha não derrubar a nova. */
   private vez = 0;
@@ -117,7 +119,7 @@ export class ControleDeVoz {
     clearTimeout(this.relogio);
     clearTimeout(this.relogioSom);
     this.largar();
-    useEstado.setState({ escutando: false, atento: false, parcial: '', ouviu: '' });
+    useEstado.setState({ microfoneMudo: '', escutando: false, atento: false, parcial: '', ouviu: '' });
   }
 
   private async comecar(peloBotao: boolean): Promise<void> {
@@ -151,11 +153,16 @@ export class ControleDeVoz {
     useEstado.setState({ microfone: m.nome, ...(m.trocado ? { avisoVoz: `O microfone escolhido não está ligado. Estou usando: ${m.nome}.` } : {}) });
     const soltar = this.destravarSom(proprio);
     clearTimeout(this.relogioSom);
-    let mudo = false;
     let olhadas = 0;
     const olhar = () => {
-      if (m.temSom) { if (mudo) useEstado.setState({ avisoVoz: '' }); return; }
-      if (++olhadas > 8 && !mudo && (proprio ?? audio()).state === 'running') { mudo = true; this.avisarMicrofone(m, 'está mudo'); }
+      if ((proprio ?? audio()).state === 'running') {
+        olhadas++;
+        const mudo = Date.now() - m.sinalEm > 15_000 || (!m.temSom && olhadas > 8);
+        const agora = mudo ? m.nome || 'padrão' : '';
+        if (useEstado.getState().microfoneMudo !== agora) useEstado.setState({ microfoneMudo: agora });
+        // Depois do mudo, só um som de verdade tira o aviso.
+        if (mudo) m.temSom = false;
+      }
       this.relogioSom = window.setTimeout(olhar, 1000);
     };
     this.relogioSom = window.setTimeout(olhar, 1000);
@@ -437,14 +444,16 @@ export class ControleDeVoz {
   private mensagem(m: DoServidor): void {
     if (!this.donoDaVoz) return;
     if (m.tipo === 'trecho') {
-      if (!this.comTrechos.has(m.id)) { this.falante.calar(); this.comTrechos.add(m.id); }
+      if (!this.comTrechos.has(m.id)) { if (!this.noLugar) this.falante.calar(); this.comTrechos.add(m.id); }
       this.falante.adicionar(m.texto);
     } else if (m.tipo === 'resposta') {
       if (this.comTrechos.delete(m.id) && !m.erro) this.falante.terminar();
-      else { this.falante.calar(); this.falante.falar(m.fala ?? m.texto); }
+      else if (!this.noLugar) { this.falante.calar(); this.falante.falar(m.fala ?? m.texto); }
+      this.noLugar = false;
       // Só depois da resposta, porque ela cala o que estiver tocando.
       if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
-    } else if (m.tipo === 'previas') this.previas = m.vozes;
+    } else if (m.tipo === 'previas' && m.agora) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
+    else if (m.tipo === 'previas') this.previas = m.vozes;
     else if (m.tipo === 'aviso' && m.falar) this.falante.falar(m.texto);
     else if (m.tipo === 'confirmacao') this.falante.falar(`Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
   }

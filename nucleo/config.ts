@@ -15,7 +15,7 @@ export function configPadrao(): Config {
     direto: false,
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, semNome: false, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, volume: 1,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, semNome: false, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -76,6 +76,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(VOZES.length, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
     pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
+    tom: typeof v.tom === 'number' && Number.isFinite(v.tom) ? faixa(v.tom, -4, 4, a.tom) : typeof v.vozEmbutida === 'number' && v.vozEmbutida !== a.vozEmbutida ? 0 : a.tom,
+    semprePronta: typeof v.semprePronta === 'boolean' ? v.semprePronta : a.semprePronta,
     velocidade: typeof v.velocidade === 'number' && Number.isFinite(v.velocidade) ? Math.min(1.8, Math.max(0.6, v.velocidade)) : a.velocidade,
     volume: faixa(v.volume, 0.05, 1.5, a.volume),
     urlLocal: typeof v.urlLocal === 'string' ? urlSegura(v.urlLocal) ?? a.urlLocal : a.urlLocal,

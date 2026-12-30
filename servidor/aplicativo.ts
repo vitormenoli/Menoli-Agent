@@ -36,7 +36,8 @@ import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nuc
 import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../nucleo/vozes';
-import { VozEstudio } from './voz/estudio';
+import { pcDeVerdade, VozEstudio } from './voz/estudio';
+import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
 import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
 
@@ -60,6 +61,8 @@ const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
+/** Quanto a resposta espera uma voz que ainda está carregando. */
+const ESPERA_FRIA_MS = 3000;
 const MAX_AUDIO = 12 * 1024 * 1024;
 
 class PedidoRuim extends Error { constructor(readonly status: number, m: string) { super(m); } }
@@ -93,7 +96,8 @@ export class Aplicativo {
   private readonly pc: PcDeVerdade;
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
-  private readonly vozEstudio: VozEstudio;
+  private readonly vozEstudio: VozPronta;
+  private readonly vigiaDeJogo = new VigiaDeJogo();
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   private readonly relogios: NodeJS.Timeout[] = [];
@@ -115,7 +119,10 @@ export class Aplicativo {
     this.vozes = new InstaladorDeVozes(pastaVozes, mudou);
     this.estudio = instaladoresDeEstudio(pastaVozes, mudou);
     // Outro programa lê os áudios de referência, e ele não enxerga dentro do pacote do aplicativo.
-    this.vozEstudio = new VozEstudio(pastaVozes, o.pastaDados, fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'), undefined, undefined, (sim) => this.emitir({ tipo: 'carregando_voz', sim }));
+    const referencias = fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
+    const placa = { ...pcDeVerdade, jogando: () => this.vigiaDeJogo.jogando() };
+    const carregando = (sim: boolean) => this.emitir({ tipo: 'carregando_voz', sim });
+    this.vozEstudio = new VozPronta(() => new VozEstudio(pastaVozes, o.pastaDados, referencias, placa, carregando, () => deposito.ler().config.voz.semprePronta), placa);
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
     this.servicos = new Servicos(() => this.agendarRetrato(), (s) => this.emitir({
       tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
@@ -158,6 +165,7 @@ export class Aplicativo {
 
   async iniciar(porta: number): Promise<number> {
     void this.dono.abrir().then(() => this.ajustarDono());
+    this.ajustarVoz();
     this.verAgentes();
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
     for (let p = porta; ; p++) {
@@ -188,7 +196,7 @@ export class Aplicativo {
     const ler = () => this.o.deposito.ler().config;
     const pronta = (id: number) => this.vozes.estado().instaladas && (id <= 10 || this.temEstudio(id));
     return {
-      ler, vozPronta: pronta,
+      ler, vozPronta: pronta, vozDemora: (id) => this.temEstudio(id) && !this.vozEstudio.estaPronta(id),
       mudar: async (m) => {
         await this.naFila(() => this.configurar(m, true));
         this.emitir({ tipo: 'retrato', retrato: this.retrato() });
@@ -302,23 +310,34 @@ export class Aplicativo {
     return voz.falar === 'embutido' && this.temEstudio(voz.vozEmbutida) && !this.vozEstudio.estaPronta(voz.vozEmbutida);
   }
 
-  private aquecerVoz(): void {
+  private aquecerVoz(): void { if (this.vozFria()) this.vozEstudio.adiantar(); }
+
+  /** A voz escolhida fica carregada desde a abertura, para a primeira fala não esperar. */
+  private ajustarVoz(): void {
     const { voz } = this.o.deposito.ler().config;
-    if (voz.falar === 'embutido' && this.temEstudio(voz.vozEmbutida)) void this.vozEstudio.aquecer(voz.vozEmbutida);
+    const embutida = voz.falar === 'embutido' && this.vozes.estado().instaladas;
+    if (embutida) try { this.motor.prepararFala(); } catch { /* sem os modelos, a tela já explica */ }
+    this.vozEstudio.querer(embutida && this.temEstudio(voz.vozEmbutida) ? voz.vozEmbutida : null, voz.semprePronta);
   }
 
   /** Falso quando a voz de estúdio não pode falar agora; nada foi enviado ainda e a voz leve assume. */
-  private async falarEstudio(texto: string, voz: number, res: ServerResponse, cab: Record<string, string>): Promise<boolean> {
+  private async falarEstudio(texto: string, pedida: number, res: ServerResponse, cab: Record<string, string>): Promise<boolean> {
+    const voz = this.vozEstudio.quemFala(pedida);
     if (!this.temEstudio(voz) || !(await this.vozEstudio.podeUsar(voz))) return false;
     const corte = new AbortController();
     res.once('close', () => corte.abort());
+    // Modelo grande em HD leva até 40 s na primeira vez: a voz leve responde e a escolhida continua carregando atrás.
+    const demorou = new AbortController();
+    const prazo = this.vozFria() && voz === this.o.deposito.ler().config.voz.vozEmbutida ? setTimeout(() => demorou.abort(), ESPERA_FRIA_MS) : undefined;
+    this.aquecerVoz();
     try {
-      const som = await this.vozEstudio.falar(comNomeFalado(texto), voz, corte.signal);
-      res.writeHead(200, { ...cab, 'content-type': 'audio/pcm', 'x-taxa': String(som.taxa), 'cache-control': 'no-store' });
+      const som = await this.vozEstudio.falar(comNomeFalado(texto), voz, AbortSignal.any([corte.signal, demorou.signal])).finally(() => clearTimeout(prazo));
+      res.writeHead(200, { ...cab, 'content-type': 'audio/pcm', 'x-taxa': String(som.taxa), 'x-ritmo': '1', 'cache-control': 'no-store' });
       for await (const p of som.pedacos) res.write(p);
       res.end();
     } catch (e) {
       if (corte.signal.aborted) return true;
+      if (demorou.signal.aborted) return false;
       if (!res.headersSent) { console.error('[estudio]', voz, semConversa(e)); return false; }
       res.destroy();
     }
@@ -335,7 +354,8 @@ export class Aplicativo {
     this.modeloDono.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
     this.motor.fechar();
-    this.vozEstudio.fechar();
+    this.vozEstudio.encerrar();
+    this.vigiaDeJogo.fechar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
@@ -423,7 +443,7 @@ export class Aplicativo {
         escuta = this.motor.ouvir((x) => mandar(this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } }))), () => { this.dono.parar(); s.close(); }, {
           // Já olha a placa enquanto a pessoa fala, para não gastar esse tempo depois de ouvir o nome.
           quer: () => { const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
-          ouviu: (texto) => { const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) this.aquecerVoz(); },
+          ouviu: (texto) => { const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) { this.aquecerVoz(); this.vozEstudio.acordar(); } },
         });
         if (this.o.deposito.ler().config.voz.falar === 'embutido') this.motor.prepararFala();
       } catch (e) { mandar({ tipo: 'erro', texto: e instanceof ErroVoz ? e.message : 'A escuta não conseguiu começar.' }); s.close(); }
@@ -556,6 +576,7 @@ export class Aplicativo {
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     this.ajustarDono();
+    this.ajustarVoz();
     await this.plugins.ajustar(deposito.ler().config.plugins);
     this.agendarRetrato();
   }

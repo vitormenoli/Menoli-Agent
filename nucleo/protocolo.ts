@@ -85,7 +85,7 @@ export type DoServidor =
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
-  | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }> }
+  | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }>; /** Toca já, no lugar da resposta falada. */ agora?: true }
   | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */

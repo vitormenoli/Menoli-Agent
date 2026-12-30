@@ -32,6 +32,8 @@ interface Estado {
   janela: Janela;
   aba: string;
   avisoVoz: string;
+  /** Nome do microfone aberto que não manda som nenhum. */
+  microfoneMudo: string;
   carregandoVoz: boolean;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
@@ -39,7 +41,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', carregandoVoz: false, semCensura: null,
+  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', microfoneMudo: '', carregandoVoz: false, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;

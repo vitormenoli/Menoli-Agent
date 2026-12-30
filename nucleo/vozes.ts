@@ -10,6 +10,9 @@ export const PACOTES: readonly Pacote[] = [
   { id: 'pocket', nome: 'Pocket TTS', dica: 'Leve e sem placa de vídeo, mas erra o nome Menoli.', licenca: 'CC BY 4.0', placa: false },
 ];
 
+/** Memória da placa de vídeo que cada modelo usa, em MB. */
+export const MEMORIA_MB: Readonly<Record<PacoteId, number>> = { qwen: 3200, vox: 3500, imita: 3500, chatterbox: 3500, pocket: 0 };
+
 export interface VozEmbutida { id: number; nome: string; pacote: PacoteId | 'leve' }
 
 export const VOZ_LEVE_PADRAO = 7;
