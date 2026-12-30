@@ -36,7 +36,7 @@ flowchart LR
 ## Caminho de um pedido
 
 1. O texto passa primeiro pelas regras. "Me lembra de X às 9" não precisa de IA e responde na hora.
-2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Durante a conversa a lista só cresce no fim, para a IA reaproveitar o que já leu, e recomeça quando fica comprida. Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
+2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Durante a conversa a lista só muda quando falta o que o pedido precisa, e cresce no fim: a maioria das IAs reaproveita o que já leu até ali, mas alguns modelos locais (como o `qwen3.5`) releem tudo a cada mudança. Comprida demais, ela recomeça. Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
 5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista.

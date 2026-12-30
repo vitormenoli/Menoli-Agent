@@ -19,9 +19,8 @@ const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
 const CRESCE = 26_000;
 const CRESCE_LOCAL = 22_000;
-/** Quantas das que mais combinam precisam estar abertas para um pedido no meio da conversa. */
-const FORTES = 10;
-const FORTES_LOCAL = 7;
+/** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
+const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
 const NOTA_MINIMA = 4.2;
 /** Um pedido qualquer pode precisar destas, e nem sempre com uma palavra que as denuncie. */
@@ -46,7 +45,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:musica|som|audio|baix\w+|alt\w+|mudo|muta\w*|calad\w+|quiet\w+)\b/, 'volume mutar microfone'],
   [/\b(?:fala|falar|falando|voz|sotaque)\b/, 'voz velocidade jeito'],
   [/\b(?:print|monitor|olha|olhe|enxerga\w*)\b/, 'tela imagem'],
-  [/\b(?:cores?|azul|verde|roxo|violeta|ambar|brilho|cham\w+|nome|modelo|opus|sonnet|haiku|gpt|ouve|ouvir|escuta\w*|janelinha|cantinho|canto|pequeno|grande|windows ligar|junto com o windows|abrir com o windows|libera\w*|aumenta\w*|diminui\w*|config\w*|ajust\w*)\b/, 'ajuste ajustar valor'],
+  [/\b(?:cor|cores|colorid[oa]|azul|azuis|verdes?|rox[oa]s?|lilas|violeta|ambar|amarel[oa]s?|laranja|dourad[oa]s?|vermelh[oa]s?|rosa|branc[oa]s?|pret[oa]s?|clar[oa]|escur[oa]|brilho|cham\w+|nome|modelo|opus|sonnet|haiku|gpt|ouve|ouvir|escuta\w*|janelinha|cantinho|canto|pequeno|grande|windows ligar|junto com o windows|abrir com o windows|libera\w*|aumenta\w*|diminui\w*|config\w*|ajust\w*)\b/, 'ajuste ajustar valor'],
   [/\b(?:esquerda|direita|lado|metade|maximiz\w*|minimiz\w*|restaura\w*|tela cheia|segundo monitor|outro monitor)\b/, 'janela mexer lado'],
   [/\b(?:abre|abrir|abra|inicia|roda|executa|entra no)\b/, 'abrir programa'],
   [/\b(?:le|leia|ler|narra)\b/, 'ler arquivo voz'],
@@ -132,10 +131,13 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
   const comPares = (vai: Set<Ferramenta>) => { for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) for (const x of pelosNomes(leva)) vai.add(x); return vai; };
 
-  // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim.
+  // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim, de uma vez.
   if (p.abertas?.length) {
     const vai = new Set(pelosNomes(p.abertas));
-    const fortes = notas.slice(0, p.local ? FORTES_LOCAL : FORTES).filter((x) => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * 0.35)).map((x) => x.f);
+    const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * minimo);
+    // Se as duas que mais combinam já estão abertas, a lista fica como está: mudar uma só já faz muito modelo local reler tudo.
+    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !vai.has(x.f));
+    const fortes = falta ? notas.slice(0, FORTES).filter(forte(0.35)).map((x) => x.f) : [];
     for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
     if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
   }

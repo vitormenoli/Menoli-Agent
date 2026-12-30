@@ -165,6 +165,14 @@ describe('as ferramentas de verdade', () => {
     for (const f of guardadas) expect(descricao).toContain(f.nome);
   });
 
+  it('no meio da conversa, a cor vale no feminino também, e o mesmo assunto não muda a lista', () => {
+    const nomes = (texto: string, abertas: string[] = []) => escolherFerramentas(todas, { texto, abertas, local: true }).abertas.map((f) => f.nome);
+    const antes = nomes('conta uma curiosidade sobre o mar');
+    for (const t of ['deixa sua bolinha roxa', 'fica amarela', 'quero vermelha']) expect(nomes(t, antes), t).toContain('ajustar');
+    const depois = nomes('me lembra de tirar o lixo às oito', antes);
+    expect(nomes('e me lembra de comprar pão às nove', depois)).toEqual(depois);
+  });
+
   it.each([true, false])('na conversa a lista só cresce no fim, para a IA não reler tudo (local: %s)', (local) => {
     let antes: string[] = [];
     let iguais = 0;
