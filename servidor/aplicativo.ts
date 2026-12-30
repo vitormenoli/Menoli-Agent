@@ -22,8 +22,9 @@ import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Cofre } from './cofre';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
+import { ferramentasDeFaxina } from './ferramentas/faxina';
 import { ferramentasDeMexer } from './ferramentas/mexer';
-import { paraLixeira } from './lixeira';
+import { paraLixeira, tamanhoDaLixeira } from './lixeira';
 import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { MedicoDoPc } from './ferramentas/medico';
@@ -159,6 +160,7 @@ export class Aplicativo {
         comando: (t) => this.assistente.comando(t),
       }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
+      ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
