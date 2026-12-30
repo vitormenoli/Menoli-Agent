@@ -184,7 +184,7 @@ export class Aplicativo {
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
       }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista), ...mexer, ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m)), ...mexer, ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({

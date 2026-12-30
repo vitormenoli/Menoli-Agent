@@ -122,6 +122,7 @@ export class ListaVista {
   constructor(readonly agora = () => new Date()) {}
   guardar(caminhos: string[]): void { this.caminhos = caminhos; this.ate = this.agora().getTime() + VALE; }
   get recente(): boolean { return this.caminhos.length > 0 && this.agora().getTime() <= this.ate; }
+  get quantos(): number { return this.caminhos.length; }
   pegar(n: unknown): string {
     if (!this.recente) throw new ErroFerramenta('Não tenho uma lista recente. Peça para eu achar o arquivo de novo.');
     const c = this.caminhos[Number(n) - 1];

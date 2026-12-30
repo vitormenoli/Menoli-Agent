@@ -37,6 +37,10 @@ interface Estado {
   janela: Janela;
   aba: string;
   avisoVoz: string;
+  /** Texto longo sendo lido em voz alta. `google`: espera um clique, porque o texto iria para fora do PC. */
+  leitura: { titulo: string; feito: number; total: number; lendo: boolean; fora: boolean } | null;
+  /** O último texto que a pessoa colou, para "lê o que eu colei". Fica só nesta tela. */
+  colado: { texto: string; aqui: boolean } | null;
   /** Nome do microfone aberto que não manda som nenhum. */
   microfoneMudo: string;
   carregandoVoz: boolean;
@@ -50,7 +54,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
+  falas: [], fontes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, colado: null, microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;

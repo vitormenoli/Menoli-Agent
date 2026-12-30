@@ -122,6 +122,19 @@ function FaixaGravacao() {
   );
 }
 
+function FaixaLeitura({ voz }: { voz: ControleDeVoz }) {
+  const l = useEstado((s) => s.leitura);
+  if (!l) return null;
+  return (
+    <div className="lendo" role="region" aria-label="Leitura em voz alta">
+      <span><b>{l.titulo}</b>{l.fora && !l.lendo ? 'Com esta voz, o texto sai do seu PC.' : `${l.lendo ? 'Lendo' : 'Em pausa'}, ${Math.min(100, Math.round((l.feito / l.total) * 100))}%`}</span>
+      <button onClick={() => (l.lendo ? voz.pausarLeitura() : voz.continuarLeitura(true))}>{l.lendo ? 'Pausar' : l.fora ? 'Ler assim mesmo' : 'Continuar'}</button>
+      <button onClick={() => voz.pararLeitura()}>Parar</button>
+      <i style={{ transform: `scaleX(${l.feito / l.total})` }} />
+    </div>
+  );
+}
+
 /** Enquanto o som do microfone sai do PC, isto fica na tela, com o tempo do dia. */
 function FaixaAoVivo({ aoEncerrar }: { aoEncerrar: () => void }) {
   const a = useEstado((s) => s.aoVivo);
@@ -165,10 +178,17 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     if (!podeMandar) return;
     // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
     if (useEstado.getState().ligado !== 'sim') return setAviso('Estou sem conexão com o programa. Tente de novo em instantes.');
-    voz.falante.calar();
-    dizer(texto, false, anexos);
+    const { leitura } = useEstado.getState();
+    if (!leitura) voz.falante.calar();
+    if (!voz.pedir(texto, false, anexos) && leitura) voz.falante.calar();
     setTexto(''); setAnexos([]); setAviso('');
   };
+  // "Lê o que eu colei" também vale falando, com o texto ainda no campo ou já mandado.
+  useEffect(() => {
+    const { colado } = useEstado.getState();
+    if (anexos.length) useEstado.setState({ colado: { texto: anexos.join('\n\n'), aqui: true } });
+    else if (colado?.aqui) useEstado.setState({ colado: { ...colado, aqui: false } });
+  }, [anexos]);
   const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const r = lerColagem(e.clipboardData.getData('text/plain'), anexos.length);
     setAviso(r && 'erro' in r ? r.erro : '');
@@ -310,7 +330,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaGravacao /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaGravacao /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
