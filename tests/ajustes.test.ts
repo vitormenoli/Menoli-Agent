@@ -26,13 +26,14 @@ describe('entende o pedido sem IA', () => {
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'voz'], ['troca pra voz mais grossa', 'voz'], ['fala mais grosso', 'voz'], ['fala mais fino', 'voz'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
     ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
+    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['volta ao modo normal', 'desligar_sem_censura'],
     ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
-    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null],
+    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['usa uma lista sem filtro repetido no código', null],
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([['tá muito alto', 'volume', 'mais baixo'], ['tá muito baixo', 'volume', 'mais alto'], ['tá muito acelerado', 'velocidade', 'mais devagar'], ['tá muito lento', 'velocidade', 'mais rápido']])('logo depois de ele falar: %s', (frase, opcao, valor) => expect(interpretar(frase, agora, true)).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
@@ -93,7 +94,7 @@ beforeEach(() => {
       ler: cfg, mudar: async (m) => { deposito.mudar((d) => { const antes = d.config.cerebro; d.config = juntarConfig(d.config, m); if (antes !== d.config.cerebro) assistente.esquecerConversa(); }); },
       emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
       cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }],
-      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos,
+      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos, desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
       apertar: async () => { const l = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes'); deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(l.map((f) => [f.nome, 'confirmar'])) }); }); return l.length; },
     }),
   ]);

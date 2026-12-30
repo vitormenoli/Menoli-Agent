@@ -6,6 +6,7 @@ import { instrucoes } from './instrucoes';
 import { interpretarVarios, type Pedido } from './intencoes';
 import type { DoServidor } from './protocolo';
 import { ErroProvedor, type Mensagem, type Passo, type Provedor, type Uso } from './provedores/tipos';
+import { SEM_CENSURA } from './semCensura';
 import { separarAtivacao } from './texto';
 import { novoId, type Atividade, type Origem } from './tipos';
 
@@ -15,6 +16,8 @@ export interface Dependencias {
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
   provedor(id: string): Promise<Provedor>;
   nomeProvedor(id: string): string;
+  /** O modelo local do modo sem censura, que só existe com o modo ligado. */
+  semCensura?(): Provedor;
   emitir(m: DoServidor): void;
   agora?: () => Date;
   prazoConfirmacaoMs?: number;
@@ -26,10 +29,14 @@ const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 30;
 
-interface Turno { id: string; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+interface Turno { id: string; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+
+const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins'].includes(f.grupo);
 
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
 export class Assistente {
+  /** Conversa normal, guardada de lado enquanto o modo sem censura está ligado. Nulo: modo desligado. */
+  private normal: { historico: Mensagem[]; temExterno: boolean } | null = null;
   private historico: Mensagem[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
   private temExterno = false;
@@ -60,7 +67,7 @@ export class Assistente {
       const config = this.d.deposito.ler().config;
       if (pedidos) {
         await this.porRegra(turno, texto, pedidos);
-      } else if (config.cerebro === 'comandos') {
+      } else if (config.cerebro === 'comandos' && !this.semCensura) {
         this.responder(turno, 'Esse pedido eu ainda não entendo só com comandos. Diga "ajuda" para ver o que eu faço, ou escolha uma IA nas configurações para a gente conversar.');
       } else {
         turno.origem = 'ia';
@@ -88,6 +95,26 @@ export class Assistente {
     } catch (e) {
       this.avisar(f.titulo, e instanceof ErroFerramenta ? e.message : 'Não deu certo.', 'erro');
     }
+  }
+
+  get semCensura(): boolean { return this.normal !== null; }
+
+  /** Só o servidor chama, depois de um clique da pessoa. Nenhuma ferramenta tem acesso a isto. */
+  ligarSemCensura(): void {
+    if (this.normal) return;
+    this.cancelar();
+    this.normal = { historico: this.historico, temExterno: this.temExterno };
+    this.esquecerConversa();
+  }
+
+  /** Apaga a conversa do modo e volta para a normal, sem interromper o pedido em andamento. */
+  desligarSemCensura(): void {
+    if (!this.normal) return;
+    const { historico, temExterno } = this.normal;
+    this.normal = null;
+    this.historico = historico;
+    this.temExterno = temExterno;
+    this.conversa++;
   }
 
   confirmar(id: string, aceita: boolean): void { this.esperando.get(id)?.(aceita); }
@@ -142,7 +169,7 @@ export class Assistente {
 
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, pedido, completar: [], controle: new AbortController(), origem };
+    const turno: Turno = { id, separado: this.semCensura, pedido, completar: [], controle: new AbortController(), origem };
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     return turno;
@@ -177,7 +204,7 @@ export class Assistente {
       erro ||= r.erro;
     }
     const fala = falas.join(' ');
-    this.guardar(texto, fala);
+    this.guardar(turno, texto, fala);
     this.responder(turno, fala, erro ? { erro } : {});
   }
 
@@ -187,10 +214,11 @@ export class Assistente {
 
   private async porIa(turno: Turno, texto: string): Promise<void> {
     const config = this.d.deposito.ler().config;
-    const ferramentas = this.d.registro.paraIa(config);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora());
+    const ferramentas = this.d.registro.paraIa(config).filter((f) => !turno.separado || !foraDoModo(f));
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado);
     const conversa: Mensagem[] = [...this.historico, { papel: 'usuario', texto }];
-    const fila = [config.cerebro, ...config.reserva];
+    // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
+    const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
     turno.fila = fila;
     const uso: Uso = { entrada: 0, saida: 0 };
     let fala = '';
@@ -215,7 +243,7 @@ export class Assistente {
           final = `${final}\n\n${falta}`;
           this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
         }
-        this.guardar(texto, final);
+        this.guardar(turno, texto, final);
         return this.responder(turno, final, { por: this.d.nomeProvedor(id), uso });
       }
       conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: passo.chamadas, ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) });
@@ -228,7 +256,7 @@ export class Assistente {
       }
       conversa.push({ papel: 'ferramentas', resultados });
     }
-    this.guardar(texto, fala || 'Parei no meio.');
+    this.guardar(turno, texto, fala || 'Parei no meio.');
     this.responder(turno, `${fala ? `${fala}\n\n` : ''}Parei aqui para não ficar dando voltas. Quer que eu continue?`, { uso });
   }
 
@@ -238,7 +266,7 @@ export class Assistente {
       const id = fila[0]!;
       let falou = false;
       try {
-        const provedor = await this.d.provedor(id);
+        const provedor = id === SEM_CENSURA ? this.d.semCensura!() : await this.d.provedor(id);
         const passo = await provedor.passo({
           ...pedido,
           sinal: turno.controle.signal,
@@ -268,7 +296,13 @@ export class Assistente {
     if (!v.ok) return { texto: v.erro === 'faltou quando' ? 'Para quando? Diga, por exemplo, "às três da tarde" ou "daqui a 10 minutos".' : `Não consegui: ${v.erro}.`, erro: true };
 
     const config = this.d.deposito.ler().config;
-    const nivel = this.d.registro.nivelDe(f, config);
+    let nivel = this.d.registro.nivelDe(f, config);
+    if (turno.separado && nivel !== 'bloqueada') {
+      const trava = this.travaDoModo(f, v.args, turno.origem);
+      if (trava) { this.registrar(f, { texto: trava }, turno.origem, 'negada'); return { texto: trava, erro: true }; }
+      // Estes modelos obedecem mais fácil a uma ordem escondida, então tudo que muda algo pergunta antes.
+      if (!f.soLeitura && !(turno.origem === 'comando' && f.grupo === 'ajustes')) nivel = 'confirmar';
+    }
     if (nivel === 'bloqueada') {
       this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada');
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
@@ -311,6 +345,14 @@ export class Assistente {
     }
   }
 
+  /** O que não acontece com o modo ligado, nem com confirmação. */
+  private travaDoModo(f: Ferramenta, args: Record<string, unknown>, origem: Origem): string | null {
+    const troca = f.nome === 'ajustar' && ['cerebro', 'modelo'].includes(String(args.opcao));
+    if (f.grupo === 'memoria') return 'No modo sem censura eu não leio nem guardo nada na sua memória. Diga "desliga o modo sem censura" antes.';
+    if (f.grupo === 'agentes' || troca) return 'No modo sem censura a conversa fica só neste PC, com o modelo escolhido. Diga "desliga o modo sem censura" antes.';
+    return origem === 'ia' && foraDoModo(f) ? 'No modo sem censura a IA não usa nada que mande dados para fora do PC. A pessoa pode pedir isso direto.' : null;
+  }
+
   private pedirConfirmacao(turno: Turno, pedido: { titulo: string; detalhe: string; motivo?: string }): Promise<boolean> {
     const id = novoId();
     return new Promise((resolver) => {
@@ -333,7 +375,8 @@ export class Assistente {
     if (f.soLeitura && resultado === 'ok') return;
     const a: Atividade = {
       id: novoId(), quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
-      resumo: (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
+      // A conversa do modo não fica gravada no registro.
+      resumo: this.normal ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
     };
     if (r.desfazer && resultado === 'ok') this.desfazeres.set(a.id, r.desfazer);
     const velho = this.desfazeres.size > MAX_DESFAZER ? this.desfazeres.keys().next().value : undefined;
@@ -345,7 +388,9 @@ export class Assistente {
     });
   }
 
-  private guardar(usuario: string, assistente: string): void {
+  private guardar(turno: Turno, usuario: string, assistente: string): void {
+    // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
+    if (turno.separado !== this.semCensura) return;
     this.historico.push({ papel: 'usuario', texto: usuario }, { papel: 'assistente', texto: assistente, chamadas: [] });
     this.historico = this.historico.slice(-2 * MAX_TURNOS);
   }

@@ -74,6 +74,7 @@ export class VozEstudio {
   private pronto: PacoteId | null = null;
   private aquecendo = false;
   private esperando = 0;
+  private reservada = false;
   private falando = 0;
   private visto = { em: 0, ocupada: false, mb: Number.NaN };
   private vigia: ReturnType<typeof setInterval> | null = null;
@@ -89,11 +90,15 @@ export class VozEstudio {
     return programas.split('\n').some((l) => OCUPAM.test(l.slice(1, l.indexOf('"', 1))));
   }
 
+  /** Guarda a placa para outro modelo que está carregando. Ao soltar, olha a memória de novo. */
+  reservar(sim: boolean): void { this.reservada = sim; this.visto.em = 0; }
+
   /** Falso quando a placa está ocupada: aí a voz leve assume. */
   async podeUsar(voz: number): Promise<boolean> {
     const p = pacoteDaVoz(voz);
     if (!p) return false;
     if (!PACOTES.find((x) => x.id === p)!.placa) return true;
+    if (this.reservada) return false;
     if (Date.now() - this.visto.em > 15_000) {
       const [ocupada, memoria] = await Promise.all([this.olhar(), this.pc.memoriaLivre()]);
       this.visto = { em: Date.now(), ocupada, mb: Number.parseInt(memoria, 10) };

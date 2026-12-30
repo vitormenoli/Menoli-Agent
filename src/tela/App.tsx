@@ -183,7 +183,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
-                <i className={cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
+                <i className={retrato.semCensura.estado === 'ligado' ? 'local' : cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : retrato.semCensura.estado === 'ligado' ? 'Modelo local' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
               </button>
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
@@ -191,6 +191,12 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
             </nav>
           </header>
+          {retrato.semCensura.estado !== 'desligado' && (
+            <div className="sem-censura" role="status">
+              <span><b>{retrato.semCensura.estado === 'ligando' ? 'Ligando o modo sem censura' : 'Modo sem censura ligado'}</b>{retrato.semCensura.modelo}, só neste PC</span>
+              <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
+            </div>
+          )}
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

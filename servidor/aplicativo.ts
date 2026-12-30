@@ -28,6 +28,8 @@ import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio } from './voz/modelos';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
+import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
+import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../nucleo/vozes';
 import { VozEstudio } from './voz/estudio';
@@ -95,6 +97,9 @@ export class Aplicativo {
   private agendado: NodeJS.Timeout | null = null;
   private instalados: Partial<Record<AgenteId, boolean>> = {};
   private filaConfig: Promise<void> = Promise.resolve();
+  private readonly livre: OllamaSemCensura;
+  private semCensura: EstadoSemCensura & { ferramentas: boolean } = { modelo: '', estado: 'desligado', ferramentas: false };
+  private ligandoLivre: AbortController | null = null;
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -116,10 +121,15 @@ export class Aplicativo {
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c)), ...ferramentasDeServico(this.servicos),
       ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
+    this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
-      nomeProvedor: (id) => provedorPorId(id)?.nome ?? id,
+      nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
+      semCensura: () => {
+        if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
+        return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
+      },
       provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre),
     });
     deposito.eventos.em('mudou', () => this.agendarRetrato());
@@ -181,6 +191,7 @@ export class Aplicativo {
       baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
       cerebros: () => this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) })),
       modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
+      desligarSemCensura: () => this.desligarSemCensura(),
       aparelhos: () => this.aparelhos,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
@@ -188,6 +199,55 @@ export class Aplicativo {
         return soltas.length;
       },
     };
+  }
+
+  /** Ligado por um clique, nunca por voz, texto, plugin ou conteúdo lido. */
+  private async ligarSemCensura(modelo: string): Promise<void> {
+    if (this.semCensura.estado === 'ligando') return;
+    const aviso = (texto: string, tom: 'ok' | 'erro') => this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura', texto, falar: false, tom });
+    const porque = vozQueSai(this.o.deposito.ler().config.voz);
+    if (porque) return aviso(porque, 'erro');
+    this.desligarSemCensura();
+    const corte = new AbortController();
+    this.ligandoLivre = corte;
+    this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
+    this.agendarRetrato();
+    // O modelo carrega primeiro: a voz da placa só volta se ainda couber, senão fica a leve.
+    this.vozEstudio.fechar();
+    this.vozEstudio.reservar(true);
+    try {
+      const m = await this.livre.carregar(modelo, AbortSignal.any([corte.signal, AbortSignal.timeout(180_000)]));
+      if (corte.signal.aborted) return;
+      const mudou = vozQueSai(this.o.deposito.ler().config.voz);
+      if (mudou) throw new ErroProvedor('config', mudou);
+      this.semCensura = { modelo, estado: 'ligado', ferramentas: m.ferramentas };
+      this.vozEstudio.reservar(false);
+      this.assistente.ligarSemCensura();
+      this.emitir({ tipo: 'conversa_limpa' });
+      aviso(`Ligado com ${modelo}. Tudo que muda algo no PC pergunta antes.`, 'ok');
+    } catch (e) {
+      if (corte.signal.aborted) return;
+      this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
+      this.vozEstudio.reservar(false);
+      aviso(e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'O modelo demorou demais para carregar.' : 'Não consegui ligar.', 'erro');
+    } finally {
+      if (this.ligandoLivre === corte) this.ligandoLivre = null;
+      this.agendarRetrato();
+    }
+  }
+
+  private desligarSemCensura(): boolean {
+    const { modelo, estado } = this.semCensura;
+    if (estado === 'desligado') return false;
+    this.ligandoLivre?.abort();
+    this.ligandoLivre = null;
+    this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
+    this.vozEstudio.reservar(false);
+    this.assistente.desligarSemCensura();
+    this.emitir({ tipo: 'conversa_limpa' });
+    void this.livre.soltar(modelo);
+    this.agendarRetrato();
+    return true;
   }
 
   /** Baixa o que falta para uma voz e passa a usar. A pessoa já confirmou o tamanho. */
@@ -244,6 +304,7 @@ export class Aplicativo {
     this.relogios.forEach(clearInterval);
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
+    if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.servicos.cancelarTodos();
     this.vozes.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
@@ -378,6 +439,15 @@ export class Aplicativo {
       case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto); return;
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
+      case 'modelos_sem_censura': {
+        try { responder({ tipo: 'modelos_sem_censura', modelos: await this.livre.listar(AbortSignal.timeout(20_000)) }); }
+        catch (e) { responder({ tipo: 'modelos_sem_censura', modelos: [], erro: e instanceof ErroProvedor ? e.message : 'O Ollama não respondeu.' }); }
+        return;
+      }
+      case 'sem_censura':
+        if (m.ligar !== true) { this.assistente.cancelar(); this.desligarSemCensura(); return; }
+        if (m.maior === true && texto(m.modelo) && m.modelo) await this.ligarSemCensura(m.modelo);
+        return;
       case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': return this.assistente.novaConversa();
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
@@ -449,6 +519,8 @@ export class Aplicativo {
     for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
     if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
+    const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
+    if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     await this.plugins.ajustar(deposito.ler().config.plugins);
     this.agendarRetrato();
   }
@@ -471,6 +543,7 @@ export class Aplicativo {
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
+      semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
     };
   }
 

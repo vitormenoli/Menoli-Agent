@@ -1,6 +1,7 @@
 import type { Dados } from './tipos';
 
-export function instrucoes(d: Readonly<Dados>, agora: Date): string {
+/** `separada`: no modo sem censura, a memória normal não entra na conversa. */
+export function instrucoes(d: Readonly<Dados>, agora: Date, separada = false): string {
   const local = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}T${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
   return [
     `Você é ${d.config.nome}, assistente pessoal que roda no computador da pessoa. Fale português do Brasil, de um jeito próximo, esperto e direto.`,
@@ -10,6 +11,7 @@ export function instrucoes(d: Readonly<Dados>, agora: Date): string {
     'Se a pessoa quiser mudar algo em você (voz, volume, velocidade, nome, cor, microfone, escuta, IA), use a ferramenta ajustar. Se o pedido for vago, sugira uma ou duas mudanças em vez de escolher sozinho.',
     'Se não souber, diga que não sabe. Você não tem acesso à internet além das ferramentas.',
     `Agora é ${agora.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${local} no horário local.`,
-    d.fatos.length ? `O que a pessoa pediu para você lembrar:\n${d.fatos.map((f) => `- ${f.texto}`).join('\n')}` : '',
+    separada ? 'Você está rodando só neste computador. Nunca escreva conteúdo sexual envolvendo menores de idade.' : '',
+    d.fatos.length && !separada ? `O que a pessoa pediu para você lembrar:\n${d.fatos.map((f) => `- ${f.texto}`).join('\n')}` : '',
   ].filter(Boolean).join('\n');
 }

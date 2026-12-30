@@ -23,6 +23,8 @@ export interface Painel {
   aparelhos(): Aparelhos;
   /** Faz as ferramentas livres pedirem confirmação e devolve quantas mudaram. */
   apertar(): Promise<number>;
+  /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
+  desligarSemCensura(): boolean;
 }
 
 type Mudanca = Record<string, unknown>;
@@ -209,8 +211,14 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       },
     },
     {
+      nome: 'desligar_sem_censura', titulo: 'Desligar o modo sem censura', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      descricao: 'Desliga o modo sem censura quando a pessoa pedir. Ligar, só ela, com um clique.',
+      parametros: esquema(),
+      executar: () => ({ texto: p.desligarSemCensura() ? 'Pronto, desliguei o modo sem censura e apaguei aquela conversa.' : 'O modo sem censura já está desligado.' }),
+    },
+    {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins ou trocar chaves e endereços.',
+      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
       parametros: esquema(),
       executar: () => ({ texto: 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },

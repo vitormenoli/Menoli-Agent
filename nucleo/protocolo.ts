@@ -1,4 +1,5 @@
 import type { PacoteId } from './vozes';
+import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
 import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
@@ -38,6 +39,7 @@ export interface Retrato {
   vozes: EstadoVozes;
   /** Modelos opcionais, cada um com o próprio download. Total zero: não existe para este sistema. */
   estudio: EstadoEstudio;
+  semCensura: EstadoSemCensura;
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
@@ -58,6 +60,9 @@ export type DoCliente =
   | { tipo: 'configurar'; config: unknown }
   | { tipo: 'chave'; provedor: string; chave: string }
   | { tipo: 'modelos'; provedor: string }
+  | { tipo: 'modelos_sem_censura' }
+  /** Só sai de um clique em Configurações. `maior` é a confirmação de ter 18 anos ou mais. */
+  | { tipo: 'sem_censura'; ligar: boolean; modelo?: string; maior?: boolean }
   | { tipo: 'testar'; provedor: string }
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
   | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean }
@@ -76,6 +81,9 @@ export type DoServidor =
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }> }
   | { tipo: 'carregando_voz'; sim: boolean }
+  | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
+  /** Mudou de conversa: a tela tira da vista a anterior. */
+  | { tipo: 'conversa_limpa' }
   | { tipo: 'mostrar'; aba: 'voz' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }

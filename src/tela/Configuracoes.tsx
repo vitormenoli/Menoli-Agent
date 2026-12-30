@@ -1,5 +1,6 @@
 import { PACOTES, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
 import type { Nivel, Tema } from '../../nucleo/tipos';
@@ -456,7 +457,51 @@ function Memoria() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria] } as const;
+function SemCensura() {
+  const r = useEstado((s) => s.retrato)!;
+  const lista = useEstado((s) => s.semCensura);
+  const [escolhido, setEscolhido] = useState('');
+  const [maior, setMaior] = useState(false);
+  const { estado, modelo } = r.semCensura;
+  const buscar = () => { useEstado.setState({ semCensura: null }); enviar({ tipo: 'modelos_sem_censura' }); };
+  useEffect(() => { if (!r.demonstracao) buscar(); }, []);
+  const atual = escolhido || lista?.modelos[0]?.nome || '';
+  const impede = vozQueSai(r.config.voz);
+  if (r.demonstracao) return <p className="dica">Este modo só existe no aplicativo instalado, porque a conversa roda em um modelo do seu PC.</p>;
+  if (estado !== 'desligado') return (
+    <>
+      <h3>{estado === 'ligando' ? 'Carregando o modelo' : 'Ligado'}</h3>
+      <p className="dica">{modelo}. {estado === 'ligando' ? 'Da primeira vez pode levar um minuto.' : 'A conversa fica só neste PC e some quando você desligar.'}</p>
+      <button onClick={() => enviar({ tipo: 'sem_censura', ligar: false })}>{estado === 'ligando' ? 'Cancelar' : 'Desligar'}</button>
+    </>
+  );
+  return (
+    <>
+      <p className="dica">Conversa com um modelo do seu Ollama que não recusa assuntos. Nada vai para a nuvem, e ele não lê nem guarda nada na sua memória. O modo desliga quando o app fecha.</p>
+      <p className="dica">Vale só para a conversa: apagar, enviar, instalar e tudo que muda algo no PC continua perguntando antes.</p>
+      {!lista ? <p className="dica">Procurando modelos no Ollama…</p> : lista.erro ? <p className="alerta">{lista.erro}</p> : lista.modelos.length > 0 && (
+        <Campo nome="Modelo" dica={lista.modelos.find((m) => m.nome === atual)?.ferramentas === false ? 'Este só conversa: não abre programas nem usa ferramentas.' : 'Quanto maior, melhor a resposta e mais memória da placa ele usa.'}>
+          <select value={atual} onChange={(e) => setEscolhido(e.target.value)}>{lista.modelos.map((m) => <option key={m.nome} value={m.nome}>{m.nome} ({(m.bytes / 1e9).toFixed(1).replace('.', ',')} GB)</option>)}</select>
+        </Campo>
+      )}
+      {lista && !lista.erro && !lista.modelos.length && (
+        <>
+          <p>Você ainda não tem um modelo deste tipo. Para baixar um, rode o comando no terminal:</p>
+          {SUGESTOES_SEM_CENSURA.map((s) => <Campo key={s.nome} nome={`${s.nome}, ${s.tamanho}`} dica={`${s.placa}. Licença ${s.licenca}.`}><input readOnly value={s.comando} onFocus={(e) => e.target.select()} /></Campo>)}
+        </>
+      )}
+      {impede && <p className="alerta">{impede}</p>}
+      <p className="alerta">O modelo pode dizer coisas erradas, ofensivas ou perigosas. Você responde pelo uso. Não vale para nada ilegal nem para conteúdo sexual com menores.</p>
+      <Chave nome="Tenho 18 anos ou mais" dica="Precisa confirmar a cada vez que ligar." ligada={maior} aoMudar={setMaior} />
+      <div className="testar">
+        <button className="principal" disabled={!maior || !atual || Boolean(impede)} onClick={() => enviar({ tipo: 'sem_censura', ligar: true, modelo: atual, maior: true })}>Ligar</button>
+        <button onClick={buscar}>Procurar de novo</button>
+      </div>
+    </>
+  );
+}
+
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], livre: ['Sem censura', SemCensura] } as const;
 
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba) as keyof typeof ABAS;

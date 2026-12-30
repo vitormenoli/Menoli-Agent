@@ -38,7 +38,7 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       executar: async (a) => ({ texto: `Abrindo ${await pc.abrirPrograma(String(a.nome))}.` }),
     },
     {
-      nome: 'abrir_site', titulo: 'Abrir site conhecido', grupo: 'pc', nivel: 'livre',
+      nome: 'abrir_site', titulo: 'Abrir site conhecido', sai: true, grupo: 'pc', nivel: 'livre',
       descricao: `Abre um destes sites no navegador: ${Object.keys(SITES).join(', ')}.`,
       parametros: esquema({ site: { type: 'string', description: 'Nome do site', maxLength: 60 } }, ['site']),
       executar: async (a) => {
@@ -49,7 +49,7 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       },
     },
     {
-      nome: 'abrir_endereco', titulo: 'Abrir endereço', grupo: 'pc', nivel: 'confirmar',
+      nome: 'abrir_endereco', titulo: 'Abrir endereço', sai: true, grupo: 'pc', nivel: 'confirmar',
       descricao: 'Abre qualquer endereço da internet no navegador. Pede confirmação.',
       parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
       detalhe: (a) => String(a.url),
@@ -61,7 +61,7 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       },
     },
     {
-      nome: 'pesquisar', titulo: 'Pesquisar na internet', grupo: 'pc', nivel: 'livre',
+      nome: 'pesquisar', titulo: 'Pesquisar na internet', sai: true, grupo: 'pc', nivel: 'livre',
       descricao: 'Abre uma pesquisa no navegador. Você não vê o resultado, só a pessoa.',
       parametros: esquema({
         termo: { type: 'string', description: 'O que pesquisar', maxLength: 300 },

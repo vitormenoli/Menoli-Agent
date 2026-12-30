@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { ModeloSemCensura } from '../nucleo/semCensura';
 import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
 export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; erro?: boolean; por?: string; custo?: number; pronta: boolean }
@@ -32,11 +33,13 @@ interface Estado {
   aba: string;
   avisoVoz: string;
   carregandoVoz: boolean;
+  /** Nulo enquanto a lista não chegou. */
+  semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', carregandoVoz: false,
+  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', carregandoVoz: false, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -69,6 +72,8 @@ export function receber(m: DoServidor): void {
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
+    case 'conversa_limpa': return mudar({ falas: [], ouviu: '', passo: '' });
+    case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'mostrar': return mudar({ janela: 'config', aba: m.aba });
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
