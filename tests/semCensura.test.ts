@@ -5,6 +5,7 @@ import { Deposito } from '../nucleo/deposito';
 import { esquema } from '../nucleo/esquema';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
+import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoServidor } from '../nucleo/protocolo';
@@ -88,7 +89,7 @@ describe('sem censura é só na conversa', () => {
     deposito.mudar((d) => { d.config.cerebro = 'openai'; d.config.reserva = ['anthropic']; d.fatos.push({ id: 'f', texto: 'segredo da memória', quando: '' } as never); });
     const plugin = { nome: 'meu_plugin', titulo: 'Plugin', grupo: 'plugins' as const, nivel: 'livre' as const, descricao: '', parametros: esquema(), executar: () => ({ texto: 'x' }) };
     const agente = { ...plugin, nome: 'mandar_servico', grupo: 'agentes' as const };
-    const registro = new Registro([...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc({ abrirEndereco: (e) => { abertos.push(e); }, abrirPrograma: async (n) => n, estado: async () => ({}) as never }), plugin, agente]);
+    const registro = new Registro([...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDaInternet({ ligada: () => true, comIa: () => false, abrirPesquisa: (t) => { abertos.push(t); }, buscar: async () => { throw new Error('não devia'); }, ler: async () => { throw new Error('não devia'); } }), ...ferramentasDoPc({ abrirEndereco: (e) => { abertos.push(e); }, abrirPrograma: async (n) => n, estado: async () => ({}) as never }), plugin, agente]);
     const feito = guardado('sem-censura', local);
     let pronto: Awaited<ReturnType<typeof feito>>;
     void feito().then((p) => { pronto = p; });
@@ -129,7 +130,7 @@ describe('sem censura é só na conversa', () => {
     await falar('faz aquilo para mim');
     expect([perguntou(), deposito.ler().tarefas.length]).toEqual([true, 1]);
   });
-  it.each([['pesquisar', { termo: 'x' }], ['abrir_endereco', { endereco: 'https://x.com/?q=segredo' }], ['mandar_servico', {}], ['meu_plugin', {}], ['lembrar_fato', { texto: 'x' }], ['ler_notas', {}]])('a IA não vê nem usa %s', async (nome, args) => {
+  it.each([['pesquisar', { termo: 'x' }], ['pesquisar_na_web', { termo: 'x' }], ['ler_pagina', { url: 'https://x.com' }], ['abrir_endereco', { endereco: 'https://x.com/?q=segredo' }], ['mandar_servico', {}], ['meu_plugin', {}], ['lembrar_fato', { texto: 'x' }], ['ler_notas', {}]])('a IA não vê nem usa %s', async (nome, args) => {
     assistente.ligarSemCensura();
     usa(nome, args);
     await falar('faz aquilo para mim');

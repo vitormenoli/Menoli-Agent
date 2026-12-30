@@ -10,6 +10,8 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
+| "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
+| "abre uma pesquisa de…" | Abre a pesquisa no seu navegador |
 | "abre a calculadora" | Abre o programa |
 | "procura o arquivo contrato" | Busca pelo nome, só onde você liberou |
 | "acha aquele contrato do aluguel" | Busca pelo assunto quando você não lembra o nome: veja [Achar pelo assunto](#achar-pelo-assunto) |
@@ -68,6 +70,22 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.
 - Para em 9 segundos e avisa se faltou olhar algo.
 - Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem. Planilha do Excel, só pelo nome, pasta e data.
+
+### Internet
+
+Com uma IA ligada, ele pesquisa, lê páginas e responde. Os links do que ele usou aparecem embaixo da resposta. Sem IA, "pesquisa…" abre o seu navegador.
+
+Quem procura, nesta ordem:
+
+1. **A sua chave** do Tavily ou do Brave Search, se você colou uma em Configurações > Permissões. Veja no site de cada um o preço e o limite grátis.
+2. **O Claude Code**, quando ele é o cérebro em uso. Não precisa de chave e gasta um pouco do limite do seu plano. Leva uns 10 segundos.
+3. **A Wikipédia**, sem chave nem conta. Não tem notícias nem preços, e ele avisa que procurou só lá.
+
+As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se a sua chave ou o Claude Code falhar, ele tenta a Wikipédia e conta o motivo.
+
+"Desliga a internet" e "pode usar a internet" mudam isso falando; a chave também fica em Permissões. Desligar não mexe na internet do computador.
+
+Ele não lê páginas que pedem login, PDFs nem as que só aparecem com scripts.
 
 ### Faxina
 

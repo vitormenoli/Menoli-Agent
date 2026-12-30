@@ -6,6 +6,7 @@ Em preparação: ainda não dá para baixar.
 
 - **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.
 - **Acha arquivo pelo assunto.** "Acha aquele contrato do aluguel" olha nome, tipo, data e o que está escrito dentro, tudo neste PC. Mostra até 5 e pergunta qual abrir.
+- **Pesquisa na internet e lê páginas.** "O que saiu de novo sobre o Blender?" ou "resume esse site: …", e ele responde com os links na tela. Com o Claude Code como cérebro funciona sem chave. Com outra IA, você pode colar uma chave do Tavily ou do Brave; sem chave, ele procura só na Wikipédia. "Desliga a internet" corta tudo isso.
 - **Faxina.** "O que está ocupando espaço?" mostra repetidos, instaladores velhos, maiores arquivos e pastas vazias. Você escolhe o que sai, e tudo vai para a Lixeira depois do seu ok. Vídeos e projetos de editor nunca entram.
 
 ## 0.3.0

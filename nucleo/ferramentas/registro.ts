@@ -1,5 +1,6 @@
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
+import type { Fonte } from '../internet';
 import { limparPontas, normalizar } from '../texto';
 import type { Config, Nivel, Origem, Rotina } from '../tipos';
 
@@ -25,6 +26,8 @@ export interface Resultado {
   resumo?: string;
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */
   externo?: boolean;
+  /** De onde veio: aparece como link na tela e nunca é lido em voz alta. */
+  fontes?: Fonte[];
   desfazer?: () => string | Promise<string>;
   /** Confere a resposta final da IA e devolve o que faltou dizer. */
   completar?: (final: string) => string;
@@ -61,7 +64,7 @@ export interface Ferramenta {
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
-  exige?(args: Args, config: Readonly<Config>): string | null | Promise<string | null>;
+  exige?(args: Args, config: Readonly<Config>, quando?: { /** A IA está agindo com conteúdo de fora na conversa. */ externo: boolean; pedido: string; conversa: number }): string | null | Promise<string | null>;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 

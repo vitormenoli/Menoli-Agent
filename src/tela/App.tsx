@@ -11,7 +11,7 @@ import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { Anexos } from './Anexos';
-import { Janela, Medidor } from './Pecas';
+import { Fontes, Janela, Medidor } from './Pecas';
 import { Espera } from './Socorro';
 
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
@@ -76,6 +76,7 @@ function Legenda() {
   const pergunta = falas.findLast((f) => f.de === 'voce');
   const ultima = falas.at(-1);
   const resposta = ultima?.de === 'assistente' ? ultima : undefined;
+  const fontes = useEstado((s) => (resposta ? s.fontes[resposta.id] : undefined));
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
@@ -83,6 +84,7 @@ function Legenda() {
       {resposta ? (
         <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 ? ' longa' : ''}`} ref={caixa} role="status">
           {resposta.texto.replace(/\*\*/g, '')}
+          <Fontes lista={fontes} />
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
         : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
@@ -212,6 +214,7 @@ function Confirmacao() {
 
 function Conversa() {
   const falas = useEstado((s) => s.falas);
+  const fontes = useEstado((s) => s.fontes);
   const nome = useEstado((s) => s.retrato?.config.nome);
   const fim = useRef<HTMLDivElement>(null);
   // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
@@ -220,10 +223,10 @@ function Conversa() {
     <Janela titulo="Conversa" estreita>
       <div className="rolar conversa">
         {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
-        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && <p>{f.texto}</p>}{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}</article>)}
+        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && <p>{f.texto}</p>}<Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}</article>)}
         <div ref={fim} />
       </div>
-      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], gasto: 0 }); }}>Começar conversa nova</button></footer>
+      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], fontes: {}, gasto: 0 }); }}>Começar conversa nova</button></footer>
     </Janela>
   );
 }

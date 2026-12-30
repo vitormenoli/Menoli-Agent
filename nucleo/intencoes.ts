@@ -4,6 +4,7 @@ import { interpretarAjuste } from './ajustes';
 import { numeroDito } from './assunto';
 import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
+import { interpretarInternet } from './internet';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -148,6 +149,11 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
   if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
 
+  const daInternet = interpretarInternet(texto);
+  if (daInternet) return daInternet;
+  const paraAbrir = depois(new RegExp(`^${PODE}abr(?:[ae]|ir)(?: ai)? (?:uma |a )?(?:pesquisa|busca)(?: (?:no google|no navegador|na internet))? (?:de|do|da|sobre|por)\\b`));
+  if (paraAbrir) return { acao: 'pesquisar', args: { termo: semGentileza(paraAbrir, true) || paraAbrir } };
+
   const abrir = depois(new RegExp(`^${PODE}(?:abr(?:[ae]|ir)|inici(?:[ae]|ar)|execut(?:[ae]|ar)|entr(?:[ae]|ar) n[oa])\\b`));
   // "o OBS pra eu gravar": o motivo não faz parte do nome.
   const aberto = abrir && semGentileza(semGentileza(abrir).replace(/\s+(?:pra|para) (?:eu|a gente|gente|n[oó]s) \S.*$/i, ''));
@@ -197,7 +203,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (busca) {
     // "agora" fica: em "pesquisa o que está passando agora", ele muda a busca.
     const termo = semGentileza(limparPontas(semGentileza(busca, true).replace(/^(?:(?:no google|na internet)(?=\s|$)\s*)?(?:(?:por|sobre)\s+)?/i, '')), true);
-    if (termo) return { acao: 'pesquisar', args: { termo } };
+    if (termo) return { acao: /\bno (?:google|navegador|chrome|edge|firefox)\b/.test(normalizar(busca)) ? 'pesquisar' : 'pesquisar_na_web', args: { termo: termo.replace(/\s+(?:na internet|na web|no navegador)$/i, '') } };
   }
 
   if (aberto) {
