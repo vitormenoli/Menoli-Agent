@@ -16,6 +16,10 @@ interface Delta { content?: string | null; tool_calls?: ChamadaCrua[]; [extra: s
 /** Campos de raciocínio que alguns provedores exigem de volta no meio de um turno com ferramentas. */
 const RACIOCINIO = ['reasoning_content', 'reasoning', 'reasoning_details'] as const;
 
+/** O catálogo da NVIDIA mistura modelos que não conversam: busca, filtro de segurança, voz e imagem. */
+const SEM_CONVERSA = /embed|rerank|retriever|guard|safety|topic-control|reward|clip|gliner|bge-|arctic|parakeet|canary|tts|asr|flux|diffusion|parse|deplot|detector/i;
+const conversa = (provedor: string, id: string): boolean => (provedor === 'gemini' ? conversaPorTexto(id) : provedor === 'nvidia' ? !SEM_CONVERSA.test(id) : true);
+
 /** Adaptador para qualquer API no padrão /chat/completions: nuvem, roteadores e modelos locais. */
 export class ProvedorCompativel implements Provedor {
   readonly id: string;
@@ -30,7 +34,7 @@ export class ProvedorCompativel implements Provedor {
     const r = await this.chamar('/models', { signal: sinal });
     const corpo = (await r.json().catch(() => null)) as { data?: Array<{ id?: unknown }> } | null;
     if (!Array.isArray(corpo?.data)) throw new ErroProvedor('resposta', 'A lista de modelos veio em um formato desconhecido.');
-    return corpo.data.map((m) => m.id).filter((id): id is string => typeof id === 'string').map((id) => id.replace(/^models\//, '')).filter((id) => this.id !== 'gemini' || conversaPorTexto(id)).sort();
+    return corpo.data.map((m) => m.id).filter((id): id is string => typeof id === 'string').map((id) => id.replace(/^models\//, '')).filter((id) => conversa(this.id, id)).sort();
   }
 
   async passo(p: PedidoPasso): Promise<Passo> {
@@ -149,5 +153,5 @@ async function mensagemDeErro(r: Response, chave?: string): Promise<string> {
 /** Alguns provedores repetem parte da chave no erro. Ela não pode chegar à tela nem ao registro. */
 export function esconderChaves(texto: string, chave?: string): string {
   const semChave = chave && chave.length > 5 ? texto.replaceAll(chave, '[chave]') : texto;
-  return semChave.replace(/\b(?:sk|gsk|xai|key|AIza|ghp|pk)[-_]?[A-Za-z0-9*_-]{8,}/g, '[chave]').replace(/\s+/g, ' ').trim();
+  return semChave.replace(/\b(?:sk|gsk|nvapi|xai|key|AIza|ghp|pk)[-_]?[A-Za-z0-9*_-]{8,}/g, '[chave]').replace(/\s+/g, ' ').trim();
 }

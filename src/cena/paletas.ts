@@ -13,9 +13,9 @@ export const PALETAS: Record<Tema, Paleta> = {
 /** Como o núcleo se comporta em cada estado. Tudo é interpolado, então as trocas são suaves. */
 export const MODOS: Record<EstadoNucleo, { giro: number; onda: number; ritmo: number; aperto: number; brilho: number; caos: number }> = {
   dormindo: { giro: 0.06, onda: 0.07, ritmo: 0.25, aperto: 1, brilho: 0.62, caos: 0 },
-  ouvindo: { giro: 0.12, onda: 0.1, ritmo: 0.6, aperto: 1.1, brilho: 0.95, caos: 0 },
-  pensando: { giro: 0.85, onda: 0.16, ritmo: 1.5, aperto: 0.84, brilho: 0.95, caos: 0.25 },
-  falando: { giro: 0.2, onda: 0.12, ritmo: 0.9, aperto: 1.04, brilho: 1.1, caos: 0 },
-  trabalhando: { giro: 1.4, onda: 0.1, ritmo: 1.1, aperto: 0.92, brilho: 1.05, caos: 0.1 },
+  ouvindo: { giro: 0.12, onda: 0.1, ritmo: 0.6, aperto: 1.1, brilho: 0.72, caos: 0 },
+  pensando: { giro: 0.85, onda: 0.16, ritmo: 1.5, aperto: 0.84, brilho: 0.78, caos: 0.25 },
+  falando: { giro: 0.2, onda: 0.12, ritmo: 0.9, aperto: 1.04, brilho: 0.78, caos: 0 },
+  trabalhando: { giro: 1.4, onda: 0.1, ritmo: 1.1, aperto: 0.92, brilho: 0.82, caos: 0.1 },
   erro: { giro: 0.03, onda: 0.3, ritmo: 2.4, aperto: 0.95, brilho: 0.9, caos: 0.8 },
 };

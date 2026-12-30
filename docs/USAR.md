@@ -47,7 +47,7 @@ O pedido é o que você digitou; se você só colou, o anexo é o pedido. Quem l
 
 ### Mudar o assistente falando
 
-Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
+Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, brilho, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
 
 Por voz ele nunca solta permissões, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
 
@@ -141,7 +141,7 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 | No seu PC | Ollama, LM Studio |
 | Agentes que você já usa | Claude Code, ChatGPT (pelo Codex), OpenCode |
 | Roteadores | 9Router, FreeLLMAPI, LiteLLM |
-| Na nuvem | Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter |
+| Na nuvem | Claude, OpenAI, Gemini, Groq, NVIDIA, DeepSeek, Mistral, xAI, OpenRouter |
 | Outra | Qualquer API no padrão da OpenAI: endereço, chave e modelo |
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 

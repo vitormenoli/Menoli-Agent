@@ -23,7 +23,7 @@ const ligarNucleo = async () => {
   try {
     const { Cena } = await import('../src/cena/Cena');
     cena = new Cena(palco);
-    cena.configurar({ tema: 'verde', corpo: 'nucleo', forma: 'esfera', qualidade: innerWidth < 900 ? 'leve' : 'normal', tamanho: 1 }, []);
+    cena.configurar({ tema: 'verde', corpo: 'nucleo', forma: 'esfera', qualidade: innerWidth < 900 ? 'leve' : 'normal', tamanho: 1, brilho: 1 }, []);
     palco.classList.add('pronto');
     mostrar();
     // Fora da tela, o núcleo não gasta a placa de vídeo.

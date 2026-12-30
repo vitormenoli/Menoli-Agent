@@ -1,4 +1,4 @@
-import { acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
+import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
 import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos } from '../autonomo';
 import { esquema } from '../esquema';
 import type { DoServidor } from '../protocolo';
@@ -38,7 +38,7 @@ export interface Painel {
 }
 
 type Mudanca = Record<string, unknown>;
-const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'direto', 'autonomo', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'autonomo', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo só liga depois do clique na confirmação. */
@@ -195,6 +195,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (novo === null) throw new ErroFerramenta('Maior ou menor?');
         return novo === c.tamanho ? semMudar('Não consigo passar deste tamanho.') : { m: { tamanho: novo }, texto: `Pronto, fiquei ${novo > c.tamanho ? 'maior' : 'menor'}.` };
       }
+      case 'brilho': {
+        const novo = novoNumero(valor, c.brilho, BRILHO);
+        if (novo === null) throw new ErroFerramenta('Mais ou menos brilho?');
+        return novo === c.brilho ? semMudar(novo === BRILHO.normal ? 'O brilho já está no normal.' : 'O brilho não passa disso.') : { m: { brilho: novo }, texto: `Pronto, brilho do núcleo em ${porCento(novo)}.` };
+      }
       case 'cerebro': {
         const id = acharCerebro(valor);
         const prontos = p.cerebros().filter((x) => x.pronto);
@@ -250,7 +255,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome, perguntar_antes ("sim") e autonomo ("sim", "sim por 2 horas" ou "não": fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome, perguntar_antes ("sim") e autonomo ("sim", "sim por 2 horas" ou "não": fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
@@ -295,7 +300,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
           return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : c.voz.falar === 'google' ? `Estou com a voz ${c.voz.vozGoogle}, do Google. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
         }
-        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se ele fica mutado, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Também mudo as pastas e os agentes que eu uso, com a sua confirmação, e tenho o modo autônomo, para eu fazer sem perguntar. Permissões e chaves só com um clique em Configurações.` };
+        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se ele fica mutado, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor, o brilho e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Também mudo as pastas e os agentes que eu uso, com a sua confirmação, e tenho o modo autônomo, para eu fazer sem perguntar. Permissões e chaves só com um clique em Configurações.` };
       },
     },
     {

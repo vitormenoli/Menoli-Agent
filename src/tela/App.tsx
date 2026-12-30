@@ -33,7 +33,7 @@ function Palco() {
     if (!config) return;
     // Sem placa de vídeo livre, o núcleo simples entra no lugar e o resto da tela continua.
     try { cena.current?.configurar(config, desenhos); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
-  }, [config?.tema, config?.corpo, config?.forma, desenhos, config?.qualidade, config?.tamanho]);
+  }, [config?.tema, config?.corpo, config?.forma, desenhos, config?.qualidade, config?.tamanho, config?.brilho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);
