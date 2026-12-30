@@ -13,6 +13,8 @@ interface Fontes {
   /** Mostra a janela principal com o teclado nela, como quem clica em Abrir. */
   mostrar(): void;
   aoMudar(): void;
+  /** Fechando o aplicativo, a janelinha some sem trazer a grande. */
+  saindo(): boolean;
   anotar(linha: string): void;
 }
 
@@ -130,6 +132,8 @@ export class Mini {
     };
     j.webContents.on('render-process-gone', (_e, d) => falhou(`A janelinha caiu: ${d.reason}.`));
     j.webContents.on('did-fail-load', (_e, codigo, _t, _u, principal) => { if (principal && codigo !== -3) falhou(`A janelinha não abriu (código ${codigo}).`); });
+    // Outro programa pode fechar a janelinha pelo Windows.
+    j.on('closed', () => { if (!this.f.saindo()) falhou('A janelinha foi fechada por fora.'); });
     j.loadURL(`${this.f.origem}/mini.html`).catch(() => undefined);
   }
 

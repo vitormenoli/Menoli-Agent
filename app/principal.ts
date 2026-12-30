@@ -95,7 +95,7 @@ async function iniciar(): Promise<void> {
   ipcMain.on('erro-na-tela', (e, texto: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof texto === 'string') registro.anotar(`[janela] ${texto.slice(0, 300)}`); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
   mini = new Mini({
-    raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, mostrar: trazer, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
+    raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, mostrar: trazer, saindo: () => saindo, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
   });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
   ipcMain.on('mini-contar', (e, m: unknown) => { if (daPrincipal(e)) mini?.contar(m); });

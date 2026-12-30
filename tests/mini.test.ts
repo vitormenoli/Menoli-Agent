@@ -22,11 +22,11 @@ const falso = vi.hoisted(() => {
     setWindowOpenHandler() { /* recusa tudo */ }
   }
   const janelas: Janela[] = [];
-  class Janela {
+  class Janela extends Eventos {
     webContents = new Conteudo(); visivel = false; topo = false; cheia = false; protegida = false; morta = false; url = ''; como = ''; b = { x: 0, y: 0, width: 160, height: 160 };
-    constructor(readonly o: Record<string, unknown>) { janelas.push(this); }
+    constructor(readonly o: Record<string, unknown>) { super(); janelas.push(this); }
     isVisible() { return this.visivel; } isMinimized() { return false; } isFullScreen() { return this.cheia; } isDestroyed() { return this.morta; }
-    restore() { /* nada */ } destroy() { this.morta = true; }
+    restore() { /* nada */ } destroy() { this.morta = true; this.soltar('closed'); }
     showInactive() { this.visivel = true; this.como = 'sem foco'; } hide() { this.visivel = false; }
     setAlwaysOnTop(s: boolean) { this.topo = s; } setContentProtection(s: boolean) { this.protegida = s; } setVisibleOnAllWorkspaces() { /* nada */ }
     setBounds(b: { x: number; y: number; width: number; height: number }) { this.b = b; } getBounds() { return this.b; }
@@ -113,13 +113,14 @@ describe('a janelinha no aplicativo', () => {
   const dela = () => falso.janelas.at(-1)!;
   const carregar = () => { dela().webContents.carregando = false; dela().webContents.soltar('did-finish-load'); };
   const vem = (canal: string, ...a: unknown[]) => falso.ipc.soltar(canal, { sender: dela().webContents, senderFrame: dela().webContents.mainFrame }, ...a);
+  let saindo = false;
   beforeEach(() => {
     pasta = mkdtempSync(join(tmpdir(), 'menoli-mini-'));
     falso.janelas.length = 0; falso.ipc.ouvintes.clear(); falso.telas.ouvintes.clear(); mostrar.mockClear();
     grande = new falso.Janela({}); grande.visivel = true;
-    mini = new Mini({ raiz: 'raiz', arquivo: join(pasta, 'mini.json'), origem: 'http://127.0.0.1:1', grande: () => grande as never, mostrar, aoMudar: () => undefined, anotar: () => undefined });
+    mini = new Mini({ raiz: 'raiz', arquivo: join(pasta, 'mini.json'), origem: 'http://127.0.0.1:1', grande: () => grande as never, mostrar, aoMudar: () => undefined, saindo: () => saindo, anotar: () => undefined });
   });
-  afterEach(() => rmSync(pasta, { recursive: true, force: true }));
+  afterEach(() => { saindo = false; rmSync(pasta, { recursive: true, force: true }); });
 
   it('abre sem foco, com as mesmas travas, sem token no endereço, e esconde a grande', () => {
     mini.pedir('mini'); carregar();
@@ -191,7 +192,7 @@ describe('a janelinha no aplicativo', () => {
   });
   it('um arquivo de canto estragado não atrapalha', () => {
     writeFileSync(join(pasta, 'mini.json'), '{ruim');
-    expect(() => new Mini({ raiz: 'r', arquivo: join(pasta, 'mini.json'), origem: 'x', grande: () => null, mostrar, aoMudar: () => undefined, anotar: () => undefined })).not.toThrow();
+    expect(() => new Mini({ raiz: 'r', arquivo: join(pasta, 'mini.json'), origem: 'x', grande: () => null, mostrar, aoMudar: () => undefined, saindo: () => saindo, anotar: () => undefined })).not.toThrow();
   });
   it('fica fora só das fotos dele, com duas ao mesmo tempo', () => {
     mini.pedir('mini'); carregar();
@@ -205,6 +206,16 @@ describe('a janelinha no aplicativo', () => {
     mini.pedir('mini'); carregar();
     dela().webContents.soltar('render-process-gone', {}, { reason: 'crashed' });
     expect(mini.modo).toBe('grande');
+    expect(mostrar).toHaveBeenCalledOnce();
+  });
+  it('fechada por outro programa, a grande volta. Saindo do aplicativo, não', () => {
+    mini.pedir('mini'); carregar();
+    dela().destroy();
+    expect(mini.modo).toBe('grande');
+    expect(mostrar).toHaveBeenCalledOnce();
+    mini.pedir('mini'); carregar();
+    saindo = true;
+    dela().destroy();
     expect(mostrar).toHaveBeenCalledOnce();
   });
   it('com o teleprompter em tela cheia, não fica pequeno', () => {
