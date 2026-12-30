@@ -20,6 +20,8 @@ import { novoId, type Atividade, type Origem, type Rotina } from './tipos';
 export interface Dependencias {
   /** Foto da tela para este pedido, só enquanto a pessoa deixou acompanhar. */
   telaAgora?(): Promise<Imagem | null>;
+  /** No modo jogo, as rotinas com horário esperam. */
+  jogando?(): boolean;
   deposito: Deposito;
   registro: Registro;
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -295,7 +297,7 @@ export class Assistente {
       this.d.deposito.mudar((d) => { d.gravacao!.fim = agora.toISOString(); });
       this.avisar('Modo gravação desligado', ['Ele estava ligado há 12 horas. As marcas continuam guardadas.', ...gravacao.avisos].join('\n'), 'info');
     }
-    this.rotinasDoHorario(agora);
+    if (!this.d.jogando?.()) this.rotinasDoHorario(agora);
     const vencidos = this.d.deposito.ler().lembretes.filter((l) => !l.avisado && new Date(l.quando) <= agora);
     if (!vencidos.length) return;
     for (const l of vencidos) {
@@ -348,7 +350,7 @@ export class Assistente {
   }
 
   private avisar(titulo: string, texto: string, tom: 'info' | 'ok' | 'erro', falar = false): void {
-    this.d.emitir({ tipo: 'aviso', titulo, texto, tom, falar });
+    this.d.emitir({ tipo: 'aviso', titulo, texto, tom, falar, ...(titulo === 'Lembrete' ? { urgente: true as const } : {}) });
   }
 
   private async porRegra(turno: Turno, texto: string, pedidos: Pedido[]): Promise<void> {

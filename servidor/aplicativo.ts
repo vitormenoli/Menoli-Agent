@@ -15,6 +15,8 @@ import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { caminhosDaLembranca, resumirMemoria } from '../nucleo/lembrancas';
+import { ModoJogo } from '../nucleo/jogo';
+import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
@@ -83,6 +85,8 @@ export interface Opcoes {
   pastaDados: string;
   /** Trocado nos testes, que rodam sem os modelos de voz. */
   trabalhadorDeVoz?: URL;
+  /** Trocado nos testes: há um jogo em tela cheia agora? */
+  jogoAberto?: () => boolean;
   /** Só nos testes, para não mexer na área de transferência de verdade. */
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
   pastaWeb: string;
@@ -152,6 +156,7 @@ export class Aplicativo {
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
   private readonly vozEstudio: VozPronta;
   private readonly vigiaDeJogo = new VigiaDeJogo();
+  private readonly jogo = new ModoJogo((oque, avisos) => this.verJogo(oque === 'entrou', avisos));
   private readonly copiados = new Copiados(() => this.agendarRetrato());
   private readonly vigiaDeCopia: Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>;
   private readonly motor: MotorDeVoz;
@@ -183,7 +188,7 @@ export class Aplicativo {
     this.estudio = instaladoresDeEstudio(pastaVozes, mudou);
     // Outro programa lê os áudios de referência, e ele não enxerga dentro do pacote do aplicativo.
     const referencias = fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
-    const placa = { ...pcDeVerdade, jogando: () => gravando(deposito.ler()) || this.vigiaDeJogo.jogando() };
+    const placa = { ...pcDeVerdade, jogando: () => gravando(deposito.ler()) || this.jogo.ligado || this.jogoAberto() };
     const carregando = (sim: boolean) => this.emitir({ tipo: 'carregando_voz', sim });
     this.vozEstudio = new VozPronta(() => new VozEstudio(pastaVozes, o.pastaDados, referencias, placa, carregando, () => deposito.ler().config.voz.semprePronta), placa);
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
@@ -224,7 +229,7 @@ export class Aplicativo {
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
       }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
@@ -249,6 +254,7 @@ export class Aplicativo {
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
+      jogando: () => this.jogo.ligado,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       telaAgora: async () => { this.olhos.conferir(); return this.olhos.estado().ate ? (await this.olhos.ver()).imagem : null; },
       semCensura: () => {
@@ -296,6 +302,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
+      setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
@@ -820,6 +827,11 @@ export class Aplicativo {
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
+    if (depois.jogoSozinho !== antes.jogoSozinho) {
+      // A voz de estúdio abre o vigia de novo se precisar dele.
+      if (!depois.jogoSozinho) this.vigiaDeJogo.fechar();
+      this.olharJogo();
+    }
     this.vigiaDeCopia.ligar(depois.guardarCopiados);
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
@@ -837,7 +849,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
@@ -873,9 +885,25 @@ export class Aplicativo {
     if (agora) void this.vozEstudio.olhar().catch(() => undefined);
   }
 
+  private jogoAberto(): boolean { return this.o.jogoAberto ? this.o.jogoAberto() : this.vigiaDeJogo.jogando(); }
+  private olharJogo(): void { this.jogo.olhar(this.o.deposito.ler().config.jogoSozinho ? this.jogoAberto() : null, Date.now()); }
+
+  private verJogo(entrou: boolean, avisos: string[]): void {
+    this.agendarRetrato();
+    if (entrou) {
+      void this.vozEstudio.olhar().catch(() => undefined);
+      // A IA local ocupa quase a placa toda. Se a pessoa falar com ela, carrega de novo.
+      if (this.semCensura.estado === 'ligado') void this.livre.soltar(this.semCensura.modelo);
+    }
+    // Poucos avisos ele conta em voz alta. Mais do que isso, ficam só na tela.
+    if (avisos.length) this.emitir({ tipo: 'aviso', titulo: 'Enquanto você jogava', texto: avisos.join('\n'), falar: avisos.length < 3, tom: 'info' });
+  }
+
   private emitir(m: DoServidor): void {
     // Erro de um clique aparece na hora, sem som. O resto espera o fim da gravação.
     if (m.tipo === 'aviso' && this.gravava && (m.falar || m.tom !== 'erro')) return this.o.deposito.mudar((d) => guardarAviso(d, `${m.titulo}: ${m.texto}`));
+    // Só espera o que ele falaria sozinho no meio do jogo. Resposta e lembrete passam.
+    if (m.tipo === 'aviso' && m.falar && !m.urgente && this.jogo.ligado) return this.jogo.guardar(`${m.titulo}: ${m.texto}`);
     const texto = JSON.stringify(m);
     for (const c of this.clientes) if (c.readyState === c.OPEN) c.send(texto);
   }

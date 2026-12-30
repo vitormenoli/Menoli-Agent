@@ -1,4 +1,5 @@
 import type { ResumoCopiado } from './copiados';
+import type { EstadoJogo } from './jogo';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
@@ -44,6 +45,7 @@ export interface Retrato {
   gravacao: Gravacao | null;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
+  jogo: EstadoJogo & { /** Este sistema sabe quando há um jogo em tela cheia. */ percebe: boolean };
   rotinas: Rotina[];
   atividades: Atividade[];
   servicos: Servico[];
@@ -112,7 +114,7 @@ export type DoServidor =
   | { tipo: 'calado'; id: string }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
-  | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
+  | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro'; /** Lembrete: não espera o fim do jogo. */ urgente?: true }
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }>; /** Toca já, no lugar da resposta falada. */ agora?: true }
   /** Um texto longo para a tela ler em voz alta. Não passa pela IA nem entra na conversa. */
   | { tipo: 'leitura'; titulo: string; texto: string }
