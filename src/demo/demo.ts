@@ -14,6 +14,7 @@ import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
 import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
+import { ferramentasDaInternet } from '../../nucleo/ferramentas/internet';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { ErroFerramenta, Registro } from '../../nucleo/ferramentas/registro';
 import { resumirMemoria } from '../../nucleo/lembrancas';
@@ -136,6 +137,11 @@ export function ligarDemo(): void {
   setInterval(() => void vigia.tique(), 5000);
   const registro: Registro = new Registro([
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia),
+    ...ferramentasDaInternet({
+      ligada: () => deposito.ler().config.internet, comIa: () => true, abrirPesquisa: () => undefined,
+      buscar: async (termo) => ({ quem: 'wikipedia', achados: [{ titulo: `Resultado de mentira sobre ${termo}`, endereco: 'https://example.com/', resumo: 'Isto é a demonstração: nada foi pesquisado.' }] }),
+      ler: async (url) => ({ titulo: 'Página de mentira', endereco: url, texto: 'Isto é a demonstração: nenhuma página foi aberta.', cortado: false }),
+    }),
     ...ferramentasDeAcesso({
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
       conferir: async (p) => p, dentro: (a, b) => b === a || b.startsWith(`${a}/`),
@@ -188,7 +194,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
