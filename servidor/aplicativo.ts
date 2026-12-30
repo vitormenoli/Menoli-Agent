@@ -18,6 +18,10 @@ import { discoCheio } from '../nucleo/ferramentas/pc';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
 import { DiarioDoPc } from './diario';
+import { AJUDA_NO_CELULAR, instrucaoDoCelular, naoTemNoCelular } from '../nucleo/celular';
+import { Celular, DepositoDoCelular, RegistroDoCelular } from './celular';
+import { ferramentaDeMandar } from './ferramentas/celular';
+import { ouvirRecado, SEM_AUDIO } from './voz/recado';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { caminhosDaLembranca, resumirMemoria } from '../nucleo/lembrancas';
 import { ModoJogo } from '../nucleo/jogo';
@@ -72,7 +76,7 @@ import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
-import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
+import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
 import { MAX_FOLHAS } from '../nucleo/midia';
@@ -105,6 +109,8 @@ export interface Opcoes {
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
   /** Trocado nos testes, para os avisos não demorarem. */
   olharEscritorioMs?: number;
+  /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
+  lugares?: Lugares;
   diario?: DiarioDoPc;
   /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
   semMini?: (sim: boolean) => Promise<void>;
@@ -123,6 +129,8 @@ export interface Opcoes {
   temposAoVivo?: Partial<TemposAoVivo>;
   /** Trocado nos testes, para não depender da internet. */
   buscarLista?: (url: string, sinal: AbortSignal) => Promise<string>;
+  /** Trocado nos testes, para não falar com o Telegram. */
+  enderecoTelegram?: string;
 }
 
 const TIPOS: Record<string, string> = {
@@ -193,6 +201,7 @@ export class Aplicativo {
   private readonly jogo = new ModoJogo((oque, avisos) => this.verJogo(oque === 'entrou', avisos));
   private readonly copiados = new Copiados(() => this.agendarRetrato());
   private readonly diario: DiarioDoPc;
+  private readonly celular: Celular;
   private readonly vigiaDeCopia: Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>;
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
@@ -251,7 +260,7 @@ export class Aplicativo {
       aoMudar: () => this.agendarRetrato(),
       aoDesligar: (motivo) => this.emitir({ tipo: 'aviso', titulo: 'Ditado desligado', texto: motivo, falar: false, tom: 'info' }),
     });
-    const lugares = new Lugares();
+    const lugares = o.lugares ?? new Lugares();
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.midia = new MidiaDoPc({
@@ -291,7 +300,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -326,6 +335,21 @@ export class Aplicativo {
       },
       provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre),
     });
+    this.celular = new Celular({
+      cofre, endereco: o.enderecoTelegram, config: () => deposito.ler().config.celular, mudou: () => this.agendarRetrato(),
+      ligar: (ligado) => this.naFila(() => this.configurar({ celular: { ligado } })),
+      ouvir: (ogg, sinal) => {
+        if (!vozesInstaladas(pastaVozes())) throw new ErroFerramenta(SEM_AUDIO);
+        return ouvirRecado(ogg, () => this.motor.transcrever(), sinal);
+      },
+      // Uma conversa à parte: a do PC não muda, e o que é liberado na frente do PC não vale de longe.
+      assistente: (emitir) => new Assistente({
+        deposito: new DepositoDoCelular(deposito), registro: new RegistroDoCelular(this.registro, () => deposito.ler().config.celular), emitir,
+        remoto: { ajuda: AJUDA_NO_CELULAR, naoTem: naoTemNoCelular, instrucao: () => instrucaoDoCelular(deposito.ler().config.celular) },
+        nomesPrivados: nomesDestePc(), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
+        provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre), prazoConfirmacaoMs: 5 * 60_000,
+      }),
+    });
     this.gravava = gravando(deposito.ler());
     deposito.eventos.em('mudou', () => { this.verGravacao(); this.agendarRetrato(); });
     deposito.lembrancas.eventos.em('mudou', () => this.agendarRetrato());
@@ -349,6 +373,7 @@ export class Aplicativo {
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
+    this.celular.abrir();
     for (let p = porta; ; p++) {
       try {
         await new Promise<void>((ok, falha) => {
@@ -421,6 +446,7 @@ export class Aplicativo {
       aparelhos: () => this.aparelhos,
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
+      donoDoCelular: () => this.celular.estado().dono,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -604,6 +630,7 @@ export class Aplicativo {
     this.relogios.forEach(clearInterval);
     // Cifrar leva um ou dois segundos, e a janela só espera quatro.
     const diario = this.diario.fechar();
+    this.celular.fechar();
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
@@ -842,7 +869,7 @@ export class Aplicativo {
       case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': return this.assistente.novaConversa();
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
-      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.assistente.desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
       case 'vozes':
         if (m.pacote !== undefined) {
           const p = PACOTES.find((x) => x.id === m.pacote)?.id;
@@ -898,6 +925,21 @@ export class Aplicativo {
         } catch { responder({ tipo: 'aviso', titulo: 'Chave', texto: 'Não consegui guardar a chave.', falar: false, tom: 'erro' }); }
         return this.agendarRetrato();
       }
+      case 'celular': {
+        const c = this.celular;
+        try {
+          if (m.fazer === 'bot') { if (texto(m.codigo, 200)) await c.guardarBot(m.codigo); }
+          else if (m.fazer === 'comecar') c.comecar();
+          else if (m.fazer === 'parar') c.parar();
+          else if (m.fazer === 'aceitar' || m.fazer === 'recusar') await c.aceitar(m.fazer === 'aceitar');
+          else if (m.fazer === 'esquecer') await c.esquecer();
+          else if (m.fazer === 'apagar_bot') await c.apagarBot();
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) console.error('[celular]', semConversa(e));
+          responder({ tipo: 'aviso', titulo: 'Celular', texto: e instanceof ErroFerramenta ? e.message : 'Não consegui guardar. Tente de novo.', falar: false, tom: 'erro' });
+        }
+        return;
+      }
       case 'modelos': case 'testar': {
         if (!texto(m.provedor) || !provedorPorId(m.provedor)) return;
         const { tipo, provedor } = m;
@@ -941,6 +983,7 @@ export class Aplicativo {
     }
     this.vigiaDeCopia.ligar(depois.guardarCopiados);
     this.diario.ligar(depois.diario);
+    if (depois.celular.ligado !== antes.celular.ligado) this.celular.ajustar();
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.ajustarDono();
@@ -969,7 +1012,7 @@ export class Aplicativo {
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
       tela: this.olhos.estado(),
-      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(),
+      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(),
     };
   }
 
@@ -1027,6 +1070,7 @@ export class Aplicativo {
     if (m.tipo === 'aviso' && this.gravava && (m.falar || m.tom !== 'erro')) return this.o.deposito.mudar((d) => guardarAviso(d, `${m.titulo}: ${m.texto}`));
     // Só espera o que ele falaria sozinho no meio do jogo. Resposta e lembrete passam.
     if (m.tipo === 'aviso' && m.falar && !m.urgente && this.jogo.ligado) return this.jogo.guardar(`${m.titulo}: ${m.texto}`);
+    if (m.tipo === 'aviso' && m.falar) this.celular.avisar(m.titulo, m.texto);
     const texto = JSON.stringify(m);
     for (const c of this.clientes) if (c.readyState === c.OPEN) c.send(texto);
   }

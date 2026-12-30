@@ -39,8 +39,9 @@ flowchart LR
 2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com a lista de ferramentas permitidas.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
-5. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
-6. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
+5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista.
+6. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
+7. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
 
 Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que a resposta começou, não há troca, para não repetir ações.
 
@@ -107,6 +108,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada, e interromper a fala foi testado com o Pocket. Soltar a placa para um jogo em tela cheia **não foi testado** |
 | Tom e velocidade | Medidos em três vozes gravadas em arquivo |
 | Aviso de microfone no mudo | Testado na tela com um microfone simulado |
+| Celular pelo Telegram | Código, clique, estranhos, grupo, lista de ferramentas, cartões, arquivos, avisos, foto e áudio testados com um Telegram simulado em um servidor local, o `ffmpeg` de verdade e a escuta simulada. Com um bot de verdade: **não testado** |
 | Escritório 3D | Frases, limpeza, cartão, avisos e erros testados com um escritório simulado em um servidor local de verdade. No escritório de verdade (0.4.0), só a leitura: quem está lá e o que faz. Enviar uma pergunta a um agente de verdade, abrir no navegador e os avisos ao longo de um dia: **não testado** |
 | Aprender olhando | Passos, limites, janelas proibidas, frases e salvar testados com janelas simuladas, e pelo servidor com cliques de verdade no protocolo. No Windows de verdade, com janelas abertas só para o teste: arquivo e pasta anotados, janela de cofre ignorada, o que abriu e fechou sai da lista. Telas vistas na demonstração. Dentro do aplicativo, com uma tarefa de verdade e navegadores reais: **não testado** |
 | Resolver o erro da tela | Pedidos, limpeza da pesquisa, travas e continuação testados com foto e IA simuladas. Bloco de comando e botão Copiar vistos em um navegador sem janela. Com uma foto real, uma IA de verdade ou dentro do aplicativo: **não testado** |

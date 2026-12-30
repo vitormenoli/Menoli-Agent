@@ -27,6 +27,7 @@ export function configPadrao(): Config {
     teleprompter: { ...TELEPROMPTER },
     guardarCopiados: false,
     diario: false,
+    celular: { ligado: false, avisos: true, arquivos: false },
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     jogoSozinho: true,
     qualidade: 'normal',
@@ -83,6 +84,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const t = objeto(m.trabalhador);
   const k = objeto(m.copias);
   const tp = objeto(m.teleprompter);
+  const cel = objeto(m.celular);
   const sim = (v: unknown, antes: boolean): boolean => (typeof v === 'boolean' ? v : antes);
   const a = atual.voz;
   const voz: ConfigVoz = {
@@ -151,6 +153,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     diario: sim(m.diario, atual.diario),
+    celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),
     teleprompter: {

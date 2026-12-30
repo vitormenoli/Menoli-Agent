@@ -1,6 +1,7 @@
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Rigor } from './dono';
+import type { ConfigCelular } from './celular';
 import type { Paciencia } from './turno';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
@@ -38,6 +39,8 @@ export interface Atividade {
   origem: Origem;
   resultado: 'ok' | 'negada' | 'erro' | 'desfeita';
   podeDesfazer: boolean;
+  /** Foi pedido de longe, pelo Telegram. */
+  celular?: true;
 }
 
 export interface Servico {
@@ -149,6 +152,8 @@ export interface Config {
   guardarCopiados: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
   diario: boolean;
+  /** Conversa pelo Telegram. A chave do bot e quem está conectado ficam no cofre, não aqui. */
+  celular: ConfigCelular;
   /** O Escritório 3D deste PC. O endereço só muda com clique. */
   escritorio: { endereco: string; avisar: boolean };
   corpo: 'nucleo' | 'avatar';
