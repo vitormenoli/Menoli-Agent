@@ -61,6 +61,8 @@ export interface EstadoPc {
 }
 
 export type AgenteId = 'claude-code' | 'opencode';
+/** O Codex só conversa por enquanto: ainda não recebe serviços em uma pasta. */
+export type CerebroAgente = AgenteId | 'codex';
 export type ModoAgente = 'analisar' | 'editar';
 export type Tema = 'verde' | 'ambar' | 'oceano' | 'violeta' | 'claro';
 
@@ -68,10 +70,16 @@ export interface ConfigVoz {
   ouvir: 'embutido' | 'navegador' | 'aparelho' | 'local' | 'desligado';
   falar: 'embutido' | 'navegador' | 'local' | 'desligado';
   sempreOuvindo: boolean;
+  /** Fechado pela pessoa: nem o nome, nem o atalho abrem o microfone até ela ligar de novo. Os outros ajustes de escuta ficam como estavam. */
+  mutado: boolean;
   /** Com o microfone aberto, atende qualquer fala, mesmo sem o nome. */
   semNome: boolean;
   /** Quanto silêncio ele espera antes de achar que a pessoa terminou. */
   paciencia: Paciencia;
+  /** Conversa por voz com o Google: o som do microfone sai do PC. Só liga por clique. */
+  aoVivo: boolean;
+  /** Quantos minutos por dia ela pode ficar aberta. */
+  aoVivoMinutos: number;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
   /** O id muda se o programa fechar de repente. O nome ajuda a achar o mesmo aparelho. */
@@ -114,7 +122,11 @@ export interface Config {
   citarCriador: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
+  /** Modo autônomo: vazio é desligado, "sempre" vale até a pessoa desligar, e uma data ISO é até quando vale. */
+  autonomo: string;
   corpo: 'nucleo' | 'avatar';
+  /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
+  forma: string;
   qualidade: 'leve' | 'normal' | 'alta';
   voz: ConfigVoz;
   /** Id do provedor, ou 'comandos' para funcionar só por regra, sem IA. */
@@ -130,8 +142,12 @@ export interface Config {
   plugins: string[];
 }
 
+/** Uma forma que o próprio assistente desenhou. As peças são texto, conferido de novo a cada uso. */
+export interface Desenho { id: string; nome: string; pecas: string }
+
 export interface Dados {
   config: Config;
+  desenhos: Desenho[];
   tarefas: Tarefa[];
   lembretes: Lembrete[];
   compromissos: Compromisso[];
@@ -141,6 +157,8 @@ export interface Dados {
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;
+  /** Tempo de conversa ao vivo já usado no dia. */
+  aoVivo?: { dia: string; segundos: number };
 }
 
 export function novoId(): string {

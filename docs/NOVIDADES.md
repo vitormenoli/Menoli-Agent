@@ -8,7 +8,16 @@ O Menoli agora mexe nos seus arquivos.
 - **"Desfaz" volta a última ação.** Ele nunca substitui um arquivo e guarda a versão anterior do que edita.
 - **Apagar sempre pergunta** e só manda para a Lixeira.
 - **Você escolhe o alcance:** só nas pastas escolhidas, que é o padrão, ou no PC inteiro. Pastas do sistema, chaves e senhas ficam de fora sempre.
+- **Sabe onde ficam as pastas dele e dos agentes**, e muda essa lista quando você pede. "Libera a pasta Downloads" mostra o caminho e pergunta antes.
+- **Cole textos grandes sem encher o campo.** Mais de 2.000 caracteres viram um anexo, e o campo agora cresce com o que você escreve. Shift+Enter pula linha.
+- **Conversa ao vivo com o Google, opcional e desligada por padrão.** Você fala e interrompe como em uma ligação. Precisa da sua chave do Gemini, e a sua voz vai para o Google só durante a conversa, com aviso na tela e limite de tempo por dia. Ainda não testada com o Google de verdade.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
+- **ChatGPT com a sua conta.** Pelo Codex, sem chave de API, gastando do limite do seu plano.
+- **Modo autônomo.** Ligado, ele faz o pedido inteiro sem pedir autorização a cada passo. Ainda pergunta antes de apagar e do que é sério. O raio no alto da tela mostra e desliga.
+- **Rotinas.** "Quando eu falar modo live, abre o OBS e o Discord" vira um pedido só. Também com horário, como "todo dia às 8".
+- **Muda de forma.** Galáxia, DNA, coração, cristal, cubo, olho, gato, robô, foguete e fantasma. Peça outra coisa, como "vira um dragão", e ele mesmo se desenha e guarda.
+- **Mutar o microfone.** Um clique no alto da tela, Ctrl+Shift+M, a bandeja ou "muta o microfone". Os outros ajustes de escuta ficam como estavam.
+- **Vozes com nomes diferentes.** As três "Homem calmo" agora são firme, profundo e suave.
 
 ## 0.2.3
 

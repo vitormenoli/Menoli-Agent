@@ -9,13 +9,14 @@ export function configPadrao(): Config {
     nome: NOME_PADRAO,
     primeiraVez: true,
     tema: 'verde',
-    corpo: 'nucleo',
+    corpo: 'nucleo', forma: 'esfera',
     tamanho: 1,
     citarCriador: true,
     direto: false,
+    autonomo: '',
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, semNome: false, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, mutado: false, semNome: false, aoVivo: false, aoVivoMinutos: 30, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -30,7 +31,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>
@@ -65,7 +66,10 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     ouvir: um(v.ouvir, ['embutido', 'navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
     falar: um(v.falar, ['embutido', 'navegador', 'local', 'desligado'], a.falar),
     sempreOuvindo: typeof v.sempreOuvindo === 'boolean' ? v.sempreOuvindo : a.sempreOuvindo,
+    mutado: typeof v.mutado === 'boolean' ? v.mutado : a.mutado,
     semNome: typeof v.semNome === 'boolean' ? v.semNome : a.semNome,
+    aoVivo: typeof v.aoVivo === 'boolean' ? v.aoVivo : a.aoVivo,
+    aoVivoMinutos: Math.round(faixa(v.aoVivoMinutos, 5, 240, a.aoVivoMinutos)),
     paciencia: um(v.paciencia, ['rapida', 'normal', 'calma'], a.paciencia),
     microfone: texto(v.microfone, 200, a.microfone),
     microfoneNome: texto(v.microfoneNome, 200, a.microfoneNome),
@@ -113,7 +117,9 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
+    autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
+    forma: typeof m.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(m.forma) ? m.forma : atual.forma,
     qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),
     voz,
     cerebro,

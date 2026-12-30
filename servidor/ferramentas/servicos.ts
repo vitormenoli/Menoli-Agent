@@ -67,7 +67,7 @@ export class Servicos {
 
 export function ferramentasDeServico(servicos: Servicos): Ferramenta[] {
   return [{
-    nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar',
+    nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo',
     descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode, que trabalha em segundo plano em uma pasta escolhida pela pessoa.',
     parametros: esquema({
       pedido: { type: 'string', description: 'O que o agente deve fazer, completo', maxLength: 6000 },

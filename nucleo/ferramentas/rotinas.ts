@@ -1,6 +1,7 @@
 import type { Deposito } from '../deposito';
 import { esquema } from '../esquema';
-import { acharRotinas, agendaDe, diaLocal, extrairAgenda, falarAgenda, lerPasso, MAX_PASSOS, MAX_ROTINAS, pedidoDeRotina, type Agenda } from '../rotinas';
+import type { Pedido } from '../intencoes';
+import { acharRotinas, agendaDe, diaLocal, extrairAgenda, falarAgenda, lerPasso, MAX_PASSOS, MAX_ROTINAS, passoPronto, pedidoDeRotina, type Agenda } from '../rotinas';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Rotina } from '../tipos';
 import { ErroFerramenta, type Ferramenta } from './registro';
@@ -8,8 +9,8 @@ import { ErroFerramenta, type Ferramenta } from './registro';
 const RESERVADO = /^(?:sim|nao|ok|oi|ola|para|pare|pode|cancela|cancelar|isso|ta|chega|silencio|continua|desfaz)$/;
 const EXEMPLO = 'Diga os dias e a hora, como "todo dia às 8" ou "de segunda a sexta às 9h30".';
 
-/** `comando`: a frase já é um pedido que ele entende. `comIa`: tem uma IA ligada para os passos livres. */
-export function ferramentasDeRotinas(d: { deposito: Deposito; comando(texto: string): boolean; comIa(): boolean }): Ferramenta[] {
+/** `comando`: o que ele entende da frase, sem IA. `comIa`: tem uma IA ligada para os passos livres. */
+export function ferramentasDeRotinas(d: { deposito: Deposito; comando(texto: string): Pedido[] | null; comIa(): boolean }): Ferramenta[] {
   const { deposito } = d;
   const achar = (nome: string): Rotina => {
     const lista = deposito.ler().rotinas;
@@ -44,7 +45,7 @@ export function ferramentasDeRotinas(d: { deposito: Deposito; comando(texto: str
     const livres = new Set<string>();
     for (const p of passos) {
       if (pedidoDeRotina(p, new Date()) || acharRotinas(deposito.ler().rotinas, p).some((r) => normalizar(r.nome) === normalizar(p))) throw new ErroFerramenta('Uma rotina não pode mexer em outra rotina.');
-      if (lerPasso(p, new Date()) || d.comando(p)) continue;
+      if (lerPasso(p, new Date()) || passoPronto(d.comando(p))) continue;
       if (!d.comIa()) throw new ErroFerramenta(`Não entendi o passo "${p.slice(0, 80)}" só com comandos. Diga de outro jeito ou ligue uma IA.`);
       livres.add(p);
     }
@@ -60,7 +61,7 @@ export function ferramentasDeRotinas(d: { deposito: Deposito; comando(texto: str
   const nome = { type: 'string' as const, description: 'Nome da rotina', maxLength: 60 };
   return [
     {
-      nome: 'salvar_rotina', titulo: 'Salvar rotina', grupo: 'dia', nivel: 'confirmar', nivelMinimo: 'confirmar', semExterno: true,
+      nome: 'salvar_rotina', titulo: 'Salvar rotina', grupo: 'dia', nivel: 'confirmar', nivelMinimo: 'confirmar', semExterno: true, autonoma: 'sem-externo',
       descricao: 'Guarda uma sequência de passos com um nome, para rodar quando a pessoa disser o nome ou em um horário. Use para "quando eu falar X, faz Y e Z" e "todo dia às 8, faz Y".',
       parametros: esquema({
         nome: { type: 'string', description: 'Nome curto, que também serve para chamar', maxLength: 40 },

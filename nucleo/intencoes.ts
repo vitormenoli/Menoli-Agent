@@ -1,6 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
+import { interpretarForma } from './formas';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -34,6 +35,38 @@ function pastaNova(texto: string): string | null {
   return lugar ? `${lugar}/${t}` : t;
 }
 
+/** Pastas liberadas e agentes. "remove a pasta X" sem falar em acesso não entra: pode ser apagar. */
+function interpretarAcesso(cru: string): Pedido | null {
+  const t = cru.replace(/^(?:(?:você |voce )?(?:pode|consegue) )/i, '');
+  const n = normalizar(t);
+  if (/^(?:(?:quais|que|em quais|em que|a quais) (?:sao as )?pastas (?:que )?(?:(?:voce|vc) (?:tem acesso|pode (?:mexer|acessar|usar)|acessa|mexe)|(?:estao |foram )?liberadas|(?:d?os )?agentes (?:usam|trabalham|tem acesso))|onde (?:e que )?(?:(?:voce|vc) (?:pode mexer|tem acesso|mexe)|(?:os |seus )?agentes (?:ficam|trabalham|estao)|(?:ficam|estao|trabalham) (?:os |seus )?agentes)|(?:mostr[ae]|list[ae]|me diz|diz|qual (?:e )?|quais (?:sao )?) ?(?:o |os )?caminhos? d(?:as pastas(?: liberadas| dos agentes)?|os agentes)|(?:mostr[ae]|list[ae]) (?:as )?pastas (?:liberadas|dos agentes))$/.test(n)) return { acao: 'ver_acessos', args: {} };
+
+  if (/^(?:(?:quais|que|em quais|em que|onde|a quais)\b.*\bpastas\b.*\b(?:enxerga|ve|acessa|acesso|mexer?|liberei|escolhi)|onde (?:ficam?|estao|esta|ta|tao) (?:o |os )?(?:claude code|open ?code|seus dados|suas pastas|suas coisas)|qual (?:e )?(?:o )?(?:(?:caminho|pasta) d[oa]s? )?(?:claude code|open ?code|seu agente|agente padrao)|qual agente (?:voce|vc) usa|(?:o que|quais arquivos) (?:voce|vc) (?:pode|consegue) (?:acessar|enxergar)|quais (?:sao )?(?:os )?seus acessos)$/.test(n)) return { acao: 'ver_acessos', args: {} };
+  // Pergunta não é ordem: "você mexe no PC inteiro?" só conta como está.
+  if (/^(?:liber(?:a|e|ar)|desbloque(?:ia|ie|ar)) (?:o )?(?:acesso (?:ao|no|do) )?(?:meu )?(?:pc|computador)(?: inteiro| todo)?$|^(?:mex(?:e|a|er)|procur(?:a|e|ar)) (?:em arquivos )?no (?:meu )?(?:pc|computador) (?:inteiro|todo)$|^da acesso (?:total )?ao (?:meu )?(?:pc|computador)(?: inteiro| todo)?$/.test(n)) return { acao: 'mudar_alcance', args: { alcance: 'pc' } };
+  if (/^(?:volta a |volte a )?(?:mex(?:e|a|er)|fi(?:ca|que)|acess(?:a|e|ar)) (?:so|somente|apenas) nas (?:minhas )?pastas (?:escolhidas|liberadas|que eu (?:escolhi|liberei))$|^tir(?:a|e|ar) (?:o |seu |o seu )?acesso (?:ao|do) (?:meu )?(?:pc|computador)(?: inteiro| todo)?$/.test(n)) return { acao: 'mudar_alcance', args: { alcance: 'pastas' } };
+
+  const noDisco = (p: string) => p.replace(/^(.+?) (?:do|no) (?:meu )?(?:disco|hd|ssd|drive) ([a-z])$/i, (_t, nome: string, disco: string) => `${disco.toUpperCase()}:\\${nome}`);
+  const alvo = (p: string) => limparPontas(semGentileza(p)).replace(/^(?:(?:a |as |à |o |minha |meu |nova |pasta (?:d[aeo] |chamada )?))+/i, '').trim();
+  const pedir = (acao: string, lista: string, p: string): Pedido | null => { const pasta = noDisco(alvo(p)); return pasta && !/^(?:tudo|ess[ea]|est[ea]|isso|ela|ele)\b/i.test(pasta) ? { acao: 'mudar_pastas', args: { acao, lista, pasta } } : null; };
+  const AGENTES = '(?:os |seus |o )?(?:agentes?|claude code|opencode)';
+  let m = new RegExp(`^(?:liber(?:a|e|ar)|adicion(?:a|e|ar)|coloc(?:a|que|ar)|dá acesso|da acesso) (?:o )?(?:acesso )?(?:(?:à|a|para a|pra) )?(?:minha )?pasta (.+?) (?:para |pra |pr|p|n|a)${AGENTES}$`, 'i').exec(t);
+  if (m) return pedir('liberar', 'agentes', m[1]!);
+  m = /^(?:adicion(?:a|e|ar)|coloc(?:a|que|ar)) (?:a )?(?:minha )?pasta (.+?) nas (?:suas )?pastas liberadas$/i.exec(t) ?? /^(?:liber(?:a|e|ar)(?: o acesso)?|dá acesso|da acesso) (?:(?:à|a|para a|pra) )?(?:minha )?pasta (.+?)(?: (?:para|pra) (?:você|voce|vc))?$/i.exec(t);
+  if (m) return pedir('liberar', 'arquivos', m[1]!);
+  m = new RegExp(`^(?:tir(?:a|e|ar)|remov(?:a|e|er)) (?:o acesso d${AGENTES} (?:à|a) pasta (.+)|(?:a )?pasta (.+?) d${AGENTES})$`, 'i').exec(t);
+  if (m) return pedir('tirar', 'agentes', m[1] ?? m[2]!);
+  m = /^(?:(?:tir(?:a|e|ar)|remov(?:a|e|er)) (?:o |seu |o seu )?acesso (?:da|à|a) pasta (.+)|(?:tir(?:a|e|ar)|remov(?:a|e|er)) (?:a )?pasta (.+?) das (?:suas )?(?:pastas )?liberadas)$/i.exec(t);
+  if (m) return pedir('tirar', 'arquivos', m[1] ?? m[2]!);
+  m = new RegExp(`^(?:us(?:a|e|ar)|deix(?:a|e|ar)|coloc(?:a|que|ar)) (?:a )?pasta (.+?) como (?:pasta )?padr[ãa]o d${AGENTES}$`, 'i').exec(t);
+  if (m) return pedir('padrao', 'agentes', m[1]!);
+
+  const agente = /^(?:us[ae]|deix[ae]|coloca|coloque|troca|muda) (?:o )?(?:agente padrao (?:para|pra|pro) (?:o )?)?(claude code|opencode|open code)(?: como (?:o )?agente padrao)?$/.exec(n);
+  if (agente && n.includes('agente padrao')) return { acao: 'mudar_agente', args: { agente: agente[1] === 'claude code' ? 'claude-code' : 'opencode' } };
+  const modo = /^(?:deix[ae]|coloca|coloque) (?:os )?agentes (?:(?:so|somente|apenas) (analisar(?:em)?|ler(?:em)?)|(?:criar(?:em)? e )?(editar(?:em)?)(?: (?:os )?arquivos)?)$/.exec(n);
+  return modo ? { acao: 'mudar_agente', args: { modo: modo[1] ? 'analisar' : 'editar' } } : null;
+}
+
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
@@ -51,6 +84,12 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
+
+  const acesso = interpretarAcesso(texto);
+  if (acesso) return acesso;
+
+  const forma = interpretarForma(texto);
+  if (forma) return forma;
 
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;

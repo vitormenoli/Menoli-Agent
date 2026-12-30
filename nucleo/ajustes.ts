@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -141,8 +141,8 @@ export const nomeDaVoz = (id: number): string => {
 };
 
 const APELIDOS: Record<string, string[]> = {
-  anthropic: ['claude api', 'api do claude'], openai: ['openai', 'gpt', 'chatgpt'], gemini: ['gemini'], xai: ['grok', 'xai'], '9router': ['9router', 'nove router'],
-  'claude-code': ['claude code', 'claude'], opencode: ['opencode', 'open code'], lmstudio: ['lm studio', 'lmstudio'], comandos: ['so comandos', 'sem ia', 'nenhuma'],
+  anthropic: ['claude api', 'api do claude'], openai: ['openai', 'gpt', 'api do chatgpt'], gemini: ['gemini'], xai: ['grok', 'xai'], '9router': ['9router', 'nove router'],
+  'claude-code': ['claude code', 'claude'], opencode: ['opencode', 'open code'], codex: ['chatgpt', 'chat gpt', 'codex'], lmstudio: ['lm studio', 'lmstudio'], comandos: ['so comandos', 'sem ia', 'nenhuma'],
 };
 /** Id do cérebro citado na frase. O nome mais comprido ganha, para "claude api" não virar "claude". */
 export function acharCerebro(texto: string): string | null {
@@ -177,24 +177,41 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const doModo = /^(\p{L}+)(?: (?:o|a|do|da|no|na|esse|este|um|uma))?(?: (?:modo|modelo|ia|conversa) (?:sem (?:censura|filtro)|liberad[oa])| sem censura)(?: agora| por favor)?$/u.exec(n);
   if (doModo && /^(?:desliga|desligue|desligar|desativa|desative|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(doModo[1]!) || /^(?:volta|volte)(?: (?:para|pra|pro|ao|a))? (?:o |a )?(?:modo|ia|conversa) normal$/.test(n)) return { acao: 'desligar_sem_censura', args: {} };
   if (doModo && /^(?:liga|ligue|ligar|ativa|ative|entra|entre|usa|use|abre|coloca|quero)$/.test(doModo[1]!)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
+  const aoVivo = /^(\p{L}+) (?:a |o )?(?:conversa|modo|voz) (?:ao vivo|do google)(?: agora| por favor)?$/u.exec(n)?.[1];
+  if (aoVivo && /^(?:desliga|desligue|desligar|desativa|desative|tira|tire|encerra|encerre)$/.test(aoVivo)) return { acao: 'desligar_ao_vivo', args: {} };
+  if (aoVivo && /^(?:liga|ligue|ligar|ativa|ative|usa|use|coloca|quero)$/.test(aoVivo)) return { acao: 'so_com_clique', args: { assunto: 'ao_vivo' } };
   // Pode querer dizer ligar ou desligar: não mexe em nada e mostra onde fica.
   if (/^(?:des)?(?:lig|ativ)\p{L}+ (?:a |essa )?censura$/u.test(n) || /^(?:tira|tire|remove|remova) (?:a |essa )?censura$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
   if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
-  if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pasta|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || /^(?:para|pare) de (?:me )?(?:pedir|perguntar)\b/.test(n) || /^nao precisa (?:mais )?(?:me )?(?:pedir|perguntar|confirmar)\b/.test(n) || /^(?:faz|faca|fazer|executa|execute|executar|mexe|mexa|mexer|age|agir)\b.*\bsem (?:me )?(?:perguntar|pedir|confirmar|confirmacao|permissao)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
+  if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pastas|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
   if (/^(?:pergunta|pergunte|pede|peca)(?: (?:confirmacao|permissao))? (?:antes de|para|pra) (?:fazer )?(?:tudo|qualquer coisa)$/.test(n)) return ajuste('perguntar_antes', 'sim');
+  const tempo = '((?: (?:por|durante|pelas proximas|pela proxima|nas proximas|na proxima)(?: [a-z0-9]+){1,6})?)(?: agora| por favor)?';
+  const auto = new RegExp(`^(\\p{L}+)(?: (?:o|a|do|no|em|seu|esse|este))*(?: modo)? (?:autonom[oa]|automatico|sozinho)${tempo}$`, 'u').exec(n);
+  if (auto && /\bmodo\b|\bautonom/.test(n)) {
+    if (/^(?:desliga|desligue|desligar|desativa|desative|desativar|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(auto[1]!)) return ajuste('autonomo', 'não');
+    if (/^(?:liga|ligue|ligar|ativa|ative|ativar|entra|entre|usa|use|coloca|coloque|bota|fica|fique|quero|deixa)$/.test(auto[1]!)) return ajuste('autonomo', `sim${auto[2]!}`);
+  }
+  if (new RegExp(`^(?:(?:para|pare) de (?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo))|nao (?:precisa|fica|fique) (?:mais )?(?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo)|confirma(?:r|ndo))|(?:faz|faca|fazer|executa|execute|executar|mexe|mexa|mexer|age|agir|trabalha|trabalhe|trabalhar)(?: [a-z]+){0,5}? sem (?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo)|confirma(?:r|ndo)))(?: (?:confirmacao|permissao|autorizacao|licenca|nada|tudo|toda hora|o tempo todo|sempre))*${tempo}$`).test(n)) return ajuste('autonomo', `sim ${n}`);
+  if (/^(?:volta|volte) a (?:me )?(?:pedir|perguntar)(?: (?:confirmacao|permissao|autorizacao|antes|tudo))*$/.test(n)) return ajuste('autonomo', 'não');
 
   if (/\bcriador\b|^\S+(?: de)? \S+ (?:o )?vitor(?: menoli)?$/.test(n)) {
     if (/^(?:para|pare|deixa|deixe) de (?:citar|falar|recomendar|indicar|mencionar)\b|^nao (?:cita|cite|recomenda|recomende|indica|indique|fala|fale)\b/.test(n)) return ajuste('citar_criador', 'não');
     if (/^(?:(?:volta|volte) a )?(?:citar|cita|cite|recomendar|recomenda|indicar|indica)\b/.test(n)) return ajuste('citar_criador', 'sim');
   }
 
+  const mudo = /^(\p{L}+)(?: o| meu| seu| esse)* (?:microfone|mic|mike)(?: ai| agora| de novo)*$/u.exec(n)?.[1] ?? (/^(?:me (?:muta|mute|silencia)|(?:muta|mute) eu|(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar))$/.test(n) ? 'muta' : /^(?:me (?:desmuta|desmute)|(?:desmuta|desmute) eu)$/.test(n) ? 'desmuta' : '');
+  if (/^(?:coloca|coloque|bota|bote|poe|deixa) (?:o )?(?:seu |meu )?(?:microfone|mic|mike) no mudo$/.test(n)) return ajuste('mutar', 'sim');
+  if (/^(?:tira|tire) (?:o )?(?:seu |meu )?(?:microfone|mic|mike) do mudo$/.test(n)) return ajuste('mutar', 'não');
+  if (/^(?:mut(?:a|e|ar)|silenci(?:a|e|ar)|deslig(?:a|ue|ar)|fech(?:a|e|ar)|cort(?:a|e|ar)|paus(?:a|e|ar))$/.test(mudo)) return ajuste('mutar', 'sim');
+  if (/^(?:desmut(?:a|e|ar)|lig(?:a|ue|ar)|religa|religue|abr(?:e|a|ir)|reabre|ativ(?:a|e|ar))$/.test(mudo)) return ajuste('mutar', 'não');
+
   if (SEM_CHAMAR.test(n) && /\b(?:nome|voce|tudo|te chamar|eu chamar)\b/.test(n)) return ajuste('sem_nome', 'sim');
   if (/^(?:so (?:me )?(?:responde|responda|atende|atenda|ouve|ouca|escuta|escute)|(?:me )?(?:responde|responda|atende|atenda|ouve|ouca|escuta|escute) (?:so|somente|apenas)) (?:quando|se) eu (?:(?:te )?chamar|(?:falar|disser) (?:o )?(?:seu |teu )?nome)(?: voce)?$/.test(n)) return ajuste('sem_nome', 'não');
   if (/^(?:espera|espere) (?:eu )?(?:terminar|acabar)(?: de falar)?(?: (?:primeiro|antes(?: de responder)?))?$|^(?:nao me corta|nao me corte|(?:para|pare) de me cortar|voce me cortou|voce (?:ta|esta) me cortando)(?: no meio)?$|^(?:espera|espere) mais(?: tempo)?(?: (?:antes de|para|pra) responder)?$/.test(n)) return ajuste('paciencia', 'esperar mais');
   if (/^(?:responde|responda) (?:mais rapido|na hora)$|^(?:espera|espere) menos(?: tempo)?(?: (?:antes de|para|pra) responder)?$|^(?:voce )?(?:demora|ta demorando) (?:muito )?(?:para|pra) responder$/.test(n)) return ajuste('paciencia', 'esperar menos');
-  if (/^(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar)$|^(?:desliga|desligue|fecha) o (?:seu )?microfone$|^(?:so )?(?:me )?(?:ouve|ouca|escuta|escute) so quando eu (?:apertar|clicar|usar)\b/.test(n)) return ajuste('escuta', 'só no atalho');
+  if (/^(?:so )?(?:me )?(?:ouve|ouca|escuta|escute)(?: so)? quando eu (?:apertar|clicar|usar)\b/.test(n)) return ajuste('escuta', 'só no atalho');
   if (/^(?:me )?(?:ouve|ouca|escuta|escute) (?:sempre|direto|o tempo todo|o tempo inteiro)$|^(?:fica|fique)(?: me)? (?:ouvindo|escutando)(?: sempre| direto| o tempo todo)?$|^(?:tira|tire|remove) (?:o |esse )?(?:apertar|botao)(?: (?:para|pra) (?:eu )?falar)?$|^(?:volta|volte) a (?:me )?(?:ouvir|escutar)$|^nao (?:precisa|precisar|quero)(?: mais)? (?:ter que |de )?(?:apertar|clicar)(?: (?:em )?(?:nada|no botao|o botao|botao))?(?: (?:para|pra) (?:eu )?falar)?$/.test(n)) return ajuste('escuta', 'sempre');
 
   if (/^(?:so )?(?:para|pare|parar)(?: de falar)? (?:so )?(?:quando|se) eu (?:falar|disser|chamar)(?: o)?(?: seu)? nome$|^so (?:o )?(?:seu )?nome (?:te )?interrompe$/.test(n)) return ajuste('interromper', 'só com o nome');

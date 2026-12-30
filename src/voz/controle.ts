@@ -4,15 +4,21 @@ import { decidirInterrupcao, ehSoBarulho } from '../../nucleo/interrupcao';
 import { ehEco, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { esperarMais, juntarFala } from '../../nucleo/turno';
-import { configurar, dizer, enviar, useEstado } from '../estado';
+import { podeAoVivo } from '../../nucleo/aoVivo';
+import { configurar, dizer, enviar, recado, useEstado } from '../estado';
 import { aoReceber } from '../ligacao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
+import { ConversaNaTela, type FimAoVivo } from './aoVivo';
 import { Falante } from './fala';
 
 const JANELA_MS = 8000;
 /** Enquanto a pessoa fala, a janela não fecha. O limite é só para um microfone preso em barulho. */
 const FALANDO_MS = 60_000;
 
+/** Depois de uma falha, a conversa ao vivo descansa um pouco em vez de falhar a cada pedido. */
+const DESCANSO_MS = 5 * 60_000;
+
+const MUTADO = 'O microfone está mutado. Clique no botão dele para eu voltar a ouvir.';
 export const reconhecedor = (): ConstrutorReconhecimento | undefined => window.SpeechRecognition ?? window.webkitSpeechRecognition;
 
 /** Junta ouvir, falar e interromper. Só uma aba por vez usa a voz. */
@@ -35,6 +41,13 @@ export class ControleDeVoz {
   /** O pedido vai sendo montado aqui, porque uma pausa para pensar não é o fim da frase. */
   private montando = '';
   private montandoSolto = false;
+  /** A pessoa chamou pelo nome ou abriu pelo botão. Só assim a conversa ao vivo pode começar. */
+  private montandoChamado = false;
+  private aoVivo: ConversaNaTela | null = null;
+  private semAoVivoAte = 0;
+  private avisouFalha = false;
+  /** Avisos que chegaram durante a conversa ao vivo e são falados depois dela. */
+  private avisos: string[] = [];
   private relogioFim = 0;
   private relogioOuviu = 0;
   private relogioSom = 0;
@@ -65,15 +78,23 @@ export class ControleDeVoz {
     });
     aoReceber((m) => this.mensagem(m));
     let ultima = '';
+    let eraMudo = false;
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
+      if (this.aoVivo && v && !podeAoVivo(v)) this.encerrarAoVivo();
+      const mutado = v?.mutado === true;
+      if (mutado !== eraMudo) {
+        eraMudo = mutado;
+        if (mutado) this.parar();
+        else if (ultima && v!.sempreOuvindo && v!.ouvir !== 'desligado') void this.comecar(false);
+      }
       const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.microfone}|${v.pastaModelos}|${v.ouvir === 'embutido' && s.retrato!.vozes.instaladas}` : '';
       if (chave === ultima) return;
       const primeira = ultima === '';
       ultima = chave;
       if (!v) return;
       if (v.ouvir === 'desligado' || (!primeira && this.ligado)) this.parar();
-      if (v.sempreOuvindo && v.ouvir !== 'desligado') void this.comecar(false);
+      if (v.sempreOuvindo && !mutado && v.ouvir !== 'desligado') void this.comecar(false);
     });
     if ('locks' in navigator) void navigator.locks.request('menoli-voz', () => { this.donoDaVoz = true; return new Promise(() => undefined); });
     else this.donoDaVoz = true;
@@ -82,8 +103,16 @@ export class ControleDeVoz {
   private cfg(): ConfigVoz | null { return useEstado.getState().retrato?.config.voz ?? null; }
   private get nome(): string { return useEstado.getState().retrato?.config.nome ?? 'Menoli'; }
 
+  /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
+  mutar(sim: boolean): void {
+    if (sim) this.parar();
+    if (useEstado.getState().avisoVoz === MUTADO) useEstado.setState({ avisoVoz: '' });
+    if (this.cfg()?.mutado !== sim) configurar({ voz: { mutado: sim } });
+  }
+
   /** Botão do microfone. */
   alternar(): void {
+    if (this.aoVivo) return this.encerrarAoVivo();
     if (this.falante.falando) { this.interromper(); this.abrirJanela(); return; }
     if (this.ligado && Date.now() < this.abertoAte) this.fecharJanela();
     else if (this.ligado) this.abrirJanela();
@@ -92,25 +121,31 @@ export class ControleDeVoz {
 
   /** Atalho do teclado: ouve o próximo pedido sem precisar do nome, e nunca desliga o microfone. */
   falarAgora(): void {
+    if (this.aoVivo) return;
     if (this.falante.falando) this.interromper();
     if (this.ligado) this.abrirJanela();
     else void this.comecar(true);
   }
 
-  /** Pela bandeja: solta o microfone de vez ou volta a esperar o nome. */
+  /** Pela bandeja: muta o microfone ou volta a ouvir. */
   alternarEscuta(): void {
-    if (this.ligado) { this.parar(); if (this.cfg()?.sempreOuvindo) configurar({ voz: { sempreOuvindo: false } }); return; }
+    if (this.cfg()?.mutado) { this.mutar(false); return; }
+    if (this.ligado) { this.mutar(true); return; }
     if (this.cfg()?.ouvir === 'desligado') void this.comecar(true);
     else if (this.cfg()?.sempreOuvindo) void this.comecar(false);
     else configurar({ voz: { sempreOuvindo: true } });
   }
 
   interromper(): void {
+    this.encerrarAoVivo();
     this.falante.calar();
     enviar({ tipo: 'cancelar' });
   }
 
   parar(): void {
+    this.aoVivo?.encerrar();
+    this.aoVivo = null;
+    this.falarAvisos();
     this.vez++;
     this.ligado = false;
     this.escutaLigada = '';
@@ -125,6 +160,7 @@ export class ControleDeVoz {
   private async comecar(peloBotao: boolean): Promise<void> {
     const c = this.cfg();
     if (!c || c.ouvir === 'desligado') { useEstado.setState({ janela: 'config', aba: 'voz' }); return; }
+    if (c.mutado) { useEstado.setState({ avisoVoz: MUTADO }); return; }
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
     if (this.ligado) return;
     this.ligado = true;
@@ -223,7 +259,8 @@ export class ControleDeVoz {
   }
 
   /** Guarda mais um pedaço do pedido. `continua`: a pessoa nem parou de falar. */
-  private montar(texto: string, novo: boolean, solto: boolean, continua: boolean): void {
+  private montar(texto: string, novo: boolean, solto: boolean, continua: boolean, chamado: boolean): void {
+    this.montandoChamado = novo ? chamado : this.montandoChamado || chamado;
     this.montando = novo ? texto : juntarFala(this.montando, texto);
     this.montandoSolto = novo ? solto : this.montandoSolto && solto;
     clearTimeout(this.relogio);
@@ -238,12 +275,60 @@ export class ControleDeVoz {
   }
 
   private mandar(): void {
-    const [texto, solto] = [this.montando, this.montandoSolto];
+    const [texto, solto, chamado] = [this.montando, this.montandoSolto, this.montandoChamado];
     // Sem o nome, um comentário qualquer não pode derrubar o pedido que ele já está fazendo.
     if (solto && useEstado.getState().servidor !== 'dormindo') { this.relogioFim = window.setTimeout(() => this.mandar(), 400); return; }
     this.largar();
     useEstado.setState({ escutando: false, parcial: '' });
-    dizer(texto, solto);
+    if (chamado && !solto && this.querAoVivo()) this.abrirAoVivo(texto); else dizer(texto, solto);
+  }
+
+  private querAoVivo(): boolean {
+    const c = this.cfg();
+    return c !== null && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
+  }
+
+  private abrirAoVivo(texto: string): void {
+    this.falante.calar();
+    this.aoVivo?.encerrar();
+    this.aoVivo = new ConversaNaTela(this.token, texto, {
+      volume: () => { const c = this.cfg(); return !c || c.falar === 'desligado' ? null : c.volume; },
+      aoFim: (f) => this.acabouAoVivo(texto, f),
+    });
+    useEstado.setState({ escutando: true, parcial: texto });
+  }
+
+  /** Acabou sozinha: por silêncio, limite ou falha. Na falha, o pedido segue pela voz deste PC. */
+  private acabouAoVivo(texto: string, f: FimAoVivo): void {
+    this.aoVivo = null;
+    if (f.motivo === 'falhou') {
+      this.semAoVivoAte = Date.now() + DESCANSO_MS;
+      if (!this.avisouFalha) recado('Conversa ao vivo', `${f.texto ?? 'Não deu certo.'} Continuo com a voz deste PC.`, 'erro');
+      this.avisouFalha = true;
+    } else if (f.motivo === 'normal') {
+      this.avisouFalha = false;
+      if (f.texto) recado('Conversa ao vivo', f.texto);
+    }
+    if (f.motivo !== 'normal' && !f.respondeu) dizer(texto); else this.depoisDoAoVivo();
+  }
+
+  /** Volta para a escuta deste PC, ou fecha o microfone se ele só abre pelo botão. */
+  private depoisDoAoVivo(): void {
+    if (!this.cfg()?.sempreOuvindo) this.parar();
+    this.falarAvisos();
+  }
+
+  private falarAvisos(): void {
+    const avisos = this.avisos;
+    this.avisos = [];
+    if (avisos.length) this.falante.falar(avisos.join(' '));
+  }
+
+  encerrarAoVivo(): void {
+    if (!this.aoVivo) return;
+    this.aoVivo.encerrar();
+    this.aoVivo = null;
+    this.depoisDoAoVivo();
   }
 
   private fecharJanela(): void {
@@ -256,6 +341,8 @@ export class ControleDeVoz {
 
   /** Durante "Ensinar meu nome", o que for ouvido vai só para aquela tela. Devolve como parar. */
   async ensinar(aoOuvir: (texto: string) => void): Promise<() => void> {
+    if (this.cfg()?.mutado) throw new Error(MUTADO);
+    this.encerrarAoVivo();
     const jaOuvia = this.ligado;
     this.falante.calar();
     this.aluno = aoOuvir;
@@ -300,7 +387,7 @@ export class ControleDeVoz {
     useEstado.setState({ ouviu: '' });
     if (d === 'parar') this.fecharJanela();
     else if (d === 'esperar') this.abrirJanela();
-    else this.montar(separarAtivacao(limpo, this.nome, this.cfg()?.grafias).resto, true, false, continua);
+    else { const { resto, chamou } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias); this.montar(resto, true, false, continua, chamou); }
   }
 
   private ouvido(texto: string, final: boolean, volume = 0, continua = false): void {
@@ -337,7 +424,7 @@ export class ControleDeVoz {
     const ordem = ordemDeFala(resto);
     if (ordem === 'parar') { this.interromper(); this.fecharJanela(); return; }
     if (!resto || ordem === 'esperar') { this.largar(); this.abrirJanela(); if (continua) this.vozComecou(); return; }
-    this.montar(resto, chamou || !this.montando, solto, continua);
+    this.montar(resto, chamou || !this.montando, solto, continua, chamou || (!this.montando && aberta && !this.abertaSozinha));
   }
 
   private async ouvirNavegador(noAparelho: boolean): Promise<() => void> {
@@ -393,15 +480,16 @@ export class ControleDeVoz {
     }).catch((e: unknown) => { vivo = false; s.close(); throw e; });
     const ctx = new AudioContext({ sampleRate: 16_000 });
     const fechar = await this.microfone((bloco) => {
-      if (s.readyState !== s.OPEN || s.bufferedAmount > 640_000) return;
+      if (!this.aoVivo && (s.readyState !== s.OPEN || s.bufferedAmount > 640_000)) return;
       const pcm = new Int16Array(bloco.length);
       for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i]!)) * 0x7fff;
-      s.send(pcm.buffer);
+      if (this.aoVivo) this.aoVivo.som(pcm.buffer); else s.send(pcm.buffer);
     }, ctx).catch((e: unknown) => { vivo = false; s.close(); void ctx.close(); throw e; });
     return () => { vivo = false; s.close(); fechar(); };
   }
 
   private daEscuta(m: DaEscuta): void {
+    if (this.aoVivo) return;
     if (m.tipo === 'comecou') { this.segurarFala(); this.vozComecou(); }
     else if (m.tipo === 'descartada') { this.continuarFala(); this.vozParou(); }
     else if (m.tipo === 'fala' && m.outra) {
@@ -454,7 +542,8 @@ export class ControleDeVoz {
       if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
     } else if (m.tipo === 'previas' && m.agora) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
     else if (m.tipo === 'previas') this.previas = m.vozes;
-    else if (m.tipo === 'aviso' && m.falar) this.falante.falar(m.texto);
-    else if (m.tipo === 'confirmacao') this.falante.falar(`Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
+    // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
+    else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }
+    else if (m.tipo === 'confirmacao' && !this.aoVivo) this.falante.falar(`Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
   }
 }

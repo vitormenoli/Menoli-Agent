@@ -209,7 +209,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
 
   return [
     {
-      ...base, nome: 'criar_arquivo', titulo: 'Criar arquivo',
+      ...base, autonoma: 'sempre', nome: 'criar_arquivo', titulo: 'Criar arquivo',
       descricao: 'Cria um arquivo de texto (txt, md, csv, html, json, código). Nunca substitui: se o nome existir, usa outro. Não cria Word, Excel nem PDF.',
       parametros: esquema({ caminho, conteudo: { type: 'string', description: 'Texto completo do arquivo', maxLength: 200_000 } }, ['caminho']),
       exige: executavel('caminho'),
@@ -240,7 +240,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       },
     },
     {
-      ...base, nome: 'editar_arquivo', titulo: 'Editar arquivo',
+      ...base, autonoma: 'sempre', nome: 'editar_arquivo', titulo: 'Editar arquivo',
       descricao: 'Muda um arquivo de texto que já existe. "trocar" substitui um trecho que aparece uma única vez; "acrescentar" põe no fim; "tudo" troca o arquivo inteiro. A versão anterior fica guardada.',
       parametros: esquema({
         caminho, modo: { type: 'string', description: 'O tipo de mudança', enum: ['trocar', 'acrescentar', 'tudo'] },
@@ -287,7 +287,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       },
     },
     {
-      ...base, nome: 'criar_pasta', titulo: 'Criar pasta', descricao: 'Cria uma pasta.',
+      ...base, autonoma: 'sempre', nome: 'criar_pasta', titulo: 'Criar pasta', descricao: 'Cria uma pasta.',
       parametros: esquema({ caminho }, ['caminho']),
       detalhe: async (a, c) => (await lugares.conferir(String(a.caminho), c)).caminho,
       executar: async (a, { deposito }) => {
@@ -347,7 +347,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       },
     },
     {
-      ...base, nome: 'organizar_arquivos', titulo: 'Organizar arquivos',
+      ...base, autonoma: 'sempre', nome: 'organizar_arquivos', titulo: 'Organizar arquivos',
       descricao: 'Organiza muitos arquivos de uma pasta com um plano só, criando as pastas que faltam. A pessoa vê e aprova o plano inteiro uma vez, e um desfazer volta tudo.',
       parametros: esquema({ pasta: { ...caminho, description: 'A pasta a organizar' }, plano: { type: 'string', description: 'Uma linha por item, no formato: arquivo.jpg => Fotos', maxLength: 60_000 } }, ['pasta', 'plano']),
       exige: async (a, c) => loteGrande('plano')(a) ?? comSegredo((await planejar(a, c)).pares.map((p) => p[0])),
@@ -365,7 +365,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       },
     },
     {
-      ...base, nome: 'mover_arquivo', titulo: 'Mover arquivos',
+      ...base, autonoma: 'sempre', nome: 'mover_arquivo', titulo: 'Mover arquivos',
       descricao: 'Move arquivos ou pastas. Se o destino for uma pasta, vai para dentro dela. Nunca substitui o que já existe.',
       parametros: esquema({ origem: varios, destino: { ...caminho, description: 'Pasta de destino, ou caminho com nome novo' } }, ['origem', 'destino']),
       exige: async (a, c) => loteGrande('origem')(a) ?? executavel('destino')(a) ?? (linhasDe(a.origem).some(comanda) ? 'Outros programas seguem o que está nesse arquivo ou pasta. Confira antes.' : comSegredo(await origens(a, c))), detalhe: detalheDePar,
@@ -379,7 +379,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       },
     },
     {
-      ...base, nome: 'copiar_arquivo', titulo: 'Copiar arquivos',
+      ...base, autonoma: 'sempre', nome: 'copiar_arquivo', titulo: 'Copiar arquivos',
       descricao: 'Copia arquivos ou pastas. Nunca substitui o que já existe.',
       parametros: esquema({ origem: varios, destino: { ...caminho, description: 'Pasta de destino, ou caminho com nome novo' } }, ['origem', 'destino']),
       exige: async (a, c) => loteGrande('origem')(a) ?? executavel('destino')(a) ?? (linhasDe(a.origem).some(comanda) ? 'Outros programas seguem o que está nesse arquivo ou pasta. Confira antes.' : comSegredo(await origens(a, c))), detalhe: detalheDePar,
@@ -393,7 +393,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       },
     },
     {
-      ...base, nome: 'renomear_arquivo', titulo: 'Renomear',
+      ...base, autonoma: 'sempre', nome: 'renomear_arquivo', titulo: 'Renomear',
       descricao: 'Troca o nome de um arquivo ou pasta, no mesmo lugar. Sem extensão no nome novo, mantém a atual.',
       parametros: esquema({ caminho, nome: { type: 'string', description: 'Só o nome novo', maxLength: 200 } }, ['caminho', 'nome']),
       detalhe: async (a, c) => `${await lugares.origem(String(a.caminho), c)}\nNome novo: ${String(a.nome)}`,

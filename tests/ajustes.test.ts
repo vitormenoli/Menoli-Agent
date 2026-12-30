@@ -21,26 +21,26 @@ describe('entende o pedido sem IA', () => {
     ['fala mais alto', 'volume'], ['fala um pouco mais baixo', 'volume'], ['volume quarenta por cento', 'volume'], ['coloca o volume em 40%', 'volume'], ['aumenta o volume', 'volume'], ['abaixa o volume da sua voz', 'volume'],
     ['fala mais devagar', 'velocidade'], ['fala mais rápido', 'velocidade'], ['coloca a voz 3', 'voz'], ['muda sua voz para homem calmo', 'voz'], ['coloca uma voz de mulher', 'voz'], ['usa a voz do Marius', 'voz'], ['troca de voz para a sete', 'voz'],
     ['ajusta sua voz', 'ver_ajustes'], ['quais vozes você tem?', 'ver_ajustes'], ['o que você consegue mudar?', 'ver_ajustes'], ['toca a prévia da voz homem calmo', 'ouvir_previa'], ['toca as prévias das vozes', 'ouvir_previa'],
-    ['tira o apertar pra falar', 'escuta'], ['para de me ouvir', 'escuta'], ['me ouve sempre', 'escuta'], ['desliga o microfone', 'escuta'], ['usa o microfone fifine', 'microfone'],
+    ['tira o apertar pra falar', 'escuta'], ['para de me ouvir', 'mutar'], ['muta o microfone', 'mutar'], ['Mutar o mic', 'mutar'], ['me muta', 'mutar'], ['coloca o microfone no mudo', 'mutar'], ['tira o microfone do mudo', 'mutar'], ['silencia meu microfone', 'mutar'], ['desmuta o microfone', 'mutar'], ['liga o microfone', 'mutar'], ['só me ouve quando eu apertar', 'escuta'], ['me ouve sempre', 'escuta'], ['desliga o microfone', 'mutar'], ['usa o microfone fifine', 'microfone'],
     ['só para se eu falar seu nome', 'interromper'], ['para com qualquer fala', 'interromper'], ['muda seu nome para Jorge', 'nome'], ['quero te chamar de Bia', 'nome'], ['aprende a ouvir o seu nome', 'ensinar_nome'],
     ['muda a cor para azul', 'cor'], ['fica roxo', 'cor'], ['fica maior', 'tamanho'], ['aumenta o núcleo', 'tamanho'], ['usa o Ollama', 'cerebro'], ['usa o OpenRouter', 'cerebro'], ['usa o microfone da webcam', 'microfone'], ['muda a sua voz para a mulher animada', 'voz'], ['troca a IA para o Claude Code', 'cerebro'], ['muda o modelo para sonnet', 'modelo'],
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'tom'], ['troca pra voz mais grossa', 'tom'], ['fala mais grosso', 'tom'], ['fala mais fino', 'tom'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
     ['voz mais grave', 'tom'], ['tom normal', 'tom'], ['engrossa um pouco a voz', 'tom'], ['fala com a voz um pouco mais fina', 'tom'], ['fala menos fino', 'tom'], ['coloca outra voz mais grave', 'voz'], ['coloca uma voz de homem grave', 'voz'],
     ['deixa a voz sempre pronta', 'voz_pronta'], ['não deixa a voz carregada', 'voz_pronta'], ['libera a placa de vídeo', 'voz_pronta'],
-    ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
+    ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'autonomo'],
     ['deixa meu amigo falar', 'ouvir_convidado'], ['escuta o convidado', 'ouvir_convidado'], ['escuta só a minha voz', 'ouvir_convidado'],
     ['me escuta mesmo sem eu falar seu nome', 'sem_nome'], ['não preciso mais falar seu nome', 'sem_nome'], ['responde sem eu te chamar', 'sem_nome'], ['escuta tudo que eu falar', 'sem_nome'], ['pode me ouvir sem precisar falar o seu nome', 'sem_nome'], ['só responde quando eu te chamar', 'sem_nome'], ['responde só quando eu falar seu nome', 'sem_nome'],
     ['não me corta', 'paciencia'], ['para de me cortar', 'paciencia'], ['você me cortou no meio', 'paciencia'], ['espera eu terminar de falar', 'paciencia'], ['espera mais tempo pra responder', 'paciencia'], ['responde mais rápido', 'paciencia'],
     ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
-    ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
+    ['para de pedir confirmação', 'autonomo'], ['para de ficar me pedindo autorização toda hora', 'autonomo'], ['ativa o modo autônomo', 'autonomo'], ['liga o modo autônomo por duas horas', 'autonomo'], ['desliga o modo autônomo', 'autonomo'], ['sai do modo autônomo', 'autonomo'], ['não precisa mais me perguntar', 'autonomo'], ['volta a pedir confirmação', 'autonomo'], ['faz tudo sem pedir permissão', 'autonomo'], ['libera a pasta Documentos', 'mudar_pastas'], ['libera acesso a tudo', 'so_com_clique'], ['libera todas as pastas', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
     ['não preciso falar com você agora', null], ['eu não quero falar disso', null], ['corta o vídeo no meio', null], ['espera um pouco', null],
-    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['deixa a linha mais fina', null], ['corta mais fino', null], ['volta ao normal', null], ['usa uma lista sem filtro repetido no código', null],
+    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['deixa a linha mais fina', null], ['corta mais fino', null], ['volta ao normal', null], ['liga o carro autônomo', null], ['faz um site sem pedir cadastro', null], ['para de pedir pizza', null], ['para de perguntar isso pro cliente', null], ['usa uma lista sem filtro repetido no código', null],
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([['tá muito alto', 'volume', 'mais baixo'], ['tá muito baixo', 'volume', 'mais alto'], ['tá muito acelerado', 'velocidade', 'mais devagar'], ['tá muito lento', 'velocidade', 'mais rápido']])('logo depois de ele falar: %s', (frase, opcao, valor) => expect(interpretar(frase, agora, true)).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
@@ -233,10 +233,26 @@ describe('muda e desfaz', () => {
   });
   it('parar de ouvir diz como voltar', async () => {
     deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.voz.sempreOuvindo = true; });
-    expect(await falar('para de me ouvir')).toMatch(/Ctrl, Alt e M/);
+    expect(await falar('só me ouve quando eu apertar')).toMatch(/Ctrl, Alt e M/);
     expect(cfg().voz.sempreOuvindo).toBe(false);
     await falar('tira o apertar pra falar');
     expect(cfg().voz.sempreOuvindo).toBe(true);
+  });
+  it('mutar fecha só o microfone, e a IA não abre sem a pessoa pedir', async () => {
+    deposito.mudar((d) => { d.config.voz.ouvir = 'desligado'; });
+    expect(await falar('muta o microfone')).toMatch(/aba Voz/);
+    deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.voz.sempreOuvindo = true; d.config.cerebro = 'ollama'; });
+    expect(await falar('Menoli, muta o microfone')).toMatch(/mutado.*botão/);
+    expect(cfg().voz).toMatchObject({ mutado: true, sempreOuvindo: true });
+    expect(await falar('muta o microfone')).toMatch(/já está mutado/);
+    ia = (_p, n) => (n === 1 ? chamar('ajustar', { opcao: 'mutar', valor: 'não' }) : { texto: 'ok', chamadas: [] });
+    await falar('me conta uma história comprida');
+    expect(cfg().voz.mutado).toBe(true);
+    expect(await falar('liga o microfone')).toMatch(/Microfone ligado/);
+    expect(cfg().voz).toMatchObject({ mutado: false, sempreOuvindo: true });
+    await falar('para de me ouvir');
+    await falar('me ouve sempre');
+    expect(cfg().voz.mutado).toBe(false);
   });
   it('atender sem o nome liga a escuta, diz para onde vai o que ouvir, e volta', async () => {
     deposito.mudar((d) => { d.config.voz.ouvir = 'desligado'; });

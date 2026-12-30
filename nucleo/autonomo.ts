@@ -1,0 +1,29 @@
+import type { Config } from './tipos';
+import { normalizar } from './texto';
+
+/** O que o modo faz e o que ele não solta. A mesma frase aparece na confirmação, nas configurações e no que a IA lê. */
+export const AUTONOMO_FAZ = 'Crio, edito, copio, movo, renomeio e organizo arquivos, abro e leio os seus documentos e mando serviço para os agentes, sem perguntar. Só onde você já liberou, e tudo fica anotado em "O que eu fiz".';
+export const AUTONOMO_PERGUNTA = 'Continuo perguntando antes de apagar, mexer em mais de 10 itens de uma vez, criar algo que roda sozinho, tocar em arquivo com cara de senha, baixar, mudar pastas ou permissões, e mandar algo para fora depois de ler um arquivo.';
+
+export const MAX_HORAS = 12;
+
+export function autonomoLigado(config: Readonly<Pick<Config, 'autonomo'>>, agora: Date): boolean {
+  return config.autonomo === 'sempre' || (config.autonomo !== '' && new Date(config.autonomo) > agora);
+}
+
+const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
+
+/** "por 2 horas", "meia hora", "1h30". Nulo quando não disseram tempo nenhum. */
+export function minutosDitos(valor: string): number | null {
+  const n = normalizar(valor);
+  if (/\bmeia hora\b/.test(n) && !/\bhoras? e meia hora\b/.test(n)) return 30;
+  const num = (t: string | undefined) => (t === undefined ? 0 : NUMEROS[t] ?? Number(t));
+  const quem = `(\\d{1,3}|${Object.keys(NUMEROS).join('|')})`;
+  const h = new RegExp(`\\b${quem} ?(?:h|hr|hrs|hora|horas)(?: ?e ?(meia)|(?: e )?(\\d{1,2})(?: ?min\\w*)?)?\\b`).exec(n);
+  const m = new RegExp(`\\b${quem} ?(?:m|min|mins|minuto|minutos)\\b`).exec(n);
+  if (!h && !m) return null;
+  const total = h ? num(h[1]) * 60 + (h[2] ? 30 : num(h[3])) : num(m![1]);
+  return total > 0 ? Math.min(total, MAX_HORAS * 60) : null;
+}
+
+export const horaDe = (d: Date): string => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });

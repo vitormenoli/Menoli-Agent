@@ -64,6 +64,9 @@ export function atrasoDeHoje(r: Rotina, agora: Date): number | null {
 
 export type PassoLido = { tipo: 'pedido'; pedido: Pedido } | { tipo: 'dizer'; texto: string } | { tipo: 'esperar'; ms: number };
 
+/** Um passo que as regras já entendem. "ajuda" e "desfaz" não servem: dependem do que veio antes. */
+export const passoPronto = (pedidos: Pedido[] | null): Pedido[] | null => (pedidos?.length && !pedidos.some((p) => ['ajuda', 'desfazer'].includes(p.acao)) ? pedidos : null);
+
 /** Entende um passo sem IA. Devolve null quando só uma IA daria conta. */
 export function lerPasso(passo: string, agora: Date): PassoLido | null {
   const t = semGentileza(passo, true);
@@ -75,7 +78,7 @@ export function lerPasso(passo: string, agora: Date): PassoLido | null {
     return ms > 0 && ms <= MAX_ESPERA ? { tipo: 'esperar', ms } : null;
   }
   const pedido = interpretar(t, agora);
-  if (pedido && !['ajuda', 'desfazer'].includes(pedido.acao)) {
+  if (pedido && passoPronto([pedido])) {
     const nome = pedido.acao === 'abrir_programa' ? String(pedido.args.nome) : '';
     // "OBS e faz um café" não é nome de programa.
     return /[,;]| e /i.test(nome) || nome.split(' ').length > 5 ? null : { tipo: 'pedido', pedido };
@@ -85,7 +88,7 @@ export function lerPasso(passo: string, agora: Date): PassoLido | null {
     const resto = limparPontas(t.slice(dizer[0].length));
     const consulta = interpretar(resto, agora);
     if (consulta && ['que_horas', 'meu_dia', 'estado_pc', 'listar_tarefas', 'listar_lembretes'].includes(consulta.acao)) return { tipo: 'pedido', pedido: consulta };
-    return { tipo: 'dizer', texto: t.slice(dizer[0].length).replace(/^que\s+/i, '').trim() };
+    return { tipo: 'dizer', texto: t.slice(dizer[0].length).replace(/^que\s+/i, '').trim() + (/[!?.]+(?=\s*$)/.exec(passo)?.[0] ?? '') };
   }
   return null;
 }

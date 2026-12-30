@@ -1,9 +1,12 @@
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
+import { EscolherAutonomo } from './Autonomo';
+import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
-import type { Nivel, Tema } from '../../nucleo/tipos';
+import { FORMAS, nuvemDe } from '../../nucleo/formas';
+import type { Desenho, Nivel, Tema } from '../../nucleo/tipos';
 import { PALETAS } from '../cena/paletas';
 import { acao, configurar, enviar, useEstado } from '../estado';
 import { pegarToken } from '../ligacao';
@@ -326,6 +329,35 @@ function LojaDeVozes() {
   );
 }
 
+/** Desligada por padrão. Ligar é sempre aqui, depois de ler para onde a voz vai. */
+function AoVivo() {
+  const r = useEstado((s) => s.retrato)!;
+  const v = r.config.voz;
+  const [lendo, setLendo] = useState(false);
+  const temChave = r.provedores.find((p) => p.id === PROVEDOR_AO_VIVO)?.temChave;
+  const mudar = (x: Partial<typeof v>) => configurar({ voz: x });
+  return (
+    <div className="campo"><span>Conversa ao vivo com o Google</span>
+      <small>Você e ele falam como em uma ligação, com o Gemini Live. É opcional: sem isto, a escuta deste PC continua igual.</small>
+      {v.aoVivo ? <>
+        <Escolha nome="Limite por dia" valor={String(v.aoVivoMinutos)} aoMudar={(m) => mudar({ aoVivoMinutos: Number(m) })} opcoes={(['10', '30', '60', '120'] as const).map((m) => [m, `${m} min por dia`])} />
+        <small>Começa quando você diz "{r.config.nome}" ou usa o botão, e fecha depois de uns 12 segundos de silêncio ou {MINUTOS_POR_CONVERSA} minutos. Comandos simples, como "volume 40%", continuam neste PC.</small>
+        {!temChave && <small className="ruim">Falta a chave do Google Gemini, na aba Cérebro. Até lá, uso a voz deste PC.</small>}
+        <button onClick={() => mudar({ aoVivo: false })}>Desligar</button>
+      </> : lendo ? <>
+        <ul className="dica">
+          <li>Durante a conversa, tudo que o microfone pegar vai para o Google, inclusive outras pessoas por perto. "Só a minha voz" não filtra lá.</li>
+          <li>Vão junto o que você pediu para eu lembrar e o resultado das ações.</li>
+          <li>No uso grátis, o Google pode usar o que recebe para melhorar os produtos dele. No pago, a conta é sua.</li>
+          <li>Ações continuam pedindo a sua confirmação na tela.</li>
+        </ul>
+        <span className="junto"><button className="principal" onClick={() => { setLendo(false); mudar({ aoVivo: true }); }}>Ligar e mandar minha voz</button><button onClick={() => setLendo(false)}>Agora não</button></span>
+      </> : <button disabled={!temChave} onClick={() => setLendo(true)}>Ligar conversa ao vivo</button>}
+      {!v.aoVivo && !temChave && <small>Precisa da sua chave do Google Gemini, na aba Cérebro.</small>}
+    </div>
+  );
+}
+
 export function Voz({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const v = r.config.voz;
@@ -368,6 +400,7 @@ export function Voz({ simples }: { simples?: boolean }) {
         <small>Se ele corta sua frase no meio, escolha Bastante. Ou diga "não me corta".</small></div>}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
       {v.ouvir === 'embutido' && !simples && !r.demonstracao && <SoMinhaVoz />}
+      {v.ouvir === 'embutido' && !simples && !r.demonstracao && <AoVivo />}
       <div className="campo"><span>Como eu falo</span>
         <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
       </div>
@@ -409,7 +442,8 @@ function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
-      <p className="dica">Você decide o que eu posso fazer sozinho. Depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
+      <EscolherAutonomo />
+      <p className="dica">Aqui você decide ação por ação. Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
         const lista = r.ferramentas.filter((f) => f.grupo === g);
         return lista.length > 0 && (
@@ -436,14 +470,17 @@ function Pastas({ titulo, dica, valor, aoMudar }: { titulo: string; dica: string
 
 function ArquivosEAgentes() {
   const c = useEstado((s) => s.retrato!.config);
+  const agentes = useEstado((s) => s.retrato!.agentes);
   const t = c.trabalhador;
   return (
     <div className="grade">
+      <p className="dica">Também dá para mudar falando: "libera a pasta Downloads", "usa o OpenCode como agente padrão". Eu sempre mostro o caminho e espero o seu clique.</p>
       <div className="campo"><span>Onde eu mexo em arquivos</span><Escolha nome="Onde eu mexo em arquivos" valor={c.acessoArquivos} opcoes={[['pastas', 'Só nas pastas escolhidas'], ['pc', 'PC inteiro']]} aoMudar={(acessoArquivos) => configurar({ acessoArquivos })} />
         <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar sempre pergunta e vai para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
       {c.acessoArquivos === 'pastas' && <Pastas titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
       <Pastas titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
-      <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} /></div>
+      <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} />
+        {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
     </div>
@@ -462,6 +499,54 @@ function PluginsAba() {
   );
 }
 
+/** Prévia parada da forma, desenhada com os mesmos pontos do corpo na tela. */
+function MiniForma({ id, desenhos, cor }: { id: string; desenhos: Desenho[]; cor: string }) {
+  const tela = useRef<HTMLCanvasElement>(null);
+  const pecas = desenhos.find((d) => d.id === id)?.pecas;
+  useEffect(() => {
+    const c = tela.current?.getContext('2d');
+    if (!c) return;
+    const nitido = 2;
+    const lado = 64 * nitido;
+    c.canvas.width = c.canvas.height = lado;
+    const { pos, dir, cor: cores, frente } = nuvemDe(id, desenhos, 1500);
+    const [a, b] = frente ? [0.3, 0.08] : [0.55, 0.45];
+    for (let i = 0; i < pos.length / 3; i++) {
+      const [x, y, z] = [pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!];
+      const x1 = x * Math.cos(a) + z * Math.sin(a);
+      const z1 = z * Math.cos(a) - x * Math.sin(a);
+      const y1 = y * Math.cos(b) - z1 * Math.sin(b);
+      const z2 = z1 * Math.cos(b) + y * Math.sin(b);
+      const luz = dir[i * 4 + 3]!;
+      c.globalAlpha = Math.min(1, 0.16 + Math.max(0, z2) * 0.3 + luz * 0.5);
+      c.fillStyle = cores[i * 4 + 3] ? `rgb(${[0, 1, 2].map((k) => Math.round(cores[i * 4 + k]! ** (1 / 2.2) * 255)).join(' ')})` : cor;
+      c.fillRect((x1 / 4.1 + 0.5) * lado, (0.5 - y1 / 4.1) * lado, 1.1 * nitido, 1.1 * nitido);
+    }
+  }, [id, pecas, cor]);
+  return <canvas ref={tela} aria-hidden="true" />;
+}
+
+function EscolherForma({ simples }: { simples?: boolean }) {
+  const c = useEstado((s) => s.retrato!.config);
+  const desenhos = useEstado((s) => s.retrato!.desenhos);
+  const agora = c.corpo === 'avatar' ? 'personagem' : c.forma;
+  const usar = (id: string) => configurar(id === 'personagem' ? { corpo: 'avatar' } : { corpo: 'nucleo', forma: id });
+  const itens = [...FORMAS.map((f) => ({ id: f.id, nome: f.nome, dele: false })), ...(simples ? [] : desenhos.map((d) => ({ id: d.id, nome: d.nome, dele: true })))];
+  return (
+    <div className="campo"><span>Forma</span>
+      <div className="formas" role="radiogroup" aria-label="Forma">
+        {itens.map((f) => (
+          <div key={f.id}>
+            <button role="radio" aria-checked={agora === f.id} onClick={() => usar(f.id)}><MiniForma id={f.id} desenhos={desenhos} cor={PALETAS[c.tema].base} />{f.nome}</button>
+            {f.dele && <button className="tirar" aria-label={`Apagar o desenho ${f.nome}`} onClick={() => acao('apagar_desenho', { nome: f.id })}><Icone n="lixo" /></button>}
+          </div>
+        ))}
+      </div>
+      {!simples && <small>Diga "vira um gato" ou peça o que quiser, como "vira um dragão": com uma IA ligada, eu mesmo me desenho e guardo aqui.</small>}
+    </div>
+  );
+}
+
 const TEMAS: ReadonlyArray<readonly [Tema, string]> = [['verde', 'Verde'], ['ambar', 'Âmbar'], ['oceano', 'Oceano'], ['violeta', 'Violeta'], ['claro', 'Claro']];
 export function Aparencia({ simples }: { simples?: boolean }) {
   const c = useEstado((s) => s.retrato!.config);
@@ -469,7 +554,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
     <div className="grade">
       <Campo nome="Meu nome" dica="É por ele que você me chama. Nomes de duas ou mais sílabas são mais fáceis de ouvir."><Texto valor={c.nome} aoSalvar={(nome) => configurar({ nome })} maxLength={24} /></Campo>
       <div className="campo"><span>Cor</span><div className="temas" role="radiogroup" aria-label="Cor">{TEMAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={c.tema === id} onClick={() => configurar({ tema: id })} style={{ '--c': PALETAS[id].base, '--f': PALETAS[id].fundo } as React.CSSProperties}><i />{nome}</button>)}</div></div>
-      <div className="campo"><span>Corpo</span><Escolha nome="Corpo" valor={c.corpo} opcoes={[['nucleo', 'Núcleo de energia'], ['avatar', 'Personagem']]} aoMudar={(corpo) => configurar({ corpo })} /></div>
+      <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
     </div>
