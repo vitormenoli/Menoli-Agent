@@ -52,6 +52,10 @@ export function ligarDemo(): void {
     d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
     d.compromissos = [{ id: 'c1', titulo: 'Reunião com a equipe', inicio: new Date(+agora + 95 * 60_000).toISOString() }, { id: 'c2', titulo: 'Dentista', inicio: em(9, 30, 1) }];
     d.lembretes = [{ id: 'l1', texto: 'Beber água', quando: new Date(+agora + 25 * 60_000).toISOString(), avisado: false }];
+    d.rotinas = [
+      { id: 'r1', nome: 'modo live', passos: ['abre o OBS', 'abre o Discord', 'diz Tudo pronto, boa live!'], ligada: false, criadaEm: agora.toISOString() },
+      { id: 'r2', nome: 'bom dia', passos: ['resumo do meu dia', 'como está o meu PC'], ligada: true, hora: '08:00', dias: [1, 2, 3, 4, 5], ultima: diaLocal(agora), criadaEm: agora.toISOString() },
+    ];
   });
 
   const servicos: Servico[] = [];
@@ -77,6 +81,7 @@ export function ligarDemo(): void {
       },
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(),
+    ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => registro.porFrase(t) !== null || interpretarVarios(t, new Date()) !== null }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',

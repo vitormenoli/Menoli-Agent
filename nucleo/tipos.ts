@@ -12,6 +12,21 @@ export interface Compromisso { id: string; titulo: string; inicio: string }
 export interface Nota { id: string; texto: string; criadaEm: string }
 export interface Fato { id: string; texto: string; criadoEm: string }
 
+/** Passos salvos com um nome. Cada passo é uma frase, como a pessoa pediria. */
+export interface Rotina {
+  id: string;
+  nome: string;
+  passos: string[];
+  /** Horário local, como "08:00", e os dias, em que 0 é domingo. Sem isto, só roda quando a pessoa pede. */
+  hora?: string;
+  dias?: number[];
+  /** Roda sozinha no horário. Desligada, a rotina fica pausada. */
+  ligada: boolean;
+  /** Último dia em que o horário foi tratado, como "2026-12-30". */
+  ultima?: string;
+  criadaEm: string;
+}
+
 export interface Atividade {
   id: string;
   quando: string;
@@ -122,6 +137,7 @@ export interface Dados {
   compromissos: Compromisso[];
   notas: Nota[];
   fatos: Fato[];
+  rotinas: Rotina[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

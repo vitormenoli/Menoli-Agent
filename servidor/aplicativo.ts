@@ -9,6 +9,8 @@ import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
+import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
+import { interpretarVarios } from '../nucleo/intencoes';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -132,6 +134,10 @@ export class Aplicativo {
     const lugares = new Lugares();
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDeRotinas({
+        deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
+        comando: (t) => this.registro.porFrase(t) !== null || interpretarVarios(t, new Date()) !== null,
+      }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
@@ -589,7 +595,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos,
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos, rotinas: d.rotinas,
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

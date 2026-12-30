@@ -30,7 +30,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], atividades: [] };
+  return { config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>

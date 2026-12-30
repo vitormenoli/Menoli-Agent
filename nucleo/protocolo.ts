@@ -3,7 +3,7 @@ import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
-import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
+import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Rotina, Servico, Tarefa } from './tipos';
 
 /** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
 
@@ -31,6 +31,7 @@ export interface Retrato {
   compromissos: Compromisso[];
   notas: Nota[];
   fatos: Fato[];
+  rotinas: Rotina[];
   atividades: Atividade[];
   servicos: Servico[];
   provedores: ResumoProvedor[];
@@ -80,6 +81,8 @@ export type DoServidor =
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
+  /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
+  | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
   | { tipo: 'calado'; id: string }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
