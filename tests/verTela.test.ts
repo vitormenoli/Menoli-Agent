@@ -164,3 +164,15 @@ describe('acompanhar', () => {
     expect(interpretar('para de ver a tela', new Date())?.acao).toBe('parar_de_ver');
   });
 });
+
+it('tira a janelinha dele antes da foto e devolve depois, também quando a foto falha', async () => {
+  const ordem: string[] = [];
+  let falha = false;
+  const o = new OlhosDoPc({ cfg: () => configPadrao(), aoMudar: () => undefined, sistema: 'win32', semMini: async (sim) => { ordem.push(sim ? 'esconde' : 'devolve'); }, tirar: async () => { ordem.push('foto'); if (falha) throw new Error('x'); return { monitor: 1, monitores: 1, janelas: [], foto: 'x' }; } });
+  await o.ver();
+  falha = true;
+  const erro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await expect(o.ver()).rejects.toThrow(/fotografar/);
+  erro.mockRestore();
+  expect(ordem).toEqual(['esconde', 'foto', 'devolve', 'esconde', 'foto', 'devolve']);
+});

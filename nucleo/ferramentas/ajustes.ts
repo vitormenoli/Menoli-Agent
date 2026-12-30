@@ -5,6 +5,7 @@ import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTo
 import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../autonomo';
 import { falouDeDitar } from '../ditado';
 import { esquema } from '../esquema';
+import { interpretarMini } from '../mini';
 import type { DoServidor } from '../protocolo';
 import { normalizar } from '../texto';
 import type { Config } from '../tipos';
@@ -12,7 +13,7 @@ import { acharVozGoogle, falouDoGoogle, PROVEDOR_VOZ_GOOGLE } from '../vozGoogle
 import { PACOTES, VOZES } from '../vozes';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
-export interface Aparelhos { microfones: Array<{ id: string; nome: string }>; /** Nulo quando não dá para saber ou mudar, como no navegador. */ iniciaSozinho: boolean | null; noAplicativo: boolean }
+export interface Aparelhos { microfones: Array<{ id: string; nome: string }>; /** Nulo quando não dá para saber ou mudar, como no navegador. */ iniciaSozinho: boolean | null; noAplicativo: boolean; /** No modo mini, ou fora da tela. */ pequeno?: boolean }
 
 /** O que os ajustes precisam do programa em volta. A demonstração tem a versão dela. */
 export interface Painel {
@@ -230,6 +231,17 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (achados.length > 1 && normalizar(achados[0]!).replace(/[^a-z0-9]/g, '') !== partes.join('')) throw new ErroFerramenta(`Achei mais de um: ${lista(achados.slice(0, 4))}. Qual deles?`);
         return { m: { provedores: { [c.cerebro]: { modelo: achados[0]! } } }, texto: `Pronto, agora uso o modelo ${achados[0]!}.` };
       }
+      case 'janela': {
+        if (!p.aparelhos().noAplicativo) throw new ErroFerramenta('O modo mini só funciona no aplicativo instalado.');
+        const n = normalizar(valor).trim();
+        const pedido = n === 'mini' || n === 'grande' || n === 'sumir' || n === 'aparecer' ? n : interpretarMini(valor)?.args.valor;
+        if (!pedido) throw new ErroFerramenta('Diga "modo mini", "fica grande", "some da tela" ou "aparece".');
+        p.emitir({ tipo: 'mini', pedido });
+        return semMudar({
+          mini: 'Pronto, fiquei no canto da tela. Para voltar, clique duas vezes em mim ou diga "fica grande".', grande: 'Voltei ao tamanho normal.',
+          sumir: 'Sumi da tela, mas continuo aqui. Para voltar, diga "aparece" ou use o ícone da bandeja.', aparecer: 'Voltei para a tela.', ver: '',
+        }[pedido]);
+      }
       case 'iniciar_com_o_sistema': {
         const quer = ligar(valor);
         if (p.aparelhos().iniciaSozinho === null) throw new ErroFerramenta('Isso só funciona no aplicativo instalado.');
@@ -322,7 +334,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.

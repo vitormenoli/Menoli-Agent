@@ -32,6 +32,7 @@
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
 | "o que você lembra sobre o canal?" | Procura na memória dele: veja [Memória e backup](#memória-e-backup) |
 | "faz um backup" | Guarda o que ele sabe em um arquivo |
+| "fica pequeno", "fica grande", "some da tela" | Vira uma janelinha no canto da tela: veja [Modo mini](#modo-mini) |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
@@ -63,6 +64,21 @@ Para gravar um vídeo sem ele se meter no meio.
 Enquanto está ligado, ele responde só na tela e não atende conversa sem o nome. Avisos, lembretes e rotinas com horário esperam o fim. Uma rotina que passar de 15 minutos do horário é pulada, com aviso. A voz de estúdio sai da placa de vídeo, e a conversa ao vivo com o Google é encerrada.
 
 Ele não começa nem para a gravação no OBS, então o tempo das marcas conta de quando você ligou o modo. Se você esquecer ligado, ele sai sozinho depois de 12 horas.
+
+### Modo mini
+
+Ele vira uma janelinha no canto da tela, por cima dos outros programas, e continua ouvindo e falando. Só no aplicativo instalado.
+
+- **Ficar pequeno:** "modo mini", "fica pequeno", o botão no alto da janela ou o menu do ícone na bandeja.
+- **Voltar:** "fica grande", "volta ao normal" ou clique duplo na janelinha.
+- **Mudar de lugar:** arraste. Ele lembra o canto e o monitor. Se o monitor não estiver mais ligado, vai para o principal.
+- **Esconder de vez:** "some da tela", bom para gravar. "Aparece" ou o ícone da bandeja traz de volta.
+
+A janelinha mostra se ele está ouvindo, pensando ou falando, e um ponto quando o microfone está aberto (vermelho se estiver mutado). A última frase aparece por alguns segundos e volta quando você passa o mouse. Clicar nela não tira o teclado do programa em que você está.
+
+Se surgir um cartão para aprovar algo, a janela grande aparece por cima, e volta a ficar pequena depois da resposta. No modo jogo a janelinha some e volta no fim. Se você pedir o modo mini durante o jogo, ela fica.
+
+Ela não entra nas fotos que o Menoli tira da tela, mas aparece em gravações do OBS. Para não aparecer, diga "some da tela".
 
 ### Modo jogo
 
