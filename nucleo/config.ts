@@ -26,6 +26,8 @@ export function configPadrao(): Config {
     niveis: {},
     acessoArquivos: 'pastas',
     pastasBusca: [],
+    verTela: false,
+    nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
   };
@@ -131,6 +133,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     niveis,
     acessoArquivos: um(m.acessoArquivos, ['pastas', 'pc'], atual.acessoArquivos),
     pastasBusca: lista(m.pastasBusca, atual.pastasBusca),
+    verTela: typeof m.verTela === 'boolean' ? m.verTela : atual.verTela,
+    nuncaVer: lista(m.nuncaVer, atual.nuncaVer),
     trabalhador: {
       agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),
       pastas: lista(t.pastas, atual.trabalhador.pastas),

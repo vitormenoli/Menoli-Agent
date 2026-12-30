@@ -10,6 +10,7 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
+| "olha esse erro na minha tela" | Pergunta, tira uma foto da tela e explica. Vem desligado: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "abre a calculadora" | Abre o programa |
 | "procura o arquivo contrato" | Busca só onde você liberou |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
@@ -71,6 +72,17 @@ Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, 
 - "Usa o OpenCode como agente padrão" ou "deixa os agentes só analisar".
 
 Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
+
+### Ver a sua tela
+
+Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**: só o seu clique liga, falando não dá.
+
+- **Uma foto por vez.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai.
+- **Acompanhar.** "Acompanha minha tela" vale por 10 minutos: cada pedido seu leva uma foto do monitor em uso. Entre um pedido e outro, ele não fotografa nada. Uma faixa fica no alto enquanto isso.
+- **Parar.** "Para de ver a tela", o botão da faixa ou o ícone da bandeja. Trocar de IA também encerra.
+- **Nunca olhar.** Se uma janela de senhas, banco, navegação privada ou da sua lista estiver aberta na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
+
+A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
 
 ### Como ele escuta
 

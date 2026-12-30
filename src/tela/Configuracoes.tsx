@@ -504,7 +504,7 @@ export function Voz({ simples }: { simples?: boolean }) {
 }
 
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
-const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
 
 function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
@@ -524,13 +524,13 @@ function Permissoes() {
   );
 }
 
-function Pastas({ titulo, dica, valor, aoMudar }: { titulo: string; dica: string; valor: string[]; aoMudar: (v: string[]) => void }) {
+function Pastas({ titulo, dica, valor, aoMudar, exemplo = 'Cole o caminho completo da pasta', botao = 'Liberar' }: { titulo: string; dica: string; valor: string[]; aoMudar: (v: string[]) => void; exemplo?: string; botao?: string }) {
   const [nova, setNova] = useState('');
   return (
     <div className="campo"><span>{titulo}</span><small>{dica}</small>
       <ul className="pastas">{valor.map((p) => <li key={p}><code>{p}</code><button aria-label={`Tirar ${p}`} onClick={() => aoMudar(valor.filter((x) => x !== p))}><Icone n="fechar" /></button></li>)}</ul>
       <form className="junto" onSubmit={(e) => { e.preventDefault(); if (nova.trim()) { aoMudar([...valor, nova.trim().replace(/^"|"$/g, '')]); setNova(''); } }}>
-        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Cole o caminho completo da pasta" spellCheck={false} aria-label={`Nova pasta em ${titulo}`} /><button disabled={!nova.trim()}>Liberar</button>
+        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder={exemplo} spellCheck={false} aria-label={`Novo item em ${titulo}`} /><button disabled={!nova.trim()}>{botao}</button>
       </form>
     </div>
   );
@@ -551,6 +551,19 @@ function ArquivosEAgentes() {
         {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
+    </div>
+  );
+}
+
+function TelaAba() {
+  const c = useEstado((s) => s.retrato!.config);
+  const ia = useEstado((s) => s.retrato!.provedores.find((p) => p.id === s.retrato!.config.cerebro));
+  return (
+    <div className="grade">
+      <Chave nome="Deixar eu ver sua tela" dica="Só fotografo quando você pede, e pergunto antes. A foto não é guardada neste PC." ligada={c.verTela} aoMudar={(verTela) => configurar({ verTela })} />
+      {c.verTela && <p className="alerta">{ia?.grupo === 'local' ? `A foto vai para ${ia.nome}, no endereço que você configurou.` : `A foto vai para ${ia?.nome ?? 'a IA em uso'}, pela internet. Tudo que aparecer na tela vai junto.`}</p>}
+      <p className="dica">Peça "olha esse erro na minha tela" ou "acompanha minha tela", que vale por 10 minutos. "Para de ver a tela" encerra.</p>
+      <Pastas titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />
     </div>
   );
 }
@@ -744,7 +757,7 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], livre: ['Sem censura', SemCensura] } as const;
 
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba) as keyof typeof ABAS;

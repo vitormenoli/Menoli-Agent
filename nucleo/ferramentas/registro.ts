@@ -1,3 +1,4 @@
+import type { Imagem } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
@@ -28,6 +29,8 @@ export interface Resultado {
   desfazer?: () => string | Promise<string>;
   /** Confere a resposta final da IA e devolve o que faltou dizer. */
   completar?: (final: string) => string;
+  /** Vai para a IA na mensagem seguinte e some no fim do pedido. */
+  imagem?: Imagem;
 }
 
 export interface Ferramenta {
@@ -46,7 +49,7 @@ export interface Ferramenta {
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
-  grupo: 'ajustes' | 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
+  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
   /**

@@ -25,6 +25,8 @@ import { ferramentasDeArquivos } from './ferramentas/arquivos';
 import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira } from './lixeira';
 import { Lugares } from './lugares';
+import { OlhosDoPc } from './tela';
+import { ferramentasDeTela } from '../nucleo/ferramentas/tela';
 import { PcDeVerdade } from './ferramentas/computador';
 import { MedicoDoPc } from './ferramentas/medico';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
@@ -130,6 +132,7 @@ export class Aplicativo {
   private readonly livre: OllamaSemCensura;
   private readonly dono: VozDoDono;
   private readonly modeloDono: InstaladorDeVozes;
+  private readonly olhos: OlhosDoPc;
   private semCensura: EstadoSemCensura & { ferramentas: boolean } = { modelo: '', estado: 'desligado', ferramentas: false };
   private ligandoLivre: AbortController | null = null;
 
@@ -152,6 +155,7 @@ export class Aplicativo {
       texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
     }));
     const lugares = new Lugares();
+    this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato() });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc),
       ...ferramentasDeRotinas({
@@ -159,7 +163,7 @@ export class Aplicativo {
         comando: (t) => this.assistente.comando(t),
       }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
-      ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -177,6 +181,7 @@ export class Aplicativo {
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
+      telaAgora: async () => { this.olhos.conferir(); return this.olhos.estado().ate ? (await this.olhos.ver()).imagem : null; },
       semCensura: () => {
         if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
         return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
@@ -277,6 +282,7 @@ export class Aplicativo {
     const porque = vozQueSai(this.o.deposito.ler().config.voz);
     if (porque) return aviso(porque);
     this.desligarSemCensura();
+    this.olhos.parar();
     const corte = new AbortController();
     this.ligandoLivre = corte;
     this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
@@ -615,6 +621,7 @@ export class Aplicativo {
       }
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
+      case 'parar_de_ver': this.olhos.parar(); return;
       case 'dono':
         if (m.fazer === 'baixar') await this.modeloDono.instalar();
         else if (m.fazer === 'cancelar') this.modeloDono.cancelar();
@@ -708,6 +715,7 @@ export class Aplicativo {
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
+    this.olhos.conferir();
     this.ajustarDono();
     this.ajustarVoz();
     await this.plugins.ajustar(deposito.ler().config.plugins);
@@ -733,6 +741,7 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
+      tela: this.olhos.estado(),
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() },
     };
   }

@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { explicarFerramentas, montarConversa, SeparadorDeAcoes } from '../../nucleo/provedores/porTexto';
-import { ErroProvedor, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
+import { ErroProvedor, type Imagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
 import type { CerebroAgente, ModoAgente } from '../../nucleo/tipos';
 import { PASTA_VAZIA } from '../caminhos';
 import { acharNoPath, encerrar, iniciar, linhas, powershell, rodar } from '../processos';
@@ -136,6 +136,10 @@ const PAPEL = 'papel.txt';
 const TEXTO_DO_PAPEL = `Você é a inteligência de um assistente pessoal de computador. A mensagem traz as instruções do app em <instrucoes>, a lista de ferramentas e a conversa.
 As ferramentas funcionam de verdade: para usar uma, escreva o bloco \`\`\`acao descrito nas instruções, e o app executa e devolve o resultado. Nunca diga que não tem acesso a arquivos ou comandos se existe uma ferramenta na lista para o pedido.`;
 
+/** Com imagem, o Claude Code pede a entrada em JSON, em uma linha. */
+const comImagens = (texto: string, imagens: Imagem[]): string => (!imagens.length ? texto
+  : `${JSON.stringify({ type: 'user', message: { role: 'user', content: [...imagens.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.tipo, data: i.dados } })), { type: 'text', text: texto }] } })}\n`);
+
 /** Claude Code, OpenCode ou Codex como cérebro da conversa. As ações continuam passando pelas permissões do app. */
 const codexPronto = new Map<string, { recursos: string; ajuda: string; sem: string[] }>();
 /** Com uma chave no ambiente, ele cobraria por uso em vez de usar o plano da pessoa. */
@@ -179,6 +183,8 @@ export class ProvedorAgente implements Provedor {
     const sistema = `${p.sistema}${explicarFerramentas(p.ferramentas)}`;
     const conversa = montarConversa(p.mensagens);
     const entrada = `<instrucoes>\n${sistema}\n</instrucoes>\n\n${conversa}`;
+    const imagens = p.mensagens.flatMap((m) => (m.papel === 'usuario' && m.imagem ? [m.imagem] : []));
+    if (imagens.length && this.id !== 'claude-code') throw new ErroProvedor('config', `O ${NOMES_AGENTES[this.id]} não recebe imagens por aqui. Escolha outra IA para ver a tela.`);
     if (this.id !== 'opencode') await writeFile(join(PASTA_VAZIA, PAPEL), TEXTO_DO_PAPEL);
     if (this.id === 'codex') return this.passoCodex(programa, entrada, p);
     const trava = travarOpenCode('conversar');
@@ -186,8 +192,9 @@ export class ProvedorAgente implements Provedor {
     const args = this.id === 'claude-code'
       ? ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--tools=', '--strict-mcp-config', '--setting-sources=', '--no-session-persistence', '--system-prompt-file', PAPEL, ...(this.modelo ? ['--model', this.modelo] : [])]
       : ['run', ...trava.args, '--format', 'json', ...(this.modelo ? ['-m', this.modelo] : [])];
+    if (imagens.length) args.push('--input-format', 'stream-json');
     const proc = iniciar(programa, args, PASTA_VAZIA, this.id === 'opencode' ? trava.env : {});
-    return this.ouvir(proc, entrada, p);
+    return this.ouvir(proc, comImagens(entrada, imagens), p);
   }
 
   /** As travas saem da lista de recursos da versão instalada. Uma opção que ela não conhece sai, menos as que travam. */

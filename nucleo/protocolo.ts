@@ -1,3 +1,4 @@
+import type { EstadoTela } from './ferramentas/tela';
 import type { PacoteId } from './vozes';
 import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
@@ -47,6 +48,7 @@ export interface Retrato {
   estudio: EstadoEstudio;
   semCensura: EstadoSemCensura;
   dono: EstadoDono;
+  tela: EstadoTela;
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string }
@@ -59,6 +61,7 @@ export type DoCliente =
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
+  | { tipo: 'parar_de_ver' }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
