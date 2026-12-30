@@ -80,7 +80,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       },
     },
     {
-      nome: 'abrir_arquivo', titulo: 'Abrir arquivo ou pasta', grupo: 'arquivos', nivel: 'confirmar',
+      nome: 'abrir_arquivo', titulo: 'Abrir arquivo ou pasta', grupo: 'arquivos', nivel: 'confirmar', autonoma: 'sempre',
       descricao: 'Abre uma pasta, ou um documento, imagem, áudio ou vídeo no programa padrão. Não abre programas nem scripts.',
       parametros: esquema({ caminho }, ['caminho']), detalhe: (a, c) => acharParaAbrir(String(a.caminho), c),
       executar: async (a, { deposito }) => {
@@ -91,7 +91,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       },
     },
     {
-      nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true,
+      nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
       descricao: 'Lê um arquivo de texto. Pede confirmação, porque o conteúdo vai para a IA escolhida.',
       parametros: esquema({ caminho }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),

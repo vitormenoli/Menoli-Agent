@@ -40,7 +40,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'criar_tarefa', titulo: 'Criar tarefa', grupo: 'dia', nivel: 'livre',
+      nome: 'criar_tarefa', titulo: 'Criar tarefa', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Adiciona uma tarefa à lista de coisas a fazer.',
       parametros: esquema({ texto: { type: 'string', description: 'A tarefa, curta', maxLength: 300 } }, ['texto']),
       executar: (a, { deposito, agora }) => {
@@ -58,7 +58,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'concluir_tarefa', titulo: 'Concluir tarefa', grupo: 'dia', nivel: 'livre',
+      nome: 'concluir_tarefa', titulo: 'Concluir tarefa', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Marca uma tarefa como feita, procurando pelo texto.',
       parametros: esquema({ texto: { type: 'string', description: 'Texto ou parte do texto da tarefa', maxLength: 300 } }, ['texto']),
       executar: (a, { deposito, agora }) => {
@@ -68,7 +68,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'apagar_tarefa', titulo: 'Apagar tarefa', grupo: 'dia', nivel: 'livre',
+      nome: 'apagar_tarefa', titulo: 'Apagar tarefa', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Apaga uma tarefa da lista, sem marcar como feita.',
       parametros: esquema({ texto: { type: 'string', description: 'Texto ou parte do texto da tarefa', maxLength: 300 } }, ['texto']),
       executar: (a, { deposito }) => {
@@ -78,7 +78,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'criar_lembrete', titulo: 'Criar lembrete', grupo: 'dia', nivel: 'livre',
+      nome: 'criar_lembrete', titulo: 'Criar lembrete', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Avisa a pessoa em um horário. Use para "me lembra de...".',
       parametros: esquema({
         texto: { type: 'string', description: 'O que lembrar', maxLength: 300 },
@@ -103,7 +103,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'cancelar_lembrete', titulo: 'Cancelar lembrete', grupo: 'dia', nivel: 'livre',
+      nome: 'cancelar_lembrete', titulo: 'Cancelar lembrete', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Cancela um lembrete, procurando pelo texto.',
       parametros: esquema({ texto: { type: 'string', description: 'Texto ou parte do texto do lembrete', maxLength: 300 } }, ['texto']),
       executar: (a, { deposito }) => {
@@ -113,7 +113,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'criar_compromisso', titulo: 'Marcar na agenda', grupo: 'dia', nivel: 'livre',
+      nome: 'criar_compromisso', titulo: 'Marcar na agenda', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Marca um compromisso na agenda local do aplicativo (não mexe no Google Agenda).',
       parametros: esquema({
         titulo: { type: 'string', description: 'Nome do compromisso', maxLength: 200 },
@@ -127,7 +127,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       },
     },
     {
-      nome: 'cancelar_compromisso', titulo: 'Desmarcar da agenda', grupo: 'dia', nivel: 'livre',
+      nome: 'cancelar_compromisso', titulo: 'Desmarcar da agenda', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Remove um compromisso da agenda local, procurando pelo nome.',
       parametros: esquema({ titulo: { type: 'string', description: 'Nome ou parte do nome', maxLength: 200 } }, ['titulo']),
       executar: (a, { deposito }) => {

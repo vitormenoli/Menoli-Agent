@@ -103,6 +103,8 @@ export interface Config {
   citarCriador: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
+  /** Modo autônomo: vazio é desligado, "sempre" vale até a pessoa desligar, e uma data ISO é até quando vale. */
+  autonomo: string;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;

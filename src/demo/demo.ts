@@ -109,7 +109,7 @@ export function ligarDemo(): void {
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     {
-      nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
+      nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),
       detalhe: (a) => `${a.agente === 'opencode' ? 'OpenCode' : 'Claude Code'} em ~/projetos/site\nModo: só analisar, sem mudar arquivos\n\n${String(a.pedido)}`,
       executar: (a) => {

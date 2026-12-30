@@ -1,6 +1,7 @@
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
+import { EscolherAutonomo } from './Autonomo';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
 import { FORMAS, nuvemDe } from '../../nucleo/formas';
@@ -410,7 +411,8 @@ function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
-      <p className="dica">Você decide o que eu posso fazer sozinho. Depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
+      <EscolherAutonomo />
+      <p className="dica">Aqui você decide ação por ação. Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
         const lista = r.ferramentas.filter((f) => f.grupo === g);
         return lista.length > 0 && (

@@ -1,3 +1,4 @@
+import { autonomoLigado } from './autonomo';
 import { semConversa } from './erro';
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
@@ -25,6 +26,9 @@ export interface Dependencias {
 }
 
 const MAX_PASSOS = 8;
+const MAX_PASSOS_AUTONOMO = 24;
+/** No modo autônomo, depois de tantas mudanças no mesmo pedido ele para e pergunta uma vez. */
+const FOLEGO = 30;
 const MAX_TURNOS = 12;
 const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
@@ -32,7 +36,7 @@ const MAX_DESFAZER = 30;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+interface Turno { id: string; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins'].includes(f.grupo);
 
@@ -160,6 +164,11 @@ export class Assistente {
   /** Chamado de tempos em tempos: dispara os lembretes que venceram. */
   tique(): void {
     const agora = this.agora();
+    const { autonomo } = this.d.deposito.ler().config;
+    if (autonomo && !autonomoLigado({ autonomo }, agora)) {
+      this.d.deposito.mudar((d) => { d.config.autonomo = ''; });
+      this.avisar('Modo autônomo desligado', 'O tempo acabou. Voltei a pedir confirmação.', 'info');
+    }
     const vencidos = this.d.deposito.ler().lembretes.filter((l) => !l.avisado && new Date(l.quando) <= agora);
     if (!vencidos.length) return;
     for (const l of vencidos) {
@@ -179,7 +188,7 @@ export class Assistente {
 
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, separado: this.semCensura, pedido, completar: [], feito: [], controle: new AbortController(), origem };
+    const turno: Turno = { id, separado: this.semCensura, pedido, completar: [], feito: [], sozinho: 0, controle: new AbortController(), origem };
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     return turno;
@@ -241,7 +250,8 @@ export class Assistente {
     const uso: Uso = { entrada: 0, saida: 0 };
     let fala = '';
 
-    for (let n = 0; n < MAX_PASSOS; n++) {
+    const passos = !turno.separado && autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
+    for (let n = 0; n < passos; n++) {
       const { passo, id } = await this.passoComReserva(turno, fila, {
         sistema, mensagens: conversa,
         ferramentas: ferramentas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
@@ -337,12 +347,17 @@ export class Assistente {
       return { texto: 'Esta conversa tem conteúdo de fora, então a IA não muda ajustes. Peça para a pessoa dizer o ajuste direto, como "volume 40%", ou começar uma conversa nova.', erro: true };
     }
     const extra = f.perguntar?.(v.args) ?? null;
-    const suspeita = turno.origem === 'ia' && this.temExterno && !f.soLeitura;
+    const externo = turno.origem === 'ia' && this.temExterno;
+    // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
+    const solta = !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
+    if (solta && nivel === 'confirmar') nivel = 'livre';
+    const suspeita = externo && !f.soLeitura && !solta;
+    const muita = solta && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
     let exigencia: string | null;
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
-      exigencia = (await f.exige?.(v.args, config)) ?? null;
+      exigencia = (await f.exige?.(v.args, config)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -352,6 +367,7 @@ export class Assistente {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: extra?.titulo ?? f.titulo,
+        ...(extra?.botao ? { botao: extra.botao } : {}),
         detalhe: detalhe + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
         ...(exigencia ? { motivo: exigencia } : suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
       });
@@ -367,6 +383,7 @@ export class Assistente {
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa });
       if (r.completar) turno.completar.push(r.completar);
+      if (solta && !f.soLeitura) turno.sozinho++;
       turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
@@ -390,7 +407,7 @@ export class Assistente {
     return origem === 'ia' && foraDoModo(f) ? 'No modo sem censura a IA não usa nada que mande dados para fora do PC. A pessoa pode pedir isso direto.' : null;
   }
 
-  private pedirConfirmacao(turno: Turno, pedido: { titulo: string; detalhe: string; motivo?: string }): Promise<boolean> {
+  private pedirConfirmacao(turno: Turno, pedido: { titulo: string; detalhe: string; motivo?: string; botao?: string }): Promise<boolean> {
     const id = novoId();
     return new Promise((resolver) => {
       const fim = (aceita: boolean) => {

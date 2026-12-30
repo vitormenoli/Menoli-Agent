@@ -13,6 +13,7 @@ export function configPadrao(): Config {
     tamanho: 1,
     citarCriador: true,
     direto: false,
+    autonomo: '',
     qualidade: 'normal',
     voz: {
       ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, mutado: false, semNome: false, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
@@ -114,6 +115,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
+    autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
     forma: typeof m.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(m.forma) ? m.forma : atual.forma,
     qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),
