@@ -1,6 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
+import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
@@ -84,6 +85,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
+
+  const faxina = interpretarFaxina(n);
+  if (faxina) return faxina;
 
   const acesso = interpretarAcesso(texto);
   if (acesso) return acesso;

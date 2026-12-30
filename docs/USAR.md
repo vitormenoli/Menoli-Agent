@@ -59,6 +59,19 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
 
+### Faxina
+
+"Faz uma faxina" ou "o que está ocupando espaço?" olha só as pastas liberadas e mostra, com números:
+
+- repetidos idênticos, conferidos por dentro, e qual cópia fica;
+- instaladores e compactados com mais de 30 dias em Downloads;
+- os 10 maiores arquivos;
+- pastas vazias.
+
+Olhar não muda nada. Para limpar, diga "limpa os repetidos", "limpa o 2 e o 5" ou "limpa os repetidos menos o 3". Ele mostra a lista inteira, pergunta sempre, até no modo autônomo, e manda para a Lixeira. O espaço só volta quando você esvaziar a Lixeira. Ele abre, mas nunca esvazia.
+
+Nunca entram: vídeos, pastas com projeto de editor (Premiere, DaVinci, After Effects, Blender, Kdenlive, CapCut e outros), repositórios git, projetos de código, programas, segredos e o que mudou nos últimos 7 dias. Se um projeto usa uma imagem ou música guardada em outra pasta, ele não tem como saber: confira a lista. Dos maiores arquivos, ele só tira os números que você disser.
+
 ### Pastas e agentes
 
 Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, as pastas de trabalho dos agentes e os programas do Claude Code e do OpenCode. Também muda essa lista quando você pede, sempre perguntando antes e mostrando o caminho.

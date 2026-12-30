@@ -86,6 +86,13 @@ export class PcDeVerdade implements Computador {
     return this.soltar(process.platform === 'darwin' ? 'open' : 'xdg-open', [caminho]);
   }
 
+  /** Só mostra. Quem esvazia é a pessoa. */
+  abrirLixeira(): Promise<void> {
+    if (process.platform === 'win32') return this.soltar('explorer.exe', ['shell:RecycleBinFolder']);
+    if (process.platform === 'darwin') return this.soltar('open', [`${homedir()}/.Trash`]);
+    return this.soltar('xdg-open', ['trash:///']);
+  }
+
   async abrirPrograma(nome: string): Promise<string> {
     if (process.platform === 'darwin') {
       if (!/^[\p{L}\p{N} ._-]+$/u.test(nome) || nome.startsWith('-')) throw new ErroFerramenta('Nome de programa inválido.');

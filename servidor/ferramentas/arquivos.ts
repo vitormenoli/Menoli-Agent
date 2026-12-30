@@ -7,7 +7,7 @@ import { estaDentro } from '../caminhos';
 import type { Acesso, Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
 
-const PULAR = new Set(['node_modules', '$recycle.bin', 'system volume information', 'appdata', 'windows', 'program files', 'program files (x86)', 'programdata', '__pycache__', 'venv']);
+export const PULAR = new Set(['node_modules', '$recycle.bin', 'system volume information', 'appdata', 'windows', 'program files', 'program files (x86)', 'programdata', '__pycache__', 'venv']);
 /** No Mac, estes parecem arquivos, mas são pastas que rodam. */
 const PASTA_QUE_RODA = /\.(?:app|workflow|m?pkg|action|prefpane|bundle|plugin|kext|saver|scptd|service|component|qlgenerator|wdgt|xcodeproj)$/i;
 /** Abrir um destes não executa nada. Programa, script, atalho e arquivo de Office com macro ficam de fora. */

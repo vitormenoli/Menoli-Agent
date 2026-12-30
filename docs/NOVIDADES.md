@@ -1,5 +1,9 @@
 # Novidades
 
+## Próxima versão
+
+- **Faxina.** "O que está ocupando espaço?" mostra repetidos, instaladores velhos, maiores arquivos e pastas vazias. Você escolhe o que sai, e tudo vai para a Lixeira depois do seu ok. Vídeos e projetos de editor nunca entram.
+
 ## 0.3.0
 
 O Menoli agora mexe nos seus arquivos.
