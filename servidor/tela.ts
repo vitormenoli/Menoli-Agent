@@ -19,7 +19,8 @@ export function proibida(j: Janela, extras: string[]): boolean {
   return NUNCA.test(t) || temSegredo(j.titulo) || extras.some((x) => { const n = normalizar(x).trim(); return n.length > 1 && t.includes(n); });
 }
 
-/** Fotografa um monitor e lista as janelas visíveis nele. Quem chama joga a foto fora se alguma for proibida. */
+/** O tamanho vem do DWM (9): o GetWindowRect conta a borda invisível, e uma janela maximizada passaria para o monitor vizinho.
+ * Fotografa um monitor e lista as janelas visíveis nele. Quem chama joga a foto fora se alguma for proibida. */
 const SCRIPT = String.raw`
 $pedido=[Console]::In.ReadToEnd()|ConvertFrom-Json
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
@@ -29,11 +30,11 @@ public static class T{
 delegate bool F(IntPtr h,IntPtr l);public struct R{public int a,b,c,d;}
 [DllImport("user32.dll")]static extern bool EnumWindows(F f,IntPtr l);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out R r);
-[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out int v,int n);
+[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out int v,int n);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out R v,int n);
 [DllImport("user32.dll")]public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 public class J{public string Titulo;public uint Pid;public int X,Y,W,H;}
 public static List<J> Ver(){var l=new List<J>();EnumWindows((h,_)=>{int k;if(!IsWindowVisible(h)||IsIconic(h))return true;if(DwmGetWindowAttribute(h,14,out k,4)==0&&k!=0)return true;
-var s=new StringBuilder(400);GetWindowText(h,s,400);R r;GetWindowRect(h,out r);uint p;GetWindowThreadProcessId(h,out p);if(s.Length>0&&r.c>r.a&&r.d>r.b)l.Add(new J{Titulo=s.ToString(),Pid=p,X=r.a,Y=r.b,W=r.c-r.a,H=r.d-r.b});return true;},IntPtr.Zero);return l;}}
+var s=new StringBuilder(400);GetWindowText(h,s,400);R r;if(DwmGetWindowAttribute(h,9,out r,16)!=0)GetWindowRect(h,out r);uint p;GetWindowThreadProcessId(h,out p);if(s.Length>0&&r.c>r.a&&r.d>r.b)l.Add(new J{Titulo=s.ToString(),Pid=p,X=r.a,Y=r.b,W=r.c-r.a,H=r.d-r.b});return true;},IntPtr.Zero);return l;}}
 '@
 [void][T]::SetProcessDpiAwarenessContext([IntPtr]-4)
 $telas=@([Windows.Forms.Screen]::AllScreens|Sort-Object {$_.Bounds.X},{$_.Bounds.Y})
