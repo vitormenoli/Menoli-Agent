@@ -55,9 +55,15 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     const r = await lugares.conferir(pedido, acesso).catch((e: unknown) => { if (/[\\/]/.test(pedido)) throw e; return null; });
     if (r?.existe) return r.caminho;
     if (/[\\/]/.test(pedido)) throw new ErroFerramenta('Não achei esse arquivo.');
-    const { achados } = await buscar(pedido, lugares.raizes(acesso), AbortSignal.timeout(5000), 4000, true);
-    const iguais = achados.filter((c) => normalizar(basename(c)) === normalizar(pedido));
-    const boas = iguais.length ? iguais : achados;
+    const comNome = async (nome: string): Promise<string[]> => {
+      const { achados } = await buscar(nome, lugares.raizes(acesso), AbortSignal.timeout(5000), 4000, true);
+      const iguais = achados.filter((c) => normalizar(basename(c)) === normalizar(nome));
+      return iguais.length ? iguais : achados;
+    };
+    // "projeto" quase nunca faz parte do nome, então a segunda tentativa é sem ele.
+    const semProjeto = pedido.replace(/^projeto\s+(?:d[aeo]\s+)?/i, '');
+    let boas = await comNome(pedido);
+    if (!boas.length && semProjeto !== pedido) boas = await comNome(semProjeto);
     if (!boas.length) throw new ErroFerramenta(`Não achei "${pedido.slice(0, 80)}".`);
     if (boas.length > 1) throw new ErroFerramenta('Achei mais de uma pasta com esse nome. Peça para eu procurar por ela e me diga qual é.');
     return (await lugares.conferir(boas[0]!, acesso)).caminho;

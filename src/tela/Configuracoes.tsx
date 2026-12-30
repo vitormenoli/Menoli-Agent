@@ -392,7 +392,7 @@ function VozDoGoogle() {
         </>}
         {erro && <small className="ruim">{erro}</small>}
       </div>
-      {v.ouvir === 'embutido' ? <AoVivo /> : <small>Para conversar ao vivo com o Google, escolha "Embutido" em "Como eu te ouço".</small>}
+      {v.ouvir === 'embutido' ? <AoVivo /> : <small className="dica">Para conversar ao vivo com o Google, escolha "Embutido" em "Como eu te ouço".</small>}
     </fieldset>
   );
 }
