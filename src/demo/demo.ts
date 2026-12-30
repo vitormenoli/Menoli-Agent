@@ -6,6 +6,8 @@ import { esquema } from '../../nucleo/esquema';
 import { ferramentasDoCriador } from '../../nucleo/criador';
 import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
+import { ferramentasDeDiario } from '../../nucleo/ferramentas/diario';
+import { Diario } from '../../nucleo/diario';
 import { aplicarCopia, falarContagem, lerCopia, montarCopia, type ModoDeVolta } from '../../nucleo/copia';
 import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
@@ -154,7 +156,18 @@ export function ligarDemo(): void {
   });
   setInterval(() => void aprendiz.tique(), 1000);
   const rotinas = ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) });
+  /** Um dia de mentira, para dar para perguntar. */
+  const diario = new Diario();
+  const passeio = (fim: number, minutos: number) => {
+    const janelas = [['Editor de vídeo de exemplo', 'corte final'], ['Navegador de exemplo', 'Como prender a atenção no começo do vídeo'], ['Editor de texto de exemplo', 'roteiro da semana']] as const;
+    for (let m = 0; m <= minutos; m++) { const [programa, titulo] = janelas[Math.min(2, Math.floor(m / minutos * 3))]!; diario.olhar({ programa, titulo }, fim - (minutos - m) * 60_000); }
+    diario.parar();
+  };
+  const meiaNoite = new Date().setHours(0, 0, 0, 0);
+  passeio(meiaNoite - 3 * 3_600_000, 150);
+  passeio(Date.now(), Math.max(3, Math.min(130, Math.floor((Date.now() - meiaNoite) / 60_000))));
   const registro: Registro = new Registro([
+    ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; } }),
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
     ...ferramentasDaInternet({
       ligada: () => deposito.ler().config.internet, comIa: () => true, abrirPesquisa: () => undefined,
@@ -174,6 +187,7 @@ export function ligarDemo(): void {
       ditado: () => 'Na demonstração não dá para ditar. No aplicativo, no Windows, eu escrevo o que você falar em outro programa.',
       desligarSemCensura: () => false, soDono: async () => false, convidado: () => false,
       aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
+      temDiario: () => true,
       apertar: async () => {
         const soltas = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && registro.nivelDe(f, deposito.ler().config) === 'livre');
         deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }); });
@@ -219,7 +233,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };

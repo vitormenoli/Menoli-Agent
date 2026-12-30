@@ -7,6 +7,7 @@ import { numeroDito } from './assunto';
 import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
 import { interpretarCopiados } from './copiados';
+import { interpretarDiario } from './diario';
 import { interpretarSilencios } from './silencios';
 import { interpretarJogo } from './jogo';
 import { interpretarGravacao } from './gravacao';
@@ -218,6 +219,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   if (/^(?:ajuda|me ajuda|o que voce (?:faz|sabe fazer)|quais (?:sao )?(?:os |seus )?comandos)$/.test(n)) return { acao: 'ajuda', args: {} };
   if (/^(?:que horas? (?:sao|e)|que dia (?:e|eh) hoje|me (?:diz|fala) as horas)\b/.test(n)) return { acao: 'que_horas', args: {} };
+  // Antes da agenda: "como foi meu dia" é sobre o que já passou.
+  const diario = interpretarDiario(texto);
+  if (diario) return diario;
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };

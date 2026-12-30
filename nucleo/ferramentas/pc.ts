@@ -26,6 +26,12 @@ export function enderecoSeguro(valor: string): URL | null {
   } catch { return null; }
 }
 
+/** Só avisa quando falta pouco de verdade. */
+export function discoCheio(e: EstadoPc): string {
+  const cheios = e.discos.filter((d) => d.total > 32 * 1024 ** 3 && d.livre < Math.min(20 * 1024 ** 3, d.total * 0.05));
+  return cheios.length ? `Atenção: o disco ${cheios.map((d) => `${d.nome} só tem ${gb(d.livre)} livres`).join(' e o ')}. Diga "faz uma faxina" se quiser ajuda.` : '';
+}
+
 export function falarEstado(e: EstadoPc): string {
   const partes = [`Processador em ${Math.round(e.cpu)}%`, `memória em ${Math.round((e.ramUsada / e.ramTotal) * 100)}%, com ${gb(e.ramTotal - e.ramUsada)} livres`];
   if (e.gpu) partes.push(`placa de vídeo em ${Math.round(e.gpu.uso)}%, a ${Math.round(e.gpu.temperatura)} graus, usando ${gb(e.gpu.memoriaUsada)} de ${gb(e.gpu.memoriaTotal)}`);

@@ -12,8 +12,11 @@ import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { falarContagem } from '../nucleo/copia';
 import { Copiados } from '../nucleo/copiados';
 import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
+import { ferramentasDeDiario } from '../nucleo/ferramentas/diario';
+import { discoCheio } from '../nucleo/ferramentas/pc';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
+import { DiarioDoPc } from './diario';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { caminhosDaLembranca, resumirMemoria } from '../nucleo/lembrancas';
 import { ModoJogo } from '../nucleo/jogo';
@@ -96,6 +99,7 @@ export interface Opcoes {
   jogoAberto?: () => boolean;
   /** Só nos testes, para não mexer na área de transferência de verdade. */
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
+  diario?: DiarioDoPc;
   /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
   semMini?: (sim: boolean) => Promise<void>;
   pastaWeb: string;
@@ -182,6 +186,7 @@ export class Aplicativo {
   private readonly vigiaDeJogo = new VigiaDeJogo();
   private readonly jogo = new ModoJogo((oque, avisos) => this.verJogo(oque === 'entrou', avisos));
   private readonly copiados = new Copiados(() => this.agendarRetrato());
+  private readonly diario: DiarioDoPc;
   private readonly vigiaDeCopia: Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>;
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
@@ -258,6 +263,7 @@ export class Aplicativo {
     const aoCopiar = (t: string) => { if (deposito.ler().config.guardarCopiados) this.copiados.guardar(t, new Date()); };
     this.vigiaDeCopia = o.areaDeCopia?.vigia(aoCopiar) ?? new VigiaDeCopia(aoCopiar);
     this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
+    this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
     this.aprendiz = new Aprendiz({
       mudou: () => this.agendarRetrato(),
@@ -270,6 +276,10 @@ export class Aplicativo {
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
+      ...ferramentasDeDiario({
+        diario: this.diario.diario, existe: this.diario.existe, ligado: () => deposito.ler().config.diario,
+        alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
+      }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
@@ -324,6 +334,7 @@ export class Aplicativo {
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
     this.verAgentes();
+    void this.diario.abrir().then(() => this.diario.ligar(this.o.deposito.ler().config.diario));
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
@@ -392,6 +403,7 @@ export class Aplicativo {
       },
       aparelhos: () => this.aparelhos,
       guardaCopiados: () => this.vigiaDeCopia.existe,
+      temDiario: () => this.diario.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -573,6 +585,8 @@ export class Aplicativo {
 
   async fechar(): Promise<void> {
     this.relogios.forEach(clearInterval);
+    // Cifrar leva um ou dois segundos, e a janela só espera quatro.
+    const diario = this.diario.fechar();
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
@@ -591,6 +605,7 @@ export class Aplicativo {
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
+    await diario;
   }
 
   private origemOk(req: IncomingMessage): boolean {
@@ -908,6 +923,7 @@ export class Aplicativo {
       this.olharJogo();
     }
     this.vigiaDeCopia.ligar(depois.guardarCopiados);
+    this.diario.ligar(depois.diario);
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.ajustarDono();
@@ -924,7 +940,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, aprender: this.aprendiz.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, aprender: this.aprendiz.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

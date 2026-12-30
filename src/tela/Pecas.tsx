@@ -18,7 +18,7 @@ export function Medidor() {
     const parar = aoMudarTela(ligar);
     return () => { parar(); cancelAnimationFrame(quadro); };
   }, []);
-  return <span className="medidor" aria-hidden="true"><i ref={barra} /></span>;
+  return <span className="som" aria-hidden="true"><i ref={barra} /></span>;
 }
 
 export function Janela({ titulo, estreita, aoFechar = fechar, children }: { titulo: string; estreita?: boolean; aoFechar?: () => void; children: ReactNode }) {

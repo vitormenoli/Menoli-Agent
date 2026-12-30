@@ -3,9 +3,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { lerFoco, abrirOlheiro, CODIGO_DIARIO, DIARIO_CSHARP } from '../servidor/diario';
 import { DITADO_CSHARP, EscritorDoWindows } from '../servidor/escritorWindows';
 import { CSHARP } from '../servidor/ferramentas/janelasWindows';
-import { powershell } from '../servidor/processos';
+import { linhas, powershell } from '../servidor/processos';
 
 /** Uma janela com um campo comum, um de senha, um só de leitura e um botão. O teste escolhe o foco por um arquivo. */
 const JANELA = String.raw`
@@ -111,5 +112,18 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
     await tem('Olá, ação,\nDele. Meu.');
     await expect(escritor.apagar(f.campo)).rejects.toThrow('mexeu');
     await tem('Olá, ação,\nDele. Meu.');
+  }, 90_000);
+
+  // Aqui, e não em outro arquivo: dois testes brigando pela janela da frente atrapalhariam um ao outro.
+  it('a memória do dia vê a janela da frente, menos a de administrador e com ninguém no PC', async () => {
+    await focar('texto');
+    const olhar = async (csharp: string, paradoMax: number) => {
+      const p = abrirOlheiro(CODIGO_DIARIO(process.pid, process.execPath, 200, paradoMax), csharp + DIARIO_CSHARP);
+      try { for await (const l of linhas(p)) return lerFoco(l); throw new Error('não respondeu'); } finally { p.kill(); }
+    };
+    expect(await olhar(SEM_ADMIN, 1_000_000_000)).toEqual({ programa: 'Campos', titulo: 'Teste do ditado' });
+    expect(await olhar(CSHARP, 1_000_000_000)).toBeNull();
+    await new Promise((ok) => setTimeout(ok, 400));
+    expect(await olhar(SEM_ADMIN, 100)).toBeNull();
   }, 90_000);
 });
