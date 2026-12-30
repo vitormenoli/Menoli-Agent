@@ -88,6 +88,8 @@ export interface Config {
   tamanho: number;
   /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
   citarCriador: boolean;
+  /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
+  direto: boolean;
   corpo: 'nucleo' | 'avatar';
   qualidade: 'leve' | 'normal' | 'alta';
   voz: ConfigVoz;

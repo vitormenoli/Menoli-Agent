@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -180,6 +180,12 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
     if (/^(?:abre|abra|inicia|inicie|liga|ligue|comeca)(?: sozinho| junto| voce)*(?: com| quando) (?:o |eu ligar o )?(?:windows|computador|pc|sistema|mac)(?: ligar| iniciar)?$/.test(n)) return ajuste('iniciar_com_o_sistema', 'sim');
   }
 
+  const direto = /^(\p{L}+)(?: (?:o|no|do|em))? modo direto$/u.exec(n)?.[1];
+  if (direto && /^(?:liga|ligue|ativa|ative|entra|entre|usa|use|quero|coloca)$/.test(direto)) return ajuste('modo_direto', 'sim');
+  if (direto && /^(?:desliga|desligue|desativa|desative|sai|saia|tira|tire|para|pare)$/.test(direto)) return ajuste('modo_direto', 'não');
+
+  const doClaude = depois(new RegExp(`^${MUDA}\\b(?: (?:o|para|pra|pro|claude)\\b)*(?= (?:fable|opus|sonnet|haiku)$)`));
+  if (doClaude) return ajuste('modelo', doClaude);
   const modelo = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra)\\b)* modelo\\b(?: (?:para|pra|por|o|da ia)\\b)*`));
   if (modelo && !/\bvoz\b/.test(n)) return ajuste('modelo', modelo);
   const cerebro = depois(new RegExp(`^${MUDA}\\b(?: (?:o|a|de|seu|sua|para|pra|pro)\\b)*(?: (?:ia|cerebro|inteligencia(?: artificial)?)\\b(?: (?:para|pra|pro|por|o|a|do|da)\\b)*)?`));

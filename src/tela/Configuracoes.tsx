@@ -9,6 +9,7 @@ import { acao, configurar, enviar, useEstado } from '../estado';
 import { pegarToken } from '../ligacao';
 import { reconhecedor, type ControleDeVoz } from '../voz/controle';
 import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
+import { EscolherModelo } from './EscolherModelo';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -34,6 +35,7 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
     useEstado.setState((s) => ({ modelos: { ...s.modelos, [p.id]: { lista: modelos?.lista ?? [], carregando: true } } }));
     enviar({ tipo: 'modelos', provedor: p.id });
   };
+  const quantos = modelos?.lista.filter(Boolean).length ?? 0;
   const pronto = p.chave !== 'obrigatoria' || p.temChave || demo;
   useEffect(() => { if (pronto && p.instalado && !modelos) buscar(); }, [p.id, pronto]);
   return (
@@ -51,15 +53,12 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
           </span>
         </Campo>
       ))}
-      <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : modelos?.lista.length ? `${modelos.lista.length === 1 ? '1 modelo disponível' : `${modelos.lista.length} modelos disponíveis`}. Clique no campo e escolha, ou escreva o nome.` : undefined}>
-        <span className="junto">
-          <Texto key={p.id} valor={p.modelo} aoSalvar={(modelo) => salvar({ modelo })} list={`m-${p.id}`} spellCheck={false} placeholder={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} />
-          <button type="button" onClick={buscar}>Atualizar</button>
-        </span>
+      <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : quantos ? `${quantos === 1 ? '1 modelo disponível' : `${quantos} modelos disponíveis`}.` : undefined}>
+        <EscolherModelo key={p.id} valor={p.modelo} lista={modelos?.lista ?? []} vazio={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} aoMudar={(modelo) => salvar({ modelo })} />
       </Campo>
-      <datalist id={`m-${p.id}`}>{modelos?.lista.filter(Boolean).map((m) => <option key={m} value={m} />)}</datalist>
       <div className="testar">
         <button type="button" disabled={!pronto} onClick={() => { useEstado.setState((s) => ({ testes: { ...s.testes, [p.id]: { texto: 'Testando…' } } })); enviar({ tipo: 'testar', provedor: p.id }); }}>Testar conexão</button>
+        <button type="button" disabled={!pronto || modelos?.carregando} onClick={buscar}>Atualizar modelos</button>
         {teste && <span className={teste.ok === false ? 'ruim' : teste.ok ? 'bom' : ''} role="status">{teste.texto}</span>}
       </div>
     </div>
@@ -86,6 +85,7 @@ export function Cerebro({ simples }: { simples?: boolean }) {
         {p ? <AjusteProvedor key={p.id} p={p} /> : <p className="dica">Funciona sem internet e sem conta: programas, sites, tarefas, lembretes, agenda, notas, arquivos e estado do PC. Para conversar livremente, escolha uma IA.</p>}
         <div className="usar">
           {usando ? <p className="bom">É o cérebro em uso.</p> : <button className="principal" onClick={() => configurar({ cerebro: visto })}>Usar {p?.nome ?? 'só comandos'}</button>}
+          {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={r.config.direto} aoMudar={(direto) => configurar({ direto })} />}
           {p && !simples && !usando && <Chave nome="Usar como reserva" dica="Entra se o principal falhar. A conversa também vai para ele." ligada={r.config.reserva.includes(p.id)} aoMudar={(v) => configurar({ reserva: v ? [...r.config.reserva, p.id] : r.config.reserva.filter((x) => x !== p.id) })} />}
         </div>
       </div>
