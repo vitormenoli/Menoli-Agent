@@ -11,6 +11,7 @@ import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
 import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
+import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
@@ -132,6 +133,7 @@ export function ligarDemo(): void {
       fechar: async (lista) => { for (const j of lista) { const i = janelas.findIndex((x) => x.id === j.id); if (i >= 0) janelas.splice(i, 1); } return []; },
       aba: async () => undefined,
     }),
+    ...ferramentasDoMedico({ examinar: async () => ({ nucleos: 8, temperatura: null, discos: [], inicio: ['Programa de exemplo'], processos: [{ nome: 'Navegador de exemplo', cpu: 6, memoria: 4 * 1024 ** 3 }, { nome: 'Editor de exemplo', cpu: 3, memoria: 2 * 1024 ** 3 }] }) }, { estado: pc }),
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),

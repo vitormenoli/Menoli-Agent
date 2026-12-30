@@ -13,6 +13,7 @@ import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
+import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { Registro } from '../nucleo/ferramentas/registro';
@@ -29,6 +30,7 @@ import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { JanelasDoPc } from './ferramentas/janelas';
 import { OlheiroDoPc } from './ferramentas/vigia';
+import { MedicoDoPc } from './ferramentas/medico';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
@@ -160,7 +162,7 @@ export class Aplicativo {
     const lugares = new Lugares();
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeRotinas({
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
