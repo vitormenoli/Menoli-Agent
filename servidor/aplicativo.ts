@@ -9,6 +9,7 @@ import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
+import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -23,6 +24,7 @@ import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira } from './lixeira';
 import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
+import { JanelasDoPc } from './ferramentas/janelas';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
@@ -53,6 +55,8 @@ export interface Opcoes {
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
   pc?: PcDeVerdade;
+  /** Trocado nos testes, para nenhuma janela de verdade ser mexida. */
+  janelas?: Janelas;
   /** Trocado nos testes, para não depender da internet. */
   buscarLista?: (url: string, sinal: AbortSignal) => Promise<string>;
 }
@@ -94,6 +98,7 @@ export class Aplicativo {
   private readonly plugins: Plugins;
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
+  private readonly janelas = new JanelasDoPc();
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
   private readonly vozEstudio: VozPronta;
@@ -131,7 +136,7 @@ export class Aplicativo {
     }));
     const lugares = new Lugares();
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
@@ -354,6 +359,7 @@ export class Aplicativo {
     this.modeloDono.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
     this.motor.fechar();
+    this.janelas.encerrar();
     this.vozEstudio.encerrar();
     this.vigiaDeJogo.fechar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();

@@ -220,7 +220,7 @@ export class Assistente {
   }
 
   private ajuda(): string {
-    return 'Posso abrir programas e sites, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
+    return 'Posso abrir programas e sites, arrumar as janelas, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
   private async porIa(turno: Turno, texto: string): Promise<void> {

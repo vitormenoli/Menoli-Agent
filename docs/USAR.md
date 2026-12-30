@@ -10,6 +10,10 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "abre a calculadora" | Abre o programa |
+| "o que está aberto?" | Diz os programas com janela aberta |
+| "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
+| "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
+| "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca só onde você liberou |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
@@ -34,6 +38,16 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Editar guarda a versão anterior, e "desfaz" volta a última ação.
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+
+### Janelas e abas
+
+Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta ao tamanho normal, põe de um lado da tela ou no outro monitor.
+
+- Ele só mexe no programa que você disser. Se houver dois parecidos, pergunta qual.
+- Com várias janelas do mesmo programa, arruma a que você usou por último. Para fechar, mostra todas antes.
+- Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força.
+- Não mexe em janelas do sistema nem em programas abertos como administrador.
+- Só enxerga as janelas da área de trabalho atual do Windows.
 
 ### Como ele escuta
 
