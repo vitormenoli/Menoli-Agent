@@ -1,3 +1,4 @@
+import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
@@ -17,6 +18,8 @@ export function configPadrao(): Config {
     copias: { automatica: true, pasta: '' },
     citarCriador: true,
     direto: false,
+    jeito: 'padrao',
+    jeitoMeu: '',
     autonomo: '',
     internet: true,
     qualidade: 'normal',
@@ -131,6 +134,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     aprender: typeof m.aprender === 'boolean' ? m.aprender : atual.aprender,
     copias: { automatica: typeof k.automatica === 'boolean' ? k.automatica : atual.copias.automatica, pasta: typeof k.pasta === 'string' && (k.pasta === '' || CAMINHO_LOCAL.test(k.pasta)) ? texto(k.pasta, 300, '') : atual.copias.pasta },
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
+    jeito: um(m.jeito, IDS_JEITO, atual.jeito),
+    jeitoMeu: typeof m.jeitoMeu === 'string' ? limparJeito(m.jeitoMeu) : atual.jeitoMeu,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,

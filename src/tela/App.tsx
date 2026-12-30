@@ -101,6 +101,19 @@ const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado =
 
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
+function FaixaLeitura({ voz }: { voz: ControleDeVoz }) {
+  const l = useEstado((s) => s.leitura);
+  if (!l) return null;
+  return (
+    <div className="lendo" role="region" aria-label="Leitura em voz alta">
+      <span><b>{l.titulo}</b>{l.fora && !l.lendo ? 'Com esta voz, o texto sai do seu PC.' : `${l.lendo ? 'Lendo' : 'Em pausa'}, ${Math.min(100, Math.round((l.feito / l.total) * 100))}%`}</span>
+      <button onClick={() => (l.lendo ? voz.pausarLeitura() : voz.continuarLeitura(true))}>{l.lendo ? 'Pausar' : l.fora ? 'Ler assim mesmo' : 'Continuar'}</button>
+      <button onClick={() => voz.pararLeitura()}>Parar</button>
+      <i style={{ transform: `scaleX(${l.feito / l.total})` }} />
+    </div>
+  );
+}
+
 /** Enquanto o som do microfone sai do PC, isto fica na tela, com o tempo do dia. */
 function FaixaAoVivo({ aoEncerrar }: { aoEncerrar: () => void }) {
   const a = useEstado((s) => s.aoVivo);
@@ -149,10 +162,17 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
     if (useEstado.getState().ligado !== 'sim') return setAviso('Estou sem conexão com o programa. Tente de novo em instantes.');
     if (arquivos.andando) return setAviso('Ainda estou vendo o que você mandou. Espere só um pouco.');
-    voz.falante.calar();
-    dizer(texto, false, anexos, arquivos.prontos);
+    const { leitura } = useEstado.getState();
+    if (!leitura) voz.falante.calar();
+    if (!voz.pedir(texto, false, anexos, arquivos.prontos) && leitura) voz.falante.calar();
     setTexto(''); setAnexos([]); arquivos.limpar(); setAviso('');
   };
+  // "Lê o que eu colei" também vale falando, com o texto ainda no campo ou já mandado.
+  useEffect(() => {
+    const { colado } = useEstado.getState();
+    if (anexos.length) useEstado.setState({ colado: { texto: anexos.join('\n\n'), aqui: true } });
+    else if (colado?.aqui) useEstado.setState({ colado: { ...colado, aqui: false } });
+  }, [anexos]);
   const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     // O Word e o Excel copiam o texto e uma foto dele: quando tem texto, é o texto que vale.
     if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); return arquivos.receber(e.clipboardData.files); }
@@ -319,7 +339,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

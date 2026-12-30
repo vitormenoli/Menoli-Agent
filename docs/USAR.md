@@ -255,6 +255,20 @@ O app do ChatGPT não deixa outros programas conversarem com ele, mas o Codex, q
 
 Desligado por padrão. Ligado, ele vai direto à resposta, dá opinião franca e não repete aviso. Vale para qualquer IA e muda só o estilo: o que cada IA aceita ou recusa continua igual. Diga "ativa o modo direto" ou use a chave em Configurações, na aba Cérebro.
 
+### Jeito de falar
+
+Em Configurações, na aba Cérebro, ou falando: "fala de um jeito mais engraçado", "seja mais direto", "fala como um professor", "volta ao jeito normal". Os prontos são normal, direto, brincalhão, professor e calmo. Em **Do meu jeito** você descreve o seu em até 200 letras, ou diz "fala como um narrador de futebol".
+
+Muda só o tom das respostas da IA. Permissões e confirmações continuam iguais. Sem uma IA escolhida, as respostas são prontas e não mudam.
+
+### Ler em voz alta
+
+- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx e pdf das pastas liberadas. PDF digitalizado é só imagem, e ele avisa que não dá.
+- Cole um texto grande e diga ou escreva "lê o que eu colei".
+- Durante a leitura: "pausa", "continua", "mais devagar", "mais rápido", "volta um pouco" e "para". Os botões ficam no alto da tela.
+- Qualquer outro pedido pausa a leitura. Diga "continua" para voltar ao mesmo ponto.
+- Quem lê é a sua voz escolhida. Se ela for de fora do PC, como a do Google, a leitura só começa com um clique seu, porque o texto iria para lá.
+
 ### Modo sem censura
 
 Opcional e desligado por padrão. Serve para conversar com um modelo local que não recusa assuntos, por exemplo em ficção, pesquisa ou estudo de segurança.
