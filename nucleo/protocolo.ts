@@ -4,7 +4,10 @@ import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
-import type { AgenteId, Atividade, Compromisso, Config, Desenho, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Rotina, Servico, Tarefa } from './tipos';
+import type { ModoDeVolta } from './copia';
+import type { ResumoCopia } from './ferramentas/copias';
+import type { Lembranca } from './lembrancas';
+import type { AgenteId, Atividade, Compromisso, Config, Desenho, EstadoNucleo, EstadoPc, Lembrete, Nivel, Nota, Rotina, Servico, Tarefa } from './tipos';
 
 /** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
 
@@ -33,7 +36,9 @@ export interface Retrato {
   lembretes: Lembrete[];
   compromissos: Compromisso[];
   notas: Nota[];
-  fatos: Fato[];
+  /** Só as mais novas: a memória inteira pode ter milhares. */
+  memoria: { total: number; criados: number; ultimas: Lembranca[] };
+  copias: ResumoCopia[];
   rotinas: Rotina[];
   atividades: Atividade[];
   servicos: Servico[];
@@ -78,6 +83,11 @@ export type DoCliente =
   | { tipo: 'testar'; provedor: string }
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
   | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean }
+  | { tipo: 'procurar_memoria'; busca: string }
+  | { tipo: 'copia'; fazer: 'criar' }
+  | { tipo: 'copia'; fazer: 'baixar'; nome: string }
+  /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */
+  | { tipo: 'copia'; fazer: 'restaurar'; modo: ModoDeVolta; nome?: string; conteudo?: string }
   | { tipo: 'cancelar_servico'; id: string };
 
 export type DoServidor =
@@ -101,6 +111,8 @@ export type DoServidor =
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
+  | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
+  | { tipo: 'copia'; nome: string; conteudo: string }
   | { tipo: 'mostrar'; aba: 'voz' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }

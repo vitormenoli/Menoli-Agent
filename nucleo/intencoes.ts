@@ -74,6 +74,31 @@ function interpretarAcesso(cru: string): Pedido | null {
   return modo ? { acao: 'mudar_agente', args: { modo: modo[1] ? 'analisar' : 'editar' } } : null;
 }
 
+/** "cadê o html que você criou?", "o que você lembra do canal?", "faz um backup". */
+function interpretarMemoria(texto: string, agora: Date): Pedido | null {
+  const n = normalizar(texto);
+  if (/^(?:faz|faca|fazer|cria|crie|salva|salve|quero)(?: (?:um|o|seu))? (?:novo )?backup(?: (?:(?:d[aeo]|tudo|seu|sua|suas|que|voce|vc|sabe|aprendeu|memoria|tudo que)\b ?)*)?(?: ?agora)?$/.test(n)) return { acao: 'fazer_backup', args: {} };
+  if (/^(?:restaura|restaure|restaurar|recupera|recupere|volta|volte)(?: (?:o|do|para o|pro|seu))* (?:ultimo )?backup$/.test(n)) return { acao: 'restaurar_backup', args: {} };
+  const pasta = /^(?:guarda|guarde|salva|salve|coloca|coloque|deixa|deixe|manda|mande) (?:o |os |seu |seus |uma copia d[eo] )*backups? (?:também |tambem )?(?:em|na|no|para|pra|pro) (?:a |o )?(?:pasta )?((?:[a-z]:[\\/]|\/).+)$/i.exec(texto);
+  if (pasta) return { acao: 'pasta_do_backup', args: { caminho: limparPontas(pasta[1]!) } };
+  const depois = (re: RegExp): string | null => { const m = re.exec(n); return m ? limparPontas(texto.slice(m.index + m[0].length)) : null; };
+  if (/^o que (?:e que )?(?:voce|vc) (?:ja )?(?:sabe|lembra|guardou|aprendeu)(?: (?:sobre|de) mim)?$|^(?:mostra|abre|le) (?:a )?(?:sua )?memoria$/.test(n)) return { acao: 'buscar_memoria', args: {} };
+  const busca = depois(/^(?:o que (?:e que )?(?:voce|vc) (?:(?:ja )?(?:sabe|lembra|guardou|aprendeu)|tem (?:guardado )?na memoria)|(?:voce |vc )?(?:se )?lembra|procur[ae] na (?:sua )?memoria|busc[ae] na (?:sua )?memoria) (?:sobre|d[aeo]s?|daquel[ea]s?|dess[ea]s?|por|pel[ao])\b/);
+  // "lembra de gravar às 15h" é um lembrete, e "lembra do que eu falei?" precisa da conversa.
+  if (busca && !extrairQuando(busca, agora) && !/^(?:mim$|que\b|quando\b|como\b|\p{L}+[aei]r\b)/iu.test(busca)) return { acao: 'buscar_memoria', args: { busca } };
+  return null;
+}
+
+const FEZ = '(?:criou|fez|gerou|montou|escreveu|salvou)';
+function interpretarCriado(texto: string): Pedido | null {
+  const n = normalizar(texto);
+  if (new RegExp(`^(?:o que|quais (?:arquivos|coisas|projetos|pastas)|que arquivos|tudo que) (?:e que |que )?(?:voce|vc) (?:ja )?(?:me )?${FEZ}(?: (?:pra|para) mim| ate (?:agora|hoje)| por aqui| hoje)*$|^(?:mostra|lista|ver|abre) (?:tudo |os arquivos |as coisas |o )(?:o )?que (?:voce|vc) (?:ja )?${FEZ}(?: (?:pra|para) mim)?$|^(?:mostra |ver |abre )?(?:o )?(?:seu )?historico (?:do que|de tudo que) (?:voce|vc) (?:ja )?${FEZ}$`).test(n)) return { acao: 'ver_criados', args: {} };
+  const m = new RegExp(`^(?:cade|kd|onde (?:e que )?(?:esta|ta|ficou|fica|foi parar|voce (?:salvou|colocou|deixou|botou)|vc (?:salvou|colocou|deixou|botou))|qual (?:e )?(?:o )?caminho d[aeo]|(?:voce |vc )?(?:se )?lembra d(?:[aeo]s?|aquel[ea]s?|ess[ea]s?)|ach[ae]|mostr[ae])(?: (?:o|a|os|as|aquel[ea]s?|ess[ea]s?))? (.+?),? que (?:eu (?:te )?pedi (?:pra|para) (?:voce |vc )?(?:criar|fazer|gerar|montar|escrever|salvar)|(?:voce|vc) (?:me |ja )*${FEZ})(?: (?:pra|para) mim| ontem| hoje| antes| outro dia| semana passada)*$`).exec(n);
+  if (m) return { acao: 'ver_criados', args: { busca: m[1]! } };
+  const onde = /^onde (?:e que )?(?:voce|vc) (?:me )?(?:salvou|colocou|deixou|botou|criou|fez) (?:(?:o|a|os|as|aquel[ea]s?|ess[ea]s?) )?(.+)$/.exec(n);
+  return onde ? { acao: 'ver_criados', args: { busca: onde[1]! } } : null;
+}
+
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
@@ -114,6 +139,10 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (fato && !extrairQuando(fato, agora)) return { acao: 'lembrar_fato', args: { texto: fato } };
   const esquece = depois(/^(?:esquece|esqueca)(?: que| de que)\b/);
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };
+
+  // O que ele mesmo fez vem antes de procurar no disco: a memória sabe o caminho.
+  const memoria = interpretarCriado(texto) ?? interpretarMemoria(texto, agora);
+  if (memoria) return memoria;
 
   const cancelar = /^(?:cancela|cancelar|desmarca|desmarcar|apaga|apagar) (?:o |a |meu |minha )?(lembrete|tarefa|compromisso|reuniao)\b(?: (?:de|do|da|com))?/.exec(n);
   if (cancelar) {

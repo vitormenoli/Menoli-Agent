@@ -19,6 +19,9 @@
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
 | "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
+| "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
+| "o que você lembra sobre o canal?" | Procura na memória dele: veja [Memória e backup](#memória-e-backup) |
+| "faz um backup" | Guarda o que ele sabe em um arquivo |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
@@ -61,6 +64,23 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Editar guarda a versão anterior, e "desfaz" volta a última ação.
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+
+### Memória e backup
+
+Ele guarda o que vale para depois: preferências, regras, decisões, projetos e **cada arquivo que criou**, com o caminho e o seu pedido. Nada expira. Em cada conversa a IA recebe só um resumo curto, e procura o resto quando precisa.
+
+- "Lembra que eu gravo às terças" guarda. "Esquece que eu gravo às terças" apaga, e "desfaz" traz de volta.
+- "O que você já criou?" lista tudo. "Onde você salvou a página da barbearia?" vai direto.
+- Ele também aprende sozinho com a conversa. Para guardar só o que você pedir, diga "para de aprender sozinho".
+- Senhas e chaves não entram.
+- Tudo fica em um texto que você pode abrir e corrigir: `memoria/completa.md`, na pasta de dados. O caminho aparece em **Configurações > Memória**.
+
+**Backup.** Em **Configurações > Memória** ficam os botões **Fazer backup agora** e **Restaurar backup**. Ele também faz um por dia e guarda os 14 últimos. Os que você pede nunca são apagados.
+
+- Vão a memória, os arquivos criados (só o caminho, não o arquivo), notas, tarefas, agenda, rotinas, formas e o jeito dele. Chaves, a medida da sua voz, pastas liberadas e permissões ficam de fora.
+- **Juntar** traz só o que falta. **Trocar tudo** volta ao que era no dia do backup. Antes dos dois, ele guarda um backup de como está agora.
+- Em **Guardar outra cópia em**, escolha outro disco ou a pasta do seu OneDrive ou Google Drive. Para levar para outro PC, use **Salvar em outro lugar** e, no outro, **Escolher um arquivo de backup**.
+- O backup é um texto sem senha. Guarde onde só você entra.
 
 ### Achar pelo assunto
 

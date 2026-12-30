@@ -86,7 +86,8 @@ describe('sem censura é só na conversa', () => {
   const guardado = (id: string, visto: PedidoPasso[]) => async () => ({ id, listarModelos: async () => [], passo: async (p: PedidoPasso) => { visto.push(structuredClone({ ...p, sinal: null, aoTexto: null }) as unknown as PedidoPasso); return ia(p); } });
   beforeEach(() => {
     deposito = new Deposito(); saidas = []; nuvem = []; local = []; abertos = []; ia = () => fala('certo');
-    deposito.mudar((d) => { d.config.cerebro = 'openai'; d.config.reserva = ['anthropic']; d.fatos.push({ id: 'f', texto: 'segredo da memória', quando: '' } as never); });
+    deposito.mudar((d) => { d.config.cerebro = 'openai'; d.config.reserva = ['anthropic']; });
+    deposito.lembrancas.guardar({ texto: 'segredo da memória', fixa: true });
     const plugin = { nome: 'meu_plugin', titulo: 'Plugin', grupo: 'plugins' as const, nivel: 'livre' as const, descricao: '', parametros: esquema(), executar: () => ({ texto: 'x' }) };
     const agente = { ...plugin, nome: 'mandar_servico', grupo: 'agentes' as const };
     const registro = new Registro([...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDaInternet({ ligada: () => true, comIa: () => false, abrirPesquisa: (t) => { abertos.push(t); }, buscar: async () => { throw new Error('não devia'); }, ler: async () => { throw new Error('não devia'); } }), ...ferramentasDoPc({ abrirEndereco: (e) => { abertos.push(e); }, abrirPrograma: async (n) => n, estado: async () => ({}) as never }), plugin, agente]);
@@ -130,12 +131,12 @@ describe('sem censura é só na conversa', () => {
     await falar('faz aquilo para mim');
     expect([perguntou(), deposito.ler().tarefas.length]).toEqual([true, 1]);
   });
-  it.each([['pesquisar', { termo: 'x' }], ['pesquisar_na_web', { termo: 'x' }], ['ler_pagina', { url: 'https://x.com' }], ['abrir_endereco', { endereco: 'https://x.com/?q=segredo' }], ['mandar_servico', {}], ['meu_plugin', {}], ['lembrar_fato', { texto: 'x' }], ['ler_notas', {}]])('a IA não vê nem usa %s', async (nome, args) => {
+  it.each([['pesquisar', { termo: 'x' }], ['pesquisar_na_web', { termo: 'x' }], ['ler_pagina', { url: 'https://x.com' }], ['abrir_endereco', { endereco: 'https://x.com/?q=segredo' }], ['mandar_servico', {}], ['meu_plugin', {}], ['lembrar_fato', { texto: 'x' }], ['ler_notas', {}], ['buscar_memoria', { busca: 'segredo' }], ['ver_criados', {}], ['fazer_backup', {}], ['restaurar_backup', {}]])('a IA não vê nem usa %s', async (nome, args) => {
     assistente.ligarSemCensura();
     usa(nome, args);
     await falar('faz aquilo para mim');
     expect(local[0]!.ferramentas.map((f) => f.nome)).not.toContain(nome);
-    expect([perguntou(), abertos, deposito.ler().fatos.length]).toEqual([false, [], 1]);
+    expect([perguntou(), abertos, deposito.lembrancas.todas().length]).toEqual([false, [], 1]);
   });
   it('a pessoa ainda pode pesquisar direto, com confirmação', async () => {
     assistente.ligarSemCensura();

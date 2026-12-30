@@ -4,6 +4,9 @@
 
 Em preparação: ainda não dá para baixar.
 
+- **Memória que não some.** Tudo que ele aprende fica guardado neste PC, sem limite de conversas. Ele leva um resumo curto para cada conversa e procura o resto quando precisa.
+- **Lembra do que já criou.** "Cadê aquele html que você fez?" mostra o arquivo, o caminho, a data e o que você tinha pedido, mesmo que você tenha mudado o arquivo de pasta por ele. Depois é só dizer "abre o 1".
+- **Backup e restauração.** Dois botões em Configurações, na aba Memória, ou "faz um backup" e "restaura o backup". Um por dia sai sozinho, e dá para guardar outra cópia em outro disco ou na sua nuvem.
 - **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.
 - **Acha arquivo pelo assunto.** "Acha aquele contrato do aluguel" olha nome, tipo, data e o que está escrito dentro, tudo neste PC. Mostra até 5 e pergunta qual abrir.
 - **Pesquisa na internet e lê páginas.** "O que saiu de novo sobre o Blender?" ou "resume esse site: …", e ele responde com os links na tela. Com o Claude Code como cérebro funciona sem chave. Com outra IA, você pode colar uma chave do Tavily ou do Brave; sem chave, ele procura só na Wikipédia. "Desliga a internet" corta tudo isso.
