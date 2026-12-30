@@ -1,7 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
-import { limparPontas, normalizar } from './texto';
+import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
 
@@ -33,6 +33,8 @@ function pastaNova(texto: string): string | null {
   if (!t || /[\\/]/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
   return lugar ? `${lugar}/${t}` : t;
 }
+
+const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
 export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
@@ -82,19 +84,26 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   }
 
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
-  if (arquivo) return { acao: 'buscar_arquivos', args: { termo: arquivo } };
+  const nomeDoArquivo = arquivo && semGentileza(arquivo, true);
+  if (nomeDoArquivo) return { acao: 'buscar_arquivos', args: { termo: nomeDoArquivo } };
 
   const pasta = depois(/^(?:cri[ae]|criar|faz|faca)(?: (?:uma|a))?(?: nova)? pasta\b(?: nova\b)?/);
   if (pasta) {
-    const caminho = pastaNova(pasta);
+    const caminho = pastaNova(semGentileza(pasta, true));
     if (caminho) return { acao: 'criar_pasta', args: { caminho } };
   }
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
-  if (ver) return { acao: 'listar_pasta', args: { caminho: ver } };
-  const principal = new RegExp(`^(?:abr[ae]|abrir) (?:(?:a|o|os|as|meus?|minhas?) )*(${LUGAR})$`).exec(n);
-  if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
-  const abrirPasta = depois(/^(?:abr[ae]|abrir)(?: (?:a|minha))? pasta\b(?: d[eoa]s?\b)?(?: (?:meus?|minhas?)\b)?/);
-  if (abrirPasta) return { acao: 'abrir_arquivo', args: { caminho: abrirPasta } };
+  if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
+
+  const abrir = depois(new RegExp(`^${PODE}(?:abr(?:[ae]|ir)|inici(?:[ae]|ar)|execut(?:[ae]|ar)|entr(?:[ae]|ar) n[oa])\\b`));
+  // "o OBS pra eu gravar": o motivo não faz parte do nome.
+  const aberto = abrir && semGentileza(semGentileza(abrir).replace(/\s+(?:pra|para) (?:eu|a gente|gente|n[oó]s) \S.*$/i, ''));
+  if (aberto) {
+    const principal = new RegExp(`^(?:(?:a|o|os|as|meus?|minhas?) )*(${LUGAR})$`).exec(normalizar(aberto));
+    if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
+    const daPasta = /^(?:(?:a|minha)\s+)?pasta\s+(?:d[eoa]s?\s+)?(?:(?:meus?|minhas?)\s+)?(\S.*)$/i.exec(aberto);
+    if (daPasta) return { acao: 'abrir_arquivo', args: { caminho: daPasta[1]! } };
+  }
 
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);
   if (lembrar !== null) {
@@ -112,7 +121,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (tarefa) return { acao: 'criar_tarefa', args: { texto: tarefa } };
   if (/\b(?:minhas|quais|listar?|mostra)\b.*\btarefas\b|\bo que falta fazer\b/.test(n)) return { acao: 'listar_tarefas', args: {} };
   if (/\b(?:minhas|quais|listar?|mostra|le)\b.*\bnotas\b/.test(n)) return { acao: 'ler_notas', args: {} };
-  const nota = depois(/^(?:anot[ae](?: ai| isso)?|tom[ae] nota|escrev[ae] uma nota)\b(?: que| de)?/);
+  const nota = depois(/^(?:anot[ae](?: ai| isso)?|tom[ae] nota|escrev[ae] uma nota)\b(?: (?:pra|para) (?:mim|gente|a gente|nos)\b)?(?: que\b| de\b)?/);
   if (nota) return { acao: 'anotar', args: { texto: nota } };
 
   if (
@@ -122,14 +131,19 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     || /^como (?:e que )?(?:esta|este e|ta|anda|vai)(?: o)? (?:meu |este )?(?:pc|computador)$/.test(n)
   ) return { acao: 'estado_pc', args: {} };
 
-  const busca = depois(/^(?:pesquis[ae]|busc[ae]|procur[ae])\b(?: (?:no google|na internet))?(?: (?:por|sobre))?/);
-  if (busca) return { acao: 'pesquisar', args: { termo: busca } };
+  const busca = depois(new RegExp(`^${PODE}(?:pesquis(?:[ae]|ar)|busc(?:[ae]|ar)|procur(?:[ae]|ar))\\b`));
+  if (busca) {
+    // "agora" fica: em "pesquisa o que está passando agora", ele muda a busca.
+    const termo = semGentileza(limparPontas(semGentileza(busca, true).replace(/^(?:(?:no google|na internet)(?=\s|$)\s*)?(?:(?:por|sobre)\s+)?/i, '')), true);
+    if (termo) return { acao: 'pesquisar', args: { termo } };
+  }
 
-  const alvo = depois(/^(?:abr[ae]|abrir|inici[ae]|execut[ae]|entr[ae] n[oa])\b(?: (?:o|a|os|as|meu|minha))?(?: (?:site|programa|aplicativo|app)(?: d[oa])?)?/);
-  if (alvo) {
+  if (aberto) {
+    // O espaço depois do artigo é obrigatório: sem ele, "OBS" virava "BS" e "aí" virava "í".
+    const alvo = limparPontas(aberto.replace(/^(?:(?:o|a|os|as)\s+)?(?:(?:meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
     const chave = normalizar(alvo);
     if (Object.hasOwn(SITES, chave)) return { acao: 'abrir_site', args: { site: chave } };
-    return { acao: 'abrir_programa', args: { nome: alvo } };
+    if (alvo) return { acao: 'abrir_programa', args: { nome: alvo } };
   }
   return null;
 }
