@@ -28,6 +28,8 @@ let app: Aplicativo;
 let porta: number;
 let deposito: DepositoEmArquivo;
 let cofre: Cofre;
+let copiarNoPc: (texto: string) => void;
+let vigiando = false;
 
 beforeAll(async () => {
   mkdirSync(join(pasta, 'web'));
@@ -35,7 +37,7 @@ beforeAll(async () => {
   writeFileSync(join(pasta, 'segredo.txt'), 'não pode sair');
   deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
   cofre = new Cofre(join(pasta, 'chaves'));
-  app = new Aplicativo({ deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso() });
+  app = new Aplicativo({ areaDeCopia: { vigia: (f) => { copiarNoPc = f; return { existe: true, ligar: (sim) => { vigiando = sim; }, fechar() {} }; }, copiar: async () => undefined }, deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso() });
   porta = await app.iniciar(0);
 });
 afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });
@@ -88,6 +90,42 @@ describe('memória e backup pela tela', () => {
     await aviso('não é um backup');
     c.ws.close();
   });
+});
+
+it('o histórico do copiar liga por voz só depois do clique', async () => {
+  const c = await entrar();
+  const perguntas = () => c.chegou.filter((m) => m.tipo === 'confirmacao') as Array<Extract<DoServidor, { tipo: 'confirmacao' }>>;
+  c.mandar({ tipo: 'falar', id: 'hc1', texto: 'liga o histórico do copiar' });
+  await vi.waitFor(() => expect(perguntas()).toHaveLength(1));
+  expect(vigiando).toBe(false);
+  c.mandar({ tipo: 'confirmar', id: perguntas()[0]!.pedido.id, aceita: false });
+  await new Promise((ok) => setTimeout(ok, 50));
+  expect(vigiando).toBe(false);
+  c.mandar({ tipo: 'falar', id: 'hc2', texto: 'liga o histórico do copiar' });
+  await vi.waitFor(() => expect(perguntas()).toHaveLength(2));
+  c.mandar({ tipo: 'confirmar', id: perguntas()[1]!.pedido.id, aceita: true });
+  await vi.waitFor(() => expect(vigiando).toBe(true));
+  c.mandar({ tipo: 'falar', id: 'hc3', texto: 'desliga o histórico do copiar' });
+  await vi.waitFor(() => expect(vigiando).toBe(false));
+  c.ws.close();
+});
+
+it('o histórico do copiar liga pela tela, mostra só o começo, não vai para o disco e some ao desligar', async () => {
+  const c = await entrar();
+  const copiados = () => (c.chegou.filter((m) => m.tipo === 'retrato').at(-1) as Extract<DoServidor, { tipo: 'retrato' }>).retrato.copiados;
+  copiarNoPc('antes de ligar');
+  expect(vigiando).toBe(false);
+  c.mandar({ tipo: 'configurar', config: { guardarCopiados: true } });
+  await vi.waitFor(() => expect(vigiando).toBe(true));
+  copiarNoPc(`trecho copiado ${'abc '.repeat(100)}`);
+  await vi.waitFor(() => expect(copiados().itens).toHaveLength(1));
+  expect(copiados().itens[0]!.previa).toHaveLength(120);
+  deposito.salvar();
+  expect(readFileSync(join(pasta, 'dados.json'), 'utf8')).not.toContain('trecho copiado');
+  c.mandar({ tipo: 'configurar', config: { guardarCopiados: false } });
+  await vi.waitFor(() => expect(copiados().itens).toHaveLength(0));
+  expect(vigiando).toBe(false);
+  c.ws.close();
 });
 
 describe('portas de entrada', () => {

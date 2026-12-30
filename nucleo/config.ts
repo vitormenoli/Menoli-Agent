@@ -24,6 +24,7 @@ export function configPadrao(): Config {
     autonomo: '',
     internet: true,
     teleprompter: { ...TELEPROMPTER },
+    guardarCopiados: false,
     qualidade: 'normal',
     voz: {
       ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, mutado: false, semNome: false, aoVivo: false, aoVivoMinutos: 30, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', vozGoogle: VOZ_GOOGLE_PADRAO, modeloGoogle: MODELO_VOZ_GOOGLE, velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
@@ -143,6 +144,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || m.autonomo === 'tudo' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
+    guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),
       espelhar: sim(tp.espelhar, atual.teleprompter.espelhar), seguirVoz: sim(tp.seguirVoz, atual.teleprompter.seguirVoz),

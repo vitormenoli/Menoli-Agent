@@ -1,3 +1,4 @@
+import { falouDoCopiado } from '../copiados';
 import { LETRA, RITMO, TELEPROMPTER } from '../teleprompter';
 import { acharJeito, ehDireto, JEITOS } from '../personalidades';
 import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
@@ -37,15 +38,17 @@ export interface Painel {
   soDono(): Promise<boolean>;
   /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
   desligarSemCensura(): boolean;
+  /** Este sistema consegue guardar o que a pessoa copia. */
+  guardaCopiados?(): boolean;
 }
 
 type Mudanca = Record<string, unknown>;
 /** O degrau acima do modo autônomo. */
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'internet', 'aprender', 'copias', 'teleprompter', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
-/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo e ver a tela só ligam depois do clique na confirmação. */
+/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela e o histórico do copiar só ligam depois do clique na confirmação. */
 export function soPermitido(m: Mudanca): Mudanca {
   const certo = Object.keys(m).every((k) => RAIZ.includes(k))
     && Object.keys((m.voz ?? {}) as Mudanca).every((k) => DA_VOZ.includes(k))
@@ -246,6 +249,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const semIa = c.cerebro === 'comandos' ? ' Vai aparecer quando você escolher uma IA: sem ela, minhas respostas são prontas.' : '';
         return { m: { ...novo, ...(novo.jeito === 'padrao' ? { direto: false } : {}) }, texto: `${novo.jeito === 'padrao' ? 'Certo, voltei ao meu jeito normal.' : novo.jeito === 'meu' ? `Combinado, vou falar assim: ${novo.jeitoMeu}.` : `Combinado, jeito ${nome}.`}${semIa}` };
       }
+      case 'historico_do_copiar': {
+        if (!p.guardaCopiados?.()) return semMudar('O histórico do copiar só existe no Windows por enquanto.');
+        if (ligar(valor)) return c.guardarCopiados ? semMudar('O histórico do copiar já está ligado.') : { m: { guardarCopiados: true }, texto: 'Pronto, guardo o que você copiar daqui para a frente, só até eu fechar. Diga "o que eu copiei" para ver a lista.' };
+        return c.guardarCopiados ? { m: { guardarCopiados: false }, texto: 'Pronto, desliguei o histórico do copiar e esqueci o que estava nele.' } : semMudar('O histórico do copiar já está desligado.');
+      }
       case 'teleprompter': {
         const t = c.teleprompter;
         const n = normalizar(valor);
@@ -305,7 +313,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
@@ -314,6 +322,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           const minutos = minutosDitos(String(a.valor));
           return { titulo: 'Ligar o modo autônomo', botao: 'Ligar', detalhe: `${minutos ? `Por ${minutos % 60 ? `${minutos} minutos` : minutos === 60 ? '1 hora' : `${minutos / 60} horas`}` : 'Até você desligar'}\n\n${AUTONOMO_FAZ}\n\n${AUTONOMO_PERGUNTA}` };
         }
+        if (a.opcao === 'historico_do_copiar' && ligar(String(a.valor)) && !p.ler().guardarCopiados && p.guardaCopiados?.()) return { titulo: 'Guardar o que você copia', botao: 'Guardar', detalhe: 'Até 30 textos, só enquanto eu estiver aberto. Nada vai para o disco, e a IA só recebe um deles quando você pedir. O que parece senha, chave, código ou cartão fica de fora, mas isso pode falhar.' };
         if (a.opcao === 'ver_tela' && ligar(String(a.valor)) && !p.ler().verTela) return { titulo: 'Deixar eu ver sua tela', botao: 'Deixar', detalhe: 'Só fotografo quando você pedir, e pergunto antes de cada foto. Ela vai para a IA que você estiver usando, com tudo que aparecer na tela, e não é guardada neste PC.' };
         if (a.opcao !== 'voz' || soTom(String(a.valor)) || doGoogle(String(a.valor)) || /\b(?:pc|computador|embutida)\b/.test(normalizar(String(a.valor)))) return null;
         const voz = acharNoPainel(String(a.valor));
@@ -325,6 +334,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && p.ler().voz.mutado && ['mutar', 'escuta', 'sem_nome'].includes(String(a.opcao)) && !/\bmic|\bmut|desmut|\bouv|\bouc|\bescut/.test(normalizar(pedido))) throw new ErroFerramenta('O microfone está mutado e a pessoa não pediu para ligar.');
         if (origem === 'ia' && a.opcao === 'voz' && !pediuVoz(pedido)) throw new ErroFerramenta('A pessoa não pediu outra voz. Para falar mais fino ou mais grosso, use a opção tom.');
         if (origem === 'ia' && a.opcao === 'autonomo' && (ligar(String(a.valor)) || pediuTudo(String(a.valor))) && !/\bpermit|\bliber|\bbypass|\bbloque|\bautonom|\bautomatic|\bsozinh|\bpergunt|\bpedi|\bpede|\bpeca|\bconfirm|\bautoriz|\bpermiss/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu o modo autônomo.');
+        if (origem === 'ia' && a.opcao === 'historico_do_copiar' && ligar(String(a.valor)) && !falouDoCopiado(pedido)) throw new ErroFerramenta('A pessoa não pediu para guardar o que ela copia.');
         if (origem === 'ia' && a.opcao === 'ver_tela' && ligar(String(a.valor)) && !/\btela\b|\bmonitor|\bolh|\bve(?:r|ja|ndo|jo)?\b|\benxerg/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu para eu ver a tela.');
         // O texto livre entra nas instruções, então só vale o que a própria pessoa disse.
         if (origem === 'ia' && a.opcao === 'jeito') {
@@ -340,7 +350,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         // Antes de mudar: a prévia cobre o tempo de a voz nova carregar.
         if (previa) p.emitir({ tipo: 'previas', vozes: [{ id: previa, nome: nomeDaVoz(previa) }], agora: true });
         await p.mudar(m);
-        // Desfazer nunca pode ligar de novo o modo autônomo nem ver a tela: para isso existe o clique.
+        // Desfazer nunca pode ligar de novo o histórico do copiar, o modo autônomo nem ver a tela: para isso existe o clique.
+        if ('guardarCopiados' in m) return { texto, ...(m.guardarCopiados ? { desfazer: async () => { await p.mudar({ guardarCopiados: false }); return 'Pronto, desliguei e esqueci o que estava guardado.'; } } : {}) };
         if ('autonomo' in m) return { texto, ...(m.autonomo ? { desfazer: async () => { await p.mudar({ autonomo: '' }); return 'Pronto, desliguei. Voltei a perguntar antes.'; } } : {}) };
         if ('verTela' in m) return { texto, ...(m.verTela ? { desfazer: async () => { await p.mudar({ verTela: false }); return 'Pronto, não vejo mais sua tela.'; } } : {}) };
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };

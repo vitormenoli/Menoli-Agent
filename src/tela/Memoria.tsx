@@ -106,12 +106,27 @@ function OQueEleSabe() {
   );
 }
 
+function HistoricoDoCopiar() {
+  const { copiados: { existe, itens }, config } = useEstado((s) => s.retrato)!;
+  if (!existe) return null;
+  return (
+    <section className="fatos"><h3>Histórico do copiar</h3>
+      <Chave nome="Guardar os textos que eu copio" dica="Até 30, só enquanto o Menoli estiver aberto. Nada vai para o disco, e a IA só recebe um deles quando você pedir. O que parece senha, chave, código ou cartão fica de fora, mas isso pode falhar: apague se aparecer algo que não devia." ligada={config.guardarCopiados} aoMudar={(guardarCopiados) => configurar({ guardarCopiados })} />
+      {config.guardarCopiados && (itens.length ? <>
+        <span className="junto"><button onClick={() => acao('limpar_copiados', {})}>Limpar tudo</button></span>
+        <ul>{itens.map((i, n) => <li key={i.id}><span>{i.previa}{i.letras > i.previa.length ? '…' : ''}<small>{n + 1}, às {new Date(i.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></span><button onClick={() => acao('copiar_de_novo', { id: i.id })}>Copiar</button></li>)}</ul>
+      </> : <p className="nada">Vazio. Só entra o que você copiar daqui para a frente.</p>)}
+    </section>
+  );
+}
+
 export function Memoria() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
       <Backup />
       <OQueEleSabe />
+      <HistoricoDoCopiar />
       <section className="fatos"><h3>Notas</h3>
         {!r.notas.length && <p className="nada">Diga "anota que..." para guardar uma ideia.</p>}
         <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
