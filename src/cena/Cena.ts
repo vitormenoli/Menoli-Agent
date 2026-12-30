@@ -46,8 +46,8 @@ void main(){
   vec4 mv=modelViewMatrix*vec4(p,1.);
   vec3 vn=normalize(normalMatrix*n);
   vBorda=1.-abs(vn.z); vFrente=smoothstep(-.7,.4,vn.z);
-  vLuz=.35+.65*smoothstep(-.4,.7,r+som*.8)+dir.w*(.55+som*.8);
-  gl_PointSize=tamanho*(.55+sorte*.9+som*.7)*mix(.86,1.,bola)/-mv.z;
+  vLuz=mix(.5,.35,bola)+.65*smoothstep(-.4,.7,r+som*.8)+dir.w*(.7+som*.8);
+  gl_PointSize=tamanho*(.55+sorte*.9+som*.7)*mix(1.55+dir.w*.35,1.,bola)/-mv.z;
   gl_Position=projectionMatrix*mv;
 }`;
 const PONTOS_F = /* glsl */ `
@@ -56,8 +56,8 @@ void main(){
   float a=smoothstep(.5,.08,length(gl_PointCoord-.5)); if(a<.02)discard;
   float da=vCor.a*propria;
   vec3 c=mix(mix(base,vCor.rgb,da),mix(claro,vCor.rgb*1.5+.06,da),vLuz*vLuz*.55+vBorda*.25);
-  float corpo=mix(.62+vBorda*.7,.35+vBorda*1.05,vBola);
-  float cobre=mix((.55+vBorda*.45)*mix(.25,1.,vFrente),.35+vBorda*.65,vBola);
+  float corpo=mix(1.05+vBorda*.75+max(vLuz-1.,0.)*.8,.35+vBorda*1.05,vBola);
+  float cobre=mix((.8+vBorda*.35)*mix(.1,1.,vFrente),.35+vBorda*.65,vBola);
   gl_FragColor=vec4(c*brilho*corpo,a*(.18+vLuz*.62)*mix(cobre,1.,opaco));
   #include <colorspace_fragment>
 
@@ -286,6 +286,7 @@ export class Cena {
     this.relogio += dt;
     if (u.troca.value < 1) u.troca.value = Math.min(1, u.troca.value + dt / (this.calmo.matches ? 0.3 : 1.7));
     u.propria.value += ((this.estado === 'erro' ? 0.15 : 1) - u.propria.value) * k;
+    this.nucleo.rotation.x += ((this.nuvem?.tomba ?? 0) - this.nucleo.rotation.x) * k;
     const comMiolo = this.miolo.scale.x + ((this.nuvem?.esfera ? 1 : 0.001) - this.miolo.scale.x) * k;
     this.miolo.scale.setScalar(comMiolo);
     this.miolo.visible = comMiolo > 0.02;
@@ -299,7 +300,8 @@ export class Cena {
       a.grupo.children[0]!.rotation.z += dt * a.velocidade * (1 + m.giro * 4) * suave;
       a.grupo.scale.setScalar(chegada * (1 + u.som.value * 0.05 * (i + 1)));
       a.material.color.copy(u.base.value);
-      a.material.opacity = a.opacidade * (0.55 + m.brilho * 0.5) * chegada;
+      // Com um desenho na frente, os anéis recuam para não riscar o rosto dele.
+      a.material.opacity = a.opacidade * (0.55 + m.brilho * 0.5) * chegada * (0.4 + 0.6 * u.bolaB.value);
     });
     this.tamanho += (this.config!.tamanho - this.tamanho) * k;
     this.conjunto.scale.setScalar((0.6 + 0.4 * chegada) * this.tamanho);
@@ -308,7 +310,7 @@ export class Cena {
     if (this.poeira) this.poeira.rotation.z += dt * 0.006 * suave;
     if (this.bloom) {
       // O personagem é um objeto iluminado: brilho forte apagaria o rosto dele.
-      this.bloom.strength = comAvatar ? 0.16 : 0.42 + u.som.value * 0.35 + m.brilho * 0.12;
+      this.bloom.strength = comAvatar ? 0.16 : (0.42 + u.som.value * 0.35 + m.brilho * 0.12) * (0.55 + 0.45 * u.bolaB.value);
       this.bloom.threshold = comAvatar ? 0.85 : 0.22;
     }
     if (this.composer) this.composer.render(); else this.render.render(this.cena, this.camera);

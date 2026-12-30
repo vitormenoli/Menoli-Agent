@@ -32,6 +32,26 @@ const FALAS: Array<[RegExp, string]> = [
   [/\b(?:instala|baixa|como uso|comecar)\w*/, 'É rápido: clone o repositório do GitHub, rode npm install e depois npm start. O assistente de primeira vez cuida do resto.'],
 ];
 
+/** Um desenho como uma IA escreveria, para dar para ver na demonstração. */
+const DRAGAO = `esfera 0 -0.2 0 1.1 1.4 1 #3fbf6b
+esfera 0 -0.25 0.28 0.75 1.05 0.6 #ffd27a
+linha 0 0.35 0.1 0 0.95 0.35 0.42 #3fbf6b
+esfera 0 1.1 0.45 0.72 0.6 0.75 #3fbf6b
+esfera 0 0.98 0.85 0.48 0.34 0.5 #3fbf6b
+esfera -0.2 1.25 0.75 0.17 0.2 0.12 #ffe14d brilho espelho
+cone -0.22 1.5 0.25 0.16 0.5 0.16 -25 0 14 #fff1cf espelho
+linha -0.35 0.35 -0.2 -1.25 1.25 -0.45 0.09 #3fbf6b espelho
+linha -1.25 1.25 -0.45 -1.95 0.55 -0.5 0.07 #3fbf6b espelho
+linha -1.25 1.25 -0.45 -1.3 0.1 -0.45 0.06 #3fbf6b espelho
+caixa -0.95 0.6 -0.42 0.75 0.75 0.04 0 0 38 #ff7a4d espelho
+esfera -0.38 -0.95 0.25 0.42 0.3 0.62 #3fbf6b espelho
+esfera -0.52 -0.1 0.42 0.2 0.45 0.24 0 0 -24 #3fbf6b espelho
+linha 0 -0.7 -0.4 0.85 -1 -0.6 0.3 #3fbf6b
+linha 0.85 -1 -0.6 1.5 -0.7 -0.5 0.18 #3fbf6b
+cone 1.62 -0.55 -0.48 0.34 0.42 0.1 0 0 -40 #ff7a4d
+cone 0 0.75 -0.2 0.1 0.3 0.22 -40 0 0 #ff7a4d
+cone 0 0.35 -0.5 0.12 0.36 0.26 -70 0 0 #ff7a4d`;
+
 class CerebroSimulado implements Provedor {
   readonly id = 'demo';
   listarModelos = async () => ['cerebro-simulado'];
@@ -39,6 +59,8 @@ class CerebroSimulado implements Provedor {
     const ultima = p.mensagens.at(-1);
     const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
     await esperar(1100, p.sinal);
+    if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
+    if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
     const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
     for (const palavra of texto.split(/(?<= )/)) { await esperar(38, p.sinal); p.aoTexto(palavra); }
     return { texto, chamadas: [] };

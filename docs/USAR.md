@@ -58,6 +58,12 @@ Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma 
 
 O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone".
 
+### Mudar de forma
+
+"Vira uma galáxia", "vira um gato", "muda de forma" ou "volta a ser a esfera". A lista com prévias fica em **Configurações > Aparência**.
+
+Se a forma não existe, peça mesmo assim: "vira um dragão". Com uma IA ligada, eu escrevo o meu próprio desenho, com até 48 peças simples (esferas, caixas, cones, linhas), e guardo na lista. São no máximo 24 desenhos. O desenho é só uma lista de medidas e cores, conferida pelo app: nunca é um programa. Modelos menores desenham mais simples.
+
 ### Só a minha voz
 
 Desligado por padrão. Em **Configurações > Voz**, leia 5 frases e eu passo a ignorar outras pessoas e a TV. Precisa da escuta embutida e de um modelo de 28 MB. "Escuta o convidado" libera qualquer pessoa por 10 minutos, e "para" funciona com qualquer voz.

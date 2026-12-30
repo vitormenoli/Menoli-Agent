@@ -137,6 +137,20 @@ function naPeca(p: Peca, s: Sorteio): Ponto {
   return { p: [q[0] + p.em[0], q[1] + p.em[1], q[2] + p.em[2]], n: girar(unitario(n), g) };
 }
 
+/** O contrário de `girar`, na ordem inversa. */
+const desgirar = (v: V3, [a, b, c]: V3): V3 => girar(girar(girar(v, [0, 0, -c]), [0, -b, 0]), [-a, 0, 0]);
+
+/** O ponto está dentro desta peça? Serve para tirar o que ficaria escondido no meio do corpo. */
+function dentro(p: Peca, q: V3): boolean {
+  if (p.tipo === 'anel' || p.tipo === 'linha' || p.brilho) return false;
+  const d = desgirar([q[0] - p.em[0], q[1] - p.em[1], q[2] - p.em[2]], p.giro.map((x) => (x * Math.PI) / 180) as V3);
+  const [x, y, z] = d.map((v, i) => v / ((p.medida[i]! / 2) * 0.96)) as V3;
+  if (p.tipo === 'esfera') return x * x + y * y + z * z < 1;
+  if (Math.abs(y) >= 1) return false;
+  if (p.tipo === 'caixa') return Math.abs(x) < 1 && Math.abs(z) < 1;
+  return Math.hypot(x, z) < (p.tipo === 'cone' ? (1 - y) / 2 : 1);
+}
+
 function esfera(i: number, n: number): Ponto {
   const y = 1 - (2 * (i + 0.5)) / n;
   const r = Math.sqrt(1 - y * y);
@@ -149,7 +163,7 @@ function esfera(i: number, n: number): Ponto {
 /** Ponto e brilho de cada forma que sai de uma conta. */
 const CONTAS: Record<string, (s: Sorteio) => Ponto & { luz?: number }> = {
   galaxia: (s) => {
-    if (s() < 0.2) { const u = naEsfera(s); const r = 0.42 * Math.cbrt(s()); return { p: [u[0] * r, u[1] * r * 0.7, u[2] * r], n: u, luz: 0.7 }; }
+    if (s() < 0.2) { const u = naEsfera(s); const r = 0.42 * Math.cbrt(s()); return { p: [u[0] * r, u[1] * r * 0.7, u[2] * r], n: u, luz: 0.15 }; }
     const r = 0.25 + 1.6 * Math.sqrt(s());
     const espalha = () => (s() + s() + s() - 1.5) * 0.24;
     const a = Math.floor(s() * 3) * (VOLTA / 3) + r * 2.3 + espalha() * 1.6;
@@ -246,6 +260,8 @@ export interface Forma {
   chamada: RegExp;
   /** Tem cara de frente: balança em vez de rodar, para não mostrar as costas. */
   frente?: boolean;
+  /** Tombada para a câmera, em radianos, para não ser vista de lado. */
+  tomba?: number;
   pecas?: Peca[];
 }
 const pronta = (t: string): Peca[] => { const r = lerPecas(t); if ('erro' in r) throw new Error(r.erro); return r.pecas; };
@@ -254,7 +270,7 @@ const pronta = (t: string): Peca[] => { const r = lerPecas(t); if ('erro' in r) 
 export const FORMAS: readonly Forma[] = [
   { id: 'esfera', nome: 'Esfera', chamada: /^(?:esfera|bola|bolinha|nucleo|orbe|normal|padrao|original|de sempre)$/ },
   { id: 'personagem', nome: 'Personagem', chamada: /^(?:personagem|bonec[oa]|bonequinho|avatar|gente|pessoa)$/, frente: true, pecas: pronta(BONECO) },
-  { id: 'galaxia', nome: 'Galáxia', chamada: /^(?:galaxia|via lactea)$/ },
+  { id: 'galaxia', nome: 'Galáxia', chamada: /^(?:galaxia|via lactea)$/, tomba: 0.72 },
   { id: 'dna', nome: 'DNA', chamada: /^(?:dna|helice)$/ },
   { id: 'coracao', nome: 'Coração', chamada: /^coracao$/, frente: true },
   { id: 'cristal', nome: 'Cristal', chamada: /^(?:cristal|diamante|gema|joia)$/ },
@@ -280,7 +296,7 @@ export function acharForma(texto: string, desenhos: readonly Desenho[] = []): { 
 function dasPecas(pecas: readonly Peca[], n: number, s: Sorteio): Nuvem {
   const todas = pecas.flatMap((p) => p.espelho ? [{ p, x: 1 }, { p, x: -1 }] : [{ p, x: 1 }]);
   // Peça pequena, como um olho, ganha mais pontos do que a área dela daria.
-  const pesos = todas.map(({ p }) => Math.max(area(p), 0.001) ** 0.72 * (p.brilho ? 1.7 : 1));
+  const pesos = todas.map(({ p }) => Math.max(area(p), 0.001) ** 0.66 * (p.brilho ? 2.2 : 1));
   const soma = pesos.reduce((x, y) => x + y, 0);
   const pos = new Float32Array(n * 3);
   const dir = new Float32Array(n * 4);
@@ -292,7 +308,8 @@ function dasPecas(pecas: readonly Peca[], n: number, s: Sorteio): Nuvem {
     const ate = k === todas.length - 1 ? n : Math.round((acumulado / soma) * n);
     const c = p.cor ? [1, 3, 5].map((j) => (parseInt(p.cor!.slice(j, j + 2), 16) / 255) ** 2.2) : [0, 0, 0];
     for (; i < ate; i++) {
-      const q = naPeca(p, s);
+      let q = naPeca(p, s);
+      for (let vez = 0; vez < 5 && !p.brilho && todas.some((o) => o.p !== p && dentro(o.p, [q.p[0] * x * o.x, q.p[1], q.p[2]])); vez++) q = naPeca(p, s);
       pos.set([q.p[0] * x, q.p[1], q.p[2]], i * 3);
       dir.set([q.n[0] * x, q.n[1], q.n[2], p.brilho ? 1 : 0], i * 4);
       cor.set([c[0]!, c[1]!, c[2]!, p.cor ? 1 : 0], i * 4);
@@ -309,19 +326,19 @@ function caber(v: Nuvem): Nuvem {
   const meio = min.map((m, e) => (m + max[e]!) / 2);
   let longe = 0;
   for (let i = 0; i < v.pos.length; i += 3) longe = Math.max(longe, Math.hypot(v.pos[i]! - meio[0]!, v.pos[i + 1]! - meio[1]!, v.pos[i + 2]! - meio[2]!));
-  const escala = 1.86 / (longe || 1);
+  const escala = 1.74 / (longe || 1);
   for (let i = 0; i < v.pos.length; i++) v.pos[i] = (v.pos[i]! - meio[i % 3]!) * escala;
   return v;
 }
 
 /** Espalha `n` pontos na forma. Id desconhecido, como o de um desenho apagado, vira a esfera. */
-export function nuvemDe(id: string, desenhos: readonly Desenho[], n: number): Nuvem & { esfera: boolean; frente: boolean } {
+export function nuvemDe(id: string, desenhos: readonly Desenho[], n: number): Nuvem & { esfera: boolean; frente: boolean; tomba: number } {
   const s = sorteador(7);
   const desenho = desenhos.find((d) => d.id === id);
   const forma = FORMAS.find((f) => f.id === id);
   const lido = desenho ? lerPecas(desenho.pecas) : null;
   const pecas = lido && 'pecas' in lido ? lido.pecas : forma?.pecas;
-  if (pecas) return { ...caber(dasPecas(pecas, n, s)), esfera: false, frente: desenho ? true : forma?.frente === true };
+  if (pecas) return { ...caber(dasPecas(pecas, n, s)), esfera: false, frente: desenho ? true : forma?.frente === true, tomba: 0 };
   const conta = CONTAS[id];
   const v: Nuvem = { pos: new Float32Array(n * 3), dir: new Float32Array(n * 4), cor: new Float32Array(n * 4) };
   for (let i = 0; i < n; i++) {
@@ -329,7 +346,7 @@ export function nuvemDe(id: string, desenhos: readonly Desenho[], n: number): Nu
     v.pos.set(q.p, i * 3);
     v.dir.set([...q.n, q.luz ?? 0], i * 4);
   }
-  return { ...(conta ? caber(v) : v), esfera: !conta, frente: forma?.frente === true };
+  return { ...(conta ? caber(v) : v), esfera: !conta, frente: forma?.frente === true, tomba: forma?.tomba ?? 0 };
 }
 
 /** "Vira um gato", "muda de forma", "volta a ser a esfera". O que não é forma conhecida fica para a IA desenhar. */
