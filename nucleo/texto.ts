@@ -26,7 +26,8 @@ export function separarAtivacao(texto: string, nome: string, grafias: readonly s
   const re = new RegExp(`^\\s*(?:(?:ei|oi|ola|e ai|hey|ok|fala|bom dia|boa tarde|boa noite)[\\s,]+)?${padraoDoNome(nome)}(?![\\p{L}\\p{N}])[\\s,.!?:;-]*`, 'u');
   const m = re.exec(normalizar(limpo));
   const semLigacao = (t: string) => t.replace(/^[eé][,\s]+(?=\S)/i, '').trim();
-  if (m) return { chamou: true, resto: semLigacao(limpo.slice(m[0].length).trim()) };
+  // "Bom dia, Menoli" sozinho já é um pedido.
+  if (m) return { chamou: true, resto: semLigacao(limpo.slice(m[0].length).trim()) || (/^\s*bom dia\b/.test(m[0]) ? 'Bom dia' : '') };
   const parecido = nomeParecido(limpo, nome, grafias);
   return parecido === null ? { chamou: false, resto: limpo.trim() } : { chamou: true, resto: semLigacao(parecido) };
 }

@@ -25,6 +25,7 @@ export function configPadrao(): Config {
     internet: true,
     teleprompter: { ...TELEPROMPTER },
     guardarCopiados: false,
+    diario: false,
     jogoSozinho: true,
     qualidade: 'normal',
     voz: {
@@ -146,6 +147,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || m.autonomo === 'tudo' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
+    diario: sim(m.diario, atual.diario),
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),

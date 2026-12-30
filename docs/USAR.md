@@ -140,6 +140,24 @@ No Windows, diga "liga o histórico do copiar" e confirme na tela, ou ligue em *
 
 Imagens e arquivos não entram, nem o que o programa de senhas marca como particular, nem o que parece senha, chave, código de verificação ou cartão. Essa última parte é um palpite pelo formato do texto: uma senha feita de palavras comuns pode passar.
 
+### Memória do dia
+
+No Windows, diga "liga a memória do dia" e confirme na tela, ou ligue em **Configurações**, na aba **Memória**. Vem desligada. Ligada, o Menoli anota qual programa está na frente, o título da janela e o horário, enquanto ele estiver aberto.
+
+- "o que eu fiz hoje?", "o que eu fiz ontem à tarde?", "o que eu fiz na segunda?"
+- "quanto tempo fiquei no Premiere hoje?". Vale também para um site, pelo título da aba.
+- "onde eu parei?" mostra as últimas janelas antes de uma pausa de meia hora ou mais, ou antes de hoje.
+- "apaga a memória do dia", "esquece a memória do dia de hoje" ou "da última hora" apaga de vez, depois do seu ok.
+- "desliga a memória do dia" para de anotar. O que já estava guardado continua até você apagar.
+
+Fica só neste PC, em um arquivo que só abre com a sua conta do Windows, por 14 dias, e não entra no backup. Os títulos das janelas aparecem só na tela: a IA recebe o nome dos programas e o tempo, e no modo gravação os títulos não aparecem nem na tela. Depois de 5 minutos sem mexer no PC ele para de contar, a não ser com algo em tela cheia.
+
+Ele não lê teclas nem o que está dentro das janelas. Senhas, bancos, navegação privada, programas abertos como administrador e a sua lista de "nunca olhar" ficam de fora. O reconhecimento é pelo título, então pode falhar: apague se aparecer algo que não devia.
+
+### Bom dia
+
+"Bom dia, Menoli" responde com a data, a agenda, os lembretes e as tarefas. Com a memória do dia ligada, diz também onde você parou. Se um disco estiver quase cheio, ele avisa. Se você tiver uma rotina chamada "bom dia", é ela que roda.
+
 ### Escrever e colar
 
 Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem manda é o botão.

@@ -1,5 +1,6 @@
 import type { PedidoDaMini } from './mini';
 import type { ResumoCopiado } from './copiados';
+import type { ResumoDiario } from './diario';
 import type { EstadoJogo } from './jogo';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
@@ -47,6 +48,7 @@ export interface Retrato {
   gravacao: Gravacao | null;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
+  diario: ResumoDiario;
   jogo: EstadoJogo & { /** Este sistema sabe quando há um jogo em tela cheia. */ percebe: boolean };
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;

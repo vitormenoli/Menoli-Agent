@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { falarContagem, lerCopia, type ModoDeVolta } from '../../nucleo/copia';
+import { DIAS_GUARDADOS, tempoCurto } from '../../nucleo/diario';
 import { quandoFoi, type ResumoCopia } from '../../nucleo/ferramentas/copias';
 import { caminhosDaLembranca, diaFalado, type Lembranca } from '../../nucleo/lembrancas';
 import { acao, configurar, enviar, useEstado } from '../estado';
@@ -106,6 +107,21 @@ function OQueEleSabe() {
   );
 }
 
+function MemoriaDoDia() {
+  const { diario: { existe, hoje, dias }, config } = useEstado((s) => s.retrato)!;
+  if (!existe) return null;
+  const esquecer = (quanto: string) => acao('apagar_memoria_do_dia', { quanto });
+  return (
+    <section className="fatos"><h3>Memória do dia</h3>
+      <Chave nome="Anotar o que eu uso no PC" dica={`O programa da frente, o título da janela e o horário, por ${DIAS_GUARDADOS} dias. Fica só neste PC, cifrado, e a IA recebe só os programas e o tempo. Senhas, bancos, navegação privada e a lista de "nunca olhar" ficam de fora, mas isso pode falhar.`} ligada={config.diario} aoMudar={(diario) => configurar({ diario })} />
+      {hoje.length > 0 && <ul>{hoje.map((p) => <li key={p.programa}><span>{p.programa}<small>{tempoCurto(p.ms)} hoje</small></span></li>)}</ul>}
+      {config.diario && !hoje.length && <p className="nada">Ainda sem nada hoje.</p>}
+      {(config.diario || dias > 0) && <p className="dica">Pergunte "o que eu fiz ontem?", "quanto tempo fiquei no Premiere hoje?" ou "onde eu parei?".</p>}
+      {dias > 0 && <span className="junto"><button onClick={() => esquecer('ultima_hora')}>Esquecer a última hora</button><button onClick={() => esquecer('hoje')}>Esquecer hoje</button><button onClick={() => esquecer('tudo')}>Apagar tudo</button></span>}
+    </section>
+  );
+}
+
 function HistoricoDoCopiar() {
   const { copiados: { existe, itens }, config } = useEstado((s) => s.retrato)!;
   if (!existe) return null;
@@ -126,6 +142,7 @@ export function Memoria() {
     <div className="grade">
       <Backup />
       <OQueEleSabe />
+      <MemoriaDoDia />
       <HistoricoDoCopiar />
       <section className="fatos"><h3>Notas</h3>
         {!r.notas.length && <p className="nada">Diga "anota que..." para guardar uma ideia.</p>}

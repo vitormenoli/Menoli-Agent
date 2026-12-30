@@ -147,6 +147,8 @@ export interface Config {
   jogoSozinho: boolean;
   /** Guardar na memória do programa os últimos textos copiados. Só liga com clique. */
   guardarCopiados: boolean;
+  /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
+  diario: boolean;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;

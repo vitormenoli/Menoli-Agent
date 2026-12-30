@@ -108,6 +108,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Tom e velocidade | Medidos em três vozes gravadas em arquivo |
 | Aviso de microfone no mudo | Testado na tela com um microfone simulado |
 | Resolver o erro da tela | Pedidos, limpeza da pesquisa, travas e continuação testados com foto e IA simuladas. Bloco de comando e botão Copiar vistos em um navegador sem janela. Com uma foto real, uma IA de verdade ou dentro do aplicativo: **não testado** |
+| Memória do dia e bom dia | Contas, frases, limites, apagar e o arquivo cifrado testados. No Windows, o nome e o título de uma janela de teste são lidos de verdade a cada versão. Um dia inteiro de uso, tela bloqueada e filme em tela cheia: **não testado** |
 | Ver a tela | Regras testadas com fotos simuladas. A lista de janelas foi testada no Windows com dois monitores, e uma imagem gerada no código chegou ao Claude Code de verdade. Fotografar pela tela do app e outras IAs: **não testado** |
 | Ver imagens e assistir a vídeos | Testado de ponta a ponta no Linux com um vídeo de verdade em WebM, a escuta real e uma IA de mentira. MP4 no aplicativo, imagem pelo Codex e IA de verdade: **não testado** |
 | Vídeo do YouTube pelo Gemini | **Não testado** com chave real |
