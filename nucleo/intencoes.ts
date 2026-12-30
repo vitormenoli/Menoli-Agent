@@ -1,7 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
-import { limparPontas, normalizar } from './texto';
+import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
 
@@ -13,13 +13,7 @@ export const SITES: Record<string, string> = {
   spotify: 'https://open.spotify.com/', twitch: 'https://www.twitch.tv/', reddit: 'https://www.reddit.com/',
 };
 
-/** Tira do fim o que é só jeito de pedir: "Discord pra mim, por favor" vira "Discord". */
-function semGentileza(nome: string): string {
-  const FIM = /(?:^|[\s,]+)(?:(?:pra|para) (?:mim|a gente|gente|n[oó]s)|por favor|pfv|por gentileza|a[ií])$/i;
-  let limpo = limparPontas(nome);
-  while (FIM.test(limpo)) limpo = limparPontas(limpo.replace(FIM, ''));
-  return limpo;
-}
+const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
 export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
@@ -87,7 +81,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (tarefa) return { acao: 'criar_tarefa', args: { texto: tarefa } };
   if (/\b(?:minhas|quais|listar?|mostra)\b.*\btarefas\b|\bo que falta fazer\b/.test(n)) return { acao: 'listar_tarefas', args: {} };
   if (/\b(?:minhas|quais|listar?|mostra|le)\b.*\bnotas\b/.test(n)) return { acao: 'ler_notas', args: {} };
-  const nota = depois(/^(?:anot[ae](?: ai| isso)?|tom[ae] nota|escrev[ae] uma nota)\b(?: que| de)?/);
+  const nota = depois(/^(?:anot[ae](?: ai| isso)?|tom[ae] nota|escrev[ae] uma nota)\b(?: (?:pra|para) (?:mim|gente|a gente|nos)\b)?(?: que\b| de\b)?/);
   if (nota) return { acao: 'anotar', args: { texto: nota } };
 
   if (
@@ -97,16 +91,21 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     || /^como (?:e que )?(?:esta|este e|ta|anda|vai)(?: o)? (?:meu |este )?(?:pc|computador)$/.test(n)
   ) return { acao: 'estado_pc', args: {} };
 
-  const busca = depois(/^(?:pesquis[ae]|busc[ae]|procur[ae])\b(?: (?:no google|na internet))?(?: (?:por|sobre))?/);
-  if (busca) return { acao: 'pesquisar', args: { termo: busca } };
+  const busca = depois(new RegExp(`^${PODE}(?:pesquis(?:[ae]|ar)|busc(?:[ae]|ar)|procur(?:[ae]|ar))\\b`));
+  if (busca) {
+    // "agora" fica: em "pesquisa o que está passando agora", ele muda a busca.
+    const termo = semGentileza(limparPontas(semGentileza(busca, true).replace(/^(?:(?:no google|na internet)(?=\s|$)\s*)?(?:(?:por|sobre)\s+)?/i, '')), true);
+    if (termo) return { acao: 'pesquisar', args: { termo } };
+  }
 
-  // "abre aí o Discord pra mim": o nome é só "Discord". O \b evita comer o começo de "OBS" ou "agenda".
-  const pedido = depois(/^(?:abr[ae]|abrir|inici[ae]|execut[ae]|entr[ae] n[oa])\b(?: ai\b)?(?: (?:pra|para) (?:mim|gente|a gente|nos)\b)?(?: (?:o|a|os|as|meu|minha)\b)?(?: (?:site|programa|aplicativo|app)\b(?: d[oa]\b)?)?/);
-  const alvo = pedido && semGentileza(pedido);
-  if (alvo) {
+  const abrir = depois(new RegExp(`^${PODE}(?:abr(?:[ae]|ir)|inici(?:[ae]|ar)|execut(?:[ae]|ar)|entr(?:[ae]|ar) n[oa])\\b`));
+  if (abrir) {
+    const resto = semGentileza(abrir);
+    // O espaço depois do artigo é obrigatório: sem ele, "OBS" virava "BS" e "aí" virava "í".
+    const alvo = limparPontas(resto.replace(/^(?:(?:o|a|os|as|meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
     const chave = normalizar(alvo);
     if (Object.hasOwn(SITES, chave)) return { acao: 'abrir_site', args: { site: chave } };
-    return { acao: 'abrir_programa', args: { nome: alvo } };
+    if (alvo) return { acao: 'abrir_programa', args: { nome: alvo } };
   }
   return null;
 }

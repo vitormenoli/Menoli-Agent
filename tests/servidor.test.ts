@@ -158,6 +158,12 @@ describe('programas', () => {
     if (p === 'o b s') return expect(() => escolherPrograma(lista, p)).toThrow();
     expect(escolherPrograma(lista, p).nome).toBe(r);
   });
+  it.each([['Discorde', 'Discord'], ['Discrod', 'Discord'], ['Disquord', 'Discord']])('sugere o nome parecido, sem abrir: %s', (p, r) => {
+    expect(() => escolherPrograma([{ nome: 'Discord', id: '1' }, { nome: 'Uninstall Discord', id: '2' }, { nome: 'Calculadora', id: '3' }], p)).toThrow(`Você quis dizer "${r}"?`);
+  });
+  it('não sugere nada quando nenhum nome é parecido', () => {
+    expect(() => escolherPrograma([{ nome: 'Discord', id: '1' }], 'Photoshop')).toThrow(/menu Iniciar\.$/);
+  });
   it('pergunta quando há dúvida e não abre desinstalador', () => {
     expect(() => escolherPrograma(lista, 'visual studio')).toThrow('Achei mais de um');
     expect(() => escolherPrograma(lista, 'uninstall discord')).toThrow('Não achei');

@@ -60,6 +60,31 @@ describe('intenções', () => {
     ['abre OBS', 'abrir_programa', { nome: 'OBS' }],
     ['abre agenda', 'abrir_site', { site: 'agenda' }],
     ['abre o site do YouTube aí', 'abrir_site', { site: 'youtube' }],
+    ['abre o Discord aí pra gente', 'abrir_programa', { nome: 'Discord' }],
+    ['abre o Discord para mim por favor', 'abrir_programa', { nome: 'Discord' }],
+    ['abre o Discord pra nós, pfv', 'abrir_programa', { nome: 'Discord' }],
+    ['abre o Discord aí, por gentileza', 'abrir_programa', { nome: 'Discord' }],
+    ['abre o Discord agora', 'abrir_programa', { nome: 'Discord' }],
+    ['abre o Discord rapidinho pra mim', 'abrir_programa', { nome: 'Discord' }],
+    ['Abre o Discord pra mim agora, por favor.', 'abrir_programa', { nome: 'Discord' }],
+    ['abre aí o Discord', 'abrir_programa', { nome: 'Discord' }],
+    ['abre ai o Discord', 'abrir_programa', { nome: 'Discord' }],
+    ['abre lá o Discord', 'abrir_programa', { nome: 'Discord' }],
+    ['abre aí pra mim o Discord', 'abrir_programa', { nome: 'Discord' }],
+    ['pode abrir o Discord?', 'abrir_programa', { nome: 'Discord' }],
+    ['você pode abrir o Discord pra mim?', 'abrir_programa', { nome: 'Discord' }],
+    ['dá pra abrir o Discord?', 'abrir_programa', { nome: 'Discord' }],
+    ['inicia o programa Discord aí', 'abrir_programa', { nome: 'Discord' }],
+    ['Abre o Agora', 'abrir_programa', { nome: 'Agora' }],
+    ['abre o agora', 'abrir_programa', { nome: 'agora' }],
+    ['abre o Jornal Agora', 'abrir_programa', { nome: 'Jornal Agora' }],
+    ['abre AI Studio', 'abrir_programa', { nome: 'AI Studio' }],
+    ['pesquisa receita de bolo pra mim', 'pesquisar', { termo: 'receita de bolo' }],
+    ['pesquisa aí pra gente no Google sobre Three.js, por favor', 'pesquisar', { termo: 'Three.js' }],
+    ['pode pesquisar o que está passando agora?', 'pesquisar', { termo: 'o que está passando agora' }],
+    ['anota pra mim que o café acabou', 'anotar', { texto: 'o café acabou' }],
+    ['cria uma tarefa de comprar presente pra mim', 'criar_tarefa', { texto: 'comprar presente pra mim' }],
+    ['anota comprar presente pra mim', 'anotar', { texto: 'comprar presente pra mim' }],
     ['pesquisa sobre Three.js', 'pesquisar', { termo: 'Three.js' }],
     ['quanto tem de placa livre?', 'estado_pc', {}],
     ['como tá o meu PC', 'estado_pc', {}],
@@ -76,7 +101,8 @@ describe('intenções', () => {
     expect(p('me lembra amanhã às 9 de ligar pro banco')).toEqual({ acao: 'criar_lembrete', args: { texto: 'ligar pro banco', quando: em(31, 12, 9) } });
   });
   it('pede horário quando falta', () => expect(p('me lembra de beber água')).toEqual({ acao: 'criar_lembrete', args: { texto: 'beber água' } }));
-  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
+  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor', 'abre agora', 'pesquisa pra mim', 'anota pra mim'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
+  it('lembrete para a pessoa mantém o texto', () => expect(p('me lembra de comprar presente pra mim às 15h')).toEqual({ acao: 'criar_lembrete', args: { texto: 'comprar presente pra mim', quando: em(30, 12, 15) } }));
   it('deixa conversa livre para a IA', () => {
     for (const t of ['me conta uma piada', 'qual a capital da França', '']) expect(p(t)).toBeNull();
   });
