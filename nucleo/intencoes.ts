@@ -1,6 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
+import { interpretarForma } from './formas';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -12,6 +13,59 @@ export const SITES: Record<string, string> = {
   claude: 'https://claude.ai/', chatgpt: 'https://chatgpt.com/', netflix: 'https://www.netflix.com/',
   spotify: 'https://open.spotify.com/', twitch: 'https://www.twitch.tv/', reddit: 'https://www.reddit.com/',
 };
+
+const LUGAR = 'area de trabalho|desktop|documentos|downloads|imagens|fotos|videos|musicas';
+const NO_LUGAR = `(?:n[oa]s?|em|dentro d[eoa]s?) (?:meus? |minhas? |pasta (?:d[eoa]s? )?)*(${LUGAR})`;
+const CHAMADA = '(?:chamada|com (?:o )?nome(?: de)?|de nome|que (?:se )?cham[ae])';
+
+/** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
+function pastaNova(texto: string): string | null {
+  let t = texto;
+  let lugar = '';
+  const tirar = (re: string): RegExpExecArray | null => new RegExp(re).exec(normalizar(t));
+  const antes = tirar(`^${NO_LUGAR}(?= ${CHAMADA} )`);
+  if (antes) { lugar = antes[1]!; t = limparPontas(t.slice(antes[0].length)); }
+  const chamada = tirar(`^${CHAMADA} `);
+  if (chamada) t = limparPontas(t.slice(chamada[0].length));
+  const fim = lugar ? null : tirar(`^(.+?) ${NO_LUGAR}$`);
+  if (fim) { lugar = fim[2]!; t = limparPontas(t.slice(0, fim[1]!.length)); }
+  const n = normalizar(t);
+  // "de backup", "pra colocar as fotos" e "Fotos e move tudo pra lá" não são nomes.
+  if (!t || /[\\/]/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
+  return lugar ? `${lugar}/${t}` : t;
+}
+
+/** Pastas liberadas e agentes. "remove a pasta X" sem falar em acesso não entra: pode ser apagar. */
+function interpretarAcesso(cru: string): Pedido | null {
+  const t = cru.replace(/^(?:(?:você |voce )?(?:pode|consegue) )/i, '');
+  const n = normalizar(t);
+  if (/^(?:(?:quais|que|em quais|em que|a quais) (?:sao as )?pastas (?:que )?(?:(?:voce|vc) (?:tem acesso|pode (?:mexer|acessar|usar)|acessa|mexe)|(?:estao |foram )?liberadas|(?:d?os )?agentes (?:usam|trabalham|tem acesso))|onde (?:e que )?(?:(?:voce|vc) (?:pode mexer|tem acesso|mexe)|(?:os |seus )?agentes (?:ficam|trabalham|estao)|(?:ficam|estao|trabalham) (?:os |seus )?agentes)|(?:mostr[ae]|list[ae]|me diz|diz|qual (?:e )?|quais (?:sao )?) ?(?:o |os )?caminhos? d(?:as pastas(?: liberadas| dos agentes)?|os agentes)|(?:mostr[ae]|list[ae]) (?:as )?pastas (?:liberadas|dos agentes))$/.test(n)) return { acao: 'ver_acessos', args: {} };
+
+  if (/^(?:(?:quais|que|em quais|em que|onde|a quais)\b.*\bpastas\b.*\b(?:enxerga|ve|acessa|acesso|mexer?|liberei|escolhi)|onde (?:ficam?|estao|esta|ta|tao) (?:o |os )?(?:claude code|open ?code|seus dados|suas pastas|suas coisas)|qual (?:e )?(?:o )?(?:(?:caminho|pasta) d[oa]s? )?(?:claude code|open ?code|seu agente|agente padrao)|qual agente (?:voce|vc) usa|(?:o que|quais arquivos) (?:voce|vc) (?:pode|consegue) (?:acessar|enxergar)|quais (?:sao )?(?:os )?seus acessos)$/.test(n)) return { acao: 'ver_acessos', args: {} };
+  // Pergunta não é ordem: "você mexe no PC inteiro?" só conta como está.
+  if (/^(?:liber(?:a|e|ar)|desbloque(?:ia|ie|ar)) (?:o )?(?:acesso (?:ao|no|do) )?(?:meu )?(?:pc|computador)(?: inteiro| todo)?$|^(?:mex(?:e|a|er)|procur(?:a|e|ar)) (?:em arquivos )?no (?:meu )?(?:pc|computador) (?:inteiro|todo)$|^da acesso (?:total )?ao (?:meu )?(?:pc|computador)(?: inteiro| todo)?$/.test(n)) return { acao: 'mudar_alcance', args: { alcance: 'pc' } };
+  if (/^(?:volta a |volte a )?(?:mex(?:e|a|er)|fi(?:ca|que)|acess(?:a|e|ar)) (?:so|somente|apenas) nas (?:minhas )?pastas (?:escolhidas|liberadas|que eu (?:escolhi|liberei))$|^tir(?:a|e|ar) (?:o |seu |o seu )?acesso (?:ao|do) (?:meu )?(?:pc|computador)(?: inteiro| todo)?$/.test(n)) return { acao: 'mudar_alcance', args: { alcance: 'pastas' } };
+
+  const noDisco = (p: string) => p.replace(/^(.+?) (?:do|no) (?:meu )?(?:disco|hd|ssd|drive) ([a-z])$/i, (_t, nome: string, disco: string) => `${disco.toUpperCase()}:\\${nome}`);
+  const alvo = (p: string) => limparPontas(semGentileza(p)).replace(/^(?:(?:a |as |à |o |minha |meu |nova |pasta (?:d[aeo] |chamada )?))+/i, '').trim();
+  const pedir = (acao: string, lista: string, p: string): Pedido | null => { const pasta = noDisco(alvo(p)); return pasta && !/^(?:tudo|ess[ea]|est[ea]|isso|ela|ele)\b/i.test(pasta) ? { acao: 'mudar_pastas', args: { acao, lista, pasta } } : null; };
+  const AGENTES = '(?:os |seus |o )?(?:agentes?|claude code|opencode)';
+  let m = new RegExp(`^(?:liber(?:a|e|ar)|adicion(?:a|e|ar)|coloc(?:a|que|ar)|dá acesso|da acesso) (?:o )?(?:acesso )?(?:(?:à|a|para a|pra) )?(?:minha )?pasta (.+?) (?:para |pra |pr|p|n|a)${AGENTES}$`, 'i').exec(t);
+  if (m) return pedir('liberar', 'agentes', m[1]!);
+  m = /^(?:adicion(?:a|e|ar)|coloc(?:a|que|ar)) (?:a )?(?:minha )?pasta (.+?) nas (?:suas )?pastas liberadas$/i.exec(t) ?? /^(?:liber(?:a|e|ar)(?: o acesso)?|dá acesso|da acesso) (?:(?:à|a|para a|pra) )?(?:minha )?pasta (.+?)(?: (?:para|pra) (?:você|voce|vc))?$/i.exec(t);
+  if (m) return pedir('liberar', 'arquivos', m[1]!);
+  m = new RegExp(`^(?:tir(?:a|e|ar)|remov(?:a|e|er)) (?:o acesso d${AGENTES} (?:à|a) pasta (.+)|(?:a )?pasta (.+?) d${AGENTES})$`, 'i').exec(t);
+  if (m) return pedir('tirar', 'agentes', m[1] ?? m[2]!);
+  m = /^(?:(?:tir(?:a|e|ar)|remov(?:a|e|er)) (?:o |seu |o seu )?acesso (?:da|à|a) pasta (.+)|(?:tir(?:a|e|ar)|remov(?:a|e|er)) (?:a )?pasta (.+?) das (?:suas )?(?:pastas )?liberadas)$/i.exec(t);
+  if (m) return pedir('tirar', 'arquivos', m[1] ?? m[2]!);
+  m = new RegExp(`^(?:us(?:a|e|ar)|deix(?:a|e|ar)|coloc(?:a|que|ar)) (?:a )?pasta (.+?) como (?:pasta )?padr[ãa]o d${AGENTES}$`, 'i').exec(t);
+  if (m) return pedir('padrao', 'agentes', m[1]!);
+
+  const agente = /^(?:us[ae]|deix[ae]|coloca|coloque|troca|muda) (?:o )?(?:agente padrao (?:para|pra|pro) (?:o )?)?(claude code|opencode|open code)(?: como (?:o )?agente padrao)?$/.exec(n);
+  if (agente && n.includes('agente padrao')) return { acao: 'mudar_agente', args: { agente: agente[1] === 'claude code' ? 'claude-code' : 'opencode' } };
+  const modo = /^(?:deix[ae]|coloca|coloque) (?:os )?agentes (?:(?:so|somente|apenas) (analisar(?:em)?|ler(?:em)?)|(?:criar(?:em)? e )?(editar(?:em)?)(?: (?:os )?arquivos)?)$/.exec(n);
+  return modo ? { acao: 'mudar_agente', args: { modo: modo[1] ? 'analisar' : 'editar' } } : null;
+}
 
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
@@ -30,6 +84,12 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
+
+  const acesso = interpretarAcesso(texto);
+  if (acesso) return acesso;
+
+  const forma = interpretarForma(texto);
+  if (forma) return forma;
 
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;
@@ -63,7 +123,26 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   }
 
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
-  if (arquivo) return { acao: 'buscar_arquivos', args: { termo: arquivo } };
+  const nomeDoArquivo = arquivo && semGentileza(arquivo, true);
+  if (nomeDoArquivo) return { acao: 'buscar_arquivos', args: { termo: nomeDoArquivo } };
+
+  const pasta = depois(/^(?:cri[ae]|criar|faz|faca)(?: (?:uma|a))?(?: nova)? pasta\b(?: nova\b)?/);
+  if (pasta) {
+    const caminho = pastaNova(semGentileza(pasta, true));
+    if (caminho) return { acao: 'criar_pasta', args: { caminho } };
+  }
+  const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
+  if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
+
+  const abrir = depois(new RegExp(`^${PODE}(?:abr(?:[ae]|ir)|inici(?:[ae]|ar)|execut(?:[ae]|ar)|entr(?:[ae]|ar) n[oa])\\b`));
+  // "o OBS pra eu gravar": o motivo não faz parte do nome.
+  const aberto = abrir && semGentileza(semGentileza(abrir).replace(/\s+(?:pra|para) (?:eu|a gente|gente|n[oó]s) \S.*$/i, ''));
+  if (aberto) {
+    const principal = new RegExp(`^(?:(?:a|o|os|as|meus?|minhas?) )*(${LUGAR})$`).exec(normalizar(aberto));
+    if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
+    const daPasta = /^(?:(?:a|minha)\s+)?pasta\s+(?:d[eoa]s?\s+)?(?:(?:meus?|minhas?)\s+)?(\S.*)$/i.exec(aberto);
+    if (daPasta) return { acao: 'abrir_arquivo', args: { caminho: daPasta[1]! } };
+  }
 
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);
   if (lembrar !== null) {
@@ -98,11 +177,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (termo) return { acao: 'pesquisar', args: { termo } };
   }
 
-  const abrir = depois(new RegExp(`^${PODE}(?:abr(?:[ae]|ir)|inici(?:[ae]|ar)|execut(?:[ae]|ar)|entr(?:[ae]|ar) n[oa])\\b`));
-  if (abrir) {
-    const resto = semGentileza(abrir);
+  if (aberto) {
     // O espaço depois do artigo é obrigatório: sem ele, "OBS" virava "BS" e "aí" virava "í".
-    const alvo = limparPontas(resto.replace(/^(?:(?:o|a|os|as|meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
+    const alvo = limparPontas(aberto.replace(/^(?:(?:o|a|os|as)\s+)?(?:(?:meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
     const chave = normalizar(alvo);
     if (Object.hasOwn(SITES, chave)) return { acao: 'abrir_site', args: { site: chave } };
     if (alvo) return { acao: 'abrir_programa', args: { nome: alvo } };

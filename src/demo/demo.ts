@@ -6,11 +6,15 @@ import { ferramentasDoCriador } from '../../nucleo/criador';
 import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
+import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
+import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
+import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../../nucleo/provedores/catalogo';
 import type { Passo, PedidoPasso, Provedor } from '../../nucleo/provedores/tipos';
+import { diaLocal } from '../../nucleo/rotinas';
 import { normalizar } from '../../nucleo/texto';
 import type { EstadoPc, Servico } from '../../nucleo/tipos';
 import { definirEnvio } from '../estado';
@@ -30,6 +34,26 @@ const FALAS: Array<[RegExp, string]> = [
   [/\b(?:instala|baixa|como uso|comecar)\w*/, 'É rápido: clone o repositório do GitHub, rode npm install e depois npm start. O assistente de primeira vez cuida do resto.'],
 ];
 
+/** Um desenho como uma IA escreveria, para dar para ver na demonstração. */
+const DRAGAO = `esfera 0 -0.2 0 1.1 1.4 1 #3fbf6b
+esfera 0 -0.25 0.28 0.75 1.05 0.6 #ffd27a
+linha 0 0.35 0.1 0 0.95 0.35 0.42 #3fbf6b
+esfera 0 1.1 0.45 0.72 0.6 0.75 #3fbf6b
+esfera 0 0.98 0.85 0.48 0.34 0.5 #3fbf6b
+esfera -0.2 1.25 0.75 0.17 0.2 0.12 #ffe14d brilho espelho
+cone -0.22 1.5 0.25 0.16 0.5 0.16 -25 0 14 #fff1cf espelho
+linha -0.35 0.35 -0.2 -1.25 1.25 -0.45 0.09 #3fbf6b espelho
+linha -1.25 1.25 -0.45 -1.95 0.55 -0.5 0.07 #3fbf6b espelho
+linha -1.25 1.25 -0.45 -1.3 0.1 -0.45 0.06 #3fbf6b espelho
+caixa -0.95 0.6 -0.42 0.75 0.75 0.04 0 0 38 #ff7a4d espelho
+esfera -0.38 -0.95 0.25 0.42 0.3 0.62 #3fbf6b espelho
+esfera -0.52 -0.1 0.42 0.2 0.45 0.24 0 0 -24 #3fbf6b espelho
+linha 0 -0.7 -0.4 0.85 -1 -0.6 0.3 #3fbf6b
+linha 0.85 -1 -0.6 1.5 -0.7 -0.5 0.18 #3fbf6b
+cone 1.62 -0.55 -0.48 0.34 0.42 0.1 0 0 -40 #ff7a4d
+cone 0 0.75 -0.2 0.1 0.3 0.22 -40 0 0 #ff7a4d
+cone 0 0.35 -0.5 0.12 0.36 0.26 -70 0 0 #ff7a4d`;
+
 class CerebroSimulado implements Provedor {
   readonly id = 'demo';
   listarModelos = async () => ['cerebro-simulado'];
@@ -37,6 +61,8 @@ class CerebroSimulado implements Provedor {
     const ultima = p.mensagens.at(-1);
     const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
     await esperar(1100, p.sinal);
+    if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
+    if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
     const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
     for (const palavra of texto.split(/(?<= )/)) { await esperar(38, p.sinal); p.aoTexto(palavra); }
     return { texto, chamadas: [] };
@@ -52,6 +78,10 @@ export function ligarDemo(): void {
     d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
     d.compromissos = [{ id: 'c1', titulo: 'Reunião com a equipe', inicio: new Date(+agora + 95 * 60_000).toISOString() }, { id: 'c2', titulo: 'Dentista', inicio: em(9, 30, 1) }];
     d.lembretes = [{ id: 'l1', texto: 'Beber água', quando: new Date(+agora + 25 * 60_000).toISOString(), avisado: false }];
+    d.rotinas = [
+      { id: 'r1', nome: 'modo live', passos: ['abre o OBS', 'abre o Discord', 'diz Tudo pronto, boa live!'], ligada: false, criadaEm: agora.toISOString() },
+      { id: 'r2', nome: 'bom dia', passos: ['resumo do meu dia', 'como está o meu PC'], ligada: true, hora: '08:00', dias: [1, 2, 3, 4, 5], ultima: diaLocal(agora), criadaEm: agora.toISOString() },
+    ];
   });
 
   const servicos: Servico[] = [];
@@ -64,11 +94,17 @@ export function ligarDemo(): void {
   });
   const registro: Registro = new Registro([
     ...ferramentasDoCriador(async () => ''),
+    ...ferramentasDeAcesso({
+      mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
+      conferir: async (p) => p, dentro: (a, b) => b === a || b.startsWith(`${a}/`),
+      agentes: () => [{ id: 'claude-code', nome: 'Claude Code', caminho: '(de mentira, na demonstração)' }, { id: 'opencode', nome: 'OpenCode', caminho: null }],
+      lugares: async () => ({ meus: [], doPc: [] }),
+    }),
     ...ferramentasDeAjuste({
       ler: () => deposito.ler().config,
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
-      emitir: entregar, vozDemora: () => false, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [],
-      desligarSemCensura: () => false, convidado: () => false,
+      emitir: entregar, vozDemora: () => false, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [], modelosDeVoz: async () => [],
+      desligarSemCensura: () => false, soDono: async () => false, convidado: () => false,
       aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
       apertar: async () => {
         const soltas = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && registro.nivelDe(f, deposito.ler().config) === 'livre');
@@ -76,10 +112,11 @@ export function ligarDemo(): void {
         return soltas.length;
       },
     }),
-    ...ferramentasDoDia(), ...ferramentasDeMemoria(),
+    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(),
+    ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     {
-      nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
+      nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),
       detalhe: (a) => `${a.agente === 'opencode' ? 'OpenCode' : 'Claude Code'} em ~/projetos/site\nModo: só analisar, sem mudar arquivos\n\n${String(a.pedido)}`,
       executar: (a) => {
@@ -101,7 +138,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -117,7 +154,7 @@ export function ligarDemo(): void {
 
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
-      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true);
+      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos);
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();

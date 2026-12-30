@@ -1,5 +1,6 @@
 const D: Record<string, string> = {
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3',
+  rodar: 'M8 5v14l11-7z', raio: 'M13 3 5 13.5h6L10 21l9-11.5h-6.5z',
   semMic: 'M9 9v2a3 3 0 0 0 4.6 2.5M15 11.5V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11 5.7M18.6 13.3A7 7 0 0 0 19 11M12 18v3M4 4l16 16',
   parar: 'M7 7h10v10H7z', enviar: 'M5 12h13M12 5l7 7-7 7', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   fechar: 'M6 6l12 12M18 6 6 18', ok: 'm5 12 5 5L20 7', mais: 'M12 5v14M5 12h14', lixo: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', voltar: 'M9 8H4V3M4 8a9 9 0 1 1-1 7',

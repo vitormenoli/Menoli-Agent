@@ -37,9 +37,10 @@ flowchart LR
 
 1. O texto passa primeiro pelas regras. "Me lembra de X às 9" não precisa de IA e responde na hora.
 2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com a lista de ferramentas permitidas.
-3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos.
+3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
-5. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
+5. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
+6. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
 
 Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que a resposta começou, não há troca, para não repetir ações.
 
@@ -75,6 +76,8 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
+| Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada |
+| Lixeira no macOS e no Linux | **Não testado** |
 | Interromper falando | Testado com microfone e servidor de voz simulados |
 | Agente em "editar arquivos" | **Não testado** |
 | OpenCode como cérebro dentro do app | **Não testado** |

@@ -1,8 +1,10 @@
 import { acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
+import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos } from '../autonomo';
 import { esquema } from '../esquema';
 import type { DoServidor } from '../protocolo';
 import { normalizar } from '../texto';
 import type { Config } from '../tipos';
+import { acharVozGoogle, falouDoGoogle, PROVEDOR_VOZ_GOOGLE } from '../vozGoogle';
 import { PACOTES, VOZES } from '../vozes';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
@@ -22,20 +24,24 @@ export interface Painel {
   vozDemora(id: number): boolean;
   cerebros(): Array<{ id: string; nome: string; pronto: boolean; nuvem: boolean }>;
   modelos(id: string): Promise<string[]>;
+  /** Só os modelos de voz da conta do Google. */
+  modelosDeVoz(): Promise<string[]>;
   aparelhos(): Aparelhos;
   /** Faz as ferramentas livres pedirem confirmação e devolve quantas mudaram. */
   apertar(): Promise<number>;
   /** Deixa qualquer pessoa falar por 10 minutos, ou volta a ouvir só o dono. Falso se o filtro não está em uso. */
   convidado(sim: boolean): boolean;
+  /** Liga "só a minha voz", se a pessoa já ensinou a voz dela. Desligar é só por clique. */
+  soDono(): Promise<boolean>;
   /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
   desligarSemCensura(): boolean;
 }
 
 type Mudanca = Record<string, unknown>;
-const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'direto', 'cerebro', 'provedores', 'voz'];
-const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'direto', 'autonomo', 'cerebro', 'provedores', 'voz'];
+const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
-/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
+/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo só liga depois do clique na confirmação. */
 export function soPermitido(m: Mudanca): Mudanca {
   const certo = Object.keys(m).every((k) => RAIZ.includes(k))
     && Object.keys((m.voz ?? {}) as Mudanca).every((k) => DA_VOZ.includes(k))
@@ -61,9 +67,10 @@ const lista = (nomes: string[]) => (nomes.length < 2 ? nomes.join('') : `${nomes
 
 export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   const acharNoPainel = (valor: string) => acharVoz(valor, p.ler().voz.vozEmbutida, (id) => p.vozPronta(id));
+  const doGoogle = (valor: string) => (/\b(?:pc|computador|embutida)\b/.test(normalizar(valor)) ? null : acharVozGoogle(valor, p.ler().voz.vozGoogle, p.ler().voz.falar === 'google'));
   const comoVoltar = () => (p.aparelhos().noAplicativo ? 'aperte Ctrl, Alt e M, ou use Voltar a ouvir na bandeja' : 'use o botão do microfone');
 
-  const resolver = async (opcao: Opcao, valor: string): Promise<{ m?: Mudanca; texto: string; previa?: number }> => {
+  const resolver = async (opcao: Opcao, valor: string, agora: Date): Promise<{ m?: Mudanca; texto: string; previa?: number }> => {
     const c = p.ler();
     const v = c.voz;
     const semMudar = (texto: string) => ({ texto });
@@ -80,7 +87,18 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         return semMudar(`Cheguei no limite: esta voz não fica mais ${novo < 0 ? 'grossa' : 'fina'} que isso.${outras.length ? ` ${outras.length > 1 ? 'Combinam com o que você quer' : 'Combina com o que você quer'}: ${lista(outras.map((x) => nomeDaVoz(x.id)))}. Para trocar, diga "coloca a voz" e o nome.` : ''}`);
       }
       case 'voz': {
-        if (soTom(valor)) return resolver('tom', valor);
+        if (soTom(valor)) return resolver('tom', valor, agora);
+        const google = doGoogle(valor);
+        if (google) {
+          if (/\b(?:homem|mulher|masculin[oa]|feminin[oa])\b/.test(normalizar(valor))) throw new ErroFerramenta('O Google não diz quais vozes dele são de homem ou de mulher. Ouça as prévias em Configurações, na aba Voz.');
+          if (!p.cerebros().find((x) => x.id === PROVEDOR_VOZ_GOOGLE)?.pronto) throw new ErroFerramenta('Falta a sua chave do Google. Cole em Configurações, na aba Voz.');
+          if (v.falar === 'google' && v.vozGoogle === google) return semMudar('Já estou com essa voz.');
+          return { m: { voz: { falar: 'google', vozGoogle: google, tom: 0 } }, texto: `Pronto, agora eu falo com a voz ${google}, do Google. ${v.falar === 'google' ? '' : 'O texto do que eu falar vai para ele. '}Para voltar, diga "volta para a voz do PC".`.replace(/ {2,}/g, ' ') };
+        }
+        if (/\b(?:pc|computador|embutida)\b/.test(normalizar(valor))) {
+          const falar = p.vozPronta(1) ? 'embutido' : 'navegador';
+          return v.falar === falar ? semMudar('Já estou com a voz do PC.') : { m: { voz: { falar, tom: 0 } }, texto: 'Pronto, voltei para a voz do PC.' };
+        }
         const voz = acharNoPainel(valor);
         if (!voz) throw new ErroFerramenta('Não achei essa voz. Diga "quais vozes você tem" para ouvir a lista.');
         const falta = p.faltaBaixar(voz.id);
@@ -90,6 +108,16 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const m = { voz: { falar: 'embutido', vozEmbutida: voz.id, tom: 0 } };
         if (p.vozDemora(voz.id)) return { m, texto: `Pronto. Esta é a voz ${nomeDaVoz(voz.id)}, que está carregando e já entra no lugar.`, previa: voz.id };
         return { m, texto: `Pronto, agora eu falo assim. Esta é a voz ${nomeDaVoz(voz.id)}.` };
+      }
+      case 'modelo_voz': {
+        if (v.falar !== 'google') throw new ErroFerramenta('O modelo de voz só se escolhe na voz do Google. Para as vozes do PC, diga "coloca a voz" e o nome.');
+        const partes = (normalizar(valor).match(/[a-z0-9]+/g) ?? []).filter((x) => !/^(?:google|gemini|modelo|voz|tts)$/.test(x));
+        const todos = await p.modelosDeVoz();
+        const achados = todos.filter((x) => partes.length > 0 && partes.every((t) => normalizar(x).includes(t))).sort((a, b) => a.length - b.length);
+        if (!achados.length) throw new ErroFerramenta(todos.length ? `Não achei esse modelo de voz. Os que existem: ${lista(todos.slice(0, 4))}.` : 'O Google não me contou quais modelos de voz a sua conta tem.');
+        if (achados.length > 1 && !partes.includes('lite') && achados.some((x) => x.includes('lite')) && achados.filter((x) => !x.includes('lite')).length === 1) achados.splice(0, achados.length, achados.find((x) => !x.includes('lite'))!);
+        if (achados.length > 1) throw new ErroFerramenta(`Achei mais de um: ${lista(achados.slice(0, 4))}. Qual deles?`);
+        return achados[0] === v.modeloGoogle ? semMudar('Já uso esse modelo de voz.') : { m: { voz: { modeloGoogle: achados[0]! } }, texto: `Pronto, agora a minha voz usa o modelo ${achados[0]!}.` };
       }
       case 'voz_pronta': {
         const quer = ligar(valor);
@@ -204,9 +232,17 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         p.emitir({ tipo: 'mostrar', aba: 'voz' });
         return semMudar('Abri a aba Voz. Clique no botão em Ensinar meu nome e fale o nome cinco vezes.');
       case 'perguntar_antes': {
-        if (!ligar(valor)) throw new ErroFerramenta('Para eu perguntar menos, só com um clique em Configurações, na aba Permissões.');
+        if (!ligar(valor)) throw new ErroFerramenta('Para eu perguntar menos, diga "ativa o modo autônomo", ou escolha ação por ação em Configurações, na aba Permissões.');
         const quantas = await p.apertar();
-        return semMudar(quantas ? 'Certo, agora pergunto antes de mudar qualquer coisa. Para soltar de novo, só com um clique em Configurações, na aba Permissões.' : 'Já pergunto antes de mudar qualquer coisa.');
+        const eraAutonomo = c.autonomo !== '';
+        if (eraAutonomo) await p.mudar({ autonomo: '' });
+        return semMudar(quantas || eraAutonomo ? 'Certo, agora pergunto antes de mudar qualquer coisa. Para soltar de novo, só com um clique em Configurações, na aba Permissões.' : 'Já pergunto antes de mudar qualquer coisa.');
+      }
+      case 'autonomo': {
+        if (!ligar(valor)) return c.autonomo ? { m: { autonomo: '' }, texto: 'Modo autônomo desligado. Voltei a pedir a sua confirmação.' } : semMudar('O modo autônomo já está desligado.');
+        const minutos = minutosDitos(valor);
+        const ate = minutos ? new Date(agora.getTime() + minutos * 60_000) : null;
+        return { m: { autonomo: ate ? ate.toISOString() : 'sempre' }, texto: `Modo autônomo ligado${ate ? ` até as ${horaDe(ate)}` : ''}. Vou fazendo sem perguntar, menos para apagar e outras coisas sérias. Para desligar, diga "desliga o modo autônomo".` };
       }
     }
   };
@@ -214,24 +250,34 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome, perguntar_antes ("sim") e autonomo ("sim", "sim por 2 horas" ou "não": fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
-        if (a.opcao !== 'voz' || soTom(String(a.valor))) return null;
+        // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
+        if (a.opcao === 'autonomo' && ligar(String(a.valor))) {
+          const minutos = minutosDitos(String(a.valor));
+          return { titulo: 'Ligar o modo autônomo', botao: 'Ligar', detalhe: `${minutos ? `Por ${minutos % 60 ? `${minutos} minutos` : minutos === 60 ? '1 hora' : `${minutos / 60} horas`}` : 'Até você desligar'}\n\n${AUTONOMO_FAZ}\n\n${AUTONOMO_PERGUNTA}` };
+        }
+        if (a.opcao !== 'voz' || soTom(String(a.valor)) || doGoogle(String(a.valor)) || /\b(?:pc|computador|embutida)\b/.test(normalizar(String(a.valor)))) return null;
         const voz = acharNoPainel(String(a.valor));
         const falta = voz && !p.vozPronta(voz.id) ? p.faltaBaixar(voz.id) : null;
         return voz && falta !== null ? { titulo: 'Baixar uma voz nova', detalhe: `${nomeDaVoz(voz.id)}\nDownload de ${tamanhoFalado(falta)}` } : null;
       },
-      executar: async (a, { origem, pedido }) => {
+      executar: async (a, { origem, pedido, agora }) => {
         // Abrir o microfone é decisão da pessoa, nunca ideia da IA.
         if (origem === 'ia' && p.ler().voz.mutado && ['mutar', 'escuta', 'sem_nome'].includes(String(a.opcao)) && !/\bmic|\bmut|desmut|\bouv|\bouc|\bescut/.test(normalizar(pedido))) throw new ErroFerramenta('O microfone está mutado e a pessoa não pediu para ligar.');
         if (origem === 'ia' && a.opcao === 'voz' && !pediuVoz(pedido)) throw new ErroFerramenta('A pessoa não pediu outra voz. Para falar mais fino ou mais grosso, use a opção tom.');
-        const { m, texto, previa } = await resolver(a.opcao as Opcao, String(a.valor));
+        if (origem === 'ia' && a.opcao === 'autonomo' && ligar(String(a.valor)) && !/\bautonom|\bautomatic|\bsozinh|\bpergunt|\bpedi|\bpede|\bpeca|\bconfirm|\bautoriz|\bpermiss/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu o modo autônomo.');
+        // Mandar as respostas para o Google é escolha da pessoa, nunca ideia da IA.
+        if (origem === 'ia' && a.opcao === 'voz' && p.ler().voz.falar !== 'google' && doGoogle(String(a.valor)) && !falouDoGoogle(pedido) && !acharVozGoogle(pedido, '', false)) throw new ErroFerramenta('A pessoa não pediu a voz do Google.');
+        const { m, texto, previa } = await resolver(a.opcao as Opcao, String(a.valor), agora());
         if (!m) return { texto };
         const antes = inverso(p.ler() as unknown as Mudanca, soPermitido(m));
         // Antes de mudar: a prévia cobre o tempo de a voz nova carregar.
         if (previa) p.emitir({ tipo: 'previas', vozes: [{ id: previa, nome: nomeDaVoz(previa) }], agora: true });
         await p.mudar(m);
+        // Desfazer nunca pode ligar o modo autônomo de novo: para isso existe o clique.
+        if ('autonomo' in m) return { texto, ...(m.autonomo ? { desfazer: async () => { await p.mudar({ autonomo: '' }); return 'Pronto, desliguei o modo autônomo.'; } } : {}) };
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };
       },
     },
@@ -247,9 +293,9 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         }
         if (a.assunto === 'vozes') {
           const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
-          return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
+          return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : c.voz.falar === 'google' ? `Estou com a voz ${c.voz.vozGoogle}, do Google. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
         }
-        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se ele fica mutado, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
+        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se ele fica mutado, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Também mudo as pastas e os agentes que eu uso, com a sua confirmação, e tenho o modo autônomo, para eu fazer sem perguntar. Permissões e chaves só com um clique em Configurações.` };
       },
     },
     {
@@ -268,8 +314,9 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     {
       nome: 'ouvir_convidado', titulo: 'Ouvir um convidado', grupo: 'ajustes', nivel: 'livre', semExterno: true,
       descricao: 'Com "Só a minha voz" ligado, deixa outra pessoa falar por 10 minutos, ou volta a ouvir só o dono. Só quando a pessoa pedir.',
-      parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono'] } }, ['quem']),
-      executar: ({ quem }) => {
+      parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono', 'so_dono'] } }, ['quem']),
+      executar: async ({ quem }) => {
+        if (quem === 'so_dono') return { texto: (await p.soDono()) ? 'Pronto, agora só ouço você. Para desligar, vá em Configurações, na aba Voz.' : 'Ainda não conheço a sua voz, então continuo ouvindo qualquer pessoa. Leia as 5 frases em Configurações, na aba Voz.' };
         const vale = p.convidado(quem === 'qualquer');
         if (quem !== 'qualquer') return { texto: vale ? 'Pronto, só ouço você.' : '"Só a minha voz" está desligado, então ainda ouço qualquer pessoa. Ligue em Configurações, na aba Voz.' };
         return { texto: vale ? 'Pode falar. Escuto qualquer pessoa por 10 minutos.' : 'Já ouço qualquer pessoa. "Só a minha voz" está desligado.' };
@@ -282,10 +329,20 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       executar: () => ({ texto: p.desligarSemCensura() ? 'Pronto, desliguei o modo sem censura e apaguei aquela conversa.' : 'O modo sem censura já está desligado.' }),
     },
     {
+      nome: 'desligar_ao_vivo', titulo: 'Desligar a conversa ao vivo', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      descricao: 'Desliga a conversa ao vivo com o Google quando a pessoa pedir, e a voz volta a ficar neste PC. Ligar, só ela, com um clique.',
+      parametros: esquema(),
+      executar: async () => {
+        if (!p.ler().voz.aoVivo) return { texto: 'A conversa ao vivo já está desligada.' };
+        await p.mudar({ voz: { aoVivo: false } });
+        return { texto: 'Pronto, desliguei a conversa ao vivo. A sua voz agora fica só neste PC.' };
+      },
+    },
+    {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
-      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura', enum: ['sem_censura'] } }),
-      executar: ({ assunto }) => ({ texto: assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
+      descricao: 'Use quando a pessoa pedir para soltar a permissão de uma ação, ligar plugins, trocar chaves e endereços, ligar o modo sem censura ou ligar a conversa ao vivo.',
+      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura ou a conversa ao vivo', enum: ['sem_censura', 'ao_vivo'] } }),
+      executar: ({ assunto }) => ({ texto: assunto === 'ao_vivo' ? 'A conversa ao vivo manda a sua voz para o Google, então ela liga com um clique, em Configurações, na aba Voz. Para desligar, diga "desliga a conversa ao vivo".' : assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },
   ];
 }

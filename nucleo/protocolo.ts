@@ -3,7 +3,7 @@ import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
-import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
+import type { AgenteId, Atividade, Compromisso, Config, Desenho, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Rotina, Servico, Tarefa } from './tipos';
 
 /** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
 
@@ -26,17 +26,22 @@ export interface Retrato {
   versao: string;
   demonstracao: boolean;
   config: Config;
+  /** Formas que ele mesmo desenhou. */
+  desenhos: Desenho[];
   tarefas: Tarefa[];
   lembretes: Lembrete[];
   compromissos: Compromisso[];
   notas: Nota[];
   fatos: Fato[];
+  rotinas: Rotina[];
   atividades: Atividade[];
   servicos: Servico[];
   provedores: ResumoProvedor[];
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
   pastaDados: string;
+  /** Onde está o programa de cada agente. Nulo quando não está instalado. */
+  agentes: Array<{ id: AgenteId; nome: string; caminho: string | null }>;
   vozes: EstadoVozes;
   /** Modelos opcionais, cada um com o próprio download. Total zero: não existe para este sistema. */
   estudio: EstadoEstudio;
@@ -44,14 +49,14 @@ export interface Retrato {
   dono: EstadoDono;
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
-  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true }
+  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
@@ -79,7 +84,9 @@ export type DoServidor =
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; erro?: boolean; por?: string; uso?: Uso }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
+  /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
+  | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
   | { tipo: 'calado'; id: string }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }

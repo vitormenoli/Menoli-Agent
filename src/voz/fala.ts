@@ -15,7 +15,12 @@ export interface Boca {
 }
 
 /** Nestes modos o som toca dentro da página, então dá para pausar e o navegador tira o eco do microfone. */
-const porArquivo = (c: ConfigVoz | null): boolean => c?.falar === 'local' || c?.falar === 'embutido';
+const porArquivo = (c: ConfigVoz | null): boolean => c?.falar === 'local' || c?.falar === 'embutido' || c?.falar === 'google';
+/** Cada pedido ao Google gasta da cota: as frases que ainda esperam vão juntas, até este tamanho. */
+const JUNTAS = 600;
+
+/** O servidor não tem voz para pôr no lugar: esta frase sai pela voz do sistema. */
+class SemVozNoServidor extends Error {}
 
 interface Frase { texto: string; som?: Promise<Som>; corte?: AbortController }
 
@@ -104,7 +109,9 @@ export class Falante {
     if (this.dito.length + texto.length > LIMITE) texto = `${texto.slice(0, Math.max(0, LIMITE - this.dito.length)).replace(/\s+\S*$/, '')}. O resto está na tela.`;
     this.dito = `${this.dito} ${texto}`;
     if (this.dito.length > LIMITE) this.dito = this.dito.padEnd(LIMITE + 1);
-    this.fila.push(...(porArquivo(c) ? emFrases(texto) : [texto]).map((t) => ({ texto: t })));
+    const ultima = this.fila.at(-1);
+    if (c.falar === 'google' && ultima && !ultima.som && ultima.texto.length + texto.length < JUNTAS) { ultima.texto += ` ${texto}`; return; }
+    this.fila.push(...(c.falar === 'google' ? [texto] : porArquivo(c) ? emFrases(texto) : [texto]).map((t) => ({ texto: t })));
     if (!this.tocando) void this.tocar();
     else this.adiantar();
   }
@@ -123,7 +130,9 @@ export class Falante {
       const frase = this.fila.shift()!;
       const c = this.b.cfg();
       if (!c) break;
-      try { await (frase.som || porArquivo(c) ? this.local(frase) : this.navegador(frase.texto, c)); } catch (e) {
+      try {
+        await (frase.som || porArquivo(c) ? this.local(frase).catch((e: unknown) => { if (e instanceof SemVozNoServidor && g === this.geracao) return this.navegador(frase.texto, c); throw e; }) : this.navegador(frase.texto, c));
+      } catch (e) {
         if (g === this.geracao) this.b.aoErro(e instanceof Error ? e.message : 'A voz falhou.');
         this.fila = [];
       }
@@ -322,7 +331,10 @@ export class Som {
 /** O tom muda aqui na página. A velocidade também, quando a voz não sabe fazer isso sozinha. */
 export async function pedirFala(token: string, texto: string, c: ConfigVoz | null, sinal?: AbortSignal, voz?: string): Promise<Som> {
   const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto, ...(voz ? { voz } : {}) }), ...(sinal ? { signal: sinal } : {}) });
-  if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? 'O servidor de voz falhou.');
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { erro?: string; reserva?: string };
+    throw new (j.reserva === 'navegador' ? SemVozNoServidor : Error)(j.erro ?? 'O servidor de voz falhou.');
+  }
   const taxa = Number(r.headers.get('x-taxa'));
   const ajuste = (t: number) => (c ? new AjusteDeSom(t, c.tom, r.headers.get('x-ritmo') ? c.velocidade / VELOCIDADE.normal : 1) : null);
   if (!taxa || !r.body) { const b = await audio().decodeAudioData(await r.arrayBuffer()); return inteiro(b, ajuste(b.sampleRate)); }

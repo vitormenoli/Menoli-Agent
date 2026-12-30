@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { enterManda, lerColagem, MAX_ESCRITO } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
 import { comecoParecido } from '../../nucleo/texto';
+import type { Desenho } from '../../nucleo/tipos';
 import { configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
+import { BotaoAutonomo } from './Autonomo';
 import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
+import { Anexos } from './Anexos';
 import { Janela, Medidor } from './Pecas';
 import { Espera } from './Socorro';
 
@@ -17,6 +21,9 @@ function Palco() {
   const cena = useRef<Cena | null>(null);
   const [semVideo, setSemVideo] = useState(false);
   const config = useEstado((s) => s.retrato?.config);
+  // O retrato chega inteiro a cada mudança: o texto diz se os desenhos mudaram de verdade.
+  const desenhosTexto = useEstado((s) => JSON.stringify(s.retrato?.desenhos ?? []));
+  const desenhos = useMemo(() => JSON.parse(desenhosTexto) as Desenho[], [desenhosTexto]);
   const estado = useEstado(estadoVisual);
   useEffect(() => {
     try { cena.current = new Cena(caixa.current!); } catch { setSemVideo(true); }
@@ -25,8 +32,8 @@ function Palco() {
   useEffect(() => {
     if (!config) return;
     // Sem placa de vídeo livre, o núcleo simples entra no lugar e o resto da tela continua.
-    try { cena.current?.configurar(config); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
-  }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
+    try { cena.current?.configurar(config, desenhos); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
+  }, [config?.tema, config?.corpo, config?.forma, desenhos, config?.qualidade, config?.tamanho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);
@@ -72,7 +79,7 @@ function Legenda() {
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
-      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto}</p>}
+      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
         <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 ? ' longa' : ''}`} ref={caixa} role="status">
           {resposta.texto.replace(/\*\*/g, '')}
@@ -91,6 +98,29 @@ const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado =
 
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
+/** Enquanto o som do microfone sai do PC, isto fica na tela, com o tempo do dia. */
+function FaixaAoVivo({ aoEncerrar }: { aoEncerrar: () => void }) {
+  const a = useEstado((s) => s.aoVivo);
+  const [agora, setAgora] = useState(Date.now);
+  useEffect(() => {
+    if (!a) return;
+    setAgora(Date.now());
+    const r = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(r);
+  }, [a]);
+  if (!a) return null;
+  const s = Math.floor(a.hoje + Math.max(0, agora - a.desde) / 1000);
+  return (
+    <div className="sem-censura">
+      <span><b role="status">Sua voz está indo para o Google</b>Hoje: {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')} de {a.limite / 60} min</span>
+      <button onClick={aoEncerrar}>Encerrar</button>
+    </div>
+  );
+}
+
+/** Sem mouse nem teclado de verdade, o Enter pula linha e quem manda é o botão. */
+const CELULAR = matchMedia('(hover: none) and (pointer: coarse)');
+
 function Comando({ voz }: { voz: ControleDeVoz }) {
   const [texto, setTexto] = useState('');
   const estado = useEstado(estadoVisual);
@@ -101,7 +131,33 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const semNome = useEstado((s) => s.retrato?.config.voz.semNome);
   const mutado = useMutado();
   const avisoVoz = useEstado((s) => s.avisoVoz);
-  const campo = useRef<HTMLInputElement>(null);
+  const [anexos, setAnexos] = useState<string[]>([]);
+  const [aviso, setAviso] = useState('');
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const podeMandar = texto.trim() !== '' || anexos.length > 0;
+  // O campo cresce com o texto. O limite de altura fica no estilo.
+  useLayoutEffect(() => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; }, [texto]);
+  const mandar = () => {
+    if (!podeMandar) return;
+    // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
+    if (useEstado.getState().ligado !== 'sim') return setAviso('Estou sem conexão com o programa. Tente de novo em instantes.');
+    voz.falante.calar();
+    dizer(texto, false, anexos);
+    setTexto(''); setAnexos([]); setAviso('');
+  };
+  const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const r = lerColagem(e.clipboardData.getData('text/plain'), anexos.length);
+    setAviso(r && 'erro' in r ? r.erro : '');
+    if (!r) return;
+    e.preventDefault();
+    if ('anexo' in r) setAnexos([...anexos, r.anexo]);
+  };
+  const tirar = (i: number) => { setAnexos(anexos.filter((_, k) => k !== i)); setAviso(''); campo.current?.focus(); };
+  const virarTexto = (i: number) => {
+    const onde = campo.current?.selectionStart ?? texto.length;
+    setTexto(texto.slice(0, onde) + anexos[i]! + texto.slice(onde));
+    tirar(i);
+  };
   const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -118,12 +174,15 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     <div className="comando">
       {semFalas && <div className="sugestoes">{SUGESTOES.map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
-      <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) { voz.falante.calar(); dizer(texto); setTexto(''); } }}>
+      {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
+      {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
+      <form onSubmit={(e) => { e.preventDefault(); mandar(); }}>
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? 'Microfone mutado. Clique para ligar' : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.mutar(false) : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
-        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={8000} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+        <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
+          onKeyDown={(e) => { if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
-          : <button className="enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" /></button>}
+          : <button className="enviar" aria-label="Enviar" disabled={!podeMandar}><Icone n="enviar" /></button>}
       </form>
     </div>
   );
@@ -143,7 +202,7 @@ function Confirmacao() {
         <pre id="conf-d">{p.detalhe}</pre>
         <footer>
           <button ref={nao} onClick={() => responder(false)}>Não</button>
-          <button className="principal" onClick={() => responder(true)}>Autorizar uma vez</button>
+          <button className="principal" onClick={() => responder(true)}>{p.botao ?? 'Autorizar uma vez'}</button>
         </footer>
         <i className="prazo" key={p.id} />
       </section>
@@ -161,7 +220,7 @@ function Conversa() {
     <Janela titulo="Conversa" estreita>
       <div className="rolar conversa">
         {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
-        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b><p>{f.texto}</p></article>)}
+        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && <p>{f.texto}</p>}{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}</article>)}
         <div ref={fim} />
       </div>
       <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], gasto: 0 }); }}>Começar conversa nova</button></footer>
@@ -212,6 +271,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
                 <i className={retrato.semCensura.estado === 'ligado' ? 'local' : cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : retrato.semCensura.estado === 'ligado' ? 'Modelo local' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
               </button>
+              <BotaoAutonomo />
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
@@ -219,12 +279,13 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
             </nav>
           </header>
-          {retrato.semCensura.estado !== 'desligado' && (
+          <div className="faixas">{retrato.semCensura.estado !== 'desligado' && (
             <div className="sem-censura" role="status">
               <span><b>{retrato.semCensura.estado === 'ligando' ? 'Ligando o modo sem censura' : 'Modo sem censura ligado'}</b>{retrato.semCensura.modelo}, só neste PC</span>
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

@@ -12,6 +12,21 @@ export interface Compromisso { id: string; titulo: string; inicio: string }
 export interface Nota { id: string; texto: string; criadaEm: string }
 export interface Fato { id: string; texto: string; criadoEm: string }
 
+/** Passos salvos com um nome. Cada passo é uma frase, como a pessoa pediria. */
+export interface Rotina {
+  id: string;
+  nome: string;
+  passos: string[];
+  /** Horário local, como "08:00", e os dias, em que 0 é domingo. Sem isto, só roda quando a pessoa pede. */
+  hora?: string;
+  dias?: number[];
+  /** Roda sozinha no horário. Desligada, a rotina fica pausada. */
+  ligada: boolean;
+  /** Último dia em que o horário foi tratado, como "2026-12-30". */
+  ultima?: string;
+  criadaEm: string;
+}
+
 export interface Atividade {
   id: string;
   quando: string;
@@ -46,12 +61,14 @@ export interface EstadoPc {
 }
 
 export type AgenteId = 'claude-code' | 'opencode';
+/** O Codex só conversa por enquanto: ainda não recebe serviços em uma pasta. */
+export type CerebroAgente = AgenteId | 'codex';
 export type ModoAgente = 'analisar' | 'editar';
 export type Tema = 'verde' | 'ambar' | 'oceano' | 'violeta' | 'claro';
 
 export interface ConfigVoz {
   ouvir: 'embutido' | 'navegador' | 'aparelho' | 'local' | 'desligado';
-  falar: 'embutido' | 'navegador' | 'local' | 'desligado';
+  falar: 'embutido' | 'navegador' | 'google' | 'local' | 'desligado';
   sempreOuvindo: boolean;
   /** Fechado pela pessoa: nem o nome, nem o atalho abrem o microfone até ela ligar de novo. Os outros ajustes de escuta ficam como estavam. */
   mutado: boolean;
@@ -59,6 +76,10 @@ export interface ConfigVoz {
   semNome: boolean;
   /** Quanto silêncio ele espera antes de achar que a pessoa terminou. */
   paciencia: Paciencia;
+  /** Conversa por voz com o Google: o som do microfone sai do PC. Só liga por clique. */
+  aoVivo: boolean;
+  /** Quantos minutos por dia ela pode ficar aberta. */
+  aoVivoMinutos: number;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
   /** O id muda se o programa fechar de repente. O nome ajuda a achar o mesmo aparelho. */
@@ -75,6 +96,9 @@ export interface ConfigVoz {
   /** Onde ficam os modelos de voz. Vazio usa a pasta de dados. */
   pastaModelos: string;
   vozNavegador: string;
+  /** Nome da voz e modelo do Google, usados quando `falar` é 'google'. */
+  vozGoogle: string;
+  modeloGoogle: string;
   velocidade: number;
   /** Em semitons, sobre a voz escolhida. Trocar de voz volta para zero. */
   tom: number;
@@ -101,7 +125,11 @@ export interface Config {
   citarCriador: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
+  /** Modo autônomo: vazio é desligado, "sempre" vale até a pessoa desligar, e uma data ISO é até quando vale. */
+  autonomo: string;
   corpo: 'nucleo' | 'avatar';
+  /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
+  forma: string;
   qualidade: 'leve' | 'normal' | 'alta';
   voz: ConfigVoz;
   /** Id do provedor, ou 'comandos' para funcionar só por regra, sem IA. */
@@ -110,21 +138,30 @@ export interface Config {
   reserva: string[];
   provedores: Record<string, ConfigProvedor>;
   niveis: Record<string, Nivel>;
+  /** Mexer em arquivos só nas pastas liberadas, ou no PC inteiro menos sistema e segredos. */
+  acessoArquivos: 'pastas' | 'pc';
   pastasBusca: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];
 }
 
+/** Uma forma que o próprio assistente desenhou. As peças são texto, conferido de novo a cada uso. */
+export interface Desenho { id: string; nome: string; pecas: string }
+
 export interface Dados {
   config: Config;
+  desenhos: Desenho[];
   tarefas: Tarefa[];
   lembretes: Lembrete[];
   compromissos: Compromisso[];
   notas: Nota[];
   fatos: Fato[];
+  rotinas: Rotina[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;
+  /** Tempo de conversa ao vivo já usado no dia. */
+  aoVivo?: { dia: string; segundos: number };
 }
 
 export function novoId(): string {

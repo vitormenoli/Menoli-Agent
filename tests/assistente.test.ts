@@ -65,6 +65,13 @@ describe('por regra, sem IA', () => {
     expect(deposito.ler().tarefas).toEqual([]);
     expect(deposito.ler().atividades.map((a) => a.resultado)).toEqual(['desfeita', 'desfeita']);
   });
+  it('não pula a última mudança quando ela não tem volta', async () => {
+    await assistente.falar('1', 'cria uma tarefa de editar o vídeo');
+    deposito.mudar((d) => { d.atividades.unshift({ id: 'x', quando: hora.toISOString(), ferramenta: 'criar_tarefa', titulo: 'Sem volta', detalhe: '', resultado: 'ok', origem: 'regra', podeDesfazer: false } as never); });
+    await assistente.falar('2', 'desfaz');
+    expect(deposito.ler().tarefas).toHaveLength(1);
+    expect(resposta().texto).toContain('Sem volta');
+  });
   it('pergunta quando o lembrete não tem horário', async () => {
     await assistente.falar('1', 'me lembra de beber água');
     expect(resposta().texto).toContain('Para quando?');

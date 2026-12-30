@@ -10,17 +10,66 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "abre a calculadora" | Abre o programa |
-| "procura o arquivo contrato" | Busca só nas pastas que você liberou |
+| "procura o arquivo contrato" | Busca só onde você liberou |
+| "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
+| "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
+| "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
+| "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
 Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livremente e ela usa as mesmas ferramentas.
 
+### Rotinas
+
+Uma rotina junta vários pedidos em um nome.
+
+- **Criar:** "quando eu falar modo live, abre o OBS, o Discord e diz Boa live". Ele mostra os passos e pergunta antes de salvar.
+- **Rodar:** diga só o nome, "modo live", ou use o botão no painel Rotinas.
+- **Com horário:** "todo dia às 8, abre o Discord e me dá o resumo do dia", ou "roda a rotina modo live de segunda a sexta às 9h30".
+- **Mudar:** "pausa a rotina bom dia", "retoma a rotina bom dia", "apaga a rotina bom dia" e "quais são as minhas rotinas?". "Desfaz" volta a última mudança.
+
+Os passos são frases, do jeito que você pediria, e "espera 5 segundos" também vale. São até 15 por rotina. Sem IA, valem os pedidos que ele entende sozinho; com uma IA ligada, pode ser qualquer pedido.
+
+Cada passo segue as suas permissões. O que pergunta antes continua perguntando, então uma rotina que apaga um arquivo no horário espera o seu ok por dois minutos e pula o passo. Se um passo falhar, os outros continuam, e a resposta conta.
+
+Rotina com horário só roda com o Menoli aberto. Se ele estava fechado ou o PC dormindo na hora, ele avisa em vez de rodar atrasado. Até 15 minutos de atraso, ainda roda.
+
+### Escrever e colar
+
+Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem manda é o botão.
+
+Colar mais de 2.000 caracteres vira um anexo acima do campo. Clique nele para ver o texto, no X para tirar, ou em "Colar como texto" para pôr no campo, se couber. São até 5 anexos de 200 mil caracteres cada um.
+
+O pedido é o que você digitou; se você só colou, o anexo é o pedido. Quem lê o anexo é a IA escolhida, então com uma IA na nuvem ele sai do seu PC. Como o texto pode ter vindo de qualquer lugar, a partir daí a IA pede confirmação para tudo que muda algo, até você começar uma conversa nova.
+
 ### Mudar o assistente falando
 
 Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
 
-Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
+Por voz ele nunca solta permissões, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
+
+### Arquivos no PC todo
+
+Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configurações > Arquivos e agentes**, você escolhe entre **só nas pastas escolhidas** (o padrão) e **PC inteiro**.
+
+- Nunca substitui: se o nome já existe, cria "nome (2)".
+- Editar guarda a versão anterior, e "desfaz" volta a última ação.
+- Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
+- Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+
+### Pastas e agentes
+
+Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, as pastas de trabalho dos agentes e os programas do Claude Code e do OpenCode. Também muda essa lista quando você pede, sempre perguntando antes e mostrando o caminho.
+
+- "Quais pastas você tem acesso?" ou "onde ficam os agentes?"
+- "Libera a pasta Downloads", "libera a pasta projetos do disco D" ou "tira o acesso da pasta Downloads". Só o nome basta quando a pasta está no começo de um disco ou nas pastas de costume.
+- "Libera o PC inteiro" ou "mexe só nas pastas escolhidas".
+- "Libera a pasta D:\projetos\site para os agentes" ou "tira a pasta site dos agentes".
+- "Usa a pasta site como padrão dos agentes".
+- "Usa o OpenCode como agente padrão" ou "deixa os agentes só analisar".
+
+Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
 
 ### Como ele escuta
 
@@ -31,6 +80,12 @@ Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em cha
 ### Mutar o microfone
 
 O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone".
+
+### Mudar de forma
+
+"Vira uma galáxia", "vira um gato", "muda de forma" ou "volta a ser a esfera". A lista com prévias fica em **Configurações > Aparência**.
+
+Se a forma não existe, peça mesmo assim: "vira um dragão". Com uma IA ligada, eu escrevo o meu próprio desenho, com até 48 peças simples (esferas, caixas, cones, linhas), e guardo na lista. São no máximo 24 desenhos. O desenho é só uma lista de medidas e cores, conferida pelo app: nunca é um programa. Modelos menores desenham mais simples.
 
 ### Só a minha voz
 
@@ -44,19 +99,38 @@ Se você pedir um vídeo, curso ou indicação sobre IA, agentes ou outro assunt
 
 Para desligar, diga "para de citar seu criador" ou use a chave em Configurações, na aba Memória.
 
+## Modo autônomo
+
+Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir autorização.
+
+- **Ligar:** clique no raio no alto da tela, ou diga "ativa o modo autônomo". Dá para dizer por quanto tempo: "por 2 horas". Falando, aparece um cartão e só vale depois do seu clique.
+- **Desligar:** clique no raio, que fica aceso enquanto o modo está ligado, ou diga "desliga o modo autônomo". Vale na hora, até no meio de um pedido.
+- **Sem perguntar:** criar, editar, copiar, mover, renomear e organizar arquivos, abrir e ler documentos, abrir endereços, mexer na sua agenda e mandar serviço para os agentes. Só onde você já liberou.
+- **Ainda pergunto:** antes de apagar, de mexer em mais de 10 itens de uma vez, de criar algo que roda sozinho, de tocar em arquivo com cara de senha, de baixar e de mudar pastas ou permissões. Depois de ler um arquivo, também pergunto antes de mandar algo para fora do PC ou para um agente. E a cada 30 mudanças no mesmo pedido, confirmo se é para continuar.
+- Tudo fica em "O que eu fiz", com a seta para desfazer. O que um agente mudou nos arquivos dele não volta por ali: tenha uma cópia, como o git.
+- O que você deixou em **Bloqueada** continua bloqueado, e o modo sem censura não usa isto.
+
 ## Escolher a IA
 
 | Tipo | Opções |
 |---|---|
 | No seu PC | Ollama, LM Studio |
-| Agentes que você já usa | Claude Code, OpenCode |
+| Agentes que você já usa | Claude Code, ChatGPT (pelo Codex), OpenCode |
 | Roteadores | 9Router, FreeLLMAPI, LiteLLM |
 | Na nuvem | Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter |
 | Outra | Qualquer API no padrão da OpenAI: endereço, chave e modelo |
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 
 
-**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode como cérebro, APIs com chave ainda **não foram testados**. A lista completa está em [Arquitetura](ARQUITETURA.md#o-que-foi-testado).
+**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode e ChatGPT como cérebro, APIs com chave ainda **não foram testados**. A lista completa está em [Arquitetura](ARQUITETURA.md#o-que-foi-testado).
+
+### ChatGPT com a sua conta
+
+O app do ChatGPT não deixa outros programas conversarem com ele, mas o Codex, que é da própria OpenAI, deixa. Escolha **ChatGPT (Codex)** em Configurações > Cérebro: ele usa a conta em que você entrou no Codex, gasta do limite do seu plano e não precisa de chave de API.
+
+- No Windows, eu tento usar o Codex que vem dentro do app do ChatGPT. Se o Windows não deixar, instale com `npm i -g @openai/codex`.
+- Se aparecer que falta a conta, rode `codex login` uma vez e entre pelo navegador.
+- Aqui o Codex só escreve texto: comandos, internet e arquivos dele ficam desligados, e as ações passam pelas permissões do Menoli.
 
 ### Modo direto
 

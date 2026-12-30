@@ -9,24 +9,30 @@ import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
+import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
+import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
+import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor } from '../nucleo/provedores/tipos';
-import type { AgenteId } from '../nucleo/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Cofre } from './cofre';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
+import { ferramentasDeMexer } from './ferramentas/mexer';
+import { paraLixeira } from './lixeira';
+import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
-import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
+import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
+import { conferirAnexos, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO } from '../nucleo/anexos';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
@@ -36,6 +42,10 @@ import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../
 import { pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
+import { ENDERECO_AO_VIVO, podeAoVivo, PROVEDOR_AO_VIVO } from '../nucleo/aoVivo';
+import { PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../nucleo/vozGoogle';
+import { ENDERECO_GOOGLE, falarGoogle, modelosDeVozGoogle, TAXA_GOOGLE } from './voz/google';
+import { ConversaAoVivo, type TemposAoVivo } from './voz/aoVivo';
 import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
 
 export interface Opcoes {
@@ -51,6 +61,10 @@ export interface Opcoes {
   origemDev?: string;
   pc?: PcDeVerdade;
   /** Trocado nos testes, para não depender da internet. */
+  /** Trocados nos testes, para não falar com o Google. */
+  enderecoVozGoogle?: string;
+  enderecoAoVivo?: string;
+  temposAoVivo?: Partial<TemposAoVivo>;
   buscarLista?: (url: string, sinal: AbortSignal) => Promise<string>;
 }
 
@@ -60,6 +74,9 @@ const TIPOS: Record<string, string> = {
 };
 /** Quanto a resposta espera uma voz que ainda está carregando. */
 const ESPERA_FRIA_MS = 3000;
+/** Sem som do Google até aqui, a voz do PC assume. */
+const ESPERA_GOOGLE_MS = 8000;
+const GOOGLE_PARADO_MS = 5 * 60_000;
 const MAX_AUDIO = 12 * 1024 * 1024;
 
 class PedidoRuim extends Error { constructor(readonly status: number, m: string) { super(m); } }
@@ -84,7 +101,8 @@ async function lerNaInternet(url: string, sinal: AbortSignal): Promise<string> {
 export class Aplicativo {
   readonly http: Server;
   porta = 0;
-  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+  /** Cabe uma mensagem com todos os anexos no limite, até com cada letra ocupando 6 bytes. */
+  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: MAX_ANEXO * MAX_ANEXOS * 6 + 256 * 1024 });
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
@@ -97,10 +115,15 @@ export class Aplicativo {
   private readonly vigiaDeJogo = new VigiaDeJogo();
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  /** Uma por vez: duas conversas juntas gastariam em dobro. */
+  private aoVivo: ConversaAoVivo | null = null;
+  /** Depois de uma falha, a voz do PC assume e o Google só é tentado de novo mais tarde. */
+  private googleParadoAte = 0;
+  private googleAvisado = false;
   private readonly relogios: NodeJS.Timeout[] = [];
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
-  private instalados: Partial<Record<AgenteId, boolean>> = {};
+  private agentes: Retrato['agentes'] = [];
   private filaConfig: Promise<void> = Promise.resolve();
   private readonly livre: OllamaSemCensura;
   private readonly dono: VozDoDono;
@@ -126,10 +149,21 @@ export class Aplicativo {
       titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
       texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
     }));
+    const lugares = new Lugares();
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c)), ...ferramentasDeServico(this.servicos),
-      ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDeRotinas({
+        deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
+        comando: (t) => this.assistente.comando(t),
+      }),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
+      ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeAcesso({
+        mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
+        agentes: () => { this.verAgentes(); return this.agentes; },
+        lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
+      }),
+      ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
     this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
     this.modeloDono = new InstaladorDeVozes(pastaVozes, () => this.ajustarDono(), [MODELO_DONO]);
@@ -152,9 +186,10 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = (req.url === '/ws' || req.url === '/voz') && this.origemOk(req);
+      const certo = ['/ws', '/voz', '/ao-vivo'].includes(req.url ?? '') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
+      if (req.url === '/ao-vivo') return this.microfone.handleUpgrade(req, socket, head, (s) => this.conversarAoVivo(s));
       this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
     });
   }
@@ -163,6 +198,7 @@ export class Aplicativo {
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
     this.verAgentes();
+    void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
     for (let p = porta; ; p++) {
       try {
@@ -208,7 +244,13 @@ export class Aplicativo {
       baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
       cerebros: () => this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) })),
       modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
+      modelosDeVoz: () => this.modelosDeVoz().catch(() => []),
       convidado: (sim) => this.dono.convidar(sim),
+      soDono: async () => {
+        if (!this.dono.estado().temPerfil || ler().voz.ouvir !== 'embutido') return false;
+        await this.naFila(() => this.configurar({ voz: { soMinha: true } }));
+        return this.dono.convidar(false);
+      },
       desligarSemCensura: () => this.desligarSemCensura(),
       aparelhos: () => this.aparelhos,
       apertar: async () => {
@@ -295,10 +337,64 @@ export class Aplicativo {
     return p !== null && this.estudio[p].estado().instaladas;
   }
 
+  /** A voz do PC está em uso: escolhida, ou no lugar da do Google enquanto ela falha. */
+  private falaNoPc(): boolean {
+    const { falar } = this.o.deposito.ler().config.voz;
+    return falar === 'embutido' || (falar === 'google' && Date.now() < this.googleParadoAte);
+  }
+
+  private chaveGoogle(): string | undefined { return this.o.cofre.obter(PROVEDOR_VOZ_GOOGLE, provedorPorId(PROVEDOR_VOZ_GOOGLE)!.url); }
+
+  private async modelosDeVoz(): Promise<string[]> {
+    const chave = this.chaveGoogle();
+    if (!chave) throw new ErroVoz('Falta a sua chave do Google.');
+    return modelosDeVozGoogle(this.o.enderecoVozGoogle ?? ENDERECO_GOOGLE, chave, AbortSignal.timeout(15_000));
+  }
+
+  /** Nova chave, voz ou modelo: vale tentar o Google de novo, e avisar de novo se falhar. */
+  private soltarGoogle(): void { this.googleParadoAte = 0; this.googleAvisado = false; }
+
+  /** Falso quando o Google não conseguiu: nada foi enviado ainda e a voz do PC assume. Numa prévia, o motivo sobe para a tela. */
+  private async falarNoGoogle(texto: string, previa: string | undefined, res: ServerResponse, cab: Record<string, string>): Promise<boolean> {
+    if (!previa && Date.now() < this.googleParadoAte) return false;
+    const { voz } = this.o.deposito.ler().config;
+    const corte = new AbortController();
+    res.once('close', () => corte.abort());
+    const demorou = new AbortController();
+    let prazo = setTimeout(() => demorou.abort(), ESPERA_GOOGLE_MS);
+    try {
+      const chave = this.chaveGoogle();
+      if (!chave) throw new ErroVoz('Falta a sua chave do Google.');
+      const nome = VOZES_GOOGLE.some((v) => v.id === previa) ? previa! : voz.vozGoogle;
+      for await (const som of falarGoogle({ base: this.o.enderecoVozGoogle ?? ENDERECO_GOOGLE, chave, modelo: voz.modeloGoogle, voz: nome, texto, sinal: AbortSignal.any([corte.signal, demorou.signal]) })) {
+        clearTimeout(prazo);
+        prazo = setTimeout(() => demorou.abort(), ESPERA_GOOGLE_MS);
+        if (!res.headersSent) res.writeHead(200, { ...cab, 'content-type': 'audio/pcm', 'x-taxa': String(TAXA_GOOGLE), 'x-ritmo': '1', 'cache-control': 'no-store' });
+        res.write(som);
+      }
+      res.end();
+      if (!previa) this.googleAvisado = false;
+      return true;
+    } catch (e) {
+      if (corte.signal.aborted) return true;
+      const motivo = e instanceof ErroVoz ? e.message : demorou.signal.aborted ? 'O Google demorou demais para responder.' : 'Não consegui falar com o Google.';
+      if (previa && !res.headersSent) throw new ErroVoz(motivo);
+      if (!previa) {
+        this.googleParadoAte = Date.now() + GOOGLE_PARADO_MS;
+        this.ajustarVoz();
+        if (!this.googleAvisado) this.emitir({ tipo: 'aviso', titulo: 'Voz do Google', texto: `${motivo} Por enquanto eu falo com a voz do PC.`, falar: false, tom: 'erro' });
+        this.googleAvisado = true;
+      }
+      if (!res.headersSent) return false;
+      res.destroy();
+      return true;
+    } finally { clearTimeout(prazo); }
+  }
+
   /** A voz escolhida é de estúdio e ainda não carregou. */
   private vozFria(): boolean {
     const { voz } = this.o.deposito.ler().config;
-    return voz.falar === 'embutido' && this.temEstudio(voz.vozEmbutida) && !this.vozEstudio.estaPronta(voz.vozEmbutida);
+    return this.falaNoPc() && this.temEstudio(voz.vozEmbutida) && !this.vozEstudio.estaPronta(voz.vozEmbutida);
   }
 
   private aquecerVoz(): void { if (this.vozFria()) this.vozEstudio.adiantar(); }
@@ -306,7 +402,7 @@ export class Aplicativo {
   /** A voz escolhida fica carregada desde a abertura, para a primeira fala não esperar. */
   private ajustarVoz(): void {
     const { voz } = this.o.deposito.ler().config;
-    const embutida = voz.falar === 'embutido' && this.vozes.estado().instaladas;
+    const embutida = this.falaNoPc() && this.vozes.estado().instaladas;
     if (embutida) try { this.motor.prepararFala(); } catch { /* sem os modelos, a tela já explica */ }
     this.vozEstudio.querer(embutida && this.temEstudio(voz.vozEmbutida) ? voz.vozEmbutida : null, voz.semprePronta);
   }
@@ -372,10 +468,18 @@ export class Aplicativo {
         const config = this.o.deposito.ler().config;
         if (caminho === '/api/transcrever') return json(200, { texto: await transcrever(config, this.o.cofre, await corpo(req, MAX_AUDIO)) });
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
+        if (caminho === '/api/vozes-google') return json(200, { modelos: await this.modelosDeVoz() });
         if (caminho === '/api/falar') {
           const { texto, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
           if (typeof texto !== 'string' || !texto.trim() || texto.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
-          if (config.voz.falar === 'embutido') {
+          // Um número é prévia de uma voz embutida: essa nunca vai para o Google.
+          const google = config.voz.falar === 'google';
+          if (google && !Number(voz)) {
+            if (await this.falarNoGoogle(texto, typeof voz === 'string' && voz ? voz : undefined, res, cab)) return;
+            // Sem as vozes embutidas, quem fala no lugar é a voz do sistema, na própria página.
+            if (!this.vozes.estado().instaladas) return json(503, { erro: 'A voz do Google falhou.', reserva: 'navegador' });
+          }
+          if (google || config.voz.falar === 'embutido') {
             const n = Math.trunc(Number(voz) || config.voz.vozEmbutida);
             if (n > 10 && await this.falarEstudio(texto, n, res, cab)) return;
             const som = await this.motor.falar(texto, (n >= 1 && n <= 10 ? n : VOZ_LEVE_PADRAO) - 1, config.voz.velocidade);
@@ -441,6 +545,33 @@ export class Aplicativo {
     });
   }
 
+  /** Conversa por voz com o Google. A tela manda o token, a primeira frase e depois só som. */
+  private conversarAoVivo(s: WebSocket): void {
+    let conversa: ConversaAoVivo | null = null;
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    s.on('error', () => s.terminate());
+    s.on('close', () => { clearTimeout(prazo); conversa?.encerrar(); });
+    s.on('message', (cru, binario) => {
+      if (conversa) { if (binario) conversa.som(cru as Buffer); return; }
+      let m: { tipo?: unknown; token?: unknown; texto?: unknown } = {};
+      try { m = Object(JSON.parse(binario ? '' : cru.toString())) as typeof m; } catch { /* recusa abaixo */ }
+      if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
+      clearTimeout(prazo);
+      const { deposito, cofre } = this.o;
+      // O modo sem censura promete que nada sai do PC, e sem a tela aberta ninguém responde às confirmações.
+      if (!podeAoVivo(deposito.ler().config.voz) || this.semCensura.estado !== 'desligado' || !this.clientes.size) return s.close(4403, 'desligada');
+      this.aoVivo?.encerrar();
+      const minha = conversa = this.aoVivo = new ConversaAoVivo({
+        tela: { mandar: (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }, som: (b) => { if (s.readyState === s.OPEN) s.send(b); } },
+        assistente: this.assistente, deposito, endereco: this.o.enderecoAoVivo ?? ENDERECO_AO_VIVO,
+        chave: cofre.obter(PROVEDOR_AO_VIVO, provedorPorId(PROVEDOR_AO_VIVO)!.url),
+        aoFim: () => { if (this.aoVivo === minha) this.aoVivo = null; s.close(); },
+        ...(this.o.temposAoVivo ? { tempos: this.o.temposAoVivo } : {}),
+      });
+      minha.comecar(typeof m.texto === 'string' ? m.texto.trim().slice(0, 2000) : '');
+    });
+  }
+
   private conectar(s: WebSocket): void {
     let dentro = false;
     const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
@@ -473,7 +604,13 @@ export class Aplicativo {
     const texto = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
     const { deposito, cofre } = this.o;
     switch (m.tipo) {
-      case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto, m.solto === true); return;
+      case 'falar': {
+        if (!texto(m.id, 64)) return;
+        const anexos = conferirAnexos(m.anexos);
+        if (!texto(m.texto, MAX_ESCRITO) || !anexos) return responder({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
+        this.aquecerVoz();
+        return this.assistente.falar(m.id, m.texto, m.solto === true, anexos);
+      }
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'dono':
@@ -530,6 +667,7 @@ export class Aplicativo {
         if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
         try {
           await cofre.definir(m.provedor, m.chave.trim());
+          if (m.provedor === PROVEDOR_VOZ_GOOGLE) this.soltarGoogle();
           responder({ tipo: 'aviso', titulo: 'Chave', texto: m.chave ? 'Chave guardada neste PC.' : 'Chave apagada.', falar: false, tom: 'ok' });
         } catch { responder({ tipo: 'aviso', titulo: 'Chave', texto: 'Não consegui guardar a chave.', falar: false, tom: 'erro' }); }
         return this.agendarRetrato();
@@ -563,9 +701,11 @@ export class Aplicativo {
     if (origem(depois.voz.urlLocal) !== origem(antes.voz.urlLocal)) trocou.push('voz');
     for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
+    if ((['falar', 'vozGoogle', 'modeloGoogle'] as const).some((k) => depois.voz[k] !== antes.voz[k])) this.soltarGoogle();
     if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
+    if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
     this.ajustarDono();
     this.ajustarVoz();
     await this.plugins.ajustar(deposito.ler().config.plugins);
@@ -573,23 +713,23 @@ export class Aplicativo {
   }
 
   private verAgentes(): void {
-    this.instalados = { 'claude-code': acharAgente('claude-code') !== null, opencode: acharAgente('opencode') !== null };
+    this.agentes = (['claude-code', 'opencode'] as const).map((id) => ({ id, nome: NOMES_AGENTES[id], caminho: acharAgente(id) }));
   }
 
   private retrato(): Retrato {
     const d = this.o.deposito.ler();
     return {
-      versao: this.o.versao, demonstracao: false, config: d.config,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos,
+      versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos, rotinas: d.rotinas,
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
-        instalado: p.grupo !== 'agente' || Boolean(this.instalados[p.id as AgenteId]),
+        instalado: p.grupo !== 'agente' || (p.id === 'codex' ? acharAgente('codex') !== null : this.agentes.some((a) => a.id === p.id && a.caminho !== null)),
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins),
-      pastaDados: this.o.pastaDados, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
+      pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() },
     };

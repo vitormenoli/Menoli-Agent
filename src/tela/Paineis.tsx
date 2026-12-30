@@ -1,10 +1,37 @@
 import { useState } from 'react';
 import { falarQuando } from '../../nucleo/datas';
+import { agendaDe, falarAgenda } from '../../nucleo/rotinas';
+import type { Rotina } from '../../nucleo/tipos';
 import { acao, enviar, useEstado } from '../estado';
 import { Icone } from './Icones';
 
 const GB = 1024 ** 3;
 const curto = (iso: string) => falarQuando(new Date(iso), new Date());
+
+const quandoRoda = (r: Rotina): string => {
+  const a = agendaDe(r);
+  return a ? `${falarAgenda(a)}${r.ligada ? '' : ', pausada'}` : `diga "${r.nome}"`;
+};
+
+function PainelRotinas({ lista }: { lista: Rotina[] }) {
+  const [todas, setTodas] = useState(false);
+  if (!lista.length) return null;
+  return (
+    <section className="painel">
+      <h2>Rotinas</h2>
+      <ul className="proximos rotinas">
+        {lista.slice(0, todas ? undefined : 3).map((r) => (
+          <li key={r.id}>
+            <button className="rodar" aria-label={`Rodar ${r.nome}`} title={r.passos.join('\n')} onClick={() => acao('rodar_rotina', { nome: r.nome })}><Icone n="rodar" /></button>
+            <div><b>{r.nome}</b><span>{quandoRoda(r)}</span></div>
+            <button aria-label={`Apagar a rotina ${r.nome}`} onClick={() => acao('apagar_rotina', { nome: r.nome })}><Icone n="fechar" /></button>
+          </li>
+        ))}
+      </ul>
+      {lista.length > 3 && <button className="mais" aria-expanded={todas} onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Ver as ${lista.length}`}</button>}
+    </section>
+  );
+}
 
 export function PainelDia() {
   const r = useEstado((s) => s.retrato)!;
@@ -27,6 +54,7 @@ export function PainelDia() {
           ))}
         </ul>
       </section>
+      <PainelRotinas lista={r.rotinas} />
       <section className="painel cresce">
         <h2>Tarefas <em>{r.tarefas.filter((t) => !t.feita).length}</em></h2>
         <ul className="tarefas">

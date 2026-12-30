@@ -7,6 +7,8 @@
 | No aparelho | O navegador baixa o pacote de português | Não |
 | Servidor local | Sim | Não |
 | Só texto | Não | Não |
+| Voz do Google (opcional, só para falar) | Não, mas precisa da sua chave do Gemini | O texto do que ele fala vai para o Google |
+| Conversa ao vivo (opcional, junto com a embutida) | Não, mas precisa da sua chave do Gemini | Sim, para o Google, só durante a conversa |
 
 Sem "Ficar ouvindo o nome", o microfone só abre pelo botão ou com Ctrl+Espaço. Para interromper uma fala, aperte Esc ou fale. Com caixas de som altas, use fone: o microfone pode ouvir o próprio assistente.
 
@@ -93,6 +95,37 @@ Medido em um PC com 6 núcleos, com vozes sintéticas no lugar do microfone:
 | Tempo até pausar | 159 ms (mediana), 225 ms (pior) |
 
 O eco com caixas de som e o microfone de verdade ainda **não foram medidos**.
+
+## Voz do Google
+
+É opcional e vem **desligada**. Usa os modelos de voz do Gemini, com a mesma chave do Google Gemini da aba Cérebro. São 30 vozes. O Google não diz quais são de homem ou de mulher, então ouça antes de escolher.
+
+**Para ligar:** em **Configurações > Voz**, no bloco **Google**, cole a chave e clique em **Usar a voz do Google**. Também dá para pedir:
+
+- "usa a voz do Google"
+- "coloca a voz Puck"
+- "troca o modelo de voz para flash tts"
+- "volta para a voz do PC"
+
+**O que sai do PC:** o texto de tudo que ele fala e de cada prévia. No uso grátis, o Google pode usar o que recebe para melhorar os produtos dele. A lista de modelos do bloco só mostra modelos de voz, e a da aba Cérebro só mostra os que conversam por texto.
+
+**Se falhar ou acabar a cota,** a voz do PC assume, ele avisa uma vez e só tenta o Google de novo depois de 5 minutos. Sem as vozes embutidas baixadas, quem assume é a voz do sistema. Para gastar menos da cota, ele junta em um pedido só as frases que ainda estão na fila.
+
+**Não testado:** com uma chave de verdade e o Google de verdade. Até agora só rodou com um servidor de mentira.
+
+## Conversa ao vivo com o Google
+
+É opcional e vem **desligada**. Você e o assistente falam como em uma ligação, com o modelo `gemini-live-1`, e dá para interromper no meio. Sem ela, a escuta embutida continua sendo a padrão.
+
+**Para ligar:** guarde a chave no bloco **Google** da aba Voz, deixe "Como eu te ouço" em Embutido e clique em **Ligar conversa ao vivo**, no mesmo bloco. Ligar é só por clique. Para desligar, vale também dizer "desliga a conversa ao vivo".
+
+**O que sai do PC, só durante a conversa:** tudo que o microfone pegar, inclusive outras pessoas por perto ("Só a minha voz" não filtra lá), o que você pediu para ele lembrar e o resultado das ações. No uso grátis, o Google pode usar o que recebe para melhorar os produtos dele.
+
+**Quando abre e fecha.** Abre só depois do nome, do atalho ou do botão. Fecha sozinha depois de 12 segundos de silêncio, em 10 minutos, no limite do dia (30 minutos, que você pode mudar), ao mutar o microfone, no botão Encerrar, quando o PC dorme e ao fechar o app. Enquanto está aberta, uma faixa na tela avisa que a sua voz está indo para o Google e mostra o tempo do dia.
+
+**O que não muda.** A primeira frase é entendida neste PC: se for um comando simples, como "volume 40%", nada vai para o Google. As ações pedem a mesma confirmação na tela, e dizer "sim" em voz alta não vale. Sem internet, sem chave ou com erro, o pedido segue pela voz deste PC, ele avisa uma vez e só tenta de novo depois de 5 minutos.
+
+**Não testado:** com uma chave de verdade, o Google de verdade, caixas de som altas e microfone real. Até agora só rodou com um servidor de mentira.
 
 ## Servidor local
 

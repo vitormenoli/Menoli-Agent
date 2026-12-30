@@ -1,7 +1,7 @@
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
-import type { Config, Nivel, Origem } from '../tipos';
+import type { Config, Nivel, Origem, Rotina } from '../tipos';
 
 export interface Contexto {
   deposito: Deposito;
@@ -12,11 +12,15 @@ export interface Contexto {
   pedido: string;
   /** Muda a cada conversa nova. */
   conversa: number;
+  /** Roda os passos de uma rotina neste mesmo pedido. */
+  rodar?(r: Rotina): Promise<Resultado>;
 }
 
 export interface Resultado {
   /** O que o assistente fala, ou o que a IA lê. */
   texto: string;
+  /** O que dizer em voz alta quando o texto é uma lista comprida. */
+  fala?: string;
   /** Resumo curto para o registro de atividades. Sem isto, usa o começo do texto. */
   resumo?: string;
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */
@@ -39,16 +43,23 @@ export interface Ferramenta {
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
-  perguntar?(args: Args): { titulo: string; detalhe: string } | null;
+  perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
+  /**
+   * No modo autônomo, roda sem perguntar. "sempre": fica dentro do PC e tem volta, então vale até depois de ler algo de fora.
+   * "sem-externo": só enquanto a conversa não tiver conteúdo de fora. Sem isto, o modo não muda nada nesta ferramenta.
+   */
+  autonoma?: 'sempre' | 'sem-externo';
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */
   frases?: string[];
   /** Frase mostrada no pedido de confirmação. */
-  detalhe?(args: Args, config: Readonly<Config>): string;
+  detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
+  /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
+  exige?(args: Args, config: Readonly<Config>): string | null | Promise<string | null>;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 

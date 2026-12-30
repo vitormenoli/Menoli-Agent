@@ -28,19 +28,19 @@ describe('entende o pedido sem IA', () => {
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'tom'], ['troca pra voz mais grossa', 'tom'], ['fala mais grosso', 'tom'], ['fala mais fino', 'tom'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
     ['voz mais grave', 'tom'], ['tom normal', 'tom'], ['engrossa um pouco a voz', 'tom'], ['fala com a voz um pouco mais fina', 'tom'], ['fala menos fino', 'tom'], ['coloca outra voz mais grave', 'voz'], ['coloca uma voz de homem grave', 'voz'],
     ['deixa a voz sempre pronta', 'voz_pronta'], ['não deixa a voz carregada', 'voz_pronta'], ['libera a placa de vídeo', 'voz_pronta'],
-    ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
+    ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'autonomo'],
     ['deixa meu amigo falar', 'ouvir_convidado'], ['escuta o convidado', 'ouvir_convidado'], ['escuta só a minha voz', 'ouvir_convidado'],
     ['me escuta mesmo sem eu falar seu nome', 'sem_nome'], ['não preciso mais falar seu nome', 'sem_nome'], ['responde sem eu te chamar', 'sem_nome'], ['escuta tudo que eu falar', 'sem_nome'], ['pode me ouvir sem precisar falar o seu nome', 'sem_nome'], ['só responde quando eu te chamar', 'sem_nome'], ['responde só quando eu falar seu nome', 'sem_nome'],
     ['não me corta', 'paciencia'], ['para de me cortar', 'paciencia'], ['você me cortou no meio', 'paciencia'], ['espera eu terminar de falar', 'paciencia'], ['espera mais tempo pra responder', 'paciencia'], ['responde mais rápido', 'paciencia'],
     ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
-    ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
+    ['para de pedir confirmação', 'autonomo'], ['para de ficar me pedindo autorização toda hora', 'autonomo'], ['ativa o modo autônomo', 'autonomo'], ['liga o modo autônomo por duas horas', 'autonomo'], ['desliga o modo autônomo', 'autonomo'], ['sai do modo autônomo', 'autonomo'], ['não precisa mais me perguntar', 'autonomo'], ['volta a pedir confirmação', 'autonomo'], ['faz tudo sem pedir permissão', 'autonomo'], ['libera a pasta Documentos', 'mudar_pastas'], ['libera acesso a tudo', 'so_com_clique'], ['libera todas as pastas', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
     ['não preciso falar com você agora', null], ['eu não quero falar disso', null], ['corta o vídeo no meio', null], ['espera um pouco', null],
-    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['deixa a linha mais fina', null], ['corta mais fino', null], ['volta ao normal', null], ['usa uma lista sem filtro repetido no código', null],
+    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['deixa a linha mais fina', null], ['corta mais fino', null], ['volta ao normal', null], ['liga o carro autônomo', null], ['faz um site sem pedir cadastro', null], ['para de pedir pizza', null], ['para de perguntar isso pro cliente', null], ['usa uma lista sem filtro repetido no código', null],
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([['tá muito alto', 'volume', 'mais baixo'], ['tá muito baixo', 'volume', 'mais alto'], ['tá muito acelerado', 'velocidade', 'mais devagar'], ['tá muito lento', 'velocidade', 'mais rápido']])('logo depois de ele falar: %s', (frase, opcao, valor) => expect(interpretar(frase, agora, true)).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
@@ -100,7 +100,10 @@ let hora: Date;
 let assistente: Assistente;
 let registro: Registro;
 let filtro = false;
+let conhece = false;
 let demora = false;
+let comChaveGoogle = false;
+const modelosDeVoz = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 const cfg = () => deposito.ler().config;
 const resposta = () => (saidas.filter((s) => s.tipo === 'resposta').at(-1) as Extract<DoServidor, { tipo: 'resposta' }>).texto;
 const falar = async (t: string) => { await assistente.falar(crypto.randomUUID(), t); return resposta(); };
@@ -118,8 +121,8 @@ beforeEach(() => {
     ...ferramentasDeAjuste({
       ler: cfg, mudar: async (m) => { deposito.mudar((d) => { const antes = d.config.cerebro; d.config = juntarConfig(d.config, m); if (antes !== d.config.cerebro) assistente.esquecerConversa(); }); },
       emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), vozDemora: (id) => demora && id > 10, faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
-      cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }],
-      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos, convidado: () => filtro, desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
+      cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }, { id: 'gemini', nome: 'Google Gemini', pronto: comChaveGoogle, nuvem: true }],
+      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], modelosDeVoz: async () => modelosDeVoz, aparelhos: () => aparelhos, convidado: () => filtro, soDono: async () => (filtro = conhece), desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
       apertar: async () => { const l = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes'); deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(l.map((f) => [f.nome, 'confirmar'])) }); }); return l.length; },
     }),
   ]);
@@ -204,6 +207,15 @@ describe('muda e desfaz', () => {
     expect(await falar('escuta só a minha voz')).toMatch(/desligado.*Configurações/);
     filtro = true;
     expect(await falar('escuta só a minha voz')).toBe('Pronto, só ouço você.');
+  });
+  it.each(['só obedece a mim', 'só a minha voz', 'obedece só a mim'])('"%s" liga o filtro só se já conhece a voz', async (frase) => {
+    filtro = conhece = false;
+    expect(await falar(frase)).toMatch(/Ainda não conheço/);
+    conhece = true;
+    expect(await falar(frase)).toMatch(/só ouço você/);
+  });
+  it('desligar o filtro por voz não existe', () => {
+    for (const f of ['desliga só a minha voz', 'desativa só a minha voz']) expect(interpretarAjuste(f)?.acao).not.toBe('ouvir_convidado');
   });
   it('"tá muito alto" vale só logo depois de ele falar', async () => {
     deposito.mudar((d) => { d.config.cerebro = 'ollama'; });
@@ -365,6 +377,32 @@ describe('criador', () => {
     const v = lerVideos(`<feed>${video('AAAAAAAAAAA', 'Bom &amp; certo')}${video('BBBBBBBBBBB', 'Curto', '<link href="https://www.youtube.com/shorts/BBBBBBBBBBB"/>')}${video('CCCCCCCCCCC', 'Pago', '<d>Parceria paga com X</d>')}${video('DDDDDDDDDDD', 'Jailbreak funciona?')}${video('x', 'Id errado')}</feed>`);
     expect(v).toEqual([{ titulo: 'Bom & certo', link: 'https://www.youtube.com/watch?v=AAAAAAAAAAA' }]);
     expect(escolherVideo('como usar ia', [{ titulo: 'Como Usar IA de Graça', link: '' }])).toBeNull();
+  });
+});
+
+describe('voz do Google', () => {
+  beforeEach(() => { comChaveGoogle = true; });
+  it('liga, troca de voz e de modelo, e volta para a do PC', async () => {
+    expect(await falar('usa a voz do Google')).toMatch(/voz Kore, do Google\. O texto do que eu falar vai para ele/);
+    expect(cfg().voz).toMatchObject({ falar: 'google', vozGoogle: 'Kore', tom: 0 });
+    expect(await falar('coloca a voz Puck')).toMatch(/Puck/);
+    expect(await falar('troca o modelo de voz para flash tts')).toMatch(/gemini-3\.8-flash-tts\./);
+    expect(cfg().voz).toMatchObject({ vozGoogle: 'Puck', modeloGoogle: 'gemini-3.8-flash-tts' });
+    await falar('volta para a voz do PC');
+    expect(cfg().voz.falar).toBe('embutido');
+    expect(await falar('troca o modelo de voz para flash lite')).toMatch(/só se escolhe na voz do Google/);
+  });
+  it('sem chave, explica onde colar e não muda nada', async () => {
+    comChaveGoogle = false;
+    const antes = cfg().voz.falar;
+    expect(await falar('usa a voz do Google')).toMatch(/Falta a sua chave do Google/);
+    expect(cfg().voz.falar).toBe(antes);
+  });
+  it('a IA não liga por conta própria', async () => {
+    const antes = cfg().voz.falar;
+    ia = (p) => (p.mensagens.at(-1)!.papel === 'ferramentas' ? { texto: 'Certo.', chamadas: [] } : chamar('ajustar', { opcao: 'voz', valor: 'google' }));
+    await falar('será que dá para você ter uma voz mais bonita hoje?');
+    expect(cfg().voz.falar).toBe(antes);
   });
 });
 

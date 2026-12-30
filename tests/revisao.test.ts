@@ -15,7 +15,7 @@ import { ErroProvedor, type Passo } from '../nucleo/provedores/tipos';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
-import { dentroDasPastas } from '../servidor/ferramentas/arquivos';
+import { Lugares } from '../servidor/lugares';
 import { rodar } from '../servidor/processos';
 import { Plugins } from '../servidor/plugins';
 
@@ -93,8 +93,8 @@ describe('falhas achadas na revisão de segurança', () => {
 
   it('caminho de rede é recusado antes de tocar no disco', async () => {
     const antes = Date.now();
-    await expect(dentroDasPastas('\\\\servidor-que-nao-existe\\pasta\\a.txt', [pasta])).rejects.toThrow();
-    await expect(dentroDasPastas(join(pasta, '..', 'fora.txt'), [pasta])).rejects.toThrow('fora das pastas');
+    await expect(new Lugares(pasta, [], false).conferir('\\\\servidor-que-nao-existe\\pasta\\a.txt', { acessoArquivos: 'pastas', pastasBusca: [pasta] })).rejects.toThrow();
+    await expect(new Lugares(pasta, [], false).conferir(join(pasta, '..', 'fora.txt'), { acessoArquivos: 'pastas', pastasBusca: [pasta] })).rejects.toThrow('fora das pastas');
     expect(Date.now() - antes).toBeLessThan(500);
   });
 
