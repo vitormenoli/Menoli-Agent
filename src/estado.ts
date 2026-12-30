@@ -55,13 +55,15 @@ interface Estado {
   aoVivo: { desde: number; hoje: number; limite: number } | null;
   /** O último resultado da busca na aba Memória. */
   lembrancas: { busca: string; itens: Lembranca[] } | null;
+  /** O texto inteiro da reunião, só com a tela de revisão aberta. */
+  textoDaReuniao: string;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
+  falas: [], fontes: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -107,6 +109,7 @@ export function receber(m: DoServidor): void {
     case 'vozes': return mudar((s) => ({ retrato: s.retrato && { ...s.retrato, vozes: m.vozes, estudio: m.estudio } }));
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
+    case 'texto_da_reuniao': return mudar({ textoDaReuniao: m.texto });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'conversa_limpa': return mudar({ falas: [], fontes: {}, opinioes: {}, ouviu: '', passo: '' });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });

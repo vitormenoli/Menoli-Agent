@@ -12,6 +12,7 @@ import { interpretarCopiados } from './copiados';
 import { interpretarDiario } from './diario';
 import { interpretarSilencios } from './silencios';
 import { interpretarJogo } from './jogo';
+import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
 import { interpretarInternet } from './internet';
@@ -243,6 +244,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const escritorio = interpretarEscritorio(texto);
   if (escritorio) return escritorio;
 
+  const reuniao = interpretarReuniao(texto);
+  if (reuniao) return reuniao;
   const jogo = interpretarJogo(texto);
   if (jogo) return jogo;
 

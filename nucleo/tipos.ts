@@ -151,6 +151,8 @@ export interface Config {
   diario: boolean;
   /** O Escritório 3D deste PC. O endereço só muda com clique. */
   escritorio: { endereco: string; avisar: boolean };
+  /** O que o cartão da reunião já traz ligado. */
+  reuniao: { mic: boolean; pc: boolean };
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;

@@ -3,6 +3,7 @@ import type { EstadoAprender } from './aprender';
 import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
 import type { EstadoJogo } from './jogo';
+import type { EstadoReuniao } from './reuniao';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
@@ -49,6 +50,7 @@ export interface Retrato {
   copias: ResumoCopia[];
   gravacao: Gravacao | null;
   aprender: EstadoAprender;
+  reuniao: EstadoReuniao;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
@@ -89,6 +91,14 @@ export type DoCliente =
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
   | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }
+  /** Anotar a reunião. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'reuniao'; fazer: 'comecar'; mic: boolean; pc: boolean }
+  | { tipo: 'reuniao'; fazer: 'terminar' | 'pausar' | 'continuar' | 'descartar' | 'texto' }
+  | { tipo: 'reuniao'; fazer: 'renomear' | 'salvar'; nome: string }
+  /** `para`: a IA que a tela mostrou antes do clique. */
+  | { tipo: 'reuniao'; fazer: 'resumir'; para: string }
+  /** As tarefas do resumo que a pessoa marcou, pela posição. */
+  | { tipo: 'reuniao'; fazer: 'tarefas'; quais: number[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
@@ -134,6 +144,8 @@ export type DoServidor =
   | { tipo: 'leitura'; titulo: string; texto: string }
   /** Sem texto, a tela pede para colar. */
   | { tipo: 'teleprompter'; titulo: string; texto: string }
+  /** O texto inteiro, só para quem abriu a tela de revisão. */
+  | { tipo: 'texto_da_reuniao'; texto: string }
   | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */

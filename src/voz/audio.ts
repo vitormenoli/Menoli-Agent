@@ -89,6 +89,18 @@ export class DetectorDeFala {
 
 export interface MicrofoneAberto { nome: string; /** O escolhido não estava ligado, então abriu o padrão. */ trocado: boolean; temSom: boolean; /** Quando chegou o último sinal, mesmo fraco. */ sinalEm: number; fechar: () => void }
 
+/** Entrega em blocos, em um canal só, um som que já está aberto. */
+export async function gravarFluxo(fluxo: MediaStream, ctx: AudioContext, aoBloco: (b: Float32Array) => void): Promise<{ fechar: () => void }> {
+  const fonte = ctx.createMediaStreamSource(fluxo);
+  // Junta esquerda e direita: em algumas ligações cada pessoa sai de um lado.
+  const junto = new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
+  await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`);
+  const no = new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0, processorOptions: { tamanho: 512 } });
+  no.port.onmessage = (e: MessageEvent<Float32Array>) => aoBloco(e.data);
+  fonte.connect(junto).connect(no);
+  return { fechar: () => { fonte.disconnect(); junto.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); } };
+}
+
 /** Abre o microfone para medir o volume e, no modo local, entregar os blocos de som. */
 export async function abrirMicrofone(microfone: string, nome = '', aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
   const som = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };

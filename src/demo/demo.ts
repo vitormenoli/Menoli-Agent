@@ -24,6 +24,8 @@ import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
+import { ferramentasDeReuniao } from '../../nucleo/ferramentas/reuniao';
+import { acharReuniao, destinoDaTarefa, lerNomeDeReuniao, Reuniao, resumirReuniao, type Canal } from '../../nucleo/reuniao';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
 import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
@@ -193,7 +195,46 @@ export function ligarDemo(): void {
     const texto = vigiaDoEscritorio.olhar(lista);
     if (texto) entregar({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
   }), 3000);
+  // Uma reunião de mentira: ninguém é ouvido aqui.
+  const conversa: Array<[Canal, string]> = [
+    ['outros', 'Bom dia! Vamos falar do lançamento do curso de violão.'], ['voce', 'Bom dia. A página de inscrição já está quase pronta.'],
+    ['outros', 'Então fica combinado: a inscrição abre na segunda.'], ['voce', 'Fechado. Eu gravo a aula de apresentação até sexta.'],
+    ['outros', 'A Clara manda as fotos amanhã.'], ['outros', 'Só ficou faltando saber quanto vai custar.'],
+  ];
+  const reuniao = new Reuniao({ mudou: () => mandar() });
+  let ditas = 0;
+  const terminarReuniao = () => {
+    if (!reuniao.fechar()) return;
+    setTimeout(() => {
+      reuniao.pronta();
+      const avisos = reuniao.soltarAvisos();
+      if (avisos.length) entregar({ tipo: 'aviso', titulo: 'Durante a reunião', texto: avisos.join('\n'), falar: false, tom: 'info' });
+    }, 900);
+  };
+  setInterval(() => {
+    if (reuniao.onde === 'pedido') ditas = 0;
+    if (reuniao.onde === 'anotando' && ditas < conversa.length && reuniao.tempoAgora > 2000 * (ditas + 1)) { const [canal, texto] = conversa[ditas++]!; if (reuniao.estado()[canal === 'voce' ? 'mic' : 'pc']) reuniao.ouviu(canal, reuniao.tempoAgora, texto); }
+    if (reuniao.tique() === 'fim') terminarReuniao();
+  }, 500);
+  const RESUMO = JSON.stringify({
+    frase: 'Conversa sobre o lançamento do curso de violão.', decisoes: ['A inscrição abre na segunda'],
+    tarefas: [{ texto: 'Gravar a aula de apresentação', quem: 'Você', prazo: 'sexta' }, { texto: 'Mandar as fotos', quem: 'Clara', prazo: 'amanhã' }], duvidas: ['Quanto o curso vai custar'],
+  });
+  const salvos = new Map<string, string>();
   const registro: Registro = new Registro([
+    ...ferramentasDeReuniao({
+      reuniao, semPoder: () => '', terminar: terminarReuniao, pausar: () => { reuniao.pausar(); }, continuar: () => { reuniao.continuar(); }, salvou: () => reuniao.descartar(),
+      criar: {
+        nome: 'criar_arquivo', titulo: 'Criar arquivo', grupo: 'arquivos', nivel: 'confirmar', descricao: 'Cria um arquivo.', parametros: esquema({ caminho: { type: 'string', description: 'Caminho' }, conteudo: { type: 'string', description: 'Texto' } }, ['caminho']),
+        detalhe: (a) => String(a.caminho),
+        executar: (a) => { salvos.set(String(a.caminho), String(a.conteudo)); return { texto: `Criei ${String(a.caminho)} (de mentira, porque isto é a demonstração).`, rastro: [{ fez: 'criou', caminho: `~/${String(a.caminho)}` }] }; },
+      },
+      achar: async (qual) => {
+        const x = acharReuniao([...salvos.keys()].map((c) => lerNomeDeReuniao(c.split('/').at(-1)!)).filter((r) => r !== null), qual, new Date());
+        return x && { ...x, caminho: `Reuniões/${x.arquivo}` };
+      },
+      ler: async (caminho) => salvos.get(caminho) ?? '',
+    }),
     ...ferramentasDoEscritorio({
       agentes: olharEscritorio, conversas: async () => ({ ligadas: true, provedores: ['claude-code'] }), abrir: async () => undefined,
       perguntar: async () => { await new Promise((ok) => setTimeout(ok, 1200)); return 'Resposta de mentira, porque isto é a demonstração: terminei a página inicial e agora estou acertando as cores.'; },
@@ -261,12 +302,12 @@ export function ligarDemo(): void {
   ]);
   const cerebro = new CerebroSimulado();
   const outro = new CerebroSimulado(true);
-  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
+  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -291,6 +332,18 @@ export function ligarDemo(): void {
         if (m.fazer === 'comecar') return void aprendiz.comecar();
         if (m.fazer === 'terminar') return aprendiz.estado().etapa === 'olhando' ? aprendiz.terminar() : undefined;
         return m.fazer === 'corrigir' ? aprendiz.corrigir(m.passos) : aprendiz.descartar();
+      case 'reuniao': return void (async () => {
+        if (m.fazer === 'comecar') reuniao.comecar(m);
+        else if (m.fazer === 'terminar') terminarReuniao();
+        else if (m.fazer === 'pausar') reuniao.pausar();
+        else if (m.fazer === 'continuar') reuniao.continuar();
+        else if (m.fazer === 'descartar') reuniao.descartar();
+        else if (m.fazer === 'renomear') reuniao.renomear(m.nome);
+        else if (m.fazer === 'texto') entregar({ tipo: 'texto_da_reuniao', texto: reuniao.texto() });
+        else if (m.fazer === 'resumir') reuniao.comResumo(await resumirReuniao(reuniao.texto(), 60_000, async () => { await esperar(1400); return RESUMO; }, (t) => reuniao.resumir(t)));
+        else if (m.fazer === 'salvar') { if (await assistente.acaoDoPainel('salvar_reuniao', { nome: m.nome })) entregar({ tipo: 'aviso', titulo: 'Reunião salva', texto: 'De mentira, porque isto é a demonstração. Tente "o que ficou decidido na reunião?".', falar: false, tom: 'ok' }); }
+        else if (m.fazer === 'tarefas') for (const i of m.quais) { const t = reuniao.estado().resumo?.tarefas[i]; if (t) { const d = destinoDaTarefa(t, reuniao.comeco, new Date()); await assistente.acaoDoPainel(d.acao, d.args); } }
+      })().catch((e: unknown) => entregar({ tipo: 'aviso', titulo: 'Reunião', texto: e instanceof Error ? e.message : 'Não deu certo.', falar: false, tom: 'erro' }));
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
       case 'desfazer': return void assistente.desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });

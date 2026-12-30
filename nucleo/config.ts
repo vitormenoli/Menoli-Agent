@@ -28,6 +28,7 @@ export function configPadrao(): Config {
     guardarCopiados: false,
     diario: false,
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
+    reuniao: { mic: true, pc: true },
     jogoSozinho: true,
     qualidade: 'normal',
     voz: {
@@ -152,6 +153,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     diario: sim(m.diario, atual.diario),
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
+    reuniao: { mic: sim(objeto(m.reuniao).mic, atual.reuniao.mic), pc: sim(objeto(m.reuniao).pc, atual.reuniao.pc) },
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),

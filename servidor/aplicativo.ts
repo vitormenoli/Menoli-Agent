@@ -29,6 +29,9 @@ import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
 import { Aprendiz, type JanelaVista } from '../nucleo/aprender';
+import { ferramentasDeReuniao } from '../nucleo/ferramentas/reuniao';
+import { destinoDaTarefa, ordemFalada, pedacoPara, resumirReuniao, type Canal } from '../nucleo/reuniao';
+import { arquivosDeReuniao, ReuniaoDoPc } from './reuniao';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
@@ -115,6 +118,8 @@ export interface Opcoes {
   /** Trocado nos testes, para nenhuma janela de verdade ser mexida. */
   janelas?: Janelas;
   /** Trocado nos testes, para nada ser digitado de verdade. */
+  /** Só para teste. */
+  lugares?: Lugares;
   escritor?: Escritor;
   sistema?: NodeJS.Platform;
   /** Trocados nos testes, para não falar com o Google. */
@@ -195,6 +200,8 @@ export class Aplicativo {
   private readonly diario: DiarioDoPc;
   private readonly vigiaDeCopia: Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>;
   private readonly motor: MotorDeVoz;
+  /** As conexões de som da reunião que estão abertas. */
+  private readonly sonsDaReuniao = new Set<WebSocket>();
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   /** Uma por vez: duas conversas juntas gastariam em dobro. */
   private aoVivo: ConversaAoVivo | null = null;
@@ -217,6 +224,8 @@ export class Aplicativo {
   private ligandoLivre: AbortController | null = null;
   private gravava: boolean;
   private readonly ditado: Ditado;
+  private readonly reuniao: ReuniaoDoPc;
+  private resumindo: AbortController | null = null;
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -251,7 +260,14 @@ export class Aplicativo {
       aoMudar: () => this.agendarRetrato(),
       aoDesligar: (motivo) => this.emitir({ tipo: 'aviso', titulo: 'Ditado desligado', texto: motivo, falar: false, tom: 'info' }),
     });
-    const lugares = new Lugares();
+    const lugares = o.lugares ?? new Lugares();
+    this.reuniao = new ReuniaoDoPc({
+      arquivo: join(o.pastaDados, 'reuniao.bin'), transcrever: () => this.motor.transcrever(), mudou: () => this.agendarRetrato(),
+      nome: () => { const c = deposito.ler().config; return { nome: c.nome, grafias: c.voz.grafias }; }, mutado: () => deposito.ler().config.voz.mutado,
+      aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Reunião', texto, falar: false, tom }),
+      // Poucos avisos ele conta em voz alta. Mais do que isso, ficam só na tela.
+      acabou: (avisos) => { if (avisos.length) this.emitir({ tipo: 'aviso', titulo: 'Durante a reunião', texto: avisos.join('\n'), falar: avisos.length < 3, tom: 'info' }); },
+    });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.midia = new MidiaDoPc({
@@ -284,6 +300,10 @@ export class Aplicativo {
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
+      ...ferramentasDeReuniao({
+        reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),
+        semPoder: () => this.semReuniao(), terminar: () => void this.reuniao.terminar(), pausar: () => this.reuniao.pausar(), continuar: () => { if (!this.sonsDaReuniao.size) throw new ErroFerramenta('A tela que ouvia a reunião fechou. Clique em Continuar para eu voltar a ouvir.'); this.reuniao.continuar(); }, salvou: () => this.reuniao.descartar(),
+      }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeDiario({
@@ -315,6 +335,7 @@ export class Aplicativo {
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
       jogando: () => this.jogo.ligado,
       aprendendo: () => this.aprendiz.estado().etapa,
+      emReuniao: () => this.reuniao.reuniao.ligada,
       nomesPrivados: nomesDestePc(),
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
@@ -333,9 +354,10 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = ['/ws', '/voz', '/ao-vivo'].includes(req.url ?? '') && this.origemOk(req);
+      const certo = ['/ws', '/voz', '/ao-vivo', '/reuniao'].includes(req.url ?? '') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
+      if (req.url === '/reuniao') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirReuniao(s));
       if (req.url === '/ao-vivo') return this.microfone.handleUpgrade(req, socket, head, (s) => this.conversarAoVivo(s));
       this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
     });
@@ -346,6 +368,7 @@ export class Aplicativo {
     this.ajustarVoz();
     this.verAgentes();
     void this.diario.abrir().then(() => this.diario.ligar(this.o.deposito.ler().config.diario));
+    void this.reuniao.abrir();
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
@@ -367,6 +390,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
+      setInterval(() => this.reuniao.tique(), 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
@@ -413,6 +437,7 @@ export class Aplicativo {
       desligarSemCensura: () => this.desligarSemCensura(),
       ditado: (sim) => {
         if (!sim) return this.ditado.desligar() ? 'Ditado desligado.' : 'O ditado já está desligado.';
+        if (this.reuniao.reuniao.ligada) throw new ErroFerramenta('Estou anotando uma reunião. Termine ela antes de ditar.');
         const texto = this.ditado.ligar();
         // Os dois juntos mandariam para o Google o que era só para escrever.
         this.aoVivo?.encerrar();
@@ -604,6 +629,8 @@ export class Aplicativo {
     this.relogios.forEach(clearInterval);
     // Cifrar leva um ou dois segundos, e a janela só espera quatro.
     const diario = this.diario.fechar();
+    this.resumindo?.abort();
+    const reuniao = this.reuniao.fechar();
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
@@ -623,6 +650,7 @@ export class Aplicativo {
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
     await diario;
+    await reuniao;
   }
 
   private origemOk(req: IncomingMessage): boolean {
@@ -721,10 +749,10 @@ export class Aplicativo {
       clearTimeout(prazo);
       const mandar = (r: unknown) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); };
       try {
-        escuta = this.motor.ouvir((x) => mandar(this.paraDitar(x, this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } })))), () => { this.dono.parar(); s.close(); }, {
+        escuta = this.motor.ouvir((x) => mandar(this.semConversaDaReuniao(this.paraDitar(x, this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } }))))), () => { this.dono.parar(); s.close(); }, {
           // Já olha a placa enquanto a pessoa fala, para não gastar esse tempo depois de ouvir o nome.
-          quer: () => { if (this.ditado.ligado) return false; const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
-          ouviu: (texto) => { const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) { this.aquecerVoz(); this.vozEstudio.acordar(); } },
+          quer: () => { if (this.ditado.ligado || this.reuniao.reuniao.ligada) return false; const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
+          ouviu: (texto) => { if (this.reuniao.reuniao.ligada) return; const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) { this.aquecerVoz(); this.vozEstudio.acordar(); } },
         });
         if (this.o.deposito.ler().config.voz.falar === 'embutido') this.motor.prepararFala();
       } catch (e) { mandar({ tipo: 'erro', texto: e instanceof ErroVoz ? e.message : 'A escuta não conseguiu começar.' }); s.close(); }
@@ -737,6 +765,76 @@ export class Aplicativo {
     // O filtro de voz troca a ordem de parar de outra pessoa por "para", e isso não é texto dela.
     if (m.texto && crua.tipo === 'fala' && crua.texto === m.texto) void this.ditado.ouvir(m.texto);
     return { ...m, texto: '' };
+  }
+
+  /** O que foi dito na reunião não vira pedido: daqui só passa a ordem dada a ele pelo nome. */
+  private semConversaDaReuniao(m: DaEscuta): DaEscuta {
+    if (!this.reuniao.reuniao.ligada || m.tipo !== 'fala' || !m.texto) return m;
+    const { nome, voz } = this.o.deposito.ler().config;
+    return ordemFalada(m.texto, nome, voz.grafias) ? m : { ...m, texto: '' };
+  }
+
+  /** Por que não dá para anotar uma reunião agora. Vazio quando dá. */
+  private semReuniao(): string {
+    const { voz } = this.o.deposito.ler().config;
+    if (!this.vozes.estado().instaladas) return 'Para anotar a reunião eu uso a escuta que roda neste PC, e ela ainda não foi baixada. Veja em Configurações, na aba Voz.';
+    if (this.ditado.ligado) return 'O ditado está ligado. Diga "para o ditado" e peça de novo.';
+    if (this.aoVivo) return 'A conversa ao vivo está aberta. Termine ela e peça de novo.';
+    if (gravando(this.o.deposito.ler())) return 'O modo gravação está ligado. Diga "terminei de gravar" e peça de novo.';
+    if (voz.mutado && !this.o.deposito.ler().config.reuniao.pc) return 'O microfone está no mudo e o som do PC está desligado nas opções da reunião. Ligue um dos dois.';
+    return '';
+  }
+
+  /** Um lado da conversa por conexão: primeiro o token e o lado, depois só som. */
+  private ouvirReuniao(s: WebSocket): void {
+    let canal: Canal | null = null;
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    s.on('error', () => s.terminate());
+    s.on('close', () => {
+      clearTimeout(prazo);
+      if (canal) this.sonsDaReuniao.delete(s);
+      // A janela fechou ou recarregou: nada mais chega, então o tempo não pode continuar correndo.
+      if (canal && !this.sonsDaReuniao.size) this.reuniao.pausar('A tela que ouvia a reunião fechou. Clique em Continuar para eu voltar a ouvir.');
+    });
+    s.on('message', (cru, binario) => {
+      if (canal) {
+        const b = cru as Buffer;
+        if (binario && b.length > 0 && b.length % 2 === 0) this.reuniao.som(canal, Buffer.from(b));
+        return;
+      }
+      let m: { tipo?: unknown; token?: unknown; canal?: unknown } = {};
+      try { m = Object(JSON.parse(binario ? '' : cru.toString())) as typeof m; } catch { /* recusa abaixo */ }
+      if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
+      const pedido = m.canal === 'voce' || m.canal === 'outros' ? m.canal : null;
+      if (!pedido || !this.reuniao.aceita(pedido)) return s.close(4403, 'desligada');
+      clearTimeout(prazo);
+      canal = pedido;
+      this.sonsDaReuniao.add(s);
+    });
+  }
+
+  /** Para onde o texto da reunião vai. O modo sem censura promete que nada sai deste PC. */
+  private async resumirReuniao(para: string): Promise<void> {
+    const r = this.reuniao.reuniao;
+    if (r.onde !== 'revisar' || this.resumindo) return;
+    const { deposito, cofre } = this.o;
+    const separado = this.semCensura.estado === 'ligado';
+    const id = separado ? SEM_CENSURA : deposito.ler().config.cerebro;
+    if (id === 'comandos') throw new ErroFerramenta('Para resumir eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+    if (this.semCensura.estado === 'ligando') throw new ErroFerramenta('Espere o modo sem censura terminar de ligar.');
+    if (id !== para) throw new ErroFerramenta('A IA mudou depois que a tela mostrou o destino. Confira e clique de novo.');
+    const nuvem = !separado && provedorPorId(id)?.grupo !== 'local';
+    const corte = this.resumindo = new AbortController();
+    const comeco = r.comeco.getTime();
+    try {
+      const ia = separado ? this.livre.provedor(this.semCensura.modelo, false) : criarProvedor(id, deposito.ler().config, cofre);
+      const feito = await resumirReuniao(r.texto(), pedacoPara(nuvem), async (sistema, texto) => (await ia.passo({ sistema, mensagens: [{ papel: 'usuario', texto }], ferramentas: [], sinal: AbortSignal.any([corte.signal, AbortSignal.timeout(300_000)]), aoTexto: () => undefined })).texto, (t) => { if (!corte.signal.aborted) r.resumir(t); });
+      if (!corte.signal.aborted && r.onde === 'revisar' && r.comeco.getTime() === comeco) r.comResumo(feito);
+    } catch (e) {
+      if (corte.signal.aborted) return;
+      r.resumir('');
+      throw e instanceof ErroFerramenta ? e : new ErroFerramenta(e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'A IA demorou demais para resumir.' : 'Não consegui resumir. O texto continua aqui.');
+    } finally { if (this.resumindo === corte) this.resumindo = null; }
   }
 
   /** Conversa por voz com o Google. A tela manda o token, a primeira frase e depois só som. */
@@ -753,7 +851,7 @@ export class Aplicativo {
       clearTimeout(prazo);
       const { deposito, cofre } = this.o;
       // O modo sem censura promete que nada sai do PC, e sem a tela aberta ninguém responde às confirmações.
-      if (!podeAoVivo(deposito.ler().config.voz) || this.semCensura.estado !== 'desligado' || this.ditado.ligado || !this.clientes.size) return s.close(4403, 'desligada');
+      if (!podeAoVivo(deposito.ler().config.voz) || this.semCensura.estado !== 'desligado' || this.ditado.ligado || this.reuniao.reuniao.ligada || !this.clientes.size) return s.close(4403, 'desligada');
       this.aoVivo?.encerrar();
       const minha = conversa = this.aoVivo = new ConversaAoVivo({
         tela: { mandar: (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }, som: (b) => { if (s.readyState === s.OPEN) s.send(b); } },
@@ -820,6 +918,38 @@ export class Aplicativo {
         } catch (e) {
           if (!(e instanceof ErroFerramenta)) throw e;
           responder({ tipo: 'aviso', titulo: 'Aprender olhando', texto: e.message, falar: false, tom: 'erro' });
+        }
+        return;
+      case 'reuniao':
+        try {
+          if (m.fazer === 'comecar') {
+            const nao = this.semReuniao();
+            if (nao) throw new ErroFerramenta(nao);
+            this.reuniao.comecar(m.mic === true, m.pc === true);
+            // Quem começa agora precisa abrir o som já, sem esperar o próximo retrato.
+            this.emitir({ tipo: 'retrato', retrato: this.retrato() });
+          } else if (m.fazer === 'terminar') await this.reuniao.terminar();
+          else if (m.fazer === 'pausar') this.reuniao.pausar();
+          else if (m.fazer === 'continuar') this.reuniao.continuar();
+          else if (m.fazer === 'descartar') { this.resumindo?.abort(); this.reuniao.descartar(); }
+          else if (m.fazer === 'renomear') this.reuniao.reuniao.renomear(m.nome);
+          else if (m.fazer === 'texto') responder({ tipo: 'texto_da_reuniao', texto: this.reuniao.reuniao.texto() });
+          else if (m.fazer === 'resumir') await this.resumirReuniao(String(m.para));
+          else if (m.fazer === 'salvar' && texto(m.nome)) {
+            if (this.resumindo) throw new ErroFerramenta('Ainda estou resumindo. Espere terminar para salvar com o resumo.');
+            const feito = await this.assistente.acaoDoPainel('salvar_reuniao', { nome: m.nome });
+            if (feito) responder({ tipo: 'aviso', titulo: 'Reunião salva', texto: 'Está na pasta Reuniões. Para ver, diga "abre o que você criou".', falar: false, tom: 'ok' });
+          } else if (m.fazer === 'tarefas') {
+            const r = this.reuniao.reuniao;
+            const tarefas = r.estado().resumo?.tarefas ?? [];
+            const quais = [...new Set(Array.isArray(m.quais) ? m.quais : [])].flatMap((i) => (tarefas[i] ? [tarefas[i]] : []));
+            let feitas = 0;
+            for (const t of quais) { const d = destinoDaTarefa(t, r.comeco, new Date()); if (await this.assistente.acaoDoPainel(d.acao, d.args)) feitas++; }
+            if (feitas) responder({ tipo: 'aviso', titulo: 'Reunião', texto: feitas === 1 ? 'Criei 1 item na sua lista.' : `Criei ${feitas} itens na sua lista.`, falar: false, tom: 'ok' });
+          }
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) throw e;
+          responder({ tipo: 'aviso', titulo: 'Reunião', texto: e.message, falar: false, tom: 'erro' });
         }
         return;
       case 'dono':
@@ -932,6 +1062,7 @@ export class Aplicativo {
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
+    if (depois.voz.mutado !== antes.voz.mutado) this.reuniao.mudo(depois.voz.mutado);
     const falta = this.ditado.ligado && (depois.voz.mutado || depois.voz.ouvir !== 'embutido');
     if (falta) this.ditado.desligar('O microfone fechou.');
     if (depois.jogoSozinho !== antes.jogoSozinho) {
@@ -957,7 +1088,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, aprender: this.aprendiz.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
@@ -1025,8 +1156,14 @@ export class Aplicativo {
   private emitir(m: DoServidor): void {
     // Erro de um clique aparece na hora, sem som. O resto espera o fim da gravação.
     if (m.tipo === 'aviso' && this.gravava && (m.falar || m.tom !== 'erro')) return this.o.deposito.mudar((d) => guardarAviso(d, `${m.titulo}: ${m.texto}`));
+    // Na reunião ele não fala nada em voz alta: o urgente aparece calado na tela e o resto espera o fim.
+    if (m.tipo === 'aviso' && m.falar && this.reuniao.reuniao.ligada) { if (!m.urgente) return this.reuniao.reuniao.guardarAviso(`${m.titulo}: ${m.texto}`); return this.mandarATodos({ ...m, falar: false }); }
     // Só espera o que ele falaria sozinho no meio do jogo. Resposta e lembrete passam.
     if (m.tipo === 'aviso' && m.falar && !m.urgente && this.jogo.ligado) return this.jogo.guardar(`${m.titulo}: ${m.texto}`);
+    this.mandarATodos(m);
+  }
+
+  private mandarATodos(m: DoServidor): void {
     const texto = JSON.stringify(m);
     for (const c of this.clientes) if (c.readyState === c.OPEN) c.send(texto);
   }

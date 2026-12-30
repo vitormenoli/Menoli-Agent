@@ -21,6 +21,8 @@ let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
 let vendoTela = false;
+/** O som do PC só é entregue uma vez por clique em Começar, na reunião. Fora disso, é negado. */
+let somDoPcAte = 0;
 const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
 
 app.setAppUserModelId('com.vitormenoli.assistente');
@@ -60,6 +62,23 @@ function daCasa(url: string): boolean {
 const contarModo = (): void => { janela?.webContents.send('mini-modo', mini !== null && mini.modo !== 'grande'); };
 const daPrincipal = (e: Electron.IpcMainEvent): boolean => janela !== null && e.sender === janela.webContents && e.senderFrame !== null && daCasa(e.senderFrame.url);
 
+const podeOuvirOPc = (c: Electron.WebContents | null): boolean => Date.now() < somDoPcAte && janela !== null && c === janela.webContents && daCasa(c.getURL());
+
+/** Vale para um pedido só, por 10 segundos. A imagem é a da própria janela e a página a descarta. */
+function liberarSomDoPc(): void {
+  const s = session.defaultSession;
+  somDoPcAte = Date.now() + 10_000;
+  const trancar = () => { clearTimeout(prazo); s.setDisplayMediaRequestHandler(null); };
+  const prazo = setTimeout(trancar, 10_000);
+  s.setDisplayMediaRequestHandler((pedido, responder) => {
+    const f = pedido.frame;
+    const pode = f !== null && janela !== null && f === janela.webContents.mainFrame && podeOuvirOPc(janela.webContents);
+    trancar();
+    somDoPcAte = 0;
+    responder(pode ? { video: f, audio: 'loopback' } : null);
+  });
+}
+
 async function iniciar(): Promise<void> {
   const url = await ligarServidor();
   origem = new URL(url).origin;
@@ -68,11 +87,12 @@ async function iniciar(): Promise<void> {
     const tipos = (d as { mediaTypes?: string[] }).mediaTypes ?? [];
     // A janelinha do canto não usa o microfone.
     const pode = permissao === 'media' && !mini?.ehDela(c) && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
+    if (permissao === 'display-capture') return responder(podeOuvirOPc(c));
     // O Mac pergunta uma vez, na janela dele, se o app pode usar o microfone.
     if (pode && MAC) void systemPreferences.askForMediaAccess('microphone').then(responder, () => responder(false));
     else responder(pode);
   });
-  s.setPermissionCheckHandler((c, permissao, de, d) => !mini?.ehDela(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video');
+  s.setPermissionCheckHandler((c, permissao, de, d) => (permissao === 'display-capture' ? podeOuvirOPc(c) : !mini?.ehDela(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video'));
   // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
@@ -91,6 +111,7 @@ async function iniciar(): Promise<void> {
     if (sim) mostrar();
     janela.setFullScreen(sim);
   });
+  ipcMain.handle('som-do-pc', (e) => { if (process.platform !== 'win32' || !janela || e.sender !== janela.webContents || !e.senderFrame || !daCasa(e.senderFrame.url)) return false; liberarSomDoPc(); return true; });
   ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
   ipcMain.on('erro-na-tela', (e, texto: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof texto === 'string') registro.anotar(`[janela] ${texto.slice(0, 300)}`); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
