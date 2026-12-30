@@ -334,6 +334,7 @@ export function Voz({ simples }: { simples?: boolean }) {
       {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
+      {v.ouvir === 'embutido' && !simples && !r.demonstracao && <SoMinhaVoz />}
       <div className="campo"><span>Como eu falo</span>
         <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
       </div>
@@ -454,6 +455,58 @@ function Memoria() {
         <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
       </section>
     </div>
+  );
+}
+
+/** Aprende a voz de quem usa e, se a pessoa quiser, ignora as outras. */
+function SoMinhaVoz() {
+  const { dono: d, config } = useEstado((s) => s.retrato)!;
+  const controle = useVoz();
+  const [erro, setErro] = useState('');
+  const parar = useRef<() => void>(() => undefined);
+  const aprendendo = d.aprendendo !== null;
+  useEffect(() => () => { parar.current(); }, []);
+  useEffect(() => { if (!aprendendo) parar.current(); }, [aprendendo]);
+  const comecar = async () => {
+    setErro('');
+    try {
+      const fim = await controle.ensinar(() => undefined);
+      parar.current = () => { parar.current = () => undefined; fim(); enviar({ tipo: 'dono', fazer: 'parar' }); };
+      enviar({ tipo: 'dono', fazer: 'comecar' });
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui usar o microfone.'); }
+  };
+  const z = d.modelo;
+  if (!z.instaladas) return (
+    <div className="campo"><span>Só a minha voz</span>
+      {z.etapa === 'parado'
+        ? <button onClick={() => enviar({ tipo: 'dono', fazer: 'baixar' })}>{z.parcial ? 'Continuar o download' : `Baixar o modelo (${megas(z.total)})`}</button>
+        : <button onClick={() => enviar({ tipo: 'dono', fazer: 'cancelar' })}>Cancelar, {megas(z.feito)} de {megas(z.total)}</button>}
+      <small>Para eu reconhecer a sua voz e ignorar as outras. Tudo é comparado neste PC.</small>
+      {z.erro && <small className="ruim">{z.erro}</small>}
+    </div>
+  );
+  return (
+    <>
+      <Chave nome="Só a minha voz" dica={d.temPerfil ? 'Ignoro outras pessoas e a TV. É um filtro, não uma tranca: uma gravação sua ou uma voz parecida pode passar, então ações sensíveis continuam pedindo confirmação.' : 'Primeiro me ensine a sua voz, aqui embaixo.'} ligada={config.voz.soMinha && d.temPerfil} aoMudar={(soMinha) => { if (d.temPerfil) configurar({ voz: { soMinha } }); }} />
+      <div className="campo"><span>Ensinar minha voz</span>
+        {d.aprendendo ? <>
+          <p role="status">Leia em voz alta, {d.aprendendo.feitas + 1} de 5: <b>{d.aprendendo.frase}</b></p>
+          {d.aprendendo.recado && <small className="ruim">{d.aprendendo.recado}</small>}
+          <button onClick={() => parar.current()}>Cancelar</button>
+        </> : <span className="junto">
+          <button onClick={() => void comecar()}>{d.temPerfil ? 'Ensinar de novo' : 'Ler 5 frases'}</button>
+          {d.temPerfil && <button onClick={() => enviar({ tipo: 'dono', fazer: 'esquecer' })}>Apagar minha voz</button>}
+        </span>}
+        {!d.aprendendo && <small>{d.temPerfil ? 'Guardo só uma medida da voz, nunca o som. Ela fica neste PC e não vai para nenhuma IA.' : 'Use o microfone de sempre, em um lugar sem outras vozes.'}</small>}
+        {erro && <small className="ruim">{erro}</small>}
+      </div>
+      {d.temPerfil && config.voz.soMinha && (
+        <div className="campo"><span>Exigência</span>
+          <Escolha nome="Exigência" valor={config.voz.rigor} aoMudar={(rigor) => configurar({ voz: { rigor } })} opcoes={[['solto', 'Baixa'], ['normal', 'Normal'], ['rigoroso', 'Alta']]} />
+          <small>{d.convidadoAte ? `Ouvindo qualquer pessoa até ${new Date(d.convidadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : 'Se eu ignorar você, baixe. Para outra pessoa falar por 10 minutos, diga "escuta o convidado".'}</small>
+        </div>
+      )}
+    </>
   );
 }
 

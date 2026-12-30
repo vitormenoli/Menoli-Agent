@@ -14,7 +14,7 @@ export function configPadrao(): Config {
     citarCriador: true,
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, volume: 1,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, volume: 1,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -67,6 +67,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     microfoneNome: texto(v.microfoneNome, 200, a.microfoneNome),
     interromper: um(v.interromper, ['fala', 'nome'], a.interromper),
     grafias: lista(v.grafias, a.grafias, 12).map((g) => g.slice(0, 40)),
+    soMinha: typeof v.soMinha === 'boolean' ? v.soMinha : a.soMinha,
+    rigor: um(v.rigor, ['solto', 'normal', 'rigoroso'], a.rigor),
     vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(VOZES.length, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
     pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),

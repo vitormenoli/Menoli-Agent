@@ -62,6 +62,11 @@ export const MODELOS_ESTUDIO: Readonly<Record<PacoteId, readonly Modelo[]>> = {
     vozPocket('anna', 7_816_440, '70ef78480c1d90f502826c10b0512effa34262453e22a76d5992d5fa1e8182bb'),
   ],
 };
+/** Diz se duas falas são da mesma pessoa. CAM++ do projeto 3D-Speaker, licença Apache 2.0. */
+export const MODELO_DONO: Modelo = {
+  pasta: '', url: 'https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx',
+  bytes: 28_281_165, sha256: '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b', precisa: [`${PASTA_ESTUDIO}/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`],
+};
 /** O arquivo principal de cada modelo, a partir da pasta das vozes. */
 export const arquivoDoPacote = (p: PacoteId): string => join(MODELOS_ESTUDIO[p][0]!.precisa[0]!);
 

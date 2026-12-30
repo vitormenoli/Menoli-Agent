@@ -116,6 +116,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
 
+  if (/^(?:pode |escuta |ouve |ouvir |escutar |deixa )(?:ouvir |escutar )?(?:o |a |um |uma |meu |minha )?(?:convidad[oa]|outra pessoa|visita|amig[oa])(?: falar| tambem| por (?:10|dez) minutos)*$/.test(n)) return { acao: 'ouvir_convidado', args: { quem: 'qualquer' } };
+  if (/^(?:para de (?:ouvir|escutar) (?:o |a )?(?:convidad[oa]|visita)|volta a (?:me )?(?:ouvir|escutar)(?: so)? (?:so )?(?:eu|a mim|a minha voz)|(?:ouve|escuta) so (?:eu|a mim|a minha voz))$/.test(n)) return { acao: 'ouvir_convidado', args: { quem: 'dono' } };
   // A frase inteira precisa ser o pedido: "usa uma lista sem filtro repetido" é outra coisa.
   const doModo = /^(\p{L}+)(?: (?:o|a|do|da|no|na|esse|este|um|uma))?(?: (?:modo|modelo|ia|conversa) (?:sem (?:censura|filtro)|liberad[oa])| sem censura)(?: agora| por favor)?$/u.exec(n);
   if (doModo && /^(?:desliga|desligue|desligar|desativa|desative|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(doModo[1]!) || /^(?:volta|volte)(?: (?:para|pra))? (?:o |ao |a )?(?:modo|ia) normal$/.test(n)) return { acao: 'desligar_sem_censura', args: {} };

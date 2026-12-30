@@ -10,6 +10,7 @@ interface Som { samples: Float32Array; sampleRate: number }
 interface Sherpa {
   Vad: new (c: unknown, segundos: number) => { acceptWaveform(s: Float32Array): void; isEmpty(): boolean; isDetected(): boolean; pop(): void; front(externo?: boolean): { start: number; samples: Float32Array }; reset(): void };
   OfflineRecognizer: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void }; decode(s: unknown): void; getResult(s: unknown): { text: string } };
+  SpeakerEmbeddingExtractor: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void; inputFinished(): void }; compute(fluxo: unknown, externo?: boolean): Float32Array };
   OfflineTts: new (c: unknown) => { numSpeakers: number; generate(p: unknown): Som };
 }
 
@@ -39,6 +40,16 @@ if (papel === 'ouvir') {
   /** Onde começou a fala que o servidor quer espiar antes do fim, para saber cedo se chamaram o nome. */
   let espiarDe = -1;
   let comecouEm = 0;
+  let quem: InstanceType<Sherpa['SpeakerEmbeddingExtractor']> | null = null;
+  const medir = (som: Float32Array): Float32Array | undefined => {
+    if (!quem) return undefined;
+    try {
+      const fluxo = quem.createStream();
+      fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
+      fluxo.inputFinished();
+      return Float32Array.from(quem.compute(fluxo, false));
+    } catch { return undefined; }
+  };
   const entender = (som: Float32Array): string => {
     const fluxo = ouvido.createStream();
     fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
@@ -55,6 +66,11 @@ if (papel === 'ouvir') {
   porta.on('message', (m: ParaTrabalhador) => {
     if (m.tipo === 'sair') process.exit(0);
     if (m.tipo === 'zerar') { vad.reset(); falando = false; total = 0; espiarDe = -1; return; }
+    if (m.tipo === 'quem') {
+      quem = null;
+      if (m.modelo) try { quem = new sherpa.SpeakerEmbeddingExtractor({ model: m.modelo, numThreads: 1, provider: 'cpu' }); } catch (e) { console.error('[quem fala]', e instanceof Error ? e.message : 'não carregou'); }
+      return;
+    }
     if (m.tipo === 'espiar') { if (falando) espiarDe = comecouEm; return; }
     if (m.tipo !== 'som') return;
     const cru = new Int16Array(m.pcm);
@@ -73,7 +89,8 @@ if (papel === 'ouvir') {
       const texto = entender(comFolga(start, samples.length));
       let soma = 0;
       for (const x of samples) soma += x * x;
-      dizer({ tipo: 'fala', texto, volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
+      const vetor = medir(samples);
+      dizer({ tipo: 'fala', ...(vetor ? { vetor, segundos: samples.length / 16_000 } : {}), texto, volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
     }
     if (falando && !agora && !entregou) dizer({ tipo: 'descartada' });
     falando = agora;

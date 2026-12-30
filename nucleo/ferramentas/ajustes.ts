@@ -23,6 +23,8 @@ export interface Painel {
   aparelhos(): Aparelhos;
   /** Faz as ferramentas livres pedirem confirmação e devolve quantas mudaram. */
   apertar(): Promise<number>;
+  /** Deixa qualquer pessoa falar por 10 minutos, ou volta a ouvir só o dono. Falso se o filtro não está em uso. */
+  convidado(sim: boolean): boolean;
   /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
   desligarSemCensura(): boolean;
 }
@@ -208,6 +210,16 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const tocar = vozes.length ? vozes : [1, 4, 7];
         p.emitir({ tipo: 'previas', vozes: tocar.map((id) => ({ id, nome: nomeDaVoz(id) })) });
         return { texto: uma ? `Esta é a voz ${nomeDaVoz(uma.id)}.` : 'Vou tocar uma de cada modelo. Diga "para" quando quiser.' };
+      },
+    },
+    {
+      nome: 'ouvir_convidado', titulo: 'Ouvir um convidado', grupo: 'ajustes', nivel: 'livre', semExterno: true,
+      descricao: 'Com "Só a minha voz" ligado, deixa outra pessoa falar por 10 minutos, ou volta a ouvir só o dono. Só quando a pessoa pedir.',
+      parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono'] } }, ['quem']),
+      executar: ({ quem }) => {
+        const vale = p.convidado(quem === 'qualquer');
+        if (quem !== 'qualquer') return { texto: 'Pronto, voltei a ouvir só você.' };
+        return { texto: vale ? 'Pode falar. Escuto qualquer pessoa por 10 minutos.' : 'Já ouço qualquer pessoa. "Só a minha voz" está desligado.' };
       },
     },
     {
