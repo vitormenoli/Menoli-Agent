@@ -1,6 +1,6 @@
 import { destoa, ehDono, falouAFrase, FRASES_DO_DONO, juntarVozes, semelhanca, type EstadoDono, type Rigor } from '../../nucleo/dono';
 import type { DaEscuta } from '../../nucleo/protocolo';
-import { pedeSilencio, separarAtivacao } from '../../nucleo/texto';
+import { limparPontas, normalizar, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { Cofre } from '../cofre';
 import type { FalaDoTrabalhador } from './motor';
 
@@ -71,7 +71,9 @@ export class VozDoDono {
     if (!ligado || !this.perfil || !vetor || this.convidadoAte > Date.now()) return limpa;
     if (ehDono(semelhanca(this.perfil, vetor), segundos, rigor)) return limpa;
     // Qualquer um pode mandar parar: errar para esse lado não faz mal.
-    if (pedeSilencio(separarAtivacao(limpa.texto, nome, grafias).resto)) return limpa;
+    // O nome sai errado em vozes que ele não conhece, então vale também a frase curta que termina em "para".
+    const mandouParar = pedeSilencio(separarAtivacao(limpa.texto, nome, grafias).resto) || /^(?:\S+ ){0,2}(?:para|pare|chega|silencio)$/.test(limparPontas(normalizar(limpa.texto)));
+    if (mandouParar) return { ...limpa, texto: 'para' };
     return { ...limpa, texto: '', outra: true };
   }
 

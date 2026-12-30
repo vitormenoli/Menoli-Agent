@@ -27,7 +27,7 @@ describe('entende o pedido sem IA', () => {
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'voz'], ['troca pra voz mais grossa', 'voz'], ['fala mais grosso', 'voz'], ['fala mais fino', 'voz'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
     ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
     ['deixa meu amigo falar', 'ouvir_convidado'], ['escuta o convidado', 'ouvir_convidado'], ['escuta só a minha voz', 'ouvir_convidado'],
-    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'],
+    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
     ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 

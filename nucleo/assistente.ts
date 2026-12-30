@@ -89,9 +89,10 @@ export class Assistente {
     if (this.d.registro.nivelDe(f, this.d.deposito.ler().config) === 'bloqueada') return this.avisar(f.titulo, 'Essa ação está bloqueada nas configurações.', 'erro');
     const v = validar(f.parametros, args);
     if (!v.ok) return this.avisar(f.titulo, v.erro, 'erro');
+    const separado = this.semCensura;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: new AbortController().signal, origem: 'painel', pedido: '', conversa: this.conversa });
-      this.registrar(f, r, 'painel', 'ok');
+      this.registrar(f, r, 'painel', 'ok', separado);
     } catch (e) {
       this.avisar(f.titulo, e instanceof ErroFerramenta ? e.message : 'Não deu certo.', 'erro');
     }
@@ -299,16 +300,16 @@ export class Assistente {
     let nivel = this.d.registro.nivelDe(f, config);
     if (turno.separado && nivel !== 'bloqueada') {
       const trava = this.travaDoModo(f, v.args, turno.origem);
-      if (trava) { this.registrar(f, { texto: trava }, turno.origem, 'negada'); return { texto: trava, erro: true }; }
+      if (trava) { this.registrar(f, { texto: trava }, turno.origem, 'negada', turno.separado); return { texto: trava, erro: true }; }
       // Estes modelos obedecem mais fácil a uma ordem escondida, então tudo que muda algo pergunta antes.
       if (!f.soLeitura && !(turno.origem === 'comando' && f.grupo === 'ajustes')) nivel = 'confirmar';
     }
     if (nivel === 'bloqueada') {
-      this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada');
+      this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado);
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
     }
     if (f.semExterno && turno.origem === 'ia' && this.temExterno) {
-      this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada');
+      this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada', turno.separado);
       return { texto: 'Esta conversa tem conteúdo de fora, então a IA não muda ajustes. Peça para a pessoa dizer o ajuste direto, como "volume 40%", ou começar uma conversa nova.', erro: true };
     }
     const extra = f.perguntar?.(v.args) ?? null;
@@ -321,7 +322,7 @@ export class Assistente {
       });
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       if (!aceita) {
-        this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada');
+        this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada', turno.separado);
         return { texto: turno.origem === 'ia' ? 'A pessoa não autorizou essa ação. Não tente de novo.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
       }
     }
@@ -333,12 +334,12 @@ export class Assistente {
       if (r.completar) turno.completar.push(r.completar);
       if (r.externo) this.temExterno = true;
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
-      this.registrar(f, r, turno.origem, 'ok');
+      this.registrar(f, r, turno.origem, 'ok', turno.separado);
       return { texto: r.texto, erro: false, ...(r.externo ? { externo: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));
       const texto = e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`;
-      if (!turno.controle.signal.aborted) this.registrar(f, { texto }, turno.origem, 'erro');
+      if (!turno.controle.signal.aborted) this.registrar(f, { texto }, turno.origem, 'erro', turno.separado);
       return { texto, erro: true };
     } finally {
       if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'pensando' });
@@ -371,12 +372,12 @@ export class Assistente {
     });
   }
 
-  private registrar(f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado']): void {
+  private registrar(f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean): void {
     if (f.soLeitura && resultado === 'ok') return;
     const a: Atividade = {
       id: novoId(), quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
       // A conversa do modo não fica gravada no registro.
-      resumo: this.normal ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
+      resumo: separado ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
     };
     if (r.desfazer && resultado === 'ok') this.desfazeres.set(a.id, r.desfazer);
     const velho = this.desfazeres.size > MAX_DESFAZER ? this.desfazeres.keys().next().value : undefined;

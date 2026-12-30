@@ -54,7 +54,8 @@ describe('só a minha voz', () => {
   });
   it('qualquer pessoa pode mandar parar', async () => {
     await ensinar();
-    expect([fala('para', OUTRO), fala('Menoli, para', OUTRO)]).toMatchObject([{ texto: 'para' }, { texto: 'Menoli, para' }]);
+    expect([fala('para', OUTRO), fala('Menoli, para', OUTRO), fala('Manolo para.', OUTRO)]).toMatchObject([{ texto: 'para' }, { texto: 'para' }, { texto: 'para' }]);
+    expect(fala('manda isso agora mesmo para', OUTRO)).toMatchObject({ outra: true });
   });
   it('não aprende com a TV, com fala curta nem com outra pessoa no meio', async () => {
     dono.comecar();

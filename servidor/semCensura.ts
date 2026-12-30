@@ -21,7 +21,7 @@ export class OllamaSemCensura {
       r = await this.buscar(`${new URL(base).origin}${caminho}`, { method: corpo === undefined ? 'GET' : 'POST', redirect: 'error', signal: sinal, headers: { 'content-type': 'application/json' }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) });
     } catch (e) {
       if (sinal.aborted) throw e;
-      throw new ErroProvedor('rede', 'Não achei o Ollama ligado neste PC. Abra o Ollama e tente de novo.');
+      throw new ErroProvedor('rede', 'Não achei o Ollama ligado neste PC. Diga "abre o Ollama" e procure de novo.');
     }
     if (!r.ok) throw erroPorStatus(r.status, String(((await r.json().catch(() => null)) as { error?: unknown } | null)?.error ?? ''));
     return r;

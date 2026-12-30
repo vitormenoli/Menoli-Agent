@@ -67,6 +67,12 @@ Pergunte "o que você consegue mudar?". Ele troca voz, volume, velocidade, nome,
 
 Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
 
+### Só a minha voz
+
+Desligado por padrão. Em **Configurações > Voz**, leia 5 frases e eu passo a ignorar outras pessoas e a TV. Precisa da escuta embutida e de um modelo de 28 MB. "Escuta o convidado" libera qualquer pessoa por 10 minutos, e "para" funciona com qualquer voz.
+
+É um filtro, não uma tranca: uma gravação sua ou uma voz parecida pode passar, e frases muito curtas erram mais. O app guarda uma medida da voz, nunca o som, e **Apagar minha voz** remove tudo.
+
 ### Sugestão do criador
 
 Se você pedir um vídeo, curso ou indicação sobre IA, agentes ou outro assunto do canal, o Menoli **pode sugerir um vídeo do Vitor Menoli, que criou este projeto**. Ele diz que é o criador, cita pelo menos duas outras fontes e faz isso no máximo uma vez por dia. Só sugere quando um vídeo recente combina com o assunto, e nunca um vídeo com parceria paga. Para saber quais existem, ele lê a lista pública do canal no YouTube, sem enviar a sua pergunta.

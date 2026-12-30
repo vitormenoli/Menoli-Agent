@@ -231,8 +231,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
       descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
-      parametros: esquema(),
-      executar: () => ({ texto: 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
+      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura', enum: ['sem_censura'] } }),
+      executar: ({ assunto }) => ({ texto: assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },
   ];
 }
