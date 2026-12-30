@@ -234,6 +234,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
     const daPasta = /^(?:(?:a|minha)\s+)?pasta\s+(?:d[eoa]s?\s+)?(?:(?:meus?|minhas?)\s+)?(\S.*)$/i.exec(aberto);
     if (daPasta) return { acao: 'abrir_arquivo', args: { caminho: daPasta[1]! } };
+    // Programa de uma janela só, como o Discord, volta para a frente ao ser aberto de novo.
+    const daJanelaDele = /^(?:a\s+)?janela\s+d[eoa]\s+(\S.*)$/i.exec(aberto);
+    if (daJanelaDele) return { acao: 'abrir_programa', args: { nome: daJanelaDele[1]! } };
   }
 
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);

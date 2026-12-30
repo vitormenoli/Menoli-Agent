@@ -29,6 +29,7 @@ describe('frases', () => {
   ])('%s', (t, janela, acao) => expect(p(t)).toEqual({ acao: 'mexer_janela', args: { janela, acao } }));
   it.each([
     ['o que está aberto?', 'listar_janelas', {}], ['quais janelas estão abertas', 'listar_janelas', {}], ['quais programas estão abertos agora?', 'listar_janelas', {}],
+    ['abre a janela do Discord', 'abrir_programa', { nome: 'Discord' }],
     ['minimiza tudo', 'minimizar_tudo', {}], ['minimiza todas as janelas', 'minimizar_tudo', {}], ['minimiza tudo menos o OBS', 'minimizar_tudo', { menos: 'obs' }],
     ['fecha o Bloco de Notas', 'fechar_programa', { janela: 'Bloco de Notas' }], ['fecha a janela do Discord aí', 'fechar_programa', { janela: 'Discord' }],
     ['próxima aba', 'mudar_aba', { acao: 'proxima' }], ['vai pra próxima aba do Chrome', 'mudar_aba', { acao: 'proxima', navegador: 'chrome' }],
