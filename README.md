@@ -29,15 +29,21 @@ O Menoli também roda em janela própria, sem navegador e sem terminal aberto:
 npm run app
 ```
 
-Para gerar um instalador do Windows na pasta `instalador`:
+Para gerar o instalador do seu sistema na pasta `instalador`:
 
 ```powershell
 npm run instalador
 ```
 
-O instalador não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Fechar a janela deixa o Menoli na bandeja, perto do relógio, ainda ouvindo se você ligou isso: o ícone muda enquanto o microfone está aberto, e o menu dele tem **Parar de ouvir**. Para encerrar, clique com o botão direito no ícone e em **Sair**. Ctrl+Alt+M faz ele te ouvir sem precisar do nome.
+Sai um `.exe` no Windows, `.dmg` e `.zip` no macOS e `.AppImage` no Linux. Nenhum tem assinatura digital, então o Windows e o macOS podem mostrar um aviso ao abrir. Fechar a janela deixa o Menoli na bandeja, perto do relógio, ainda ouvindo se você ligou isso: o ícone muda enquanto o microfone está aberto, e o menu dele tem **Parar de ouvir**. Para encerrar, clique com o botão direito no ícone e em **Sair**. Ctrl+Alt+M faz ele te ouvir sem precisar do nome.
 
-O código foi escrito para funcionar também no macOS e no Linux, mas neles o uso ainda **não foi testado**: só no Windows 11.
+| Sistema | O que foi conferido |
+|---|---|
+| Windows 11 | **Testado de verdade:** janela, bandeja, escuta e voz, com som gravado no lugar do microfone |
+| macOS (Apple Silicon) | **Só no CI:** o pacote é montado e abre. Microfone, bandeja e uso real não foram testados |
+| Linux (x64) | **Só no CI:** o pacote é montado e abre. Microfone, bandeja e uso real não foram testados |
+
+Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e o atalho Ctrl+Alt+M dependem do ambiente gráfico, e abrir programas pelo nome ainda não funciona. Sem bandeja, use **Fechar o assistente de vez**, em Configurações, na aba Memória.
 
 ## O que dá para pedir
 
