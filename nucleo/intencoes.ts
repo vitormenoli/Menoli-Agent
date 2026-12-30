@@ -13,6 +13,14 @@ export const SITES: Record<string, string> = {
   spotify: 'https://open.spotify.com/', twitch: 'https://www.twitch.tv/', reddit: 'https://www.reddit.com/',
 };
 
+/** Tira do fim o que é só jeito de pedir: "Discord pra mim, por favor" vira "Discord". */
+function semGentileza(nome: string): string {
+  const FIM = /(?:^|[\s,]+)(?:(?:pra|para) (?:mim|a gente|gente|n[oó]s)|por favor|pfv|por gentileza|a[ií])$/i;
+  let limpo = limparPontas(nome);
+  while (FIM.test(limpo)) limpo = limparPontas(limpo.replace(FIM, ''));
+  return limpo;
+}
+
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
 export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
   const texto = limparPontas(entrada.normalize('NFC')).replace(/^(?:por favor|pfv)[, ]+/i, '');
@@ -92,7 +100,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const busca = depois(/^(?:pesquis[ae]|busc[ae]|procur[ae])\b(?: (?:no google|na internet))?(?: (?:por|sobre))?/);
   if (busca) return { acao: 'pesquisar', args: { termo: busca } };
 
-  const alvo = depois(/^(?:abr[ae]|abrir|inici[ae]|execut[ae]|entr[ae] n[oa])\b(?: (?:o|a|os|as|meu|minha))?(?: (?:site|programa|aplicativo|app)(?: d[oa])?)?/);
+  // "abre aí o Discord pra mim": o nome é só "Discord". O \b evita comer o começo de "OBS" ou "agenda".
+  const pedido = depois(/^(?:abr[ae]|abrir|inici[ae]|execut[ae]|entr[ae] n[oa])\b(?: ai\b)?(?: (?:pra|para) (?:mim|gente|a gente|nos)\b)?(?: (?:o|a|os|as|meu|minha)\b)?(?: (?:site|programa|aplicativo|app)\b(?: d[oa]\b)?)?/);
+  const alvo = pedido && semGentileza(pedido);
   if (alvo) {
     const chave = normalizar(alvo);
     if (Object.hasOwn(SITES, chave)) return { acao: 'abrir_site', args: { site: chave } };

@@ -53,6 +53,13 @@ describe('intenções', () => {
     ['abre o YouTube', 'abrir_site', { site: 'youtube' }],
     ['abre o YouTube Studio', 'abrir_site', { site: 'youtube studio' }],
     ['abre o Bloco de Notas', 'abrir_programa', { nome: 'Bloco de Notas' }],
+    ['abre o Discord pra mim', 'abrir_programa', { nome: 'Discord' }],
+    ['Abre aí o Discord pra gente, por favor.', 'abrir_programa', { nome: 'Discord' }],
+    ['abre pra mim o Discord', 'abrir_programa', { nome: 'Discord' }],
+    ['abre o YouTube pra mim', 'abrir_site', { site: 'youtube' }],
+    ['abre OBS', 'abrir_programa', { nome: 'OBS' }],
+    ['abre agenda', 'abrir_site', { site: 'agenda' }],
+    ['abre o site do YouTube aí', 'abrir_site', { site: 'youtube' }],
     ['pesquisa sobre Three.js', 'pesquisar', { termo: 'Three.js' }],
     ['quanto tem de placa livre?', 'estado_pc', {}],
     ['como tá o meu PC', 'estado_pc', {}],
@@ -69,6 +76,7 @@ describe('intenções', () => {
     expect(p('me lembra amanhã às 9 de ligar pro banco')).toEqual({ acao: 'criar_lembrete', args: { texto: 'ligar pro banco', quando: em(31, 12, 9) } });
   });
   it('pede horário quando falta', () => expect(p('me lembra de beber água')).toEqual({ acao: 'criar_lembrete', args: { texto: 'beber água' } }));
+  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
   it('deixa conversa livre para a IA', () => {
     for (const t of ['me conta uma piada', 'qual a capital da França', '']) expect(p(t)).toBeNull();
   });
