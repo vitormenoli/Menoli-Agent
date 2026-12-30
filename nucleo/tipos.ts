@@ -44,6 +44,8 @@ export interface Servico {
   agente: AgenteId;
   pasta: string;
   pedido: string;
+  /** Sem isto, veio de uma versão antiga ou da demonstração. */
+  modo?: ModoAgente;
   estado: 'rodando' | 'pronto' | 'erro' | 'cancelado';
   andamento: string;
   resultado?: string;
@@ -124,6 +126,10 @@ export interface Config {
   tamanho: number;
   /** Luz do núcleo, de 0,2 a 1,6. */
   brilho: number;
+  /** Guarda sozinho o que a pessoa conta e vale para depois. Desligado, só quando ela pedir. */
+  aprender: boolean;
+  /** Um backup por dia, e a pasta onde ele deixa uma segunda cópia. Vazia, fica só na pasta de dados. */
+  copias: { automatica: boolean; pasta: string };
   /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
   citarCriador: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
@@ -133,6 +139,8 @@ export interface Config {
   jeitoMeu: string;
   /** Modo autônomo: vazio é desligado, "sempre" vale até a pessoa desligar, e uma data ISO é até quando vale. */
   autonomo: string;
+  /** Pode pesquisar na web e ler páginas. No modo sem censura, a IA não usa mesmo com isto ligado. */
+  internet: boolean;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;
@@ -161,6 +169,7 @@ export interface Dados {
   lembretes: Lembrete[];
   compromissos: Compromisso[];
   notas: Nota[];
+  /** Memória das versões até a 0.3. Hoje mora em `lembrancas`, e isto só existe para trazer o que já tinha. */
   fatos: Fato[];
   rotinas: Rotina[];
   atividades: Atividade[];

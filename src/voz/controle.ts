@@ -181,6 +181,7 @@ export class ControleDeVoz {
     this.encerrarAoVivo();
     this.pararLeitura();
     this.foraAceita = '';
+    useEstado.setState({ avisoVoz: '' });
     this.leitura = new Leitura(titulo, texto, {
       juntar: () => this.cfg()?.falar === 'google', aoMudar: () => this.mostrarLeitura(),
       aoAcabar: () => { this.leitura = null; this.lendo = false; this.mostrarLeitura(); },

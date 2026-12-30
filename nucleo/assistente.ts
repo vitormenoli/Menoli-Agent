@@ -114,7 +114,7 @@ export class Assistente {
     const ouvindo = () => { if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'ouvindo' }); };
     ouvindo();
     return {
-      sistema: `${instrucoes(deposito.ler(), this.agora())}\n${AO_VIVO}`,
+      sistema: `${instrucoes(deposito.ler(), this.agora(), false, [], deposito.lembrancas.resumo())}\n${AO_VIVO}`,
       ferramentas: registro.paraIa(deposito.ler().config).map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
       sinal: turno.controle.signal,
       ouviu: (texto) => { turno.pedido = texto; turno.sozinho = 0; },
@@ -369,7 +369,7 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).concat(turno.feito).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito) + (turno.solto ? `\n${SOLTO}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (turno.solto ? `\n${SOLTO}` : '');
     const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos }]);
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
@@ -466,7 +466,7 @@ export class Assistente {
       const trava = this.travaDoModo(f, v.args, turno.origem);
       if (trava) { this.registrar(f, { texto: trava }, turno.origem, 'negada', turno.separado); return { texto: trava, erro: true }; }
       // Estes modelos obedecem mais fácil a uma ordem escondida, então tudo que muda algo pergunta antes.
-      if (!f.soLeitura && !(turno.origem === 'comando' && f.grupo === 'ajustes')) nivel = 'confirmar';
+      if ((!f.soLeitura || f.sai) && !(turno.origem === 'comando' && f.grupo === 'ajustes')) nivel = 'confirmar';
     }
     if (nivel === 'bloqueada') {
       this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado);
@@ -487,7 +487,7 @@ export class Assistente {
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
-      exigencia = (await f.exige?.(v.args, config)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
+      exigencia = (await f.exige?.(v.args, config, { externo, pedido: turno.pedido, conversa: this.conversa })) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -516,8 +516,10 @@ export class Assistente {
       if (solta && !f.soLeitura) turno.sozinho++;
       turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
+      if (r.fontes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'fontes', id: turno.id, fontes: r.fontes });
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);
+      if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
       return { texto: r.texto, erro: false, ...(r.fala ? { fala: r.fala } : {}), ...(r.externo ? { externo: true } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));

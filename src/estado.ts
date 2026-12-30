@@ -1,6 +1,8 @@
+import type { Fonte } from '../nucleo/internet';
 import { create } from 'zustand';
 import { contar } from '../nucleo/anexos';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
 import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
@@ -24,6 +26,8 @@ interface Estado {
   microfone: string;
   erroAte: number;
   falas: Fala[];
+  /** Links do que ele pesquisou ou leu, pelo id da resposta. */
+  fontes: Record<string, Fonte[]>;
   passo: string;
   confirmacao: PedidoConfirmacao | null;
   recados: Recado[];
@@ -42,13 +46,15 @@ interface Estado {
   carregandoVoz: boolean;
   /** Conversa com o Google aberta agora: desde quando, e os segundos já usados e permitidos no dia. */
   aoVivo: { desde: number; hoje: number; limite: number } | null;
+  /** O último resultado da busca na aba Memória. */
+  lembrancas: { busca: string; itens: Lembranca[] } | null;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, colado: null, microfoneMudo: '', carregandoVoz: false, aoVivo: null, semCensura: null,
+  falas: [], fontes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, colado: null, microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -80,6 +86,12 @@ export const falaAoVivo = (id: string, de: Fala['de'], texto: string): void => m
   ? { falas: s.falas.map((f) => (f.id === id ? { ...f, texto: f.texto + texto } : f)) }
   : { falas: [...s.falas.slice(-60), { id, de, texto: texto.trimStart(), pronta: true, ...(de === 'assistente' ? { por: 'Google, ao vivo' } : {}) }], passo: '' }));
 
+function salvarArquivo(nome: string, conteudo: string): void {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: nome }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function receber(m: DoServidor): void {
   switch (m.tipo) {
     case 'retrato': return mudar({ retrato: m.retrato, ligado: 'sim' });
@@ -87,13 +99,21 @@ export function receber(m: DoServidor): void {
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
-    case 'conversa_limpa': return mudar({ falas: [], ouviu: '', passo: '' });
+    case 'conversa_limpa': return mudar({ falas: [], fontes: {}, ouviu: '', passo: '' });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
+    case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });
+    case 'copia': return salvarArquivo(m.nome, m.conteudo);
     case 'mostrar': return mudar({ janela: 'config', aba: m.aba });
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
     // O relógio ou o botão chamou uma rotina: ela entra na conversa como se a pessoa tivesse pedido.
     case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${m.id}v`, de: 'voce', texto: `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
+    case 'fontes': return mudar((s) => {
+      const todas = [...(s.fontes[m.id] ?? []), ...m.fontes];
+      const fontes = { ...s.fontes, [m.id]: todas.filter((f, i) => todas.findIndex((x) => x.endereco === f.endereco) === i) };
+      // Na conversa ao vivo, a fala dele tem outro id: os links entram como uma linha própria.
+      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fontes, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'O que eu achei:', pronta: true }] } : { fontes };
+    });
     case 'trecho': return mudar((s) => {
       const i = s.falas.findIndex((f) => f.id === m.id);
       if (i < 0) return { falas: [...s.falas, { id: m.id, de: 'assistente', texto: m.texto, pronta: false }] };

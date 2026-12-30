@@ -90,6 +90,9 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | ChatGPT pelo Codex, com a conta do plano | Testado de verdade no Windows |
 | Conversa ao vivo com o Google, rotinas, formas e modo autônomo | Testado por uma pessoa no Windows |
 | Gemini por chave, conversando por texto | Testado de verdade no Windows |
+| Pesquisa na internet pelo Claude Code | A chamada foi testada de verdade uma vez no Windows; dentro do app, com um programa de mentira |
+| Pesquisa por chave do Tavily e do Brave | **Não testado** com chave real |
+| Ler páginas | Testado com um servidor simulado |
 | Claude e OpenAI por chave, e as 30 vozes do Google | **Não testado** com chave real |
 | Voz embutida, interromper e chamar pelo nome | Testado no Windows com os modelos reais e vozes sintéticas no lugar do microfone |
 | Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada, e interromper a fala foi testado com o Pocket. Soltar a placa para um jogo em tela cheia **não foi testado** |

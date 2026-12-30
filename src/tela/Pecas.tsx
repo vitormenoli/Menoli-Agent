@@ -1,3 +1,4 @@
+import type { Fonte } from '../../nucleo/internet';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
@@ -50,6 +51,12 @@ export function Escolha<T extends string>({ valor, opcoes, aoMudar, nome }: { va
       {opcoes.map(([id, texto]) => <button type="button" role="radio" aria-checked={valor === id} key={id} onClick={() => aoMudar(id)}>{texto}</button>)}
     </div>
   );
+}
+
+/** Só o domínio aparece junto do título: é o que diz se dá para confiar no link. */
+export function Fontes({ lista }: { lista: Fonte[] | undefined }) {
+  if (!lista?.length) return null;
+  return <ul className="fontes" aria-label="Fontes">{lista.map((f) => <li key={f.endereco}><a href={f.endereco} target="_blank" rel="noreferrer" title={f.endereco}><span>{f.titulo}</span><small>{new URL(f.endereco).hostname.replace(/^www\./, '')}</small></a></li>)}</ul>;
 }
 
 export function Chave({ ligada, aoMudar, nome, dica }: { ligada: boolean; aoMudar: (v: boolean) => void; nome: string; dica?: string }) {

@@ -131,6 +131,16 @@ beforeEach(() => {
 });
 
 describe('muda e desfaz', () => {
+  it.each([
+    ['desliga a internet', 'liga a internet', (c: ReturnType<typeof cfg>) => c.internet], ['para de aprender sozinho', 'volta a aprender sozinho', (c: ReturnType<typeof cfg>) => c.aprender],
+    ['desliga o backup automático', 'liga o backup automático', (c: ReturnType<typeof cfg>) => c.copias.automatica],
+  ] as const)('%s e %s', async (tira, poe, ler) => {
+    expect(ler(cfg())).toBe(true);
+    await falar(tira);
+    expect(ler(cfg())).toBe(false);
+    await falar(poe);
+    expect(ler(cfg())).toBe(true);
+  });
   it('volume, com o resto intacto, e volta como estava', async () => {
     const antes = structuredClone(cfg());
     expect(await falar('Menoli, volume 40%')).toMatch(/40%/);

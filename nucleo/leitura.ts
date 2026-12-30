@@ -59,7 +59,7 @@ export function interpretarLeitura(texto: string): { acao: 'ler_em_voz_alta'; ar
   const limpo = semFim(limparPontas(texto.normalize('NFC')));
   const n = normalizar(limpo);
   const m = new RegExp(`^${LER} `).exec(n);
-  if (!m || DEPOIS.test(n)) return null;
+  if (!m || DEPOIS.test(n) || /:\/\/|\bwww\./.test(n)) return null;
   const alvo = limpo.slice(m[0].length).trim();
   const a = n.slice(m[0].length).trim();
   const numero = /^(?:o |a )?(?:numero |arquivo )?(\d{1,2})(?: da lista)?$/.exec(a);

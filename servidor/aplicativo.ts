@@ -8,23 +8,33 @@ import { juntarConfig } from '../nucleo/config';
 import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
+import { falarContagem } from '../nucleo/copia';
+import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
+import { resumirMemoria } from '../nucleo/lembrancas';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
+import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
+import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
-import { Registro } from '../nucleo/ferramentas/registro';
+import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
+import { Busca } from './busca';
 import { Cofre } from './cofre';
+import { lerPagina } from './pagina';
+import { baixar } from './rede';
+import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
 import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira, tamanhoDaLixeira } from './lixeira';
+import { ListaVista } from './ferramentas/assunto';
 import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { MedicoDoPc } from './ferramentas/medico';
@@ -105,11 +115,13 @@ export class Aplicativo {
   readonly http: Server;
   porta = 0;
   /** Cabe uma mensagem com todos os anexos no limite, até com cada letra ocupando 6 bytes. */
-  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: MAX_ANEXO * MAX_ANEXOS * 6 + 256 * 1024 });
+  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: Math.max(MAX_ANEXO * MAX_ANEXOS * 6 + 256 * 1024, MAX_COPIA * 1.5) });
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
+  private readonly busca: Busca;
   private readonly plugins: Plugins;
+  private readonly copias: Copias;
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
   private readonly vozes: InstaladorDeVozes;
@@ -147,19 +159,28 @@ export class Aplicativo {
     const carregando = (sim: boolean) => this.emitir({ tipo: 'carregando_voz', sim });
     this.vozEstudio = new VozPronta(() => new VozEstudio(pastaVozes, o.pastaDados, referencias, placa, carregando, () => deposito.ler().config.voz.semprePronta), placa);
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
-    this.servicos = new Servicos(() => this.agendarRetrato(), (s) => this.emitir({
-      tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
-      titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
-      texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
-    }));
+    this.servicos = new Servicos(() => this.agendarRetrato(), (s) => {
+      if (s.estado === 'pronto' && s.modo === 'editar') deposito.lembrancas.seguirServico(NOMES_AGENTES[s.agente], s.pasta, s.pedido);
+      this.emitir({
+        tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
+        titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
+        texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
+      });
+    });
     const lugares = new Lugares();
+    this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null) });
+    const vista = new ListaVista();
+    this.copias = new Copias({
+      pasta: join(o.pastaDados, 'copias'), deposito, versao: o.versao, mudou: () => this.agendarRetrato(),
+      conferir: (c) => lugares.paraLiberar(c, false), mudarPasta: (pasta) => this.configurar({ copias: { pasta } }),
+    });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc),
       ...ferramentasDeRotinas({
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
       }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, (m) => this.emitir(m)), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m)), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
@@ -168,6 +189,11 @@ export class Aplicativo {
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
+      ...ferramentasDaInternet({
+        ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
+        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixar(url, sinal)),
+        abrirPesquisa: (termo) => this.pc.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
+      }),
     ]);
     this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
     this.modeloDono = new InstaladorDeVozes(pastaVozes, () => this.ajustarDono(), [MODELO_DONO]);
@@ -186,6 +212,7 @@ export class Aplicativo {
       provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre),
     });
     deposito.eventos.em('mudou', () => this.agendarRetrato());
+    deposito.lembrancas.eventos.em('mudou', () => this.agendarRetrato());
     this.http = createServer((req, res) => void this.atender(req, res));
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
@@ -202,6 +229,7 @@ export class Aplicativo {
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
     this.verAgentes();
+    void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
     for (let p = porta; ; p++) {
@@ -220,6 +248,7 @@ export class Aplicativo {
       // Sem tela aberta ninguém veria o aviso, então o lembrete espera a próxima.
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
+      setInterval(() => this.backupDoDia(), 30 * 60_000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
     return this.porta;
@@ -659,6 +688,23 @@ export class Aplicativo {
         // Baixou agora, então já passa a usar: a pessoa acabou de pedir isso.
         if (m.fazer === 'baixar' && await this.vozes.instalar()) await this.configurar({ voz: { ouvir: 'embutido', falar: 'embutido' } });
         return;
+      case 'procurar_memoria': if (texto(m.busca)) responder({ tipo: 'lembrancas', busca: m.busca, itens: deposito.lembrancas.buscar(m.busca, 40) }); return;
+      case 'copia':
+        try {
+          if (m.fazer === 'criar') { const { copia, onde, aviso } = await this.copias.fazer(); responder({ tipo: 'aviso', titulo: aviso ? 'Backup feito só neste lugar' : 'Backup feito', texto: aviso ? `${onde}. ${aviso}` : `${falarContagem(copia.contagem)}. Está em ${onde}`, falar: false, tom: aviso ? 'erro' : 'ok' }); }
+          else if (m.fazer === 'baixar' && texto(m.nome)) responder({ tipo: 'copia', nome: m.nome, conteudo: await this.copias.baixar(m.nome) });
+          else if (m.fazer === 'restaurar' && (m.modo === 'juntar' || m.modo === 'trocar')) {
+            const feito = texto(m.nome) ? await this.copias.voltar(m.nome, m.modo) : texto(m.conteudo, MAX_COPIA) ? await this.copias.voltarDeArquivo(m.conteudo, m.modo) : null;
+            if (feito === null) return;
+            this.soltarGoogle();
+            await this.configurar({});
+            responder({ tipo: 'aviso', titulo: 'Backup restaurado', texto: feito, falar: false, tom: 'ok' });
+          }
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) console.error('[backup]', semConversa(e));
+          responder({ tipo: 'aviso', titulo: 'Backup', texto: e instanceof ErroFerramenta ? e.message : 'Não deu certo. Nada foi mudado.', falar: false, tom: 'erro' });
+        }
+        return;
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
       case 'configurar': return this.naFila(() => this.configurar(m.config));
       case 'aparelhos':
@@ -668,7 +714,7 @@ export class Aplicativo {
         };
         return;
       case 'chave': {
-        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
+        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || (BUSCADORES_COM_CHAVE as readonly string[]).includes(m.provedor) || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
         try {
           await cofre.definir(m.provedor, m.chave.trim());
           if (m.provedor === PROVEDOR_VOZ_GOOGLE) this.soltarGoogle();
@@ -724,7 +770,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos, rotinas: d.rotinas,
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista,
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
@@ -735,9 +781,11 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
-      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() },
+      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(),
     };
   }
+
+  private backupDoDia(): void { this.copias.diaria().catch((e: unknown) => console.error('[backup] O backup do dia não saiu:', semConversa(e))); }
 
   private agendarRetrato(): void {
     this.agendado ??= setTimeout(() => { this.agendado = null; if (this.clientes.size) this.emitir({ tipo: 'retrato', retrato: this.retrato() }); }, 40);

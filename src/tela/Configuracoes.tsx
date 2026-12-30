@@ -5,6 +5,7 @@ import { EscolherAutonomo } from './Autonomo';
 import { ehModeloDeVoz, PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../../nucleo/vozGoogle';
 import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
 import { ehDireto, JEITOS, MAX_JEITO } from '../../nucleo/personalidades';
+import { BUSCADORES_COM_CHAVE, NOMES_BUSCADORES, ONDE_PEGAR_CHAVE } from '../../nucleo/internet';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
 import { FORMAS, nuvemDe } from '../../nucleo/formas';
@@ -15,6 +16,7 @@ import { pegarToken } from '../ligacao';
 import { reconhecedor, type ControleDeVoz } from '../voz/controle';
 import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
+import { Memoria } from './Memoria';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -520,11 +522,41 @@ export function Voz({ simples }: { simples?: boolean }) {
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
 const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
 
+function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[number]; tem: boolean }) {
+  const [chave, setChave] = useState('');
+  return (
+    <Campo nome={`Chave do ${NOMES_BUSCADORES[quem]} (opcional)`} dica={<a href={ONDE_PEGAR_CHAVE[quem]} target="_blank" rel="noreferrer">Onde pegar a chave</a>}>
+      <span className="junto">
+        <input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} placeholder={tem ? 'Guardada. Cole outra para trocar' : 'Cole aqui'} />
+        <button type="button" disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: quem, chave }); setChave(''); }}>Guardar</button>
+        {tem && <button type="button" onClick={() => enviar({ tipo: 'chave', provedor: quem, chave: '' })}>Apagar</button>}
+      </span>
+    </Campo>
+  );
+}
+
+function Internet() {
+  const { config, busca, demonstracao } = useEstado((s) => s.retrato)!;
+  return (
+    <>
+      <Chave nome="Usar a internet" dica='Pesquisar na web e ler páginas para te responder. Também dá para falar: "desliga a internet" ou "pode usar a internet".' ligada={config.internet} aoMudar={(internet) => configurar({ internet })} />
+      {config.internet && !demonstracao && (
+        <>
+          <p className="dica">{config.cerebro === 'comandos' ? 'Sem uma IA ligada, eu só abro a pesquisa no seu navegador.'
+            : `Quem pesquisa agora: ${NOMES_BUSCADORES[busca.quem]}. As palavras pesquisadas vão para esse serviço.${busca.quem === 'claude-code' ? ' Gasta um pouco do limite do seu plano.' : busca.quem === 'wikipedia' ? ' Ela não tem notícias nem preços. Para pesquisar na web inteira, use o Claude Code como cérebro ou cole uma chave abaixo.' : ''}`}</p>
+          {BUSCADORES_COM_CHAVE.map((q) => <ChaveDeBusca key={q} quem={q} tem={busca.chaves.includes(q)} />)}
+        </>
+      )}
+    </>
+  );
+}
+
 function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
       <EscolherAutonomo />
+      <Internet />
       <p className="dica">Aqui você decide ação por ação. Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
         const lista = r.ferramentas.filter((f) => f.grupo === g);
@@ -640,25 +672,6 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
-    </div>
-  );
-}
-
-function Memoria() {
-  const r = useEstado((s) => s.retrato)!;
-  return (
-    <div className="grade">
-      <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. Com uma IA na nuvem, o que está na memória vai junto em cada conversa.</p>
-      {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small><button onClick={() => window.menoliApp!.sair()}>Fechar o assistente de vez</button></div>}
-      <Chave nome="Citar o criador quando fizer sentido" dica="Ele só sugere o canal do Vitor Menoli quando ajuda no que você pediu, sempre com outras opções." ligada={r.config.citarCriador} aoMudar={(citarCriador) => configurar({ citarCriador })} />
-      <section className="fatos"><h3>O que eu sei sobre você</h3>
-        {!r.fatos.length && <p className="nada">Diga "lembra que eu prefiro café sem açúcar".</p>}
-        <ul>{r.fatos.map((f) => <li key={f.id}><span>{f.texto}</span><button aria-label={`Esquecer ${f.texto}`} onClick={() => acao('esquecer_fato', { texto: f.texto })}><Icone n="lixo" /></button></li>)}</ul>
-      </section>
-      <section className="fatos"><h3>Notas</h3>
-        {!r.notas.length && <p className="nada">Diga "anota que..." para guardar uma ideia.</p>}
-        <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
-      </section>
     </div>
   );
 }

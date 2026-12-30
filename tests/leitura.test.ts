@@ -21,7 +21,7 @@ describe('o que a pessoa pede', () => {
     expect(interpretarVarios('lê o arquivo notas.txt', new Date())).toEqual([{ acao: 'ler_em_voz_alta', args: { arquivo: 'notas.txt' } }]);
   });
   it('ler e resumir, ou ler outra coisa, continua com a IA', () => {
-    for (const t of ['lê o arquivo contrato.pdf e resume', 'lê minhas tarefas', 'leia sobre o Egito', 'lembra de ler o livro']) expect(interpretarLeitura(t), t).toBeNull();
+    for (const t of ['lê o arquivo contrato.pdf e resume', 'lê minhas tarefas', 'leia sobre o Egito', 'lê https://site.com/guia.pdf', 'lê a página exemplo.com', 'lê a nota 3', 'lembra de ler o livro']) expect(interpretarLeitura(t), t).toBeNull();
   });
   it('o texto colado', () => {
     for (const t of ['lê o que eu colei', 'Lê o texto que eu colei pra mim', 'leia em voz alta o que eu colei']) expect(pedeColado(t, false), t).toBe(true);

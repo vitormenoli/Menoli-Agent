@@ -14,11 +14,14 @@ export function configPadrao(): Config {
     corpo: 'nucleo', forma: 'esfera',
     tamanho: 1,
     brilho: 1,
+    aprender: true,
+    copias: { automatica: true, pasta: '' },
     citarCriador: true,
     direto: false,
     jeito: 'padrao',
     jeitoMeu: '',
     autonomo: '',
+    internet: true,
     qualidade: 'normal',
     voz: {
       ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, mutado: false, semNome: false, aoVivo: false, aoVivoMinutos: 30, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', vozGoogle: VOZ_GOOGLE_PADRAO, modeloGoogle: MODELO_VOZ_GOOGLE, velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
@@ -46,6 +49,8 @@ const um = <T extends string>(v: unknown, opcoes: readonly T[], reserva: T): T =
 const faixa = (v: unknown, min: number, max: number, reserva: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : reserva);
 const lista = (v: unknown, reserva: string[], max = 20): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().slice(0, 500)))].slice(0, max) : reserva;
+/** Caminho completo neste PC. Pasta de rede fica de fora. */
+const CAMINHO_LOCAL = /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/;
 const objeto = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /** Aceita http só neste PC ou na rede de casa; fora disso, exige https para a chave não viajar aberta. */
@@ -66,6 +71,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const m = objeto(mudanca);
   const v = objeto(m.voz);
   const t = objeto(m.trabalhador);
+  const k = objeto(m.copias);
   const a = atual.voz;
   const voz: ConfigVoz = {
     ouvir: um(v.ouvir, ['embutido', 'navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
@@ -83,7 +89,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     soMinha: typeof v.soMinha === 'boolean' ? v.soMinha : a.soMinha,
     rigor: um(v.rigor, ['solto', 'normal', 'rigoroso'], a.rigor),
     vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(VOZES.length, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
-    pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
+    pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || CAMINHO_LOCAL.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
     vozGoogle: um(v.vozGoogle, VOZES_GOOGLE.map((x) => x.id), a.vozGoogle),
     modeloGoogle: typeof v.modeloGoogle === 'string' && ehModeloDeVoz(v.modeloGoogle) ? v.modeloGoogle : a.modeloGoogle,
@@ -123,11 +129,14 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     tema: um(m.tema, ['verde', 'ambar', 'oceano', 'violeta', 'claro'], atual.tema),
     tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
     brilho: faixa(m.brilho, 0.2, 1.6, atual.brilho),
+    aprender: typeof m.aprender === 'boolean' ? m.aprender : atual.aprender,
+    copias: { automatica: typeof k.automatica === 'boolean' ? k.automatica : atual.copias.automatica, pasta: typeof k.pasta === 'string' && (k.pasta === '' || CAMINHO_LOCAL.test(k.pasta)) ? texto(k.pasta, 300, '') : atual.copias.pasta },
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
     jeito: um(m.jeito, IDS_JEITO, atual.jeito),
     jeitoMeu: typeof m.jeitoMeu === 'string' ? limparJeito(m.jeitoMeu) : atual.jeitoMeu,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
+    internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
     forma: typeof m.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(m.forma) ? m.forma : atual.forma,
     qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),

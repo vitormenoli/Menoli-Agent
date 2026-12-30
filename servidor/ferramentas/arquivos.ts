@@ -47,7 +47,7 @@ export async function buscar(termo: string, pastas: string[], sinal: AbortSignal
   return { achados: achados.sort((a, b) => b.quando - a.quando).slice(0, 10).map((a) => a.caminho), completo };
 }
 
-export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, emitir: (m: DoServidor) => void = () => undefined): Ferramenta[] {
+export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso);
     if (!r.existe) throw new ErroFerramenta('Não achei esse arquivo.');
@@ -77,7 +77,6 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     await abrir(real);
     return real;
   };
-  const vista = new ListaVista();
   const caminho = { type: 'string' as const, description: 'Caminho do arquivo, como veio da busca', maxLength: 1000 };
   return [
     {

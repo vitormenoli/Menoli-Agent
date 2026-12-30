@@ -90,7 +90,7 @@ describe('por regra, sem IA', () => {
   });
   it('não guarda senha na memória', async () => {
     await assistente.falar('1', 'lembra que minha senha é 1234');
-    expect(deposito.ler().fatos).toEqual([]);
+    expect(deposito.lembrancas.todas()).toEqual([]);
   });
 });
 
