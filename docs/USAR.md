@@ -82,7 +82,7 @@ Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta a
 
 - Ele só mexe no programa que você disser. Se houver dois parecidos, pergunta qual.
 - Com várias janelas do mesmo programa, arruma a que você usou por último. Para fechar, mostra todas antes.
-- Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força.
+- Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força, e não fecha OBS, editor de vídeo, programa do sistema nem a si mesmo.
 - Não mexe em janelas do sistema nem em programas abertos como administrador.
 - Só enxerga as janelas da área de trabalho atual do Windows.
 
