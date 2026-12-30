@@ -30,6 +30,7 @@ else {
   app.on('activate', mostrar);
   // Fechar a janela só esconde: quem encerra é o "Sair" da bandeja.
   app.on('window-all-closed', () => undefined);
+  app.on('child-process-gone', (_e, d) => { if (!saindo && d.reason !== 'clean-exit') registro.anotar(`[janela] O processo ${d.type} caiu: ${d.reason}.`); });
   app.on('before-quit', (e) => {
     if (saindo) return;
     e.preventDefault();
@@ -76,6 +77,7 @@ async function iniciar(): Promise<void> {
   // Fora do pacote, o que abriria seria o Electron puro.
   ipcMain.handle('como-inicia', (e) => (e.senderFrame && daCasa(e.senderFrame.url) && app.isPackaged ? abreSozinho() : null));
   ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
+  ipcMain.on('erro-na-tela', (e, texto: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof texto === 'string') registro.anotar(`[janela] ${texto.slice(0, 300)}`); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
   criarJanela(url);
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
@@ -127,7 +129,17 @@ function criarJanela(url: string): void {
   j.webContents.on('did-finish-load', avisar);
   // Se a página cair, o microfone fechou junto.
   j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ouvindo: false, pode: escuta.pode }; mostrarEscuta(); if (!saindo) j.webContents.reload(); });
-  void j.loadURL(url);
+  j.webContents.on('unresponsive', () => registro.anotar('[janela] A página parou de responder.'));
+  j.webContents.on('responsive', () => registro.anotar('[janela] A página voltou a responder.'));
+  // Uma página que não abre deixaria a janela vazia: tenta de novo, cada vez com mais calma.
+  let tentativas = 0;
+  j.webContents.on('did-finish-load', () => { tentativas = 0; });
+  j.webContents.on('did-fail-load', (_e, codigo, _texto, _url, principal) => {
+    if (!principal || saindo || codigo === -3) return;
+    registro.anotar(`[janela] A página não abriu (código ${codigo}).`);
+    if (tentativas < 6) setTimeout(() => { if (!saindo) j.loadURL(url).catch(() => undefined); }, 500 * 2 ** tentativas++);
+  });
+  j.loadURL(url).catch(() => undefined);
 }
 
 function mostrar(): void {
