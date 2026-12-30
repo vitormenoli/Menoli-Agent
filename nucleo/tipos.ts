@@ -53,6 +53,8 @@ export interface ConfigVoz {
   ouvir: 'embutido' | 'navegador' | 'aparelho' | 'local' | 'desligado';
   falar: 'embutido' | 'navegador' | 'local' | 'desligado';
   sempreOuvindo: boolean;
+  /** Mutado pela pessoa: nada abre o microfone, nem o nome, nem o atalho, até ela ligar de novo. */
+  mudo: boolean;
   /** Com o microfone aberto, atende qualquer fala, mesmo sem o nome. */
   semNome: boolean;
   /** Quanto silêncio ele espera antes de achar que a pessoa terminou. */

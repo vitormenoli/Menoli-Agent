@@ -96,6 +96,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
   const semNome = useEstado((s) => s.retrato?.config.voz.semNome);
+  const mutado = useEstado((s) => s.retrato?.config.voz.mudo && s.retrato.config.voz.ouvir !== 'desligado');
   const avisoVoz = useEstado((s) => s.avisoVoz);
   const campo = useRef<HTMLInputElement>(null);
   const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
@@ -114,8 +115,9 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {semFalas && <div className="sugestoes">{SUGESTOES.map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) { voz.falante.calar(); dizer(texto); setTexto(''); } }}>
-        <button type="button" className={`mic${escutando ? ' ativo' : ''}`} aria-label={escutando ? 'Parar de ouvir' : 'Falar'} aria-pressed={escutando} title="Falar (Ctrl+Espaço)" onClick={() => voz.alternar()}><Icone n="mic" /></button>
-        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={8000} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+        {mutado ? <button type="button" className="mic mutado" aria-label="Ligar o microfone" title="Microfone mutado. Clique para ligar" onClick={() => voz.mutar(false)}><Icone n="micMudo" /></button>
+          : <button type="button" className={`mic${escutando ? ' ativo' : ''}`} aria-label={escutando ? 'Parar de ouvir' : 'Falar'} aria-pressed={escutando} title="Falar (Ctrl+Espaço)" onClick={() => voz.alternar()}><Icone n="mic" /></button>}
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={8000} aria-label={`Mensagem para ${nome}`} placeholder={mutado ? 'Microfone mutado. Escreva aqui' : escutando ? 'Pode falar…' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
           : <button className="enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" /></button>}
@@ -191,6 +193,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   );
   const cerebro = retrato && (retrato.config.cerebro === 'comandos' ? null : retrato.provedores.find((p) => p.id === retrato.config.cerebro));
   const mudo = retrato?.config.voz.falar === 'desligado';
+  const mutado = retrato?.config.voz.mudo && retrato.config.voz.ouvir !== 'desligado';
   return (
     <>
       <Palco />
@@ -198,12 +201,13 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {retrato && (
         <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
           <header className="topo">
-            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : microfoneMudo && estado === 'dormindo' ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && estado === 'dormindo' ? 'Microfone mutado' : microfoneMudo && estado === 'dormindo' ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
                 <i className={retrato.semCensura.estado === 'ligado' ? 'local' : cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : retrato.semCensura.estado === 'ligado' ? 'Modelo local' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
               </button>
+              {retrato.config.voz.ouvir !== 'desligado' && <button className={mutado ? 'mutado' : ''} aria-label="Mutar o microfone" aria-pressed={Boolean(mutado)} title={mutado ? 'Microfone mutado. Clique para ligar' : 'Mutar o microfone'} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'micMudo' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
               <button aria-label="Configurações" title="Configurações" onClick={() => useEstado.setState({ janela: 'config' })}><Icone n="ajustes" /></button>

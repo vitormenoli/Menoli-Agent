@@ -1,5 +1,9 @@
 # Novidades
 
+## Próxima versão
+
+- **Botão de mutar o microfone**, no topo da tela. Mutado, nada abre o microfone até você ligar de novo.
+
 ## 0.2.3
 
 Primeira versão com instalador para baixar.

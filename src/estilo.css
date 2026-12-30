@@ -135,6 +135,8 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .comando input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 16px; padding: 0 4px; }
 .mic, .enviar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .mic { background: var(--cor); color: var(--sobre); }
+.mic.mutado { background: var(--ruim); }
+.topo nav button.mutado { border-color: var(--ruim); color: var(--ruim); }
 .mic.ativo { animation: ouvindo 1.4s infinite; }
 @keyframes ouvindo { 0% { box-shadow: 0 0 0 0 var(--cor); } 100% { box-shadow: 0 0 0 13px transparent; } }
 .enviar:not(:disabled) { color: var(--cor); }

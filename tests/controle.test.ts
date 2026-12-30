@@ -155,3 +155,33 @@ describe('pedido inteiro, com pausas no meio', () => {
     expect(useEstado.getState().escutando).toBe(false);
   });
 });
+
+it('mutado, nada abre o microfone: nem o atalho, nem o botão, nem ensinar; ligar de novo volta como estava', async () => {
+  const antes = useEstado.getState().retrato!;
+  const fechou = vi.fn();
+  let abertos = 0;
+  abrir = async () => { abertos++; return { ...aberto, fechar: fechou }; };
+  const com = async (voz: object) => { useEstado.setState({ retrato: { ...antes, config: juntarConfig(antes.config, { voz }) } as never }); await respiro(); };
+  await com({ sempreOuvindo: true, microfone: 'mutar' });
+  expect(useEstado.getState().atento).toBe(true);
+  const mandados: DoCliente[] = [];
+  definirEnvio((m: DoCliente) => { mandados.push(m); });
+  abertos = 0;
+  controle!.mutar(true);
+  // Fecha na hora, antes de o servidor responder.
+  expect(fechou).toHaveBeenCalled();
+  expect(useEstado.getState().atento).toBe(false);
+  expect(mandados).toEqual([{ tipo: 'configurar', config: { voz: { mudo: true } } }]);
+  await com({ sempreOuvindo: true, microfone: 'mutar', mudo: true });
+  controle!.falarAgora();
+  controle!.alternar();
+  await expect(controle!.ensinar(() => undefined)).rejects.toThrow('mutado');
+  await respiro();
+  expect(abertos).toBe(0);
+  expect(useEstado.getState().avisoVoz).toContain('mutado');
+  controle!.alternarEscuta();
+  expect(mandados.at(-1)).toEqual({ tipo: 'configurar', config: { voz: { mudo: false, sempreOuvindo: true } } });
+  await com({ sempreOuvindo: true, microfone: 'mutar', mudo: false });
+  expect(abertos).toBe(1);
+  expect(useEstado.getState().atento).toBe(true);
+});

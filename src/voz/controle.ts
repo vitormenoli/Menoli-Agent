@@ -13,6 +13,7 @@ const JANELA_MS = 8000;
 /** Enquanto a pessoa fala, a janela não fecha. O limite é só para um microfone preso em barulho. */
 const FALANDO_MS = 60_000;
 
+const MUTADO = 'O microfone está mutado. Clique no botão dele para eu voltar a ouvir.';
 export const reconhecedor = (): ConstrutorReconhecimento | undefined => window.SpeechRecognition ?? window.webkitSpeechRecognition;
 
 /** Junta ouvir, falar e interromper. Só uma aba por vez usa a voz. */
@@ -67,13 +68,13 @@ export class ControleDeVoz {
     let ultima = '';
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
-      const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.microfone}|${v.pastaModelos}|${v.ouvir === 'embutido' && s.retrato!.vozes.instaladas}` : '';
+      const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.mudo}|${v.microfone}|${v.pastaModelos}|${v.ouvir === 'embutido' && s.retrato!.vozes.instaladas}` : '';
       if (chave === ultima) return;
       const primeira = ultima === '';
       ultima = chave;
       if (!v) return;
-      if (v.ouvir === 'desligado' || (!primeira && this.ligado)) this.parar();
-      if (v.sempreOuvindo && v.ouvir !== 'desligado') void this.comecar(false);
+      if (v.ouvir === 'desligado' || v.mudo || (!primeira && this.ligado)) this.parar();
+      if (v.sempreOuvindo && !v.mudo && v.ouvir !== 'desligado') void this.comecar(false);
     });
     if ('locks' in navigator) void navigator.locks.request('menoli-voz', () => { this.donoDaVoz = true; return new Promise(() => undefined); });
     else this.donoDaVoz = true;
@@ -81,6 +82,12 @@ export class ControleDeVoz {
 
   private cfg(): ConfigVoz | null { return useEstado.getState().retrato?.config.voz ?? null; }
   private get nome(): string { return useEstado.getState().retrato?.config.nome ?? 'Menoli'; }
+
+  /** Botão de mutar. Fecha o microfone na hora, sem esperar a configuração ser gravada. */
+  mutar(sim: boolean): void {
+    if (sim) this.parar();
+    configurar({ voz: { mudo: sim } });
+  }
 
   /** Botão do microfone. */
   alternar(): void {
@@ -99,6 +106,7 @@ export class ControleDeVoz {
 
   /** Pela bandeja: solta o microfone de vez ou volta a esperar o nome. */
   alternarEscuta(): void {
+    if (this.cfg()?.mudo) { configurar({ voz: { mudo: false, sempreOuvindo: true } }); return; }
     if (this.ligado) { this.parar(); if (this.cfg()?.sempreOuvindo) configurar({ voz: { sempreOuvindo: false } }); return; }
     if (this.cfg()?.ouvir === 'desligado') void this.comecar(true);
     else if (this.cfg()?.sempreOuvindo) void this.comecar(false);
@@ -125,6 +133,7 @@ export class ControleDeVoz {
   private async comecar(peloBotao: boolean): Promise<void> {
     const c = this.cfg();
     if (!c || c.ouvir === 'desligado') { useEstado.setState({ janela: 'config', aba: 'voz' }); return; }
+    if (c.mudo) { useEstado.setState({ avisoVoz: MUTADO }); return; }
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
     if (this.ligado) return;
     this.ligado = true;
@@ -256,6 +265,7 @@ export class ControleDeVoz {
 
   /** Durante "Ensinar meu nome", o que for ouvido vai só para aquela tela. Devolve como parar. */
   async ensinar(aoOuvir: (texto: string) => void): Promise<() => void> {
+    if (this.cfg()?.mudo) throw new Error(MUTADO);
     const jaOuvia = this.ligado;
     this.falante.calar();
     this.aluno = aoOuvir;

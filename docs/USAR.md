@@ -22,6 +22,14 @@ Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, 
 
 Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
 
+### Mutar o microfone
+
+O botão de microfone no topo da tela muta e liga de novo. Por voz: "muta o microfone".
+
+- Mutado, o microfone fica fechado de verdade: nem o nome, nem o atalho, nem o Ctrl+Espaço abrem.
+- Continua mutado se você fechar e abrir o aplicativo.
+- Para ligar de novo, clique no botão ou escolha **Voltar a ouvir** no ícone da bandeja. Por voz não dá, porque ele não está ouvindo.
+
 ### Como ele escuta
 
 - Ele espera você terminar: pausas no meio da frase não cortam o pedido. Se cortar, diga "não me corta", ou mude em **Configurações > Voz > Esperar eu terminar de falar**.
