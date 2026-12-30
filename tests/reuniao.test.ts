@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -199,7 +199,9 @@ describe('no servidor', () => {
     const pasta = mkdtempSync(join(tmpdir(), 'menoli-reuniao-'));
     if (comVozes) for (const m of MODELOS) for (const f of m.precisa) { mkdirSync(join(pasta, 'vozes', m.pasta), { recursive: true }); writeFileSync(join(pasta, 'vozes', m.pasta, f), 'x'); }
     writeFileSync(join(pasta, 'falso.mjs'), FALSO);
-    mkdirSync(join(pasta, 'liberada'));
+    // A pasta liberada é um atalho, como acontece com Documentos em outro disco.
+    mkdirSync(join(pasta, 'de verdade'));
+    symlinkSync(join(pasta, 'de verdade'), join(pasta, 'liberada'), 'junction');
     const deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
     deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.pastasBusca = [join(pasta, 'liberada')]; d.config.cerebro = 'ollama'; });
     const novo = () => new Aplicativo({ deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: pasta, pastasPlugins: [], trabalhadorDeVoz: pathToFileURL(join(pasta, 'falso.mjs')), sistema: 'win32', lugares: new Lugares(pasta, [], false) });

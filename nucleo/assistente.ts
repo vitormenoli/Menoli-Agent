@@ -281,8 +281,7 @@ export class Assistente {
     }
   }
 
-  /** Botões da tela: a pessoa clicou, então não precisa confirmar de novo, mas "bloqueada" continua valendo. */
-  /** Diz se deu certo. */
+  /** Botões da tela: a pessoa clicou, então não precisa confirmar de novo, mas "bloqueada" continua valendo. Diz se deu certo. */
   async acaoDoPainel(nome: string, args: Record<string, unknown>): Promise<boolean> {
     const f = this.d.registro.obter(nome);
     if (!f) return false;

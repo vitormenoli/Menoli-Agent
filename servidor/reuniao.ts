@@ -210,7 +210,8 @@ export function arquivosDeReuniao(lugares: Lugares, config: () => Readonly<Confi
       return x && { ...x, caminho: join(pasta.caminho, x.arquivo) };
     },
     ler: async (caminho) => {
-      const { caminho: real } = await lugares.conferir(caminho, config());
+      // Pelo nome dentro da pasta, porque a pasta liberada pode ser um atalho e o caminho real ficaria fora dela.
+      const { caminho: real } = await lugares.conferir(join(PASTA_DAS_REUNIOES, basename(caminho)), config());
       if (!lerNomeDeReuniao(basename(real)) || (await stat(real)).size > 2_000_000) throw new ErroFerramenta('Esse arquivo não parece uma reunião que eu salvei.');
       return (await readFile(real, 'utf8')).replace(/^\ufeff/, '');
     },
