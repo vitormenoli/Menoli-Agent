@@ -3,6 +3,7 @@ import { LETRA, RITMO, TELEPROMPTER } from '../teleprompter';
 import { acharJeito, ehDireto, JEITOS } from '../personalidades';
 import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
 import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../autonomo';
+import { falouDeDitar } from '../ditado';
 import { esquema } from '../esquema';
 import { interpretarMini } from '../mini';
 import type { DoServidor } from '../protocolo';
@@ -39,6 +40,8 @@ export interface Painel {
   soDono(): Promise<boolean>;
   /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
   desligarSemCensura(): boolean;
+  /** Liga ou desliga o ditado e devolve o que dizer. Nada fica guardado: ao abrir o app, está sempre desligado. */
+  ditado(ligar: boolean): string;
   /** Este sistema consegue guardar o que a pessoa copia. */
   guardaCopiados?(): boolean;
 }
@@ -284,6 +287,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (novo === antes) return semMudar('O teleprompter não passa disso.');
         return { m: { teleprompter: letra ? { tamanho: novo } : { velocidade: novo } }, texto: `Pronto, ${letra ? 'letra' : 'velocidade'} do teleprompter em ${porCento(novo)}.` };
       }
+      case 'ditado': return semMudar(p.ditado(ligar(valor)));
       case 'internet': {
         const quer = ligar(valor);
         if (quer === c.internet) return semMudar(quer ? 'Já posso usar a internet.' : 'Já estou sem usar a internet.');
@@ -330,7 +334,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
@@ -361,7 +365,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && a.opcao === 'internet' && !/\b(?:internet|web|pesquis\w*|online)\b/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou da internet.');
         // Mandar as respostas para o Google é escolha da pessoa, nunca ideia da IA.
         if (origem === 'ia' && a.opcao === 'voz' && p.ler().voz.falar !== 'google' && doGoogle(String(a.valor)) && !falouDoGoogle(pedido) && !acharVozGoogle(pedido, '', false)) throw new ErroFerramenta('A pessoa não pediu a voz do Google.');
+        // Escrever em outro programa começa só com a voz ou o clique da pessoa: nem IA, nem plugin, nem passo de rotina.
+        if (a.opcao === 'ditado' && ligar(String(a.valor)) && origem !== 'painel' && !(origem === 'comando' && falouDeDitar(pedido))) throw new ErroFerramenta('Só você liga o ditado. Diga "começa o ditado" ou use o botão ao lado do campo de texto.');
         const { m, texto, previa } = await resolver(a.opcao as Opcao, String(a.valor), agora());
+        // Falar a confirmação faria o microfone ouvir e escrever ela.
+        if (a.opcao === 'ditado') return { texto, fala: ' ', resumo: ligar(String(a.valor)) ? 'Ditado ligado' : 'Ditado desligado' };
         if (!m) return { texto };
         const antes = inverso(p.ler() as unknown as Mudanca, soPermitido(m));
         // Antes de mudar: a prévia cobre o tempo de a voz nova carregar.

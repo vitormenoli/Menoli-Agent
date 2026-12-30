@@ -41,7 +41,7 @@ beforeEach(() => {
     mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); },
     emitir: () => undefined, apertar: async () => 0,
     vozPronta: () => false, vozDemora: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [], modelosDeVoz: async () => [],
-    desligarSemCensura: () => false, soDono: async () => false, convidado: () => false, aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
+    desligarSemCensura: () => false, ditado: () => '', soDono: async () => false, convidado: () => false, aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
   } satisfies Painel;
   const registro = new Registro([
     ...ferramentasDoDia(), ...ferramentasDeAjuste(painel),

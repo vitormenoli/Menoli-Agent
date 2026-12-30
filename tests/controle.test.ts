@@ -328,3 +328,20 @@ describe('leitura em voz alta', () => {
     expect(leitura()).toMatchObject({ fora: false });
   });
 });
+
+describe('ditado', () => {
+  const ditar = (ligado: boolean) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, ditado: { pode: true, ligado, programa: '', aviso: '' } } }));
+  const sempre = (sempreOuvindo: boolean) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, gravacao: null, config: juntarConfig(s.retrato!.config, { voz: { sempreOuvindo, mutado: false } }) } }));
+  it('abre o microfone, fica mudo enquanto dita e fecha no fim, se ele só abre pelo botão', async () => {
+    sempre(false); await respiro();
+    controle!.parar();
+    ditar(true); await respiro();
+    expect(useEstado.getState().atento).toBe(true);
+    entregar({ tipo: 'resposta', id: 'mudo', texto: 'Isto não pode ser falado.' } as DoServidor);
+    await respiro();
+    expect(useEstado.getState().falando).toBe(false);
+    ditar(false); await respiro();
+    expect(useEstado.getState().atento).toBe(false);
+    sempre(true); await respiro();
+  });
+});
