@@ -7,7 +7,7 @@ import type { Uso } from './provedores/tipos';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
 import type { Lembranca } from './lembrancas';
-import type { AgenteId, Atividade, Compromisso, Config, Desenho, EstadoNucleo, EstadoPc, Lembrete, Nivel, Nota, Rotina, Servico, Tarefa } from './tipos';
+import type { AgenteId, Atividade, Compromisso, Config, Desenho, EstadoNucleo, EstadoPc, Gravacao, Lembrete, Nivel, Nota, Rotina, Servico, Tarefa } from './tipos';
 
 /** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
 
@@ -39,6 +39,7 @@ export interface Retrato {
   /** Só as mais novas: a memória inteira pode ter milhares. */
   memoria: { total: number; criados: number; ultimas: Lembranca[] };
   copias: ResumoCopia[];
+  gravacao: Gravacao | null;
   rotinas: Rotina[];
   atividades: Atividade[];
   servicos: Servico[];

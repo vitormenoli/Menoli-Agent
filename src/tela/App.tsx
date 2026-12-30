@@ -3,7 +3,8 @@ import { enterManda, lerColagem, MAX_ESCRITO } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
 import { comecoParecido } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
-import { configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
+import { tempoDaMarca } from '../../nucleo/gravacao';
+import { acao, configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
 import { Configuracoes } from './Configuracoes';
@@ -99,6 +100,27 @@ function Legenda() {
 const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado === true && s.retrato.config.voz.ouvir !== 'desligado');
 
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
+
+/** Fica na tela enquanto o modo gravação está ligado, com o tempo que vai para as marcas. */
+function FaixaGravacao() {
+  const g = useEstado((s) => s.retrato?.gravacao);
+  const ligada = g && !g.fim;
+  const [agora, setAgora] = useState(Date.now);
+  useEffect(() => {
+    if (!ligada) return;
+    setAgora(Date.now());
+    const r = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(r);
+  }, [ligada]);
+  if (!ligada) return null;
+  return (
+    <div className="gravando" role="region" aria-label="Modo gravação">
+      <i /><span><b>Modo gravação</b><time>{tempoDaMarca(agora - new Date(g.inicio).getTime())}</time>{g.marcas.length > 0 && (g.marcas.length === 1 ? '1 marca' : `${g.marcas.length} marcas`)}</span>
+      <button onClick={() => acao('marcar_gravacao', {})}>Marcar</button>
+      <button onClick={() => dizer('terminei de gravar')}>Terminar</button>
+    </div>
+  );
+}
 
 /** Enquanto o som do microfone sai do PC, isto fica na tela, com o tempo do dia. */
 function FaixaAoVivo({ aoEncerrar }: { aoEncerrar: () => void }) {
@@ -288,7 +310,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaGravacao /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

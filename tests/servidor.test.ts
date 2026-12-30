@@ -236,3 +236,19 @@ describe('dados e agentes', () => {
     expect(travarOpenCode('editar')).toMatchObject({ args: ['--standalone'], env: { OPENCODE_DISABLE_PROJECT_CONFIG: '1' } });
   });
 });
+
+it('gravando, o aviso falado espera na fila e o retrato chega antes da resposta', async () => {
+  const c = await entrar();
+  const de = c.chegou.length;
+  c.mandar({ tipo: 'falar', id: 'g1', texto: 'modo gravação' });
+  await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'g1')).toBe(true));
+  const novos = c.chegou.slice(de);
+  const ligou = novos.findIndex((m) => m.tipo === 'retrato' && m.retrato.gravacao !== null);
+  expect(ligou).toBeGreaterThanOrEqual(0);
+  expect(ligou).toBeLessThan(novos.findIndex((m) => m.tipo === 'resposta'));
+  (app as unknown as { emitir(m: DoServidor): void }).emitir({ tipo: 'aviso', titulo: 'Agente', texto: 'terminou', tom: 'ok', falar: true });
+  c.mandar({ tipo: 'falar', id: 'g2', texto: 'terminei de gravar' });
+  await vi.waitFor(() => expect(c.chegou.find((m) => m.tipo === 'resposta' && m.id === 'g2')).toMatchObject({ texto: expect.stringContaining('- Agente: terminou') }));
+  expect(c.chegou.some((m) => m.tipo === 'aviso' && m.titulo === 'Agente')).toBe(false);
+  c.ws.close();
+});

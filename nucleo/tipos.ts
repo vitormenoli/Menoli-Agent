@@ -158,6 +158,9 @@ export interface Config {
 /** Uma forma que o próprio assistente desenhou. As peças são texto, conferido de novo a cada uso. */
 export interface Desenho { id: string; nome: string; pecas: string }
 
+/** Modo gravação. Sem `fim`, está ligado. Depois de terminar fica guardado, para salvar as marcas. */
+export interface Gravacao { inicio: string; fim?: string; marcas: Array<{ /** Milissegundos desde o começo. */ em: number; nota: string }>; avisos: string[] }
+
 export interface Dados {
   config: Config;
   desenhos: Desenho[];
@@ -173,6 +176,7 @@ export interface Dados {
   criadorCitadoEm?: string;
   /** Tempo de conversa ao vivo já usado no dia. */
   aoVivo?: { dia: string; segundos: number };
+  gravacao?: Gravacao;
 }
 
 export function novoId(): string {

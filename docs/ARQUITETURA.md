@@ -78,6 +78,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
 | Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada |
 | Faxina: analisar e limpar | Testada em pastas de teste no Windows, com uma lixeira simulada. O tamanho da Lixeira e o comando que abre a janela dela: **não testado** |
+| Modo gravação: silêncio, fila de avisos e marcas | Testado com voz e reconhecedor simulados. Durante uma gravação de verdade: **não testado** |
 | Lixeira no macOS e no Linux | **Não testado** |
 | Interromper falando | Testado com microfone e servidor de voz simulados |
 | Agente em "editar arquivos" | **Não testado** |

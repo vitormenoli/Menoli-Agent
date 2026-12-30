@@ -42,6 +42,18 @@ Cada passo segue as suas permissões. O que pergunta antes continua perguntando,
 
 Rotina com horário só roda com o Menoli aberto. Se ele estava fechado ou o PC dormindo na hora, ele avisa em vez de rodar atrasado. Até 15 minutos de atraso, ainda roda.
 
+### Modo gravação
+
+Para gravar um vídeo sem ele se meter no meio.
+
+- **Ligar:** "modo gravação" ou "comecei a gravar". A faixa no alto mostra que está ligado e há quanto tempo.
+- **Marcar um ponto:** "marca aí" ou "marca aí, corta esse erro", sem precisar do nome dele. Também tem o botão Marcar.
+- **Terminar:** "terminei de gravar". Ele mostra as marcas e os avisos que guardou. "Salva as marcas" ou "salva as marcas na pasta Downloads" cria um arquivo de texto, e pergunta antes como em qualquer arquivo.
+
+Enquanto está ligado, ele responde só na tela e não atende conversa sem o nome. Avisos, lembretes e rotinas com horário esperam o fim. Uma rotina que passar de 15 minutos do horário é pulada, com aviso. A voz de estúdio sai da placa de vídeo, e a conversa ao vivo com o Google é encerrada.
+
+Ele não começa nem para a gravação no OBS, então o tempo das marcas conta de quando você ligou o modo. Se você esquecer ligado, ele sai sozinho depois de 12 horas.
+
 ### Escrever e colar
 
 Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem manda é o botão.
