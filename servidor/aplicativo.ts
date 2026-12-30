@@ -31,6 +31,8 @@ import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
+import { ferramentasDeHabilidades, mexerNasHabilidades } from '../nucleo/ferramentas/habilidades';
+import { paraTela } from '../nucleo/habilidades';
 import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
 import { Aprendiz, type JanelaVista } from '../nucleo/aprender';
 import { ferramentasDeReuniao } from '../nucleo/ferramentas/reuniao';
@@ -306,6 +308,7 @@ export class Aplicativo {
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
         reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),
@@ -340,7 +343,7 @@ export class Aplicativo {
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
-      jogando: () => this.jogo.ligado,
+      jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
       nomesPrivados: nomesDestePc(),
@@ -996,6 +999,12 @@ export class Aplicativo {
         return;
       case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': return this.assistente.novaConversa();
+      case 'habilidade': {
+        if (m.fazer === 'soltar') this.assistente.soltarHabilidade();
+        const r = mexerNasHabilidades(this.o.deposito, m, new Date());
+        if (r) responder(r);
+        return this.agendarRetrato();
+      }
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
       case 'vozes':
@@ -1129,7 +1138,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

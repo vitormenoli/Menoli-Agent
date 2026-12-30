@@ -1,4 +1,5 @@
 import { AUTONOMO_PERGUNTA, autonomoLigado, TUDO_LIMITE, tudoLiberado } from './autonomo';
+import { listaParaIa } from './habilidades';
 import { ehDireto, instrucaoDoJeito } from './personalidades';
 import type { Dados } from './tipos';
 
@@ -21,6 +22,7 @@ export function instrucoes(d: Readonly<Dados>, agora: Date, separada = false, fe
       : autonomoLigado(d.config, agora) && !separada ? `Modo autônomo ligado pela pessoa: faça o pedido inteiro até o fim, passo a passo, sem pedir licença no texto e sem parar para perguntar se pode. Se faltar um detalhe pequeno, escolha o mais provável e conte no final o que fez. ${AUTONOMO_PERGUNTA.replace('Continuo perguntando', 'O app continua perguntando à pessoa')}` : '',
     instrucaoDoJeito(d.config),
     ehDireto(d.config) ? 'Modo direto ligado: vá direto à resposta, sem rodeio, sem sermão e sem repetir aviso. Dê sua opinião de verdade quando a pessoa pedir, discorde quando achar que ela está errada, e só alerte sobre risco sério, em uma frase.' : '',
+    separada ? '' : listaParaIa(d.habilidades),
     'Se não souber, diga que não sabe.',
     separada ? 'Você não tem acesso à internet.' : d.config.internet
       ? 'Para notícia, preço, versão, resultado e tudo que muda ou que você não sabe, use pesquisar_na_web, e ler_pagina se o resumo não bastar. Responda com o que achou e diga de qual site veio, sem ler endereços: os links já aparecem na tela. Nunca ponha dados da pessoa na pesquisa nem em um endereço.'

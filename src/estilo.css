@@ -324,3 +324,7 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .conectar .junto .principal, .fatos > .junto .principal { background: var(--cor); color: var(--fundo); border-color: var(--cor); padding: 8px 14px; border-radius: 10px; }
 .codigo { display: block; margin: 12px 0; font-size: 34px; font-weight: 600; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; user-select: all; }
 .instrucoes { display: grid; gap: 8px; margin: 0; padding-left: 20px; line-height: 1.5; }
+.habilidades h3 { font-size: 15px; font-weight: 600; } .habilidade { position: relative; padding-bottom: 14px; border-bottom: 1px solid var(--linha); } .habilidade summary { width: max-content; margin-top: 6px; cursor: pointer; color: var(--suave); font-size: 13px; }
+.habilidade pre, .previa-habilidade pre { max-height: 300px; margin-top: 8px; padding: 12px 14px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13.5px; line-height: 1.55; color: var(--suave); background: var(--fundo); border-radius: 10px; }
+.habilidade .apagar { position: absolute; right: 0; bottom: 12px; color: var(--suave); font-size: 13px; } .habilidade:has(details[open]) .apagar { position: static; margin-top: 8px; } .previa-habilidade { margin-top: 14px; display: grid; gap: 8px; }
+.habilidade-em-uso { border-color: var(--linha2); } .habilidade-em-uso b { color: var(--cor); }

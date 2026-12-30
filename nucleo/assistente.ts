@@ -1,5 +1,6 @@
 import { autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco } from './internet';
+import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
@@ -32,6 +33,8 @@ export interface Dependencias {
   aprendendo?(): EtapaDeAprender;
   /** Está anotando uma reunião: as ordens curtas dela valem. */
   emReuniao?(): boolean;
+  /** Trocou a habilidade em uso: a faixa da tela muda junto. */
+  trocouHabilidade?(): void;
   /** Esta conversa é de longe, pelo celular: tem menos ferramentas e explica por quê. */
   remoto?: { ajuda: string; naoTem(ferramenta: string): string; instrucao(): string };
   deposito: Deposito;
@@ -114,6 +117,8 @@ export class Assistente {
   /** De onde vieram as fontes desta conversa. */
   private vistos = new Set<string>();
   private conversa = 0;
+  /** O jeito de trabalhar que a pessoa escolheu para esta conversa. */
+  private habilidade: Habilidade | null = null;
   /** Até quando "tá muito alto" ainda é sobre o que ele acabou de falar. */
   private falandoAte = 0;
   private turno: Turno | null = null;
@@ -312,6 +317,7 @@ export class Assistente {
     if (!this.normal) return;
     const { historico, temExterno, viuErro } = this.normal;
     this.normal = null;
+    this.soltarHabilidade();
     this.historico = historico;
     this.temExterno = temExterno;
     this.viuErro = viuErro;
@@ -331,9 +337,23 @@ export class Assistente {
     this.esquecerConversa();
   }
 
+  get emUso(): string { return this.habilidade?.nome ?? ''; }
+
+  soltarHabilidade(): void { if (this.habilidade) this.usarHabilidade(null); }
+
+  private usarHabilidade(h: Habilidade | null): boolean {
+    const havia = this.habilidade !== null;
+    this.habilidade = h;
+    this.d.trocouHabilidade?.();
+    // Escrita por outra pessoa: daqui em diante, a IA pede licença antes de mexer em algo.
+    if (h?.deFora) this.temExterno = true;
+    return havia;
+  }
+
   /** Começa do zero sem interromper o pedido em andamento, para quando ele mesmo trocou a IA. */
   esquecerConversa(): void {
     this.historico = [];
+    this.soltarHabilidade();
     this.temExterno = false;
     this.viuErro = false;
     this.erroAberto = 0;
@@ -478,7 +498,7 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).concat(turno.feito).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }]);
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
@@ -642,7 +662,7 @@ export class Assistente {
     this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), opinar: (p) => this.opinar(turno, p) });
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.remoto ? { deLonge: true as const } : {}), opinar: (p) => this.opinar(turno, p) });
       if (r.completar) turno.completar.push(r.completar);
       if (solta && !f.soLeitura) turno.sozinho++;
       turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);

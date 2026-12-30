@@ -4,6 +4,7 @@
 
 Em preparação: ainda não dá para baixar.
 
+- **Loja de habilidades.** Doze jeitos de trabalhar prontos para ligar com um clique: revisor de roteiro, título e thumbnail, professor de programação, revisor de código, treino de entrevista e outros. Ele usa quando o pedido combina, ou quando você diz "usa a habilidade tal". Dá para trazer a sua de um arquivo, no mesmo formato do SKILL.md, e você lê o guia inteiro antes de aceitar. Ainda não testado com uma IA de verdade.
 - **Menoli no celular, pelo Telegram.** Mande texto, áudio ou foto de qualquer lugar e ele responde daqui: tarefas, lembretes, agenda, memória, pesquisa e como está o PC. Lembretes e "o render terminou" chegam lá também. Você cria o seu próprio bot, de graça, e confirma no PC qual celular é o seu. Pedir arquivos vem desligado, e cada um espera o seu toque. Testado com um Telegram simulado: ainda não com um bot de verdade.
 - **Anota reunião, aula e ligação.** Diga "começa a reunião" e clique em Começar. Ele escreve o que foi falado neste PC, separando "Você" (microfone) e "Outros" (som do PC, no Windows), sem guardar o som. No fim, mostra o texto, resume com a IA que você escolheu e sugere tarefas, que só entram na lista com o seu clique. Testado com vozes sintéticas; falta uma reunião de verdade.
 - **Entende melhor as falas de vídeos e áudios.** A transcrição perdia o começo de algumas frases e juntava frases vizinhas.

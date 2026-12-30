@@ -2,6 +2,7 @@ import type { PedidoDaMini } from './mini';
 import type { EstadoAprender } from './aprender';
 import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
+import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
 import type { EstadoJogo } from './jogo';
 import type { EstadoReuniao } from './reuniao';
@@ -60,6 +61,7 @@ export interface Retrato {
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
   rotinas: Rotina[];
+  habilidades: HabilidadesNaTela;
   atividades: Atividade[];
   servicos: Servico[];
   provedores: ResumoProvedor[];
@@ -123,6 +125,10 @@ export type DoCliente =
   /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */
   | { tipo: 'copia'; fazer: 'restaurar'; modo: ModoDeVolta; nome?: string; conteudo?: string }
   | { tipo: 'cancelar_servico'; id: string }
+  /** `adicionar` só sai do botão que fica embaixo do texto inteiro da habilidade. */
+  | { tipo: 'habilidade'; fazer: 'adicionar'; conteudo: string }
+  | { tipo: 'habilidade'; fazer: 'ligar' | 'desligar' | 'apagar' | 'ver'; id: string }
+  | { tipo: 'habilidade'; fazer: 'soltar' }
   /** Todos vêm de um clique em Configurações, na aba Celular. */
   | { tipo: 'celular'; fazer: 'bot'; codigo: string }
   | { tipo: 'celular'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' | 'esquecer' | 'apagar_bot' };
@@ -158,9 +164,10 @@ export type DoServidor =
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
   | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number }
   | { tipo: 'soltar_midia'; id: string }
+  | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
-  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' }
+  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'mini'; pedido: PedidoDaMini }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }

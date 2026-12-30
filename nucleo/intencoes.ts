@@ -11,6 +11,7 @@ import { interpretarForma } from './formas';
 import { interpretarCopiados } from './copiados';
 import { interpretarDiario } from './diario';
 import { interpretarCelular } from './celular';
+import { interpretarHabilidades } from './habilidades';
 import { interpretarSilencios } from './silencios';
 import { interpretarJogo } from './jogo';
 import { interpretarReuniao } from './reuniao';
@@ -226,6 +227,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   // Antes da agenda: "como foi meu dia" é sobre o que já passou.
   const diario = interpretarDiario(texto);
   if (diario) return diario;
+  const habilidades = interpretarHabilidades(texto);
+  if (habilidades) return habilidades;
   const celular = interpretarCelular(texto);
   if (celular) return celular;
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
