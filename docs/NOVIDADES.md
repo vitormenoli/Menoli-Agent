@@ -7,6 +7,7 @@ Em preparação: ainda não dá para baixar.
 - **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.
 - **Arruma as janelas, no Windows.** "Põe o Discord do lado esquerdo", "minimiza tudo menos o OBS", "próxima aba". Fechar programa ou aba sempre pergunta, e nunca é à força.
 - **Avisa quando terminar.** "Me avisa quando o render terminar" vale para render, download e programa que fechar.
+- **Vê a sua tela, quando você pede.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai. Vem desligado, só no Windows, e não olha quando reconhece senhas, bancos ou janela privada. Ainda não testado com uma IA na nuvem de verdade.
 - **Acha arquivo pelo assunto.** "Acha aquele contrato do aluguel" olha nome, tipo, data e o que está escrito dentro, tudo neste PC. Mostra até 5 e pergunta qual abrir.
 
 ## 0.3.0

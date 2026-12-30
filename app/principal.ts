@@ -18,6 +18,7 @@ let saindo = false;
 let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
+let vendoTela = false;
 const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
 
 app.setAppUserModelId('com.vitormenoli.assistente');
@@ -73,6 +74,7 @@ async function iniciar(): Promise<void> {
     escuta = { ouvindo: m?.ouvindo === true, pode: m?.pode === true, mutado: m?.mutado === true };
     mostrarEscuta();
   });
+  ipcMain.on('vendo-tela', (e, v: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url)) { vendoTela = v === true; mostrarEscuta(); } });
   ipcMain.on('iniciar-sozinho', (e, ligar: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof ligar === 'boolean') definirInicio(ligar); });
   // Fora do pacote, o que abriria seria o Electron puro.
   ipcMain.handle('como-inicia', (e) => (e.senderFrame && daCasa(e.senderFrame.url) && app.isPackaged ? abreSozinho() : null));
@@ -168,7 +170,7 @@ function icone(nome: string): Electron.NativeImage {
 /** O ícone muda enquanto o microfone está aberto, mesmo com a janela escondida. */
 function mostrarEscuta(): void {
   bandeja?.setImage(icone(escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png'));
-  bandeja?.setToolTip(escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado');
+  bandeja?.setToolTip(`${escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado'}${vendoTela ? ' e vendo a tela' : ''}`);
   montarMenu();
 }
 
@@ -195,6 +197,7 @@ function montarMenu(): void {
     { label: 'Abrir', click: mostrar },
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
     { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
+    ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
     { type: 'separator' },
     {
       label: MAC ? 'Abrir quando o Mac ligar' : LINUX ? 'Abrir quando o computador ligar' : 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && abreSozinho(),

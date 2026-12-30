@@ -92,7 +92,7 @@ export class ProvedorCompativel implements Provedor {
   }
 
   private converter(m: Mensagem): object[] {
-    if (m.papel === 'usuario') return [{ role: 'user', content: m.texto }];
+    if (m.papel === 'usuario') return [{ role: 'user', content: m.imagem ? [{ type: 'text', text: m.texto }, { type: 'image_url', image_url: { url: `data:${m.imagem.tipo};base64,${m.imagem.dados}` } }] : m.texto }];
     if (m.papel === 'ferramentas') return m.resultados.map((r) => ({ role: 'tool', tool_call_id: r.id, content: r.erro ? `ERRO: ${r.texto}` : r.texto }));
     if (m.nativo?.provedor === this.id) return [m.nativo.dados as object];
     return [{

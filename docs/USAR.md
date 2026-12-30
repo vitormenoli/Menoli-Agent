@@ -10,6 +10,7 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
+| "olha esse erro na minha tela" | Pergunta, tira uma foto da tela e explica. Vem desligado: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "abre a calculadora" | Abre o programa |
 | "o que está aberto?" | Diz os programas com janela aberta |
 | "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
@@ -106,6 +107,17 @@ Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta a
 O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
+
+### Ver a sua tela
+
+Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**, ou diga "liga ver a tela" e confirme no cartão. "Desliga ver a tela" vale na hora.
+
+- **Uma foto por vez.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai.
+- **Acompanhar.** "Acompanha minha tela" vale por 10 minutos: cada pedido seu leva uma foto do monitor em uso. Entre um pedido e outro, ele não fotografa nada. Uma faixa fica no alto enquanto isso.
+- **Parar.** "Para de ver a tela", o botão da faixa ou o ícone da bandeja. Trocar de IA também encerra.
+- **Nunca olhar.** Se uma janela de senhas, banco, navegação privada, um arquivo de chave como o `.env` ou algo da sua lista estiver aberto na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
+
+A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
 
 ### Como ele escuta
 

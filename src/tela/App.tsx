@@ -279,7 +279,14 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
             </nav>
           </header>
-          <div className="faixas">{retrato.semCensura.estado !== 'desligado' && (
+          <div className="faixas">
+          {retrato.tela.ate > 0 && (
+            <div className="sem-censura vendo-tela" role="status">
+              <span><b>Vendo sua tela a cada pedido</b>até {new Date(retrato.tela.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, com {retrato.provedores.find((p) => p.id === retrato.tela.ia)?.nome ?? retrato.tela.ia}</span>
+              <button onClick={() => enviar({ tipo: 'parar_de_ver' })}>Parar</button>
+            </div>
+          )}
+          {retrato.semCensura.estado !== 'desligado' && (
             <div className="sem-censura" role="status">
               <span><b>{retrato.semCensura.estado === 'ligando' ? 'Ligando o modo sem censura' : 'Modo sem censura ligado'}</b>{retrato.semCensura.modelo}, só neste PC</span>
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>

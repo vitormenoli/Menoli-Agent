@@ -236,6 +236,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (daPasta) return { acao: 'abrir_arquivo', args: { caminho: daPasta[1]! } };
   }
 
+  if (/^(?:para|pare|parar) de (?:ver|olhar|acompanhar)(?: (?:a |minha |a minha )?tela)?$/.test(n)) return { acao: 'parar_de_ver', args: {} };
+  if (/^(?:acompanh[ae]|acompanhar|fica (?:vendo|olhando)|fique (?:vendo|olhando)) (?:a |minha |a minha )?tela$/.test(n)) return { acao: 'acompanhar_tela', args: {} };
+
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);
   if (lembrar !== null) {
     const q = extrairQuando(lembrar, agora);
