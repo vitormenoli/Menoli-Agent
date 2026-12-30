@@ -21,12 +21,13 @@ export interface Copia {
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
 
-const GOSTOS = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'aprender', 'corpo', 'forma', 'qualidade'] as const satisfies ReadonlyArray<keyof Config>;
+const GOSTOS = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'aprender', 'corpo', 'forma', 'qualidade'] as const satisfies ReadonlyArray<keyof Config>;
 const GOSTOS_DA_VOZ = ['paciencia', 'interromper', 'grafias', 'rigor', 'vozEmbutida', 'vozGoogle', 'velocidade', 'tom', 'volume'] as const satisfies ReadonlyArray<keyof Config['voz']>;
 const soEstes = (de: object, chaves: readonly string[]): Record<string, unknown> => Object.fromEntries(Object.entries(de).filter(([k]) => chaves.includes(k)));
 const gostos = (de: unknown): Record<string, unknown> => {
   const c = (de && typeof de === 'object' ? de : {}) as Record<string, unknown>;
-  return { ...soEstes(c, GOSTOS), ...(c.voz && typeof c.voz === 'object' ? { voz: soEstes(c.voz, GOSTOS_DA_VOZ) } : {}) };
+  // O jeito escrito pela pessoa entra nas instruções da IA, então não viaja em arquivo.
+  return { ...soEstes(c.jeito === 'meu' ? { ...c, jeito: undefined } : c, GOSTOS), ...(c.voz && typeof c.voz === 'object' ? { voz: soEstes(c.voz, GOSTOS_DA_VOZ) } : {}) };
 };
 
 const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembretes' | 'compromissos' | 'notas' | 'rotinas' | 'desenhos'>): Contagem => {

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -78,7 +78,7 @@ describe('arquivo', () => {
     return f.executar(args, { deposito: { ler: () => ({ config: c }) }, sinal: new AbortController().signal } as unknown as Contexto);
   };
   beforeAll(async () => {
-    casa = await mkdtemp(join(tmpdir(), 'leitura-'));
+    casa = await realpath(await mkdtemp(join(tmpdir(), 'leitura-')));
     await mkdir(join(casa, 'docs')); await mkdir(join(casa, 'fora'));
     await writeFile(join(casa, 'docs', 'notas.txt'), 'O segredo do bolo é a paciência.');
     await writeFile(join(casa, 'docs', 'notas-2.txt'), 'Outra nota qualquer.');

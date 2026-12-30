@@ -195,6 +195,13 @@ describe('backup', () => {
     expect([k.autonomo, k.niveis, k.acessoArquivos, k.voz.urlLocal, k.voz.volume]).toEqual([new Deposito().ler().config.autonomo, {}, new Deposito().ler().config.acessoArquivos, new Deposito().ler().config.voz.urlLocal, 0.5]);
     expect([novo.ler().tarefas.length, novo.ler().rotinas[0]!.ligada, novo.ler().lembretes[0]!.avisado]).toEqual([1, false, true]);
   });
+  it('o jeito pronto vai no backup; o texto livre, que entra nas instruções da IA, não', () => {
+    const com = (m: object) => { const d = cheio(); d.mudar((x) => { Object.assign(x.config, m); }); return JSON.parse(JSON.stringify(montarCopia(d, '0.4.0', HOJE))).ajustes; };
+    expect(com({ jeito: 'calmo' }).jeito).toBe('calmo');
+    const meu = com({ jeito: 'meu', jeitoMeu: 'como um pirata' });
+    expect(meu.jeito).toBeUndefined();
+    expect(JSON.stringify(meu)).not.toContain('pirata');
+  });
   it('juntar só traz o que falta', () => {
     const c = lerCopia(JSON.stringify(montarCopia(cheio(), '0.4.0', HOJE)));
     const d = cheio();
