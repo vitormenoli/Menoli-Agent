@@ -1,3 +1,4 @@
+import type { Habilidades } from './habilidades';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Rigor } from './dono';
@@ -195,6 +196,7 @@ export interface Dados {
   /** Memória das versões até a 0.3. Hoje mora em `lembrancas`, e isto só existe para trazer o que já tinha. */
   fatos: Fato[];
   rotinas: Rotina[];
+  habilidades: Habilidades;
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

@@ -7,6 +7,7 @@ import { tempoDaMarca } from '../../nucleo/gravacao';
 import { acao, configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
+import { FaixaHabilidade } from './Habilidades';
 import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
@@ -413,7 +414,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

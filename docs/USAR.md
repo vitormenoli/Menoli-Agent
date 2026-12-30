@@ -460,6 +460,28 @@ Para deixar uma fixa, abra a IA em Configurações, na aba Cérebro, e ligue **D
 
 A outra IA recebe só o texto da pergunta e das últimas mensagens. Anexos, imagens, a memória e o que foi lido de arquivos ou sites não vão. Cada pedido gasta das duas contas, e a comparação gasta mais uma resposta da principal.
 
+### Habilidades
+
+Uma habilidade é um guia curto que ensina a IA a fazer um tipo de trabalho do jeito certo. Abra Configurações, na aba **Habilidades**, ou diga "abre a loja de habilidades". Vêm doze: revisor de roteiro, título e thumbnail, professor de programação, revisor de código, melhorar prompt, e-mail profissional, resposta para cliente, planejar a semana, estudar com perguntas, explica simples, treino de entrevista e revisar texto.
+
+- **Ligada**, ele usa sozinho quando o pedido combina. Dá para deixar até 20.
+- **"Usa a habilidade treino de entrevista"** funciona até com ela desligada. Ela vale até o fim da conversa, e uma faixa no alto da tela mostra qual está em uso.
+- "Para de usar a habilidade", "liga a habilidade revisar texto" e "desliga a habilidade revisar texto" também funcionam por voz.
+- Precisa de uma IA ligada. Também funciona pelo celular.
+
+Para trazer a sua, crie um arquivo `.md` assim e use **Escolher arquivo**:
+
+```text
+---
+nome: Ideias de vídeo
+descricao: Dá ideias de vídeo para um canal de tecnologia.
+---
+Pergunte o tema e o público.
+Dê dez ideias, uma por linha, da mais fácil para a mais trabalhosa de gravar.
+```
+
+Pela descrição ele sabe quando usar. O guia vai até 12 mil letras. Um `SKILL.md` de outro programa também abre, se for um arquivo só: scripts e anexos dele não vêm junto. Habilidade de arquivo não entra no backup.
+
 ### Modo direto
 
 Desligado por padrão. Ligado, ele vai direto à resposta, dá opinião franca e não repete aviso. Vale para qualquer IA e muda só o estilo: o que cada IA aceita ou recusa continua igual. Diga "ativa o modo direto" ou use a chave em Configurações, na aba Cérebro.

@@ -2,6 +2,7 @@ import type { Opiniao } from '../opinioes';
 import type { Imagem, Uso } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
+import type { Habilidade } from '../habilidades';
 import type { Fonte } from '../internet';
 import type { Rastro } from '../lembrancas';
 import { limparPontas, normalizar } from '../texto';
@@ -18,6 +19,10 @@ export interface Contexto {
   conversa: number;
   /** Leva a pergunta a outra IA e compara as respostas. */
   opinar?(p: { pergunta?: string; cerebro?: string }): Promise<Resultado>;
+  /** Troca a habilidade em uso nesta conversa. Nulo para parar. Devolve se havia uma. */
+  habilidade?(h: Habilidade | null): boolean;
+  /** O pedido veio do celular: não adianta mostrar nada na tela do PC. */
+  deLonge?: true;
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
 }
