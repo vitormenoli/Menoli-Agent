@@ -1,0 +1,92 @@
+name: versao
+
+# Monta os instaladores e publica a versão. Roda só com uma tag, como v0.2.3.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  pacote:
+    name: pacote (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, de: 'Menoli-Instalador-*.exe', para: Menoli-Windows.exe }
+          - { os: macos-latest, de: 'Menoli-*-arm64.dmg', para: Menoli-macOS.dmg }
+          - { os: ubuntu-latest, de: 'Menoli-*.AppImage', para: Menoli-Linux.AppImage }
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Tag and package.json must agree
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run instalador
+
+      - name: Open the packaged app
+        if: runner.os != 'Linux'
+        run: npm run testar-pacote
+
+      - name: Open the packaged app (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo chown root:root instalador/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 instalador/linux-unpacked/chrome-sandbox
+          xvfb-run --auto-servernum npm run testar-pacote
+
+      # Nome sem a versão, para o link do site apontar sempre para a mais nova.
+      - name: Collect
+        shell: bash
+        env:
+          DE: ${{ matrix.de }}
+          PARA: ${{ matrix.para }}
+        run: |
+          mkdir pronto
+          achados=(instalador/$DE)
+          test "${#achados[@]}" = 1
+          cp "${achados[0]}" "pronto/$PARA"
+          ls -l pronto
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.para }}
+          path: pronto/
+          retention-days: 1
+          if-no-files-found: error
+
+  publicar:
+    needs: pacote
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: pronto
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd pronto && sha256sum Menoli-* | tee SHA256SUMS.txt)
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' docs/NOVIDADES.md > notas.md
+          test -s notas.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Menoli ${GITHUB_REF_NAME#v}" --notes-file notas.md pronto/*

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050806" />
+    <title>Menoli: o assistente de voz que roda no seu PC</title>
+    <meta name="description" content="Fale com o seu computador em português. O Menoli abre programas, cuida do seu dia e pensa com a IA que você escolher. Grátis, para Windows, macOS e Linux." />
+    <meta property="og:title" content="Menoli: o assistente de voz que roda no seu PC" />
+    <meta property="og:description" content="Fale com o seu computador em português. Grátis e de código aberto, para Windows, macOS e Linux." />
+    <meta property="og:image" content="https://vitormenoli.github.io/Menoli-Agent/capa.png" />
+    <meta property="og:url" content="https://vitormenoli.github.io/Menoli-Agent/" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./site.css" />
+  </head>
+  <body class="inicio">
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    <header class="topo">
+      <a class="nome" href="./">Menoli</a>
+      <nav aria-label="Principal">
+        <a href="./docs/comecar.html">Documentação</a>
+        <a href="./demo/">Testar no navegador</a>
+        <a href="https://github.com/vitormenoli/Menoli-Agent">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="conteudo">
+      <div class="historia">
+        <div class="nucleo" aria-hidden="true"><div class="palco"></div></div>
+
+        <div class="falas">
+          <section class="abertura" data-estado="dormindo">
+            <h1>Fale com o seu PC. Ele responde.</h1>
+            <p>O Menoli é um assistente de voz em português. Ele abre programas, lembra dos seus compromissos, conversa e passa serviço para outros agentes. É grátis e pensa com a IA que você escolher.</p>
+            <div class="acoes">
+              <a class="botao" id="baixar-agora" href="#baixar">Baixar o Menoli</a>
+              <button class="botao vazado tocar" type="button" data-voz="20">Ouvir ele falar</button>
+            </div>
+            <p class="miudo">Para Windows, macOS e Linux. Ou <a href="./demo/">teste agora no navegador</a>, sem instalar.</p>
+          </section>
+
+          <section data-estado="ouvindo">
+            <h2>Você chama, ele escuta</h2>
+            <p>Diga "Menoli" e o que você quer. Pode pausar para pensar no meio da frase: ele espera você terminar. Se ele estiver falando, é só falar por cima que ele para.</p>
+            <p>Com as vozes embutidas, o som do microfone não sai do seu computador. E dá para treinar com cinco frases para ele obedecer só a você.</p>
+          </section>
+
+          <section data-estado="pensando">
+            <h2>Você escolhe quem pensa</h2>
+            <p>Use a IA que você já tem. O Menoli funciona com o <b>Claude Code</b> e o <b>OpenCode</b> da sua máquina, com modelos locais no <b>Ollama</b> ou no <b>LM Studio</b>, e com a chave da Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter ou qualquer API no mesmo padrão.</p>
+            <p>Até agora, só o Claude Code e o Ollama foram testados com respostas de verdade. As outras opções ainda precisam de teste. <a href="./docs/usar.html#escolher-a-ia">Ver a lista completa</a></p>
+          </section>
+
+          <section data-estado="trabalhando">
+            <h2>Ele faz, não só responde</h2>
+            <dl class="pedidos">
+              <div><dt>"Me lembra de alongar daqui a 20 minutos"</dt><dd>Cria o lembrete e avisa na hora.</dd></div>
+              <div><dt>"Como está meu PC?"</dt><dd>Diz processador, memória, placa de vídeo e discos.</dd></div>
+              <div><dt>"Abre a calculadora"</dt><dd>Abre o programa.</dd></div>
+              <div><dt>"Pede pro Claude revisar o projeto"</dt><dd>Passa o serviço e avisa quando terminar.</dd></div>
+              <div><dt>"Resumo do meu dia"</dt><dd>Junta agenda, lembretes e tarefas.</dd></div>
+              <div><dt>"Fala mais alto e fica azul"</dt><dd>Muda ele mesmo. "Volta como estava" desfaz.</dd></div>
+            </dl>
+            <p>Lembretes, agenda, tarefas e programas funcionam até sem IA nenhuma.</p>
+          </section>
+
+          <section data-estado="dormindo" id="vozes">
+            <h2>Ele fala do jeito que você gosta</h2>
+            <p>São dez vozes leves para qualquer computador e, no Windows com placa de vídeo, vozes de estúdio. Ouça algumas:</p>
+            <ul class="vozes">
+              <li><button class="tocar" type="button" data-voz="20"><b>Homem calmo</b><span>Estúdio, grave</span></button></li>
+              <li><button class="tocar" type="button" data-voz="23"><b>Mulher jovem</b><span>Estúdio</span></button></li>
+              <li><button class="tocar" type="button" data-voz="19"><b>Robô elegante</b><span>Estúdio</span></button></li>
+              <li><button class="tocar" type="button" data-voz="7"><b>Voz 7</b><span>Leve, qualquer computador</span></button></li>
+              <li><button class="tocar" type="button" data-voz="2"><b>Voz 2</b><span>Leve, qualquer computador</span></button></li>
+            </ul>
+          </section>
+
+          <section data-estado="ouvindo">
+            <h2>Quem manda é você</h2>
+            <p>Cada ação pode ser livre, pedir sua confirmação ou ficar bloqueada. O que é sensível nunca fica livre, e nenhuma permissão afrouxa por voz: só com um clique.</p>
+            <p>Ele só atende o seu computador, e suas chaves ficam nele. Com IA na nuvem, a conversa vai para ela. Com IA local, nada sai. <a href="./docs/seguranca.html">Ler sobre segurança</a></p>
+          </section>
+        </div>
+      </div>
+
+      <section class="baixar" id="baixar">
+        <h2>Baixar o Menoli</h2>
+        <p>Grátis e de código aberto. Os instaladores ainda não têm assinatura digital, então o seu sistema vai avisar na primeira vez. Veja como abrir:</p>
+        <div class="sistemas">
+          <article data-sistema="windows">
+            <h3>Windows</h3>
+            <p>Windows 10 ou 11, 64 bits. É o sistema em que ele foi mais testado.</p>
+            <a class="botao" href="https://github.com/vitormenoli/Menoli-Agent/releases/latest/download/Menoli-Windows.exe">Baixar para Windows</a>
+            <p class="miudo">Se aparecer "O Windows protegeu o computador", clique em <b>Mais informações</b> e em <b>Executar assim mesmo</b>.</p>
+          </article>
+          <article data-sistema="mac">
+            <h3>macOS</h3>
+            <p>Mac com chip Apple, M1 ou mais novo. Ainda não foi testado por uma pessoa.</p>
+            <a class="botao" href="https://github.com/vitormenoli/Menoli-Agent/releases/latest/download/Menoli-macOS.dmg">Baixar para macOS</a>
+            <p class="miudo">Arraste para Aplicativos e tente abrir. Depois vá em <b>Ajustes do Sistema</b>, <b>Privacidade e Segurança</b>, e clique em <b>Abrir Mesmo Assim</b>.</p>
+          </article>
+          <article data-sistema="linux">
+            <h3>Linux</h3>
+            <p>AppImage de 64 bits. Ainda não foi testado por uma pessoa.</p>
+            <a class="botao" href="https://github.com/vitormenoli/Menoli-Agent/releases/latest/download/Menoli-Linux.AppImage">Baixar para Linux</a>
+            <p class="miudo">Libere e abra com <code>chmod +x Menoli-Linux.AppImage</code> e <code>./Menoli-Linux.AppImage</code>.</p>
+          </article>
+        </div>
+        <p>Precisa de ajuda para instalar? <a href="./docs/comecar.html">Siga o passo a passo</a>. Prefere o código? <a href="./docs/comecar.html#pelo-código">Rode com o Node.js</a>. Veja também <a href="https://github.com/vitormenoli/Menoli-Agent/releases">todas as versões</a>.</p>
+      </section>
+
+      <section class="guias">
+        <h2>Documentação</h2>
+        <ul>
+          <li><a href="./docs/comecar.html">Começar</a><span>Instalar, primeira vez e o que fazer quando algo não funciona.</span></li>
+          <li><a href="./docs/usar.html">Usar</a><span>Tudo o que dá para pedir, como ele escuta e quais IAs ele aceita.</span></li>
+          <li><a href="./docs/voz.html">Voz</a><span>Vozes leves e de estúdio, interrupção e medições.</span></li>
+          <li><a href="./docs/plugins.html">Criar um plugin</a><span>Dois arquivos e ele aprende uma ação nova.</span></li>
+          <li><a href="./docs/seguranca.html">Segurança</a><span>O que é protegido e o que você precisa saber.</span></li>
+          <li><a href="./docs/arquitetura.html">Arquitetura</a><span>Como o código funciona e o que já foi testado.</span></li>
+        </ul>
+      </section>
+    </main>
+
+    <footer>
+      <p>Feito por <a href="https://www.youtube.com/@vitor.menoli">Vitor Menoli</a>. Código aberto, com licença <a href="https://github.com/vitormenoli/Menoli-Agent/blob/main/LICENSE">MIT</a>. Projeto independente, sem ligação com as empresas de IA citadas.</p>
+    </footer>
+    <script type="module" src="./site.ts"></script>
+  </body>
+</html>
