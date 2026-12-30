@@ -40,7 +40,7 @@ const consoantes = (t: string) => t.replace(/[aeiouyw]/g, '').replace(/(.)\1+/g,
 const som = (t: string): string => t
   .replace(/[^a-z0-9]/g, '').replace(/lh/g, 'l').replace(/nh/g, 'n').replace(/ph/g, 'f').replace(/qu/g, 'k').replace(/c(?=[ei])/g, 's').replace(/[cq]/g, 'k')
   .replace(/y/g, 'i').replace(/w/g, 'v').replace(/z/g, 's').replace(/r(?![aeiou])/g, '').replace(/h/g, '').replace(/(.)\1+/g, '$1')
-  .replace(/e/g, 'i').replace(/u/g, 'o').replace(/oa(?=li)/g, 'o');
+  .replace(/e/g, 'i').replace(/u/g, 'o').replace(/oa(?=li)|ao(?=l)/g, 'o').replace(/(.)\1+/g, '$1');
 
 function distancia(a: string, b: string): number {
   let linha = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -51,6 +51,33 @@ function distancia(a: string, b: string): number {
   }
   return linha[b.length]!;
 }
+
+/** Letras que o reconhecedor troca num nome que ele não conhece, e quanto cada troca pesa. */
+const PARECIDAS: ReadonlyArray<readonly [string, number]> = [['lr', 0.4], ['mn', 0.4], ['nl', 0.45], ['nr', 0.5], ['mb', 0.5], ['mv', 0.5], ['lm', 0.6], ['bv', 0.4], ['ld', 0.5], ['io', 0.6], ['ao', 0.5], ['ai', 0.5], ['td', 0.5], ['pb', 0.5], ['sj', 0.5], ['kg', 0.5], ['fv', 0.5]];
+const troca = (a: string, b: string): number => (a === b ? 0 : PARECIDAS.find(([p]) => p.includes(a) && p.includes(b))?.[1] ?? 1);
+const VOGAL = /[aeiou]/;
+
+/** Quanto dois sons diferem. Menos de 0,5 é quase igual; a partir de 1 já é outra palavra. */
+export function diferencaDeSom(ouvido: string, nome: string): number {
+  const [a, b] = [som(ouvido), som(nome)];
+  // O começo fraco some na transcrição: "Menoli" vira "Enoli" ou só "Noli".
+  const silaba = /^[^aeiou][aeiou](?=[^aeiou][aeiou])/.exec(b)?.[0].length ?? 0;
+  if (silaba && b.length >= 6 && a === b.slice(silaba)) return 0.9;
+  let linha = [0];
+  for (let j = 1; j <= b.length; j++) linha.push(linha[j - 1]! + (j === 1 && !VOGAL.test(b[0]!) ? 0.6 : 1));
+  for (let i = 1; i <= a.length; i++) {
+    const letra = a[i - 1]!;
+    // Sobra no fim ("Menolis", "Menolia") ou um "d" depois do "n" ("Mendoli") pesa menos que trocar o nome.
+    const sobra = i === a.length && i > 1 ? (VOGAL.test(letra) ? 0.6 : /[smn]/.test(letra) ? 0.4 : 1) : letra === 'd' && a[i - 2] === 'n' ? 0.5 : 1;
+    const nova = [linha[0]! + (i === 1 && VOGAL.test(letra) ? 0.6 : 1)];
+    for (let j = 1; j <= b.length; j++) nova.push(Math.min(nova[j - 1]! + (i === a.length || j > 1 ? 1 : 0.6), linha[j]! + sobra, linha[j - 1]! + troca(letra, b[j - 1]!)));
+    linha = nova;
+  }
+  return linha[b.length]!;
+}
+
+/** Depois de um nome só parecido, isto confirma que era um chamado: pausa, fim da frase ou começo de pedido. */
+const CHAMADO = /^(?:\s*[,.!?:;]|\s*$|\s+(?:abr|fech|que |qual|quais|como |quant|quando |onde |me |cri[ae]|mostr|toca|par[ae]|pesquis|procur|busc|coloc|bot[ae] |mud[ae]|troc|diz|fal[ae]|lig[ae]|deslig|ajud|aument|abaix|volt|organiz|escrev|mand[ae]|pode|voce|vc |ta |tudo|bom |boa |list|lembr|marc|anot|desfa|apag|move|le |ler |resum|explic|faz|faca))/;
 
 /**
  * Pega o nome mal transcrito ("Manoli", "me não li") e o nome no fim ("tudo bem, Menoli?").
@@ -66,7 +93,12 @@ function nomeParecido(texto: string, nome: string, grafias: readonly string[]): 
     const inteiro = partes.slice(de, ate).map((x) => x.t).join('');
     if (aprendidas.has(som(inteiro))) return true;
     if (curto) return false;
-    if (som(inteiro) === som(alvo)) return true;
+    const d = diferencaDeSom(inteiro, alvo);
+    if (d === 0) return true;
+    const pista = () => CHAMADO.test(normalizar(texto).slice(partes[ate - 1]!.fim));
+    if (ate - de === 1) return d < 0.5 || (d < 1 && pista());
+    // "Menor e mais barato" não chama; "Menor e, abre o Chrome" chama.
+    if (d < 0.5 && /^\s*[,.!?]/.test(texto.slice(partes[ate - 1]!.fim))) return true;
     const junto = semH(inteiro);
     return junto[0] === alvo[0] && consoantes(junto) === consoantes(alvo) && distancia(junto, alvo) <= Math.floor(alvo.length / 3);
   };
@@ -81,6 +113,14 @@ function nomeParecido(texto: string, nome: string, grafias: readonly string[]): 
     if (bate(de, partes.length) && !/^(?:o|a|do|da|de|no|na|ao|pro|pra|para|com|e|um|chama|chamado)$/.test(partes[de - 1]!.t)) return texto.slice(0, partes[de]!.ini).replace(/[\s,;:-]+$/, '').trim();
   }
   return null;
+}
+
+/** O começo da frase que pode ter sido o nome mal ouvido, para a pessoa ensinar com um clique. Vazio quando não lembra o nome. */
+export function comecoParecido(texto: string, nome: string): string {
+  const antes = /^[^,.!?:;]+/.exec(texto.trim())?.[0].split(/\s+/) ?? [];
+  const opcoes = [1, 2, 3].filter((n) => n <= antes.length).map((n) => antes.slice(0, n).join(' '));
+  const melhor = opcoes.map((t) => ({ t, d: diferencaDeSom(t, nome) })).sort((a, b) => a.d - b.d)[0];
+  return melhor && nome.length > 4 && melhor.d <= som(nome).length * 0.45 ? melhor.t : '';
 }
 
 export function limparPontas(texto: string): string {

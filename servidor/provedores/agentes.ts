@@ -1,3 +1,4 @@
+import { APELIDOS_DO_CLAUDE } from '../../nucleo/modelos';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -99,7 +100,7 @@ export class ProvedorAgente implements Provedor {
 
   async listarModelos(sinal: AbortSignal): Promise<string[]> {
     const programa = this.programa();
-    if (this.id === 'claude-code') return ['', 'haiku', 'sonnet', 'opus', 'fable'];
+    if (this.id === 'claude-code') return Object.keys(APELIDOS_DO_CLAUDE);
     const p = iniciar(programa, ['models'], PASTA_VAZIA);
     p.stdin!.end();
     const parar = () => encerrar(p);

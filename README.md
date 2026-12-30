@@ -80,6 +80,12 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
 
+### Como ele escuta
+
+- Ele espera você terminar: pausas no meio da frase não cortam o pedido. Se cortar, diga "não me corta", ou mude em **Configurações > Voz > Esperar eu terminar de falar**.
+- O nome vale mesmo quando o reconhecimento escreve diferente ("Menóli", "Menôli", "Menori"). Se um jeito escapar, clique em **Eu chamei você** ao lado do que ele ouviu e ele aprende.
+- **Atender mesmo sem eu falar o nome** vem desligado. Ligado, tudo que o microfone ouvir vira pedido e vai para a IA escolhida. Também muda por voz: "não preciso falar seu nome" e "só responde quando eu te chamar".
+
 ### Só a minha voz
 
 Desligado por padrão. Em **Configurações > Voz**, leia 5 frases e eu passo a ignorar outras pessoas e a TV. Precisa da escuta embutida e de um modelo de 28 MB. "Escuta o convidado" libera qualquer pessoa por 10 minutos, e "para" funciona com qualquer voz.

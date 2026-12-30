@@ -28,8 +28,10 @@ const MAX_TURNOS = 12;
 const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 30;
+const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
+const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+interface Turno { id: string; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins'].includes(f.grupo);
 
@@ -56,7 +58,7 @@ export class Assistente {
 
   get ocupado(): boolean { return this.turno !== null; }
 
-  async falar(id: string, entrada: string): Promise<void> {
+  async falar(id: string, entrada: string, solto = false): Promise<void> {
     const { chamou, resto: texto } = separarAtivacao(entrada.slice(0, 8000), this.d.deposito.ler().config.nome);
     if (!texto && !chamou) return;
     const turno = this.comecar(id, 'comando', texto);
@@ -68,9 +70,11 @@ export class Assistente {
       if (pedidos) {
         await this.porRegra(turno, texto, pedidos);
       } else if (config.cerebro === 'comandos' && !this.semCensura) {
+        if (solto) return this.calarSe(turno);
         this.responder(turno, 'Esse pedido eu ainda não entendo só com comandos. Diga "ajuda" para ver o que eu faço, ou escolha uma IA nas configurações para a gente conversar.');
       } else {
         turno.origem = 'ia';
+        if (solto) turno.solto = { preso: '' };
         await this.porIa(turno, texto);
       }
     } catch (e) {
@@ -211,6 +215,10 @@ export class Assistente {
     this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}) });
   }
 
+  private calarSe(turno: Turno): void {
+    if (!turno.controle.signal.aborted) this.d.emitir({ tipo: 'calado', id: turno.id });
+  }
+
   private ajuda(): string {
     return 'Posso abrir programas e sites, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
@@ -220,7 +228,7 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => !turno.separado || !foraDoModo(f));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito);
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito) + (turno.solto ? `\n${SOLTO}` : '');
     const conversa: Mensagem[] = [...this.historico, { papel: 'usuario', texto }];
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
@@ -241,6 +249,7 @@ export class Assistente {
       }
       if (passo.texto.trim()) fala = [fala, passo.texto.trim()].filter(Boolean).join('\n\n');
       if (!passo.chamadas.length) {
+        if (turno.solto && n === 0 && NAO_ERA_COMIGO.test(fala)) return this.calarSe(turno);
         let final = fala || 'Fiquei sem resposta para isso.';
         for (const f of turno.completar) {
           const falta = f(final);
@@ -277,8 +286,14 @@ export class Assistente {
           sinal: turno.controle.signal,
           aoTexto: (t) => {
             if (turno.controle.signal.aborted) return;
+            let texto = t;
+            if (turno.solto && turno.solto.preso !== null) {
+              texto = turno.solto.preso + t;
+              if ('NADA.'.startsWith(texto.trim().toUpperCase())) { turno.solto.preso = texto; return; }
+              turno.solto.preso = null;
+            }
             falou = true;
-            this.d.emitir({ tipo: 'trecho', id: turno.id, texto: t });
+            this.d.emitir({ tipo: 'trecho', id: turno.id, texto });
           },
         });
         return { passo, id };
