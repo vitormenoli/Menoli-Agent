@@ -132,9 +132,15 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .sugestoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .sugestoes button { border: 1px solid var(--linha); background: var(--chapa); border-radius: 9px; padding: 7px 13px; font-size: 14px; color: var(--suave); transition: color .2s, border-color .2s; }
 .sugestoes button:hover { color: var(--texto); border-color: var(--cor); }
-.comando form { display: flex; align-items: center; gap: 8px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 18px; padding: 7px; transition: border-color .2s, box-shadow .2s; }
+.comando form { display: flex; align-items: flex-end; gap: 8px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 18px; padding: 7px; transition: border-color .2s, box-shadow .2s; }
 .comando form:focus-within { border-color: var(--cor); box-shadow: 0 0 34px -12px var(--cor); }
-.comando input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 16px; padding: 0 4px; }
+.comando textarea { flex: 1; min-width: 0; background: none; border: 0; outline: 0; resize: none; font: inherit; font-size: 16px; line-height: 24px; color: inherit; padding: 10px 4px; max-height: 212px; overflow-y: auto; overflow-wrap: anywhere; }
+.anexos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 30vh; overflow-y: auto; }
+.anexos li { display: flex; align-items: center; gap: 10px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 12px; padding: 4px 6px 4px 12px; }
+.anexos .ver { flex: 1; min-width: 0; text-align: left; padding: 4px 0; } .anexos .ver b, .anexos .ver small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .anexos .ver b { font-weight: 500; font-size: 14px; } .anexos small, .conversa article small { color: var(--suave); font-size: 13px; }
+.anexos .link { flex-shrink: 0; font-size: 13.5px; } .anexos .tirar { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; }
+.conversa article small { display: block; }
+.texto-colado { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
 .mic, .enviar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .mic { background: var(--cor); color: var(--sobre); }
 .mic.mutado { background: var(--chapa2); color: var(--ruim); border: 1px solid var(--ruim); }

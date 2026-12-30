@@ -30,6 +30,7 @@ import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
+import { conferirAnexos, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO } from '../nucleo/anexos';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
@@ -87,7 +88,8 @@ async function lerNaInternet(url: string, sinal: AbortSignal): Promise<string> {
 export class Aplicativo {
   readonly http: Server;
   porta = 0;
-  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+  /** Cabe uma mensagem com todos os anexos no limite, até com cada letra ocupando 6 bytes. */
+  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: MAX_ANEXO * MAX_ANEXOS * 6 + 256 * 1024 });
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
@@ -488,7 +490,13 @@ export class Aplicativo {
     const texto = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
     const { deposito, cofre } = this.o;
     switch (m.tipo) {
-      case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto, m.solto === true); return;
+      case 'falar': {
+        if (!texto(m.id, 64)) return;
+        const anexos = conferirAnexos(m.anexos);
+        if (!texto(m.texto, MAX_ESCRITO) || !anexos) return responder({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
+        this.aquecerVoz();
+        return this.assistente.falar(m.id, m.texto, m.solto === true, anexos);
+      }
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'dono':

@@ -20,6 +20,14 @@
 
 Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livremente e ela usa as mesmas ferramentas.
 
+### Escrever e colar
+
+Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem manda é o botão.
+
+Colar mais de 2.000 caracteres vira um anexo acima do campo. Clique nele para ver o texto, no X para tirar, ou em "Colar como texto" para pôr no campo, se couber. São até 5 anexos de 200 mil caracteres cada um.
+
+O pedido é o que você digitou; se você só colou, o anexo é o pedido. Quem lê o anexo é a IA escolhida, então com uma IA na nuvem ele sai do seu PC. Como o texto pode ter vindo de qualquer lugar, a partir daí a IA pede confirmação para tudo que muda algo, até você começar uma conversa nova.
+
 ### Mudar o assistente falando
 
 Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
