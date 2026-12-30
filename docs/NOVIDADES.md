@@ -14,6 +14,7 @@ O Menoli agora mexe nos seus arquivos.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 - **ChatGPT com a sua conta.** Pelo Codex, sem chave de API, gastando do limite do seu plano.
 - **Modo autônomo.** Ligado, ele faz o pedido inteiro sem pedir autorização a cada passo. Ainda pergunta antes de apagar e do que é sério. O raio no alto da tela mostra e desliga.
+- **Rotinas.** "Quando eu falar modo live, abre o OBS e o Discord" vira um pedido só. Também com horário, como "todo dia às 8".
 - **Muda de forma.** Galáxia, DNA, coração, cristal, cubo, olho, gato, robô, foguete e fantasma. Peça outra coisa, como "vira um dragão", e ele mesmo se desenha e guarda.
 - **Mutar o microfone.** Um clique no alto da tela, Ctrl+Shift+M, a bandeja ou "muta o microfone". Os outros ajustes de escuta ficam como estavam.
 - **Vozes com nomes diferentes.** As três "Homem calmo" agora são firme, profundo e suave.

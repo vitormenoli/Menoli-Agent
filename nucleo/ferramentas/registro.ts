@@ -1,7 +1,7 @@
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
-import type { Config, Nivel, Origem } from '../tipos';
+import type { Config, Nivel, Origem, Rotina } from '../tipos';
 
 export interface Contexto {
   deposito: Deposito;
@@ -12,6 +12,8 @@ export interface Contexto {
   pedido: string;
   /** Muda a cada conversa nova. */
   conversa: number;
+  /** Roda os passos de uma rotina neste mesmo pedido. */
+  rodar?(r: Rotina): Promise<Resultado>;
 }
 
 export interface Resultado {

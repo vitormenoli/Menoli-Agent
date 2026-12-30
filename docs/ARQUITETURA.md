@@ -39,7 +39,8 @@ flowchart LR
 2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com a lista de ferramentas permitidas.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
-5. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
+5. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
+6. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
 
 Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que a resposta começou, não há troca, para não repetir ações.
 
