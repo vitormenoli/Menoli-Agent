@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { configPadrao } from '../nucleo/config';
 import { provedorPorId } from '../nucleo/provedores/catalogo';
 import { gravarSeguro } from './armazenamento';
@@ -16,10 +16,9 @@ export class Cofre {
   constructor(private readonly arquivo: string) {}
 
   async abrir(): Promise<void> {
-    let cru: string;
-    try { cru = readFileSync(this.arquivo, 'utf8').trim(); } catch { return; }
+    if (!existsSync(this.arquivo)) return;
     try {
-      const claro = cru.startsWith('dpapi:') ? await dpapi('Unprotect', cru.slice(6)) : cru;
+      const claro = await lerCifrado(this.arquivo);
       for (const [k, v] of Object.entries(JSON.parse(claro) as Record<string, unknown>)) if (typeof v === 'string') this.chaves.set(k, v);
     } catch {
       console.warn('[chaves] Não consegui abrir as chaves salvas. Elas só funcionam na mesma conta do Windows em que foram gravadas.');
@@ -56,9 +55,17 @@ export class Cofre {
 
   private async salvar(): Promise<void> {
     if (!this.chaves.size) return rmSync(this.arquivo, { force: true });
-    const claro = JSON.stringify(Object.fromEntries(this.chaves));
-    gravarSeguro(this.arquivo, process.platform === 'win32' ? `dpapi:${await dpapi('Protect', Buffer.from(claro).toString('base64'), true)}` : claro);
+    await gravarCifrado(this.arquivo, JSON.stringify(Object.fromEntries(this.chaves)));
   }
+}
+
+export async function lerCifrado(arquivo: string): Promise<string> {
+  const cru = readFileSync(arquivo, 'utf8').trim();
+  return cru.startsWith('dpapi:') ? dpapi('Unprotect', cru.slice(6)) : cru;
+}
+/** No Windows, só abre na mesma conta em que foi gravado. Nos outros sistemas, só o dono do arquivo lê. */
+export async function gravarCifrado(arquivo: string, claro: string): Promise<void> {
+  gravarSeguro(arquivo, process.platform === 'win32' ? `dpapi:${await dpapi('Protect', Buffer.from(claro).toString('base64'), true)}` : claro);
 }
 
 /** Entra e sai em base64 pela entrada padrão, para a chave não aparecer na linha de comando. */

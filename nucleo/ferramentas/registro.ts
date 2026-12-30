@@ -22,6 +22,8 @@ export interface Contexto {
 export interface Resultado {
   /** O que o assistente fala, ou o que a IA lê. */
   texto: string;
+  /** O que a IA recebe e o que fica na conversa no lugar do texto, quando ele tem algo só para a pessoa ver. */
+  paraIa?: string;
   /** O que dizer em voz alta quando o texto é uma lista comprida. */
   fala?: string;
   /** Resumo curto para o registro de atividades. Sem isto, usa o começo do texto. */

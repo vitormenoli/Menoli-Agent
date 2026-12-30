@@ -1,7 +1,7 @@
 import { extrairQuando, falarQuando } from '../datas';
 import { esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
-import { novoId, type Compromisso, type Lembrete } from '../tipos';
+import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -27,6 +27,24 @@ function lerQuando(valor: string, ctx: Contexto): Date {
 const mesmoDia = (iso: string, d: Date) => new Date(iso).toDateString() === d.toDateString();
 const hora = (iso: string) => falarQuando(new Date(iso), new Date(iso)).replace('hoje às ', '');
 const ordenar = (a: Compromisso, b: Compromisso) => a.inicio.localeCompare(b.inicio);
+
+export const saudacao = (h: Date): string => (h.getHours() < 5 ? 'Boa madrugada' : h.getHours() < 12 ? 'Bom dia' : h.getHours() < 18 ? 'Boa tarde' : 'Boa noite');
+
+/** Vazio quando não tem nada marcado. */
+export function resumoDeHoje(d: Readonly<Dados>, h: Date): string {
+  const comp = d.compromissos.filter((c) => mesmoDia(c.inicio, h) && new Date(c.inicio) >= h);
+  const lem = d.lembretes.filter((l) => !l.avisado && mesmoDia(l.quando, h));
+  const tar = d.tarefas.filter((t) => !t.feita);
+  const partes: string[] = [];
+  if (comp.length) partes.push(`Na agenda: ${enumerar(comp.map((c) => `${c.titulo} às ${hora(c.inicio)}`))}.`);
+  if (lem.length) partes.push(`Vou te lembrar de: ${enumerar(lem.map((l) => `${l.texto} às ${hora(l.quando)}`))}.`);
+  if (tar.length) partes.push(`${plural(tar.length, 'tarefa pendente', 'tarefas pendentes')}: ${enumerar(tar.slice(0, 5).map((t) => t.texto))}${tar.length > 5 ? ', entre outras' : ''}.`);
+  if (!comp.length) {
+    const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
+    if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
+  }
+  return partes.join(' ');
+}
 
 export function ferramentasDoDia(): Ferramenta[] {
   return [
@@ -140,21 +158,8 @@ export function ferramentasDoDia(): Ferramenta[] {
       nome: 'meu_dia', titulo: 'Resumo do dia', grupo: 'dia', nivel: 'livre', soLeitura: true,
       descricao: 'Resume compromissos, lembretes e tarefas de hoje e o próximo compromisso.', parametros: esquema(),
       executar: (_a, { deposito, agora }) => {
-        const d = deposito.ler();
         const h = agora();
-        const comp = d.compromissos.filter((c) => mesmoDia(c.inicio, h) && new Date(c.inicio) >= h);
-        const lem = d.lembretes.filter((l) => !l.avisado && mesmoDia(l.quando, h));
-        const tar = d.tarefas.filter((t) => !t.feita);
-        const partes: string[] = [];
-        if (comp.length) partes.push(`Na agenda: ${enumerar(comp.map((c) => `${c.titulo} às ${hora(c.inicio)}`))}.`);
-        if (lem.length) partes.push(`Vou te lembrar de: ${enumerar(lem.map((l) => `${l.texto} às ${hora(l.quando)}`))}.`);
-        if (tar.length) partes.push(`${plural(tar.length, 'tarefa pendente', 'tarefas pendentes')}: ${enumerar(tar.slice(0, 5).map((t) => t.texto))}${tar.length > 5 ? ', entre outras' : ''}.`);
-        if (!comp.length) {
-          const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
-          if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
-        }
-        const s = h.getHours() < 5 ? 'Boa madrugada' : h.getHours() < 12 ? 'Bom dia' : h.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
-        return { texto: partes.length ? `${s}! ${partes.join(' ')}` : `${s}! Seu dia está livre: nada na agenda, nenhum lembrete e nenhuma tarefa.` };
+        return { texto: `${saudacao(h)}! ${resumoDeHoje(deposito.ler(), h) || 'Seu dia está livre: nada na agenda, nenhum lembrete e nenhuma tarefa.'}` };
       },
     },
   ];
