@@ -6,7 +6,9 @@ import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
 import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
-export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; erro?: boolean; por?: string; custo?: number; pronta: boolean }
+/** Uma imagem, um vídeo ou um áudio que a pessoa mandou, já preparado. */
+export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; por?: string; custo?: number; pronta: boolean }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
 export type Janela = 'nenhuma' | 'config' | 'conversa';
 
@@ -75,12 +77,14 @@ export function recado(titulo: string, texto: string, tom: Recado['tom'] = 'info
 export const fecharRecado = (id: number): void => mudar((s) => ({ recados: s.recados.filter((r) => r.id !== id) }));
 
 /** `solto`: ouviu sem ninguém chamar o nome, então o assistente pode decidir que não era com ele. */
-export function dizer(texto: string, solto = false, anexos: string[] = []): void {
+export function dizer(texto: string, solto = false, anexos: string[] = [], vistos: Enviado[] = []): void {
   const limpo = texto.trim();
-  if (!limpo && !anexos.length) return;
+  if (!limpo && !anexos.length && !vistos.length) return;
   const id = crypto.randomUUID();
-  mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(contar) } : {}) }], parcial: '', passo: '' }));
-  enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}), ...(anexos.length ? { anexos } : {}) });
+  mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(contar) } : {}), ...(vistos.length ? { vistos: vistos.map(({ nome, mini }) => ({ nome, mini })) } : {}) }], parcial: '', passo: '' }));
+  const textos = [...anexos, ...vistos.flatMap((v) => (v.texto ? [v.texto] : []))];
+  const imagens = vistos.flatMap((v) => v.imagens);
+  enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}), ...(textos.length ? { anexos: textos } : {}), ...(imagens.length ? { imagens } : {}) });
 }
 
 /** Na conversa ao vivo o texto chega aos pedaços, dos dois lados. */

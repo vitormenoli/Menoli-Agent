@@ -1,5 +1,6 @@
 import { esquema } from '../esquema';
 import { SITES } from '../intencoes';
+import { enderecosNoTexto, mesmoEndereco } from '../internet';
 import { normalizar } from '../texto';
 import type { EstadoPc } from '../tipos';
 import { ErroFerramenta, type Ferramenta } from './registro';
@@ -15,6 +16,9 @@ export interface Computador {
 export const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0).replace('.', ',')} GB`;
 
 /** Só http(s), sem usuário e senha escondidos no endereço. */
+/** Uma página pode mandar a IA abrir um endereço com dados da pessoa dentro dele. */
+export const ENDERECO_ESTRANHO = 'Este endereço não veio da pesquisa nem de você. Confira ele inteiro: um endereço pode levar dados seus embora.';
+
 export function enderecoSeguro(valor: string): URL | null {
   try {
     const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(valor) ? valor : `https://${valor}`);
@@ -53,6 +57,10 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       descricao: 'Abre qualquer endereço da internet no navegador. Pede confirmação.',
       parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
       detalhe: (a) => String(a.url),
+      exigeSempre: (a, _config, quando) => {
+        const alvo = quando.externo ? mesmoEndereco(String(a.url)) : null;
+        return !alvo || quando.vistos.has(alvo) || enderecosNoTexto(quando.pedido).some((e) => mesmoEndereco(e) === alvo) ? null : ENDERECO_ESTRANHO;
+      },
       executar: async (a) => {
         const u = enderecoSeguro(String(a.url));
         if (!u) throw new ErroFerramenta('Esse endereço não parece válido.');

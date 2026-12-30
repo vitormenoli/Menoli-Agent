@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('menoliApp', {
   aoMudarJanela: (f: (visivel: boolean) => void) => { ipcRenderer.on('janela', (_e, v: boolean) => f(v)); },
   aoAlternarEscuta: (f: () => void) => { ipcRenderer.on('alternar-escuta', () => f()); },
   contarEscuta: (e: { ouvindo: boolean; pode: boolean; mutado: boolean }) => ipcRenderer.send('escuta', e),
+  contarTela: (vendo: boolean) => ipcRenderer.send('vendo-tela', vendo),
+  aoPararDeVer: (f: () => void) => { ipcRenderer.on('parar-de-ver', () => f()); },
   iniciarSozinho: (ligar: boolean) => ipcRenderer.send('iniciar-sozinho', ligar),
   comoInicia: () => ipcRenderer.invoke('como-inicia'),
   aoMudarInicio: (f: () => void) => { ipcRenderer.on('inicio-mudou', () => f()); },

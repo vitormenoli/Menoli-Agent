@@ -109,6 +109,14 @@ describe('portas de entrada', () => {
     expect((await pedir('/api/falar', { metodo: 'POST', cab: { ...auth, origin: 'https://evil.com' }, corpo: '{"texto":"oi"}' })).status).toBe(403);
     expect((await pedir('/api/falar', { metodo: 'POST', cab: { ...auth, origin: `http://127.0.0.1:${porta}` }, corpo: '{' })).status).toBe(400);
   });
+  it('arquivo aberto para a tela: bilhete errado não existe, e responder exige token', async () => {
+    const bilhete = 'a'.repeat(36);
+    expect((await pedir(`/midia/${bilhete}`)).status).toBe(404);
+    expect((await pedir('/midia/..%2f..%2fdados.json')).status).toBe(404);
+    const cab = { origin: `http://127.0.0.1:${porta}` };
+    for (const c of [`/api/midia/${bilhete}`, `/api/som/${bilhete}`]) expect((await pedir(c, { metodo: 'POST', cab, corpo: '{}' })).status).toBe(401);
+    expect((await pedir(`/api/midia/${bilhete}`, { metodo: 'POST', cab: { ...cab, authorization: `Bearer ${TOKEN}` }, corpo: '{}' })).status).toBe(404);
+  });
   it('WebSocket recusa outra origem, token errado e lixo', async () => {
     await expect(ligar('https://evil.com').abriu).rejects.toThrow('403');
     const c = ligar();

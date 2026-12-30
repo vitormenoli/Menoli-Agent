@@ -35,6 +35,8 @@ export function configPadrao(): Config {
     niveis: {},
     acessoArquivos: 'pastas',
     pastasBusca: [],
+    verTela: false,
+    nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
   };
@@ -139,7 +141,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     jeito: um(m.jeito, IDS_JEITO, atual.jeito),
     jeitoMeu: typeof m.jeitoMeu === 'string' ? limparJeito(m.jeitoMeu) : atual.jeitoMeu,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
-    autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
+    autonomo: m.autonomo === '' || m.autonomo === 'sempre' || m.autonomo === 'tudo' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),
@@ -155,6 +157,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     niveis,
     acessoArquivos: um(m.acessoArquivos, ['pastas', 'pc'], atual.acessoArquivos),
     pastasBusca: lista(m.pastasBusca, atual.pastasBusca),
+    verTela: typeof m.verTela === 'boolean' ? m.verTela : atual.verTela,
+    nuncaVer: lista(m.nuncaVer, atual.nuncaVer),
     trabalhador: {
       agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),
       pastas: lista(t.pastas, atual.trabalhador.pastas),

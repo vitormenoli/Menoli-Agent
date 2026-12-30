@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico', 'teleprompter'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -198,8 +198,18 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
   if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
+  // "Permitir tudo" abre o cartão que explica. Vem antes do autônomo, que é o degrau abaixo.
+  const TUDO = '(?:permitir|permite|permita|liberar|libera|libere|autorizar|autoriza|autorize|aprovar|aprova|aprove) tudo|bypass|liberar geral|libera geral|sem (?:bloqueio|bloqueios|limite|limites|trava|travas)';
+  const semDar = n.replace(/^(?:voce )?pode /, '');
+  if (new RegExp(`^(?:(?:liga|ligue|ligar|ativa|ative|ativar|entra|entre|usa|use|coloca|coloque|bota|quero|muda|mude) )?(?:(?:o|a|no|em|pro|para o) )*(?:modo )?(?:de )?(?:${TUDO})$`).test(semDar)) return ajuste('autonomo', 'permitir tudo');
+  if (new RegExp(`^(?:desliga|desligue|desligar|desativa|desative|desativar|sai|saia|sair|tira|tire|encerra) (?:(?:o|a|do|no) )*(?:modo )?(?:de )?(?:${TUDO})$`).test(n)) return ajuste('autonomo', 'não');
   if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pastas|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
   if (/^(?:pergunta|pergunte|pede|peca)(?: (?:confirmacao|permissao))? (?:antes de|para|pra) (?:fazer )?(?:tudo|qualquer coisa)$/.test(n)) return ajuste('perguntar_antes', 'sim');
+  const verTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|voce|vc|pra|para|poder))*(?: (?:ver|veja|enxergar|olhar)(?: (?:a|minha))* tela| (?:visao|acesso) (?:da|a)(?: minha)? tela)(?: agora| por favor)?$/u.exec(n);
+  if (verTela) {
+    if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(verTela[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(verTela[1]!)) return ajuste('ver_tela', 'não');
+    if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo)$/.test(verTela[1]!)) return ajuste('ver_tela', 'sim');
+  }
   const tempo = '((?: (?:por|durante|pelas proximas|pela proxima|nas proximas|na proxima)(?: [a-z0-9]+){1,6})?)(?: agora| por favor)?';
   const auto = new RegExp(`^(\\p{L}+)(?: (?:o|a|do|no|em|seu|esse|este))*(?: modo)? (?:autonom[oa]|automatico|sozinho)${tempo}$`, 'u').exec(n);
   if (auto && /\bmodo\b|\bautonom/.test(n)) {

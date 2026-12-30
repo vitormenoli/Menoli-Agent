@@ -1,3 +1,4 @@
+import type { Imagem } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import type { Fonte } from '../internet';
@@ -34,6 +35,18 @@ export interface Resultado {
   rastro?: Rastro[];
   /** Confere a resposta final da IA e devolve o que faltou dizer. */
   completar?: (final: string) => string;
+  /** Vão para a IA na mensagem seguinte e somem no fim do pedido. `legenda` diz a ela o que são. */
+  imagens?: Imagem[];
+  legenda?: string;
+}
+
+export interface Quando {
+  /** A IA está agindo com conteúdo de fora na conversa. */
+  externo: boolean;
+  pedido: string;
+  conversa: number;
+  /** Endereços que a pesquisa trouxe ou que já foram lidos nesta conversa. */
+  vistos: ReadonlySet<string>;
 }
 
 export interface Ferramenta {
@@ -44,6 +57,8 @@ export interface Ferramenta {
   nivel: Nivel;
   /** Piso de segurança: a pessoa pode deixar mais rígido que isto, nunca mais solto. */
   nivelMinimo?: 'confirmar';
+  /** Tudo que ela devolve é uma imagem, então não serve para quem só recebe texto. */
+  soImagem?: boolean;
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */
@@ -52,7 +67,7 @@ export interface Ferramenta {
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
-  grupo: 'ajustes' | 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
+  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
   /**
@@ -67,7 +82,9 @@ export interface Ferramenta {
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
-  exige?(args: Args, config: Readonly<Config>, quando?: { /** A IA está agindo com conteúdo de fora na conversa. */ externo: boolean; pedido: string; conversa: number }): string | null | Promise<string | null>;
+  exige?(args: Args, config: Readonly<Config>, quando?: Quando): string | null | Promise<string | null>;
+  /** O mesmo, mas vale até com "Permitir tudo" ligado. Só para o que um site ou arquivo poderia usar contra a pessoa. */
+  exigeSempre?(args: Args, config: Readonly<Config>, quando: Quando): string | null | Promise<string | null>;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 

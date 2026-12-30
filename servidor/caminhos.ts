@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,8 @@ export const PASTAS_DO_APP = [join(dirname(fileURLToPath(import.meta.url)), '..'
 
 export function prepararPastas(): void {
   for (const p of [PASTA_DADOS, PASTA_PLUGINS, PASTA_VAZIA]) mkdirSync(p, { recursive: true, mode: 0o700 });
+  // Imagem que ficou de uma conversa interrompida quando o app fechou.
+  for (const n of readdirSync(PASTA_VAZIA)) if (/^imagem-[\w-]+\.jpg$/.test(n)) rmSync(join(PASTA_VAZIA, n), { force: true });
 }
 
 export function estaDentro(pai: string, filho: string): boolean {

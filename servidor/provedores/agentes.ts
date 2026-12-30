@@ -1,11 +1,12 @@
 import { APELIDOS_DO_CLAUDE } from '../../nucleo/modelos';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { explicarFerramentas, montarConversa, SeparadorDeAcoes } from '../../nucleo/provedores/porTexto';
-import { ErroProvedor, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
+import { ErroProvedor, type Imagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
 import type { CerebroAgente, ModoAgente } from '../../nucleo/tipos';
 import { PASTA_VAZIA } from '../caminhos';
 import { acharNoPath, encerrar, iniciar, linhas, powershell, rodar } from '../processos';
@@ -136,6 +137,10 @@ const PAPEL = 'papel.txt';
 const TEXTO_DO_PAPEL = `Você é a inteligência de um assistente pessoal de computador. A mensagem traz as instruções do app em <instrucoes>, a lista de ferramentas e a conversa.
 As ferramentas funcionam de verdade: para usar uma, escreva o bloco \`\`\`acao descrito nas instruções, e o app executa e devolve o resultado. Nunca diga que não tem acesso a arquivos ou comandos se existe uma ferramenta na lista para o pedido.`;
 
+/** Com imagem, o Claude Code pede a entrada em JSON, em uma linha. */
+const comImagens = (texto: string, imagens: Imagem[]): string => (!imagens.length ? texto
+  : `${JSON.stringify({ type: 'user', message: { role: 'user', content: [...imagens.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.tipo, data: i.dados } })), { type: 'text', text: texto }] } })}\n`);
+
 /** Claude Code, OpenCode ou Codex como cérebro da conversa. As ações continuam passando pelas permissões do app. */
 const codexPronto = new Map<string, { recursos: string; ajuda: string; sem: string[] }>();
 /** Com uma chave no ambiente, ele cobraria por uso em vez de usar o plano da pessoa. */
@@ -179,19 +184,22 @@ export class ProvedorAgente implements Provedor {
     const sistema = `${p.sistema}${explicarFerramentas(p.ferramentas)}`;
     const conversa = montarConversa(p.mensagens);
     const entrada = `<instrucoes>\n${sistema}\n</instrucoes>\n\n${conversa}`;
+    const imagens = p.mensagens.flatMap((m) => (m.papel === 'usuario' ? m.imagens ?? [] : []));
+    if (imagens.length && this.id === 'opencode') throw new ErroProvedor('config', `O ${NOMES_AGENTES[this.id]} não recebe imagens por aqui. Escolha outra IA em Configurações, na aba Cérebro.`);
     if (this.id !== 'opencode') await writeFile(join(PASTA_VAZIA, PAPEL), TEXTO_DO_PAPEL);
-    if (this.id === 'codex') return this.passoCodex(programa, entrada, p);
+    if (this.id === 'codex') return this.passoCodex(programa, entrada, p, imagens);
     const trava = travarOpenCode('conversar');
     // Sem ferramentas próprias, sem MCP e sem configurações da pessoa: aqui ele só escreve texto.
     const args = this.id === 'claude-code'
       ? ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--tools=', '--strict-mcp-config', '--setting-sources=', '--no-session-persistence', '--system-prompt-file', PAPEL, ...(this.modelo ? ['--model', this.modelo] : [])]
       : ['run', ...trava.args, '--format', 'json', ...(this.modelo ? ['-m', this.modelo] : [])];
+    if (imagens.length) args.push('--input-format', 'stream-json');
     const proc = iniciar(programa, args, PASTA_VAZIA, this.id === 'opencode' ? trava.env : {});
-    return this.ouvir(proc, entrada, p);
+    return this.ouvir(proc, comImagens(entrada, imagens), p);
   }
 
   /** As travas saem da lista de recursos da versão instalada. Uma opção que ela não conhece sai, menos as que travam. */
-  private async passoCodex(programa: string, entrada: string, p: PedidoPasso): Promise<Passo> {
+  private async passoCodex(programa: string, entrada: string, p: PedidoPasso, imagens: Imagem[]): Promise<Passo> {
     const pronto = codexPronto.get(programa) ?? { recursos: '', ajuda: '', sem: [] };
     if (!pronto.recursos) {
       // Sem login ele fica tentando por minutos: melhor avisar já.
@@ -200,8 +208,18 @@ export class ProvedorAgente implements Provedor {
       pronto.recursos = recursos.texto;
       pronto.ajuda = ajuda.texto;
     }
+    if (imagens.length && !pronto.ajuda.includes('--image')) throw new ErroProvedor('config', 'Este Codex é antigo e não recebe imagens. Atualize o ChatGPT ou escolha outra IA.');
+    // O Codex só aceita imagem por arquivo. Ela fica na pasta dele o tempo da resposta e sai em seguida.
+    const fotos = imagens.map(() => `imagem-${randomUUID()}.jpg`);
+    try {
+      await Promise.all(imagens.map((i, n) => writeFile(join(PASTA_VAZIA, fotos[n]!), Buffer.from(i.dados, 'base64'), { mode: 0o600 })));
+      return await this.tentarCodex(programa, entrada, p, pronto, fotos.map((f) => `--image=${f}`));
+    } finally { await Promise.all(fotos.map((f) => rm(join(PASTA_VAZIA, f), { force: true }).catch(() => undefined))); }
+  }
+
+  private async tentarCodex(programa: string, entrada: string, p: PedidoPasso, pronto: { recursos: string; ajuda: string; sem: string[] }, fotos: string[]): Promise<Passo> {
     for (;;) {
-      const args = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...travarCodex(pronto.recursos, pronto.ajuda, pronto.sem), ...(this.modelo ? ['--model', this.modelo] : []), '-'];
+      const args = ['exec', ...fotos, '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...travarCodex(pronto.recursos, pronto.ajuda, pronto.sem), ...(this.modelo ? ['--model', this.modelo] : []), '-'];
       try {
         const passo = await this.ouvir(iniciar(programa, args, PASTA_VAZIA, SEM_CHAVE_PAGA), entrada, p);
         codexPronto.set(programa, pronto);
