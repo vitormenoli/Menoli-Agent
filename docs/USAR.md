@@ -9,6 +9,7 @@
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
+| "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
 | "abre a calculadora" | Abre o programa |
 | "procura o arquivo contrato" | Busca só onde você liberou |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |

@@ -163,6 +163,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const nota = depois(/^(?:anot[ae](?: ai| isso)?|tom[ae] nota|escrev[ae] uma nota)\b(?: (?:pra|para) (?:mim|gente|a gente|nos)\b)?(?: que\b| de\b)?/);
   if (nota) return { acao: 'anotar', args: { texto: nota } };
 
+  // Antes do estado do PC, que também entende "memória" e "processador".
+  const PC = '(?:o |a |meu |minha |este |esse )*(?:pc|computador|maquina|notebook|windows|mac)';
+  if (new RegExp(`^(?:por ?que|pq|o que (?:e que )?(?:esta|ta) (?:deixando|fazendo))\\b.*\\b(?:pc|computador|maquina|notebook)\\b.*\\b(?:lent[oa]|lerd[oa]|trav\\w+|devagar|pesad[oa])\\b|^${PC} (?:esta|ta|anda|ficou) (?:muito |tao |meio |bem )?(?:lent[oa]|lerd[oa]|travando|travad[oa]|devagar|pesad[oa])(?: demais| hoje| agora)*$|^o que (?:e que )?(?:mais )?(?:esta|ta) (?:mais )?pesando(?: (?:n|d)?${PC})?$`).test(n)) return { acao: 'medico_pc', args: {} };
+  const pesa = /^(?:o que|qual programa|quais programas|quem)\b.*\b(?:mais (?:usa|usam|usando|gasta|gastam|gastando|consome|consumindo|come|comendo)|(?:usa|usam|usando|gasta|gastam|gastando|consome|consumindo|come|comendo)(?: \w+)? mais)\b(?: \w+)? (memoria|ram|processador|cpu)\b/.exec(n);
+  if (pesa) return { acao: 'medico_pc', args: { foco: /memoria|ram/.test(pesa[1]!) ? 'memoria' : 'processador' } };
+  if (new RegExp(`^(?:o que|quais programas|que programas|quem)\\b.*\\b(?:abre|abrem|inicia|iniciam|liga|ligam)\\b.*\\b(?:junto|sozinhos?|com|quando)\\b.*\\b(?:pc|computador|windows|mac|sistema)\\b`).test(n)) return { acao: 'medico_pc', args: { foco: 'inicio' } };
+
   if (
     /\b(?:estado|status|saude) (?:do|da|de) (?:pc|computador|maquina|placa)\b|\bcomo (?:esta|ta) (?:o |a |meu |minha )*(?:pc|computador|maquina|placa)\b/.test(n) ||
     /\b(?:quanto|quanta|qual)\b.*\b(?:memoria|ram|placa|gpu|cpu|disco|espaco|vram)\b/.test(n)
