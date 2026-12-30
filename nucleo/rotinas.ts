@@ -62,13 +62,19 @@ export function atrasoDeHoje(r: Rotina, agora: Date): number | null {
   return agora.getTime() - marcada.getTime();
 }
 
-export type PassoLido = { tipo: 'pedido'; pedido: Pedido } | { tipo: 'dizer'; texto: string } | { tipo: 'esperar'; ms: number };
+/** Começo de um passo que ele não repete: só mostra e espera. */
+export const SO_A_PESSOA = 'faça você:';
+const DA_PESSOA = /^\s*fa(?:ça|ca|z) voc[êe]\s*:\s*(\S.*)$/iu;
+
+export type PassoLido = { tipo: 'manual'; texto: string } | { tipo: 'pedido'; pedido: Pedido } | { tipo: 'dizer'; texto: string } | { tipo: 'esperar'; ms: number };
 
 /** Um passo que as regras já entendem. "ajuda" e "desfaz" não servem: dependem do que veio antes. */
 export const passoPronto = (pedidos: Pedido[] | null): Pedido[] | null => (pedidos?.length && !pedidos.some((p) => ['ajuda', 'desfazer'].includes(p.acao)) ? pedidos : null);
 
 /** Entende um passo sem IA. Devolve null quando só uma IA daria conta. */
 export function lerPasso(passo: string, agora: Date): PassoLido | null {
+  const daPessoa = DA_PESSOA.exec(passo.normalize('NFC'));
+  if (daPessoa) return { tipo: 'manual', texto: daPessoa[1]!.trim() };
   const t = semGentileza(passo, true);
   const n = normalizar(t);
   const espera = /^(?:esper[ae]|aguard[ae]) (.+)$/.exec(n);

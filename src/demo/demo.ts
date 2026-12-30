@@ -16,6 +16,8 @@ import { ModoJogo } from '../../nucleo/jogo';
 import { ferramentasDeJogo } from '../../nucleo/ferramentas/jogo';
 import { ferramentasDeGravacao } from '../../nucleo/ferramentas/gravacao';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
+import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
+import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
 import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
@@ -143,6 +145,15 @@ export function ligarDemo(): void {
     return { nome, olhar: async (passou) => ((falta -= passou) > 0 ? null : { texto: `Terminou: ${nome}.`, certo: true }) };
   } }, (a) => entregar({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: 'ok' }));
   setInterval(() => void vigia.tique(), 5000);
+  // Uma pessoa de mentira faz a tarefa: abre o editor, um texto e um site.
+  const cenas: Array<[string, string, string]> = [['obs64', 'OBS Studio', 'OBS 31 - Perfil: Aula'], ['winword', 'Microsoft Word', 'roteiro da aula.docx - Word'], ['chrome', 'Google Chrome', 'YouTube Studio - Google Chrome'], ['chrome', 'Google Chrome', 'Painel do curso - Google Chrome']];
+  let leituras = 0;
+  const aprendiz = new Aprendiz({
+    listar: async () => cenas.slice(0, Math.floor(leituras++ / 2)).map(([processo, nome, titulo], i) => ({ id: String(i + 1), pid: i + 1, processo, nome, titulo, minimizada: false, protegida: false, ocupada: false })).reverse(),
+    mudou: () => { if (aprendiz.estado().etapa === 'pedido') leituras = 0; mandar(); },
+  });
+  setInterval(() => void aprendiz.tique(), 1000);
+  const rotinas = ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) });
   const registro: Registro = new Registro([
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
     ...ferramentasDaInternet({
@@ -170,7 +181,7 @@ export function ligarDemo(): void {
       },
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
-    ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
+    ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     ...ferramentasDeJanelas({
       listar: async () => janelas.map((j) => ({ ...j })),
@@ -180,6 +191,11 @@ export function ligarDemo(): void {
       aba: async () => undefined,
     }),
     ...ferramentasDoMedico({ examinar: async () => ({ nucleos: 8, temperatura: null, discos: [], inicio: ['Programa de exemplo'], processos: [{ nome: 'Navegador de exemplo', cpu: 6, memoria: 4 * 1024 ** 3 }, { nome: 'Editor de exemplo', cpu: 3, memoria: 2 * 1024 ** 3 }] }) }, { estado: pc }),
+    {
+      nome: 'abrir_arquivo', titulo: 'Abrir arquivo ou pasta', grupo: 'arquivos', nivel: 'livre', descricao: 'Abre um arquivo ou uma pasta.',
+      parametros: esquema({ caminho: { type: 'string', description: 'Nome ou caminho' } }, ['caminho']),
+      executar: (a) => ({ texto: `Abrindo ${String(a.caminho)} (de mentira, porque isto é a demonstração).` }),
+    },
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),
@@ -198,12 +214,12 @@ export function ligarDemo(): void {
     },
   ]);
   const cerebro = new CerebroSimulado();
-  const assistente = new Assistente({ deposito, registro, emitir: entregar, provedor: async () => cerebro, nomeProvedor: () => 'Cérebro simulado' });
+  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emitir: entregar, provedor: async () => cerebro, nomeProvedor: () => 'Cérebro simulado' });
 
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -224,6 +240,10 @@ export function ligarDemo(): void {
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();
+      case 'aprender':
+        if (m.fazer === 'comecar') return void aprendiz.comecar();
+        if (m.fazer === 'terminar') return aprendiz.estado().etapa === 'olhando' ? aprendiz.terminar() : undefined;
+        return m.fazer === 'corrigir' ? aprendiz.corrigir(m.passos) : aprendiz.descartar();
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
       case 'desfazer': return void assistente.desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });

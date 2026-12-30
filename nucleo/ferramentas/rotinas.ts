@@ -114,7 +114,7 @@ export function ferramentasDeRotinas(d: { deposito: Deposito; comando(texto: str
         if (!l.length) return { texto: 'Você ainda não tem rotinas. Diga, por exemplo, "quando eu falar modo live, abre o OBS e o Discord".' };
         const quando = (r: Rotina) => { const g = agendaDe(r); return g ? `, ${falarAgenda(g)}${r.ligada ? '' : ' (pausada)'}` : ''; };
         const nomes = l.map((r) => `${r.nome}${quando(r)}`);
-        return { fala: `Você tem ${l.length === 1 ? 'uma rotina' : `${l.length} rotinas`}: ${nomes.slice(0, 8).join('; ')}.`, texto: ctx.origem === 'ia' ? l.map((r) => `${r.nome}${quando(r)}: ${r.passos.join(' > ')}`).join('\n') : `Suas rotinas: ${nomes.join('; ')}.` };
+        return { fala: `Você tem ${l.length === 1 ? 'uma rotina' : `${l.length} rotinas`}: ${nomes.slice(0, 8).join('; ')}.`, texto: ctx.origem === 'ia' ? l.map((r) => `${r.nome}${quando(r)}: ${r.passos.map((p) => (lerPasso(p, new Date())?.tipo === 'manual' ? 'um passo que a pessoa faz' : p)).join(' > ')}`).join('\n') : `Suas rotinas: ${nomes.join('; ')}.` };
       },
     },
     {

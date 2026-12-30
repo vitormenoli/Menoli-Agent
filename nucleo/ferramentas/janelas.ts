@@ -50,6 +50,8 @@ const processo = (j: Janela) => normalizar(j.processo);
 /** O nome para falar. Nunca usa o título, que pode ter sido escrito por uma página. */
 export const nomeDaJanela = (j: Janela): string => NOMES[processo(j)] ?? (j.nome.replace(/\.exe$/i, '').trim() || j.processo);
 
+export const soAPessoaFecha = (j: Janela): boolean => SO_A_PESSOA_FECHA.test(processo(j)) || DO_SISTEMA.test(processo(j));
+
 function juntar(nomes: string[]): string {
   return nomes.length < 2 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)!}`;
 }
@@ -96,7 +98,7 @@ const FALAS: Record<AcaoJanela, (n: string) => string> = {
 const NOMES_ACAO: Record<AcaoJanela, string> = { frente: 'trazer para a frente', minimizar: 'minimizar', maximizar: 'maximizar', restaurar: 'voltar ao tamanho normal', esquerda: 'pôr do lado esquerdo', direita: 'pôr do lado direito', outro_monitor: 'pôr no outro monitor' };
 
 function podeFechar(lista: Janela[]): Janela[] {
-  const j = lista.find((x) => SO_A_PESSOA_FECHA.test(processo(x)) || DO_SISTEMA.test(processo(x)));
+  const j = lista.find(soAPessoaFecha);
   if (j) throw new ErroFerramenta(DO_SISTEMA.test(processo(j)) ? `${nomeDaJanela(j)} é do sistema, então eu não fecho.` : `${nomeDaJanela(j)} eu não fecho, para você não perder nada. Feche você mesmo.`);
   return lista;
 }
