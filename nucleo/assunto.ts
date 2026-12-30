@@ -64,7 +64,7 @@ export function lerAssunto(pedido: string, agora: Date): Assunto {
 
 /** "abre o segundo", depois de uma lista. */
 export function numeroDito(texto: string): number | null {
-  const m = /^(?:o |a )?(?:numero |item |arquivo )?(?:([1-5])|(primeir|segund|terceir|quart|quint)[oa]|(um|dois|tres|quatro|cinco))$/.exec(normalizar(texto).replace(/[.!?]+$/, '').trim());
+  const m = /^(?:o |a )?(?:numero |item |arquivo )?(?:([1-9]|10)|(primeir|segund|terceir|quart|quint|sext|setim|oitav|non|decim)[oa]|(um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez))$/.exec(normalizar(texto).replace(/[.!?]+$/, '').trim());
   if (!m) return null;
-  return m[1] ? Number(m[1]) : 1 + (m[2] ? ['primeir', 'segund', 'terceir', 'quart', 'quint'].indexOf(m[2]) : ['um', 'dois', 'tres', 'quatro', 'cinco'].indexOf(m[3]!));
+  return m[1] ? Number(m[1]) : 1 + (m[2] ? ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav', 'non', 'decim'].indexOf(m[2]) : ['um', 'dois', 'tres', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'].indexOf(m[3]!));
 }

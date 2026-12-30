@@ -115,14 +115,22 @@ export async function acharPorAssunto(a: Assunto, lugares: Lugares, acesso: Aces
   return { achados, completo };
 }
 
-export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, acesso: Acesso) => Promise<string>, agora = () => new Date()): Ferramenta[] {
-  let ultimos: { caminhos: string[]; ate: number } = { caminhos: [], ate: 0 };
-  const escolhido = (n: unknown): string => {
-    if (!ultimos.caminhos.length || agora().getTime() > ultimos.ate) throw new ErroFerramenta('Não tenho uma lista recente. Peça para eu achar o arquivo de novo.');
-    const c = ultimos.caminhos[Number(n) - 1];
-    if (!c) throw new ErroFerramenta(`A lista vai de 1 a ${ultimos.caminhos.length}.`);
+/** A última lista que a pessoa viu, das duas buscas, para "abre o 2" valer nas duas. */
+export class ListaVista {
+  private caminhos: string[] = [];
+  private ate = 0;
+  constructor(readonly agora = () => new Date()) {}
+  guardar(caminhos: string[]): void { this.caminhos = caminhos; this.ate = this.agora().getTime() + VALE; }
+  get recente(): boolean { return this.caminhos.length > 0 && this.agora().getTime() <= this.ate; }
+  pegar(n: unknown): string {
+    if (!this.recente) throw new ErroFerramenta('Não tenho uma lista recente. Peça para eu achar o arquivo de novo.');
+    const c = this.caminhos[Number(n) - 1];
+    if (!c) throw new ErroFerramenta(`A lista vai de 1 a ${this.caminhos.length}.`);
     return c;
-  };
+  }
+}
+
+export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, acesso: Acesso) => Promise<string>, lista: ListaVista): Ferramenta[] {
   return [
     {
       nome: 'achar_por_assunto', titulo: 'Achar arquivo pelo assunto', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
@@ -132,24 +140,25 @@ export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, 
         const acesso = deposito.ler().config;
         await lugares.preparar();
         if (!lugares.raizes(acesso).length) throw new ErroFerramenta('Escolha nas configurações em quais pastas eu posso procurar.');
-        const a = lerAssunto(String(args.assunto), agora());
+        const a = lerAssunto(String(args.assunto), lista.agora());
         if (!a.palavras.length && !a.tipos.length && !a.epoca) throw new ErroFerramenta('Sobre o que é o arquivo? Diga uma ou duas palavras.');
         const { achados, completo } = await acharPorAssunto(a, lugares, acesso, sinal);
         const aviso = completo ? '' : ' Parei no tempo limite, então pode ter mais.';
-        ultimos = { caminhos: achados.map((x) => x.caminho), ate: agora().getTime() + VALE };
+        lista.guardar(achados.map((x) => x.caminho));
         if (!achados.length) return { texto: `Não achei nenhum arquivo sobre isso nas pastas liberadas.${aviso} PDF digitalizado e arquivo só na nuvem eu não consigo ler por dentro.` };
         const abre = achados[0]!.certo ? `Achei ${achados.length === 1 ? '1 arquivo' : `${achados.length} arquivos`}` : 'Não achei exatamente isso. Os mais parecidos';
-        const lista = achados.map((x, i) => `${i + 1}. ${basename(x.caminho)}\n${x.onde}, mudou em ${new Date(x.quando).toLocaleDateString('pt-BR')}, ${x.porque}\n${x.caminho}`).join('\n\n');
+        const itens = achados.map((x, i) => `${i + 1}. ${basename(x.caminho)}\n${x.onde}, mudou em ${new Date(x.quando).toLocaleDateString('pt-BR')}, ${x.porque}\n${x.caminho}`).join('\n\n');
         // O trecho não sai daqui: ler o conteúdo tem a própria confirmação. O nome também foi escolhido por outra pessoa.
-        return { externo: true, resumo: `${achados.length} na lista`, fala: `${abre}${achados[0]!.certo ? '. Está na tela' : ' estão na tela'}. Qual eu abro?`, texto: `${abre}:\n\n${lista}\n\nQual eu abro? Diga "abre o 1", por exemplo.${aviso}` };
+        return { externo: true, resumo: `${achados.length} na lista`, fala: `${abre}${achados[0]!.certo ? '. Está na tela' : ' estão na tela'}. Qual eu abro?`, texto: `${abre}:\n\n${itens}\n\nQual eu abro? Diga "abre o 1", por exemplo.${aviso}` };
       },
     },
     {
       nome: 'abrir_achado', titulo: 'Abrir um da lista', grupo: 'arquivos', nivel: 'confirmar', autonoma: 'sempre',
-      descricao: 'Abre um item da última lista de achar_por_assunto, pelo número.',
-      parametros: esquema({ numero: { type: 'number', description: 'De 1 a 5' } }, ['numero']),
-      detalhe: (a) => escolhido(a.numero),
-      executar: async (a, { deposito }) => ({ texto: `Abrindo ${basename(await abrir(escolhido(a.numero), deposito.ler().config))}.` }),
+      descricao: 'Abre um item da última lista de busca, pelo número.',
+      pronta: () => lista.recente,
+      parametros: esquema({ numero: { type: 'number', description: 'De 1 a 10' } }, ['numero']),
+      detalhe: (a) => lista.pegar(a.numero),
+      executar: async (a, { deposito }) => ({ texto: `Abrindo ${basename(await abrir(lista.pegar(a.numero), deposito.ler().config))}.` }),
     },
   ];
 }

@@ -6,8 +6,12 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { lerAssunto, numeroDito } from '../nucleo/assunto';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
+import { Assistente } from '../nucleo/assistente';
+import { Registro } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
-import { acharPorAssunto, ferramentasDeAssunto } from '../servidor/ferramentas/assunto';
+import type { DoServidor } from '../nucleo/protocolo';
+import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
+import { acharPorAssunto, ferramentasDeAssunto, ListaVista } from '../servidor/ferramentas/assunto';
 import { Lugares } from '../servidor/lugares';
 import { textoDe, textoDePdf } from '../servidor/textoDeArquivo';
 
@@ -73,7 +77,7 @@ describe('entender o pedido', () => {
     expect(interpretar('procura um contrato de aluguel no google', AGORA)?.acao).not.toBe('achar_por_assunto');
   });
   it.each([['abre o segundo', 2], ['abre o 3', 3], ['abre a primeira', 1], ['abre o número 5', 5]])('%s', (fala, numero) => expect(interpretar(fala, AGORA)).toEqual({ acao: 'abrir_achado', args: { numero } }));
-  it('outros nomes não viram número', () => { for (const t of ['6', 'obs', 'segunda tela', '1password']) expect(numeroDito(t)).toBeNull(); });
+  it('outros nomes não viram número', () => { for (const t of ['11', '7zip', 'obs', 'segunda tela', '1password']) expect(numeroDito(t)).toBeNull(); });
 });
 
 describe('ler por dentro', () => {
@@ -91,6 +95,18 @@ describe('ler por dentro', () => {
     for (const c of casos) { expect(textoDePdf(c).trim()).toBe(''); expect(await textoDe(por('q.docx', c))).toBe(''); }
     expect(Date.now() - t0).toBeLessThan(3000);
   });
+});
+
+describe('PDF feito para travar', () => {
+  const fluxo = (num: number, extra: string, dados: string) => Buffer.concat([Buffer.from(`${num} 0 obj<<${extra}/Filter/FlateDecode>>stream\n`), deflateSync(Buffer.from(dados, 'latin1')), Buffer.from('\nendstream endobj\n')]);
+  const casos: Array<[string, () => Buffer]> = [
+    ['objetos que se repetem fora de ordem', () => { const p = Array.from({ length: 40_000 }, (_, i) => `${i + 10} ${i % 2 ? 6_000_000 : 0}`).join(' ') + ' '; return fluxo(1, `/Type/ObjStm/N 40000/First ${p.length}`, p + '/Type '.repeat(1_100_000)); }],
+    ['objetos sem fim', () => Buffer.from('1 0 obj '.repeat(900_000))],
+    ['mapa de letras sem fim', () => Buffer.concat([Buffer.from('1 0 obj<</Type/Page/Resources<</Font<</F1 2 0 R>>>>/Contents 4 0 R>>endobj 2 0 obj<</Type/Font/ToUnicode 3 0 R>>endobj '), fluxo(3, '', 'beginbfchar '.repeat(200_000) + 'beginbfrange ' + '<0000> <ffff> <0041> '.repeat(150_000) + 'endbfrange'), fluxo(4, '', '/F1 1 Tf <0001> Tj')])],
+    ['espaços sem fim', () => Buffer.from(`1 0 obj<</Type/Page/Contents 2 0 R>>endobj 2 0 obj<</Filter${' '.repeat(190_000)}>>stream x endstream endobj`)],
+    ['texto sem fim', () => Buffer.concat([Buffer.from('1 0 obj<</Type/Page/Contents 2 0 R>>endobj '), fluxo(2, '', '1 Td '.repeat(1_500_000))])],
+  ];
+  it.each(casos)('%s', (_, criar) => { const b = criar(); const t0 = Date.now(); textoDePdf(b); expect(Date.now() - t0).toBeLessThan(2000); });
 });
 
 describe('achar', () => {
@@ -134,7 +150,7 @@ describe('ferramentas', () => {
     for (let i = 0; i < 7; i++) por(`p${i}.txt`, `contrato do aluguel, valor SEGREDINHO ${i}`);
     const abertos: string[] = [];
     let agora = AGORA;
-    const [achar1, abrir1] = ferramentasDeAssunto(lugares, async (c) => { abertos.push(c); return c; }, () => agora);
+    const [achar1, abrir1] = ferramentasDeAssunto(lugares, async (c) => { abertos.push(c); return c; }, new ListaVista(() => agora));
     await expect((async () => abrir1!.executar({ numero: 1 }, ctx()))()).rejects.toThrow(/lista recente/);
     const r = await achar1!.executar({ assunto: 'aquele contrato do aluguel' }, ctx());
     expect(r.texto).toMatch(/Achei 5 arquivos[^]*5\. [^]*Qual eu abro/);
@@ -146,5 +162,20 @@ describe('ferramentas', () => {
     await expect((async () => abrir1!.executar({ numero: 6 }, ctx()))()).rejects.toThrow(/1 a 5/);
     agora = new Date(AGORA.getTime() + 11 * 60_000);
     await expect((async () => abrir1!.executar({ numero: 1 }, ctx()))()).rejects.toThrow(/lista recente/);
+  });
+  it('as duas buscas usam a mesma lista; sem lista, quem responde é a IA', async () => {
+    por('foto praia.jpg');
+    const abertos: string[] = [];
+    const saidas: DoServidor[] = [];
+    const daIa: string[] = [];
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', niveis: { abrir_achado: 'livre' } }); });
+    const a = new Assistente({ deposito, registro: new Registro(ferramentasDeArquivos(async (c) => { abertos.push(c); }, lugares)), nomeProvedor: (i) => i, emitir: (m) => saidas.push(m),
+      provedor: async (id) => ({ id, listarModelos: async () => [], passo: async (p) => { daIa.push(JSON.stringify(p.mensagens.at(-1))); return { texto: 'Qual segundo?', chamadas: [] }; } }) });
+    await a.falar('1', 'abre o segundo');
+    expect(daIa).toHaveLength(1);
+    await a.falar('2', 'acha a foto praia');
+    await a.falar('3', 'abre o 1');
+    expect(daIa).toHaveLength(1);
+    expect(abertos).toEqual([join(pasta, 'foto praia.jpg')]);
   });
 });

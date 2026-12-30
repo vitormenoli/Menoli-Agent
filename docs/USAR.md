@@ -62,7 +62,7 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 
 ### Achar pelo assunto
 
-"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx e pdf. Mostra até 5, e você diz "abre o 2".
+"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx e pdf. Mostra até 5, e você diz "abre o 2". Também vale para a busca pelo nome.
 
 - Só nas pastas que você liberou, e nunca em arquivo com cara de senha ou chave.
 - Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.

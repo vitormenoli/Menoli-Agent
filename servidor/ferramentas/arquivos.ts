@@ -6,7 +6,7 @@ import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
 import type { Acesso, Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
-import { ferramentasDeAssunto } from './assunto';
+import { ferramentasDeAssunto, ListaVista } from './assunto';
 
 export const PULAR = new Set(['node_modules', '$recycle.bin', 'system volume information', 'appdata', 'windows', 'program files', 'program files (x86)', 'programdata', '__pycache__', 'venv']);
 /** No Mac, estes parecem arquivos, mas são pastas que rodam. */
@@ -75,6 +75,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     await abrir(real);
     return real;
   };
+  const vista = new ListaVista();
   const caminho = { type: 'string' as const, description: 'Caminho do arquivo, como veio da busca', maxLength: 1000 };
   return [
     {
@@ -86,10 +87,11 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
         const pastas = lugares.raizes(deposito.ler().config);
         if (!pastas.length) throw new ErroFerramenta('Escolha nas configurações em quais pastas eu posso procurar.');
         const { achados, completo } = await buscar(String(a.termo), pastas, sinal);
+        vista.guardar(achados);
         const aviso = completo ? '' : ' Parei no tempo limite, então pode ter mais.';
         if (!achados.length) return { texto: `Não achei nada com o nome "${String(a.termo)}".${aviso}` };
         // Nome de arquivo também é escolhido por outra pessoa, então conta como conteúdo de fora.
-        return { externo: true, fala: `${achados.length === 1 ? 'Achei 1 item' : `Achei ${achados.length} itens`}. Está na tela.`, texto: `Achei ${achados.length}:\n${achados.map((x) => { const r = pastas.find((p) => estaDentro(p, x))!; return `${basename(x)} (${join(basename(r) || r, relative(r, x))})\n${x}`; }).join('\n')}${aviso}` };
+        return { externo: true, fala: `${achados.length === 1 ? 'Achei 1 item' : `Achei ${achados.length} itens`}. Está na tela.`, texto: `Achei ${achados.length}:\n${achados.map((x, i) => { const r = pastas.find((p) => estaDentro(p, x))!; return `${i + 1}. ${basename(x)} (${join(basename(r) || r, relative(r, x))})\n${x}`; }).join('\n')}${aviso}` };
       },
     },
     {
@@ -115,6 +117,6 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
         } finally { await f.close(); }
       },
     },
-    ...ferramentasDeAssunto(lugares, abrirSeguro),
+    ...ferramentasDeAssunto(lugares, abrirSeguro, vista),
   ];
 }
