@@ -160,7 +160,7 @@ export class Assistente {
       // Com anexo, o pedido é sobre ele, e só a IA consegue ler. Um texto enorme também não é um comando.
       const porComando = texto.length <= 8000 && !(colados.length && temIa);
       const pedidos = porComando && texto ? this.porRegras(texto) : null;
-      if (pedidos) {
+      if (pedidos && !(temIa && pedidos.some((p) => this.d.registro.obter(p.acao)?.pronta?.() === false))) {
         await this.porRegra(turno, texto, pedidos);
       } else if (!temIa) {
         if (solto) return this.calarSe(turno);

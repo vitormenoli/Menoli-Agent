@@ -12,7 +12,8 @@
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
 | "olha esse erro na minha tela" | Pergunta, tira uma foto da tela e explica. Vem desligado: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "abre a calculadora" | Abre o programa |
-| "procura o arquivo contrato" | Busca só onde você liberou |
+| "procura o arquivo contrato" | Busca pelo nome, só onde você liberou |
+| "acha aquele contrato do aluguel" | Busca pelo assunto quando você não lembra o nome: veja [Achar pelo assunto](#achar-pelo-assunto) |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
@@ -59,6 +60,15 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Editar guarda a versão anterior, e "desfaz" volta a última ação.
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+
+### Achar pelo assunto
+
+"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx e pdf. Mostra até 5, e você diz "abre o 2". Também vale para a busca pelo nome.
+
+- Só nas pastas que você liberou, e nunca em arquivo com cara de senha ou chave.
+- Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.
+- Para em 9 segundos e avisa se faltou olhar algo.
+- Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem. Planilha do Excel, só pelo nome, pasta e data.
 
 ### Pastas e agentes
 
