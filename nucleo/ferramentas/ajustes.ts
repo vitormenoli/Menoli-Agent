@@ -210,7 +210,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Pastas e agentes mudam em mudar_pastas e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         if (a.opcao !== 'voz' || soTom(String(a.valor))) return null;
@@ -278,7 +278,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     },
     {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
+      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar o PC inteiro, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
       parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura', enum: ['sem_censura'] } }),
       executar: ({ assunto }) => ({ texto: assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },

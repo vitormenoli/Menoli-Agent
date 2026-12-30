@@ -6,6 +6,7 @@ import { ferramentasDoCriador } from '../../nucleo/criador';
 import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
+import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
@@ -64,6 +65,12 @@ export function ligarDemo(): void {
   });
   const registro: Registro = new Registro([
     ...ferramentasDoCriador(async () => ''),
+    ...ferramentasDeAcesso({
+      mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
+      conferir: async (p) => p, dentro: (a, b) => b === a || b.startsWith(`${a}/`),
+      agentes: () => [{ id: 'claude-code', nome: 'Claude Code', caminho: '(de mentira, na demonstração)' }, { id: 'opencode', nome: 'OpenCode', caminho: null }],
+      lugares: () => [],
+    }),
     ...ferramentasDeAjuste({
       ler: () => deposito.ler().config,
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
