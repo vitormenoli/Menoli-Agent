@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { acharCerebro, acharVoz, interpretarAjuste, novoNumero, numeroNaFrase, VOLUME } from '../nucleo/ajustes';
+import { acharCerebro, acharVoz, interpretarAjuste, novoNumero, numeroNaFrase, pedeOutraVoz, VOLUME } from '../nucleo/ajustes';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { escolherVideo, ferramentasDoCriador, lerVideos, VIDEOS_FIXOS } from '../nucleo/criador';
@@ -11,6 +11,7 @@ import { Registro } from '../nucleo/ferramentas/registro';
 import { interpretar, interpretarVarios } from '../nucleo/intencoes';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
+import { VOZES } from '../nucleo/vozes';
 
 const agora = new Date(2026, 11, 30, 10, 0);
 const lido = (t: string) => { const r = interpretar(t, agora); return r?.acao === 'ajustar' ? `${r.args.opcao}` : r?.acao ?? null; };
@@ -54,6 +55,20 @@ describe('entende o pedido sem IA', () => {
 describe('números e nomes falados', () => {
   it.each([['40%', 0.4], ['quarenta e cinco por cento', 0.45], ['no máximo', 1.5], ['mais alto', 0.7], ['um pouco mais alto', 0.6], ['bem mais baixo', 0.1], ['aumenta 10%', 0.6], ['aumenta para 60%', 0.6], ['1', 1], ['900%', 1.5], ['normal', 1], ['azul', null]])('volume "%s"', (t, v) => expect(novoNumero(t, 0.5, VOLUME)).toBe(v));
   it('número por extenso', () => { expect(numeroNaFrase('a sete')).toBe(7); expect(numeroNaFrase('um pouco')).toBeNull(); });
+  it('cada homem calmo tem o seu nome, e sem ele vale a voz em uso', () => {
+    const nada = () => false;
+    const todas = () => true;
+    for (const [frase, id] of [['homem calmo firme', 11], ['homem calmo profundo', 15], ['homem calmo suave', 20], ['homem firme', 11], ['a voz calma profundo', 15]] as const) {
+      for (const atual of [7, 11, 15, 20]) expect(acharVoz(frase, atual, nada)?.id, `${frase} com a ${atual}`).toBe(id);
+    }
+    for (const atual of [11, 15, 20]) expect(acharVoz('homem calmo', atual, todas)?.id).toBe(atual);
+    const nomes = VOZES.filter((v) => v.nome.startsWith('Homem')).map((v) => v.nome);
+    expect(new Set(nomes).size).toBe(nomes.length);
+  });
+  it.each(['fala mais suave', 'fala mais firme', 'coloca a voz mais suave'])('jeito de falar não troca de voz: %s', (frase) => {
+    expect(pedeOutraVoz(frase)).toBe(false);
+    expect(acharVoz(frase, 23, () => true)).toBeNull();
+  });
   it('voz: modelo citado, o já baixado e o recomendado', () => {
     const nada = () => false;
     expect(acharVoz('homem calmo', 7, nada)?.id).toBe(20);

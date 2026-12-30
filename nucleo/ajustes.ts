@@ -61,6 +61,8 @@ const GRAVE = /\b(?:gross[oa]|grave|graves|encorpad[oa]|engross\w+)\b/;
 const FINA = /\b(?:fin[oa]|fininh[oa]|agud[oa]|afin(?:a|e|ar))\b/;
 const HOMEM = /\b(?:homem|masculin[oa])\b/;
 const MULHER = /\b(?:mulher|feminin[oa])\b/;
+/** Só separam os três homens calmos. Sozinhos descrevem um jeito de falar, então não escolhem voz. */
+const JEITO = /^(?:profundo|firme|suave)$/;
 const OUTRA = /\b(?:outra|proxima|diferente)\b/;
 const ehHomem = (id: number): boolean => TOM[id]! < 160;
 const ehMulher = (id: number): boolean => TOM[id]! > 180;
@@ -88,7 +90,7 @@ export function pedeOutraVoz(texto: string): boolean {
   if (OUTRA.test(n) || HOMEM.test(n) || MULHER.test(n) || MODELOS_DE_VOZ.some(([r]) => r.test(n))) return true;
   if (/\bvoz (?:numero )?(?:\d+|[a-z]+)\b/.test(n) && numeroNaFrase(n.replace(/\bum[a]? (?=voz|pouco|pouquinho)/g, '')) !== null) return true;
   const palavras = new Set(n.match(/[a-z]+/g) ?? []);
-  return VOZES.some((v) => v.pacote !== 'leve' && normalizar(v.nome).split(' ').some((p) => palavras.has(p) || (/^calm[oa]$/.test(p) && (palavras.has('calmo') || palavras.has('calma')))));
+  return VOZES.some((v) => v.pacote !== 'leve' && normalizar(v.nome).split(' ').some((p) => (palavras.has(p) && !JEITO.test(p)) || (/^calm[oa]$/.test(p) && (palavras.has('calmo') || palavras.has('calma')))));
 }
 const falaDeTom = (n: string): boolean => GRAVE.test(n) || FINA.test(n) || /\btom\b/.test(n);
 export const soTom = (texto: string): boolean => falaDeTom(normalizar(texto)) && !pedeOutraVoz(texto);
@@ -124,7 +126,8 @@ export function acharVoz(texto: string, atual: number, pronta: (id: number) => b
   const numero = numeroNaFrase(semModelo.replace(/\bum[a]? (?=voz|homem|mulher)/g, ''));
   if (numero !== null && !modelo) return VOZES.find((v) => v.pacote === 'leve' && v.id === numero) ?? null;
   const pedidas = new Set(semModelo.replace(/\bmasculin[oa]\b/g, 'homem').replace(/\bfeminin[oa]\b/g, 'mulher').replace(/\bcalm[oa]\b/g, 'calm').match(/[a-z]+/g) ?? []);
-  const pontos = (v: VozEmbutida) => v.pacote === 'leve' ? 0 : normalizar(v.nome).replace(/\bcalm[oa]\b/g, 'calm').split(' ').filter((p) => pedidas.has(p)).length;
+  const falouDeHomem = pedidas.has('homem') || pedidas.has('calm');
+  const pontos = (v: VozEmbutida) => v.pacote === 'leve' ? 0 : normalizar(v.nome).replace(/\bcalm[oa]\b/g, 'calm').split(' ').filter((p) => pedidas.has(p) && (falouDeHomem || !JEITO.test(p))).length;
   const candidatas = VOZES.filter((v) => v.pacote !== 'leve' && (!modelo || v.pacote === modelo));
   const melhor = Math.max(0, ...candidatas.map(pontos));
   if (!melhor && !modelo) return null;

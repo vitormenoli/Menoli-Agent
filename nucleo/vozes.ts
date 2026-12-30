@@ -21,11 +21,11 @@ export const TOM: Readonly<Record<number, number>> = {
   1: 245, 2: 211, 3: 167, 4: 197, 5: 176, 6: 135, 7: 112, 8: 102, 9: 125, 10: 89, 11: 108, 12: 267, 13: 286, 14: 222, 15: 98, 16: 231, 17: 245, 18: 226, 19: 214,
   20: 119, 21: 214, 22: 240, 23: 218, 24: 273, 25: 267, 26: 96, 27: 152, 28: 176, 29: 197,
 };
-/** Os nomes seguem o tom medido: homem abaixo de 160 Hz, mulher acima de 180 Hz. */
+/** Os nomes seguem o tom medido: homem abaixo de 160 Hz, mulher acima de 180 Hz. Dos três homens calmos, profundo é o mais grave e suave é o menos. */
 const ESTUDIO: ReadonlyArray<readonly [PacoteId, string]> = [
-  ['qwen', 'Homem calmo'], ['qwen', 'Mulher animada'], ['qwen', 'Mulher jovem'], ['qwen', 'Mulher calma'],
-  ['vox', 'Homem calmo'], ['vox', 'Mulher jovem'], ['vox', 'Mulher calma'], ['vox', 'Mulher animada'], ['vox', 'Robô elegante'],
-  ['imita', 'Homem calmo'], ['imita', 'Mulher descontraída'], ['imita', 'Mulher calma'], ['imita', 'Mulher jovem'],
+  ['qwen', 'Homem calmo firme'], ['qwen', 'Mulher animada'], ['qwen', 'Mulher jovem'], ['qwen', 'Mulher calma'],
+  ['vox', 'Homem calmo profundo'], ['vox', 'Mulher jovem'], ['vox', 'Mulher calma'], ['vox', 'Mulher animada'], ['vox', 'Robô elegante'],
+  ['imita', 'Homem calmo suave'], ['imita', 'Mulher descontraída'], ['imita', 'Mulher calma'], ['imita', 'Mulher jovem'],
   ['chatterbox', 'Mulher descontraída'], ['chatterbox', 'Mulher calma'],
   ['pocket', 'Marius'], ['pocket', 'Rafael'], ['pocket', 'Vera'], ['pocket', 'Anna'],
 ];
