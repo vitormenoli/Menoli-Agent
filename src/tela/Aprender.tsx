@@ -11,7 +11,7 @@ export function FaixaAprender({ escondida, aoConferir }: { escondida: boolean; a
   const a = useEstado((s) => s.retrato?.aprender);
   if (a?.etapa === 'revisar' && escondida) return (
     <div className="gravando" role="region" aria-label="Passos para conferir">
-      <span><b>Tarefa aprendida</b>Falta conferir e salvar</span><button onClick={aoConferir}>Conferir</button><button onClick={descartar}>Descartar</button>
+      <span><b>Tarefa aprendida</b> Falta conferir e salvar</span><button onClick={aoConferir}>Conferir</button><button onClick={descartar}>Descartar</button>
     </div>
   );
   if (a?.etapa !== 'olhando') return null;
