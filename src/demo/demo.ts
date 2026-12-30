@@ -117,7 +117,7 @@ export function ligarDemo(): void {
 
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
-      case 'falar': return void assistente.falar(m.id, m.texto);
+      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true);
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();

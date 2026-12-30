@@ -15,7 +15,7 @@ export function configPadrao(): Config {
     direto: false,
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, volume: 1,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, semNome: false, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, volume: 1,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -64,6 +64,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     ouvir: um(v.ouvir, ['embutido', 'navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
     falar: um(v.falar, ['embutido', 'navegador', 'local', 'desligado'], a.falar),
     sempreOuvindo: typeof v.sempreOuvindo === 'boolean' ? v.sempreOuvindo : a.sempreOuvindo,
+    semNome: typeof v.semNome === 'boolean' ? v.semNome : a.semNome,
+    paciencia: um(v.paciencia, ['rapida', 'normal', 'calma'], a.paciencia),
     microfone: texto(v.microfone, 200, a.microfone),
     microfoneNome: texto(v.microfoneNome, 200, a.microfoneNome),
     interromper: um(v.interromper, ['fala', 'nome'], a.interromper),
