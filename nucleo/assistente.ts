@@ -1,3 +1,4 @@
+import { abrirAnexos, MAX_ESCRITO, type Anexo } from './anexos';
 import { semConversa } from './erro';
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
@@ -31,7 +32,7 @@ const MAX_DESFAZER = 30;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+interface Turno { id: string; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins'].includes(f.grupo);
 
@@ -58,19 +59,26 @@ export class Assistente {
 
   get ocupado(): boolean { return this.turno !== null; }
 
-  async falar(id: string, entrada: string, solto = false): Promise<void> {
-    const { chamou, resto: texto } = separarAtivacao(entrada.slice(0, 8000), this.d.deposito.ler().config.nome);
-    if (!texto && !chamou) return;
+  async falar(id: string, entrada: string, solto = false, colados: string[] = []): Promise<void> {
+    const { chamou, resto: texto } = separarAtivacao(entrada.slice(0, MAX_ESCRITO), this.d.deposito.ler().config.nome);
+    if (!texto && !chamou && !colados.length) return;
     const turno = this.comecar(id, 'comando', texto);
+    turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
+    // O que foi colado pode ter vindo de qualquer lugar, então vale como conteúdo de fora.
+    if (colados.length) this.temExterno = true;
     try {
-      if (!texto) return this.responder(turno, 'Oi! Pode falar.');
-      const frase = this.d.registro.porFrase(texto);
-      const pedidos = frase ? [frase] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
+      if (!texto && !colados.length) return this.responder(turno, 'Oi! Pode falar.');
       const config = this.d.deposito.ler().config;
+      const temIa = config.cerebro !== 'comandos' || this.semCensura;
+      // Com anexo, o pedido é sobre ele, e só a IA consegue ler. Um texto enorme também não é um comando.
+      const porComando = texto.length <= 8000 && !(colados.length && temIa);
+      const frase = porComando ? this.d.registro.porFrase(texto) : null;
+      const pedidos = frase ? [frase] : porComando && texto ? interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte) : null;
       if (pedidos) {
         await this.porRegra(turno, texto, pedidos);
-      } else if (config.cerebro === 'comandos' && !this.semCensura) {
+      } else if (!temIa) {
         if (solto) return this.calarSe(turno);
+        if (colados.length) return this.responder(turno, 'Para eu ler o que você colou, escolha uma IA nas configurações.');
         this.responder(turno, 'Esse pedido eu ainda não entendo só com comandos. Diga "ajuda" para ver o que eu faço, ou escolha uma IA nas configurações para a gente conversar.');
       } else {
         turno.origem = 'ia';
@@ -177,7 +185,7 @@ export class Assistente {
 
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, separado: this.semCensura, pedido, completar: [], feito: [], controle: new AbortController(), origem };
+    const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], completar: [], feito: [], controle: new AbortController(), origem };
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     return turno;
@@ -213,6 +221,7 @@ export class Assistente {
       if (r.fala) emVoz.push(r.fala);
       erro ||= r.erro;
     }
+    if (turno.anexos.length) falas.push('O texto colado eu não li: para isso, escolha uma IA nas configurações.');
     const fala = falas.join(' ');
     this.guardar(turno, texto, fala);
     this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}) });
@@ -232,7 +241,7 @@ export class Assistente {
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).slice(-12);
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito) + (turno.solto ? `\n${SOLTO}` : '');
-    const conversa: Mensagem[] = [...this.historico, { papel: 'usuario', texto }];
+    const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos }]);
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
     turno.fila = fila;
@@ -426,7 +435,7 @@ export class Assistente {
   private guardar(turno: Turno, usuario: string, assistente: string): void {
     // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
     if (turno.separado !== this.semCensura) return;
-    this.historico.push({ papel: 'usuario', texto: usuario }, { papel: 'assistente', texto: assistente, chamadas: [], ...(turno.feito.length ? { feito: turno.feito } : {}) });
+    this.historico.push({ papel: 'usuario', texto: usuario, ...(turno.anexos.length ? { anexos: turno.anexos } : {}) }, { papel: 'assistente', texto: assistente, chamadas: [], ...(turno.feito.length ? { feito: turno.feito } : {}) });
     this.historico = this.historico.slice(-2 * MAX_TURNOS);
   }
 }
