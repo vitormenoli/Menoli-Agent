@@ -23,7 +23,8 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run test && npm run build && npm run build:pages",
     "app": "npm run build && electron .",
-    "instalador": "npm run build && electron-builder --win --publish never"
+    "instalador": "npm run build && electron-builder --publish never",
+    "testar-pacote": "node scripts/testar-pacote.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -83,6 +84,31 @@
       "perMachine": false,
       "createDesktopShortcut": false,
       "artifactName": "Menoli-Instalador-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "O Menoli usa o microfone para ouvir o que você pede. O som é transcrito neste computador quando a voz embutida está ligada."
+      },
+      "artifactName": "Menoli-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "executableName": "menoli",
+      "artifactName": "Menoli-${version}-${arch}.${ext}"
     }
   }
 }

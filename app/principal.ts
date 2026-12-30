@@ -1,10 +1,13 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { InicioLinux } from './inicio';
 import { Registro } from './registro';
 
 const ATALHO = 'Control+Alt+M';
 const raiz = app.getAppPath();
+const MAC = process.platform === 'darwin';
+const LINUX = process.platform === 'linux';
 const teste = process.env.MENOLI_TESTE === '1';
 
 let servidor: UtilityProcess | null = null;
@@ -23,6 +26,8 @@ if (process.env.MENOLI_DADOS) app.setPath('userData', join(process.env.MENOLI_DA
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', mostrar);
+  // No Mac, clicar no ícone do Dock traz a janela de volta.
+  app.on('activate', mostrar);
   // Fechar a janela só esconde: quem encerra é o "Sair" da bandeja.
   app.on('window-all-closed', () => undefined);
   app.on('before-quit', (e) => {
@@ -53,16 +58,21 @@ async function iniciar(): Promise<void> {
   const s = session.defaultSession;
   s.setPermissionRequestHandler((c, permissao, responder, d) => {
     const tipos = (d as { mediaTypes?: string[] }).mediaTypes ?? [];
-    responder(permissao === 'media' && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio'));
+    const pode = permissao === 'media' && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
+    // O Mac pergunta uma vez, na janela dele, se o app pode usar o microfone.
+    if (pode && MAC) void systemPreferences.askForMediaAccess('microphone').then(responder, () => responder(false));
+    else responder(pode);
   });
   s.setPermissionCheckHandler((_c, permissao, de, d) => permissao === 'media' && daCasa(de) && d.mediaType !== 'video');
-  Menu.setApplicationMenu(null);
+  // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
   ipcMain.on('escuta', (e, m: { ouvindo?: unknown; pode?: unknown } | null) => {
     if (!e.senderFrame || !daCasa(e.senderFrame.url)) return;
     escuta = { ouvindo: m?.ouvindo === true, pode: m?.pode === true };
     mostrarEscuta();
   });
+  ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
   criarJanela(url);
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
@@ -100,14 +110,14 @@ function criarJanela(url: string): void {
     },
   });
   janela = j;
-  j.once('ready-to-show', () => { if (!teste && !process.argv.includes('--escondido')) j.show(); });
+  j.once('ready-to-show', () => { if (!teste && !abriuEscondido()) j.show(); });
   j.on('close', (e) => {
     if (saindo) return;
     e.preventDefault();
     j.hide();
     if (avisouBandeja) return;
     avisouBandeja = true;
-    new Notification({ title: 'Continuo por aqui', body: 'Estou na bandeja, perto do relógio. Para me fechar de vez, clique com o botão direito no ícone e em Sair.' }).show();
+    new Notification({ title: 'Continuo por aqui', body: MAC ? 'Estou na barra de menus, no alto da tela. Para me fechar de vez, clique no ícone e em Sair.' : LINUX ? 'Estou na bandeja, se o seu sistema tiver uma. Para voltar, abra o Menoli de novo. Para me fechar de vez, use Sair na bandeja ou em Configurações.' : 'Estou na bandeja, perto do relógio. Para me fechar de vez, clique com o botão direito no ícone e em Sair.' }).show();
   });
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
@@ -127,14 +137,21 @@ function mostrar(): void {
 function falarAgora(): void { janela?.webContents.send('falar-agora'); }
 
 function criarBandeja(): void {
-  bandeja = new Tray(nativeImage.createFromPath(join(raiz, 'build', 'bandeja.png')));
-  bandeja.on('click', mostrar);
+  // Alguns ambientes do Linux não têm bandeja: o assistente funciona sem ela.
+  try { bandeja = new Tray(icone('bandeja.png')); } catch { registro.anotar('[bandeja] Este sistema não tem bandeja.'); return; }
+  // No Mac, o clique já abre o menu.
+  if (!MAC) bandeja.on('click', mostrar);
   mostrarEscuta();
+}
+
+function icone(nome: string): Electron.NativeImage {
+  const i = nativeImage.createFromPath(join(raiz, 'build', nome));
+  return MAC ? i.resize({ width: 18, height: 18 }) : i;
 }
 
 /** O ícone muda enquanto o microfone está aberto, mesmo com a janela escondida. */
 function mostrarEscuta(): void {
-  bandeja?.setImage(nativeImage.createFromPath(join(raiz, 'build', escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png')));
+  bandeja?.setImage(icone(escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png'));
   bandeja?.setToolTip(escuta.ouvindo ? 'Menoli: ouvindo o microfone' : 'Menoli: microfone desligado');
   montarMenu();
 }
@@ -144,16 +161,21 @@ function abrirRegistro(): void {
   void shell.openPath(registro.pasta);
 }
 
+const args = ['--escondido'];
+/** Um AppImage roda de uma pasta temporária: o endereço que vale é o do arquivo. */
+const inicioLinux = new InicioLinux(process.env.APPIMAGE || process.execPath);
+const abreSozinho = (): boolean => (LINUX ? inicioLinux.ligado : app.getLoginItemSettings(MAC ? {} : { args }).openAtLogin);
+const abriuEscondido = (): boolean => process.argv.includes('--escondido') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
+
 function montarMenu(): void {
-  const args = ['--escondido'];
   bandeja?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir', click: mostrar },
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
     { label: escuta.ouvindo ? 'Parar de ouvir' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
     { type: 'separator' },
     {
-      label: 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && app.getLoginItemSettings({ args }).openAtLogin,
-      click: (item) => { app.setLoginItemSettings({ openAtLogin: item.checked, args }); montarMenu(); },
+      label: MAC ? 'Abrir quando o Mac ligar' : LINUX ? 'Abrir quando o computador ligar' : 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && abreSozinho(),
+      click: (item) => { if (LINUX) inicioLinux.definir(item.checked); else app.setLoginItemSettings({ openAtLogin: item.checked, ...(MAC ? {} : { args }) }); montarMenu(); },
     },
     { label: 'Abrir pasta do registro de erros', click: abrirRegistro },
     { type: 'separator' },
