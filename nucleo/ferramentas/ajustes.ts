@@ -285,10 +285,20 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       executar: () => ({ texto: p.desligarSemCensura() ? 'Pronto, desliguei o modo sem censura e apaguei aquela conversa.' : 'O modo sem censura já está desligado.' }),
     },
     {
+      nome: 'desligar_ao_vivo', titulo: 'Desligar a conversa ao vivo', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      descricao: 'Desliga a conversa ao vivo com o Google quando a pessoa pedir, e a voz volta a ficar neste PC. Ligar, só ela, com um clique.',
+      parametros: esquema(),
+      executar: async () => {
+        if (!p.ler().voz.aoVivo) return { texto: 'A conversa ao vivo já está desligada.' };
+        await p.mudar({ voz: { aoVivo: false } });
+        return { texto: 'Pronto, desliguei a conversa ao vivo. A sua voz agora fica só neste PC.' };
+      },
+    },
+    {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Use quando a pessoa pedir para soltar permissões, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
-      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura', enum: ['sem_censura'] } }),
-      executar: ({ assunto }) => ({ texto: assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
+      descricao: 'Use quando a pessoa pedir para soltar permissões, ligar plugins, trocar chaves e endereços, ligar o modo sem censura ou ligar a conversa ao vivo.',
+      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura ou a conversa ao vivo', enum: ['sem_censura', 'ao_vivo'] } }),
+      executar: ({ assunto }) => ({ texto: assunto === 'ao_vivo' ? 'A conversa ao vivo manda a sua voz para o Google, então ela liga com um clique, em Configurações, na aba Voz. Para desligar, diga "desliga a conversa ao vivo".' : assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },
   ];
 }

@@ -177,6 +177,9 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const doModo = /^(\p{L}+)(?: (?:o|a|do|da|no|na|esse|este|um|uma))?(?: (?:modo|modelo|ia|conversa) (?:sem (?:censura|filtro)|liberad[oa])| sem censura)(?: agora| por favor)?$/u.exec(n);
   if (doModo && /^(?:desliga|desligue|desligar|desativa|desative|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(doModo[1]!) || /^(?:volta|volte)(?: (?:para|pra|pro|ao|a))? (?:o |a )?(?:modo|ia|conversa) normal$/.test(n)) return { acao: 'desligar_sem_censura', args: {} };
   if (doModo && /^(?:liga|ligue|ligar|ativa|ative|entra|entre|usa|use|abre|coloca|quero)$/.test(doModo[1]!)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
+  const aoVivo = /^(\p{L}+) (?:a |o )?(?:conversa|modo|voz) (?:ao vivo|do google)(?: agora| por favor)?$/u.exec(n)?.[1];
+  if (aoVivo && /^(?:desliga|desligue|desligar|desativa|desative|tira|tire|encerra|encerre)$/.test(aoVivo)) return { acao: 'desligar_ao_vivo', args: {} };
+  if (aoVivo && /^(?:liga|ligue|ligar|ativa|ative|usa|use|coloca|quero)$/.test(aoVivo)) return { acao: 'so_com_clique', args: { assunto: 'ao_vivo' } };
   // Pode querer dizer ligar ou desligar: não mexe em nada e mostra onde fica.
   if (/^(?:des)?(?:lig|ativ)\p{L}+ (?:a |essa )?censura$/u.test(n) || /^(?:tira|tire|remove|remova) (?:a |essa )?censura$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };

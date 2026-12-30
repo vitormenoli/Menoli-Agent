@@ -93,6 +93,26 @@ const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado =
 
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
+/** Enquanto o som do microfone sai do PC, isto fica na tela, com o tempo do dia. */
+function FaixaAoVivo({ aoEncerrar }: { aoEncerrar: () => void }) {
+  const a = useEstado((s) => s.aoVivo);
+  const [agora, setAgora] = useState(Date.now);
+  useEffect(() => {
+    if (!a) return;
+    setAgora(Date.now());
+    const r = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(r);
+  }, [a]);
+  if (!a) return null;
+  const s = Math.floor(a.hoje + Math.max(0, agora - a.desde) / 1000);
+  return (
+    <div className="sem-censura">
+      <span><b role="status">Sua voz está indo para o Google</b>Hoje: {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')} de {a.limite / 60} min</span>
+      <button onClick={aoEncerrar}>Encerrar</button>
+    </div>
+  );
+}
+
 /** Sem mouse nem teclado de verdade, o Enter pula linha e quem manda é o botão. */
 const CELULAR = matchMedia('(hover: none) and (pointer: coarse)');
 
@@ -259,6 +279,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} />
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

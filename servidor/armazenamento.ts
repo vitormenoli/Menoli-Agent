@@ -30,6 +30,7 @@ function carregar(arquivo: string): Dados {
       tarefas: lista(j.tarefas), lembretes: lista(j.lembretes), compromissos: lista(j.compromissos),
       notas: lista(j.notas), fatos: lista(j.fatos), atividades: lista(j.atividades),
       ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
+      ...(typeof j.aoVivo?.dia === 'string' && Number.isFinite(j.aoVivo.segundos) ? { aoVivo: { dia: j.aoVivo.dia.slice(0, 10), segundos: Math.max(0, j.aoVivo.segundos) } } : {}),
     };
   } catch {
     const copia = `${arquivo}.estragado-${Date.now()}`;
