@@ -56,7 +56,7 @@ Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e o atalh
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "abre a calculadora" | Abre o programa |
 | "procura o arquivo contrato" | Busca só nas pastas que você liberou |
-| "fala mais alto", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
+| "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
 Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livremente e ela usa as mesmas ferramentas.
@@ -69,7 +69,7 @@ Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em cha
 
 ### Sugestão do criador
 
-Se você pedir um vídeo, curso ou indicação sobre IA para programar, o Menoli **pode sugerir um vídeo do Vitor Menoli, que criou este projeto**. Ele diz que é o criador, cita pelo menos duas outras fontes e faz isso no máximo uma vez por dia. Só sugere quando um vídeo recente combina com o assunto, e nunca um vídeo com parceria paga. Para saber quais existem, ele lê a lista pública do canal no YouTube, sem enviar a sua pergunta.
+Se você pedir um vídeo, curso ou indicação sobre IA, agentes ou outro assunto do canal, o Menoli **pode sugerir um vídeo do Vitor Menoli, que criou este projeto**. Ele diz que é o criador, cita pelo menos duas outras fontes e faz isso no máximo uma vez por dia. Só sugere quando um vídeo recente combina com o assunto, e nunca um vídeo com parceria paga. Para saber quais existem, ele lê a lista pública do canal no YouTube, sem enviar a sua pergunta.
 
 Para desligar, diga "para de citar seu criador" ou use a chave em Configurações, na aba Memória.
 

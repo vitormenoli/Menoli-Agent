@@ -1,7 +1,7 @@
 import { CATALOGO } from './provedores/catalogo';
 import { limparPontas, normalizar } from './texto';
 import type { Tema } from './tipos';
-import { PACOTES, pacoteDaVoz, VOZES, type PacoteId, type VozEmbutida } from './vozes';
+import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
 export const OPCOES = ['voz', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'ensinar_nome', 'perguntar_antes'] as const;
@@ -55,6 +55,17 @@ const MODELOS_DE_VOZ: ReadonlyArray<readonly [RegExp, PacoteId]> = [
   [/\b(?:qwen|quen|kuen)\w*.*\bdescricao\b/, 'qwen'], [/\b(?:qwen|quen|kuen)/, 'imita'], [/\b(?:vox|voxcpm)/, 'vox'], [/\bchatter/, 'chatterbox'], [/\bpocket/, 'pocket'],
 ];
 
+const GRAVE = /\b(?:gross[oa]|grave|graves|encorpad[oa])\b/;
+const FINA = /\b(?:fin[oa]|fininh[oa]|agud[oa])\b/;
+/** A mais grave ou a mais aguda que já está no PC. As leves só entram quando não há outra, porque soam pior. */
+function acharPeloTom(n: string, pronta: (id: number) => boolean): VozEmbutida {
+  const grave = GRAVE.test(n);
+  const mulher = /\b(?:mulher|feminin[oa])\b/.test(n) || (!grave && !/\b(?:homem|masculin[oa])\b/.test(n));
+  const doGenero = VOZES.filter((v) => (mulher ? TOM[v.id]! > 180 : TOM[v.id]! < 160) && !v.nome.startsWith('Robô'));
+  const boas = doGenero.filter((v) => v.pacote !== 'leve' && v.pacote !== 'pocket' && pronta(v.id));
+  return (boas.length ? boas : doGenero.filter((v) => v.pacote === 'leve')).sort((a, b) => (TOM[a.id]! - TOM[b.id]!) * (grave ? 1 : -1))[0]!;
+}
+
 /** Acha a voz pelo jeito que a pessoa falou. Entre nomes iguais, prefere o modelo em uso, depois um já baixado. */
 export function acharVoz(texto: string, atual: number, pronta: (id: number) => boolean): VozEmbutida | null {
   const n = normalizar(limparPontas(texto));
@@ -62,6 +73,7 @@ export function acharVoz(texto: string, atual: number, pronta: (id: number) => b
     const prontas = VOZES.filter((v) => pronta(v.id));
     return prontas.length > 1 ? prontas[(prontas.findIndex((v) => v.id === atual) + 1) % prontas.length]! : null;
   }
+  if (GRAVE.test(n) || FINA.test(n)) return acharPeloTom(n, pronta);
   const modelo = MODELOS_DE_VOZ.find(([r]) => r.test(n))?.[1];
   const semModelo = n.replace(/\b(?:qwen|quen|voxcpm|vox)\w*/g, '');
   const numero = numeroNaFrase(semModelo.replace(/\bum[a]? (?=voz|homem|mulher)/g, ''));
@@ -96,8 +108,8 @@ const ajuste = (opcao: Opcao, valor: string): PedidoAjuste => ({ acao: 'ajustar'
 const MUDA = '(?:coloca|coloque|bota|bote|poe|ponha|muda|mude|mudar|troca|troque|trocar|usa|use|usar|quero|deixa|deixe|ajusta|ajuste|ajustar|configura|escolhe|seleciona)';
 const DE_FORA = /\b(?:d[oe]|n[oa]) (?:meu |minha )?(?:pc|computador|windows|mac|sistema|youtube|spotify|video|musica|jogo|navegador|chrome|obs|tv|fone|microfone|arquivo|projeto)\b/;
 
-/** Só devolve algo quando entendeu mesmo. O resto segue para a IA. */
-export function interpretarAjuste(original: string): PedidoAjuste | null {
+/** Só devolve algo quando entendeu mesmo. O resto segue para a IA. `recente`: ele acabou de falar ou de mudar um ajuste. */
+export function interpretarAjuste(original: string, recente = false): PedidoAjuste | null {
   const texto = limparPontas(original.normalize('NFC')).replace(/^(?:(?:voc[eê] )?pode |d[aá] (?:pra|para) |(?:eu )?quero que voc[eê] )/i, '').replace(/[, ]+(?:por favor|pfv|por gentileza)$/i, '');
   const n = normalizar(texto);
   const depois = (re: RegExp): string | null => { const m = re.exec(n); return m ? limparPontas(texto.slice(m.index + m[0].length)) : null; };
@@ -105,18 +117,18 @@ export function interpretarAjuste(original: string): PedidoAjuste | null {
   if (!curta) return null;
 
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
-  if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
+  if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
-  if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pasta|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || /^(?:para|pare) de (?:me )?(?:pedir|perguntar)\b/.test(n) || /^nao precisa (?:mais )?(?:me )?(?:pedir|perguntar|confirmar)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
+  if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pasta|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || /^(?:para|pare) de (?:me )?(?:pedir|perguntar)\b/.test(n) || /^nao precisa (?:mais )?(?:me )?(?:pedir|perguntar|confirmar)\b/.test(n) || /^(?:faz|faca|fazer|executa|execute|executar|mexe|mexa|mexer|age|agir)\b.*\bsem (?:me )?(?:perguntar|pedir|confirmar|confirmacao|permissao)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
   if (/^(?:pergunta|pergunte|pede|peca)(?: (?:confirmacao|permissao))? (?:antes de|para|pra) (?:fazer )?(?:tudo|qualquer coisa)$/.test(n)) return ajuste('perguntar_antes', 'sim');
 
-  if (/\bcriador\b/.test(n)) {
+  if (/\bcriador\b|^\S+(?: de)? \S+ (?:o )?vitor(?: menoli)?$/.test(n)) {
     if (/^(?:para|pare|deixa|deixe) de (?:citar|falar|recomendar|indicar|mencionar)\b|^nao (?:cita|cite|recomenda|recomende|indica|indique|fala|fale)\b/.test(n)) return ajuste('citar_criador', 'não');
     if (/^(?:(?:volta|volte) a )?(?:citar|cita|cite|recomendar|recomenda|indicar|indica)\b/.test(n)) return ajuste('citar_criador', 'sim');
   }
 
   if (/^(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar)$|^(?:desliga|desligue|fecha) o (?:seu )?microfone$|^(?:so )?(?:me )?(?:ouve|ouca|escuta|escute) so quando eu (?:apertar|clicar|usar)\b/.test(n)) return ajuste('escuta', 'só no atalho');
-  if (/^(?:me )?(?:ouve|ouca|escuta|escute) (?:sempre|direto|o tempo todo|o tempo inteiro)$|^(?:fica|fique)(?: me)? (?:ouvindo|escutando)(?: sempre| direto| o tempo todo)?$|^(?:tira|tire|remove) (?:o |esse )?(?:apertar|botao)(?: (?:para|pra) (?:eu )?falar)?$|^(?:volta|volte) a (?:me )?(?:ouvir|escutar)$/.test(n)) return ajuste('escuta', 'sempre');
+  if (/^(?:me )?(?:ouve|ouca|escuta|escute) (?:sempre|direto|o tempo todo|o tempo inteiro)$|^(?:fica|fique)(?: me)? (?:ouvindo|escutando)(?: sempre| direto| o tempo todo)?$|^(?:tira|tire|remove) (?:o |esse )?(?:apertar|botao)(?: (?:para|pra) (?:eu )?falar)?$|^(?:volta|volte) a (?:me )?(?:ouvir|escutar)$|^nao (?:precisa|precisar|quero)(?: mais)? (?:ter que |de )?(?:apertar|clicar)(?: (?:em )?(?:nada|no botao|o botao|botao))?(?: (?:para|pra) (?:eu )?falar)?$/.test(n)) return ajuste('escuta', 'sempre');
 
   if (/^(?:so )?(?:para|pare|parar)(?: de falar)? (?:so )?(?:quando|se) eu (?:falar|disser|chamar)(?: o)?(?: seu)? nome$|^so (?:o )?(?:seu )?nome (?:te )?interrompe$/.test(n)) return ajuste('interromper', 'só com o nome');
   if (/^(?:para|pare|parar)(?: de falar)? (?:quando|se|com) (?:eu (?:falar|disser) )?qualquer (?:coisa|fala)$|^(?:para|pare) (?:de falar )?quando eu falar$/.test(n)) return ajuste('interromper', 'com qualquer fala');
@@ -131,6 +143,12 @@ export function interpretarAjuste(original: string): PedidoAjuste | null {
   }
   if (/^(?:(?:fala|fale|falar) )?(?:(?:um pouco|um pouquinho|bem|muito) )?mais (?:alto|baixo)$/.test(n)) return ajuste('volume', n);
   if (/^(?:(?:fala|fale|falar) )?(?:(?:um pouco|um pouquinho|bem|muito) )?mais (?:rapido|devagar|lento)$/.test(n)) return ajuste('velocidade', n);
+  if (/^(?:abaixa|abaixe|baixa|baixe|aumenta|aumente|sobe|suba)(?: so)? um (?:pouco|pouquinho|tiquinho)(?: mais)?$/.test(n)) return ajuste('volume', n);
+  if (/^(?:fala|fale|falar) (?:bem )?(?:devagar|rapido)$/.test(n)) return ajuste('velocidade', n);
+  if (/^(?:(?:fala|fale|falar) )?(?:(?:um pouco|bem|muito) )?(?:com (?:a )?voz )?mais (?:gross[oa]|grave|fin[oa]|agud[oa])$/.test(n)) return ajuste('voz', n);
+  // "Tá muito alto" pode ser sobre o vídeo, então só vale logo depois de ele falar.
+  const queixa = recente ? /^(?:(?:ta|esta|ficou)(?: falando)? )?(?:muito|demais|alto demais|baixo demais)\b.*$/.exec(n) && /\b(alto|baixo|rapido|acelerado|lento|devagar)\b/.exec(n) : null;
+  if (queixa && n.split(' ').length <= 4) return ({ alto: ajuste('volume', 'mais baixo'), baixo: ajuste('volume', 'mais alto'), lento: ajuste('velocidade', 'mais rápido'), devagar: ajuste('velocidade', 'mais rápido') } as Record<string, PedidoAjuste>)[queixa[1]!] ?? ajuste('velocidade', 'mais devagar');
   if (/\bvelocidade (?:da (?:sua )?(?:voz|fala)|que voce fala)\b/.test(n) && novoNumero(n, 1, VELOCIDADE) !== null) return ajuste('velocidade', n);
 
   if (/\bprevias?\b|\bamostras?\b/.test(n) && /\bvoz(?:es)?\b/.test(n) && /^(?:toca|toque|mostra|mostre|quero|deixa|me)\b/.test(n)) return { acao: 'ouvir_previa', args: { voz: limparPontas(texto.replace(/^.*?\bvoz(?:es)?\b/i, '')) } };

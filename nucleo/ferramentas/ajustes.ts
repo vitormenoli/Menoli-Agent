@@ -27,7 +27,7 @@ export interface Painel {
 
 type Mudanca = Record<string, unknown>;
 const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'cerebro', 'provedores', 'voz'];
-const DA_VOZ = ['volume', 'velocidade', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'sempreOuvindo', 'interromper', 'grafias'];
+const DA_VOZ = ['volume', 'velocidade', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
 export function soPermitido(m: Mudanca): Mudanca {
@@ -68,7 +68,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const falta = p.faltaBaixar(voz.id);
         if (falta === null) throw new ErroFerramenta(`A voz ${nomeDaVoz(voz.id)} ainda não existe para este sistema.`);
         if (!p.vozPronta(voz.id)) { p.baixarVoz(voz.id); return semMudar(`Comecei a baixar a voz ${nomeDaVoz(voz.id)}. Quando terminar, eu aviso e já passo a usar.`); }
-        if (v.falar === 'embutido' && v.vozEmbutida === voz.id) return semMudar('Já estou com essa voz.');
+        if (v.falar === 'embutido' && v.vozEmbutida === voz.id) return semMudar(/\b(?:gross|grav|fin[oa]|agud)/.test(normalizar(valor)) ? 'Das vozes que já estão no PC, esta é a que mais combina com isso.' : 'Já estou com essa voz.');
         return { m: { voz: { falar: 'embutido', vozEmbutida: voz.id } }, texto: `Pronto, agora eu falo assim. Esta é a voz ${nomeDaVoz(voz.id)}.` };
       }
       case 'volume': {
@@ -93,11 +93,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       }
       case 'microfone': {
         const todos = p.aparelhos().microfones;
-        if (/^(?:padrao|do sistema|normal)/.test(normalizar(valor))) return { m: { voz: { microfone: '' } }, texto: 'Pronto, voltei para o microfone padrão do sistema.' };
+        if (/^(?:padrao|do sistema|normal)/.test(normalizar(valor))) return { m: { voz: { microfone: '', microfoneNome: '' } }, texto: 'Pronto, voltei para o microfone padrão do sistema.' };
         const palavras = normalizar(valor).match(/[a-z0-9]+/g) ?? [];
         const achados = todos.filter((x) => palavras.length > 0 && palavras.every((t) => normalizar(x.nome).includes(t)));
         if (achados.length !== 1) throw new ErroFerramenta(todos.length ? `${achados.length ? 'Achei mais de um' : 'Não achei esse microfone'}. Os que eu vejo são: ${lista(todos.map((x) => x.nome))}.` : 'Ainda não consigo ver os seus microfones. Libere em Configurações, na aba Voz.');
-        return { m: { voz: { microfone: achados[0]!.id } }, texto: `Pronto, estou ouvindo pelo ${achados[0]!.nome}.` };
+        return { m: { voz: { microfone: achados[0]!.id, microfoneNome: achados[0]!.nome } }, texto: `Pronto, estou ouvindo pelo ${achados[0]!.nome}.` };
       }
       case 'escuta': {
         const sempre = /\b(?:sempre|sim|direto|tempo todo)\b/.test(normalizar(valor)) && ligar(valor);
@@ -162,7 +162,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (nome, número, "outra", "mulher calma"), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (nome, número, "outra", "mulher calma", "mais grossa", "mais fina"), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         if (a.opcao !== 'voz') return null;

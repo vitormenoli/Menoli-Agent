@@ -14,7 +14,7 @@ export const SITES: Record<string, string> = {
 };
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
-export function interpretar(entrada: string, agora: Date): Pedido | null {
+export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
   const texto = limparPontas(entrada.normalize('NFC')).replace(/^(?:por favor|pfv)[, ]+/i, '');
   const n = normalizar(texto);
   if (!n) return null;
@@ -29,7 +29,7 @@ export function interpretar(entrada: string, agora: Date): Pedido | null {
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
 
-  const ajuste = interpretarAjuste(texto);
+  const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;
 
   const agente = /^(?:pede|peca|manda|fala|diz)(?: isso)? (?:pro|para o|ao|pra o) (claude(?: code)?|open ?code)\b[ ,:]*/.exec(n);
@@ -107,23 +107,23 @@ const VERBO = 'abr[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc[ae]|procur[ae]|marca|ag
  * "abre o YouTube e me lembra de gravar às 15h" são dois pedidos. Só divide quando TODAS as partes
  * são entendidas por regra; se sobrar alguma, a frase inteira vai para a IA.
  */
-export function interpretarVarios(entrada: string, agora: Date): Pedido[] | null {
+export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
   const frases = entrada.split(/(?<=[.?!;])\s+/).filter((f) => f.trim());
   if (frases.length > 1) {
-    const cada = frases.map((f) => juntas(f, agora));
+    const cada = frases.map((f) => juntas(f, agora, recente));
     if (cada.every((c): c is Pedido[] => c !== null)) return cada.flat();
     // O resto só pode ser ignorado se já estiver dentro do pedido, como em uma nota de duas frases.
-    const tudo = juntas(entrada, agora);
+    const tudo = juntas(entrada, agora, recente);
     const fim = normalizar(frases.at(-1)!).split(' ').at(-1)!;
     return tudo?.some((p) => Object.values(p.args).some((v) => typeof v === 'string' && normalizar(v).endsWith(fim))) ? tudo : null;
   }
-  const pedidos = juntas(entrada, agora);
+  const pedidos = juntas(entrada, agora, recente);
   // Uma consulta simples dentro de uma frase comprida quase sempre é parte de um pedido maior.
   if (pedidos?.length === 1 && !Object.keys(pedidos[0]!.args).length && normalizar(entrada).split(' ').length > 10) return null;
   return pedidos;
 }
 
-function juntas(entrada: string, agora: Date): Pedido[] | null {
+function juntas(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
   const n = normalizar(entrada.normalize('NFC'));
   const cortes = [...n.matchAll(new RegExp(`(?:,| e|,? depois|,? e depois) (?=(?:${VERBO})\\b)`, 'g'))];
   const partes: string[] = [];
@@ -133,6 +133,6 @@ function juntas(entrada: string, agora: Date): Pedido[] | null {
     inicio = c.index + c[0].length;
   }
   partes.push(entrada.normalize('NFC').slice(inicio));
-  const pedidos = partes.map((p) => interpretar(p, agora));
+  const pedidos = partes.map((p) => interpretar(p, agora, recente));
   return pedidos.every((p): p is Pedido => p !== null) ? pedidos : null;
 }

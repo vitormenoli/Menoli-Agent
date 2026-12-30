@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 
+const aberto = { nome: 'teste', trocado: false, temSom: true, fechar: () => undefined };
+let abrir: (id: string) => Promise<typeof aberto> = async () => aberto;
 vi.mock('../src/voz/audio', () => ({
   nivel: { fala: 0 }, audio: () => ({ state: 'running' }), paraWav: () => new Blob(), DetectorDeFala: class {},
-  abrirMicrofone: async () => ({ nome: 'teste', trocado: false, temSom: true, fechar: () => undefined }),
+  abrirMicrofone: (id: string) => abrir(id),
 }));
 
 /** Navegador de mentira: a fala só termina quando o teste manda, e o reconhecedor repete o que o teste diz. */
@@ -67,4 +69,20 @@ describe('conversa inteira, da resposta falada até o próximo pedido', () => {
     ouvir('[tosse]');
     expect(pedidos).toEqual([]);
   });
+});
+
+it('duas trocas seguidas de microfone: a tentativa velha não derruba a nova', async () => {
+  let falharVelha: (e: Error) => void = () => undefined;
+  const fechou = vi.fn();
+  let soltarMeio: () => void = () => undefined;
+  abrir = (id) => id === 'a' ? new Promise((_ok, falha) => { falharVelha = falha; }) : id === 'b' ? new Promise((ok) => { soltarMeio = () => ok({ ...aberto, fechar: fechou }); }) : Promise.resolve(aberto);
+  const trocar = (microfone: string) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, config: juntarConfig(s.retrato!.config, { voz: { microfone } }) } }));
+  trocar('a'); await respiro();
+  trocar('b'); await respiro();
+  trocar('c'); await respiro();
+  falharVelha(new Error('velha'));
+  soltarMeio();
+  await respiro();
+  expect(useEstado.getState()).toMatchObject({ atento: true, avisoVoz: '' });
+  expect(fechou).toHaveBeenCalledOnce();
 });

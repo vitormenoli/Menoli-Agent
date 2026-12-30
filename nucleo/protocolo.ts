@@ -50,6 +50,8 @@ export type DoCliente =
   | { tipo: 'falar'; id: string; texto: string }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
+  /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
+  | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
   | { tipo: 'desfazer'; id: string }
@@ -73,6 +75,7 @@ export type DoServidor =
   | { tipo: 'confirmacao_fim'; id: string }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }> }
+  | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'mostrar'; aba: 'voz' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }

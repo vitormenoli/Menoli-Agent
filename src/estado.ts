@@ -31,11 +31,12 @@ interface Estado {
   janela: Janela;
   aba: string;
   avisoVoz: string;
+  carregandoVoz: boolean;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '',
+  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', carregandoVoz: false,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -67,6 +68,7 @@ export function receber(m: DoServidor): void {
     case 'vozes': return mudar((s) => ({ retrato: s.retrato && { ...s.retrato, vozes: m.vozes, estudio: m.estudio } }));
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
+    case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'mostrar': return mudar({ janela: 'config', aba: m.aba });
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });

@@ -34,6 +34,8 @@ export class Assistente {
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
   private temExterno = false;
   private conversa = 0;
+  /** Até quando "tá muito alto" ainda é sobre o que ele acabou de falar. */
+  private falandoAte = 0;
   private turno: Turno | null = null;
   private esperando = new Map<string, (aceita: boolean) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
@@ -54,7 +56,7 @@ export class Assistente {
     try {
       if (!texto) return this.responder(turno, 'Oi! Pode falar.');
       const frase = this.d.registro.porFrase(texto);
-      const pedidos = frase ? [frase] : interpretarVarios(texto, this.agora());
+      const pedidos = frase ? [frase] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
       const config = this.d.deposito.ler().config;
       if (pedidos) {
         await this.porRegra(turno, texto, pedidos);
@@ -153,7 +155,10 @@ export class Assistente {
   }
 
   private responder(turno: Turno, texto: string, extra: { erro?: boolean; por?: string; uso?: Uso } = {}): void {
-    if (!turno.controle.signal.aborted) this.d.emitir({ tipo: 'resposta', id: turno.id, texto, ...extra });
+    if (turno.controle.signal.aborted) return;
+    // Um minuto depois de terminar de falar, contando uns 14 caracteres por segundo.
+    this.falandoAte = this.agora().getTime() + 60_000 + (texto.length / 14) * 1000;
+    this.d.emitir({ tipo: 'resposta', id: turno.id, texto, ...extra });
   }
 
   private avisar(titulo: string, texto: string, tom: 'info' | 'ok' | 'erro', falar = false): void {

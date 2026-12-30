@@ -105,7 +105,7 @@ function useVozes(): SpeechSynthesisVoice[] {
 }
 
 /** Lista os microfones. Os nomes só aparecem depois que o navegador libera o microfone. */
-function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: string) => void }) {
+function EscolherMicrofone({ escolhido, nome, aoMudar }: { escolhido: string; nome: string; aoMudar: (id: string, nome: string) => void }) {
   const [lista, setLista] = useState<MediaDeviceInfo[]>([]);
   const [erro, setErro] = useState('');
   const emUso = useEstado((s) => s.atento ? s.microfone : '');
@@ -117,11 +117,12 @@ function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: st
   }, [emUso]);
   const liberar = () => navigator.mediaDevices.getUserMedia({ audio: true }).then((f) => { f.getTracks().forEach((t) => t.stop()); setErro(''); return ler(); }).catch(() => setErro('O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.'));
   const semNomes = !lista.some((x) => x.label);
+  const valor = escolhido && !lista.some((x) => x.deviceId === escolhido) ? lista.find((x) => nome && x.label === nome)?.deviceId ?? escolhido : escolhido;
   return (
     <div className="campo"><span>Microfone</span>
       {semNomes
         ? <button onClick={() => void liberar()}>Liberar o microfone para escolher</button>
-        : <select aria-label="Microfone" value={valor} onChange={(e) => aoMudar(e.target.value)}><option value="">Padrão do sistema</option>{valor && !lista.some((x) => x.deviceId === valor) && <option value={valor}>O escolhido (desligado)</option>}{lista.map((x) => <option key={x.deviceId} value={x.deviceId}>{x.label}</option>)}</select>}
+        : <select aria-label="Microfone" value={valor} onChange={(e) => aoMudar(e.target.value, lista.find((x) => x.deviceId === e.target.value)?.label ?? '')}><option value="">Padrão do sistema</option>{valor && !lista.some((x) => x.deviceId === valor) && <option value={valor}>O escolhido (desligado)</option>}{lista.map((x) => <option key={x.deviceId} value={x.deviceId}>{x.label}</option>)}</select>}
       {emUso && <span className="uso-mic"><Medidor /><small>Ouvindo agora: {emUso}</small></span>}
       {erro && <small className="ruim">{erro}</small>}
     </div>
@@ -328,7 +329,7 @@ export function Voz({ simples }: { simples?: boolean }) {
         {v.ouvir === 'aparelho' && aparelho === 'downloadable' && <button onClick={() => { setAparelho('downloading'); void R!.install!({ langs: ['pt-BR'], processLocally: true }).then((ok) => setAparelho(ok ? 'available' : 'unavailable')); }}>Baixar o português</button>}
         {!R && (v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="ruim">Este navegador não reconhece voz. Use o Chrome ou o Edge.</small>}
       </div>
-      {(v.ouvir === 'local' || v.ouvir === 'embutido') && <EscolherMicrofone valor={v.microfone} aoMudar={(microfone) => mudar({ microfone })} />}
+      {(v.ouvir === 'local' || v.ouvir === 'embutido') && <EscolherMicrofone escolhido={v.microfone} nome={v.microfoneNome} aoMudar={(microfone, microfoneNome) => mudar({ microfone, microfoneNome })} />}
       {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}

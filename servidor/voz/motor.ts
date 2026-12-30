@@ -3,8 +3,8 @@ import type { DaEscuta } from '../../nucleo/protocolo';
 import { ErroVoz } from './local';
 import { MODELOS, vozesInstaladas } from './modelos';
 
-export type ParaTrabalhador = { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
-export type DoTrabalhador = DaEscuta | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+export type ParaTrabalhador = { tipo: 'sair' } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
+export type DoTrabalhador = DaEscuta | { tipo: 'espiada'; texto: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
 
 const FALTAM = 'As vozes ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
@@ -18,10 +18,23 @@ export function emWav(pcm: ArrayBuffer, taxa: number): Buffer {
   return Buffer.concat([c, Buffer.from(pcm)]);
 }
 
+/**
+ * O trabalhador sai sozinho entre uma tarefa e outra. Encerrar à força enquanto o modelo carrega
+ * ou transcreve derruba o programa inteiro, porque o código nativo não aceita ser cortado no meio.
+ */
+export function encerrar(w: Pick<Worker, 'once' | 'postMessage'>): Promise<void> {
+  return new Promise((ok) => {
+    w.once('exit', () => ok());
+    w.postMessage({ tipo: 'sair' } satisfies ParaTrabalhador);
+  });
+}
+
 /** Ouve e fala sem depender de nenhum outro programa. Só carrega o que está em uso. */
 export class MotorDeVoz {
   private boca: Worker | null = null;
-  private escuta: { w: Worker; fim: () => void } | null = null;
+  private escuta: { fim: () => void } | null = null;
+  /** Termina quando a última escuta saiu de verdade. */
+  private saida: Promise<void> = Promise.resolve();
   private pedidos = new Map<number, { ok: (a: Buffer) => void; falha: (e: Error) => void }>();
   private n = 0;
 
@@ -64,29 +77,41 @@ export class MotorDeVoz {
   }
 
   /** Uma escuta por vez: a janela mais nova fica com o microfone. */
-  ouvir(aoOuvir: (m: DaEscuta) => void, aoFim: () => void): { som(pcm: ArrayBuffer): void; fechar(): void } {
-    const w = this.criar('ouvir');
-    const antiga = this.escuta;
+  ouvir(aoOuvir: (m: DaEscuta) => void, aoFim: () => void, espia?: { quer(): boolean; ouviu(texto: string): void }): { som(pcm: ArrayBuffer): void; fechar(): void } {
+    if (!vozesInstaladas(this.pasta())) throw new ErroVoz(FALTAM);
+    let w: Worker | null = null;
     let vivo = true;
-    const fim = () => {
+    const eu = { fim: () => {
       if (!vivo) return;
       vivo = false;
-      if (this.escuta?.w === w) this.escuta = null;
-      void w.terminate();
+      if (this.escuta === eu) this.escuta = null;
+      if (w) this.saida = encerrar(w);
       aoFim();
-    };
-    this.escuta = { w, fim };
+    } };
+    const antiga = this.escuta;
+    this.escuta = eu;
     antiga?.fim();
-    w.on('message', (m: DaEscuta) => { if (vivo) aoOuvir(m); });
-    w.on('error', (e) => { console.error('[escuta]', e.message); fim(); });
-    w.on('exit', fim);
-    return { som: (pcm) => { if (vivo) w.postMessage({ tipo: 'som', pcm } satisfies ParaTrabalhador, [pcm]); }, fechar: fim };
+    // Espera a anterior sair, para trocas seguidas de microfone não carregarem vários modelos juntos.
+    void this.saida.then(() => {
+      if (!vivo) return;
+      const novo = this.criar('ouvir');
+      w = novo;
+      novo.on('message', (m: DaEscuta | { tipo: 'espiada'; texto: string }) => {
+        if (!vivo) return;
+        if (m.tipo === 'espiada') return espia?.ouviu(m.texto);
+        if (m.tipo === 'comecou' && espia?.quer()) novo.postMessage({ tipo: 'espiar' } satisfies ParaTrabalhador);
+        aoOuvir(m);
+      });
+      novo.on('error', (e) => { console.error('[escuta]', e.message); eu.fim(); });
+      novo.on('exit', eu.fim);
+    }).catch((e: unknown) => { console.error('[escuta]', e instanceof Error ? e.message : e); eu.fim(); });
+    return { som: (pcm) => { if (vivo) w?.postMessage({ tipo: 'som', pcm } satisfies ParaTrabalhador, [pcm]); }, fechar: eu.fim };
   }
 
   fechar(): void {
     this.escuta?.fim();
     const b = this.boca;
     this.boca = null;
-    void b?.terminate();
+    if (b) void encerrar(b);
   }
 }

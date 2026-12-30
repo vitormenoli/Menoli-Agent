@@ -50,6 +50,7 @@ function Legenda() {
   const passo = useEstado((s) => s.passo);
   const servidor = useEstado((s) => s.servidor);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
+  const carregandoVoz = useEstado((s) => s.carregandoVoz);
   const caixa = useRef<HTMLDivElement>(null);
   const pergunta = falas.findLast((f) => f.de === 'voce');
   const ultima = falas.at(-1);
@@ -64,6 +65,7 @@ function Legenda() {
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
         : !pergunta && !parcial && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
+      {carregandoVoz && <p className="autor" role="status">Carregando a voz…</p>}
       {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
     </div>
   );

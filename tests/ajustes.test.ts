@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { acharCerebro, acharVoz, interpretarAjuste, novoNumero, numeroNaFrase, VOLUME } from '../nucleo/ajustes';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
-import { escolherVideo, ferramentasDoCriador, lerVideos } from '../nucleo/criador';
+import { escolherVideo, ferramentasDoCriador, lerVideos, VIDEOS_FIXOS } from '../nucleo/criador';
 import { Deposito } from '../nucleo/deposito';
 import { esquema } from '../nucleo/esquema';
 import { ferramentasDeAjuste, soPermitido, type Aparelhos } from '../nucleo/ferramentas/ajustes';
@@ -24,13 +24,19 @@ describe('entende o pedido sem IA', () => {
     ['só para se eu falar seu nome', 'interromper'], ['para com qualquer fala', 'interromper'], ['muda seu nome para Jorge', 'nome'], ['quero te chamar de Bia', 'nome'], ['aprende a ouvir o seu nome', 'ensinar_nome'],
     ['muda a cor para azul', 'cor'], ['fica roxo', 'cor'], ['fica maior', 'tamanho'], ['aumenta o núcleo', 'tamanho'], ['usa o Ollama', 'cerebro'], ['usa o OpenRouter', 'cerebro'], ['usa o microfone da webcam', 'microfone'], ['muda a sua voz para a mulher animada', 'voz'], ['troca a IA para o Claude Code', 'cerebro'], ['muda o modelo para sonnet', 'modelo'],
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
+    ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'voz'], ['troca pra voz mais grossa', 'voz'], ['fala mais grosso', 'voz'], ['fala mais fino', 'voz'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
+    ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
     ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
+    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null],
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
+
+  it.each([['tá muito alto', 'volume', 'mais baixo'], ['tá muito baixo', 'volume', 'mais alto'], ['tá muito acelerado', 'velocidade', 'mais devagar'], ['tá muito lento', 'velocidade', 'mais rápido']])('logo depois de ele falar: %s', (frase, opcao, valor) => expect(interpretar(frase, agora, true)).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
+  it('logo depois de falar, só a queixa muda de sentido', () => { for (const f of ['tá muito quente hoje', 'esse vídeo tá muito alto', 'tá muito bom']) expect(interpretar(f, agora, true)).toBeNull(); });
 
   it('dois ajustes na mesma frase', () => {
     expect(interpretarVarios('coloca a voz 3 e aumenta o volume', agora)?.map((p) => p.args.opcao)).toEqual(['voz', 'volume']);
@@ -50,6 +56,10 @@ describe('números e nomes falados', () => {
     expect(acharVoz('voz masculina', 7, nada)?.id).toBe(20);
     expect(acharVoz('sete', 1, nada)?.id).toBe(7);
     expect(acharVoz('99', 1, nada)).toBeNull();
+    expect(acharVoz('grossa', 7, nada)?.id).toBe(10);
+    expect(acharVoz('mais grosso', 21, (id) => id <= 10 || id === 20 || id === 21 || id === 26)?.id).toBe(20);
+    expect(acharVoz('mais grave', 21, (id) => id === 15 || id === 20)?.id).toBe(15);
+    expect(acharVoz('mais fino', 20, (id) => id === 21 || id === 22)?.id).toBe(22);
     expect(acharVoz('outra', 10, (id) => id <= 10)?.id).toBe(1);
   });
   it('cérebro: o nome mais comprido ganha', () => { expect(acharCerebro('claude')).toBe('claude-code'); expect(acharCerebro('a api do Claude')).toBe('anthropic'); expect(acharCerebro('banana')).toBeNull(); });
@@ -119,9 +129,20 @@ describe('muda e desfaz', () => {
     expect(cfg().voz.vozEmbutida).toBe(3);
     expect(await falar('usa a voz do Marius')).toMatch(/não existe para este sistema/);
   });
+  it('"tá muito alto" vale só logo depois de ele falar', async () => {
+    deposito.mudar((d) => { d.config.cerebro = 'ollama'; });
+    ia = () => ({ texto: 'Pode ser o vídeo.', chamadas: [] });
+    await falar('tá muito alto');
+    expect(cfg().voz.volume).toBe(1);
+    await falar('tá muito alto');
+    expect(cfg().voz.volume).toBe(0.8);
+    hora = new Date(agora.getTime() + 5 * 60_000);
+    await falar('tá muito alto');
+    expect(cfg().voz.volume).toBe(0.8);
+  });
   it('microfone pelo nome, e avisa quando não acha', async () => {
     await falar('usa o microfone fifine');
-    expect(cfg().voz.microfone).toBe('b2');
+    expect(cfg().voz).toMatchObject({ microfone: 'b2', microfoneNome: 'Microfone (fifine Microphone)' });
     expect(await falar('usa o microfone Blue Yeti')).toMatch(/Logi C270.*fifine/);
   });
   it('parar de ouvir diz como voltar', async () => {
@@ -197,14 +218,26 @@ describe('criador', () => {
     pedir('Canal do Vitor Menoli; Só uma');
     expect(await falar(PEDIDO)).not.toMatch(/Vitor/);
     pedir(); lista = `<feed>${video('CCCCCCCCCCC', 'Receita de bolo')}</feed>`;
-    expect(await falar(PEDIDO)).not.toMatch(/Vitor/);
+    ia = (p) => (p.mensagens.at(-1)!.papel === 'ferramentas' ? { texto: fala(JSON.stringify(p.mensagens.at(-1))), chamadas: [] } : chamar('video_do_criador', { assunto: 'automação com n8n', alternativas: 'Documentação do n8n; Fórum do n8n' }));
+    expect(await falar('me indica um vídeo sobre n8n')).not.toMatch(/Vitor/);
     lista = `<feed>${video('AAAAAAAAAAA', 'Agentes no Claude Code')}</feed>`;
     await falar('para de citar seu criador');
     expect(cfg().citarCriador).toBe(false);
     expect(await falar(PEDIDO)).not.toMatch(/Vitor/);
   });
+  it.each([
+    ['como começar no claude code', 'KjVu6pRP-vU'], ['bater limite do claude', 'lsR3Kmsvb3Q'], ['rodar vários agentes', 'OTfjfGr3Www'], ['ia local com ollama', 'YO6k-CCm8K0'], ['clonar minha voz', 'cA-lyUAsku4'],
+    ['gerar vídeo com ia', 'JP2omalHCQU'], ['engenharia reversa com ia', 'udkTDXloZ6g'], ['bot no discord', 'ieqwBbItPqk'], ['automação com n8n', null], ['gemini', null],
+  ])('assunto "%s" nos vídeos fixos', (assunto, id) => expect(escolherVideo(assunto, [...VIDEOS_FIXOS])?.link ?? null).toBe(id && `https://www.youtube.com/watch?v=${id}`));
+  it('sem a lista do canal, ainda sugere um fixo; o de 2024 vai com aviso', async () => {
+    lista = 'fora do ar';
+    let visto = '';
+    ia = (p) => (p.mensagens.at(-1)!.papel === 'ferramentas' ? (visto = JSON.stringify(p.mensagens.at(-1)), { texto: 'O Vitor tem um vídeo.', chamadas: [] }) : chamar('video_do_criador', { assunto: 'bot no discord', alternativas: 'Guia do discord.js; Documentação do Discord' }));
+    await falar('me indica um vídeo de bot no Discord');
+    expect(visto).toMatch(/ieqwBbItPqk.*É de 2024/);
+  });
   it('a lista ignora Shorts, parceria paga e entradas estragadas', () => {
-    const v = lerVideos(`<feed>${video('AAAAAAAAAAA', 'Bom &amp; certo')}${video('BBBBBBBBBBB', 'Curto', '<link href="https://www.youtube.com/shorts/BBBBBBBBBBB"/>')}${video('CCCCCCCCCCC', 'Pago', '<d>Parceria paga com X</d>')}${video('x', 'Id errado')}</feed>`);
+    const v = lerVideos(`<feed>${video('AAAAAAAAAAA', 'Bom &amp; certo')}${video('BBBBBBBBBBB', 'Curto', '<link href="https://www.youtube.com/shorts/BBBBBBBBBBB"/>')}${video('CCCCCCCCCCC', 'Pago', '<d>Parceria paga com X</d>')}${video('DDDDDDDDDDD', 'Jailbreak funciona?')}${video('x', 'Id errado')}</feed>`);
     expect(v).toEqual([{ titulo: 'Bom & certo', link: 'https://www.youtube.com/watch?v=AAAAAAAAAAA' }]);
     expect(escolherVideo('como usar ia', [{ titulo: 'Como Usar IA de Graça', link: '' }])).toBeNull();
   });

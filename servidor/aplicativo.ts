@@ -28,6 +28,7 @@ import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio } from './voz/modelos';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
+import { separarAtivacao } from '../nucleo/texto';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../nucleo/vozes';
 import { VozEstudio } from './voz/estudio';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
@@ -103,7 +104,7 @@ export class Aplicativo {
     this.vozes = new InstaladorDeVozes(pastaVozes, mudou);
     this.estudio = instaladoresDeEstudio(pastaVozes, mudou);
     // Outro programa lê os áudios de referência, e ele não enxerga dentro do pacote do aplicativo.
-    this.vozEstudio = new VozEstudio(pastaVozes, o.pastaDados, fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'));
+    this.vozEstudio = new VozEstudio(pastaVozes, o.pastaDados, fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'), undefined, undefined, (sim) => this.emitir({ tipo: 'carregando_voz', sim }));
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
     this.servicos = new Servicos(() => this.agendarRetrato(), (s) => this.emitir({
       tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
@@ -208,6 +209,12 @@ export class Aplicativo {
   private temEstudio(voz: number): boolean {
     const p = pacoteDaVoz(voz);
     return p !== null && this.estudio[p].estado().instaladas;
+  }
+
+  /** A voz escolhida é de estúdio e ainda não carregou. */
+  private vozFria(): boolean {
+    const { voz } = this.o.deposito.ler().config;
+    return voz.falar === 'embutido' && this.temEstudio(voz.vozEmbutida) && !this.vozEstudio.estaPronta(voz.vozEmbutida);
   }
 
   private aquecerVoz(): void {
@@ -326,7 +333,11 @@ export class Aplicativo {
       clearTimeout(prazo);
       const mandar = (r: unknown) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); };
       try {
-        escuta = this.motor.ouvir(mandar, () => s.close());
+        escuta = this.motor.ouvir(mandar, () => s.close(), {
+          // Já olha a placa enquanto a pessoa fala, para não gastar esse tempo depois de ouvir o nome.
+          quer: () => { const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
+          ouviu: (texto) => { const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) this.aquecerVoz(); },
+        });
         if (this.o.deposito.ler().config.voz.falar === 'embutido') this.motor.prepararFala();
       } catch (e) { mandar({ tipo: 'erro', texto: e instanceof ErroVoz ? e.message : 'A escuta não conseguiu começar.' }); s.close(); }
     });
@@ -367,6 +378,7 @@ export class Aplicativo {
       case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto); return;
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
+      case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': return this.assistente.novaConversa();
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.assistente.desfazer(m.id), falar: false, tom: 'info' }); return;

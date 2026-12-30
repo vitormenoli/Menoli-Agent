@@ -36,6 +36,15 @@ if (papel === 'ouvir') {
   // Som recente guardado: o separador corta rente à voz, e palavra curta sem folga não é entendida.
   const guarda = new Float32Array(16_000 * 30);
   let total = 0;
+  /** Onde começou a fala que o servidor quer espiar antes do fim, para saber cedo se chamaram o nome. */
+  let espiarDe = -1;
+  let comecouEm = 0;
+  const entender = (som: Float32Array): string => {
+    const fluxo = ouvido.createStream();
+    fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
+    ouvido.decode(fluxo);
+    return ouvido.getResult(fluxo).text.trim();
+  };
   const comFolga = (ini: number, n: number): Float32Array => {
     const de = Math.max(0, total - guarda.length, ini - 5600);
     const ate = Math.min(total, ini + n + 3200);
@@ -44,29 +53,36 @@ if (papel === 'ouvir') {
     return r;
   };
   porta.on('message', (m: ParaTrabalhador) => {
-    if (m.tipo === 'zerar') { vad.reset(); falando = false; total = 0; return; }
+    if (m.tipo === 'sair') process.exit(0);
+    if (m.tipo === 'zerar') { vad.reset(); falando = false; total = 0; espiarDe = -1; return; }
+    if (m.tipo === 'espiar') { if (falando) espiarDe = comecouEm; return; }
     if (m.tipo !== 'som') return;
     const cru = new Int16Array(m.pcm);
     const som = new Float32Array(cru.length);
     for (let i = 0; i < cru.length; i++) { som[i] = cru[i]! / 32768; guarda[total++ % guarda.length] = som[i]!; }
     vad.acceptWaveform(som);
     const agora = vad.isDetected();
-    if (agora && !falando) dizer({ tipo: 'comecou' });
+    if (agora && !falando) { comecouEm = total; dizer({ tipo: 'comecou' }); }
     let entregou = false;
     while (!vad.isEmpty()) {
       const { start, samples } = vad.front(false);
       vad.pop();
       entregou = true;
       const t = Date.now();
-      const fluxo = ouvido.createStream();
-      fluxo.acceptWaveform({ samples: comFolga(start, samples.length), sampleRate: 16_000 });
-      ouvido.decode(fluxo);
+      espiarDe = -1;
+      const texto = entender(comFolga(start, samples.length));
       let soma = 0;
       for (const x of samples) soma += x * x;
-      dizer({ tipo: 'fala', texto: ouvido.getResult(fluxo).text.trim(), volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
+      dizer({ tipo: 'fala', texto, volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
     }
     if (falando && !agora && !entregou) dizer({ tipo: 'descartada' });
     falando = agora;
+    if (!falando) espiarDe = -1;
+    else if (espiarDe >= 0 && total - espiarDe >= 16_000) {
+      const de = espiarDe;
+      espiarDe = -1;
+      dizer({ tipo: 'espiada', texto: entender(comFolga(de, total - de)) });
+    }
   });
 } else {
   const p = (f: string) => join(base, pastaFalar, f);
@@ -74,6 +90,7 @@ if (papel === 'ouvir') {
     model: { supertonic: { durationPredictor: p('duration_predictor.int8.onnx'), textEncoder: p('text_encoder.int8.onnx'), vectorEstimator: p('vector_estimator.int8.onnx'), vocoder: p('vocoder.int8.onnx'), ttsJson: p('tts.json'), unicodeIndexer: p('unicode_indexer.bin'), voiceStyle: p('voice.bin') }, numThreads: LINHAS, provider: 'cpu', debug: false },
   });
   porta.on('message', (m: ParaTrabalhador) => {
+    if (m.tipo === 'sair') process.exit(0);
     if (m.tipo !== 'falar') return;
     try {
       const a = boca.generate({ text: m.texto, enableExternalBuffer: false, generationConfig: { sid: Math.min(m.voz, boca.numSpeakers - 1), speed: m.velocidade, numSteps: 5, extra: { lang: 'pt' } } });

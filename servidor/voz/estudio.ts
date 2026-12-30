@@ -70,12 +70,17 @@ export class VozEstudio {
   private ligando: Promise<string> | null = null;
   private pacote: PacoteId | null = null;
   private usadoEm = 0;
+  /** Modelo que já falou desde que abriu: antes disso, a primeira frase ainda espera ele carregar. */
+  private pronto: PacoteId | null = null;
+  private aquecendo = false;
+  private esperando = 0;
   private falando = 0;
   private visto = { em: 0, ocupada: false, mb: Number.NaN };
   private vigia: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private readonly base: () => string, private readonly dados: string, private readonly referencias: string, private readonly pc: OlhosDoPc = pcDeVerdade, private readonly vigiarMs = VIGIAR_MS) {}
+  constructor(private readonly base: () => string, private readonly dados: string, private readonly referencias: string, private readonly pc: OlhosDoPc = pcDeVerdade, private readonly vigiarMs = VIGIAR_MS, private readonly aoCarregar: (sim: boolean) => void = () => undefined) {}
 
+  estaPronta(voz: number): boolean { const p = pacoteDaVoz(voz); return p !== null && this.pronto === p && this.carregado(p); }
   get aberto(): boolean { return this.filho !== null; }
   private carregado(p: PacoteId): boolean { return this.filho !== null && this.pacote === p && Date.now() - this.usadoEm < PARADO_MS; }
 
@@ -133,7 +138,7 @@ export class VozEstudio {
     const p = spawn(join(base, PROGRAMA_ESTUDIO), ['--config', config, '--no-ui'], { windowsHide: true, stdio: 'ignore' });
     this.filho = p;
     let morreu = false;
-    const caiu = () => { morreu = true; if (this.filho === p) { this.filho = null; this.ligando = null; } };
+    const caiu = () => { morreu = true; if (this.filho === p) { this.filho = null; this.ligando = null; this.pronto = null; } };
     p.once('error', caiu);
     p.once('exit', caiu);
     if (placa) this.vigiar();
@@ -155,6 +160,12 @@ export class VozEstudio {
     return { seed: 7, voice_ref: ref, ...(pacoteDaVoz(voz) === 'chatterbox' ? {} : { reference_text: TEXTO_REFERENCIA }) };
   }
 
+  /** Avisa uma vez só, mesmo com o aquecimento e a primeira frase esperando juntos. */
+  private esperar(n: 1 | -1): void {
+    this.esperando += n;
+    if (this.esperando === (n === 1 ? 1 : 0)) this.aoCarregar(n === 1);
+  }
+
   /** Som cru, 16 bits, mono, chegando aos poucos. Só devolve depois do primeiro pedaço. */
   async falar(texto: string, voz: number, sinal: AbortSignal): Promise<SomDeEstudio> {
     const p = pacoteDaVoz(voz);
@@ -162,6 +173,9 @@ export class VozEstudio {
     const m = MOTORES[p];
     const extra = this.pedido(voz);
     this.falando++;
+    const frio = this.pronto !== p || !this.carregado(p);
+    if (frio) this.esperar(1);
+    const carregou = () => { this.pronto = p; if (frio) this.esperar(-1); };
     let acabou = false;
     const acabar = () => { if (acabou) return; acabou = true; this.falando--; if (this.visto.ocupada) this.soltarPlaca(); };
     try {
@@ -174,6 +188,7 @@ export class VozEstudio {
       if (m.inteiro) {
         const { taxa, pcm } = abrirWav(Buffer.from(await r.arrayBuffer()));
         this.usadoEm = Date.now();
+        carregou();
         acabar();
         return { taxa, pedacos: (async function* () { yield pcm; })() };
       }
@@ -181,21 +196,27 @@ export class VozEstudio {
       const primeiro = await leitor.read();
       if (primeiro.done) throw new Error('A voz de estúdio não gerou som.');
       this.usadoEm = Date.now();
+      carregou();
       return { taxa: m.taxa, pedacos: (async function* () {
         try {
           yield primeiro.value;
           for (;;) { const x = await leitor.read(); if (x.done) return; yield x.value; }
         } finally { void leitor.cancel().catch(() => undefined); acabar(); }
       })() };
-    } catch (e) { acabar(); throw e; }
+    } catch (e) { if (frio) this.esperar(-1); acabar(); throw e; }
   }
 
   /** Carrega antes da primeira resposta, para ela não esperar tanto. */
   async aquecer(voz: number): Promise<void> {
     const p = pacoteDaVoz(voz);
-    if (!p || this.carregado(p) || !(await this.podeUsar(voz))) return;
-    this.usadoEm = Date.now();
-    try { for await (const _ of (await this.falar('Oi.', voz, AbortSignal.timeout(60_000))).pedacos) { /* só carrega */ } } catch { this.usadoEm = 0; }
+    if (!p || this.aquecendo || this.carregado(p)) return;
+    this.aquecendo = true;
+    try {
+      if (!(await this.podeUsar(voz)) || this.carregado(p)) return;
+      this.pronto = null;
+      this.usadoEm = Date.now();
+      for await (const _ of (await this.falar('Oi.', voz, AbortSignal.timeout(60_000))).pedacos) { break; }
+    } catch { this.usadoEm = 0; } finally { this.aquecendo = false; }
   }
 
   fechar(): void {
@@ -203,6 +224,7 @@ export class VozEstudio {
     this.filho = null;
     this.ligando = null;
     this.pacote = null;
+    this.pronto = null;
     this.usadoEm = 0;
     if (this.vigia) clearInterval(this.vigia);
     this.vigia = null;
