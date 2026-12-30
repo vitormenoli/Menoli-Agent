@@ -62,12 +62,14 @@
       "dist-servidor/**",
       "dist-app/**",
       "plugins/**",
+      "vozes/**",
       "build/*.png",
       "package.json"
     ],
     "asarUnpack": [
       "node_modules/sherpa-onnx-*/**",
-      "plugins/**"
+      "plugins/**",
+      "vozes/**"
     ],
     "npmRebuild": false,
     "win": {

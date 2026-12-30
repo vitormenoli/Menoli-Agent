@@ -1,3 +1,4 @@
+import { ehEstudio, VOZ_LEVE_PADRAO, VOZES } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
@@ -7,7 +8,7 @@ import { acao, configurar, enviar, useEstado } from '../estado';
 import { pegarToken } from '../ligacao';
 import { audio } from '../voz/audio';
 import { reconhecedor, type ControleDeVoz } from '../voz/controle';
-import { pedirFala } from '../voz/fala';
+import { pedirFala, Som, tocarSom } from '../voz/fala';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -207,10 +208,7 @@ function EscolherVozLocal({ url, valor, aoMudar }: { url: string; valor: string;
   const provar = async (id: string) => {
     setOuvindo(id); setErro('');
     try {
-      const f = audio().createBufferSource();
-      f.buffer = await pedirFala(pegarToken(), 'Oi! Eu posso falar assim. O que você acha desta voz?', undefined, id);
-      f.connect(audio().destination);
-      f.start();
+      tocarSom(await pedirFala(pegarToken(), 'Oi! Eu posso falar assim. O que você acha desta voz?', undefined, id), () => undefined);
     } catch (e) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); }
     setOuvindo('');
   };
@@ -222,6 +220,72 @@ function EscolherVozLocal({ url, valor, aoMudar }: { url: string; valor: string;
           <li key={v.id}><label><input type="radio" name="voz-local" checked={v.id === valor} onChange={() => aoMudar(v.id)} />{v.nome}</label><button disabled={Boolean(ouvindo)} aria-label={`Ouvir ${v.nome}`} onClick={() => void provar(v.id)}>{ouvindo === v.id ? 'Gerando…' : 'Ouvir'}</button></li>
         ))}
       </ul>
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
+/** Todas as vozes embutidas, com prévia gravada: dá para ouvir antes de baixar qualquer coisa. */
+function LojaDeVozes() {
+  const r = useEstado((s) => s.retrato)!;
+  const atual = r.config.voz.vozEmbutida;
+  const { vozes: leves, estudio } = r;
+  const [tocando, setTocando] = useState('');
+  const [erro, setErro] = useState('');
+  const [remover, setRemover] = useState(false);
+  const parar = useRef<() => void>(() => undefined);
+  useEffect(() => () => parar.current(), []);
+  const tocar = async (chave: string, pegar: () => Promise<Som>) => {
+    parar.current();
+    setErro(''); setTocando(chave);
+    let vale = true;
+    parar.current = () => { vale = false; };
+    try {
+      const som = await pegar();
+      if (!vale) return;
+      const t = tocarSom(som, () => { if (vale) setTocando(''); });
+      parar.current = () => { vale = false; t.parar(); setTocando(''); };
+    } catch (e) { if (vale) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); setTocando(''); } }
+  };
+  const previa = async (id: number): Promise<Som> => {
+    const p = await fetch(`previas/${id}.mp3`);
+    if (!p.ok) throw new Error('Não achei a prévia desta voz.');
+    const b = await audio().decodeAudioData(await p.arrayBuffer());
+    return new Som(b.sampleRate, b.getChannelData(0));
+  };
+  const lista = (deEstudio: boolean, pronta: boolean) => (
+    <ul className="vozes" role="radiogroup" aria-label={deEstudio ? 'Vozes de estúdio' : 'Vozes leves'}>
+      {VOZES.filter((v) => v.estudio === deEstudio).map((v) => (
+        <li key={v.id}>
+          <label><input type="radio" name="voz-embutida" disabled={!pronta} checked={v.id === atual} onChange={() => configurar({ voz: { vozEmbutida: v.id } })} />{v.nome}</label>
+          {pronta && <button aria-label={`Testar ${v.nome} com o meu nome`} onClick={() => void tocar(`t${v.id}`, () => pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, undefined, String(v.id)))}>{tocando === `t${v.id}` ? 'Falando…' : 'Testar'}</button>}
+          <button aria-label={`${tocando === `p${v.id}` ? 'Parar' : 'Ouvir'} a prévia de ${v.nome}`} onClick={() => { if (tocando === `p${v.id}`) parar.current(); else void tocar(`p${v.id}`, () => previa(v.id)); }}>{tocando === `p${v.id}` ? 'Parar' : 'Prévia'}</button>
+        </li>
+      ))}
+    </ul>
+  );
+  const pct = estudio.total ? Math.min(100, Math.round((estudio.feito / estudio.total) * 100)) : 0;
+  return (
+    <div className="campo"><span>Voz</span>
+      {estudio.total > 0 && <section className="loja">
+        <h4>Vozes de estúdio</h4>
+        <p>As mais naturais. Usam cerca de 3 GB da placa de vídeo e largam depois de 10 minutos paradas. Com OBS ou editor de vídeo aberto, ou sem memória na placa, a Voz {VOZ_LEVE_PADRAO} assume.</p>
+        <small>VoxCPM2, licença Apache 2.0. Começa a falar em cerca de 0,3 s em uma RTX 3060, e em 4 a 9 s na primeira vez.</small>
+        {lista(true, estudio.instaladas)}
+        {estudio.etapa !== 'parado' ? <div className="baixar">
+          <progress max={100} value={pct} aria-label="Andamento do download" />
+          <p>{estudio.etapa === 'baixando' ? `Baixando: ${megas(estudio.feito)} de ${megas(estudio.total)}` : 'Abrindo o pacote.'}</p>
+          <button onClick={() => enviar({ tipo: 'vozes', fazer: 'cancelar', estudio: true })}>Cancelar</button>
+        </div> : !estudio.instaladas ? <button className="principal" onClick={() => enviar({ tipo: 'vozes', fazer: 'baixar', estudio: true })}>Baixar as {VOZES.filter((v) => v.estudio).length} vozes, {megas(estudio.total)}</button>
+          : remover ? <span className="junto"><button className="perigo" onClick={() => { setRemover(false); enviar({ tipo: 'vozes', fazer: 'remover', estudio: true }); }}>Apagar {megas(estudio.total)} do PC</button><button onClick={() => setRemover(false)}>Manter</button></span>
+            : <button onClick={() => setRemover(true)}>Remover</button>}
+        {estudio.erro && <small className="ruim">{estudio.erro}</small>}
+      </section>}
+      <section className="loja">
+        <h4>Vozes leves</h4>
+        <p>Vêm com o primeiro download e rodam no processador, em qualquer PC.</p>
+        {lista(false, leves.instaladas)}
+      </section>
       {erro && <small className="ruim">{erro}</small>}
     </div>
   );
@@ -272,13 +336,13 @@ export function Voz({ simples }: { simples?: boolean }) {
           <small>{pausa ? 'Com qualquer fala, eu pauso na hora e continuo se for só barulho.' : 'Para me interromper com qualquer fala, use a voz embutida: a do navegador não pode ser pausada direito.'}</small>
         </div>
       )}
-      {v.falar === 'embutido' && r.vozes.instaladas && <EscolherVozLocal url="embutido" valor={String(v.vozEmbutida)} aoMudar={(n) => mudar({ vozEmbutida: Number(n) })} />}
+      {v.falar === 'embutido' && !simples && <LojaDeVozes />}
       {v.falar === 'navegador' && (
         <Campo nome="Voz" dica={vozes.length ? 'Vozes com "Online" ou "Google" no nome são geradas na internet.' : 'Nenhuma voz em português foi encontrada neste navegador.'}>
           <select value={v.vozNavegador} onChange={(e) => mudar({ vozNavegador: e.target.value })}><option value="">Escolher sozinho</option>{vozes.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}</select>
         </Campo>
       )}
-      {v.falar !== 'desligado' && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {v.falar !== 'desligado' && !(v.falar === 'embutido' && ehEstudio(v.vozEmbutida)) && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
       {embutido && !simples && <Campo nome="Pasta dos modelos de voz" dica={`Vazio usa a pasta de dados. Agora: ${r.vozes.pasta}`}><Texto valor={v.pastaModelos} aoSalvar={(pastaModelos) => mudar({ pastaModelos })} spellCheck={false} /></Campo>}
       {local && (
         <fieldset><legend>Servidor de voz local</legend>

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
+import { ehEstudio, VOZ_LEVE_PADRAO, VOZES } from '../nucleo/vozes';
+import { Som } from '../src/voz/fala';
 import { InstaladorDeVozes } from '../servidor/voz/modelos';
 import { emWav, MotorDeVoz } from '../servidor/voz/motor';
 
@@ -37,10 +39,41 @@ describe('baixar os modelos de voz', () => {
     expect(i.estado()).toMatchObject({ instaladas: false, erro: expect.stringMatching(/não usei/) });
     expect(readdirSync(pasta)).toEqual([]);
   });
+  it('remover apaga só o que ele baixa', async () => {
+    writeFileSync(join(pasta, 'outro.txt'), 'meu');
+    const i = new InstaladorDeVozes(() => pasta, () => undefined, um());
+    await i.instalar();
+    i.remover();
+    expect(i.estado().instaladas).toBe(false);
+    expect(readdirSync(pasta)).toEqual(['outro.txt']);
+  });
+  it('sem pacote para o sistema, nunca diz que está instalado', () => {
+    expect(new InstaladorDeVozes(() => pasta, () => undefined, []).estado()).toMatchObject({ instaladas: false, total: 0 });
+  });
   it('não baixa de novo o que já está lá', async () => {
     writeFileSync(join(pasta, 'a.onnx'), 'meu');
     expect(await new InstaladorDeVozes(() => pasta, () => undefined, um({ url: 'http://127.0.0.1:1/' })).instalar()).toBe(true);
     expect(readFileSync(join(pasta, 'a.onnx'), 'utf8')).toBe('meu');
+  });
+});
+
+describe('catálogo de vozes', () => {
+  it('toda voz tem prévia, e toda voz de estúdio tem referência', () => {
+    for (const v of VOZES) {
+      expect(existsSync(`public/previas/${v.id}.mp3`)).toBe(true);
+      expect(existsSync(`vozes/${v.id}.wav`)).toBe(v.estudio);
+    }
+    expect(ehEstudio(VOZ_LEVE_PADRAO)).toBe(false);
+  });
+  it('som que chega em pedaços fica inteiro e na ordem', () => {
+    const s = new Som(1);
+    let avisos = 0;
+    s.aoChegar = () => { avisos++; };
+    for (let i = 0; i < 5; i++) s.juntar(new Int16Array(7).fill(i * 1000));
+    s.acabar();
+    expect([s.n, s.completo, avisos]).toEqual([35, true, 6]);
+    expect(Math.round(s.dados[34]! * 32768)).toBe(4000);
+    expect(Math.round(s.dados[7]! * 32768)).toBe(1000);
   });
 });
 
@@ -60,7 +93,7 @@ describe('configuração da voz embutida', () => {
   const c = configPadrao();
   it('aceita só valores conhecidos', () => {
     const v = juntarConfig(c, { voz: { ouvir: 'embutido', falar: 'embutido', vozEmbutida: 99, grafias: ['Minoli', 3], pastaModelos: '\\\\servidor\\x' } }).voz;
-    expect(v).toMatchObject({ ouvir: 'embutido', falar: 'embutido', vozEmbutida: 10, grafias: ['Minoli'], pastaModelos: '' });
+    expect(v).toMatchObject({ ouvir: 'embutido', falar: 'embutido', vozEmbutida: 16, grafias: ['Minoli'], pastaModelos: '' });
   });
   it('trocar o nome esquece o que foi aprendido', () => {
     const antes = juntarConfig(c, { voz: { grafias: ['Minoli'] } });

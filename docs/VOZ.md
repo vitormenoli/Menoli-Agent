@@ -12,7 +12,20 @@ Sem "Ficar ouvindo o nome", o microfone só abre pelo botão ou com Ctrl+Espaço
 
 ## Voz embutida
 
-Em **Configurações > Voz**, clique em **Baixar as vozes**. O app baixa três modelos da página oficial do [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), confere cada arquivo e passa a ouvir e falar sozinho, no processador, sem outro programa aberto. São 10 vozes, com um botão para ouvir cada uma. Com os modelos carregados, o app usa cerca de 1,6 GB de memória.
+Em **Configurações > Voz**, clique em **Baixar as vozes**. O app baixa três modelos da página oficial do [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), confere cada arquivo e passa a ouvir e falar sozinho, no processador, sem outro programa aberto. São 10 vozes leves. Com os modelos carregados, o app usa cerca de 1,6 GB de memória.
+
+**Ouvir antes de baixar.** Toda voz tem um botão **Prévia**, que toca uma gravação pronta. Depois de baixada, **Testar** fala com o nome que você deu ao assistente.
+
+### Vozes de estúdio
+
+São seis vozes mais naturais, em um download separado de cerca de 3 GB. Por enquanto, só no Windows e com placa de vídeo com pelo menos 4 GB livres.
+
+- Elas foram criadas por descrição, com o [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). Nenhuma copia uma pessoa real.
+- Rodam em um programa escondido, o [audio.cpp](https://github.com/0xShug0/audio.cpp), que só atende este PC.
+- Em uma RTX 3060, começam a falar em cerca de 0,3 s depois de carregadas. Carregar leva de 4 a 9 s.
+- Largam a memória da placa depois de 10 minutos paradas.
+- A Voz 7 assume sozinha quando falta memória na placa ou quando o OBS, o Premiere, o After Effects, o DaVinci Resolve ou o CapCut está aberto.
+- O controle de velocidade não vale para elas.
 
 **Se ele não atender pelo nome,** use **Ensinar meu nome**: você fala o nome cinco vezes e ele guarda como o seu jeito de falar é escrito.
 

@@ -14,7 +14,7 @@ export interface Boca {
 /** Nestes modos o som toca dentro da página, então dá para pausar e o navegador tira o eco do microfone. */
 const porArquivo = (c: ConfigVoz | null): boolean => c?.falar === 'local' || c?.falar === 'embutido';
 
-interface Frase { texto: string; som?: Promise<AudioBuffer>; corte?: AbortController }
+interface Frase { texto: string; som?: Promise<Som>; corte?: AbortController }
 
 /** Fala frase por frase, para começar antes de a resposta inteira chegar. */
 export class Falante {
@@ -150,7 +150,7 @@ export class Falante {
     if (f && !f.som && porArquivo(this.b.cfg())) this.gerar(f).catch(() => undefined);
   }
 
-  private gerar(f: Frase): Promise<AudioBuffer> {
+  private gerar(f: Frase): Promise<Som> {
     const corte = new AbortController();
     f.corte = corte;
     f.som ??= pedirFala(this.b.token, f.texto, corte.signal);
@@ -165,46 +165,131 @@ export class Falante {
     if (this.pausado) await new Promise<void>((ok) => { this.aoRetomar = ok; });
     if (g !== this.geracao) return;
     this.adiantar();
-    const ctx = audio();
-    await new Promise<void>((ok) => {
-      const medidor = ctx.createAnalyser();
-      medidor.fftSize = 512;
-      medidor.connect(ctx.destination);
-      const dados = new Float32Array(medidor.fftSize);
-      let fonte: AudioBufferSourceNode | null = null;
-      let ini = 0;
-      let vivo = true;
-      const tocarDe = (posicao: number) => {
-        fonte = ctx.createBufferSource();
-        fonte.buffer = som;
-        fonte.connect(medidor);
-        const esta = fonte;
-        fonte.onended = () => { if (fonte === esta) fim(); };
-        ini = ctx.currentTime - posicao;
-        fonte.start(0, posicao);
-      };
-      const mexer = () => {
-        if (!vivo) return;
-        medidor.getFloatTimeDomainData(dados);
-        nivel.fala = Math.min(1, Math.sqrt(dados.reduce((s, x) => s + x * x, 0) / dados.length) * 5);
-        requestAnimationFrame(mexer);
-      };
-      const soltar = () => { const s = fonte; fonte = null; try { s?.stop(); } catch { /* já parou */ } };
-      const fim = () => { if (!vivo) return; vivo = false; this.aoPausar = null; this.aoRetomar = null; medidor.disconnect(); ok(); };
-      let parouEm = 0;
-      this.aoPausar = () => { parouEm = ctx.currentTime - ini; soltar(); };
-      this.aoRetomar = () => tocarDe(voltarParaPausa(som.getChannelData(0), som.sampleRate, parouEm));
-      this.parada = () => { soltar(); fim(); };
-      tocarDe(0);
-      mexer();
+    await new Promise<void>((ok, falha) => {
+      const t = tocarSom(som, (e) => { this.aoPausar = null; this.aoRetomar = null; if (e) falha(e); else ok(); });
+      this.aoPausar = t.pausar;
+      this.aoRetomar = t.retomar;
+      this.parada = () => { f.corte?.abort(); t.parar(); };
     });
   }
 }
 
-export async function pedirFala(token: string, texto: string, sinal?: AbortSignal, voz?: string): Promise<AudioBuffer> {
+const RESERVA_S = 0.3;
+
+/** Toca um som que ainda pode estar chegando, com pausa e volta. */
+export function tocarSom(som: Som, aoFim: (e?: Error) => void): { pausar(): void; retomar(): void; parar(): void } {
+  const ctx = audio();
+  const medidor = ctx.createAnalyser();
+  medidor.fftSize = 512;
+  medidor.connect(ctx.destination);
+  const dados = new Float32Array(medidor.fftSize);
+  let trechos: Array<{ fonte: AudioBufferSourceNode; em: number; de: number; n: number }> = [];
+  let agendado = 0;
+  let livre = 0;
+  let vivo = true;
+  let parado = false;
+  const fim = (e?: Error) => {
+    if (!vivo) return;
+    vivo = false;
+    som.aoChegar = null;
+    soltar();
+    medidor.disconnect();
+    aoFim(e);
+  };
+  const soltar = () => { const t = trechos; trechos = []; for (const x of t) { x.fonte.onended = null; try { x.fonte.stop(); } catch { /* já parou */ } } };
+  const agendar = () => {
+    if (!vivo || parado) return;
+    const falta = som.n - agendado;
+    // Começar com um pouco guardado evita engasgo se o próximo pedaço atrasar.
+    if (falta > 0 && (som.completo || trechos.length > 0 || falta >= som.taxa * RESERVA_S)) {
+      const b = ctx.createBuffer(1, falta, som.taxa);
+      b.copyToChannel(som.dados.subarray(agendado, som.n) as Float32Array<ArrayBuffer>, 0);
+      const fonte = ctx.createBufferSource();
+      fonte.buffer = b;
+      fonte.connect(medidor);
+      const em = Math.max(livre, ctx.currentTime + 0.02);
+      const t = { fonte, em, de: agendado, n: falta };
+      fonte.onended = () => {
+        trechos = trechos.filter((x) => x !== t);
+        agendar();
+      };
+      fonte.start(em);
+      trechos.push(t);
+      livre = em + falta / som.taxa;
+      agendado = som.n;
+    }
+    if (som.completo && agendado >= som.n && !trechos.length) fim(som.erro);
+  };
+  const mexer = () => {
+    if (!vivo) return;
+    medidor.getFloatTimeDomainData(dados);
+    nivel.fala = Math.min(1, Math.sqrt(dados.reduce((s, x) => s + x * x, 0) / dados.length) * 5);
+    requestAnimationFrame(mexer);
+  };
+  som.aoChegar = agendar;
+  agendar();
+  mexer();
+  return {
+    pausar: () => {
+      if (parado || !vivo) return;
+      parado = true;
+      const agora = ctx.currentTime;
+      const t = trechos.filter((x) => x.em <= agora).pop();
+      const onde = t ? t.de + Math.min(t.n, Math.floor((agora - t.em) * som.taxa)) : trechos[0]?.de ?? agendado;
+      soltar();
+      agendado = Math.floor(voltarParaPausa(som.dados.subarray(0, som.n), som.taxa, onde / som.taxa) * som.taxa);
+    },
+    retomar: () => { if (!parado) return; parado = false; livre = 0; agendar(); },
+    parar: () => fim(),
+  };
+}
+
+/** Som inteiro ou ainda chegando do servidor. */
+export class Som {
+  dados: Float32Array;
+  n = 0;
+  completo = false;
+  erro: Error | undefined;
+  aoChegar: (() => void) | null = null;
+  constructor(readonly taxa: number, inteiro?: Float32Array) {
+    this.dados = inteiro ?? new Float32Array(taxa * 10);
+    if (inteiro) { this.n = inteiro.length; this.completo = true; }
+  }
+
+  juntar(p: Int16Array): void {
+    if (this.n + p.length > this.dados.length) { const maior = new Float32Array(Math.max(this.dados.length * 2, this.n + p.length)); maior.set(this.dados.subarray(0, this.n)); this.dados = maior; }
+    for (let i = 0; i < p.length; i++) this.dados[this.n + i] = p[i]! / 32768;
+    this.n += p.length;
+    this.aoChegar?.();
+  }
+
+  acabar(erro?: Error): void { this.erro = erro; this.completo = true; this.aoChegar?.(); }
+}
+
+export async function pedirFala(token: string, texto: string, sinal?: AbortSignal, voz?: string): Promise<Som> {
   const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto, ...(voz ? { voz } : {}) }), ...(sinal ? { signal: sinal } : {}) });
   if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? 'O servidor de voz falhou.');
-  return audio().decodeAudioData(await r.arrayBuffer());
+  const taxa = Number(r.headers.get('x-taxa'));
+  if (!taxa || !r.body) { const b = await audio().decodeAudioData(await r.arrayBuffer()); return new Som(b.sampleRate, b.getChannelData(0)); }
+  const som = new Som(taxa);
+  void receber(r.body.getReader(), som);
+  return som;
+}
+
+async function receber(leitor: ReadableStreamDefaultReader<Uint8Array>, som: Som): Promise<void> {
+  // Um pedaço pode terminar no meio de uma amostra de 16 bits.
+  let sobra = new Uint8Array(0);
+  try {
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) return som.acabar();
+      const tudo = new Uint8Array(sobra.length + value.length);
+      tudo.set(sobra); tudo.set(value, sobra.length);
+      const par = tudo.length & ~1;
+      sobra = tudo.slice(par);
+      if (par) som.juntar(new Int16Array(tudo.buffer, 0, par / 2));
+    }
+  } catch (e) { som.acabar(e instanceof Error && e.name !== 'AbortError' ? new Error('A voz parou no meio.') : undefined); }
 }
 
 /** Acha a última pausa curta antes do ponto em que ele parou, para voltar no começo de uma palavra. */

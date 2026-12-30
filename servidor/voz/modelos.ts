@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFile } from 'node:child_process';
 import type { EstadoVozes } from '../../nucleo/protocolo';
 
 const PAGINA = 'https://github.com/k2-fsa/sherpa-onnx/releases/download';
 
-interface Modelo { pasta: string; url: string; bytes: number; sha256: string; precisa: string[] }
+interface Modelo { pasta: string; url: string; bytes: number; sha256: string; precisa: string[]; solto?: boolean }
 
 /** Endereço, tamanho e código de cada modelo ficam fixos aqui: arquivo diferente é recusado. */
 export const MODELOS: readonly Modelo[] = [
@@ -23,13 +23,28 @@ export const MODELOS: readonly Modelo[] = [
   { pasta: '', url: `${PAGINA}/asr-models/silero_vad.onnx`, bytes: 643_854, sha256: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6', precisa: ['silero_vad.onnx'] },
 ];
 
+export const ARQUIVO_ESTUDIO = join('modelos', 'voxcpm2-q8.gguf');
+export const PROGRAMA_ESTUDIO = join('motor', 'audiocpp_server.exe');
+
+/** Vozes de estúdio, só no Windows por enquanto: é onde o programa delas foi testado. */
+export const MODELOS_ESTUDIO: readonly Modelo[] = process.platform === 'win32' && process.arch === 'x64' ? [
+  {
+    pasta: 'motor', url: 'https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip', solto: true,
+    bytes: 59411087, sha256: '99e8a05111441e504b9c3df7a4f8c4a3d79abc3fd2c4ea14e50d09e11718295f', precisa: ['audiocpp_server.exe', 'ggml-vulkan.dll'],
+  },
+  {
+    pasta: '', url: 'https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/VoxCPM2-GGUF/voxcpm2-q8_0.gguf',
+    bytes: 2_955_007_488, sha256: '8df1faf274e1bdeedef1fd9ddd6aba6632536f66f2e080991d2352af35ceef72', precisa: [ARQUIVO_ESTUDIO],
+  },
+] : [];
+
 const instalado = (base: string, m: Modelo): boolean => m.precisa.every((f) => { try { return statSync(join(base, m.pasta, f)).size > 0; } catch { return false; } });
 export const vozesInstaladas = (base: string): boolean => MODELOS.every((m) => instalado(base, m));
 
-function descompactar(arquivo: string, destino: string, sinal: AbortSignal): Promise<void> {
+function descompactar(arquivo: string, destino: string, solto: boolean, sinal: AbortSignal): Promise<void> {
   const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
   return new Promise((ok, falha) => {
-    execFile(tar, ['-xjf', arquivo, '-C', destino, '--strip-components=1'], { windowsHide: true, signal: sinal }, (e) => (e ? falha(e) : ok()));
+    execFile(tar, ['-xf', arquivo, '-C', destino, ...(solto ? [] : ['--strip-components=1'])], { windowsHide: true, signal: sinal }, (e) => (e ? falha(e) : ok()));
   });
 }
 
@@ -45,12 +60,20 @@ export class InstaladorDeVozes {
   estado(): EstadoVozes {
     const base = this.pasta();
     return {
-      ...this.andamento, pasta: base, instaladas: this.modelos.every((m) => instalado(base, m)),
+      ...this.andamento, pasta: base, instaladas: this.modelos.length > 0 && this.modelos.every((m) => instalado(base, m)),
       total: this.modelos.reduce((s, m) => s + m.bytes, 0), ...(this.erro ? { erro: this.erro } : {}),
     };
   }
 
   cancelar(): void { this.corte?.abort(); }
+
+  /** Apaga só o que este instalador baixa. */
+  remover(): void {
+    if (this.corte) return;
+    this.erro = '';
+    try { for (const m of this.modelos) rmSync(join(this.pasta(), m.pasta || m.precisa[0]!), { recursive: true, force: true }); } catch { this.erro = 'Não consegui apagar tudo. Feche o que estiver usando a voz e tente de novo.'; }
+    this.aoMudar();
+  }
 
   /** Devolve true quando tudo ficou pronto para usar. */
   async instalar(): Promise<boolean> {
@@ -89,9 +112,10 @@ export class InstaladorDeVozes {
     const parte = join(base, `${m.pasta || m.precisa[0]}.parte`);
     const montagem = join(base, `${m.pasta}.montando`);
     try {
+      mkdirSync(dirname(parte), { recursive: true });
       this.mostrar('baixando', antes);
       const r = await fetch(m.url, { signal: sinal });
-      if (!r.ok || !r.body) throw new ErroModelo(`O GitHub respondeu com erro ${r.status}. Tente de novo mais tarde.`);
+      if (!r.ok || !r.body) throw new ErroModelo(`O site respondeu com erro ${r.status}. Tente de novo mais tarde.`);
       const soma = createHash('sha256');
       const saida = createWriteStream(parte);
       const falhou = new Promise<never>((_ok, falha) => saida.once('error', falha));
@@ -111,7 +135,7 @@ export class InstaladorDeVozes {
       this.mostrar('abrindo', antes + bytes);
       rmSync(montagem, { recursive: true, force: true });
       mkdirSync(montagem);
-      await descompactar(parte, montagem, sinal);
+      await descompactar(parte, montagem, m.solto === true, sinal);
       const pronto = join(base, m.pasta);
       // Só chega aqui com a pasta incompleta, então ela sai para dar lugar à nova.
       if (existsSync(pronto)) renameSync(pronto, `${pronto}.incompleta-${Date.now()}`);

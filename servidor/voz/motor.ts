@@ -8,6 +8,9 @@ export type DoTrabalhador = DaEscuta | { tipo: 'som'; id: number; pcm: ArrayBuff
 
 const FALTAM = 'As vozes ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
+/** Sem o acento, as vozes erram a sílaba forte do nome padrão. */
+export const comNomeFalado = (texto: string): string => texto.replace(/\bmenoli\b/gi, 'Menóli');
+
 export function emWav(pcm: ArrayBuffer, taxa: number): Buffer {
   const c = Buffer.alloc(44);
   c.write('RIFF', 0); c.writeUInt32LE(36 + pcm.byteLength, 4); c.write('WAVEfmt ', 8); c.writeUInt32LE(16, 16); c.writeUInt16LE(1, 20); c.writeUInt16LE(1, 22);
@@ -35,7 +38,7 @@ export class MotorDeVoz {
     const id = ++this.n;
     return new Promise((ok, falha) => {
       this.pedidos.set(id, { ok, falha });
-      this.boca!.postMessage({ tipo: 'falar', id, texto: texto.replace(/\bmenoli\b/gi, 'Menóli'), voz, velocidade } satisfies ParaTrabalhador);
+      this.boca!.postMessage({ tipo: 'falar', id, texto: comNomeFalado(texto), voz, velocidade } satisfies ParaTrabalhador);
     });
   }
 

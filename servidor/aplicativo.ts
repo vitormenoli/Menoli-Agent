@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -22,8 +23,10 @@ import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
-import { InstaladorDeVozes } from './voz/modelos';
-import { MotorDeVoz } from './voz/motor';
+import { InstaladorDeVozes, MODELOS_ESTUDIO } from './voz/modelos';
+import { ehEstudio, VOZ_LEVE_PADRAO } from '../nucleo/vozes';
+import { TAXA_ESTUDIO, VozEstudio } from './voz/estudio';
+import { comNomeFalado, MotorDeVoz } from './voz/motor';
 import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
 
 export interface Opcoes {
@@ -70,6 +73,8 @@ export class Aplicativo {
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
   private readonly vozes: InstaladorDeVozes;
+  private readonly estudio: InstaladorDeVozes;
+  private readonly vozEstudio: VozEstudio;
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   private readonly relogios: NodeJS.Timeout[] = [];
@@ -81,7 +86,11 @@ export class Aplicativo {
     const { deposito, cofre } = o;
     this.pc = o.pc ?? new PcDeVerdade();
     const pastaVozes = () => deposito.ler().config.voz.pastaModelos || join(o.pastaDados, 'vozes');
-    this.vozes = new InstaladorDeVozes(pastaVozes, () => this.emitir({ tipo: 'vozes', vozes: this.vozes.estado() }));
+    const mudou = () => this.emitir({ tipo: 'vozes', vozes: this.vozes.estado(), estudio: this.estudio.estado() });
+    this.vozes = new InstaladorDeVozes(pastaVozes, mudou);
+    this.estudio = new InstaladorDeVozes(pastaVozes, mudou, MODELOS_ESTUDIO);
+    // Outro programa lê os áudios de referência, e ele não enxerga dentro do pacote do aplicativo.
+    this.vozEstudio = new VozEstudio(pastaVozes, o.pastaDados, fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'));
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
     this.servicos = new Servicos(() => this.agendarRetrato(), (s) => this.emitir({
       tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
@@ -134,13 +143,38 @@ export class Aplicativo {
     return this.porta;
   }
 
+  private aquecerVoz(): void {
+    const { voz } = this.o.deposito.ler().config;
+    if (voz.falar === 'embutido' && ehEstudio(voz.vozEmbutida) && this.estudio.estado().instaladas) void this.vozEstudio.aquecer(voz.vozEmbutida);
+  }
+
+  /** Falso quando a voz de estúdio não pode falar agora; nada foi enviado ainda e a voz leve assume. */
+  private async falarEstudio(texto: string, voz: number, res: ServerResponse, cab: Record<string, string>): Promise<boolean> {
+    if (!this.estudio.estado().instaladas || !(await this.vozEstudio.podeUsar())) return false;
+    const corte = new AbortController();
+    res.once('close', () => corte.abort());
+    try {
+      const som = await this.vozEstudio.falar(comNomeFalado(texto), voz, corte.signal);
+      res.writeHead(200, { ...cab, 'content-type': 'audio/pcm', 'x-taxa': String(TAXA_ESTUDIO), 'cache-control': 'no-store' });
+      for await (const p of som) res.write(p);
+      res.end();
+    } catch (e) {
+      if (corte.signal.aborted) return true;
+      if (!res.headersSent) { console.error('[estudio]', e instanceof Error ? e.message : e); return false; }
+      res.destroy();
+    }
+    return true;
+  }
+
   async fechar(): Promise<void> {
     this.relogios.forEach(clearInterval);
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
     this.servicos.cancelarTodos();
     this.vozes.cancelar();
+    this.estudio.cancelar();
     this.motor.fechar();
+    this.vozEstudio.fechar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
@@ -165,13 +199,14 @@ export class Aplicativo {
         if (req.method !== 'POST' || !this.origemOk(req)) throw new PedidoRuim(403, 'Não permitido.');
         const config = this.o.deposito.ler().config;
         if (caminho === '/api/transcrever') return json(200, { texto: await transcrever(config, this.o.cofre, await corpo(req, MAX_AUDIO)) });
-        if (caminho === '/api/vozes') return json(200, { vozes: config.voz.falar === 'embutido' ? Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1), nome: `Voz ${i + 1}` })) : await listarVozes(config, this.o.cofre) });
+        if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/falar') {
           const { texto, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
           if (typeof texto !== 'string' || !texto.trim() || texto.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
           if (config.voz.falar === 'embutido') {
-            const n = Number(voz) || config.voz.vozEmbutida;
-            const som = await this.motor.falar(texto, Math.min(10, Math.max(1, Math.trunc(n))) - 1, config.voz.velocidade);
+            const n = Math.trunc(Number(voz) || config.voz.vozEmbutida);
+            if (ehEstudio(n) && await this.falarEstudio(texto, n, res, cab)) return;
+            const som = await this.motor.falar(texto, (n >= 1 && n <= 10 ? n : VOZ_LEVE_PADRAO) - 1, config.voz.velocidade);
             res.writeHead(200, { ...cab, 'content-type': 'audio/wav', 'cache-control': 'no-store' });
             return void res.end(som);
           }
@@ -262,13 +297,24 @@ export class Aplicativo {
     const texto = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
     const { deposito, cofre } = this.o;
     switch (m.tipo) {
-      case 'falar': if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto); return;
+      case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto); return;
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'nova_conversa': return this.assistente.novaConversa();
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.assistente.desfazer(m.id), falar: false, tom: 'info' }); return;
       case 'vozes':
+        if (m.estudio) {
+          if (m.fazer === 'cancelar') this.estudio.cancelar();
+          else if (m.fazer === 'baixar') await this.estudio.instalar();
+          else if (m.fazer === 'remover') {
+            this.vozEstudio.fechar();
+            if (ehEstudio(this.o.deposito.ler().config.voz.vozEmbutida)) await this.configurar({ voz: { vozEmbutida: VOZ_LEVE_PADRAO } });
+            await new Promise((ok) => setTimeout(ok, 500));
+            this.estudio.remover();
+          }
+          return;
+        }
         if (m.fazer === 'cancelar') return this.vozes.cancelar();
         // Baixou agora, então já passa a usar: a pessoa acabou de pedir isso.
         if (m.fazer === 'baixar' && await this.vozes.instalar()) await this.configurar({ voz: { ouvir: 'embutido', falar: 'embutido' } });
@@ -339,7 +385,7 @@ export class Aplicativo {
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins),
-      pastaDados: this.o.pastaDados, vozes: this.vozes.estado(),
+      pastaDados: this.o.pastaDados, vozes: this.vozes.estado(), estudio: this.estudio.estado(),
     };
   }
 

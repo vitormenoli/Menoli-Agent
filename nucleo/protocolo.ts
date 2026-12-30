@@ -34,6 +34,8 @@ export interface Retrato {
   plugins: ResumoPlugin[];
   pastaDados: string;
   vozes: EstadoVozes;
+  /** Pacote opcional de vozes melhores. Total zero: não existe para este sistema. */
+  estudio: EstadoVozes;
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
@@ -53,12 +55,12 @@ export type DoCliente =
   | { tipo: 'chave'; provedor: string; chave: string }
   | { tipo: 'modelos'; provedor: string }
   | { tipo: 'testar'; provedor: string }
-  | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' }
+  | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; estudio?: boolean }
   | { tipo: 'cancelar_servico'; id: string };
 
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
-  | { tipo: 'vozes'; vozes: EstadoVozes }
+  | { tipo: 'vozes'; vozes: EstadoVozes; estudio: EstadoVozes }
   | { tipo: 'pc'; pc: EstadoPc }
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }

@@ -1,3 +1,4 @@
+import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -11,7 +12,7 @@ export function configPadrao(): Config {
     corpo: 'nucleo',
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', interromper: 'fala', grafias: [], vozEmbutida: 1, pastaModelos: '', vozNavegador: '', velocidade: 1.05,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', interromper: 'fala', grafias: [], vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -62,7 +63,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     microfone: texto(v.microfone, 200, a.microfone),
     interromper: um(v.interromper, ['fala', 'nome'], a.interromper),
     grafias: lista(v.grafias, a.grafias, 12).map((g) => g.slice(0, 40)),
-    vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(10, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
+    vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(VOZES.length, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
     pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
     velocidade: typeof v.velocidade === 'number' && Number.isFinite(v.velocidade) ? Math.min(1.8, Math.max(0.6, v.velocidade)) : a.velocidade,
