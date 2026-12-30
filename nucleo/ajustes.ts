@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'jogo_sozinho', 'ditado', 'janela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'avisos_do_escritorio', 'jogo_sozinho', 'ditado', 'janela'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };

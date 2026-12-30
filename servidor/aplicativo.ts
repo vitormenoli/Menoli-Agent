@@ -35,6 +35,8 @@ import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
 import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
 import { ferramentasDeMidia } from '../nucleo/ferramentas/midia';
+import { VigiaDoEscritorio } from '../nucleo/escritorio';
+import { ferramentasDoEscritorio } from '../nucleo/ferramentas/escritorio';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
@@ -63,6 +65,7 @@ import { PcDeVerdade } from './ferramentas/computador';
 import { JanelasDoPc } from './ferramentas/janelas';
 import { OlheiroDoPc } from './ferramentas/vigia';
 import { MedicoDoPc } from './ferramentas/medico';
+import { EscritorioDoPc } from './escritorio';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
@@ -99,6 +102,8 @@ export interface Opcoes {
   jogoAberto?: () => boolean;
   /** Só nos testes, para não mexer na área de transferência de verdade. */
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
+  /** Trocado nos testes, para os avisos não demorarem. */
+  olharEscritorioMs?: number;
   diario?: DiarioDoPc;
   /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
   semMini?: (sim: boolean) => Promise<void>;
@@ -196,6 +201,9 @@ export class Aplicativo {
   private googleParadoAte = 0;
   private googleAvisado = false;
   private readonly relogios: NodeJS.Timeout[] = [];
+  private readonly escritorio: EscritorioDoPc;
+  private readonly vigiaDoEscritorio = new VigiaDoEscritorio();
+  private olhandoEscritorio = false;
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
   private agentes: Retrato['agentes'] = [];
@@ -212,6 +220,7 @@ export class Aplicativo {
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
     this.pc = o.pc ?? new PcDeVerdade();
+    this.escritorio = new EscritorioDoPc({ endereco: () => deposito.ler().config.escritorio.endereco, abrirNavegador: async (url) => { await this.pc.abrirEndereco(url); }, nomes: nomesDestePc() });
     const pastaVozes = () => deposito.ler().config.voz.pastaModelos || join(o.pastaDados, 'vozes');
     const mudou = () => this.emitir({ tipo: 'vozes', vozes: this.vozes.estado(), estudio: this.estadoEstudio() });
     this.vozes = new InstaladorDeVozes(pastaVozes, mudou);
@@ -281,7 +290,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -356,6 +365,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
+      setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
@@ -977,6 +987,21 @@ export class Aplicativo {
   }
 
   private jogoAberto(): boolean { return this.o.jogoAberto ? this.o.jogoAberto() : this.vigiaDeJogo.jogando(); }
+  /** Só com o aviso ligado e uma tela aberta para mostrar. Com o escritório fechado, fica quieto. */
+  private async olharEscritorio(): Promise<void> {
+    if (this.olhandoEscritorio) return;
+    const { avisar, endereco } = this.o.deposito.ler().config.escritorio;
+    if (!avisar || ![...this.clientes].some((c) => c.readyState === c.OPEN)) return this.vigiaDoEscritorio.zerar();
+    this.olhandoEscritorio = true;
+    try {
+      const lista = await this.escritorio.agentes();
+      const agora = this.o.deposito.ler().config.escritorio;
+      if (!agora.avisar || agora.endereco !== endereco) return this.vigiaDoEscritorio.zerar();
+      const texto = this.vigiaDoEscritorio.olhar(lista);
+      if (texto) this.emitir({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
+    } catch { this.vigiaDoEscritorio.zerar(); } finally { this.olhandoEscritorio = false; }
+  }
+
   private olharJogo(): void { this.jogo.olhar(this.o.deposito.ler().config.jogoSozinho ? this.jogoAberto() : null, Date.now()); }
 
   private verJogo(entrou: boolean, avisos: string[]): void {
