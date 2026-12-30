@@ -1,6 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
+import { numeroDito } from './assunto';
 import { interpretarForma } from './formas';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
@@ -17,6 +18,10 @@ export const SITES: Record<string, string> = {
 const LUGAR = 'area de trabalho|desktop|documentos|downloads|imagens|fotos|videos|musicas';
 const NO_LUGAR = `(?:n[oa]s?|em|dentro d[eoa]s?) (?:meus? |minhas? |pasta (?:d[eoa]s? )?)*(${LUGAR})`;
 const CHAMADA = '(?:chamada|com (?:o )?nome(?: de)?|de nome|que (?:se )?cham[ae])';
+
+const PAPEIS = 'contratos?|planilhas?|pdfs?|documentos?|apresentac(?:ao|oes)|slides|relatorios?|recibos?|boletos?|notas? fisca(?:l|is)|comprovantes?|curriculos?|orcamentos?|propostas?';
+/** "acha aquele contrato do aluguel": sabe o assunto, não o nome. "Acha o arquivo X" continua sendo pelo nome. */
+const PELO_ASSUNTO = new RegExp(`^(?:ach[ae]|encontr[ae]|procur[ae]|busca|busque|cade|onde (?:esta|ta|foi parar))(?: (?:pra|para) mim)?(?= (?:(?:o|a|os|as|meus?|minhas?|um|uma|aquel[ea]s?|ess[ea]s?) )*(?:${PAPEIS})\\b| aquel[ea]s? arquivos?\\b| (?:(?:o|um) )?arquivo (?:sobre|que fala)\\b)`);
 
 /** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
 function pastaNova(texto: string): string | null {
@@ -122,6 +127,11 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (q && titulo) return { acao: 'criar_compromisso', args: { titulo: titulo[0]!.toUpperCase() + titulo.slice(1), inicio: q.quando.toISOString() } };
   }
 
+  // "no Google" e "no Gmail" não são deste computador.
+  const papel = /\b(?:google|internet|web|site|youtube|gmail|e-?mail|drive|whatsapp)\b/.test(n) ? null : depois(PELO_ASSUNTO);
+  const assunto = papel && semGentileza(papel, true);
+  if (assunto) return { acao: 'achar_por_assunto', args: { assunto } };
+
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
   const nomeDoArquivo = arquivo && semGentileza(arquivo, true);
   if (nomeDoArquivo) return { acao: 'buscar_arquivos', args: { termo: nomeDoArquivo } };
@@ -138,6 +148,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   // "o OBS pra eu gravar": o motivo não faz parte do nome.
   const aberto = abrir && semGentileza(semGentileza(abrir).replace(/\s+(?:pra|para) (?:eu|a gente|gente|n[oó]s) \S.*$/i, ''));
   if (aberto) {
+    const numero = numeroDito(aberto);
+    if (numero) return { acao: 'abrir_achado', args: { numero } };
     const principal = new RegExp(`^(?:(?:a|o|os|as|meus?|minhas?) )*(${LUGAR})$`).exec(normalizar(aberto));
     if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
     const daPasta = /^(?:(?:a|minha)\s+)?pasta\s+(?:d[eoa]s?\s+)?(?:(?:meus?|minhas?)\s+)?(\S.*)$/i.exec(aberto);
