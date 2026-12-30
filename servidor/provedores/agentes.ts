@@ -1,5 +1,6 @@
 import { APELIDOS_DO_CLAUDE } from '../../nucleo/modelos';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
@@ -36,7 +37,13 @@ export async function procurarCodexDoApp(): Promise<void> {
   } catch { /* sem o app, ou o Windows não deixou */ }
 }
 
-export function acharAgente(id: CerebroAgente): string | null { return acharNoPath(PROGRAMAS[id]) ?? (id === 'codex' ? codexDoApp : null); }
+export function acharAgente(id: CerebroAgente): string | null {
+  const noPath = acharNoPath(PROGRAMAS[id]);
+  if (noPath || id !== 'codex') return noPath;
+  // A loja troca a pasta a cada atualização do app.
+  if (codexDoApp && !existsSync(codexDoApp)) { codexDoApp = null; void procurarCodexDoApp(); }
+  return codexDoApp;
+}
 
 /** Tudo que deixaria o Codex agir sozinho. Aqui ele só escreve texto: quem age é o app, com as permissões da pessoa. */
 const MAOS_DO_CODEX = /^(?:shell_tool|unified_exec|apps|browser_use\w*|computer_use|image_generation|in_app_browser|multi_agent\w*|goals|hooks|plugins|remote_plugin|view_image|tool_suggest|code_mode_host|skill_mcp_dependency_install|sleep_tool|js_repl\w*)$/;
