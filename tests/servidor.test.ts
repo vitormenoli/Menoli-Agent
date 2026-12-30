@@ -137,6 +137,8 @@ describe('uso pela tela', () => {
     const c = await entrar();
     c.mandar({ tipo: 'chave', provedor: 'litellm', chave: 'sk-super-secreta-123' });
     await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.provedores.find((p) => p.id === 'litellm')!.temChave).toBe(true), 15_000);
+    // Cifrar leva um tempo no Windows, e um retrato pedido por outro motivo pode chegar antes do arquivo.
+    await vi.waitFor(() => expect(c.chegou).toContainEqual(expect.objectContaining({ tipo: 'aviso', texto: 'Chave guardada neste PC.' })), 15_000);
     expect(JSON.stringify(c.chegou)).not.toContain('super-secreta');
     if (process.platform === 'win32') expect(readFileSync(join(pasta, 'chaves'), 'utf8')).toMatch(/^dpapi:/);
     expect(readFileSync(join(pasta, 'chaves'), 'utf8').includes('super-secreta')).toBe(process.platform !== 'win32');
