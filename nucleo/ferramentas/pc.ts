@@ -12,7 +12,7 @@ export interface Computador {
   estado(): Promise<EstadoPc>;
 }
 
-const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0).replace('.', ',')} GB`;
+export const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0).replace('.', ',')} GB`;
 
 /** Só http(s), sem usuário e senha escondidos no endereço. */
 export function enderecoSeguro(valor: string): URL | null {

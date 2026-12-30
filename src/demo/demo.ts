@@ -9,6 +9,7 @@ import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
+import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
@@ -115,6 +116,7 @@ export function ligarDemo(): void {
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(),
     ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
+    ...ferramentasDoMedico({ examinar: async () => ({ nucleos: 8, temperatura: null, discos: [], inicio: ['Programa de exemplo'], processos: [{ nome: 'Navegador de exemplo', cpu: 6, memoria: 4 * 1024 ** 3 }, { nome: 'Editor de exemplo', cpu: 3, memoria: 2 * 1024 ** 3 }] }) }, { estado: pc }),
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),

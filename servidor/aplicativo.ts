@@ -12,6 +12,7 @@ import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
+import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -25,6 +26,7 @@ import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira } from './lixeira';
 import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
+import { MedicoDoPc } from './ferramentas/medico';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
@@ -151,7 +153,7 @@ export class Aplicativo {
     }));
     const lugares = new Lugares();
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc),
       ...ferramentasDeRotinas({
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
