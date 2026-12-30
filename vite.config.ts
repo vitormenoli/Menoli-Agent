@@ -9,5 +9,5 @@ export default defineConfig(({ mode }) => ({
   plugins: [react()],
   build: { chunkSizeWarningLimit: 900 },
   server: { host: '127.0.0.1', port: 5174, proxy: { '/ws': { target: servidor, ws: true }, '/api': servidor } },
-  test: { include: ['tests/**/*.test.ts'] },
+  test: { include: ['tests/**/*.test.ts'], globalSetup: ['tests/preparo.ts'] },
 }));

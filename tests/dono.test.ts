@@ -35,7 +35,10 @@ describe('só a minha voz', () => {
   let cfg: { ligado: boolean; rigor: Rigor; nome: string; grafias: string[] };
   let dono: VozDoDono;
   let aprendeu: number;
-  const novo = () => new VozDoDono({ cofre: new Cofre(join(pasta, 'voz-dono.bin')), aoMudar: () => undefined, cfg: () => cfg, instalado: () => true });
+  const cofre = () => new Cofre(join(pasta, 'voz-dono.bin'));
+  // Gravar cifrado abre um PowerShell a cada vez, então só o teste de guardar usa o cofre de verdade.
+  const semDisco = () => Object.assign(cofre(), { definir: async () => undefined });
+  const novo = (onde: Cofre = semDisco()) => new VozDoDono({ cofre: onde, aoMudar: () => undefined, cfg: () => cfg, instalado: () => true });
   const fala = (texto: string, vetor?: Float32Array, segundos = 3) => dono.filtrar({ tipo: 'fala', texto, volume: 0.1, ms: 5, ...(vetor ? { vetor, segundos } : {}) }, () => { aprendeu++; });
   const ensinar = async () => { dono.comecar(); for (let i = 0; i < 5; i++) fala(dono.estado().aprendendo!.frase, EU); await vi.waitFor(() => expect(dono.estado().temPerfil).toBe(true), 8000); };
   beforeEach(() => { pasta = mkdtempSync(join(tmpdir(), 'dono-')); cfg = { ligado: true, rigor: 'normal', nome: 'Menoli', grafias: [] }; aprendeu = 0; dono = novo(); });
@@ -80,10 +83,11 @@ describe('só a minha voz', () => {
     expect([dono.convidar(true), dono.convidar(false)]).toEqual([false, false]);
   });
   it('guarda para a próxima vez, cifrado no Windows, e apaga de verdade', async () => {
+    dono = novo(cofre());
     await ensinar();
     const arquivo = join(pasta, 'voz-dono.bin');
     if (process.platform === 'win32') expect(readFileSync(arquivo, 'utf8')).toMatch(/^dpapi:/);
-    dono = novo();
+    dono = novo(cofre());
     await dono.abrir();
     expect(fala('oi', OUTRO)).toMatchObject({ outra: true });
     await dono.esquecer();
