@@ -207,3 +207,59 @@ describe('pedido inteiro, com pausas no meio', () => {
     expect(useEstado.getState().escutando).toBe(false);
   });
 });
+
+describe('leitura em voz alta', () => {
+  const TEXTO = Array.from({ length: 6 }, (_, i) => `Parte ${i + 1} do documento.`).join('\n\n');
+  const leitura = () => useEstado.getState().leitura;
+  const frase = async () => { acabarDeFalar(); await respiro(); };
+  beforeEach(async () => { controle!.pararLeitura(); controle!.falante.calar(); await respiro(); });
+
+  it('começa depois da resposta, pausa, continua do mesmo ponto e para', async () => {
+    entregar({ tipo: 'leitura', titulo: 'a.txt', texto: TEXTO } as DoServidor);
+    expect(leitura()).toBeNull();
+    entregar({ tipo: 'resposta', id: 'r', texto: 'Lendo a.txt' } as DoServidor);
+    await respiro();
+    expect(leitura()).toMatchObject({ titulo: 'a.txt', feito: 0, total: 6, lendo: true });
+    await frase(); await frase();
+    expect(leitura()).toMatchObject({ feito: 2, lendo: true });
+    ouvir('pausa');
+    expect(leitura()).toMatchObject({ feito: 2, lendo: false });
+    ouvir('continua');
+    await vi.waitFor(() => expect(leitura()).toMatchObject({ feito: 2, lendo: true }), 4000);
+    ouvir('para');
+    expect(leitura()).toBeNull();
+    expect(pedidos).toEqual([]);
+  });
+  it('outro pedido pausa a leitura sem perder o lugar, e ela some no fim', async () => {
+    controle!.lerTexto('b', TEXTO);
+    await respiro(); await frase();
+    entregar({ tipo: 'resposta', id: 'x', texto: 'São dez horas.' } as DoServidor);
+    await respiro();
+    expect(leitura()).toMatchObject({ feito: 1, lendo: false });
+    controle!.pedir('continua');
+    await respiro();
+    for (let i = 0; i < 6; i++) await frase();
+    expect(leitura()).toBeNull();
+    expect(controle!.falante.falando).toBe(false);
+  });
+  it('"lê o que eu colei" não vai para a IA', async () => {
+    expect(controle!.pedir('lê o que eu colei')).toBe(false);
+    pedidos = [];
+    useEstado.setState({ colado: { texto: TEXTO, aqui: false } });
+    expect(controle!.pedir('lê o que eu colei')).toBe(true);
+    expect(leitura()).toMatchObject({ titulo: 'Texto colado', lendo: true });
+    expect(pedidos).toEqual([]);
+    useEstado.setState({ colado: null });
+  });
+  it('com a voz do Google só começa com um clique', async () => {
+    const v = (voz: Record<string, unknown>) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, config: juntarConfig(s.retrato!.config, { voz }) } }));
+    controle!.lerTexto('c', TEXTO);
+    await respiro();
+    v({ falar: 'google' });
+    expect(leitura()).toMatchObject({ lendo: false, fora: true });
+    controle!.pedir('continua');
+    expect(leitura()).toMatchObject({ lendo: false, fora: true });
+    v({ falar: 'navegador' });
+    expect(leitura()).toMatchObject({ fora: false });
+  });
+});

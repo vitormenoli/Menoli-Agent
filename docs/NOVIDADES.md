@@ -14,6 +14,9 @@ Em preparação: ainda não dá para baixar.
 - **Brilho mais suave.** O núcleo não vira mais uma luz branca quando você fala ou ele responde. Para ajustar, diga "menos brilho" ou use Configurações, em Aparência.
 - **Faxina.** "O que está ocupando espaço?" mostra repetidos, instaladores velhos, maiores arquivos e pastas vazias. Você escolhe o que sai, e tudo vai para a Lixeira depois do seu ok. Vídeos e projetos de editor nunca entram.
 
+- **Jeitos de falar.** Normal, direto, brincalhão, professor, calmo ou um descrito por você. Diga "fala de um jeito mais engraçado" ou escolha em Configurações, na aba Cérebro. Muda só o tom, nunca as permissões.
+- **Lê em voz alta.** "Lê o arquivo contrato.pdf pra mim" ou "lê o que eu colei". Durante a leitura, diga "pausa", "continua", "mais devagar", "volta um pouco" ou "para". O texto não passa pela IA.
+
 ## 0.3.0
 
 O Menoli agora mexe nos seus arquivos.

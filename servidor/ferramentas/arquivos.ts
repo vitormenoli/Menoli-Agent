@@ -1,3 +1,5 @@
+import type { DoServidor } from '../../nucleo/protocolo';
+import { ferramentasDeLeitura } from './leitura';
 import { open, opendir, stat } from 'node:fs/promises';
 import { basename, extname, join, relative, sep } from 'node:path';
 import { esquema } from '../../nucleo/esquema';
@@ -45,7 +47,7 @@ export async function buscar(termo: string, pastas: string[], sinal: AbortSignal
   return { achados: achados.sort((a, b) => b.quando - a.quando).slice(0, 10).map((a) => a.caminho), completo };
 }
 
-export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista()): Ferramenta[] {
+export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso);
     if (!r.existe) throw new ErroFerramenta('Não achei esse arquivo.');
@@ -117,5 +119,6 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       },
     },
     ...ferramentasDeAssunto(lugares, abrirSeguro, vista),
+    ...ferramentasDeLeitura(lugares, vista, buscar, emitir),
   ];
 }

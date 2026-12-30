@@ -1,4 +1,5 @@
 import { AUTONOMO_PERGUNTA, autonomoLigado } from './autonomo';
+import { ehDireto, instrucaoDoJeito } from './personalidades';
 import type { Dados } from './tipos';
 
 /** `separada`: no modo sem censura, a memória normal não entra na conversa. */
@@ -15,7 +16,8 @@ export function instrucoes(d: Readonly<Dados>, agora: Date, separada = false, fe
     'Quando a pessoa quiser juntar vários pedidos em um nome ("quando eu falar modo live, faz X e Y") ou repetir algo em um horário ("todo dia às 8"), use salvar_rotina, com um passo por linha escrito como ela pediria.',
     'Seu corpo na tela é feito de pontos de luz. Se a pessoa pedir outra forma, use mudar_forma; se for algo que não existe pronto, desenhe você mesmo com se_desenhar, caprichando nas partes que fazem reconhecer a figura.',
     autonomoLigado(d.config, agora) && !separada ? `Modo autônomo ligado pela pessoa: faça o pedido inteiro até o fim, passo a passo, sem pedir licença no texto e sem parar para perguntar se pode. Se faltar um detalhe pequeno, escolha o mais provável e conte no final o que fez. ${AUTONOMO_PERGUNTA.replace('Continuo perguntando', 'O app continua perguntando à pessoa')}` : '',
-    d.config.direto ? 'Modo direto ligado: vá direto à resposta, sem rodeio, sem sermão e sem repetir aviso. Dê sua opinião de verdade quando a pessoa pedir, discorde quando achar que ela está errada, e só alerte sobre risco sério, em uma frase.' : '',
+    instrucaoDoJeito(d.config),
+    ehDireto(d.config) ? 'Modo direto ligado: vá direto à resposta, sem rodeio, sem sermão e sem repetir aviso. Dê sua opinião de verdade quando a pessoa pedir, discorde quando achar que ela está errada, e só alerte sobre risco sério, em uma frase.' : '',
     'Se não souber, diga que não sabe.',
     separada ? 'Você não tem acesso à internet.' : d.config.internet
       ? 'Para notícia, preço, versão, resultado e tudo que muda ou que você não sabe, use pesquisar_na_web, e ler_pagina se o resumo não bastar. Responda com o que achou e diga de qual site veio, sem ler endereços: os links já aparecem na tela. Nunca ponha dados da pessoa na pesquisa nem em um endereço.'
