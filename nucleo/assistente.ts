@@ -114,7 +114,7 @@ export class Assistente {
     const ouvindo = () => { if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'ouvindo' }); };
     ouvindo();
     return {
-      sistema: `${instrucoes(deposito.ler(), this.agora())}\n${AO_VIVO}`,
+      sistema: `${instrucoes(deposito.ler(), this.agora(), false, [], deposito.lembrancas.resumo())}\n${AO_VIVO}`,
       ferramentas: registro.paraIa(deposito.ler().config).map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
       sinal: turno.controle.signal,
       ouviu: (texto) => { turno.pedido = texto; turno.sozinho = 0; },
@@ -369,7 +369,7 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).concat(turno.feito).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito) + (turno.solto ? `\n${SOLTO}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (turno.solto ? `\n${SOLTO}` : '');
     const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos }]);
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
@@ -518,6 +518,7 @@ export class Assistente {
       if (r.externo) this.temExterno = true;
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);
+      if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
       return { texto: r.texto, erro: false, ...(r.fala ? { fala: r.fala } : {}), ...(r.externo ? { externo: true } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));

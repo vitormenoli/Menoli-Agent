@@ -63,6 +63,33 @@ const entrar = async () => {
   return c;
 };
 
+describe('memória e backup pela tela', () => {
+  it('faz, baixa, restaura e procura, sem deixar sair da pasta', async () => {
+    const c = await entrar();
+    const aviso = (texto: string) => vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'aviso' && `${m.titulo} ${m.texto}`.includes(texto))).toBe(true));
+    const retrato = () => (c.chegou.filter((m) => m.tipo === 'retrato').at(-1) as Extract<DoServidor, { tipo: 'retrato' }>).retrato;
+    deposito.lembrancas.guardar({ texto: 'O fornecedor é a Papelaria Zênite', fixa: true });
+    c.mandar({ tipo: 'copia', fazer: 'criar' });
+    await aviso('Backup feito');
+    await vi.waitFor(() => expect(retrato().copias.some((x) => x.tipo === 'pedida')).toBe(true));
+    const nome = retrato().copias.find((x) => x.tipo === 'pedida')!.nome;
+    c.mandar({ tipo: 'procurar_memoria', busca: 'fornecedor' });
+    await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'lembrancas' && m.itens[0]?.texto.includes('Zênite'))).toBe(true));
+    c.mandar({ tipo: 'copia', fazer: 'baixar', nome });
+    await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'copia' && m.conteudo.includes('Zênite'))).toBe(true));
+    c.mandar({ tipo: 'copia', fazer: 'baixar', nome: '../chaves' });
+    await aviso('Esse backup não existe');
+    const { conteudo } = c.chegou.find((m) => m.tipo === 'copia') as { conteudo: string };
+    deposito.lembrancas.substituir([]);
+    c.mandar({ tipo: 'copia', fazer: 'restaurar', modo: 'juntar', conteudo });
+    await aviso('Backup restaurado');
+    expect(deposito.lembrancas.todas()[0]!.texto).toContain('Zênite');
+    c.mandar({ tipo: 'copia', fazer: 'restaurar', modo: 'juntar', conteudo: 'x' });
+    await aviso('não é um backup');
+    c.ws.close();
+  });
+});
+
 describe('portas de entrada', () => {
   it('serve a página com CSP e sem sair da pasta', async () => {
     const r = await pedir('/');
@@ -110,6 +137,8 @@ describe('uso pela tela', () => {
     const c = await entrar();
     c.mandar({ tipo: 'chave', provedor: 'litellm', chave: 'sk-super-secreta-123' });
     await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.provedores.find((p) => p.id === 'litellm')!.temChave).toBe(true), 15_000);
+    // Cifrar leva um tempo no Windows, e um retrato pedido por outro motivo pode chegar antes do arquivo.
+    await vi.waitFor(() => expect(c.chegou).toContainEqual(expect.objectContaining({ tipo: 'aviso', texto: 'Chave guardada neste PC.' })), 15_000);
     expect(JSON.stringify(c.chegou)).not.toContain('super-secreta');
     if (process.platform === 'win32') expect(readFileSync(join(pasta, 'chaves'), 'utf8')).toMatch(/^dpapi:/);
     expect(readFileSync(join(pasta, 'chaves'), 'utf8').includes('super-secreta')).toBe(process.platform !== 'win32');
