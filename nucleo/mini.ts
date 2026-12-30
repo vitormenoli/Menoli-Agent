@@ -19,8 +19,10 @@ export interface EstadoMini {
   jogo: boolean;
   /** Nulo com o ditado desligado. */
   ditado: { programa: string; aviso: string } | null;
+  /** Nulo sem reunião. `desde` em 0: pausada. */
+  reuniao: { tempo: number; desde: number } | null;
 }
-export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', cartao: false, jogo: false, ditado: null };
+export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', cartao: false, jogo: false, ditado: null, reuniao: null };
 
 const MAX_FRASE = 90;
 const ESTADOS: ReadonlySet<string> = new Set<EstadoNucleo>(['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro']);
@@ -39,6 +41,8 @@ export function cortarFrase(texto: string, max = MAX_FRASE): string {
 export function lerEstadoMini(m: unknown): EstadoMini {
   const o = Object(m) as Record<string, unknown>;
   const texto = (v: unknown, max: number) => (typeof v === 'string' ? cortarFrase(v, max) : '');
+  const r = o.reuniao && typeof o.reuniao === 'object' ? o.reuniao as Record<string, unknown> : null;
+  const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
   const d = o.ditado && typeof o.ditado === 'object' ? o.ditado as Record<string, unknown> : null;
   return {
     estado: typeof o.estado === 'string' && ESTADOS.has(o.estado) ? o.estado as EstadoNucleo : 'dormindo',
@@ -48,15 +52,16 @@ export function lerEstadoMini(m: unknown): EstadoMini {
     nome: texto(o.nome, 40) || MINI_VAZIA.nome,
     cartao: o.cartao === true, jogo: o.jogo === true,
     ditado: d && { programa: texto(d.programa, 40), aviso: texto(d.aviso, MAX_FRASE) },
+    reuniao: r && { tempo: numero(r.tempo), desde: numero(r.desde) },
   };
 }
 
 /** Quem aparece agora. `grande` nulo deixa a janela principal como a pessoa deixou. */
-export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado'>, pedidaNoJogo = false): { grande: boolean | null; mini: boolean } {
+export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado' | 'reuniao'>, pedidaNoJogo = false): { grande: boolean | null; mini: boolean } {
   // Ninguém aprova nada sem ler: o cartão só existe na janela grande.
   if (modo !== 'grande' && e.cartao) return { grande: true, mini: false };
-  // O ditado escreve em outro programa, então a faixa dele precisa estar sempre à vista.
-  const mini = e.ditado !== null || (modo === 'mini' && (!e.jogo || pedidaNoJogo));
+  // O ditado escreve em outro programa e a reunião anota o que se fala: a faixa deles precisa estar sempre à vista.
+  const mini = e.ditado !== null || e.reuniao !== null || (modo === 'mini' && (!e.jogo || pedidaNoJogo));
   return { grande: modo === 'grande' ? null : false, mini };
 }
 

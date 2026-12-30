@@ -605,6 +605,16 @@ function EscritorioDosAgentes() {
   );
 }
 
+function OpcoesDaReuniao() {
+  const r = useEstado((s) => s.retrato!.config.reuniao);
+  return (
+    <div className="campo"><span>Anotar reunião</span>
+      <Chave nome="Já vir com o meu microfone ligado" ligada={r.mic} aoMudar={(mic) => configurar({ reuniao: { mic } })} />
+      <Chave nome="Já vir com o som do PC ligado" ligada={r.pc} aoMudar={(pc) => configurar({ reuniao: { pc } })} />
+      <small>Diga "começa a reunião" e eu mostro um cartão. Só começo depois do seu clique. O som nunca é guardado, e o texto vai para a pasta Reuniões quando você salvar.</small></div>
+  );
+}
+
 function ArquivosEAgentes() {
   const c = useEstado((s) => s.retrato!.config);
   const agentes = useEstado((s) => s.retrato!.agentes);
@@ -621,6 +631,7 @@ function ArquivosEAgentes() {
         {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
+      <OpcoesDaReuniao />
       <EscritorioDosAgentes />
     </div>
   );

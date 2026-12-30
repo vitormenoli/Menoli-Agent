@@ -198,6 +198,12 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .aprender-texto { margin-top: 10px; color: var(--suave); } .confirmar .aprender-texto + footer { margin-top: 18px; }
 .aprendidos ol { display: grid; gap: 8px; margin: 14px 0; padding: 0; list-style: none; } .aprendidos li { display: flex; gap: 6px; } .aprendidos li input { flex: 1; min-width: 0; } .aprendidos li button:disabled { opacity: .3; }
 .aprendidos .campo { margin-top: 16px; } .aprendidos footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; } .aprendidos .motivo { color: var(--aviso); }
+.pedir-reuniao .chave { margin-top: 16px; } .pedir-reuniao > .motivo { margin-top: 16px; } .pedir-reuniao footer { margin-top: 18px; } .confirmar .motivo.ruim { color: var(--ruim); }
+.reuniao time { margin: 0 10px 0 0; } .faixas .reuniao { max-width: min(600px, 100%); }
+.revisar-reuniao h3, .resumo-reuniao h3 { margin: 18px 0 6px; font-size: 15px; font-weight: 600; } .revisar-reuniao pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 1.5; max-height: 38vh; overflow: auto; margin: 0 0 10px; padding: 12px 14px; background: var(--fundo); border-radius: 10px; }
+.revisar-reuniao footer { align-items: center; } .revisar-reuniao footer .motivo { margin-right: auto; } .revisar-reuniao .campo > button { justify-self: start; }
+.resumo-reuniao { margin-top: 18px; } .resumo-reuniao ul { display: grid; gap: 6px; margin: 0 0 10px; padding-left: 20px; } .resumo-reuniao .caixinhas { padding: 0; list-style: none; } .aprendidos .caixinhas li { display: block; } .aprendidos .caixinhas li input { flex: none; width: auto; margin: 0; padding: 0; accent-color: var(--cor); } .revisar-reuniao .resumo-reuniao ul:not(.caixinhas) li { display: list-item; }
+.caixinhas label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; } .caixinhas small { display: block; color: var(--suave); font-size: 13.5px; }
 .confirmar pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--fundo); border-radius: 10px; padding: 12px 14px; margin: 14px 0 18px; max-height: 40vh; overflow: auto; }
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }

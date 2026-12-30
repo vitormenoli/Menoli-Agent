@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('menoliApp', {
   contarMini: (e: unknown) => ipcRenderer.send('mini-contar', e),
   aoMudarMini: (f: (pequeno: boolean) => void) => { ipcRenderer.on('mini-modo', (_e, sim: boolean) => f(sim)); },
   aoPararDitado: (f: () => void) => { ipcRenderer.on('parar-ditado', () => f()); },
+  aoMandarNaReuniao: (f: (fazer: 'pausar' | 'continuar' | 'terminar') => void) => { ipcRenderer.on('mandar-na-reuniao', (_e, fazer: 'pausar' | 'continuar' | 'terminar') => f(fazer)); },
+  // O Electron só entrega o som do sistema no Windows.
+  ...(process.platform === 'win32' ? { somDoPc: () => ipcRenderer.invoke('som-do-pc') } : {}),
   sair: () => ipcRenderer.send('sair'),
   contarErro: (texto: string) => ipcRenderer.send('erro-na-tela', texto),
   abrirRegistro: () => ipcRenderer.send('abrir-registro'),

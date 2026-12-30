@@ -19,6 +19,7 @@ import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
 import { Aprender, FaixaAprender } from './Aprender';
+import { FaixaReuniao, Reuniao } from './Reuniao';
 
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
 
@@ -367,6 +368,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const mutado = useMutado();
   const [gaveta, setGaveta] = useState(false);
   const [passosEscondidos, esconderPassos] = useState(false);
+  const [reuniaoEscondida, esconderReuniao] = useState(false);
   const tema = retrato?.config.tema ?? 'verde';
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
   useEffect(() => { if (retrato) document.title = retrato.config.nome; }, [retrato?.config.nome]);
@@ -414,7 +416,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
@@ -426,6 +428,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />
+      <Reuniao escondida={reuniaoEscondida} esconder={esconderReuniao} />
       <Confirmacao />
       <Recados />
     </>

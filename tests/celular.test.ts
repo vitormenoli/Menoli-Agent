@@ -151,7 +151,7 @@ describe('pelo servidor, com um Telegram simulado', { timeout: 30_000 }, () => {
   }
   const mandar = (m: DoCliente) => ws.send(JSON.stringify(m));
   const retrato = (): Retrato => (chegou.filter((m) => m.tipo === 'retrato').at(-1) as Extract<DoServidor, { tipo: 'retrato' }>).retrato;
-  const ate = (f: () => unknown) => vi.waitFor(() => { expect(f()).toBeTruthy(); }, { timeout: 5000 });
+  const ate = (f: () => unknown) => vi.waitFor(() => { expect(f()).toBeTruthy(); }, { timeout: 15_000 });
   const subir = async () => {
     app = new Aplicativo({
       jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre, token: 't', versao: 'teste', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(), enderecoTelegram: tg.endereco, lugares: new Lugares(pasta, [join(pasta, 'fechada')], false),

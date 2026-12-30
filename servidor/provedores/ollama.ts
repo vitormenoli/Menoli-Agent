@@ -81,7 +81,11 @@ export class ProvedorOllama implements Provedor {
       if (sinal.aborted) throw e;
       throw new ErroProvedor('rede', `Não consegui falar com ${new URL(this.o.url).host}. O Ollama está ligado?`);
     }
-    if (r.ok) return r;
+    if (r.ok) {
+      // O Ollama responde uma linha por trecho (x-ndjson). Alguns programas dizem 200 até para o endereço que não conhecem.
+      if (/event-stream|^application\/json\b/i.test(r.headers.get('content-type') ?? '')) { await r.body?.cancel(); throw new SemOllama(); }
+      return r;
+    }
     const erro = ((await r.json().catch(() => null)) as { error?: unknown } | null)?.error;
     // O Ollama sempre explica em um texto. Um 404 sem ele quer dizer que quem atende ali é outro programa.
     if ((r.status === 404 || r.status === 405) && typeof erro !== 'string') throw new SemOllama();

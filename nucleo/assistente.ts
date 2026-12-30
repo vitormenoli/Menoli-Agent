@@ -3,6 +3,7 @@ import { mesmoEndereco } from './internet';
 import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
+import { interpretarReuniao } from './reuniao';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Deposito } from './deposito';
@@ -32,6 +33,8 @@ export interface Dependencias {
   /** A janela dele está no modo mini, ou sumiu da tela. */
   pequeno?(): boolean;
   aprendendo?(): EtapaDeAprender;
+  /** Está anotando uma reunião: as ordens curtas dela valem. */
+  emReuniao?(): boolean;
   /** Trocou a habilidade em uso: a faixa da tela muda junto. */
   trocouHabilidade?(): void;
   /** Esta conversa é de longe, pelo celular: tem menos ferramentas e explica por quê. */
@@ -156,6 +159,8 @@ export class Assistente {
     if (marca && this.d.registro.obter('marcar_gravacao')) return [{ acao: 'marcar_gravacao', args: marca.nota ? { nota: marca.nota } : {} }];
     const aprender = this.d.aprendendo ? pedidoDeAprender(texto, this.d.aprendendo()) : null;
     if (aprender) return [aprender];
+    const reuniao = this.d.emReuniao?.() ? interpretarReuniao(texto, true) : null;
+    if (reuniao) return [reuniao];
     if (this.d.pequeno?.() && querVoltar(texto)) return [{ acao: 'ajustar', args: { opcao: 'janela', valor: 'grande' } }];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos);
     return pedido ? [pedido] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
@@ -280,20 +285,23 @@ export class Assistente {
     }
   }
 
-  /** Botões da tela: a pessoa clicou, então não precisa confirmar de novo, mas "bloqueada" continua valendo. */
-  async acaoDoPainel(nome: string, args: Record<string, unknown>): Promise<void> {
+  /** Botões da tela: a pessoa clicou, então não precisa confirmar de novo, mas "bloqueada" continua valendo. Diz se deu certo. */
+  async acaoDoPainel(nome: string, args: Record<string, unknown>): Promise<boolean> {
     const f = this.d.registro.obter(nome);
-    if (!f) return;
-    if (this.d.registro.nivelDe(f, this.d.deposito.ler().config) === 'bloqueada') return this.avisar(f.titulo, 'Essa ação está bloqueada nas configurações.', 'erro');
+    if (!f) return false;
+    if (this.d.registro.nivelDe(f, this.d.deposito.ler().config) === 'bloqueada') { this.avisar(f.titulo, 'Essa ação está bloqueada nas configurações.', 'erro'); return false; }
     const v = validar(f.parametros, args);
-    if (!v.ok) return this.avisar(f.titulo, v.erro, 'erro');
-    if (nome === 'rodar_rotina') return this.rodarRotina(String(v.args.nome));
+    if (!v.ok) { this.avisar(f.titulo, v.erro, 'erro'); return false; }
+    if (nome === 'rodar_rotina') { await this.rodarRotina(String(v.args.nome)); return true; }
     const separado = this.semCensura;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: new AbortController().signal, origem: 'painel', pedido: '', conversa: this.conversa });
       this.registrar(f, r, 'painel', 'ok', separado);
+      if (r.rastro && !separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, f.titulo, this.agora());
+      return true;
     } catch (e) {
       this.avisar(f.titulo, e instanceof ErroFerramenta ? e.message : 'Não deu certo.', 'erro');
+      return false;
     }
   }
 
@@ -458,7 +466,7 @@ export class Assistente {
       const r = await this.usar(turno, p.acao, p.args);
       if (turno.controle.signal.aborted) return;
       // "Abre o negócio lá" virou nome de programa e não existe. A IA tem a conversa e entende melhor.
-      if (r.erro && pedidos.length === 1 && ['abrir_programa', 'abrir_criado'].includes(p.acao) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
+      if (r.erro && pedidos.length === 1 && ['abrir_programa', 'abrir_criado', 'ler_reuniao'].includes(p.acao) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
       if (r.paraIa) guardadas.set(falas.length, r.paraIa);
       falas.push(r.texto);
       if (r.fala) emVoz.push(r.fala);
@@ -654,7 +662,7 @@ export class Assistente {
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
-      const quando = { externo, pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
+      const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
       exigencia = (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
     } catch (e) {

@@ -11,6 +11,7 @@ import { esperarMais, juntarFala } from '../../nucleo/turno';
 import { podeAoVivo } from '../../nucleo/aoVivo';
 import { configurar, dizer, enviar, recado, useEstado, type Enviado } from '../estado';
 import { aoReceber } from '../ligacao';
+import { ordemFalada } from '../../nucleo/reuniao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
 import { ConversaNaTela, type FimAoVivo } from './aoVivo';
 import { escolherVoz, Falante } from './fala';
@@ -78,8 +79,8 @@ export class ControleDeVoz {
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
-      // Gravando, ele responde só na tela. Ditando também, senão o microfone ouviria e escreveria a voz dele.
-      cfg: () => { const c = this.cfg(); return c && (this.gravando || this.ditando) ? { ...c, falar: 'desligado' } : c; }, token,
+      // Gravando ou em reunião, ele responde só na tela. Ditando também, senão o microfone ouviria e escreveria a voz dele.
+      cfg: () => { const c = this.cfg(); return c && (this.gravando || this.ditando || this.reunindo) ? { ...c, falar: 'desligado' } : c; }, token,
       aoMudar: (falando) => {
         useEstado.setState({ falando });
         this.ajustarDetector(falando);
@@ -95,12 +96,21 @@ export class ControleDeVoz {
     let eraMudo = false;
     let gravava = false;
     let ditava = false;
+    let reunia = false;
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
       if (this.aoVivo && ((v && !podeAoVivo(v)) || s.teleprompter)) this.encerrarAoVivo();
       if (this.gravando !== gravava) {
         gravava = this.gravando;
         if (gravava) { this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela(); }
+      }
+      if (this.reunindo !== reunia) {
+        reunia = this.reunindo;
+        if (reunia) {
+          this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela();
+          // Os outros jeitos de ouvir podem mandar o som para fora. Na reunião, só vale a escuta deste PC.
+          if (this.escutaLigada && this.escutaLigada !== 'embutido') this.parar();
+        } else if (v?.sempreOuvindo && !v.mutado && v.ouvir !== 'desligado' && !this.ligado) void this.comecar(false);
       }
       if (this.ditando !== ditava) {
         ditava = this.ditando;
@@ -133,6 +143,7 @@ export class ControleDeVoz {
   private cfg(): ConfigVoz | null { return useEstado.getState().retrato?.config.voz ?? null; }
   private get gravando(): boolean { return gravando({ gravacao: useEstado.getState().retrato?.gravacao ?? undefined }); }
   private get ditando(): boolean { return useEstado.getState().retrato?.ditado?.ligado === true; }
+  private get reunindo(): boolean { return ['anotando', 'pausada', 'fechando'].includes(useEstado.getState().retrato?.reuniao?.etapa ?? ''); }
   private get nome(): string { return useEstado.getState().retrato?.config.nome ?? 'Menoli'; }
 
   /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
@@ -201,6 +212,7 @@ export class ControleDeVoz {
     if (this.cfg()?.falar === 'desligado') { useEstado.setState({ avisoVoz: 'A minha voz está desligada. Ligue no botão de som para eu poder ler.' }); return; }
     if (this.ditando) { useEstado.setState({ avisoVoz: 'Estou mudo enquanto você dita. Pare o ditado e peça de novo.' }); return; }
     if (this.gravando) { useEstado.setState({ avisoVoz: 'Estou mudo no modo gravação. Peça para ler quando terminar de gravar.' }); return; }
+    if (this.reunindo) { useEstado.setState({ avisoVoz: 'Estou mudo enquanto anoto a reunião. Peça para ler quando ela terminar.' }); return; }
     this.encerrarAoVivo();
     this.pararLeitura();
     this.foraAceita = '';
@@ -221,7 +233,7 @@ export class ControleDeVoz {
 
   /** `clicou`: só um clique aceita mandar o texto para uma voz de fora. */
   continuarLeitura(clicou = false): void {
-    if (!this.leitura || this.lendo || this.gravando || this.ditando) return;
+    if (!this.leitura || this.lendo || this.gravando || this.ditando || this.reunindo) return;
     if (clicou) this.foraAceita = this.vozDeFora;
     if (!this.precisaDeClique()) { this.lendo = true; this.falante.ler(this.leitura); }
     this.mostrarLeitura();
@@ -276,6 +288,7 @@ export class ControleDeVoz {
     if (!c || c.ouvir === 'desligado') { useEstado.setState({ janela: 'config', aba: 'voz' }); return; }
     if (c.mutado) { useEstado.setState({ avisoVoz: MUTADO }); return; }
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
+    if (this.reunindo && c.ouvir !== 'embutido') { useEstado.setState({ avisoVoz: 'Durante a reunião, use os botões da faixa. As ordens por voz só funcionam com a escuta deste PC.' }); return; }
     if (this.ligado) return;
     this.ligado = true;
     const vez = ++this.vez;
@@ -400,7 +413,7 @@ export class ControleDeVoz {
 
   private querAoVivo(): boolean {
     const c = this.cfg();
-    return c !== null && !this.gravando && !this.ditando && !useEstado.getState().teleprompter && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
+    return c !== null && !this.gravando && !this.ditando && !this.reunindo && !useEstado.getState().teleprompter && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
   }
 
   private abrirAoVivo(texto: string): void {
@@ -522,6 +535,8 @@ export class ControleDeVoz {
     const limpo = texto.trim();
     if (!limpo) return;
     if (this.aluno) { if (final) this.aluno(limpo); return; }
+    // A conversa da reunião não é com ele. Só passa a ordem dada pelo nome.
+    if (this.reunindo && (!final || !ordemFalada(limpo, this.nome, this.cfg()?.grafias ?? []))) return;
     const { chamou, resto } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
     const { teleprompter, retrato } = useEstado.getState();
     // Jogando, a pessoa fala com os amigos: só o nome chama.
@@ -694,8 +709,8 @@ export class ControleDeVoz {
       this.noLugar = false;
       // Só depois da resposta, porque ela cala o que estiver tocando.
       if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
-    } else if (m.tipo === 'previas' && m.agora && !this.gravando && !this.ditando) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
-    else if (m.tipo === 'previas' && (this.gravando || this.ditando)) return;
+    } else if (m.tipo === 'previas' && m.agora && !this.gravando && !this.ditando && !this.reunindo) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
+    else if (m.tipo === 'previas' && (this.gravando || this.ditando || this.reunindo)) return;
     else if (m.tipo === 'previas') this.previas = m.vozes;
     // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
     else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }

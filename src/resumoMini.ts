@@ -8,13 +8,15 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
   const c = s.retrato?.config;
   const ultima = s.falas.at(-1);
   const d = s.retrato?.ditado;
+  const r = s.retrato?.reuniao;
   return {
     estado: estadoVisual(s),
     frase: cortarFrase((s.escutando && s.parcial) || (s.servidor !== 'dormindo' && s.passo) || ultima?.texto || ''),
     microfone: c?.voz.mutado && c.voz.ouvir !== 'desligado' ? 'mutado' : s.atento ? 'aberto' : 'fechado',
     cor, nome: c?.nome ?? 'Menoli',
-    cartao: s.confirmacao !== null, jogo: s.retrato?.jogo?.ligado === true,
+    cartao: s.confirmacao !== null || r?.etapa === 'pedido', jogo: s.retrato?.jogo?.ligado === true,
     ditado: d?.ligado ? { programa: d.programa, aviso: d.aviso } : null,
+    reuniao: r?.etapa === 'anotando' || r?.etapa === 'pausada' ? { tempo: r.tempo, desde: r.desde } : null,
   };
 }
 

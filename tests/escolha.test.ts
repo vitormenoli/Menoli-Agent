@@ -31,6 +31,10 @@ const PEDIDOS: string[][] = [
   ['quinta tenho dentista às 10, anota aí', 'criar_compromisso'],
   ['o que falta eu fazer hoje?', 'listar_tarefas'],
   ['tira a reunião de amanhã da agenda', 'cancelar_compromisso'],
+  ['o que ficou decidido na reunião de ontem?', 'ler_reuniao'],
+  ['quem ficou de comprar as cadeiras naquela call?', 'ler_reuniao'],
+  ['escreve tudo que o professor falar nessa aula', 'reuniao'],
+  ['guarda essa reunião com o nome Festa', 'salvar_reuniao'],
   ['põe o navegador na metade esquerda e o editor na direita', 'mexer_janela'],
   ['fecha essas abas do chrome que não estou usando', 'fechar_aba'],
   ['volta pra aba do YouTube', 'mudar_aba'],
@@ -268,6 +272,11 @@ describe('Ollama como cérebro', () => {
     expect(pedidos[0]!.cabecalho.authorization).toBe('Bearer segredo-longo');
   });
 
+  it('servidor que diz 200 até para o que não conhece também vai no padrão da OpenAI', async () => {
+    const sse = 'data: {"choices":[{"delta":{"content":"oi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+    const p = criar((u) => (u.endsWith('/v1/chat/completions') ? new Response(sse) : Response.json({ error: 'Unexpected endpoint or method. (POST /api/chat)' })), 'http://localhost:1234/v1');
+    expect((await p.passo(pedido())).texto).toBe('oi');
+  });
   it('modelo que não existe e Ollama desligado viram erro claro', async () => {
     await expect(criar(() => Response.json({ error: 'model "qwen3.5:4b" not found, try pulling it first' }, { status: 404 })).passo(pedido())).rejects.toMatchObject({ codigo: 'modelo' });
     expect(pedidos).toHaveLength(1);

@@ -35,6 +35,7 @@ export class Mini {
     const daMini = (e: Electron.IpcMainEvent) => this.j !== null && !this.j.isDestroyed() && e.sender === this.j.webContents && e.senderFrame !== null && e.senderFrame === this.j.webContents.mainFrame;
     ipcMain.on('mini-voltar', (e) => { if (daMini(e)) this.pedir('grande'); });
     ipcMain.on('mini-parar-ditado', (e) => { if (daMini(e)) f.grande()?.webContents.send('parar-ditado'); });
+    ipcMain.on('mini-reuniao', (e, fazer: unknown) => { if (daMini(e) && (fazer === 'pausar' || fazer === 'continuar' || fazer === 'terminar')) f.grande()?.webContents.send('mandar-na-reuniao', fazer); });
     ipcMain.on('mini-arrastar', (e, fase: unknown) => { if (daMini(e)) this.arrastar(fase); });
     const arrumar = () => { if (this.j?.isVisible()) this.posicionar(); };
     screen.on('display-removed', arrumar);
