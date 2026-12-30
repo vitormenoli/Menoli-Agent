@@ -23,9 +23,12 @@ export function ligar(token: string): void {
   const conectar = () => {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     definirEnvio((m: DoCliente) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); });
+    // Ligação aberta e muda não serve: fecha e tenta outra.
+    const mudez = setTimeout(() => ws.close(), 12_000);
     ws.onopen = () => { espera = 500; ws.send(JSON.stringify({ tipo: 'entrar', token } satisfies DoCliente)); };
-    ws.onmessage = (e) => entregar(JSON.parse(String(e.data)) as DoServidor);
+    ws.onmessage = (e) => { clearTimeout(mudez); entregar(JSON.parse(String(e.data)) as DoServidor); };
     ws.onclose = (e) => {
+      clearTimeout(mudez);
       if (e.code === 4401) return useEstado.setState({ ligado: 'sem-token' });
       useEstado.setState({ ligado: 'caiu', servidor: 'dormindo', confirmacao: null });
       setTimeout(conectar, espera);

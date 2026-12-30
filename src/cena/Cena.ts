@@ -107,9 +107,11 @@ export class Cena {
   }
 
   private mover = (e: PointerEvent): void => { this.ponteiro.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
+  private pausada = false;
+  pausar(sim: boolean): void { this.pausada = sim; this.visivel(); }
   private visivel = (): void => {
     cancelAnimationFrame(this.quadro);
-    if (telaVisivel()) { this.antes = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
+    if (telaVisivel() && !this.pausada) { this.antes = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
   };
 
   mostrar(estado: EstadoNucleo): void { this.estado = estado; }

@@ -14,6 +14,7 @@ import { InicioLinux } from '../app/inicio';
 import { Registro } from '../app/registro';
 import { semConversa } from '../nucleo/erro';
 import { abrirWav, RECEITAS, VozEstudio } from '../servidor/voz/estudio';
+import { VozPronta, type MotorDeEstudio } from '../servidor/voz/pronta';
 import { emWav, MotorDeVoz } from '../servidor/voz/motor';
 
 let pasta: string;
@@ -164,6 +165,67 @@ describe('voz de estúdio e a placa de vídeo', () => {
     const { taxa, pcm } = abrirWav(emWav(new Int16Array([5, -5]).buffer, 24_000));
     expect([taxa, pcm.readInt16LE(0), pcm.readInt16LE(2)]).toEqual([24_000, 5, -5]);
     expect(() => abrirWav(Buffer.from('erro'))).toThrow();
+  });
+});
+
+describe('voz sempre pronta', () => {
+  let programas: string; let mb: number; let jogo: boolean; let feitos: string[]; let segurar: Promise<void> | null;
+  const pc = { programas: async () => `"${programas}","1"`, memoriaLivre: async () => String(mb), jogando: () => jogo };
+  class Falso implements MotorDeEstudio {
+    static n = 0;
+    readonly id = ++Falso.n;
+    vozAtual: number | null = null;
+    get aberto() { return this.vozAtual !== null; }
+    get pacoteAberto() { return this.vozAtual === null ? null : pacoteDaVoz(this.vozAtual); }
+    estaPronta(v: number) { return this.vozAtual === v; }
+    async podeUsar() { return programas !== 'obs64.exe' && mb > 4000; }
+    reservar() { /* nada */ }
+    acordar() { /* nada */ }
+    async aquecer(v: number) { feitos.push(`${this.id}:${v}`); await segurar; if (await this.podeUsar()) this.vozAtual = v; }
+    async falar(): Promise<never> { throw new Error('não usado'); }
+    soltar() { if (this.aberto) feitos.push(`${this.id}:solta`); this.vozAtual = null; }
+    fechar() { this.vozAtual = null; }
+  }
+  const nova = () => new VozPronta(() => new Falso(), pc, undefined, 1e9);
+  const logo = () => new Promise((ok) => setTimeout(ok, 5));
+  beforeEach(() => { programas = 'explorer.exe'; mb = 9000; jogo = false; feitos = []; segurar = null; Falso.n = 0; });
+
+  it('carrega ao abrir, solta para o OBS e volta sozinha', async () => {
+    const v = nova(); v.querer(20, true); await logo();
+    expect(v.estaPronta(20)).toBe(true);
+    programas = 'obs64.exe'; await v.olhar();
+    expect(v.estaPronta(20)).toBe(false);
+    await v.olhar();
+    expect(v.aberto).toBe(false);
+    programas = 'explorer.exe'; await v.olhar();
+    expect(v.estaPronta(20)).toBe(true);
+    v.encerrar();
+  });
+  it('jogo e memória apertada também soltam, e ela só volta com folga', async () => {
+    const v = nova(); v.querer(20, true); await logo(); await v.olhar();
+    jogo = true; await v.olhar(); expect(v.aberto).toBe(false);
+    jogo = false; await v.olhar(); expect(v.estaPronta(20)).toBe(true);
+    await v.olhar(); mb = 1200; await v.olhar(); expect(v.aberto).toBe(false);
+    mb = 4200; await v.olhar(); expect(v.aberto).toBe(false);
+    mb = 9000; await v.olhar(); expect(v.estaPronta(20)).toBe(true);
+    v.encerrar();
+  });
+  it('numa troca de modelo, a voz antiga fala até a nova ficar pronta', async () => {
+    const v = nova(); v.querer(20, true); await logo();
+    let solta: () => void = () => undefined; segurar = new Promise((ok) => { solta = ok; });
+    v.querer(15, true); await logo();
+    expect([v.quemFala(15), v.estaPronta(20)]).toEqual([20, true]);
+    solta(); await logo();
+    expect([v.quemFala(15), v.estaPronta(15)]).toEqual([15, true]);
+    expect(feitos).toEqual(['1:20', '2:15', '1:solta']);
+    v.encerrar();
+  });
+  it('sem a opção, só carrega quando chamam', async () => {
+    const v = nova(); v.querer(20, false); await logo();
+    expect(feitos).toEqual([]);
+    v.adiantar(); await logo();
+    expect(v.estaPronta(20)).toBe(true);
+    v.encerrar();
   });
 });
 

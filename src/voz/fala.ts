@@ -2,6 +2,8 @@ import { emFrases, paraFalar } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { TEXTO_REFERENCIA } from '../../nucleo/vozes';
 import { audio, nivel } from './audio';
+import { AjusteDeSom } from './tom';
+import { VELOCIDADE } from '../../nucleo/ajustes';
 
 const LIMITE = 900;
 
@@ -70,7 +72,7 @@ export class Falante {
       const texto = vozes.length > 1 ? `Voz ${v.nome}.` : '';
       if (texto) this.enfileirar(texto);
       this.dito = `${this.dito} ${TEXTO_PREVIA}`;
-      const f: Frase = { texto: TEXTO_PREVIA, som: pegarPrevia(v.id) };
+      const f: Frase = { texto: TEXTO_PREVIA, som: pegarPrevia(v.id, this.b.cfg()) };
       // Quem toca trata o erro; sem isto, uma prévia que falha antes da vez dela vira erro solto.
       f.som!.catch(() => undefined);
       this.fila.push(f);
@@ -139,6 +141,7 @@ export class Falante {
       f.lang = voz?.lang ?? 'pt-BR';
       if (voz) f.voice = voz;
       f.rate = c.velocidade;
+      f.pitch = 2 ** (c.tom / 12);
       f.volume = Math.min(1, c.volume);
       // O navegador não entrega o som da voz dele, então o movimento segue as palavras.
       let vivo = true;
@@ -169,7 +172,7 @@ export class Falante {
   private gerar(f: Frase): Promise<Som> {
     const corte = new AbortController();
     f.corte = corte;
-    f.som ??= pedirFala(this.b.token, f.texto, corte.signal);
+    f.som ??= pedirFala(this.b.token, f.texto, this.b.cfg(), corte.signal);
     return f.som;
   }
 
@@ -192,14 +195,21 @@ export class Falante {
 
 /** O que as prévias dizem, para o microfone não confundir com a pessoa chamando. */
 const TEXTO_PREVIA = `${TEXTO_REFERENCIA} Como posso te ajudar? Menoli`;
-export async function pegarPrevia(id: number): Promise<Som> {
+/** A prévia da voz em uso sai com o tom e a velocidade escolhidos; as outras, como elas são. */
+export async function pegarPrevia(id: number, c: ConfigVoz | null): Promise<Som> {
   const p = await fetch(`previas/${id}.mp3`);
   if (!p.ok) throw new Error('Não achei a prévia desta voz.');
   const b = await audio().decodeAudioData(await p.arrayBuffer());
-  return new Som(b.sampleRate, b.getChannelData(0));
+  return inteiro(b, c && c.falar === 'embutido' && c.vozEmbutida === id ? new AjusteDeSom(b.sampleRate, c.tom, c.velocidade / VELOCIDADE.normal) : null);
 }
 
-const RESERVA_S = 0.3;
+function inteiro(b: AudioBuffer, ajuste: AjusteDeSom | null): Som {
+  const som = new Som(b.sampleRate, ajuste && !ajuste.parado ? undefined : b.getChannelData(0), ajuste);
+  if (!som.completo) { som.juntar(b.getChannelData(0)); som.acabar(); }
+  return som;
+}
+
+const RESERVA_S = 0.12;
 
 /** Toca um som que ainda pode estar chegando, com pausa e volta. */
 export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pausar(): void; retomar(): void; parar(): void } {
@@ -288,27 +298,35 @@ export class Som {
   completo = false;
   erro: Error | undefined;
   aoChegar: (() => void) | null = null;
-  constructor(readonly taxa: number, inteiro?: Float32Array) {
+  constructor(readonly taxa: number, inteiro?: Float32Array, private readonly ajuste: AjusteDeSom | null = null) {
     this.dados = inteiro ?? new Float32Array(taxa * 10);
     if (inteiro) { this.n = inteiro.length; this.completo = true; }
   }
 
-  juntar(p: Int16Array): void {
+  juntar(cru: Int16Array | Float32Array): void {
+    const f = cru instanceof Float32Array ? cru : Float32Array.from(cru, (x) => x / 32768);
+    this.guardar(this.ajuste ? this.ajuste.processar(f) : f);
+  }
+
+  private guardar(p: Float32Array): void {
+    if (!p.length) return;
     if (this.n + p.length > this.dados.length) { const maior = new Float32Array(Math.max(this.dados.length * 2, this.n + p.length)); maior.set(this.dados.subarray(0, this.n)); this.dados = maior; }
-    for (let i = 0; i < p.length; i++) this.dados[this.n + i] = p[i]! / 32768;
+    this.dados.set(p, this.n);
     this.n += p.length;
     this.aoChegar?.();
   }
 
-  acabar(erro?: Error): void { this.erro = erro; this.completo = true; this.aoChegar?.(); }
+  acabar(erro?: Error): void { if (this.ajuste) this.guardar(this.ajuste.terminar()); this.erro = erro; this.completo = true; this.aoChegar?.(); }
 }
 
-export async function pedirFala(token: string, texto: string, sinal?: AbortSignal, voz?: string): Promise<Som> {
+/** O tom muda aqui na página. A velocidade também, quando a voz não sabe fazer isso sozinha. */
+export async function pedirFala(token: string, texto: string, c: ConfigVoz | null, sinal?: AbortSignal, voz?: string): Promise<Som> {
   const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto, ...(voz ? { voz } : {}) }), ...(sinal ? { signal: sinal } : {}) });
   if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? 'O servidor de voz falhou.');
   const taxa = Number(r.headers.get('x-taxa'));
-  if (!taxa || !r.body) { const b = await audio().decodeAudioData(await r.arrayBuffer()); return new Som(b.sampleRate, b.getChannelData(0)); }
-  const som = new Som(taxa);
+  const ajuste = (t: number) => (c ? new AjusteDeSom(t, c.tom, r.headers.get('x-ritmo') ? c.velocidade / VELOCIDADE.normal : 1) : null);
+  if (!taxa || !r.body) { const b = await audio().decodeAudioData(await r.arrayBuffer()); return inteiro(b, ajuste(b.sampleRate)); }
+  const som = new Som(taxa, undefined, ajuste(taxa));
   void receber(r.body.getReader(), som);
   return som;
 }

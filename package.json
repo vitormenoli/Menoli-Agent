@@ -6,10 +6,10 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "homepage": "https://vitormenoli.github.io/menoli-assistente/",
+  "homepage": "https://vitormenoli.github.io/Menoli-Agent/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vitormenoli/menoli-assistente.git"
+    "url": "git+https://github.com/vitormenoli/Menoli-Agent.git"
   },
   "engines": {
     "node": ">=20.19.0"
@@ -18,7 +18,7 @@
     "start": "node scripts/start.mjs",
     "dev": "node scripts/dev.mjs",
     "build": "vite build && node scripts/build-server.mjs",
-    "build:pages": "vite build --mode pages --outDir dist-pages",
+    "build:pages": "node scripts/montar-docs.mjs && vite build -c vite.site.config.ts && vite build --mode pages --outDir dist-pages/demo",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run test && npm run build && npm run build:pages",
@@ -47,6 +47,7 @@
     "electron": "^45.8.3",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "marked": "^18.4.5",
     "typescript": "~6.0.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
