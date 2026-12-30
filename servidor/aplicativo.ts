@@ -22,7 +22,7 @@ import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
-import { ErroVoz, falar, transcrever } from './voz/local';
+import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
 
 export interface Opcoes {
   deposito: DepositoEmArquivo;
@@ -152,10 +152,11 @@ export class Aplicativo {
         if (req.method !== 'POST' || !this.origemOk(req)) throw new PedidoRuim(403, 'Não permitido.');
         const config = this.o.deposito.ler().config;
         if (caminho === '/api/transcrever') return json(200, { texto: await transcrever(config, this.o.cofre, await corpo(req, MAX_AUDIO)) });
+        if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/falar') {
-          const { texto } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown };
+          const { texto, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
           if (typeof texto !== 'string' || !texto.trim() || texto.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
-          const a = await falar(config, this.o.cofre, texto);
+          const a = await falar(config, this.o.cofre, texto, typeof voz === 'string' && voz ? voz.slice(0, 120) : undefined);
           res.writeHead(200, { ...cab, 'content-type': a.tipo, 'cache-control': 'no-store' });
           return void res.end(a.audio);
         }

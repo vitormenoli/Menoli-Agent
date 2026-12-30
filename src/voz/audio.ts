@@ -43,32 +43,47 @@ export class DetectorDeFala {
   private falando = false;
   private silencio = 0;
   private forte = 0;
+  /** Tempo de som alto nesta fala, sem contar o trecho guardado de antes. */
+  private somMs = 0;
   private antes: Float32Array[] = [];
   private blocos: Float32Array[] = [];
 
-  constructor(private readonly taxa: number, private readonly aoTerminar: (blocos: Float32Array[]) => void) {}
+  /** Aumenta enquanto ele fala e o ambiente faz barulho, para não ficar pausando à toa. */
+  exigencia = 1;
+  /** Quanto silêncio encerra uma fala. */
+  silencioMs = 800;
+
+  constructor(
+    private readonly taxa: number,
+    private readonly aoTerminar: (blocos: Float32Array[], volumeMedio: number) => void,
+    private readonly aoComecar: () => void = () => undefined,
+    private readonly aoDescartar: () => void = () => undefined,
+  ) {}
 
   receber(b: Float32Array): void {
     const v = volume(b);
     const ms = (b.length / this.taxa) * 1000;
-    const alto = v > Math.max(0.012, this.ruido * 3);
+    const alto = v > Math.max(0.012, this.ruido * 3) * this.exigencia;
     if (!this.falando) {
       if (!alto) this.ruido = this.ruido * 0.95 + v * 0.05;
       this.antes.push(b);
       if (this.antes.length > 8) this.antes.shift();
       this.forte = alto ? this.forte + ms : 0;
-      if (this.forte > 90) { this.falando = true; this.silencio = 0; this.blocos = this.antes; this.antes = []; }
+      if (this.forte > 90) { this.falando = true; this.silencio = 0; this.somMs = this.forte; this.blocos = this.antes; this.antes = []; this.aoComecar(); }
       return;
     }
     this.blocos.push(b);
     this.silencio = alto ? 0 : this.silencio + ms;
+    if (alto) this.somMs += ms;
     const duracao = (this.blocos.length * b.length / this.taxa) * 1000;
-    if (this.silencio < 800 && duracao < 25_000) return;
+    if (this.silencio < this.silencioMs && duracao < 25_000) return;
     const pronta = this.blocos;
     this.falando = false;
     this.forte = 0;
     this.blocos = [];
-    if (duracao - this.silencio > 250) this.aoTerminar(pronta);
+    if (this.somMs <= 180) return this.aoDescartar();
+    const fortes = pronta.map(volume).filter((x) => x > 0.012);
+    this.aoTerminar(pronta, fortes.length ? fortes.reduce((s, x) => s + x, 0) / fortes.length : 0);
   }
 }
 

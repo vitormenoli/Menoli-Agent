@@ -53,6 +53,8 @@ export interface ConfigVoz {
   sempreOuvindo: boolean;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
+  /** O que faz ele parar de falar: qualquer fala de verdade ou só o nome. */
+  interromper: 'fala' | 'nome';
   vozNavegador: string;
   velocidade: number;
   /** Servidor no padrão da OpenAI: /audio/transcriptions e /audio/speech. */

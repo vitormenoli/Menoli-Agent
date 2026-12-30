@@ -3,7 +3,10 @@ import type { ResumoProvedor } from '../../nucleo/protocolo';
 import type { Nivel, Tema } from '../../nucleo/tipos';
 import { PALETAS } from '../cena/paletas';
 import { acao, configurar, enviar, useEstado } from '../estado';
+import { pegarToken } from '../ligacao';
+import { audio } from '../voz/audio';
 import { reconhecedor } from '../voz/controle';
+import { pedirFala } from '../voz/fala';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -120,6 +123,39 @@ function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: st
   );
 }
 
+/** Lista as vozes do servidor local. Sem lista, dá para escrever o nome da voz. */
+function EscolherVozLocal({ url, valor, aoMudar }: { url: string; valor: string; aoMudar: (v: string) => void }) {
+  const [vozes, setVozes] = useState<Array<{ id: string; nome: string }>>([]);
+  const [ouvindo, setOuvindo] = useState('');
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    fetch('/api/vozes', { method: 'POST', headers: { authorization: `Bearer ${pegarToken()}` } }).then((r) => r.json()).then((j: { vozes?: typeof vozes }) => { if (vivo) setVozes(j.vozes ?? []); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [url]);
+  const provar = async (id: string) => {
+    setOuvindo(id); setErro('');
+    try {
+      const f = audio().createBufferSource();
+      f.buffer = await pedirFala(pegarToken(), 'Oi! Eu posso falar assim. O que você acha desta voz?', undefined, id);
+      f.connect(audio().destination);
+      f.start();
+    } catch (e) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); }
+    setOuvindo('');
+  };
+  if (!vozes.length) return <Campo nome="Nome da voz"><Texto valor={valor} aoSalvar={aoMudar} /></Campo>;
+  return (
+    <div className="campo"><span>Voz</span>
+      <ul className="vozes" role="radiogroup" aria-label="Voz">
+        {[...(vozes.some((v) => v.id === valor) ? [] : [{ id: valor, nome: valor }]), ...vozes].map((v) => (
+          <li key={v.id}><label><input type="radio" name="voz-local" checked={v.id === valor} onChange={() => aoMudar(v.id)} />{v.nome}</label><button disabled={Boolean(ouvindo)} aria-label={`Ouvir ${v.nome}`} onClick={() => void provar(v.id)}>{ouvindo === v.id ? 'Gerando…' : 'Ouvir'}</button></li>
+        ))}
+      </ul>
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
 export function Voz({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const v = r.config.voz;
@@ -153,6 +189,12 @@ export function Voz({ simples }: { simples?: boolean }) {
       <div className="campo"><span>Como eu falo</span>
         <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ['navegador', 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
       </div>
+      {v.falar !== 'desligado' && v.ouvir !== 'desligado' && (
+        <div className="campo"><span>Me interromper com</span>
+          <Escolha nome="Me interromper com" valor={v.falar === 'local' ? v.interromper : 'nome'} aoMudar={(interromper) => mudar({ interromper })} opcoes={[...(v.falar === 'local' ? [['fala', 'Qualquer fala'] as const] : []), ['nome', 'Só o nome ou "para"']]} />
+          <small>{v.falar === 'local' ? 'Com qualquer fala, eu pauso na hora e continuo se for só barulho.' : 'Para me interromper com qualquer fala, use a voz do servidor local: a do navegador não pode ser pausada direito.'}</small>
+        </div>
+      )}
       {v.falar === 'navegador' && (
         <Campo nome="Voz" dica={vozes.length ? 'Vozes com "Online" ou "Google" no nome são geradas na internet.' : 'Nenhuma voz em português foi encontrada neste navegador.'}>
           <select value={v.vozNavegador} onChange={(e) => mudar({ vozNavegador: e.target.value })}><option value="">Escolher sozinho</option>{vozes.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}</select>
@@ -165,7 +207,7 @@ export function Voz({ simples }: { simples?: boolean }) {
           <Campo nome="Endereço"><Texto valor={v.urlLocal} aoSalvar={(urlLocal) => mudar({ urlLocal })} spellCheck={false} /></Campo>
           <Campo nome="Modelo para ouvir"><Texto valor={v.modeloOuvir} aoSalvar={(modeloOuvir) => mudar({ modeloOuvir })} /></Campo>
           <Campo nome="Modelo para falar"><Texto valor={v.modeloFalar} aoSalvar={(modeloFalar) => mudar({ modeloFalar })} /></Campo>
-          <Campo nome="Nome da voz"><Texto valor={v.vozLocal} aoSalvar={(vozLocal) => mudar({ vozLocal })} /></Campo>
+          {v.falar === 'local' && <EscolherVozLocal url={v.urlLocal} valor={v.vozLocal} aoMudar={(vozLocal) => mudar({ vozLocal })} />}
           <Campo nome="Chave (se o servidor pedir)"><span className="junto"><input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} /><button disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: 'voz', chave }); setChave(''); }}>Guardar</button></span></Campo>
         </fieldset>
       )}

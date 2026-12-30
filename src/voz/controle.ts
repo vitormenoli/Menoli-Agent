@@ -1,4 +1,5 @@
 import type { DoServidor } from '../../nucleo/protocolo';
+import { decidirInterrupcao } from '../../nucleo/interrupcao';
 import { ehEco, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { dizer, enviar, useEstado } from '../estado';
@@ -24,11 +25,15 @@ export class ControleDeVoz {
   private relogioOuviu = 0;
   private relogioSom = 0;
   private semVoz = 0;
+  private detector: DetectorDeFala | null = null;
+  /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
+  private volumeNormal = 0;
+  private relogioPausa = 0;
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
       cfg: () => this.cfg(), token,
-      aoMudar: (falando) => { useEstado.setState({ falando }); if (!falando && this.ligado) this.abrirJanela(); },
+      aoMudar: (falando) => { useEstado.setState({ falando }); this.ajustarDetector(falando); if (!falando && this.ligado) this.abrirJanela(); },
       aoErro: (t) => useEstado.setState({ avisoVoz: t }),
     });
     aoReceber((m) => this.mensagem(m));
@@ -142,10 +147,51 @@ export class ControleDeVoz {
     if (!this.cfg()?.sempreOuvindo) this.parar();
   }
 
-  private ouvido(texto: string, final: boolean): void {
+  private ajustarDetector(falando: boolean): void {
+    if (!this.detector) return;
+    this.detector.silencioMs = falando ? 550 : 800;
+    this.detector.exigencia = 1;
+  }
+
+  private mostrarOuvido(texto: string): void {
+    useEstado.setState({ ouviu: texto });
+    clearTimeout(this.relogioOuviu);
+    this.relogioOuviu = window.setTimeout(() => useEstado.setState({ ouviu: '' }), 6000);
+  }
+
+  /** Começou um som enquanto ele fala: pausa já e decide depois de entender o que era. */
+  private segurarFala(): void {
+    if (!this.falante.podePausar || this.cfg()?.interromper === 'nome') return;
+    this.falante.pausar();
+    clearTimeout(this.relogioPausa);
+    this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 28_000);
+  }
+
+  private continuarFala(): void {
+    clearTimeout(this.relogioPausa);
+    // Cada alarme falso deixa o ouvido mais exigente até o fim desta resposta.
+    if (this.falante.falando && this.detector) this.detector.exigencia = Math.min(4, this.detector.exigencia * 1.4);
+    this.falante.retomar();
+  }
+
+  /** Só na voz do servidor local, em que dá para pausar e o navegador tira o eco do microfone. */
+  private ouvidoNaFala(limpo: string, final: boolean, volume: number): void {
+    const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * 0.35, agora: new Date() });
+    if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
+    if (!final) { this.segurarFala(); clearTimeout(this.relogioPausa); this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 3000); return; }
+    clearTimeout(this.relogioPausa);
+    this.interromper();
+    useEstado.setState({ ouviu: '' });
+    if (d === 'parar') this.fecharJanela();
+    else if (d === 'esperar') this.abrirJanela();
+    else { clearTimeout(this.relogio); this.abertoAte = 0; useEstado.setState({ escutando: false, parcial: '' }); dizer(separarAtivacao(limpo, this.nome).resto); }
+  }
+
+  private ouvido(texto: string, final: boolean, volume = 0): void {
     const limpo = texto.trim();
     if (!limpo) return;
     const { chamou, resto } = separarAtivacao(limpo, this.nome);
+    if (this.falante.podePausar) return this.ouvidoNaFala(limpo, final, volume);
     if (this.falante.falando) {
       // O microfone também pega a voz dele: só o nome ou um "para" claro interrompem.
       if (ehEco(limpo, this.falante.dito)) return;
@@ -155,14 +201,11 @@ export class ControleDeVoz {
     }
     const aberta = Date.now() < this.abertoAte;
     if (!chamou && !aberta) {
-      if (final) {
-        useEstado.setState({ ouviu: limpo });
-        clearTimeout(this.relogioOuviu);
-        this.relogioOuviu = window.setTimeout(() => useEstado.setState({ ouviu: '' }), 6000);
-      }
+      if (final) this.mostrarOuvido(limpo);
       return;
     }
     useEstado.setState({ ouviu: '' });
+    if (volume > 0) this.volumeNormal = this.volumeNormal ? this.volumeNormal * 0.7 + volume * 0.3 : volume;
     if (!final) {
       useEstado.setState({ parcial: resto || limpo });
       this.abrirJanela();
@@ -208,22 +251,23 @@ export class ControleDeVoz {
     let detector: DetectorDeFala | null = null;
     let fila = Promise.resolve();
     return this.microfone((bloco, taxa) => {
-      detector ??= new DetectorDeFala(taxa, (blocos) => {
+      this.detector = detector ??= new DetectorDeFala(taxa, (blocos, volume) => {
         fila = fila.then(async () => {
           const r = await fetch('/api/transcrever', { method: 'POST', headers: { authorization: `Bearer ${this.token}`, 'content-type': 'audio/wav' }, body: paraWav(blocos, taxa) });
           const j = (await r.json()) as { texto?: string; erro?: string };
           if (!r.ok) throw new Error(j.erro);
           if (!this.ligado || this.escutaLigada !== 'local') return;
           if (!j.texto?.trim()) {
+            if (this.falante.falando) return this.continuarFala();
             // Um barulho solto é normal; vários seguidos são sinal de microfone errado ou longe.
             if (++this.semVoz === 3) this.avisarMicrofone({ nome: useEstado.getState().microfone }, 'está pegando som, mas não reconheci nenhuma voz');
             return;
           }
           this.semVoz = 0;
           useEstado.setState({ avisoVoz: '' });
-          this.ouvido(j.texto, true);
-        }).catch((e: unknown) => useEstado.setState({ avisoVoz: e instanceof Error && e.message ? e.message : 'O servidor de voz falhou.' }));
-      });
+          this.ouvido(j.texto, true, volume);
+        }).catch((e: unknown) => { this.falante.retomar(); useEstado.setState({ avisoVoz: e instanceof Error && e.message ? e.message : 'O servidor de voz falhou.' }); });
+      }, () => this.segurarFala(), () => this.continuarFala());
       detector.receber(bloco);
     });
   }

@@ -11,7 +11,7 @@ export function configPadrao(): Config {
     corpo: 'nucleo',
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', vozNavegador: '', velocidade: 1.05,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', interromper: 'fala', vozNavegador: '', velocidade: 1.05,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -60,6 +60,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     falar: um(v.falar, ['navegador', 'local', 'desligado'], a.falar),
     sempreOuvindo: typeof v.sempreOuvindo === 'boolean' ? v.sempreOuvindo : a.sempreOuvindo,
     microfone: texto(v.microfone, 200, a.microfone),
+    interromper: um(v.interromper, ['fala', 'nome'], a.interromper),
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
     velocidade: typeof v.velocidade === 'number' && Number.isFinite(v.velocidade) ? Math.min(1.8, Math.max(0.6, v.velocidade)) : a.velocidade,
     urlLocal: typeof v.urlLocal === 'string' ? urlSegura(v.urlLocal) ?? a.urlLocal : a.urlLocal,

@@ -36,6 +36,10 @@ code, pre, .medidor b, .relogio b, .registro time { font-family: 'JetBrains Mono
 .estado:not(.dormindo)::before { background: var(--cor); box-shadow: 0 0 12px var(--cor); }
 .medidor { width: 46px; height: 4px; border-radius: 2px; background: var(--linha); overflow: hidden; flex-shrink: 0; }
 .medidor i { display: block; height: 100%; background: var(--cor); transform: scaleX(0); transform-origin: left; }
+.vozes { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; border: 1px solid var(--linha); border-radius: 10px; }
+.vozes li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; }
+.vozes li + li { border-top: 1px solid var(--linha); }
+.vozes label { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
 .uso-mic { display: flex; align-items: center; gap: 8px; }
 .estado.erro::before { background: var(--ruim); box-shadow: 0 0 12px var(--ruim); }
 .relogio { text-align: center; display: grid; }

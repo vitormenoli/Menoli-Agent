@@ -11,19 +11,39 @@ export interface Boca {
   aoErro(texto: string): void;
 }
 
+interface Frase { texto: string; som?: Promise<AudioBuffer>; corte?: AbortController }
+
 /** Fala frase por frase, para começar antes de a resposta inteira chegar. */
 export class Falante {
   /** Tudo que foi falado nesta resposta, para separar eco de interrupção. */
   dito = '';
-  private fila: string[] = [];
+  private fila: Frase[] = [];
   private sobra = '';
   private tocando = false;
   private geracao = 0;
   private parada: (() => void) | null = null;
+  private pausado = false;
+  private aoPausar: (() => void) | null = null;
+  private aoRetomar: (() => void) | null = null;
 
   constructor(private readonly b: Boca) {}
 
   get falando(): boolean { return this.tocando; }
+  get emPausa(): boolean { return this.pausado; }
+  /** Só dá para pausar o som que a própria página toca. */
+  get podePausar(): boolean { return this.tocando && this.b.cfg()?.falar === 'local'; }
+
+  pausar(): void {
+    if (!this.podePausar || this.pausado) return;
+    this.pausado = true;
+    this.aoPausar?.();
+  }
+
+  retomar(): void {
+    if (!this.pausado) return;
+    this.pausado = false;
+    this.aoRetomar?.();
+  }
 
   adicionar(texto: string): void {
     this.sobra += texto;
@@ -44,10 +64,15 @@ export class Falante {
 
   calar(): void {
     this.geracao++;
+    this.fila.forEach((f) => f.corte?.abort());
     this.fila = [];
+    this.pausado = false;
     this.sobra = '';
     this.parada?.();
     this.parada = null;
+    this.aoPausar = null;
+    this.aoRetomar?.();
+    this.aoRetomar = null;
     this.mudar(false);
     this.dito = '';
   }
@@ -59,8 +84,9 @@ export class Falante {
     if (this.dito.length + texto.length > LIMITE) texto = `${texto.slice(0, Math.max(0, LIMITE - this.dito.length)).replace(/\s+\S*$/, '')}. O resto está na tela.`;
     this.dito = `${this.dito} ${texto}`;
     if (this.dito.length > LIMITE) this.dito = this.dito.padEnd(LIMITE + 1);
-    this.fila.push(texto);
+    this.fila.push({ texto });
     if (!this.tocando) void this.tocar();
+    else this.adiantar();
   }
 
   private mudar(v: boolean): void {
@@ -74,10 +100,10 @@ export class Falante {
     const g = this.geracao;
     this.mudar(true);
     while (this.fila.length && g === this.geracao) {
-      const texto = this.fila.shift()!;
+      const frase = this.fila.shift()!;
       const c = this.b.cfg();
       if (!c) break;
-      try { await (c.falar === 'local' ? this.local(texto) : this.navegador(texto, c)); } catch (e) {
+      try { await (c.falar === 'local' ? this.local(frase) : this.navegador(frase.texto, c)); } catch (e) {
         if (g === this.geracao) this.b.aoErro(e instanceof Error ? e.message : 'A voz falhou.');
         this.fila = [];
       }
@@ -115,36 +141,80 @@ export class Falante {
     });
   }
 
-  private async local(texto: string): Promise<void> {
+  /** Pede a próxima frase enquanto a atual toca, para não ficar um buraco entre elas. */
+  private adiantar(): void {
+    const f = this.fila[0];
+    if (f && !f.som && this.b.cfg()?.falar === 'local') this.gerar(f).catch(() => undefined);
+  }
+
+  private gerar(f: Frase): Promise<AudioBuffer> {
     const corte = new AbortController();
-    this.parada = () => corte.abort();
+    f.corte = corte;
+    f.som ??= pedirFala(this.b.token, f.texto, corte.signal);
+    return f.som;
+  }
+
+  private async local(f: Frase): Promise<void> {
     const g = this.geracao;
-    const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${this.b.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto }), signal: corte.signal });
-    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? 'O servidor de voz falhou.');
-    const ctx = audio();
-    const som = await ctx.decodeAudioData(await r.arrayBuffer());
+    this.parada = () => f.corte?.abort();
+    const som = await (f.som ?? this.gerar(f));
     if (g !== this.geracao) return;
+    if (this.pausado) await new Promise<void>((ok) => { this.aoRetomar = ok; });
+    if (g !== this.geracao) return;
+    this.adiantar();
+    const ctx = audio();
     await new Promise<void>((ok) => {
-      const fonte = ctx.createBufferSource();
       const medidor = ctx.createAnalyser();
       medidor.fftSize = 512;
+      medidor.connect(ctx.destination);
       const dados = new Float32Array(medidor.fftSize);
-      fonte.buffer = som;
-      fonte.connect(medidor).connect(ctx.destination);
+      let fonte: AudioBufferSourceNode | null = null;
+      let ini = 0;
       let vivo = true;
+      const tocarDe = (posicao: number) => {
+        fonte = ctx.createBufferSource();
+        fonte.buffer = som;
+        fonte.connect(medidor);
+        const esta = fonte;
+        fonte.onended = () => { if (fonte === esta) fim(); };
+        ini = ctx.currentTime - posicao;
+        fonte.start(0, posicao);
+      };
       const mexer = () => {
         if (!vivo) return;
         medidor.getFloatTimeDomainData(dados);
         nivel.fala = Math.min(1, Math.sqrt(dados.reduce((s, x) => s + x * x, 0) / dados.length) * 5);
         requestAnimationFrame(mexer);
       };
-      const fim = () => { if (!vivo) return; vivo = false; ok(); };
-      this.parada = () => { fim(); fonte.stop(); };
-      fonte.onended = fim;
-      fonte.start();
+      const soltar = () => { const s = fonte; fonte = null; try { s?.stop(); } catch { /* já parou */ } };
+      const fim = () => { if (!vivo) return; vivo = false; this.aoPausar = null; this.aoRetomar = null; medidor.disconnect(); ok(); };
+      let parouEm = 0;
+      this.aoPausar = () => { parouEm = ctx.currentTime - ini; soltar(); };
+      this.aoRetomar = () => tocarDe(voltarParaPausa(som.getChannelData(0), som.sampleRate, parouEm));
+      this.parada = () => { soltar(); fim(); };
+      tocarDe(0);
       mexer();
     });
   }
+}
+
+export async function pedirFala(token: string, texto: string, sinal?: AbortSignal, voz?: string): Promise<AudioBuffer> {
+  const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto, ...(voz ? { voz } : {}) }), ...(sinal ? { signal: sinal } : {}) });
+  if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? 'O servidor de voz falhou.');
+  return audio().decodeAudioData(await r.arrayBuffer());
+}
+
+/** Acha a última pausa curta antes do ponto em que ele parou, para voltar no começo de uma palavra. */
+export function voltarParaPausa(som: Float32Array, taxa: number, segundos: number): number {
+  const passo = Math.floor(taxa * 0.02);
+  const fim = Math.min(som.length, Math.floor(segundos * taxa));
+  const limite = Math.max(0, fim - taxa * 2);
+  for (let i = fim - Math.floor(taxa * 0.25); i > limite; i -= passo) {
+    let soma = 0;
+    for (let k = i; k < i + passo; k++) soma += (som[k] ?? 0) ** 2;
+    if (Math.sqrt(soma / passo) < 0.008) return i / taxa;
+  }
+  return limite / taxa;
 }
 
 /** Prefere a voz escolhida; senão, as vozes naturais em português do Brasil. */
