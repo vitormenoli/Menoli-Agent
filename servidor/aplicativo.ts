@@ -115,7 +115,8 @@ export class Aplicativo {
     }
     this.porta = (this.http.address() as { port: number }).port;
     this.relogios.push(
-      setInterval(() => this.assistente.tique(), 1000),
+      // Sem tela aberta ninguém veria o aviso, então o lembrete espera a próxima.
+      setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );

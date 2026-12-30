@@ -117,7 +117,7 @@ export class Assistente {
     if (!vencidos.length) return;
     for (const l of vencidos) {
       const atraso = agora.getTime() - new Date(l.quando).getTime();
-      this.avisar('Lembrete', atraso > 5 * 60_000 ? `Enquanto eu estava desligado, passou o horário de: ${l.texto}` : l.texto, 'info', true);
+      this.avisar('Lembrete', atraso > 5 * 60_000 ? `Passou o horário deste lembrete: ${l.texto}` : l.texto, 'info', true);
     }
     this.d.deposito.mudar((d) => {
       for (const l of vencidos) {
