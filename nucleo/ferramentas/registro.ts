@@ -57,6 +57,8 @@ export interface Resultado {
 export interface Quando {
   /** A IA está agindo com conteúdo de fora na conversa. */
   externo: boolean;
+  /** Quem pediu foi a IA, e o resultado vai para ela. */
+  ia?: boolean;
   pedido: string;
   conversa: number;
   /** Endereços que a pesquisa trouxe ou que já foram lidos nesta conversa. */

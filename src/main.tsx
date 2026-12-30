@@ -11,6 +11,7 @@ import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
 import { ControleDeVoz } from './voz/controle';
+import { continuarReuniao, prepararReuniao } from './voz/reuniao';
 
 contarAparelhos();
 const token = __DEMO__ ? 'demo' : pegarToken();
@@ -22,6 +23,12 @@ if (window.menoliApp) {
   let via = false;
   if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
   window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
+  window.menoliApp.aoMandarNaReuniao?.((fazer) => {
+    if (fazer === 'continuar') return void continuarReuniao();
+    enviar({ tipo: 'reuniao', fazer });
+    // O texto para conferir só existe na janela grande.
+    if (fazer === 'terminar') window.menoliApp!.mini?.('ver');
+  });
   window.menoliApp.aoPararDeVer(() => enviar({ tipo: 'parar_de_ver' }));
   useEstado.subscribe((s) => {
     const ve = (s.retrato?.tela.ate ?? 0) > 0;
@@ -33,5 +40,5 @@ if (window.menoliApp) {
   });
 }
 if (__DEMO__) void import('./demo/demo').then((d) => d.ligarDemo());
-else { atenderPedidos(token); ligar(token); }
+else { atenderPedidos(token); prepararReuniao(token); ligar(token); }
 createRoot(document.getElementById('raiz')!).render(<Socorro><ComVoz value={voz}><App voz={voz} /></ComVoz></Socorro>);

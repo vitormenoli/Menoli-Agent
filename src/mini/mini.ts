@@ -1,6 +1,7 @@
 import '@fontsource-variable/space-grotesk';
 import './mini.css';
 import { MINI_VAZIA, type EstadoMini } from '../../nucleo/mini';
+import { tempoDaMarca } from '../../nucleo/gravacao';
 import { desenhar, parado } from './desenho';
 
 const LADO = 110;
@@ -10,6 +11,7 @@ const FRASE_MS = 7000;
 
 const pegar = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const [mini, tela, mic, faixa, frase, parar] = [pegar('mini'), pegar<HTMLCanvasElement>('nucleo'), pegar('mic'), pegar('faixa'), pegar('frase'), pegar<HTMLButtonElement>('parar')];
+const [pausar, terminar] = [pegar<HTMLButtonElement>('pausar'), pegar<HTMLButtonElement>('terminar')];
 const ponte = window.menoliMini;
 const c = tela.getContext('2d')!;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
@@ -17,6 +19,7 @@ const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 let e: EstadoMini = MINI_VAZIA;
 let volta: ReturnType<typeof setTimeout> | null = null;
 let some: ReturnType<typeof setTimeout> | undefined;
+let relogio: ReturnType<typeof setInterval> | undefined;
 
 function quadro(): void {
   volta = null;
@@ -30,6 +33,13 @@ function quadro(): void {
 }
 function animar(): void { if (volta) clearTimeout(volta); quadro(); }
 
+/** O tempo anda sozinho aqui: a página só conta quando algo muda. */
+function textoDaFaixa(): string {
+  if (e.reuniao) return `${e.reuniao.desde ? 'Anotando' : 'Pausada'} ${tempoDaMarca(e.reuniao.tempo + (e.reuniao.desde ? Math.max(0, Date.now() - e.reuniao.desde) : 0))}`;
+  return e.ditado ? e.ditado.aviso || (e.ditado.programa ? `Ditando em ${e.ditado.programa}` : 'Ditando: clique onde quer escrever') : e.frase;
+}
+const escrever = (texto: string) => { if (frase.textContent !== texto) frase.textContent = texto; };
+
 function mostrar(novo: EstadoMini): void {
   const antes = e;
   e = novo;
@@ -37,11 +47,16 @@ function mostrar(novo: EstadoMini): void {
   mic.hidden = e.microfone === 'fechado';
   mic.classList.toggle('mutado', e.microfone === 'mutado');
   mic.title = e.microfone === 'mutado' ? 'Microfone mutado' : 'Microfone aberto';
-  const texto = e.ditado ? e.ditado.aviso || (e.ditado.programa ? `Ditando em ${e.ditado.programa}` : 'Ditando: clique onde quer escrever') : e.frase;
-  if (frase.textContent !== texto) frase.textContent = texto;
+  const texto = textoDaFaixa();
+  escrever(texto);
+  clearInterval(relogio);
+  if (e.reuniao?.desde) relogio = setInterval(() => escrever(textoDaFaixa()), 1000);
   faixa.classList.toggle('tem', texto !== '');
-  faixa.classList.toggle('ditando', e.ditado !== null);
-  parar.hidden = e.ditado === null;
+  faixa.classList.toggle('ditando', e.ditado !== null || e.reuniao !== null);
+  faixa.classList.toggle('reuniao', e.reuniao !== null);
+  parar.hidden = e.ditado === null || e.reuniao !== null;
+  pausar.hidden = terminar.hidden = e.reuniao === null;
+  pausar.textContent = e.reuniao?.desde ? 'Pausar' : 'Continuar';
   if (e.frase !== antes.frase && e.frase) {
     faixa.classList.add('agora');
     clearTimeout(some);
@@ -55,13 +70,16 @@ document.addEventListener('visibilitychange', animar);
 calmo.addEventListener('change', animar);
 animar();
 
+const botao = (alvo: EventTarget | null) => alvo instanceof HTMLButtonElement;
 parar.addEventListener('click', () => ponte?.pararDitado());
-mini.addEventListener('dblclick', (ev) => { if (ev.target !== parar) ponte?.voltar(); });
+pausar.addEventListener('click', () => ponte?.reuniao(e.reuniao?.desde ? 'pausar' : 'continuar'));
+terminar.addEventListener('click', () => ponte?.reuniao('terminar'));
+mini.addEventListener('dblclick', (ev) => { if (!botao(ev.target)) ponte?.voltar(); });
 
 // Arrastar pela área do Electron engoliria o clique duplo e o passar do mouse.
 let pegou: { x: number; y: number; andou: boolean } | null = null;
 mini.addEventListener('pointerdown', (ev) => {
-  if (ev.button !== 0 || ev.target === parar) return;
+  if (ev.button !== 0 || botao(ev.target)) return;
   pegou = { x: ev.screenX, y: ev.screenY, andou: false };
   mini.setPointerCapture(ev.pointerId);
 });

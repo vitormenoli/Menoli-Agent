@@ -227,5 +227,5 @@ describe('a janelinha no aplicativo', () => {
 
 it('a janelinha não leva React, a cena 3D nem a ligação com o servidor', () => {
   for (const f of ['mini.ts', 'desenho.ts']) expect(readFileSync(join(import.meta.dirname, '..', 'src', 'mini', f), 'utf8')).not.toMatch(/react|three|ligacao|WebSocket|estado'/i);
-  expect(readFileSync(join(import.meta.dirname, '..', 'app', 'ponteMini.ts'), 'utf8').match(/ipcRenderer\.\w+\('[\w-]+'/g)).toHaveLength(4);
+  expect(readFileSync(join(import.meta.dirname, '..', 'app', 'ponteMini.ts'), 'utf8').match(/ipcRenderer\.\w+\('[\w-]+'/g)).toHaveLength(5);
 });

@@ -135,6 +135,22 @@ Ele não escreve em campo de senha, terminal, Executar, Explorador de Arquivos, 
 
 Se outra pessoa falar perto do microfone, a fala dela também é escrita. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz).
 
+### Anotar uma reunião
+
+Diga "começa a reunião", "anota essa aula" ou "anota essa ligação". Aparece um cartão com o que ele vai ouvir, e nada começa antes de você clicar em **Começar**. Precisa da escuta do aplicativo, que transcreve neste PC. Avise as outras pessoas de que você está anotando.
+
+- **O que ele ouve:** o seu microfone, que vira "Você" no texto, e o som do PC, que vira "Outros". Dá para desligar um dos dois no cartão. O som do PC inclui música, vídeos e avisos de outros programas, e só funciona no aplicativo para Windows. Em outro sistema, ele anota só o microfone.
+- **Durante a reunião:** ele não responde e não fala. A faixa no alto e a janelinha do modo mini mostram o tempo, com **Pausar** e **Terminar**. Chamando pelo nome, ele entende "Menoli, marca isso", "pausa a reunião", "continua a reunião" e "termina a reunião". Lembretes aparecem na tela sem som, e os outros avisos esperam o fim. O limite é de 4 horas.
+- **No fim:** confira o texto, mude o nome e escolha **Salvar**, **Resumir com a IA** ou **Descartar**. Salvar cria um arquivo na pasta Reuniões, dentro de Documentos. Antes de resumir, a tela diz para qual IA o texto vai.
+- **Tarefas:** o resumo sugere, você marca as que quer e clica para criar. Com data, vira lembrete.
+- **Depois:** "resume a reunião de ontem", "o que ficou decidido na reunião?" e "quais tarefas saíram da reunião?".
+
+O som não é guardado. Enquanto você não salva nem descarta, o texto fica em um arquivo cifrado com a sua conta do Windows, para uma queda não perder tudo. No macOS e no Linux, esse arquivo só o seu usuário lê.
+
+Ele escreve de ouvido: nomes e números podem sair errados. Com várias pessoas na ligação, todas aparecem como "Outros". Com caixa de som, ele tira do seu lado o que os outros falaram, mas pode sobrar algum pedaço; fone de ouvido evita isso.
+
+Não funciona junto com o ditado, a conversa ao vivo ou o modo gravação. Para mudar o que já vem ligado no cartão, diga "não anota o som do PC nas reuniões" ou use **Configurações**, na aba **Arquivos e agentes**.
+
 ### Cortar silêncios
 
 Tira as pausas de um vídeo ou áudio e salva em um arquivo novo, na mesma pasta. O original não muda.

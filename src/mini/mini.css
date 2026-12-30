@@ -11,6 +11,7 @@ html, body { width: 160px; height: 160px; overflow: hidden; background: transpar
 #frase { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; text-align: center; }
 #faixa.ditando { width: 100%; justify-content: space-between; outline: 1px solid var(--cor); outline-offset: -1px; }
 #faixa.ditando #frase { text-align: left; -webkit-line-clamp: 4; line-clamp: 4; }
-#parar { flex: none; padding: 5px 8px; border: 1px solid rgb(255 255 255 / .35); border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-#parar:hover { background: rgb(255 255 255 / .14); }
+#faixa.reuniao { flex-wrap: wrap; } #faixa.reuniao #frase { flex: 1 0 100%; text-align: center; font-variant-numeric: tabular-nums; }
+#faixa button { flex: none; padding: 5px 8px; border: 1px solid rgb(255 255 255 / .35); border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#faixa button:hover { background: rgb(255 255 255 / .14); }
 @media (prefers-reduced-motion: reduce) { #faixa { transition: none; } }
