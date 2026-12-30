@@ -6,6 +6,7 @@ import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
 import type { Acesso, Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
+import { ferramentasDeAssunto, ListaVista } from './assunto';
 
 export const PULAR = new Set(['node_modules', '$recycle.bin', 'system volume information', 'appdata', 'windows', 'program files', 'program files (x86)', 'programdata', '__pycache__', 'venv']);
 /** No Mac, estes parecem arquivos, mas são pastas que rodam. */
@@ -68,33 +69,36 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     if (boas.length > 1) throw new ErroFerramenta('Achei mais de uma pasta com esse nome. Peça para eu procurar por ela e me diga qual é.');
     return (await lugares.conferir(boas[0]!, acesso)).caminho;
   };
+  const abrirSeguro = async (pedido: string, acesso: Acesso): Promise<string> => {
+    const real = await acharParaAbrir(pedido, acesso);
+    if ((await stat(real)).isDirectory() ? PASTA_QUE_RODA.test(real) : !ABRE.has(extname(real).toLowerCase())) throw new ErroFerramenta('Esse tipo de arquivo eu não abro, por segurança.');
+    await abrir(real);
+    return real;
+  };
+  const vista = new ListaVista();
   const caminho = { type: 'string' as const, description: 'Caminho do arquivo, como veio da busca', maxLength: 1000 };
   return [
     {
       nome: 'buscar_arquivos', titulo: 'Procurar arquivos e pastas', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
-      descricao: 'Procura arquivos e pastas pelo nome, só onde a pessoa liberou.',
+      descricao: 'Procura arquivos e pastas pelo nome, só onde a pessoa liberou. Se ela só souber o assunto, use achar_por_assunto.',
       parametros: esquema({ termo: { type: 'string', description: 'Palavras do nome', maxLength: 200 } }, ['termo']),
       executar: async (a, { deposito, sinal }) => {
         await lugares.preparar();
         const pastas = lugares.raizes(deposito.ler().config);
         if (!pastas.length) throw new ErroFerramenta('Escolha nas configurações em quais pastas eu posso procurar.');
         const { achados, completo } = await buscar(String(a.termo), pastas, sinal);
+        vista.guardar(achados);
         const aviso = completo ? '' : ' Parei no tempo limite, então pode ter mais.';
         if (!achados.length) return { texto: `Não achei nada com o nome "${String(a.termo)}".${aviso}` };
         // Nome de arquivo também é escolhido por outra pessoa, então conta como conteúdo de fora.
-        return { externo: true, fala: `${achados.length === 1 ? 'Achei 1 item' : `Achei ${achados.length} itens`}. Está na tela.`, texto: `Achei ${achados.length}:\n${achados.map((x) => { const r = pastas.find((p) => estaDentro(p, x))!; return `${basename(x)} (${join(basename(r) || r, relative(r, x))})\n${x}`; }).join('\n')}${aviso}` };
+        return { externo: true, fala: `${achados.length === 1 ? 'Achei 1 item' : `Achei ${achados.length} itens`}. Está na tela.`, texto: `Achei ${achados.length}:\n${achados.map((x, i) => { const r = pastas.find((p) => estaDentro(p, x))!; return `${i + 1}. ${basename(x)} (${join(basename(r) || r, relative(r, x))})\n${x}`; }).join('\n')}${aviso}` };
       },
     },
     {
       nome: 'abrir_arquivo', titulo: 'Abrir arquivo ou pasta', grupo: 'arquivos', nivel: 'confirmar', autonoma: 'sempre',
       descricao: 'Abre uma pasta, ou um documento, imagem, áudio ou vídeo no programa padrão. Não abre programas nem scripts.',
       parametros: esquema({ caminho }, ['caminho']), detalhe: (a, c) => acharParaAbrir(String(a.caminho), c),
-      executar: async (a, { deposito }) => {
-        const real = await acharParaAbrir(String(a.caminho), deposito.ler().config);
-        if ((await stat(real)).isDirectory() ? PASTA_QUE_RODA.test(real) : !ABRE.has(extname(real).toLowerCase())) throw new ErroFerramenta('Esse tipo de arquivo eu não abro, por segurança.');
-        await abrir(real);
-        return { texto: `Abrindo ${basename(real)}.` };
-      },
+      executar: async (a, { deposito }) => ({ texto: `Abrindo ${basename(await abrirSeguro(String(a.caminho), deposito.ler().config))}.` }),
     },
     {
       nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
@@ -113,5 +117,6 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
         } finally { await f.close(); }
       },
     },
+    ...ferramentasDeAssunto(lugares, abrirSeguro, vista),
   ];
 }

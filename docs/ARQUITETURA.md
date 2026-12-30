@@ -85,7 +85,10 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Ollama com o qwen3.5:4b, conversando e criando tarefa | Testado de verdade |
 | LM Studio | **Não testado** |
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
-| APIs na nuvem, inclusive Claude, OpenAI e Gemini | **Não testado** com chave real |
+| ChatGPT pelo Codex, com a conta do plano | Testado de verdade no Windows |
+| Conversa ao vivo com o Google, rotinas, formas e modo autônomo | Testado por uma pessoa no Windows |
+| Gemini por chave, conversando por texto | Testado de verdade no Windows |
+| Claude e OpenAI por chave, e as 30 vozes do Google | **Não testado** com chave real |
 | Voz embutida, interromper e chamar pelo nome | Testado no Windows com os modelos reais e vozes sintéticas no lugar do microfone |
 | Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada, e interromper a fala foi testado com o Pocket. Soltar a placa para um jogo em tela cheia **não foi testado** |
 | Tom e velocidade | Medidos em três vozes gravadas em arquivo |

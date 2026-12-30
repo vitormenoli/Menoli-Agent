@@ -278,6 +278,7 @@ export function ferramentasDeFaxina(lugares: Lugares, lixeira: Lixeira, agora = 
     {
       ...base, nome: 'limpar_faxina', titulo: 'Limpar itens da faxina', nivel: 'confirmar', nivelMinimo: 'confirmar',
       descricao: 'Manda para a Lixeira os itens da última faxina que a pessoa escolheu. Use só o que ela disse. Nunca escolha por ela.',
+      pronta: () => ultima !== null && agora() <= ultima.ate,
       parametros: esquema({ escolha: { type: 'string', description: 'Grupos (repetidos, instaladores, vazias) ou números, como "repetidos menos 3" ou "2 e 5"', maxLength: 300 } }, ['escolha']),
       detalhe: async (a, acesso) => {
         const l = escolher(String(a.escolha));
