@@ -142,7 +142,7 @@ export class VozPronta {
 }
 
 /** Cobre a tela inteira, mas não é jogo. */
-const NAO_E_JOGO = 'chrome|msedge|firefox|brave|opera|vivaldi|zen|vlc|mpc-hc64|mpv|powerpnt|menoli|electron|explorer|applicationframehost|video.ui|microsoft.media.player|spotify';
+const NAO_E_JOGO = 'chrome|msedge|firefox|brave|opera|vivaldi|zen|vlc|mpc-hc64|mpv|powerpnt|menoli|electron|explorer|applicationframehost|video.ui|microsoft.media.player|spotify|obs64|obs32|adobe premiere pro|afterfx|resolve|photoshop|code|cursor|windowsterminal|acrobat|acrord32|teams|ms-teams|zoom|mstsc|discord|slack|photos|winword|excel|onenote';
 const SCRIPT = `
 Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class J{[DllImport("shell32.dll")]public static extern int SHQueryUserNotificationState(out int s);[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);}'
 while($true){

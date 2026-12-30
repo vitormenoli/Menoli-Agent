@@ -679,6 +679,7 @@ function EscolherForma({ simples }: { simples?: boolean }) {
 const TEMAS: ReadonlyArray<readonly [Tema, string]> = [['verde', 'Verde'], ['ambar', 'Âmbar'], ['oceano', 'Oceano'], ['violeta', 'Violeta'], ['claro', 'Claro']];
 export function Aparencia({ simples }: { simples?: boolean }) {
   const c = useEstado((s) => s.retrato!.config);
+  const percebeJogo = useEstado((s) => s.retrato!.jogo.percebe);
   return (
     <div className="grade">
       <Campo nome="Meu nome" dica="É por ele que você me chama. Nomes de duas ou mais sílabas são mais fáceis de ouvir."><Texto valor={c.nome} aoSalvar={(nome) => configurar({ nome })} maxLength={24} /></Campo>
@@ -686,7 +687,8 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
-      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
+      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo.</small></div>}
+      {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}
     </div>
   );
 }

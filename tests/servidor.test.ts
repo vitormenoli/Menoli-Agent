@@ -29,6 +29,7 @@ let porta: number;
 let deposito: DepositoEmArquivo;
 let cofre: Cofre;
 let copiarNoPc: (texto: string) => void;
+let jogando = false;
 let vigiando = false;
 
 beforeAll(async () => {
@@ -37,7 +38,7 @@ beforeAll(async () => {
   writeFileSync(join(pasta, 'segredo.txt'), 'não pode sair');
   deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
   cofre = new Cofre(join(pasta, 'chaves'));
-  app = new Aplicativo({ areaDeCopia: { vigia: (f) => { copiarNoPc = f; return { existe: true, ligar: (sim) => { vigiando = sim; }, fechar() {} }; }, copiar: async () => undefined }, deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso() });
+  app = new Aplicativo({ jogoAberto: () => jogando, areaDeCopia: { vigia: (f) => { copiarNoPc = f; return { existe: true, ligar: (sim) => { vigiando = sim; }, fechar() {} }; }, copiar: async () => undefined }, deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso() });
   porta = await app.iniciar(0);
 });
 afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });
@@ -91,6 +92,28 @@ describe('memória e backup pela tela', () => {
     c.ws.close();
   });
 });
+
+it('jogo em tela cheia: avisos falados esperam, lembrete passa, e no fim ele conta', async () => {
+  const c = await entrar();
+  const jogo = () => (c.chegou.filter((m) => m.tipo === 'retrato').at(-1) as Extract<DoServidor, { tipo: 'retrato' }>).retrato.jogo;
+  const avisos = () => c.chegou.flatMap((m) => (m.tipo === 'aviso' ? [m] : []));
+  c.mandar({ tipo: 'falar', id: 'j1', texto: 'vou jogar' });
+  await vi.waitFor(() => expect(jogo()).toMatchObject({ ligado: true, porque: 'pedido' }));
+  const emitir = (m: DoServidor) => (app as unknown as { emitir(m: DoServidor): void }).emitir(m);
+  emitir({ tipo: 'aviso', titulo: 'Download', texto: 'terminou', falar: true, tom: 'ok' });
+  emitir({ tipo: 'aviso', titulo: 'Lembrete', texto: 'tirar o bolo', falar: true, tom: 'info', urgente: true });
+  await vi.waitFor(() => expect(jogo().avisos).toBe(1));
+  expect(avisos().map((a) => a.titulo)).toEqual(['Lembrete']);
+  c.mandar({ tipo: 'falar', id: 'j2', texto: 'parei de jogar' });
+  await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'j2' && m.texto.includes('Download: terminou'))).toBe(true));
+  await vi.waitFor(() => expect(jogo().ligado).toBe(false));
+  jogando = true;
+  await vi.waitFor(() => expect(jogo()).toMatchObject({ ligado: true, porque: 'tela_cheia' }), { timeout: 6000 });
+  c.mandar({ tipo: 'falar', id: 'j3', texto: 'não entra sozinho no modo jogo' });
+  await vi.waitFor(() => expect(jogo().ligado).toBe(false));
+  jogando = false;
+  c.ws.close();
+}, 15_000);
 
 it('o histórico do copiar liga por voz só depois do clique', async () => {
   const c = await entrar();
