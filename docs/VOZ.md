@@ -125,7 +125,7 @@ O eco com caixas de som e o microfone de verdade ainda **não foram medidos**.
 
 **O que não muda.** A primeira frase é entendida neste PC: se for um comando simples, como "volume 40%", nada vai para o Google. As ações pedem a mesma confirmação na tela, e dizer "sim" em voz alta não vale. Sem internet, sem chave ou com erro, o pedido segue pela voz deste PC, ele avisa uma vez e só tenta de novo depois de 5 minutos.
 
-**Não testado:** com uma chave de verdade, o Google de verdade, caixas de som altas e microfone real. Até agora só rodou com um servidor de mentira.
+Testada por uma pessoa no Windows, com chave gratuita e microfone real. **Não testado:** caixas de som altas, macOS e Linux.
 
 ## Servidor local
 
