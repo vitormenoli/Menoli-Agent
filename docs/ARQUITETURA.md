@@ -85,6 +85,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Modo jogo | Regras, avisos e tela testados com um jogo simulado. Com um jogo de verdade em tela cheia: **não testado** |
 | Teleprompter | Rolagem, teclado e espelho vistos em um navegador sem janela. Acompanhar a voz: testado com falas escritas. Tela cheia no aplicativo e microfone de verdade: **não testado** |
 | Histórico do copiar | Regras, limites e tela testados com textos de mentira. Leitura da área de transferência do Windows e avisos dos programas de senha: **não testado** |
+| Modo mini | Regras, posição e ligação com a janela testadas com o Electron simulado, e o desenho visto em um navegador sem janela. A janelinha de verdade, por cima dos programas, sem tomar o teclado, fora do Alt+Tab e fora das fotos: **não testado** em nenhum sistema |
 | Lixeira no macOS e no Linux | **Não testado** |
 | Avisar quando terminar | Testado com arquivos de teste. **Não testado** com um editor de vídeo nem com um navegador baixando |
 | Janelas e abas: arrumar, desfazer, fechar e trocar de aba | **Não testado** em janelas de verdade. A lista de janelas foi testada no Windows; o resto, com janelas simuladas |

@@ -47,7 +47,7 @@ describe('o que vai para a pesquisa', () => {
     ['connect ECONNREFUSED 192.168.0.15:5432', ['192', '5432'], 'connect ECONNREFUSED'],
     ['timeout fe80::1ff:fe23:4567:890a and 2001:db8::1', ['fe80', '2001'], 'timeout'],
     ['Access denied for user \'vitoria\'@\'localhost\' (using password: YES)', ['vitoria'], 'Access denied'],
-    ['Invalid API key: sk-abc123def456ghi789 provided', ['sk-', 'abc123'], 'provided'],
+    ['Invalid API key: sk-teste-falsa-1234 provided', ['sk-', 'falsa'], 'provided'],
     ['Authorization: Bearer abc.def.ghi 401 Unauthorized', ['abc.def'], '401 Unauthorized'],
     ['password=Segredo123 login failed', ['Segredo123'], 'login failed'],
     ['GET https://conta:senha@api.exemplo.com/v1/clientes/88?token=9 500 Internal Server Error', ['exemplo', 'conta', 'clientes', 'token'], '500 Internal Server Error'],

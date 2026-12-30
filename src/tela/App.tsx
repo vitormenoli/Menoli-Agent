@@ -376,6 +376,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
+              {window.menoliApp?.mini && <button aria-label="Modo mini" title="Modo mini: fico pequeno no canto da tela" onClick={() => window.menoliApp!.mini!('mini')}><Icone n="mini" /></button>}
               <button aria-label="Configurações" title="Configurações" onClick={() => useEstado.setState({ janela: 'config' })}><Icone n="ajustes" /></button>
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
             </nav>

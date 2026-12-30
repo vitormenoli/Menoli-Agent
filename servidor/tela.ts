@@ -73,7 +73,7 @@ export class OlhosDoPc implements Olhos {
   private ia = '';
   private relogio: NodeJS.Timeout | null = null;
 
-  constructor(private readonly o: { cfg(): Readonly<Config>; aoMudar(): void; tirar?: Fotografar; sistema?: NodeJS.Platform }) {}
+  constructor(private readonly o: { cfg(): Readonly<Config>; aoMudar(): void; tirar?: Fotografar; /** Tira a janelinha do Menoli da frente da foto. */ semMini?: (sim: boolean) => Promise<void>; sistema?: NodeJS.Platform }) {}
 
   podeVer(c: Readonly<Config>): void {
     if ((this.o.sistema ?? process.platform) !== 'win32') throw new ErroFerramenta('Por enquanto eu só vejo a tela no Windows.');
@@ -84,10 +84,10 @@ export class OlhosDoPc implements Olhos {
     const tirar = this.o.tirar ?? fotografar;
     let r: Cru;
     // A lista é tirada antes e depois da foto, para uma janela que abriu no meio também contar.
-    try { r = await tirar(monitor); } catch (e) {
+    try { await this.o.semMini?.(true); r = await tirar(monitor); } catch (e) {
       console.error('[tela]', e instanceof Error ? e.name : 'erro');
       throw new ErroFerramenta('Não consegui fotografar a tela.');
-    }
+    } finally { void this.o.semMini?.(false); }
     if (r.erro) throw new ErroFerramenta(`Não existe o monitor ${monitor}. Este PC tem ${r.monitores}.`);
     if (r.janelas.some((j) => proibida(j, this.o.cfg().nuncaVer))) throw new ErroFerramenta('Não olhei: nessa tela tem uma janela de senhas ou chaves, banco, navegação privada ou da sua lista de "nunca olhar". Feche ou minimize e peça de novo.');
     const frente = daFrente(r.janelas);

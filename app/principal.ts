@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage,
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { InicioLinux } from './inicio';
+import { Mini } from './mini';
 import { Registro } from './registro';
 
 const ATALHO = 'Control+Alt+M';
@@ -12,6 +13,7 @@ const teste = process.env.MENOLI_TESTE === '1';
 
 let servidor: UtilityProcess | null = null;
 let janela: BrowserWindow | null = null;
+let mini: Mini | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -54,18 +56,23 @@ function daCasa(url: string): boolean {
   try { return origem !== '' && new URL(url).origin === origem; } catch { return false; }
 }
 
+/** A página precisa saber para "volta ao normal" ser sobre a janela. */
+const contarModo = (): void => { janela?.webContents.send('mini-modo', mini !== null && mini.modo !== 'grande'); };
+const daPrincipal = (e: Electron.IpcMainEvent): boolean => janela !== null && e.sender === janela.webContents && e.senderFrame !== null && daCasa(e.senderFrame.url);
+
 async function iniciar(): Promise<void> {
   const url = await ligarServidor();
   origem = new URL(url).origin;
   const s = session.defaultSession;
   s.setPermissionRequestHandler((c, permissao, responder, d) => {
     const tipos = (d as { mediaTypes?: string[] }).mediaTypes ?? [];
-    const pode = permissao === 'media' && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
+    // A janelinha do canto não usa o microfone.
+    const pode = permissao === 'media' && !mini?.ehDela(c) && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
     // O Mac pergunta uma vez, na janela dele, se o app pode usar o microfone.
     if (pode && MAC) void systemPreferences.askForMediaAccess('microphone').then(responder, () => responder(false));
     else responder(pode);
   });
-  s.setPermissionCheckHandler((_c, permissao, de, d) => permissao === 'media' && daCasa(de) && d.mediaType !== 'video');
+  s.setPermissionCheckHandler((c, permissao, de, d) => !mini?.ehDela(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video');
   // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
@@ -87,6 +94,11 @@ async function iniciar(): Promise<void> {
   ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
   ipcMain.on('erro-na-tela', (e, texto: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof texto === 'string') registro.anotar(`[janela] ${texto.slice(0, 300)}`); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
+  mini = new Mini({
+    raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, mostrar: trazer, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
+  });
+  ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
+  ipcMain.on('mini-contar', (e, m: unknown) => { if (daPrincipal(e)) mini?.contar(m); });
   criarJanela(url);
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }
@@ -98,9 +110,14 @@ function ligarServidor(): Promise<string> {
     servidor = p;
     p.stderr?.setEncoding('utf8');
     p.stderr?.on('data', (t: string) => { registro.receber(t); if (teste) process.stderr.write(t); });
-    p.on('message', (m: { tipo?: string; url?: string; texto?: string }) => {
+    p.on('message', (m: { tipo?: string; url?: string; texto?: string; n?: number; sim?: boolean }) => {
       if (m.tipo === 'pronto' && m.url) { pronto = true; ok(m.url); }
       else if (m.tipo === 'erro') falha(new Error(m.texto));
+      else if (m.tipo === 'foto') {
+        mini?.esconderDaFoto(m.sim === true);
+        // O Windows leva um instante para tirar a janelinha da imagem.
+        if (m.sim) setTimeout(() => p.postMessage({ tipo: 'foto-pronta', n: m.n }), 50);
+      }
     });
     p.on('exit', (codigo) => {
       servidor = null;
@@ -134,7 +151,7 @@ function criarJanela(url: string): void {
   });
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
-  j.webContents.on('did-finish-load', avisar);
+  j.webContents.on('did-finish-load', () => { avisar(); contarModo(); });
   // Se a página cair, o microfone fechou junto.
   j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ...escuta, ouvindo: false }; mostrarEscuta(); if (!saindo) j.webContents.reload(); });
   j.webContents.on('unresponsive', () => registro.anotar('[janela] A página parou de responder.'));
@@ -151,6 +168,11 @@ function criarJanela(url: string): void {
 }
 
 function mostrar(): void {
+  trazer();
+  mini?.abriramGrande();
+}
+
+function trazer(): void {
   if (!janela) return;
   if (janela.isMinimized()) janela.restore();
   janela.show();
@@ -201,6 +223,8 @@ function definirInicio(ligar: boolean): void {
 function montarMenu(): void {
   bandeja?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir', click: mostrar },
+    { label: 'Modo mini, no canto da tela', type: 'checkbox', checked: mini?.modo === 'mini', click: () => mini?.pedir(mini.modo === 'mini' ? 'grande' : 'mini') },
+    ...(mini && mini.modo !== 'grande' ? [{ label: mini.modo === 'sumida' ? 'Aparecer na tela' : 'Sumir da tela', click: () => mini?.pedir(mini.modo === 'sumida' ? 'aparecer' : 'sumir') }] : []),
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
     { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
