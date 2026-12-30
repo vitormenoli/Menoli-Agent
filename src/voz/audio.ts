@@ -87,7 +87,7 @@ export class DetectorDeFala {
   }
 }
 
-export interface MicrofoneAberto { nome: string; /** O escolhido não estava ligado, então abriu o padrão. */ trocado: boolean; temSom: boolean; fechar: () => void }
+export interface MicrofoneAberto { nome: string; /** O escolhido não estava ligado, então abriu o padrão. */ trocado: boolean; temSom: boolean; /** Quando chegou o último sinal, mesmo fraco. */ sinalEm: number; fechar: () => void }
 
 /** Abre o microfone para medir o volume e, no modo local, entregar os blocos de som. */
 export async function abrirMicrofone(microfone: string, nome = '', aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
@@ -110,10 +110,12 @@ export async function abrirMicrofone(microfone: string, nome = '', aoBloco?: (b:
   no.port.onmessage = (e: MessageEvent<Float32Array>) => {
     const v = volume(e.data);
     if (v > 0.0003) aberto.temSom = true;
+    // Um microfone no mudo manda zero. Quarto quieto ainda tem um chiado.
+    if (v > 0.00003) aberto.sinalEm = Date.now();
     nivel.microfone = Math.min(1, v * 9);
     aoBloco?.(e.data, ctx.sampleRate);
   };
-  const aberto: MicrofoneAberto = { nome: fluxo.getAudioTracks()[0]?.label ?? '', trocado, temSom: false, fechar: () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; if (proprio) void proprio.close(); } };
+  const aberto: MicrofoneAberto = { nome: fluxo.getAudioTracks()[0]?.label ?? '', trocado, temSom: false, sinalEm: Date.now(), fechar: () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; if (proprio) void proprio.close(); } };
   fonte.connect(no);
   return aberto;
 }

@@ -69,6 +69,10 @@ export interface ConfigVoz {
   pastaModelos: string;
   vozNavegador: string;
   velocidade: number;
+  /** Em semitons, sobre a voz escolhida. Trocar de voz volta para zero. */
+  tom: number;
+  /** Deixa a voz de estúdio carregada enquanto a placa estiver livre. */
+  semprePronta: boolean;
   /** De 0,05 a 1,5. Acima de 1, um limitador segura os picos. */
   volume: number;
   /** Servidor no padrão da OpenAI: /audio/transcriptions e /audio/speech. */

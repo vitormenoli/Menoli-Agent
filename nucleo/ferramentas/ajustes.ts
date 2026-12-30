@@ -1,4 +1,4 @@
-import { acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, OPCOES, TAMANHO, VELOCIDADE, VOLUME, type Opcao } from '../ajustes';
+import { acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
 import { esquema } from '../esquema';
 import type { DoServidor } from '../protocolo';
 import { normalizar } from '../texto';
@@ -18,6 +18,8 @@ export interface Painel {
   /** Bytes que faltam para usar a voz. Nulo quando ela não existe neste sistema. */
   faltaBaixar(id: number): number | null;
   baixarVoz(id: number): void;
+  /** A voz de estúdio ainda precisa carregar: a prévia gravada toca no lugar dela. */
+  vozDemora(id: number): boolean;
   cerebros(): Array<{ id: string; nome: string; pronto: boolean; nuvem: boolean }>;
   modelos(id: string): Promise<string[]>;
   aparelhos(): Aparelhos;
@@ -31,7 +33,7 @@ export interface Painel {
 
 type Mudanca = Record<string, unknown>;
 const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'cerebro', 'provedores', 'voz'];
-const DA_VOZ = ['volume', 'velocidade', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'interromper', 'grafias'];
+const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
 export function soPermitido(m: Mudanca): Mudanca {
@@ -61,19 +63,38 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   const acharNoPainel = (valor: string) => acharVoz(valor, p.ler().voz.vozEmbutida, (id) => p.vozPronta(id));
   const comoVoltar = () => (p.aparelhos().noAplicativo ? 'aperte Ctrl, Alt e M, ou use Voltar a ouvir na bandeja' : 'use o botão do microfone');
 
-  const resolver = async (opcao: Opcao, valor: string): Promise<{ m?: Mudanca; texto: string }> => {
+  const resolver = async (opcao: Opcao, valor: string): Promise<{ m?: Mudanca; texto: string; previa?: number }> => {
     const c = p.ler();
     const v = c.voz;
     const semMudar = (texto: string) => ({ texto });
     switch (opcao) {
+      case 'tom': {
+        const novo = novoTom(valor, v.tom);
+        if (novo === null) throw new ErroFerramenta('Mais fino ou mais grosso?');
+        if (novo !== v.tom) {
+          const nota = novo === 0 ? 'voltei ao tom normal desta voz' : `estou falando mais ${novo > v.tom ? 'fino' : 'grosso'}`;
+          return { m: { voz: { tom: novo } }, texto: `Pronto, ${nota}. Assim está bom?` };
+        }
+        if (Math.abs(novo) < TOM_DA_FALA.max) return semMudar('O tom já está assim.');
+        const outras = v.falar === 'embutido' ? vozesParecidas(v.vozEmbutida, novo < 0, (id) => p.vozPronta(id)) : [];
+        return semMudar(`Cheguei no limite: esta voz não fica mais ${novo < 0 ? 'grossa' : 'fina'} que isso.${outras.length ? ` ${outras.length > 1 ? 'Combinam com o que você quer' : 'Combina com o que você quer'}: ${lista(outras.map((x) => nomeDaVoz(x.id)))}. Para trocar, diga "coloca a voz" e o nome.` : ''}`);
+      }
       case 'voz': {
+        if (soTom(valor)) return resolver('tom', valor);
         const voz = acharNoPainel(valor);
         if (!voz) throw new ErroFerramenta('Não achei essa voz. Diga "quais vozes você tem" para ouvir a lista.');
         const falta = p.faltaBaixar(voz.id);
         if (falta === null) throw new ErroFerramenta(`A voz ${nomeDaVoz(voz.id)} ainda não existe para este sistema.`);
         if (!p.vozPronta(voz.id)) { p.baixarVoz(voz.id); return semMudar(`Comecei a baixar a voz ${nomeDaVoz(voz.id)}. Quando terminar, eu aviso e já passo a usar.`); }
         if (v.falar === 'embutido' && v.vozEmbutida === voz.id) return semMudar(/\b(?:gross|grav|fin[oa]|agud)/.test(normalizar(valor)) ? 'Das vozes que já estão no PC, esta é a que mais combina com isso.' : 'Já estou com essa voz.');
-        return { m: { voz: { falar: 'embutido', vozEmbutida: voz.id } }, texto: `Pronto, agora eu falo assim. Esta é a voz ${nomeDaVoz(voz.id)}.` };
+        const m = { voz: { falar: 'embutido', vozEmbutida: voz.id, tom: 0 } };
+        if (p.vozDemora(voz.id)) return { m, texto: `Pronto. Esta é a voz ${nomeDaVoz(voz.id)}, que está carregando e já entra no lugar.`, previa: voz.id };
+        return { m, texto: `Pronto, agora eu falo assim. Esta é a voz ${nomeDaVoz(voz.id)}.` };
+      }
+      case 'voz_pronta': {
+        const quer = ligar(valor);
+        if (quer === v.semprePronta) return semMudar(quer ? 'Já deixo a voz sempre pronta.' : 'Já solto a voz quando fico parado.');
+        return { m: { voz: { semprePronta: quer } }, texto: quer ? 'Pronto, deixo a voz sempre carregada. Gravador, editor, render e jogo continuam na frente.' : 'Certo, solto a placa de vídeo quando fico parado. A primeira fala depois disso pode demorar um pouco.' };
       }
       case 'volume': {
         const novo = novoNumero(valor, v.volume, VOLUME);
@@ -82,7 +103,6 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         return { m: { voz: { volume: novo } }, texto: `Pronto, volume em ${porCento(novo)}. Assim está bom?` };
       }
       case 'velocidade': {
-        if (v.falar === 'embutido' && v.vozEmbutida > 10) throw new ErroFerramenta('Esta voz não deixa mudar a velocidade. As vozes leves, de 1 a 10, deixam.');
         const novo = novoNumero(valor, v.velocidade, VELOCIDADE);
         if (novo === null) throw new ErroFerramenta('Mais rápido ou mais devagar?');
         if (novo === v.velocidade) return semMudar('Já estou nessa velocidade, não passo disso.');
@@ -166,18 +186,21 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (nome, número, "outra", "mulher calma", "mais grossa", "mais fina"), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
-        if (a.opcao !== 'voz') return null;
+        if (a.opcao !== 'voz' || soTom(String(a.valor))) return null;
         const voz = acharNoPainel(String(a.valor));
         const falta = voz && !p.vozPronta(voz.id) ? p.faltaBaixar(voz.id) : null;
         return voz && falta !== null ? { titulo: 'Baixar uma voz nova', detalhe: `${nomeDaVoz(voz.id)}\nDownload de ${tamanhoFalado(falta)}` } : null;
       },
-      executar: async (a) => {
-        const { m, texto } = await resolver(a.opcao as Opcao, String(a.valor));
+      executar: async (a, { origem, pedido }) => {
+        if (origem === 'ia' && a.opcao === 'voz' && !pediuVoz(pedido)) throw new ErroFerramenta('A pessoa não pediu outra voz. Para falar mais fino ou mais grosso, use a opção tom.');
+        const { m, texto, previa } = await resolver(a.opcao as Opcao, String(a.valor));
         if (!m) return { texto };
         const antes = inverso(p.ler() as unknown as Mudanca, soPermitido(m));
+        // Antes de mudar: a prévia cobre o tempo de a voz nova carregar.
+        if (previa) p.emitir({ tipo: 'previas', vozes: [{ id: previa, nome: nomeDaVoz(previa) }], agora: true });
         await p.mudar(m);
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };
       },
@@ -196,7 +219,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
           return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
         }
-        return { texto: `Posso mudar minha voz, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
+        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
       },
     },
     {

@@ -24,7 +24,9 @@ describe('entende o pedido sem IA', () => {
     ['só para se eu falar seu nome', 'interromper'], ['para com qualquer fala', 'interromper'], ['muda seu nome para Jorge', 'nome'], ['quero te chamar de Bia', 'nome'], ['aprende a ouvir o seu nome', 'ensinar_nome'],
     ['muda a cor para azul', 'cor'], ['fica roxo', 'cor'], ['fica maior', 'tamanho'], ['aumenta o núcleo', 'tamanho'], ['usa o Ollama', 'cerebro'], ['usa o OpenRouter', 'cerebro'], ['usa o microfone da webcam', 'microfone'], ['muda a sua voz para a mulher animada', 'voz'], ['troca a IA para o Claude Code', 'cerebro'], ['muda o modelo para sonnet', 'modelo'],
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
-    ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'voz'], ['troca pra voz mais grossa', 'voz'], ['fala mais grosso', 'voz'], ['fala mais fino', 'voz'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
+    ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'tom'], ['troca pra voz mais grossa', 'tom'], ['fala mais grosso', 'tom'], ['fala mais fino', 'tom'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
+    ['voz mais grave', 'tom'], ['tom normal', 'tom'], ['engrossa um pouco a voz', 'tom'], ['fala com a voz um pouco mais fina', 'tom'], ['fala menos fino', 'tom'], ['coloca outra voz mais grave', 'voz'], ['coloca uma voz de homem grave', 'voz'],
+    ['deixa a voz sempre pronta', 'voz_pronta'], ['não deixa a voz carregada', 'voz_pronta'], ['libera a placa de vídeo', 'voz_pronta'],
     ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
     ['deixa meu amigo falar', 'ouvir_convidado'], ['escuta o convidado', 'ouvir_convidado'], ['escuta só a minha voz', 'ouvir_convidado'],
     ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
@@ -34,7 +36,7 @@ describe('entende o pedido sem IA', () => {
   it.each([
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
-    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['usa uma lista sem filtro repetido no código', null],
+    ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['deixa a linha mais fina', null], ['corta mais fino', null], ['volta ao normal', null], ['usa uma lista sem filtro repetido no código', null],
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([['tá muito alto', 'volume', 'mais baixo'], ['tá muito baixo', 'volume', 'mais alto'], ['tá muito acelerado', 'velocidade', 'mais devagar'], ['tá muito lento', 'velocidade', 'mais rápido']])('logo depois de ele falar: %s', (frase, opcao, valor) => expect(interpretar(frase, agora, true)).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
@@ -58,10 +60,12 @@ describe('números e nomes falados', () => {
     expect(acharVoz('voz masculina', 7, nada)?.id).toBe(20);
     expect(acharVoz('sete', 1, nada)?.id).toBe(7);
     expect(acharVoz('99', 1, nada)).toBeNull();
-    expect(acharVoz('grossa', 7, nada)?.id).toBe(10);
-    expect(acharVoz('mais grosso', 21, (id) => id <= 10 || id === 20 || id === 21 || id === 26)?.id).toBe(20);
-    expect(acharVoz('mais grave', 21, (id) => id === 15 || id === 20)?.id).toBe(15);
-    expect(acharVoz('mais fino', 20, (id) => id === 21 || id === 22)?.id).toBe(22);
+    expect(acharVoz('grossa', 7, nada)).toBeNull();
+    expect(acharVoz('homem mais grosso', 21, (id) => id <= 10 || id === 20 || id === 21 || id === 26)?.id).toBe(20);
+    expect(acharVoz('voz de homem mais grave', 21, (id) => id === 15 || id === 20)?.id).toBe(15);
+    expect(acharVoz('outra mais grave', 21, (id) => id >= 20 && id <= 25)?.nome).toMatch(/^Mulher/);
+    expect(acharVoz('outra mais grave', 20, (id) => id === 15 || id === 20 || id === 21)?.id).toBe(15);
+    expect(acharVoz('voz de mulher mais fina', 20, (id) => id === 21 || id === 22)?.id).toBe(22);
     expect(acharVoz('outra', 10, (id) => id <= 10)?.id).toBe(1);
   });
   it('cérebro: o nome mais comprido ganha', () => { expect(acharCerebro('claude')).toBe('claude-code'); expect(acharCerebro('a api do Claude')).toBe('anthropic'); expect(acharCerebro('banana')).toBeNull(); });
@@ -78,6 +82,7 @@ let hora: Date;
 let assistente: Assistente;
 let registro: Registro;
 let filtro = false;
+let demora = false;
 const cfg = () => deposito.ler().config;
 const resposta = () => (saidas.filter((s) => s.tipo === 'resposta').at(-1) as Extract<DoServidor, { tipo: 'resposta' }>).texto;
 const falar = async (t: string) => { await assistente.falar(crypto.randomUUID(), t); return resposta(); };
@@ -94,7 +99,7 @@ beforeEach(() => {
     ...ferramentasDoCriador(async () => lista),
     ...ferramentasDeAjuste({
       ler: cfg, mudar: async (m) => { deposito.mudar((d) => { const antes = d.config.cerebro; d.config = juntarConfig(d.config, m); if (antes !== d.config.cerebro) assistente.esquecerConversa(); }); },
-      emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
+      emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), vozDemora: (id) => demora && id > 10, faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
       cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }],
       modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos, convidado: () => filtro, desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
       apertar: async () => { const l = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes'); deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(l.map((f) => [f.nome, 'confirmar'])) }); }); return l.length; },
@@ -111,6 +116,50 @@ describe('muda e desfaz', () => {
     expect(cfg()).toEqual({ ...antes, voz: { ...antes.voz, volume: 0.4 } });
     await falar('volta como estava');
     expect(cfg()).toEqual(antes);
+  });
+  it('"mais fino" muda só o tom, soma até o limite, e desfaz', async () => {
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { voz: { falar: 'embutido', vozEmbutida: 20 } }); });
+    prontas = new Set([20, 21, 22, 15]);
+    await falar('Menoli, fala mais fino');
+    expect(cfg().voz).toMatchObject({ vozEmbutida: 20, tom: 1.5 });
+    await falar('fala um pouco mais grosso');
+    expect(cfg().voz.tom).toBe(0.75);
+    await falar('volta como estava');
+    expect(cfg().voz.tom).toBe(1.5);
+    await falar('fala bem mais grosso'); await falar('fala bem mais grosso'); await falar('fala bem mais grosso');
+    expect(cfg().voz).toMatchObject({ vozEmbutida: 20, tom: -4 });
+    const r = await falar('fala mais grosso');
+    expect(r).toMatch(/limite/);
+    expect(r).not.toMatch(/Mulher/);
+    expect(cfg().voz).toMatchObject({ vozEmbutida: 20, tom: -4 });
+    await falar('coloca a voz homem calmo do VoxCPM');
+    expect(cfg().voz).toMatchObject({ vozEmbutida: 15, tom: 0 });
+    await falar('volta como estava');
+    expect(cfg().voz).toMatchObject({ vozEmbutida: 20, tom: -4 });
+    await falar('tom normal');
+    expect(cfg().voz.tom).toBe(0);
+  });
+  it('a IA não troca de voz quando a pessoa só pediu mais fino', async () => {
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', voz: { falar: 'embutido', vozEmbutida: 20 } }); });
+    prontas = new Set([20, 23]);
+    ia = (_p, n) => (n % 2 ? chamar('ajustar', { opcao: 'voz', valor: 'mulher jovem' }) : { texto: 'ok', chamadas: [] });
+    for (const f of ['mais fino, menoli, essa fala sua ficou grossa', 'gostei, só que queria isso um tiquinho mais agudo sabe', 'me conta uma piada curta']) { await falar(f); expect(cfg().voz.vozEmbutida, f).toBe(20); }
+    await falar('eu acho que prefiro ouvir uma mulher falando comigo daqui em diante, tudo bem');
+    expect(cfg().voz.vozEmbutida).toBe(23);
+  });
+  it('voz que ainda carrega toca a prévia gravada na hora', async () => {
+    prontas = new Set([20]); demora = true;
+    expect(await falar('coloca a voz homem calmo')).toMatch(/carregando/);
+    demora = false;
+    const i = saidas.findIndex((s) => s.tipo === 'previas');
+    expect(saidas[i]).toMatchObject({ agora: true, vozes: [{ id: 20 }] });
+    expect(i).toBeLessThan(saidas.findIndex((s) => s.tipo === 'resposta'));
+  });
+  it('voz sempre pronta, por voz e com volta', async () => {
+    await falar('não deixa a voz carregada');
+    expect(cfg().voz.semprePronta).toBe(false);
+    await falar('volta como estava');
+    expect(cfg().voz.semprePronta).toBe(true);
   });
   it('desfazer o nome devolve também o que foi ensinado', async () => {
     deposito.mudar((d) => { d.config.voz.grafias = ['manoli']; });

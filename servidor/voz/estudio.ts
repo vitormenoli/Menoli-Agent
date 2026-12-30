@@ -2,21 +2,22 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { pacoteDaVoz, PACOTES, TEXTO_REFERENCIA, type PacoteId } from '../../nucleo/vozes';
+import { MEMORIA_MB, pacoteDaVoz, PACOTES, TEXTO_REFERENCIA, type PacoteId } from '../../nucleo/vozes';
 import { arquivoDoPacote, PROGRAMA_ESTUDIO } from './modelos';
 
 const PARADO_MS = 10 * 60_000;
-const VIGIAR_MS = 30_000;
+/** O servidor de voz não solta o modelo sozinho: quem decide é o VozPronta. */
+const NUNCA_MS = 2_000_000_000;
 /** Gravador, editores e quem renderiza têm preferência na placa de vídeo. */
 const OCUPAM = /^(?:obs64|obs32|adobe premiere pro|afterfx|resolve|capcut|blender|ffmpeg)\.exe$/i;
 
-interface Motor { familia: string; taxa: number; memoriaMb: number; inteiro?: boolean; carregar?: Record<string, string>; pedido?: Record<string, unknown>; padrao?: Record<string, string> }
+interface Motor { familia: string; taxa: number; inteiro?: boolean; carregar?: Record<string, string>; pedido?: Record<string, unknown>; padrao?: Record<string, string> }
 const MOTORES: Record<PacoteId, Motor> = {
-  qwen: { familia: 'qwen3_tts', taxa: 24_000, memoriaMb: 3200, pedido: { language: 'Portuguese' } },
-  vox: { familia: 'voxcpm2', taxa: 48_000, memoriaMb: 3500, padrao: { retry_badcase: 'false' } },
-  imita: { familia: 'qwen3_tts', taxa: 24_000, memoriaMb: 3500, pedido: { language: 'Portuguese' } },
-  chatterbox: { familia: 'chatterbox', taxa: 24_000, memoriaMb: 3500, inteiro: true, pedido: { language: 'pt' } },
-  pocket: { familia: 'pocket_tts', taxa: 24_000, memoriaMb: 0, carregar: { 'pocket_tts.language': 'portuguese' } },
+  qwen: { familia: 'qwen3_tts', taxa: 24_000, pedido: { language: 'Portuguese' } },
+  vox: { familia: 'voxcpm2', taxa: 48_000, padrao: { retry_badcase: 'false' } },
+  imita: { familia: 'qwen3_tts', taxa: 24_000, pedido: { language: 'Portuguese' } },
+  chatterbox: { familia: 'chatterbox', taxa: 24_000, inteiro: true, pedido: { language: 'pt' } },
+  pocket: { familia: 'pocket_tts', taxa: 24_000, carregar: { 'pocket_tts.language': 'portuguese' } },
 };
 
 /** Como cada voz é feita: por descrição, seguindo um áudio nosso ou pronta no modelo. */
@@ -58,37 +59,43 @@ export function abrirWav(b: Buffer): { taxa: number; pcm: Buffer } {
   throw new Error('O áudio veio incompleto.');
 }
 
-export interface OlhosDoPc { programas(): Promise<string>; memoriaLivre(): Promise<string> }
-const pcDeVerdade: OlhosDoPc = {
+export interface OlhosDoPc { programas(): Promise<string>; memoriaLivre(): Promise<string>; /** Jogo em tela cheia na frente. */ jogando?(): boolean }
+export const memoriaDoPacote = (p: PacoteId): number => MEMORIA_MB[p];
+/** Verdadeiro quando gravador, editor, render ou jogo está com a placa. */
+export async function olharPrograma(pc: OlhosDoPc): Promise<boolean> {
+  if (pc.jogando?.()) return true;
+  return (await pc.programas()).split('\n').some((l) => OCUPAM.test(l.slice(1, l.indexOf('"', 1))));
+}
+export const pcDeVerdade: OlhosDoPc = {
   programas: () => rodar('tasklist', ['/fo', 'csv', '/nh']),
   memoriaLivre: () => rodar('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits']),
 };
 
-/** Voz de estúdio: um processo escondido, que larga a memória quando fica parado ou quando a placa é de outro. */
+/** Voz de estúdio: um processo escondido com um modelo carregado. */
 export class VozEstudio {
+  /** Dois processos podem abrir juntos numa troca, cada um com o seu arquivo. */
+  private static n = 0;
   private filho: ChildProcess | null = null;
   private ligando: Promise<string> | null = null;
   private pacote: PacoteId | null = null;
   private usadoEm = 0;
-  /** Modelo que já falou desde que abriu: antes disso, a primeira frase ainda espera ele carregar. */
-  private pronto: PacoteId | null = null;
-  private aquecendo = false;
+  /** Voz que já falou desde que abriu. Outra voz do mesmo modelo ainda precisa preparar a referência dela, uns 2 s. */
+  private pronto: number | null = null;
+  private aquecendo: AbortController | null = null;
+  private soltarNoFim = false;
   private esperando = 0;
   private reservada = false;
   private falando = 0;
   private visto = { em: 0, ocupada: false, mb: Number.NaN };
-  private vigia: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private readonly base: () => string, private readonly dados: string, private readonly referencias: string, private readonly pc: OlhosDoPc = pcDeVerdade, private readonly vigiarMs = VIGIAR_MS, private readonly aoCarregar: (sim: boolean) => void = () => undefined) {}
+  constructor(private readonly base: () => string, private readonly dados: string, private readonly referencias: string, private readonly pc: OlhosDoPc = pcDeVerdade, private readonly aoCarregar: (sim: boolean) => void = () => undefined, private readonly sempre: () => boolean = () => false) {}
 
-  estaPronta(voz: number): boolean { const p = pacoteDaVoz(voz); return p !== null && this.pronto === p && this.carregado(p); }
+  estaPronta(voz: number): boolean { const p = pacoteDaVoz(voz); return p !== null && this.pronto === voz && this.carregado(p); }
+  get pacoteAberto(): PacoteId | null { return this.filho ? this.pacote : null; }
+  /** Voz pronta para falar já, ou nulo. */
+  get vozAtual(): number | null { return this.pronto !== null && this.estaPronta(this.pronto) ? this.pronto : null; }
   get aberto(): boolean { return this.filho !== null; }
-  private carregado(p: PacoteId): boolean { return this.filho !== null && this.pacote === p && Date.now() - this.usadoEm < PARADO_MS; }
-
-  private async olhar(): Promise<boolean> {
-    const programas = await this.pc.programas();
-    return programas.split('\n').some((l) => OCUPAM.test(l.slice(1, l.indexOf('"', 1))));
-  }
+  private carregado(p: PacoteId): boolean { return this.filho !== null && this.pacote === p && (this.sempre() || Date.now() - this.usadoEm < PARADO_MS); }
 
   /** Guarda a placa para outro modelo que está carregando. Ao soltar, olha a memória de novo. */
   reservar(sim: boolean): void { this.reservada = sim; this.visto.em = 0; }
@@ -100,32 +107,23 @@ export class VozEstudio {
     if (!PACOTES.find((x) => x.id === p)!.placa) return true;
     if (this.reservada) return false;
     if (Date.now() - this.visto.em > 15_000) {
-      const [ocupada, memoria] = await Promise.all([this.olhar(), this.pc.memoriaLivre()]);
+      const [ocupada, memoria] = await Promise.all([olharPrograma(this.pc), this.pc.memoriaLivre()]);
       this.visto = { em: Date.now(), ocupada, mb: Number.parseInt(memoria, 10) };
     }
-    if (this.visto.ocupada) { this.soltarPlaca(); return false; }
-    return this.carregado(p) || !(this.visto.mb < MOTORES[p].memoriaMb);
+    if (this.visto.ocupada) { this.soltar(); return false; }
+    return this.carregado(p) || !(this.visto.mb < MEMORIA_MB[p]);
   }
 
-  /** Com a voz já carregada, continua olhando: quem abrir o OBS no meio ganha a placa de volta. */
-  private vigiar(): void {
-    this.vigia ??= setInterval(() => void this.olhar().then((ocupada) => {
-      if (!ocupada) return;
-      this.visto = { em: Date.now(), ocupada, mb: this.visto.mb };
-      this.soltarPlaca();
-    }), this.vigiarMs);
-    this.vigia.unref();
-  }
-
-  /** Espera a frase que está sendo gerada, que leva poucos segundos. */
-  private soltarPlaca(): void {
-    if (this.filho && !this.falando && PACOTES.find((x) => x.id === this.pacote)?.placa) this.fechar();
+  /** Solta a placa. Espera a frase que está sendo gerada, que leva poucos segundos, mas não um modelo ainda carregando. */
+  soltar(): void {
+    this.visto.em = 0;
+    if (this.falando && !this.aquecendo) this.soltarNoFim = true; else this.fechar();
   }
 
   private ligar(p: PacoteId): Promise<string> {
-    if (this.pacote !== p) this.fechar();
+    if (this.pacote !== p) this.encerrarProcesso();
     this.pacote = p;
-    this.ligando ??= this.abrir(p).catch((e: unknown) => { this.fechar(); throw e; });
+    this.ligando ??= this.abrir(p).catch((e: unknown) => { this.encerrarProcesso(); throw e; });
     return this.ligando;
   }
 
@@ -135,9 +133,9 @@ export class VozEstudio {
     const m = MOTORES[pacote];
     const placa = PACOTES.find((x) => x.id === pacote)!.placa;
     mkdirSync(this.dados, { recursive: true });
-    const config = join(this.dados, 'voz-estudio.json');
+    const config = join(this.dados, `voz-estudio${(VozEstudio.n = 1 - VozEstudio.n) || ''}.json`);
     writeFileSync(config, JSON.stringify({
-      host: '127.0.0.1', port: porta, backend: placa ? 'vulkan' : 'cpu', ...(placa ? {} : { threads: 4 }), lazy_load: true, max_loaded_models: 1, idle_unload_ms: PARADO_MS,
+      host: '127.0.0.1', port: porta, backend: placa ? 'vulkan' : 'cpu', ...(placa ? {} : { threads: 4 }), lazy_load: true, max_loaded_models: 1, idle_unload_ms: NUNCA_MS,
       models: [{ id: 'estudio', family: m.familia, path: join(base, arquivoDoPacote(pacote)), task: 'tts', mode: m.inteiro ? 'offline' : 'streaming', ...(m.padrao ? { default_request_options: m.padrao } : {}), ...(m.carregar ? { load_options: m.carregar } : {}) }],
     }));
     const p = spawn(join(base, PROGRAMA_ESTUDIO), ['--config', config, '--no-ui'], { windowsHide: true, stdio: 'ignore' });
@@ -146,7 +144,6 @@ export class VozEstudio {
     const caiu = () => { morreu = true; if (this.filho === p) { this.filho = null; this.ligando = null; this.pronto = null; } };
     p.once('error', caiu);
     p.once('exit', caiu);
-    if (placa) this.vigiar();
     const url = `http://127.0.0.1:${porta}`;
     for (let i = 0; i < 100 && !morreu; i++) {
       if (await fetch(`${url}/health`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok, () => false)) return url;
@@ -178,11 +175,11 @@ export class VozEstudio {
     const m = MOTORES[p];
     const extra = this.pedido(voz);
     this.falando++;
-    const frio = this.pronto !== p || !this.carregado(p);
+    const frio = !this.estaPronta(voz);
     if (frio) this.esperar(1);
-    const carregou = () => { this.pronto = p; if (frio) this.esperar(-1); };
+    const carregou = () => { this.pronto = voz; if (frio) this.esperar(-1); };
     let acabou = false;
-    const acabar = () => { if (acabou) return; acabou = true; this.falando--; if (this.visto.ocupada) this.soltarPlaca(); };
+    const acabar = () => { if (acabou) return; acabou = true; this.falando--; if (this.soltarNoFim && !this.falando) this.fechar(); };
     try {
       const url = await this.ligar(p);
       const r = await fetch(`${url}/v1/audio/speech`, {
@@ -211,28 +208,46 @@ export class VozEstudio {
     } catch (e) { if (frio) this.esperar(-1); acabar(); throw e; }
   }
 
+  /** A placa baixa o relógio quando fica parada, e a primeira frase sai uns 0,2 s mais tarde. Um "Oi" sem som acorda ela. */
+  acordar(): void {
+    const voz = this.vozAtual;
+    if (voz === null || this.falando || Date.now() - this.usadoEm < 8000) return;
+    this.usadoEm = Date.now();
+    void (async () => { for await (const _ of (await this.falar('Oi.', voz, AbortSignal.timeout(5000))).pedacos) { /* sem som */ } })().catch(() => undefined);
+  }
+
   /** Carrega antes da primeira resposta, para ela não esperar tanto. */
   async aquecer(voz: number): Promise<void> {
     const p = pacoteDaVoz(voz);
-    if (!p || this.aquecendo || this.carregado(p)) return;
-    this.aquecendo = true;
+    if (!p || this.estaPronta(voz)) return;
+    this.aquecendo?.abort();
+    const corte = new AbortController();
+    this.aquecendo = corte;
     try {
-      if (!(await this.podeUsar(voz)) || this.carregado(p)) return;
-      this.pronto = null;
+      if (!(await this.podeUsar(voz)) || this.estaPronta(voz) || corte.signal.aborted) return;
+      // Abrir outro modelo fecha este: deixa a frase que está saindo terminar.
+      for (let i = 0; i < 200 && this.falando && this.pacote !== p && !corte.signal.aborted; i++) await new Promise((ok) => setTimeout(ok, 100));
       this.usadoEm = Date.now();
-      for await (const _ of (await this.falar('Oi.', voz, AbortSignal.timeout(60_000))).pedacos) { break; }
-    } catch { this.usadoEm = 0; } finally { this.aquecendo = false; }
+      // Um modelo grande em HD leva até 40 s na primeira vez.
+      for await (const _ of (await this.falar('Oi.', voz, AbortSignal.any([corte.signal, AbortSignal.timeout(90_000)]))).pedacos) { /* até o fim, para a primeira frase não achar a placa ocupada */ }
+    } catch { /* a próxima fala tenta de novo */ } finally { if (this.aquecendo === corte) this.aquecendo = null; }
   }
 
   fechar(): void {
+    this.aquecendo?.abort();
+    this.aquecendo = null;
+    this.encerrarProcesso();
+  }
+
+  /** Sem cancelar o aquecimento, que pode ser justamente quem está abrindo o próximo modelo. */
+  private encerrarProcesso(): void {
     const p = this.filho;
     this.filho = null;
     this.ligando = null;
     this.pacote = null;
     this.pronto = null;
     this.usadoEm = 0;
-    if (this.vigia) clearInterval(this.vigia);
-    this.vigia = null;
+    this.soltarNoFim = false;
     p?.kill();
   }
 }

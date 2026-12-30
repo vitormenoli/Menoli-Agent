@@ -51,6 +51,7 @@ function Legenda() {
   const servidor = useEstado((s) => s.servidor);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const carregandoVoz = useEstado((s) => s.carregandoVoz);
+  const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const caixa = useRef<HTMLDivElement>(null);
   const pergunta = falas.findLast((f) => f.de === 'voce');
   const ultima = falas.at(-1);
@@ -64,7 +65,8 @@ function Legenda() {
           {resposta.texto.replace(/\*\*/g, '')}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
-        : !pergunta && !parcial && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
+        : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
+      {microfoneMudo && servidor === 'dormindo' && <div className="mic-mudo" role="status"><b>Seu microfone está no mudo</b>{microfoneMudo}. Ligue o som nele para eu te ouvir.</div>}
       {carregandoVoz && <p className="autor" role="status">Carregando a voz…</p>}
       {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
     </div>
@@ -173,13 +175,14 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   );
   const cerebro = retrato && (retrato.config.cerebro === 'comandos' ? null : retrato.provedores.find((p) => p.id === retrato.config.cerebro));
   const mudo = retrato?.config.voz.falar === 'desligado';
+  const microfoneMudo = useEstado((s) => s.microfoneMudo);
   return (
     <>
       <Palco />
       {retrato && (
         <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
           <header className="topo">
-            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : microfoneMudo && estado === 'dormindo' ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">

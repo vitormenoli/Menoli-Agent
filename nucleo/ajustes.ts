@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'ensinar_nome', 'perguntar_antes'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -24,6 +24,8 @@ export interface Faixa { min: number; max: number; passo: number; normal: number
 export const VOLUME: Faixa = { min: 0.05, max: 1.5, passo: 0.2, normal: 1 };
 export const VELOCIDADE: Faixa = { min: 0.6, max: 1.8, passo: 0.15, normal: 1.05 };
 export const TAMANHO: Faixa = { min: 0.6, max: 1.4, passo: 0.2, normal: 1 };
+
+export const TOM_DA_FALA: Faixa = { min: -4, max: 4, passo: 1.5, normal: 0 };
 
 /** "40%", "no máximo", "mais alto" ou "um pouco menor" viram o novo valor. Nulo quando não deu para entender. */
 export function novoNumero(texto: string, atual: number, f: Faixa): number | null {
@@ -55,13 +57,56 @@ const MODELOS_DE_VOZ: ReadonlyArray<readonly [RegExp, PacoteId]> = [
   [/\b(?:qwen|quen|kuen)\w*.*\bdescricao\b/, 'qwen'], [/\b(?:qwen|quen|kuen)/, 'imita'], [/\b(?:vox|voxcpm)/, 'vox'], [/\bchatter/, 'chatterbox'], [/\bpocket/, 'pocket'],
 ];
 
-const GRAVE = /\b(?:gross[oa]|grave|graves|encorpad[oa])\b/;
-const FINA = /\b(?:fin[oa]|fininh[oa]|agud[oa])\b/;
+const GRAVE = /\b(?:gross[oa]|grave|graves|encorpad[oa]|engross\w+)\b/;
+const FINA = /\b(?:fin[oa]|fininh[oa]|agud[oa]|afin(?:a|e|ar))\b/;
+const HOMEM = /\b(?:homem|masculin[oa])\b/;
+const MULHER = /\b(?:mulher|feminin[oa])\b/;
+const OUTRA = /\b(?:outra|proxima|diferente)\b/;
+const ehHomem = (id: number): boolean => TOM[id]! < 160;
+const ehMulher = (id: number): boolean => TOM[id]! > 180;
+
+/** Novo tom, em semitons, sobre a voz de agora. Nulo quando a frase não fala de tom. */
+export function novoTom(texto: string, atual: number): number | null {
+  const n = normalizar(texto);
+  const certo = (v: number) => Math.round(Math.min(TOM_DA_FALA.max, Math.max(TOM_DA_FALA.min, v)) * 100) / 100;
+  if (/\b(?:normal|padrao|original)\b/.test(n)) return 0;
+  const doTom = /\btom\b/.test(n);
+  const sobe = FINA.test(n) || (doTom && /\b(?:alt[oa]|sob[ea]|suba|aument\w+)\b/.test(n));
+  const desce = GRAVE.test(n) || (doTom && /\b(?:baix[oa]|abaix\w+|diminu\w+)\b/.test(n));
+  const exato = /^(?:tom )?(?:para |em )?([+-]?)(\d(?:[.,]\d+)?)$/.exec(n);
+  if (exato) return certo(Number(`${exato[1]}${exato[2]!.replace(',', '.')}`));
+  if (sobe === desce) return null;
+  const lado = (sobe ? 1 : -1) * (/\bmenos\b/.test(n) ? -1 : 1);
+  if (/\bmaximo\b/.test(n)) return lado * TOM_DA_FALA.max;
+  const forca = /\b(?:um pouco|pouquinho|tiquinho|leve)\b/.test(n) ? 0.5 : /\b(?:muito|bem|bastante)\b/.test(n) ? 2 : 1;
+  return certo(atual + lado * TOM_DA_FALA.passo * forca);
+}
+
+/** "Mais fino" é só tom. Trocar de voz exige falar em outra voz, homem, mulher ou no nome dela. */
+export function pedeOutraVoz(texto: string): boolean {
+  const n = normalizar(limparPontas(texto));
+  if (OUTRA.test(n) || HOMEM.test(n) || MULHER.test(n) || MODELOS_DE_VOZ.some(([r]) => r.test(n))) return true;
+  if (/\bvoz (?:numero )?(?:\d+|[a-z]+)\b/.test(n) && numeroNaFrase(n.replace(/\bum[a]? (?=voz|pouco|pouquinho)/g, '')) !== null) return true;
+  const palavras = new Set(n.match(/[a-z]+/g) ?? []);
+  return VOZES.some((v) => v.pacote !== 'leve' && normalizar(v.nome).split(' ').some((p) => palavras.has(p) || (/^calm[oa]$/.test(p) && (palavras.has('calmo') || palavras.has('calma')))));
+}
+const falaDeTom = (n: string): boolean => GRAVE.test(n) || FINA.test(n) || /\btom\b/.test(n);
+export const soTom = (texto: string): boolean => falaDeTom(normalizar(texto)) && !pedeOutraVoz(texto);
+/** A IA só troca de voz se a pessoa falou de voz. */
+export const pediuVoz = (pedido: string): boolean => !soTom(pedido) && (/\bvoz(?:es)?\b/.test(normalizar(pedido)) || pedeOutraVoz(pedido));
+
+/** Até duas vozes já baixadas, do mesmo gênero, que vão além no mesmo sentido. */
+export function vozesParecidas(atual: number, grave: boolean, pronta: (id: number) => boolean): VozEmbutida[] {
+  const genero = ehHomem(atual) ? ehHomem : ehMulher;
+  return VOZES.filter((v) => v.id !== atual && v.pacote !== 'leve' && !v.nome.startsWith('Robô') && genero(v.id) && pronta(v.id) && (grave ? TOM[v.id]! < TOM[atual]! : TOM[v.id]! > TOM[atual]!))
+    .sort((a, b) => (TOM[a.id]! - TOM[b.id]!) * (grave ? 1 : -1)).slice(0, 2);
+}
 /** A mais grave ou a mais aguda que já está no PC. As leves só entram quando não há outra, porque soam pior. */
-function acharPeloTom(n: string, pronta: (id: number) => boolean): VozEmbutida {
+function acharPeloTom(n: string, atual: number, pronta: (id: number) => boolean): VozEmbutida {
   const grave = GRAVE.test(n);
-  const mulher = /\b(?:mulher|feminin[oa])\b/.test(n) || (!grave && !/\b(?:homem|masculin[oa])\b/.test(n));
-  const doGenero = VOZES.filter((v) => (mulher ? TOM[v.id]! > 180 : TOM[v.id]! < 160) && !v.nome.startsWith('Robô'));
+  // Sem dizer homem ou mulher, continua no gênero da voz de agora.
+  const mulher = MULHER.test(n) || (!HOMEM.test(n) && !ehHomem(atual));
+  const doGenero = VOZES.filter((v) => (mulher ? ehMulher(v.id) : ehHomem(v.id)) && !v.nome.startsWith('Robô') && !(OUTRA.test(n) && v.id === atual));
   const boas = doGenero.filter((v) => v.pacote !== 'leve' && v.pacote !== 'pocket' && pronta(v.id));
   return (boas.length ? boas : doGenero.filter((v) => v.pacote === 'leve')).sort((a, b) => (TOM[a.id]! - TOM[b.id]!) * (grave ? 1 : -1))[0]!;
 }
@@ -69,11 +114,11 @@ function acharPeloTom(n: string, pronta: (id: number) => boolean): VozEmbutida {
 /** Acha a voz pelo jeito que a pessoa falou. Entre nomes iguais, prefere o modelo em uso, depois um já baixado. */
 export function acharVoz(texto: string, atual: number, pronta: (id: number) => boolean): VozEmbutida | null {
   const n = normalizar(limparPontas(texto));
-  if (/\b(?:outra|proxima|diferente)\b/.test(n)) {
+  if (GRAVE.test(n) || FINA.test(n)) return pedeOutraVoz(n) ? acharPeloTom(n, atual, pronta) : null;
+  if (OUTRA.test(n) && !HOMEM.test(n) && !MULHER.test(n)) {
     const prontas = VOZES.filter((v) => pronta(v.id));
     return prontas.length > 1 ? prontas[(prontas.findIndex((v) => v.id === atual) + 1) % prontas.length]! : null;
   }
-  if (GRAVE.test(n) || FINA.test(n)) return acharPeloTom(n, pronta);
   const modelo = MODELOS_DE_VOZ.find(([r]) => r.test(n))?.[1];
   const semModelo = n.replace(/\b(?:qwen|quen|voxcpm|vox)\w*/g, '');
   const numero = numeroNaFrase(semModelo.replace(/\bum[a]? (?=voz|homem|mulher)/g, ''));
@@ -106,6 +151,7 @@ export function acharCerebro(texto: string): string | null {
 type PedidoAjuste = { acao: string; args: Record<string, string> };
 const ajuste = (opcao: Opcao, valor: string): PedidoAjuste => ({ acao: 'ajustar', args: { opcao, valor } });
 const MUDA = '(?:coloca|coloque|bota|bote|poe|ponha|muda|mude|mudar|troca|troque|trocar|usa|use|usar|quero|deixa|deixe|ajusta|ajuste|ajustar|configura|escolhe|seleciona)';
+const SO_DE_TOM = new RegExp(`^(?:(?:${MUDA}|volta|volte|fala|fale|falar|falando|voce|sua|seu|a|o|as|com|uma|um|de|da|do|no|na|para|pra|pro|voz|tom|mais|menos|ainda|so|agora|pouco|pouquinho|tiquinho|bem|muito|bastante|maximo|normal|padrao|original|alto|alta|baixo|baixa|sobe|suba|aumenta|aumente|abaixa|abaixe|diminui|gross[oa]|grave|encorpad[oa]|fin[oa]|fininh[oa]|agud[oa]|engross[ae]|afina|afine)(?: |$))+$`);
 const DE_FORA = /\b(?:d[oe]|n[oa]) (?:meu |minha )?(?:pc|computador|windows|mac|sistema|youtube|spotify|video|musica|jogo|navegador|chrome|obs|tv|fone|microfone|arquivo|projeto)\b/;
 
 /** Só devolve algo quando entendeu mesmo. O resto segue para a IA. `recente`: ele acabou de falar ou de mudar um ajuste. */
@@ -153,7 +199,10 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:(?:fala|fale|falar) )?(?:(?:um pouco|um pouquinho|bem|muito) )?mais (?:rapido|devagar|lento)$/.test(n)) return ajuste('velocidade', n);
   if (/^(?:abaixa|abaixe|baixa|baixe|aumenta|aumente|sobe|suba)(?: so)? um (?:pouco|pouquinho|tiquinho)(?: mais)?$/.test(n)) return ajuste('volume', n);
   if (/^(?:fala|fale|falar) (?:bem )?(?:devagar|rapido)$/.test(n)) return ajuste('velocidade', n);
-  if (/^(?:(?:fala|fale|falar) )?(?:(?:um pouco|bem|muito) )?(?:com (?:a )?voz )?mais (?:gross[oa]|grave|fin[oa]|agud[oa])$/.test(n)) return ajuste('voz', n);
+  if (/^(?:deixa|deixe|mantem|mantenha|fica com|quero) (?:a |sua )*voz (?:sempre )?(?:pronta|carregada|ligada)(?: sempre| o tempo todo)?$/.test(n)) return ajuste('voz_pronta', 'sim');
+  if (/^(?:nao (?:deixa|deixe|precisa|mantem|mantenha)|(?:para|pare) de|desliga|desligue|tira|tire)(?: (?:de )?(?:deixar|manter|ficar com))? (?:a |sua )*voz (?:sempre )?(?:pronta|carregada)(?: sempre| o tempo todo)?$/.test(n) || /^(?:libera|libere|solta|solte) a (?:placa(?: de video)?|gpu)$/.test(n)) return ajuste('voz_pronta', 'não');
+  // A frase inteira precisa ser sobre a fala: "deixa a linha mais fina" é outra coisa.
+  if (falaDeTom(n) && !pedeOutraVoz(n) && SO_DE_TOM.test(n) && /\b(?:mais|menos|voz|tom|fala|fale|falar|falando|engross\w+|afin\w+)\b/.test(n) && novoTom(n, 0) !== null) return ajuste('tom', n);
   // "Tá muito alto" pode ser sobre o vídeo, então só vale logo depois de ele falar.
   const queixa = recente ? /^(?:(?:ta|esta|ficou)(?: falando)? )?(?:muito )?(alto|baixo|rapido|acelerado|lento|devagar)(?: demais)?$/.exec(n) : null;
   if (queixa && / /.test(n)) return ({ alto: ajuste('volume', 'mais baixo'), baixo: ajuste('volume', 'mais alto'), lento: ajuste('velocidade', 'mais rápido'), devagar: ajuste('velocidade', 'mais rápido') } as Record<string, PedidoAjuste>)[queixa[1]!] ?? ajuste('velocidade', 'mais devagar');
@@ -164,8 +213,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:ajusta|ajuste|ajustar|muda|mude|mudar|troca|troque|trocar|configura) (?:(?:a|de) )?(?:sua )?voz$/.test(n)) return { acao: 'ver_ajustes', args: { assunto: 'vozes' } };
   const voz = depois(new RegExp(`^(?:${MUDA}|fala|fale)\\b(?: (?:a|as|sua|para|pra|de|com|uma|na|outra)\\b)*? (?:voz)\\b(?: (?:para|pra|por|de|do|da|a)\\b)*|^voz (?=\\d|${Object.keys(UNIDADES).join('|')}\\b)`));
   if (voz !== null && !DE_FORA.test(n)) {
-    const outra = /\boutra voz\b/.test(n) ? 'outra' : voz;
-    if (outra && (outra === 'outra' || acharVoz(outra, 0, () => true))) return ajuste('voz', outra);
+    const outra = /\boutra voz\b/.test(n) ? `outra ${voz}`.trim() : voz;
+    if (outra && (OUTRA.test(outra) || acharVoz(outra, 1, () => true))) return ajuste('voz', outra);
   }
 
   const microfone = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra|pro)\\b)* microfone\\b(?: (?:para|pra|pro|por|o|do|da)\\b)*`));
