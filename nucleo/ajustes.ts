@@ -5,7 +5,7 @@ import { acharVozGoogle } from './vozGoogle';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo', 'internet'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo', 'internet'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -25,6 +25,7 @@ export interface Faixa { min: number; max: number; passo: number; normal: number
 export const VOLUME: Faixa = { min: 0.05, max: 1.5, passo: 0.2, normal: 1 };
 export const VELOCIDADE: Faixa = { min: 0.6, max: 1.8, passo: 0.15, normal: 1.05 };
 export const TAMANHO: Faixa = { min: 0.6, max: 1.4, passo: 0.2, normal: 1 };
+export const BRILHO: Faixa = { min: 0.2, max: 1.6, passo: 0.25, normal: 1 };
 
 export const TOM_DA_FALA: Faixa = { min: -4, max: 4, passo: 1.5, normal: 0 };
 
@@ -260,6 +261,13 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const cor = acharCor(n);
   if (cor && (new RegExp(`^${MUDA}\\b(?: (?:a|sua|para|pra|de|do|o|seu|nucleo)\\b)* cor\\b`).test(n) || new RegExp(`^(?:fica|fique|${MUDA} (?:o |seu )*(?:nucleo|tema))\\b(?: (?:para|pra|na cor|em|de))* \\p{L}+$`, 'u').test(n))) return ajuste('cor', cor);
   if (/^(?:fica|fique) (?:(?:um pouco|bem|muito) )?(?:maior|menor)$|^(?:aumenta|aumente|diminui|diminua|deixa|deixe) (?:o )?(?:seu )?(?:nucleo|tamanho)(?: do (?:seu )?nucleo)?(?: (?:maior|menor|no maximo|no minimo|normal))?$/.test(n) && novoNumero(n, 1, TAMANHO) !== null) return ajuste('tamanho', n);
+
+  // O brilho do monitor é outra coisa.
+  if (n.split(' ').length <= 10 && /\b(?:brilho|brilhando|brilha|brilhe)\b/.test(n) && !/\b(?:tela|monitor|windows|pc|computador|notebook|celular|video|foto|imagem)\b/.test(n)) {
+    if (new RegExp(`^(?:${MUDA}|aumenta|aumente|diminui|diminua|abaixa|abaixe|baixa|baixe|reduz|reduza|sobe|suba|fica|fique|brilha|brilhe|menos|mais|brilho)\\b`).test(n) && novoNumero(n, 1, BRILHO) !== null) return ajuste('brilho', n);
+    if (/\b(?:ta|esta)\b.*\b(?:forte|alto|exagerado|ofuscando)\b/.test(n)) return ajuste('brilho', 'menos');
+    if (/\b(?:ta|esta)\b.*\b(?:fraco|baixo|apagado)\b/.test(n)) return ajuste('brilho', 'mais');
+  }
 
   if (/\b(?:windows|computador|pc|sistema|mac)\b/.test(n)) {
     if (/^(?:nao (?:abre|abra|inicia|inicie|liga|ligue)|(?:para|pare) de (?:abrir|iniciar|ligar))(?: mais)?(?: sozinho| junto)?(?: com| quando) (?:o |eu ligar o )?(?:windows|computador|pc|sistema|mac)(?: ligar| iniciar)?$/.test(n)) return ajuste('iniciar_com_o_sistema', 'não');

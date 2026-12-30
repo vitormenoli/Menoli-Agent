@@ -655,6 +655,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       <div className="campo"><span>Cor</span><div className="temas" role="radiogroup" aria-label="Cor">{TEMAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={c.tema === id} onClick={() => configurar({ tema: id })} style={{ '--c': PALETAS[id].base, '--f': PALETAS[id].fundo } as React.CSSProperties}><i />{nome}</button>)}</div></div>
       <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
+      {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
     </div>
   );
