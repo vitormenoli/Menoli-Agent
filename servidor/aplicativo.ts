@@ -16,6 +16,8 @@ import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
+import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
+import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -23,7 +25,10 @@ import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
+import { Busca } from './busca';
 import { Cofre } from './cofre';
+import { lerPagina } from './pagina';
+import { baixar } from './rede';
 import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
@@ -114,6 +119,7 @@ export class Aplicativo {
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
+  private readonly busca: Busca;
   private readonly plugins: Plugins;
   private readonly copias: Copias;
   private readonly assistente: Assistente;
@@ -162,6 +168,7 @@ export class Aplicativo {
       });
     });
     const lugares = new Lugares();
+    this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null) });
     const vista = new ListaVista();
     this.copias = new Copias({
       pasta: join(o.pastaDados, 'copias'), deposito, versao: o.versao, mudou: () => this.agendarRetrato(),
@@ -182,6 +189,11 @@ export class Aplicativo {
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
+      ...ferramentasDaInternet({
+        ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
+        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixar(url, sinal)),
+        abrirPesquisa: (termo) => this.pc.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
+      }),
     ]);
     this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
     this.modeloDono = new InstaladorDeVozes(pastaVozes, () => this.ajustarDono(), [MODELO_DONO]);
@@ -702,7 +714,7 @@ export class Aplicativo {
         };
         return;
       case 'chave': {
-        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
+        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || (BUSCADORES_COM_CHAVE as readonly string[]).includes(m.provedor) || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
         try {
           await cofre.definir(m.provedor, m.chave.trim());
           if (m.provedor === PROVEDOR_VOZ_GOOGLE) this.soltarGoogle();
@@ -769,7 +781,7 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
-      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() },
+      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(),
     };
   }
 
