@@ -121,6 +121,8 @@ export interface Config {
   tema: Tema;
   /** Tamanho do núcleo na tela, de 0,6 a 1,4. */
   tamanho: number;
+  /** Luz do núcleo, de 0,2 a 1,6. */
+  brilho: number;
   /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
   citarCriador: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
