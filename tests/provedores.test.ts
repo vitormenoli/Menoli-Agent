@@ -94,6 +94,24 @@ describe('ferramentas por texto (agentes de linha de comando)', () => {
     s.receber('```acao\n{nome}\n```');
     expect(s.terminar().chamadas).toEqual([{ id: 'acao_0', nome: 'desconhecida', args: null }]);
   });
+  it('ação sem a cerca também vale, e o JSON não aparece na conversa', () => {
+    for (const cru of ['{"nome":"rodar_rotina","args":{"nome":"modo live"}}', '```json\n{"nome":"rodar_rotina","args":{"nome":"modo live"}}\n```', '{ "nome": "rodar_rotina",\n  "args": { "nome": "modo live" } }\n']) {
+      const falado: string[] = [];
+      const s = new SeparadorDeAcoes((t) => falado.push(t), ['rodar_rotina']);
+      for (const c of `Vou rodar.\n${cru}`) s.receber(c);
+      expect(s.terminar(), cru).toEqual({ texto: 'Vou rodar.', chamadas: [{ id: 'acao_0', nome: 'rodar_rotina', args: { nome: 'modo live' } }] });
+      expect(falado.join('').trim(), cru).toBe('Vou rodar.');
+    }
+  });
+  it.each([
+    'Um exemplo:\n{"nome":"Ana","idade":30}', 'Assim:\n{"nome":"rodar_rotina","args":{}}\nE pronto.', '{"nome":"rodar_rotina","outro":1}', 'Na linha {"nome":"rodar_rotina","args":{}}', '```json\n{"a":1}\n```', 'fim com quebra\n',
+  ])('JSON que é só texto continua na conversa: %j', (cru) => {
+    const falado: string[] = [];
+    const s = new SeparadorDeAcoes((t) => falado.push(t), ['rodar_rotina']);
+    for (const c of cru) s.receber(c);
+    expect(s.terminar()).toEqual({ texto: cru.trim(), chamadas: [] });
+    expect(falado.join('')).toBe(cru);
+  });
   it('monta a conversa e a explicação', () => {
     expect(explicarFerramentas([])).toBe('');
     expect(montarConversa([{ papel: 'usuario', texto: 'oi' }])).toContain('<pessoa>\noi\n</pessoa>');

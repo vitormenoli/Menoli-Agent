@@ -14,8 +14,16 @@ const LISTA_CURTA = 14_000;
 const CABE = 12_000;
 const MAX_ESCOLHIDAS = 24;
 /** Modelo local lê devagar e tem pouco contexto. */
-const CABE_LOCAL = 7_000;
+const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
+/** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
+const CRESCE = 26_000;
+const CRESCE_LOCAL = 22_000;
+/** Quantas das que mais combinam precisam estar abertas para um pedido no meio da conversa. */
+const FORTES = 10;
+const FORTES_LOCAL = 7;
+/** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
+const NOTA_MINIMA = 4.2;
 /** Um pedido qualquer pode precisar destas, e nem sempre com uma palavra que as denuncie. */
 const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memoria', 'ver_tela', 'abrir_programa', 'criar_lembrete', 'criar_compromisso', 'criar_tarefa', 'usar_habilidade'];
 
@@ -99,8 +107,8 @@ function ficha(f: Ferramenta): Map<string, number> {
 
 const tamanho = (f: DescricaoFerramenta): number => JSON.stringify({ n: f.nome, d: f.descricao, p: f.parametros }).length;
 
-/** As ferramentas de um pedido e as que ficaram guardadas. `usadas` são as que a conversa já abriu, da mais nova para a mais antiga; `citadas`, um texto que manda usar alguma pelo nome. */
-export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; antes?: string; usadas?: readonly string[]; citadas?: string; local?: boolean }): { abertas: Ferramenta[]; guardadas: Ferramenta[] } {
+/** As ferramentas de um pedido e as que ficaram guardadas. `abertas` é a lista do pedido anterior da mesma conversa; `usadas`, as que a IA chamou, da mais nova para a mais antiga; `citadas`, um texto que manda usar alguma pelo nome. */
+export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; antes?: string; abertas?: readonly string[]; usadas?: readonly string[]; citadas?: string; local?: boolean }): { abertas: Ferramenta[]; guardadas: Ferramenta[] } {
   if (todas.reduce((s, f) => s + tamanho(f), 0) <= LISTA_CURTA) return { abertas: todas, guardadas: [] };
   const quantas = new Map<string, number>();
   for (const f of todas) for (const r of ficha(f).keys()) quantas.set(r, (quantas.get(r) ?? 0) + 1);
@@ -118,42 +126,51 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
     return n;
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
-  const vai = new Set<Ferramenta>();
-  const levar = (nome: string) => { const f = porNome.get(nome); if (f) vai.add(f); };
-  SEMPRE.forEach(levar);
-  p.usadas?.slice(0, 8).forEach(levar);
-  if (p.citadas) for (const f of todas) if (new RegExp(`\\b${f.nome}\\b`).test(p.citadas)) vai.add(f);
+  const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
+  const citadas = p.citadas ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(p.citadas!)) : [];
+  const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
+  const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
+  const comPares = (vai: Set<Ferramenta>) => { for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) for (const x of pelosNomes(leva)) vai.add(x); return vai; };
+
+  // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim.
+  if (p.abertas?.length) {
+    const vai = new Set(pelosNomes(p.abertas));
+    const fortes = notas.slice(0, p.local ? FORTES_LOCAL : FORTES).filter((x) => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * 0.35)).map((x) => x.f);
+    for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
+    if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
+  }
+
+  const vai = new Set([...pelosNomes(SEMPRE), ...pelosNomes(p.usadas?.slice(0, 8) ?? []), ...citadas]);
   let sobra = p.local ? CABE_LOCAL : CABE;
   let n = 0;
-  for (const { f } of todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota)) {
+  for (const { f } of notas) {
     if (n >= (p.local ? MAX_LOCAL : MAX_ESCOLHIDAS) || sobra <= 0) break;
     if (vai.has(f)) continue;
     vai.add(f);
     n++;
     sobra -= tamanho(f);
   }
-  for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) leva.forEach(levar);
-  return { abertas: todas.filter((f) => vai.has(f)), guardadas: todas.filter((f) => !vai.has(f)) };
+  return separar(comPares(vai));
 }
 
 const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins' };
 
-/** A ferramenta que abre as outras. A lista de nomes fica na descrição dela, para a IA saber que existem. */
-export function pegarFerramentas(guardadas: Ferramenta[]): DescricaoFerramenta {
+/** A ferramenta que abre as outras. A descrição tem o nome de todas, abertas ou não, para não mudar no meio da conversa. */
+export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {
   const lista = (Object.keys(GRUPOS) as Array<Ferramenta['grupo']>).flatMap((g) => {
-    const fs = guardadas.filter((f) => f.grupo === g);
+    const fs = todas.filter((f) => f.grupo === g && !SEMPRE.includes(f.nome));
     return fs.length ? [`${GRUPOS[g]}: ${fs.map((f) => (g === 'plugins' ? `${f.nome} (${f.titulo.slice(0, 60)})` : f.nome)).join(', ')}`] : [];
   });
   return {
     nome: PEGAR,
-    descricao: `Abre mais ferramentas suas. Você está vendo só as que combinam com o pedido, e estas também são suas: ${lista.join('; ')}. Se precisar de alguma, abra pelo nome e use em seguida. Nunca diga que não consegue fazer algo que está nesta lista.`,
+    descricao: `Abre mais ferramentas suas. Só as que combinam com a conversa já vêm abertas, e estas também são suas: ${lista.join('; ')}. Se precisar de uma que não está aberta, abra pelo nome e use em seguida. Nunca diga que não consegue fazer algo que está nesta lista.`,
     parametros: { type: 'object', properties: { nomes: { type: 'string', description: 'Um ou mais nomes da lista, separados por vírgula', maxLength: 400 } }, required: ['nomes'], additionalProperties: false },
   };
 }
 
-/** Quais das guardadas a IA pediu. Aceita texto ou lista, porque cada modelo escreve de um jeito. */
-export function pedidas(args: unknown, guardadas: Ferramenta[]): Ferramenta[] {
+/** Quais a IA pediu. Aceita texto ou lista, porque cada modelo escreve de um jeito. */
+export function pedidas(args: unknown, todas: Ferramenta[]): Ferramenta[] {
   const cru = args && typeof args === 'object' ? Object.values(args).flat().join(' ') : String(args ?? '');
   const nomes = new Set(cru.toLowerCase().slice(0, 2000).split(/[^a-z0-9_]+/));
-  return guardadas.filter((f) => nomes.has(f.nome)).slice(0, 12);
+  return todas.filter((f) => nomes.has(f.nome)).slice(0, 12);
 }

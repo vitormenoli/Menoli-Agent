@@ -3,7 +3,7 @@ import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPass
 
 /**
  * Cabe a conversa com as ferramentas sem ocupar a placa à toa. Alguns modelos pedem 64 mil por conta própria.
- * Sem dizer isto, o Ollama usa 4 mil em placa com menos de 24 GB, e corta o começo do pedido sem avisar: https://docs.ollama.com/context-length
+ * Sem dizer isto, vale a configuração do Ollama, que de fábrica é 4 mil em placa com menos de 24 GB e corta o começo do pedido sem avisar: https://docs.ollama.com/context-length
  */
 export const CONTEXTO = 16_384;
 

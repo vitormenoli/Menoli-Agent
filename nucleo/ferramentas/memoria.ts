@@ -7,6 +7,8 @@ import { ErroFerramenta, type Ferramenta } from './registro';
 /** O que só o app instalado sabe fazer com um caminho. */
 export interface OlharArquivos { existe(caminho: string): Promise<boolean>; /** Guarda a lista na tela, para "abre o 1" valer. */ mostrar(caminhos: string[]): void }
 
+/** O começo da palavra basta: "aniversário" e "aniversários". */
+const temEmComum = (a: string, b: string): boolean => { const c = new Set(palavrasDe(b).map((p) => p.slice(0, 5))); return palavrasDe(a).some((p) => c.has(p.slice(0, 5))); };
 const PEDIU = /\b(?:lembr|guard|memori|grav|anot|esquec|record|aprend)/;
 const dizer = (l: Lembranca): string => `#${l.id}${diaFalado(l.quando) ? ` (${diaFalado(l.quando)})` : ''} ${l.texto.length > 600 ? `${l.texto.slice(0, 600)}…` : l.texto}`;
 
@@ -45,6 +47,8 @@ export function ferramentasDeMemoria(pc?: OlharArquivos): Ferramenta[] {
         if (temSegredo(texto)) throw new ErroFerramenta('Isso eu não guardo: senha e chave ficam melhor em um gerenciador de senhas.');
         const pediu = PEDIU.test(normalizar(pedido));
         if (origem === 'ia' && !deposito.ler().config.aprender && !pediu) throw new ErroFerramenta('A pessoa desligou o aprender sozinho, então só guarde quando ela pedir.');
+        // Um modelo pequeno guarda até a resposta dele. Só vale o que tem a ver com o que a pessoa disse.
+        if (origem === 'ia' && pedido && !pediu && !temEmComum(texto, pedido)) throw new ErroFerramenta('A pessoa não contou isso agora. Guarde só o que ela disser sobre ela, e responda ao pedido.');
         const m = deposito.lembrancas;
         const antiga = a.troca === undefined ? undefined : m.todas().find((l) => l.id === Number(a.troca) && !l.trocada && l.tipo !== 'arquivo');
         if (a.troca !== undefined && !antiga) throw new ErroFerramenta(`Não achei a lembrança #${Number(a.troca)}.`);

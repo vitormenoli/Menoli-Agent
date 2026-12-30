@@ -15,6 +15,8 @@ export interface Quando {
   /** O texto original sem o trecho de data e hora. */
   resto: string;
   repetir?: 'diario' | 'semanal';
+  /** A pessoa disse a que horas. Sem isto, só disse o dia. */
+  comHora?: true;
 }
 
 /** Entende "daqui a 10 minutos", "amanhã às 9", "sexta às 15h30", "meio-dia"... Devolve null se não achar horário. */
@@ -37,14 +39,14 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
   };
 
   const meia = achar(/\b(?:daqui a|daqui|em) meia hora\b/);
-  if (meia) return { quando: new Date(agora.getTime() + 30 * 60_000), resto: montarResto() };
+  if (meia) return { quando: new Date(agora.getTime() + 30 * 60_000), resto: montarResto(), comHora: true };
   const rel = achar(new RegExp(`\\b(?:daqui a|daqui|em) ${NUM} ?(segundos?|seg|s|minutos?|min|horas?|h|dias?)( e meia)?\\b`));
   if (rel) {
     const n = paraNumero(rel[1]!);
     const u = rel[2]!;
     const ms = u.startsWith('s') ? 1000 : u.startsWith('m') ? 60_000 : u.startsWith('h') ? 3_600_000 : 86_400_000;
     const extra = rel[3] && ms === 3_600_000 ? 1_800_000 : 0;
-    return { quando: new Date(agora.getTime() + n * ms + extra), resto: montarResto() };
+    return { quando: new Date(agora.getTime() + n * ms + extra), resto: montarResto(), ...(ms < 86_400_000 ? { comHora: true as const } : {}) };
   }
 
   let somaDias: number | null = null;
@@ -68,12 +70,14 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
   else if (achar(/\b(?:a |as )?meia[- ]noite\b/)) hora = 24;
   else {
     const h =
-      achar(new RegExp(`\\b(?:as|a|pelas|para as|pras) ${NUM}(?: ?(?:h|horas?|:) ?(\\d{2})?)?( e meia)?(?: da (manha|tarde|noite))?(?![\\d:])\\b`)) ??
-      achar(/\b(\d{1,2}) ?(?:h|horas?|:) ?(\d{2})?( e meia)?(?: da (manha|tarde|noite))?\b/);
+      achar(new RegExp(`\\b(?:as|a|pelas|para as|pras) ${NUM}(?: ?(?:h|horas?|:) ?(\\d{2})?)?( e meia)?(?: da (manha|tarde|noite|madrugada))?(?![\\d:])\\b`)) ??
+      achar(/\b(\d{1,2}) ?(?:h|horas?|:) ?(\d{2})?( e meia)?(?: da (manha|tarde|noite|madrugada))?\b/);
     if (h) {
       hora = paraNumero(h[1]!);
       minuto = h[3] ? 30 : h[2] ? Number(h[2]) : 0;
       if ((h[4] === 'tarde' || h[4] === 'noite') && hora < 12) hora += 12;
+      // "Às quatro" sem mais nada é de tarde. De madrugada a pessoa diz, escreve 04:00 ou está falando de acordar.
+      else if (!h[4] && hora >= 1 && hora <= 5 && !h[1]!.startsWith('0') && !/\b(?:acord\w*|despert\w*|alarme|madrugada|cedo|manhazinha)\b/.test(normalizar(texto))) hora += 12;
       if (hora > 24 || minuto > 59 || Number.isNaN(hora)) return null;
     }
   }
@@ -83,7 +87,15 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
   quando.setDate(quando.getDate() + (somaDias ?? 0));
   quando.setHours(hora ?? 9, minuto, 0, 0);
   if (somaDias === null && quando.getTime() <= agora.getTime()) quando.setDate(quando.getDate() + 1);
-  return { quando, resto: montarResto(), ...(repetir ? { repetir } : {}) };
+  return { quando, resto: montarResto(), ...(repetir ? { repetir } : {}), ...(hora === null ? {} : { comHora: true as const }) };
+}
+
+/** A hora que a própria pessoa disse, quando só há uma e ela é o horário do pedido. Em "uma hora antes do jogo das 21h" quem faz a conta é a IA. */
+export function horaDita(pedido: string, agora: Date): Date | null {
+  const n = normalizar(pedido).replace(/\bdepois de amanha\b/g, '');
+  if (!/\b(?:as|pelas|pras|para as|daqui a?|meio[- ]dia|meia[- ]noite|em meia hora)\b/.test(n) || /\b(?:antes|depois|apos|ate|entre)\b/.test(n)) return null;
+  const q = extrairQuando(pedido, agora);
+  return q?.comHora && !extrairQuando(q.resto, agora) ? q.quando : null;
 }
 
 /** "hoje às 15h", "amanhã às 9h30", "sexta, 02/01, às 8h" */

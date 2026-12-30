@@ -36,7 +36,7 @@ flowchart LR
 ## Caminho de um pedido
 
 1. O texto passa primeiro pelas regras. "Me lembra de X às 9" não precisa de IA e responde na hora.
-2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
+2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Durante a conversa a lista só cresce no fim, para a IA reaproveitar o que já leu, e recomeça quando fica comprida. Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
 5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista.
@@ -96,7 +96,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Agente em "editar arquivos" | **Não testado** |
 | OpenCode como cérebro dentro do app | **Não testado** |
 | Ollama com o qwen3.5:4b, conversando e criando tarefa | Testado de verdade na 0.1 |
-| Ollama pela API dele, com 16 mil de contexto | Testado com um servidor simulado. **Não testado** com um modelo de verdade |
+| Ollama pela API dele, com 16 mil de contexto | Testado de verdade com o qwen3.5:4b em uma RTX 3060: oito pedidos. Modelo desse tamanho ainda erra a ferramenta às vezes |
 | Escolher as ferramentas de cada pedido | Testado com cem pedidos escritos e uma IA simulada. **Não testado** com uma IA de verdade |
 | LM Studio | **Não testado** |
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |

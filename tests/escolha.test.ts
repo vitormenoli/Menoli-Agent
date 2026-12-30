@@ -142,7 +142,7 @@ describe('as ferramentas de verdade', () => {
     for (const [texto, ...precisa] of PEDIDOS) {
       const { abertas, guardadas } = escolherFerramentas(todas, { texto: texto! });
       expect(abertas.length + guardadas.length).toBe(todas.length);
-      soma += tamanho(abertas) + JSON.stringify(pegarFerramentas(guardadas)).length;
+      soma += tamanho(abertas) + JSON.stringify(pegarFerramentas(todas)).length;
       if (!precisa.every((n) => abertas.some((f) => f.nome === n))) erros.push(texto!);
       // O que ficou de fora continua na lista de nomes, então nada some.
       for (const n of precisa) expect(todas.some((f) => f.nome === n)).toBe(true);
@@ -152,8 +152,8 @@ describe('as ferramentas de verdade', () => {
   });
 
   it('modelo local recebe menos ainda', () => {
-    const { abertas, guardadas } = escolherFerramentas(todas, { texto: 'organiza os downloads e me avisa quando terminar', local: true });
-    expect(tamanho(abertas) + JSON.stringify(pegarFerramentas(guardadas)).length).toBeLessThan(18_000);
+    const { abertas } = escolherFerramentas(todas, { texto: 'organiza os downloads e me avisa quando terminar', local: true });
+    expect(tamanho(abertas) + JSON.stringify(pegarFerramentas(todas)).length).toBeLessThan(18_000);
     expect(abertas.map((f) => f.nome)).toContain('organizar_arquivos');
   });
 
@@ -161,9 +161,29 @@ describe('as ferramentas de verdade', () => {
     const { abertas, guardadas } = escolherFerramentas(todas, { texto: 'oi, tudo bem?', usadas: ['editar_arquivo', 'nao_existe'], citadas: 'use medir_silencios antes' });
     const nomes = abertas.map((f) => f.nome);
     expect(nomes).toEqual(expect.arrayContaining(['editar_arquivo', 'ler_arquivo', 'medir_silencios', 'pesquisar_na_web']));
-    const { descricao } = pegarFerramentas(guardadas);
+    const { descricao } = pegarFerramentas(todas);
     for (const f of guardadas) expect(descricao).toContain(f.nome);
-    for (const f of abertas) expect(descricao).not.toMatch(new RegExp(`\\b${f.nome}\\b`));
+  });
+
+  it.each([true, false])('na conversa a lista só cresce no fim, para a IA não reler tudo (local: %s)', (local) => {
+    let antes: string[] = [];
+    let iguais = 0;
+    let recomecos = 0;
+    let certos = 0;
+    let perto = 0;
+    for (const [texto, ...precisa] of PEDIDOS) for (const t of [texto!, 'conta uma piada']) {
+      const { abertas, guardadas } = escolherFerramentas(todas, { texto: t, abertas: antes, local });
+      expect(abertas.length + guardadas.length).toBe(todas.length);
+      expect(tamanho(abertas)).toBeLessThan(local ? 24_000 : 28_000);
+      const nomes = abertas.map((f) => f.nome);
+      if (antes.length && !antes.every((n, i) => nomes[i] === n)) recomecos++;
+      if (t !== texto) { if (nomes.join() === antes.join()) iguais++; } else { perto++; if (precisa.every((n) => nomes.includes(n))) certos++; }
+      antes = nomes;
+    }
+    expect(iguais).toBe(PEDIDOS.length);
+    // Cem assuntos sem relação, um atrás do outro, é o pior caso.
+    expect(recomecos / perto).toBeLessThan(0.15);
+    expect(certos / perto).toBeGreaterThan(0.85);
   });
 });
 

@@ -1,13 +1,16 @@
 import { esquema } from '../esquema';
 import type { ModoJogo } from '../jogo';
-import type { Ferramenta } from './registro';
+import { outroModo } from '../rotinas';
+import { ErroFerramenta, type Ferramenta } from './registro';
 
 export function ferramentasDeJogo(jogo: ModoJogo): Ferramenta[] {
   return [{
     nome: 'modo_jogo', titulo: 'Modo jogo', grupo: 'ajustes', nivel: 'livre', semExterno: true,
     descricao: 'Liga ou desliga o modo jogo, só quando a pessoa disser que vai jogar ou que parou. Ligado, a animação para, a voz pesada sai da placa de vídeo, você só atende pelo nome e os avisos esperam o fim. Lembretes continuam. Não abre nem fecha jogo.',
     parametros: esquema({ ligar: { type: 'boolean', description: 'true vai jogar, false parou' } }, ['ligar']),
-    executar: (a, { agora }) => {
+    executar: (a, { agora, origem, pedido }) => {
+      const outro = origem === 'ia' && outroModo(pedido, /^(?:jog|gam)/);
+      if (outro) throw new ErroFerramenta(outro);
       const { ligado, porque } = jogo.estado();
       if (a.ligar) {
         if (ligado && porque === 'pedido') return { texto: 'O modo jogo já está ligado.' };

@@ -1,6 +1,7 @@
 import { esquema, type Args } from '../esquema';
 import { gravando, listaDeMarcas, MAX_MARCAS, MAX_NOTA_DA_MARCA, nomeDoArquivo, tempoDaMarca, textoDoArquivo } from '../gravacao';
 import type { Dados } from '../tipos';
+import { outroModo } from '../rotinas';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 const quantas = (n: number): string => (n === 0 ? 'sem marcas' : n === 1 ? 'com 1 marca' : `com ${n} marcas`);
@@ -22,7 +23,9 @@ export function ferramentasDeGravacao(criar?: Ferramenta, ler?: () => Readonly<D
       ...base, nome: 'modo_gravacao', titulo: 'Modo gravação',
       descricao: 'Liga ou desliga o modo gravação, só quando a pessoa disser que começou ou terminou de gravar. Ligado, você fica mudo, guarda os avisos para o fim, segura rotinas e lembretes e solta a placa de vídeo. Não grava nada nem mexe no OBS.',
       parametros: esquema({ ligar: { type: 'boolean', description: 'true começou, false terminou' } }, ['ligar']),
-      executar: (a, { deposito, agora }) => {
+      executar: (a, { deposito, agora, origem, pedido }) => {
+        const outro = origem === 'ia' && outroModo(pedido, /^grava/);
+        if (outro) throw new ErroFerramenta(outro);
         const d = deposito.ler();
         if (a.ligar) {
           if (gravando(d)) return { texto: `O modo gravação já está ligado, há ${tempoDaMarca(agora().getTime() - new Date(d.gravacao!.inicio).getTime())}.` };

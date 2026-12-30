@@ -1,4 +1,4 @@
-import { extrairQuando, falarQuando } from '../datas';
+import { extrairQuando, falarQuando, horaDita } from '../datas';
 import { esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
@@ -16,8 +16,10 @@ function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oqu
   return achados[0]!;
 }
 
-/** Aceita data em ISO (o que a IA manda) ou em português ("amanhã às 9"). */
+/** Aceita data em ISO (o que a IA manda) ou em português ("amanhã às 9"). Se a pessoa disse a hora, vale a dela: modelo pequeno erra a conta. */
 function lerQuando(valor: string, ctx: Contexto): Date {
+  const dita = ctx.origem === 'ia' ? horaDita(ctx.pedido, ctx.agora()) : null;
+  if (dita) return dita;
   const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor) ? new Date(valor) : null;
   const d = iso && !Number.isNaN(iso.getTime()) ? iso : extrairQuando(valor, ctx.agora())?.quando;
   if (!d) throw new ErroFerramenta('Não entendi o horário. Diga, por exemplo, "amanhã às 9".');

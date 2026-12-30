@@ -233,7 +233,7 @@ export class ProvedorAgente implements Provedor {
   }
 
   private async ouvir(proc: ChildProcess, entrada: string, p: PedidoPasso): Promise<Passo> {
-    const separador = new SeparadorDeAcoes((t) => p.aoTexto(t));
+    const separador = new SeparadorDeAcoes((t) => p.aoTexto(t), p.ferramentas.map((f) => f.nome));
     let recebeu = false;
     const fim = await conversarComAgente(this.id, proc, entrada, p.sinal, (e) => {
       if (!e.texto) return;

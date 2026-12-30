@@ -123,6 +123,8 @@ export class Assistente {
   private habilidade: Habilidade | null = null;
   /** As ferramentas que a IA usou nesta conversa, da mais nova para a mais antiga: o próximo pedido costuma continuar o assunto. */
   private usadas: string[] = [];
+  /** A lista que a IA recebeu no último pedido, na ordem: repetir a mesma deixa ela reaproveitar o que já leu. */
+  private abertas: string[] = [];
   /** Até quando "tá muito alto" ainda é sobre o que ele acabou de falar. */
   private falandoAte = 0;
   private turno: Turno | null = null;
@@ -359,6 +361,7 @@ export class Assistente {
     this.soltarHabilidade();
     this.temExterno = false;
     this.usadas = [];
+    this.abertas = [];
     this.viuErro = false;
     this.erroAberto = 0;
     this.vistos.clear();
@@ -528,19 +531,22 @@ export class Assistente {
     const passos = !turno.separado && autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
     const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
     const local = fila[0] === SEM_CENSURA || provedorPorId(fila[0]!)?.grupo === 'local';
-    const escolha = escolherFerramentas(ferramentas, { texto, antes, usadas: this.usadas, citadas: extras, local });
+    const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras, local });
+    const guardar = () => { this.abertas = escolha.abertas.map((f) => f.nome); };
+    guardar();
     const abrir = (fs: Ferramenta[]) => {
       this.usadas = [...new Set([...fs.map((f) => f.nome), ...this.usadas])].slice(0, 8);
       const novas = fs.filter((f) => escolha.guardadas.includes(f));
       escolha.abertas = [...escolha.abertas, ...novas];
       escolha.guardadas = escolha.guardadas.filter((f) => !novas.includes(f));
+      guardar();
     };
     // Abrir ferramenta não é agir: não gasta os passos do pedido, mas também não pode virar volta sem fim.
     let aberturas = 0;
     for (let n = 0; n < passos; n++) {
       const { passo, id } = await this.passoComReserva(turno, fila, {
         sistema, mensagens: conversa,
-        ferramentas: [...escolha.abertas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })), ...(escolha.guardadas.length ? [pegarFerramentas(escolha.guardadas)] : [])],
+        ferramentas: [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros }))],
       });
       if (turno.controle.signal.aborted) return null;
       somarUso(uso, passo.uso);
@@ -562,9 +568,9 @@ export class Assistente {
       if (passo.chamadas.every((c) => c.nome === PEGAR) && aberturas++ < 3) n--;
       for (const c of passo.chamadas) {
         if (c.nome === PEGAR) {
-          const fs = pedidas(c.args, escolha.guardadas);
+          const fs = pedidas(c.args, ferramentas);
           abrir(fs);
-          resultados.push({ id: c.id, nome: c.nome, erro: !fs.length, texto: fs.length ? `Abertas: ${fs.map((f) => f.nome).join(', ')}. Use agora.` : 'Nenhuma ferramenta guardada tem esse nome. Use um nome da lista, ou uma das que já estão abertas.' });
+          resultados.push({ id: c.id, nome: c.nome, erro: !fs.length, texto: fs.length ? `Abertas: ${fs.map((f) => f.nome).join(', ')}. Use agora.` : 'Nenhuma ferramenta tem esse nome. Use um nome da lista, ou uma das que já estão abertas.' });
           continue;
         }
         const pedida = ferramentas.find((f) => f.nome === c.nome);
