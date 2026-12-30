@@ -5,6 +5,8 @@
 Em preparação: ainda não dá para baixar.
 
 - **Resolve o erro da tela.** "Que erro é esse?" e ele olha a janela da frente, com a sua permissão de sempre, e diz o que é, por que acontece e o que fazer agora. Se o passo for um comando, ele aparece em um bloco com botão de copiar, e nunca roda sozinho. "Não funcionou" continua do mesmo ponto. Ainda não testado com uma IA de verdade.
+- **Memória do dia, no Windows.** Vem desligada e liga com um clique. "O que eu fiz ontem?", "quanto tempo fiquei no Premiere hoje?" e "onde eu parei?". Fica cifrada neste PC por 14 dias, a IA recebe só o nome dos programas e o tempo, e dá para apagar quando quiser.
+- **"Bom dia, Menoli".** Data, agenda, lembretes, tarefas, onde você parou e um aviso se um disco estiver quase cheio.
 
 ## 0.4.0
 
