@@ -1,4 +1,4 @@
-import { ehEstudio, VOZ_LEVE_PADRAO, VOZES } from '../../nucleo/vozes';
+import { PACOTES, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
@@ -141,7 +141,7 @@ function BaixarVozes() {
       <b>Ouvir e falar sem depender de outro programa</b>
       {z.etapa === 'parado' ? <>
         <p>Baixo os modelos de voz uma vez, cerca de {megas(z.total)}. Depois disso tudo roda no seu PC, sem internet.</p>
-        <button className="principal" onClick={() => enviar({ tipo: 'vozes', fazer: 'baixar' })}>Baixar as vozes</button>
+        <button className="principal" onClick={() => enviar({ tipo: 'vozes', fazer: 'baixar' })}>{z.parcial ? `Continuar: faltam ${megas(z.total - z.parcial)}` : 'Baixar as vozes'}</button>
         <small>Vai para {z.pasta}. Os arquivos vêm da página oficial do sherpa-onnx no GitHub.</small>
       </> : <>
         <progress max={100} value={pct} aria-label="Andamento do download" />
@@ -232,7 +232,7 @@ function LojaDeVozes() {
   const { vozes: leves, estudio } = r;
   const [tocando, setTocando] = useState('');
   const [erro, setErro] = useState('');
-  const [remover, setRemover] = useState(false);
+  const [remover, setRemover] = useState('');
   const parar = useRef<() => void>(() => undefined);
   useEffect(() => () => parar.current(), []);
   const tocar = async (chave: string, pegar: () => Promise<Som>) => {
@@ -253,9 +253,9 @@ function LojaDeVozes() {
     const b = await audio().decodeAudioData(await p.arrayBuffer());
     return new Som(b.sampleRate, b.getChannelData(0));
   };
-  const lista = (deEstudio: boolean, pronta: boolean) => (
-    <ul className="vozes" role="radiogroup" aria-label={deEstudio ? 'Vozes de estúdio' : 'Vozes leves'}>
-      {VOZES.filter((v) => v.estudio === deEstudio).map((v) => (
+  const lista = (pacote: PacoteId | 'leve', pronta: boolean) => (
+    <ul className="vozes" role="radiogroup" aria-label={pacote === 'leve' ? 'Vozes leves' : `Vozes do ${PACOTES.find((p) => p.id === pacote)!.nome}`}>
+      {VOZES.filter((v) => v.pacote === pacote).map((v) => (
         <li key={v.id}>
           <label><input type="radio" name="voz-embutida" disabled={!pronta} checked={v.id === atual} onChange={() => configurar({ voz: { vozEmbutida: v.id } })} />{v.nome}</label>
           {pronta && <button aria-label={`Testar ${v.nome} com o meu nome`} onClick={() => void tocar(`t${v.id}`, () => pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, undefined, String(v.id)))}>{tocando === `t${v.id}` ? 'Falando…' : 'Testar'}</button>}
@@ -264,27 +264,39 @@ function LojaDeVozes() {
       ))}
     </ul>
   );
-  const pct = estudio.total ? Math.min(100, Math.round((estudio.feito / estudio.total) * 100)) : 0;
+  const baixando = PACOTES.some((p) => estudio[p.id] && estudio[p.id]!.etapa !== 'parado');
+  const pacote = (p: Pacote) => {
+    const e = estudio[p.id];
+    if (!e?.total) return null;
+    const pedir = (fazer: 'baixar' | 'cancelar' | 'remover') => enviar({ tipo: 'vozes', fazer, pacote: p.id });
+    return (
+      <section className="loja" key={p.id}>
+        <h4>{p.nome}{p.recomendado && <em>Recomendado</em>}</h4>
+        <p>{p.dica}</p>
+        {lista(p.id, e.instaladas)}
+        {e.etapa !== 'parado' ? <div className="baixar">
+          <progress max={100} value={Math.min(100, Math.round((e.feito / e.total) * 100))} aria-label={`Andamento do download do ${p.nome}`} />
+          <p>{e.etapa === 'baixando' ? `Baixando: ${megas(e.feito)} de ${megas(e.total)}` : 'Conferindo o arquivo.'}</p>
+          <button onClick={() => pedir('cancelar')}>Pausar</button>
+        </div> : !e.instaladas ? <span className="junto">
+          <button className={p.recomendado ? 'principal' : ''} disabled={baixando} onClick={() => pedir('baixar')}>{e.parcial ? `Continuar: faltam ${megas(e.total - e.parcial)}` : `Baixar, ${megas(e.total)}`}</button>
+          {e.parcial > 0 && <button disabled={baixando} onClick={() => pedir('remover')}>Descartar</button>}
+        </span>
+          : remover === p.id ? <span className="junto"><button className="perigo" onClick={() => { setRemover(''); pedir('remover'); }}>Apagar {megas(e.total)} do PC</button><button onClick={() => setRemover('')}>Manter</button></span>
+            : <button onClick={() => setRemover(p.id)}>Remover</button>}
+        {e.erro && <small className="ruim">{e.erro}</small>}
+        <small>Licença {p.licenca}.</small>
+      </section>
+    );
+  };
   return (
     <div className="campo"><span>Voz</span>
-      {estudio.total > 0 && <section className="loja">
-        <h4>Vozes de estúdio</h4>
-        <p>As mais naturais. Usam cerca de 3 GB da placa de vídeo e largam depois de 10 minutos paradas. Com OBS ou editor de vídeo aberto, ou sem memória na placa, a Voz {VOZ_LEVE_PADRAO} assume.</p>
-        <small>VoxCPM2, licença Apache 2.0. Começa a falar em cerca de 0,3 s em uma RTX 3060, e em 4 a 9 s na primeira vez.</small>
-        {lista(true, estudio.instaladas)}
-        {estudio.etapa !== 'parado' ? <div className="baixar">
-          <progress max={100} value={pct} aria-label="Andamento do download" />
-          <p>{estudio.etapa === 'baixando' ? `Baixando: ${megas(estudio.feito)} de ${megas(estudio.total)}` : 'Abrindo o pacote.'}</p>
-          <button onClick={() => enviar({ tipo: 'vozes', fazer: 'cancelar', estudio: true })}>Cancelar</button>
-        </div> : !estudio.instaladas ? <button className="principal" onClick={() => enviar({ tipo: 'vozes', fazer: 'baixar', estudio: true })}>Baixar as {VOZES.filter((v) => v.estudio).length} vozes, {megas(estudio.total)}</button>
-          : remover ? <span className="junto"><button className="perigo" onClick={() => { setRemover(false); enviar({ tipo: 'vozes', fazer: 'remover', estudio: true }); }}>Apagar {megas(estudio.total)} do PC</button><button onClick={() => setRemover(false)}>Manter</button></span>
-            : <button onClick={() => setRemover(true)}>Remover</button>}
-        {estudio.erro && <small className="ruim">{estudio.erro}</small>}
-      </section>}
+      {PACOTES.some((p) => estudio[p.id]?.total) && <p className="dica">Cada modelo abaixo é um download à parte, e a prévia toca antes de baixar. Os que usam a placa de vídeo ocupam cerca de 3 GB dela e largam depois de 10 minutos parados. Com OBS, Blender ou editor de vídeo aberto, a Voz {VOZ_LEVE_PADRAO} assume.</p>}
+      {PACOTES.map(pacote)}
       <section className="loja">
         <h4>Vozes leves</h4>
         <p>Vêm com o primeiro download e rodam no processador, em qualquer PC.</p>
-        {lista(false, leves.instaladas)}
+        {lista('leve', leves.instaladas)}
       </section>
       {erro && <small className="ruim">{erro}</small>}
     </div>
@@ -342,7 +354,7 @@ export function Voz({ simples }: { simples?: boolean }) {
           <select value={v.vozNavegador} onChange={(e) => mudar({ vozNavegador: e.target.value })}><option value="">Escolher sozinho</option>{vozes.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}</select>
         </Campo>
       )}
-      {v.falar !== 'desligado' && !(v.falar === 'embutido' && ehEstudio(v.vozEmbutida)) && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {v.falar !== 'desligado' && !(v.falar === 'embutido' && v.vozEmbutida > 10) && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
       {embutido && !simples && <Campo nome="Pasta dos modelos de voz" dica={`Vazio usa a pasta de dados. Agora: ${r.vozes.pasta}`}><Texto valor={v.pastaModelos} aoSalvar={(pastaModelos) => mudar({ pastaModelos })} spellCheck={false} /></Campo>}
       {local && (
         <fieldset><legend>Servidor de voz local</legend>
@@ -434,6 +446,7 @@ function Memoria() {
   return (
     <div className="grade">
       <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. Com uma IA na nuvem, o que está na memória vai junto em cada conversa.</p>
+      {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small></div>}
       <section className="fatos"><h3>O que eu sei sobre você</h3>
         {!r.fatos.length && <p className="nada">Diga "lembra que eu prefiro café sem açúcar".</p>}
         <ul>{r.fatos.map((f) => <li key={f.id}><span>{f.texto}</span><button aria-label={`Esquecer ${f.texto}`} onClick={() => acao('esquecer_fato', { texto: f.texto })}><Icone n="lixo" /></button></li>)}</ul>

@@ -1,3 +1,4 @@
+import { semConversa } from './erro';
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
@@ -65,7 +66,7 @@ export class Assistente {
     } catch (e) {
       if (turno.controle.signal.aborted) return;
       this.responder(turno, e instanceof ErroProvedor || e instanceof ErroFerramenta ? e.message : 'Algo deu errado aqui dentro. Tente de novo.', { erro: true });
-      if (!(e instanceof ErroProvedor || e instanceof ErroFerramenta)) console.error('[assistente]', e instanceof Error ? e.stack : e);
+      if (!(e instanceof ErroProvedor || e instanceof ErroFerramenta)) console.error('[assistente]', semConversa(e));
     } finally {
       this.terminar(turno);
     }
@@ -233,7 +234,7 @@ export class Assistente {
       } catch (e) {
         if (turno.controle.signal.aborted) throw e;
         const erro = e instanceof ErroProvedor ? e : new ErroProvedor('servidor', `${this.d.nomeProvedor(id)} falhou de um jeito inesperado.`);
-        if (!(e instanceof ErroProvedor)) console.error('[provedor]', id, e instanceof Error ? e.message : e);
+        if (!(e instanceof ErroProvedor)) console.error('[provedor]', id, semConversa(e));
         if (falou || fila.length < 2 || !erro.tentaReserva) throw new ErroProvedor(erro.codigo, `${this.d.nomeProvedor(id)}: ${erro.message}`);
         fila.shift();
         this.avisar('Troquei de cérebro', `${this.d.nomeProvedor(id)} falhou (${erro.message}). Continuando com ${this.d.nomeProvedor(fila[0]!)}.`, 'info');
@@ -277,7 +278,7 @@ export class Assistente {
       this.registrar(f, r, turno.origem, 'ok');
       return { texto: r.texto, erro: false, ...(r.externo ? { externo: true } : {}) };
     } catch (e) {
-      if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, e instanceof Error ? e.message : e);
+      if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));
       const texto = e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`;
       if (!turno.controle.signal.aborted) this.registrar(f, { texto }, turno.origem, 'erro');
       return { texto, erro: true };

@@ -4,4 +4,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('menoliApp', {
   aoFalarAgora: (f: () => void) => { ipcRenderer.on('falar-agora', () => f()); },
   aoMudarJanela: (f: (visivel: boolean) => void) => { ipcRenderer.on('janela', (_e, v: boolean) => f(v)); },
+  aoAlternarEscuta: (f: () => void) => { ipcRenderer.on('alternar-escuta', () => f()); },
+  contarEscuta: (e: { ouvindo: boolean; pode: boolean }) => ipcRenderer.send('escuta', e),
+  abrirRegistro: () => ipcRenderer.send('abrir-registro'),
 });

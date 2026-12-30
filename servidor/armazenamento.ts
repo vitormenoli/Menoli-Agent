@@ -33,7 +33,7 @@ function carregar(arquivo: string): Dados {
   } catch {
     const copia = `${arquivo}.estragado-${Date.now()}`;
     renameSync(arquivo, copia);
-    console.warn(`Os dados estavam ilegíveis. Guardei uma cópia em ${copia} e comecei do zero.`);
+    console.warn(`[dados] Os dados estavam ilegíveis. Guardei uma cópia em ${copia} e comecei do zero.`);
     return dadosVazios();
   }
 }
@@ -52,7 +52,7 @@ export class DepositoEmArquivo extends Deposito {
     try {
       gravarSeguro(this.arquivo, JSON.stringify(this.dados, null, 2));
     } catch (e) {
-      console.error('Não consegui salvar os dados:', e instanceof Error ? e.message : e);
+      console.error('[dados] Não consegui salvar os dados:', e instanceof Error ? e.message : e);
       this.relogio = setTimeout(() => this.salvar(), 5000);
       this.relogio.unref();
     }

@@ -1,11 +1,15 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Aplicativo } from './aplicativo';
 import { DepositoEmArquivo, gravarSeguro } from './armazenamento';
 import { PASTA_DADOS, PASTA_PLUGINS, prepararPastas } from './caminhos';
 import { Cofre } from './cofre';
+import { semConversa } from '../nucleo/erro';
 import { novoToken } from './seguranca';
+
+// Um erro que derruba o servidor ainda deixa uma linha no registro, sem nada da conversa.
+process.on('uncaughtExceptionMonitor', (e) => { try { writeSync(2, `[queda] ${semConversa(e)}\n`); } catch { /* sem saída de erro */ } });
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const versao = (JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')) as { version: string }).version;

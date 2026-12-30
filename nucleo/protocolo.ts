@@ -1,3 +1,4 @@
+import type { PacoteId } from './vozes';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
 import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
@@ -16,7 +17,8 @@ export interface ResumoProvedor extends ItemCatalogo {
 export interface ResumoFerramenta { nome: string; titulo: string; descricao: string; grupo: string; nivel: Nivel; piso: Nivel }
 export interface ResumoPlugin { id: string; nome: string; descricao: string; origem: 'exemplo' | 'seu'; ligado: boolean; erro?: string }
 
-export interface EstadoVozes { instaladas: boolean; pasta: string; etapa: 'parado' | 'baixando' | 'abrindo'; feito: number; total: number; erro?: string }
+export interface EstadoVozes { instaladas: boolean; pasta: string; etapa: 'parado' | 'baixando' | 'abrindo'; feito: number; /** O que falta baixar ou, se já está instalado, o que ocupa. */ total: number; /** Quanto de um download parado já está guardado. */ parcial: number; erro?: string }
+export type EstadoEstudio = Partial<Record<PacoteId, EstadoVozes>>;
 
 export interface Retrato {
   versao: string;
@@ -34,8 +36,8 @@ export interface Retrato {
   plugins: ResumoPlugin[];
   pastaDados: string;
   vozes: EstadoVozes;
-  /** Pacote opcional de vozes melhores. Total zero: não existe para este sistema. */
-  estudio: EstadoVozes;
+  /** Modelos opcionais, cada um com o próprio download. Total zero: não existe para este sistema. */
+  estudio: EstadoEstudio;
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
@@ -55,12 +57,12 @@ export type DoCliente =
   | { tipo: 'chave'; provedor: string; chave: string }
   | { tipo: 'modelos'; provedor: string }
   | { tipo: 'testar'; provedor: string }
-  | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; estudio?: boolean }
+  | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
   | { tipo: 'cancelar_servico'; id: string };
 
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
-  | { tipo: 'vozes'; vozes: EstadoVozes; estudio: EstadoVozes }
+  | { tipo: 'vozes'; vozes: EstadoVozes; estudio: EstadoEstudio }
   | { tipo: 'pc'; pc: EstadoPc }
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }

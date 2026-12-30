@@ -1,5 +1,7 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, Notification, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron';
-import { join } from 'node:path';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Registro } from './registro';
 
 const ATALHO = 'Control+Alt+M';
 const raiz = app.getAppPath();
@@ -11,6 +13,9 @@ let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
 let avisouBandeja = false;
+/** O que a página contou sobre o microfone. */
+let escuta = { ouvindo: false, pode: false };
+const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
 
 app.setAppUserModelId('com.vitormenoli.assistente');
 if (process.env.MENOLI_DADOS) app.setPath('userData', join(process.env.MENOLI_DADOS, 'janela'));
@@ -53,6 +58,12 @@ async function iniciar(): Promise<void> {
   s.setPermissionCheckHandler((_c, permissao, de, d) => permissao === 'media' && daCasa(de) && d.mediaType !== 'video');
   Menu.setApplicationMenu(null);
   criarBandeja();
+  ipcMain.on('escuta', (e, m: { ouvindo?: unknown; pode?: unknown } | null) => {
+    if (!e.senderFrame || !daCasa(e.senderFrame.url)) return;
+    escuta = { ouvindo: m?.ouvindo === true, pode: m?.pode === true };
+    mostrarEscuta();
+  });
+  ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
   criarJanela(url);
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }
@@ -60,14 +71,17 @@ async function iniciar(): Promise<void> {
 function ligarServidor(): Promise<string> {
   return new Promise((ok, falha) => {
     let pronto = false;
-    const p = utilityProcess.fork(join(raiz, 'dist-servidor', 'index.js'), [], { serviceName: 'Menoli', stdio: teste ? 'inherit' : 'ignore', cwd: app.getPath('home') });
+    const p = utilityProcess.fork(join(raiz, 'dist-servidor', 'index.js'), [], { serviceName: 'Menoli', stdio: ['ignore', teste ? 'inherit' : 'ignore', 'pipe'], cwd: app.getPath('home') });
     servidor = p;
+    p.stderr?.setEncoding('utf8');
+    p.stderr?.on('data', (t: string) => { registro.receber(t); if (teste) process.stderr.write(t); });
     p.on('message', (m: { tipo?: string; url?: string; texto?: string }) => {
       if (m.tipo === 'pronto' && m.url) { pronto = true; ok(m.url); }
       else if (m.tipo === 'erro') falha(new Error(m.texto));
     });
     p.on('exit', (codigo) => {
       servidor = null;
+      if (codigo !== 0 && !saindo) registro.anotar(`[queda] O servidor saiu com o código ${codigo}.`);
       if (!pronto) falha(new Error('O assistente não conseguiu iniciar.'));
       else if (!saindo) falhar(`O assistente parou de repente (código ${codigo}). Abra de novo.`);
     });
@@ -98,6 +112,8 @@ function criarJanela(url: string): void {
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
   j.webContents.on('did-finish-load', avisar);
+  // Se a página cair, o microfone fechou junto.
+  j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ouvindo: false, pode: escuta.pode }; mostrarEscuta(); if (!saindo) j.webContents.reload(); });
   void j.loadURL(url);
 }
 
@@ -112,9 +128,20 @@ function falarAgora(): void { janela?.webContents.send('falar-agora'); }
 
 function criarBandeja(): void {
   bandeja = new Tray(nativeImage.createFromPath(join(raiz, 'build', 'bandeja.png')));
-  bandeja.setToolTip('Menoli');
   bandeja.on('click', mostrar);
+  mostrarEscuta();
+}
+
+/** O ícone muda enquanto o microfone está aberto, mesmo com a janela escondida. */
+function mostrarEscuta(): void {
+  bandeja?.setImage(nativeImage.createFromPath(join(raiz, 'build', escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png')));
+  bandeja?.setToolTip(escuta.ouvindo ? 'Menoli: ouvindo o microfone' : 'Menoli: microfone desligado');
   montarMenu();
+}
+
+function abrirRegistro(): void {
+  registro.anotar('[registro] Pasta aberta.');
+  void shell.openPath(registro.pasta);
 }
 
 function montarMenu(): void {
@@ -122,11 +149,13 @@ function montarMenu(): void {
   bandeja?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir', click: mostrar },
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
+    { label: escuta.ouvindo ? 'Parar de ouvir' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
     { type: 'separator' },
     {
       label: 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && app.getLoginItemSettings({ args }).openAtLogin,
       click: (item) => { app.setLoginItemSettings({ openAtLogin: item.checked, args }); montarMenu(); },
     },
+    { label: 'Abrir pasta do registro de erros', click: abrirRegistro },
     { type: 'separator' },
     { label: 'Sair', click: () => app.quit() },
   ]));
@@ -148,6 +177,7 @@ async function encerrar(): Promise<void> {
 
 function falhar(texto: string): void {
   if (saindo) return;
+  registro.anotar(`[aplicativo] ${texto}`);
   if (!teste) dialog.showErrorBox('Menoli', texto);
   else console.error(texto);
   void encerrar();

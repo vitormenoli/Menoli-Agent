@@ -14,6 +14,8 @@
 - **Plugins** rodam com o mesmo acesso do app. Ligue só os que você confia.
 - **IA na nuvem** recebe a conversa, a memória e o que as ferramentas devolverem.
 - **Voz embutida** roda no seu PC. O som vai do microfone para o servidor local, que transcreve e não grava. Os modelos são baixados só quando você pede e recusados se não forem exatamente os esperados.
+- **Microfone à vista.** No aplicativo, o ícone da bandeja muda enquanto o microfone está aberto, mesmo com a janela escondida, e o menu tem **Parar de ouvir**.
+- **Registro de erros** só no aplicativo, em `registro/menoli.log`, com até 1 MB. Guarda o tipo e o lugar do erro. Não entram conversas, transcrições nem chaves.
 - **Aplicativo:** a página roda isolada, sem acesso ao Node, e só pode pedir o microfone. Ela não abre outras páginas dentro da janela.
 - **Voz do navegador** pode enviar o som do microfone para o fabricante do navegador.
 - Outro programa rodando na sua conta do Windows consegue ler os seus arquivos, inclusive os deste app.

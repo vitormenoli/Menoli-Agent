@@ -18,13 +18,32 @@ Em **Configurações > Voz**, clique em **Baixar as vozes**. O app baixa três m
 
 ### Vozes de estúdio
 
-São seis vozes mais naturais, em um download separado de cerca de 3 GB. Por enquanto, só no Windows e com placa de vídeo com pelo menos 4 GB livres.
+São vozes mais naturais. Cada modelo é um download separado e opcional, feito dentro do app. Por enquanto, só no Windows.
 
-- Elas foram criadas por descrição, com o [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). Nenhuma copia uma pessoa real.
+| Modelo | Download | Placa de vídeo | Para que serve |
+|---|---|---|---|
+| Qwen3-TTS (recomendado) | 2,7 GB | Sim | Voz masculina grave, com o mesmo timbre em toda frase; começa em cerca de 0,2 s |
+| VoxCPM2 | 3,0 GB | Sim | Boa pronúncia; começa em cerca de 0,3 s |
+| Qwen3-TTS por descrição | 2,8 GB | Sim | Começa em cerca de 0,1 s, mas o timbre muda entre as frases |
+| Chatterbox | 2,1 GB | Sim | Demora 4 a 5 s para começar |
+| Pocket TTS | 155 MB | Não | Leve, mas erra o nome Menoli |
+
+O primeiro modelo baixado traz junto o programa que roda todos, de 59 MB. Os tempos são de uma RTX 3060, com o modelo já carregado. Carregar leva de 4 a 6 s.
+
+Tom medido em 10 frases diferentes, com a mesma voz:
+
+| Voz | Média | Menor | Maior |
+|---|---|---|---|
+| Qwen3-TTS, Homem calmo | 112 Hz | 93 Hz | 122 Hz |
+| Qwen3-TTS por descrição, Homem calmo | 106 Hz | 82 Hz | 141 Hz |
+| VoxCPM2, Homem calmo | 104 Hz | 82 Hz | 132 Hz |
+
+- As vozes foram criadas por descrição, seguem uma amostra feita assim ou vêm prontas no modelo. As do Pocket são de [vozes liberadas pelos autores](https://huggingface.co/kyutai/tts-voices). Os nomes seguem o tom medido de cada amostra: abaixo de 160 Hz é homem, acima de 180 Hz é mulher.
 - Rodam em um programa escondido, o [audio.cpp](https://github.com/0xShug0/audio.cpp), que só atende este PC.
-- Em uma RTX 3060, começam a falar em cerca de 0,3 s depois de carregadas. Carregar leva de 4 a 9 s.
-- Largam a memória da placa depois de 10 minutos paradas.
-- A Voz 7 assume sozinha quando falta memória na placa ou quando o OBS, o Premiere, o After Effects, o DaVinci Resolve ou o CapCut está aberto.
+- Os modelos que usam a placa ocupam cerca de 3 GB dela e largam depois de 10 minutos parados.
+- A Voz 7 assume sozinha quando falta memória na placa ou quando o OBS, o Premiere, o After Effects, o DaVinci Resolve, o CapCut, o Blender ou o ffmpeg está aberto. Com a voz já carregada, o app confere isso a cada 30 s e devolve a placa.
+- Se a internet cair, o download continua de onde parou. O arquivo inteiro é conferido no fim.
+- Tudo fica na pasta `menoli-estudio`, dentro da pasta das vozes. **Remover** apaga só o que o app baixou.
 - O controle de velocidade não vale para elas.
 
 **Se ele não atender pelo nome,** use **Ensinar meu nome**: você fala o nome cinco vezes e ele guarda como o seu jeito de falar é escrito.
@@ -34,9 +53,12 @@ São seis vozes mais naturais, em um download separado de cerca de 3 GB. Por enq
 | Você | Ele |
 |---|---|
 | Faz barulho, tosse ou diz "ahã", "tá", "hum" | Continua de onde parou |
-| Diz "para", "chega", "não" | Para |
-| Diz "espera" | Para e fica ouvindo |
+| Diz "para", "pode parar", "tá bom, chega", "não" | Para |
+| Diz "espera", "peraí, deixa eu falar" | Para e fica ouvindo |
+| Diz "não para" ou "continua" | Continua |
 | Faz um pedido ou fala uma frase | Para e atende |
+
+Depois de cada resposta, ele ainda escuta por 8 s sem precisar do nome. Nesse tempo, tosse, "hum" e frases que o reconhecedor inventa no silêncio são ignoradas; "sim", "não" e "ok" valem.
 
 Uma frase dita para outra pessoa pode interromper. Se isso atrapalhar, escolha **Só o nome ou "para"**. A voz do navegador não pode ser pausada, então nela vale sempre essa opção.
 

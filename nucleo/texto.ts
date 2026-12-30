@@ -97,9 +97,23 @@ export function ehEco(ouvido: string, falando: string): boolean {
   return o.filter((p) => f.has(p)).length / o.length >= 0.6;
 }
 
-export function pedeSilencio(texto: string): boolean {
-  return /^(?:para|pare|parar|chega|silencio|cala a boca|quieto|cancela|cancelar|deixa pra la|esquece)$/.test(limparPontas(normalizar(texto)));
+const ENCHE = 'ta bom|ta|ok|okay|entendi|beleza|certo|ja|nao|ah|opa|ei|por favor|ai|agora|obrigad[oa]|valeu|um pouco|um pouquinho|la|mas';
+const PARA = 'para|pare|parar|pode parar|pode ir parando|(?:para|pare|pode parar) (?:de falar|com isso)|chega|basta|ja chega|ja deu|silencio|cala(?: a)? boca|(?:fica |pode ficar )?quiet[oa]|cancela|cancelar|deixa (?:pra|para) la|esquece|nao precisa (?:mais|continuar)';
+const ESPERA = 'espera|espere|pera|perai|calma|(?:so )?um (?:momento|minuto|minutinho|segundo|segundinho)|(?:me )?deixa (?:eu )?(?:falar|terminar)|me escuta';
+const so = (partes: string) => new RegExp(`^(?:(?:${partes})(?: |$))+$`);
+const tem = (partes: string) => new RegExp(`(?:^| )(?:${partes})(?: |$)`);
+const [SO_PARA, SO_ESPERA, TEM_PARA, TEM_ESPERA] = [so(`${PARA}|${ENCHE}`), so(`${ESPERA}|${PARA}|${ENCHE}`), tem(PARA), tem(ESPERA)];
+
+/** Entende a frase inteira como ordem sobre a fala dele: "não para" é o contrário de "não, para". */
+export function ordemDeFala(texto: string): 'parar' | 'esperar' | 'continuar' | null {
+  const n = limparPontas(normalizar(texto));
+  if (/(?:^|[ ,.!])nao (?:para|pare|precisa parar)(?: nao| de falar)?$/.test(n) || /^(?:(?:pode )?(?:continua|continuar|continue|prossiga|segue)(?: falando| ai)?|pode falar)$/.test(n)) return 'continuar';
+  const limpo = n.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  if (SO_ESPERA.test(limpo) && TEM_ESPERA.test(limpo)) return 'esperar';
+  return SO_PARA.test(limpo) && TEM_PARA.test(limpo) ? 'parar' : null;
 }
+
+export function pedeSilencio(texto: string): boolean { return ordemDeFala(texto) === 'parar'; }
 
 /** Prepara a resposta para ser falada: sem blocos de código, links crus nem marcação. */
 export function paraFalar(texto: string): string {

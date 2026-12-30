@@ -35,7 +35,7 @@ Para gerar um instalador do Windows na pasta `instalador`:
 npm run instalador
 ```
 
-O instalador não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Fechar a janela deixa o Menoli na bandeja, perto do relógio, ainda ouvindo se você ligou isso. Para encerrar, clique com o botão direito no ícone e em **Sair**. Ctrl+Alt+M faz ele te ouvir sem precisar do nome.
+O instalador não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Fechar a janela deixa o Menoli na bandeja, perto do relógio, ainda ouvindo se você ligou isso: o ícone muda enquanto o microfone está aberto, e o menu dele tem **Parar de ouvir**. Para encerrar, clique com o botão direito no ícone e em **Sair**. Ctrl+Alt+M faz ele te ouvir sem precisar do nome.
 
 O código foi escrito para funcionar também no macOS e no Linux, mas neles o uso ainda **não foi testado**: só no Windows 11.
 

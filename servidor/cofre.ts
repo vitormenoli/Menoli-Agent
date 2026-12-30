@@ -22,7 +22,7 @@ export class Cofre {
       const claro = cru.startsWith('dpapi:') ? await dpapi('Unprotect', cru.slice(6)) : cru;
       for (const [k, v] of Object.entries(JSON.parse(claro) as Record<string, unknown>)) if (typeof v === 'string') this.chaves.set(k, v);
     } catch {
-      console.warn('Não consegui abrir as chaves salvas. Elas só funcionam na mesma conta do Windows em que foram gravadas.');
+      console.warn('[chaves] Não consegui abrir as chaves salvas. Elas só funcionam na mesma conta do Windows em que foram gravadas.');
     }
   }
 

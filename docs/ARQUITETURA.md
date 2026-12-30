@@ -81,7 +81,8 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
 | APIs na nuvem, inclusive Claude, OpenAI e Gemini | **Não testado** com chave real |
 | Voz embutida, interromper e chamar pelo nome | Testado no Windows com os modelos reais e vozes sintéticas no lugar do microfone |
-| Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada |
-| Aplicativo de janela e instalador do Windows | Aplicativo testado no Windows 11; o instalador foi gerado, mas a instalação não foi testada |
+| Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada, e interromper a fala foi testado com o Pocket |
+| Baixar modelos de dentro do app | Testado com um servidor simulado, inclusive queda no meio; o download real pela tela **não foi testado** |
+| Aplicativo de janela e instalador do Windows | Aplicativo empacotado testado no Windows 11; o instalador foi gerado, mas a instalação não foi testada |
 | Microfone real, voz do navegador, voz no aparelho, whisper.cpp e Kokoro | **Não testado** |
 | Uso no macOS e no Linux | **Não testado** (o CI compila e roda os testes no Linux) |

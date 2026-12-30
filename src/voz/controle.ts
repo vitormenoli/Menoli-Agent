@@ -1,9 +1,9 @@
 import type { DoServidor } from '../../nucleo/protocolo';
 import type { DaEscuta } from '../../nucleo/protocolo';
-import { decidirInterrupcao } from '../../nucleo/interrupcao';
-import { ehEco, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
+import { decidirInterrupcao, ehSoBarulho } from '../../nucleo/interrupcao';
+import { ehEco, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
-import { dizer, enviar, useEstado } from '../estado';
+import { configurar, dizer, enviar, useEstado } from '../estado';
 import { aoReceber } from '../ligacao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
 import { Falante } from './fala';
@@ -21,6 +21,8 @@ export class ControleDeVoz {
   private desligar: (() => void) | null = null;
   /** Até quando aceita pedido sem falar o nome (depois do botão ou de uma resposta). */
   private abertoAte = 0;
+  /** A janela abriu sozinha, depois de uma resposta, e não porque a pessoa chamou. */
+  private abertaSozinha = false;
   private relogio = 0;
   private comTrechos = new Set<string>();
   private relogioOuviu = 0;
@@ -35,7 +37,7 @@ export class ControleDeVoz {
   constructor(private readonly token: string) {
     this.falante = new Falante({
       cfg: () => this.cfg(), token,
-      aoMudar: (falando) => { useEstado.setState({ falando }); this.ajustarDetector(falando); if (!falando && this.ligado) this.abrirJanela(); },
+      aoMudar: (falando) => { useEstado.setState({ falando }); this.ajustarDetector(falando); if (!falando && this.ligado) this.abrirJanela(true); },
       aoErro: (t) => useEstado.setState({ avisoVoz: t }),
     });
     aoReceber((m) => this.mensagem(m));
@@ -70,6 +72,14 @@ export class ControleDeVoz {
     if (this.falante.falando) this.interromper();
     if (this.ligado) this.abrirJanela();
     else void this.comecar(true);
+  }
+
+  /** Pela bandeja: solta o microfone de vez ou volta a esperar o nome. */
+  alternarEscuta(): void {
+    if (this.ligado) { this.parar(); if (this.cfg()?.sempreOuvindo) configurar({ voz: { sempreOuvindo: false } }); return; }
+    if (this.cfg()?.ouvir === 'desligado') void this.comecar(true);
+    else if (this.cfg()?.sempreOuvindo) void this.comecar(false);
+    else configurar({ voz: { sempreOuvindo: true } });
   }
 
   interromper(): void {
@@ -148,7 +158,8 @@ export class ControleDeVoz {
     return soltar;
   }
 
-  private abrirJanela(): void {
+  private abrirJanela(sozinha = false): void {
+    this.abertaSozinha = sozinha;
     this.abertoAte = Date.now() + JANELA_MS;
     useEstado.setState({ escutando: true });
     clearTimeout(this.relogio);
@@ -229,15 +240,20 @@ export class ControleDeVoz {
       if (final) this.mostrarOuvido(limpo);
       return;
     }
+    if (!chamou && this.abertaSozinha && ehSoBarulho(limpo, /\?\s*$/.test(this.falante.dito))) {
+      if (final) this.mostrarOuvido(limpo);
+      return;
+    }
     useEstado.setState({ ouviu: '' });
     if (volume > 0) this.volumeNormal = this.volumeNormal ? this.volumeNormal * 0.7 + volume * 0.3 : volume;
     if (!final) {
       useEstado.setState({ parcial: resto || limpo });
-      this.abrirJanela();
+      this.abrirJanela(this.abertaSozinha && !chamou);
       return;
     }
-    if (pedeSilencio(resto)) { this.interromper(); this.fecharJanela(); return; }
-    if (!resto) { this.abrirJanela(); return; }
+    const ordem = ordemDeFala(resto);
+    if (ordem === 'parar') { this.interromper(); this.fecharJanela(); return; }
+    if (!resto || ordem === 'esperar') { this.abrirJanela(); return; }
     clearTimeout(this.relogio);
     this.abertoAte = 0;
     useEstado.setState({ escutando: false, parcial: '' });
