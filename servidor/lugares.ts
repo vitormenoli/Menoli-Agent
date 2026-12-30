@@ -21,16 +21,28 @@ const APELIDOS: Record<string, Conhecida> = {
 
 export type Acesso = Pick<Config, 'acessoArquivos' | 'pastasBusca'>;
 
+/** Caminho real, mesmo que a ponta ainda não exista. */
+async function caminhoReal(p: string): Promise<string> {
+  for (let base = p; ; base = dirname(base)) {
+    const real = await realpath(base).catch(() => null);
+    if (real !== null) return join(real, relative(base, p));
+    if (dirname(base) === base) return p;
+  }
+}
+
 /** Decide onde o assistente pode mexer. Toda ferramenta de arquivos passa por aqui. */
 export class Lugares {
   private conhecidas: Record<Conhecida, string>;
   private pronto: Promise<void> | null = null;
+  private principais: string[] = [];
   private readonly fechadas: string[];
+  private readonly casas: string[];
 
   constructor(private readonly casa = homedir(), fechadas?: string[], private readonly perguntarAoWindows = WINDOWS) {
     this.conhecidas = { documentos: join(casa, 'Documents'), desktop: join(casa, 'Desktop'), downloads: join(casa, 'Downloads'), imagens: join(casa, 'Pictures'), videos: join(casa, WINDOWS || process.platform === 'linux' ? 'Videos' : 'Movies'), musicas: join(casa, 'Music') };
+    this.casas = [casa];
     const e = process.env;
-    this.fechadas = fechadas ?? [
+    this.fechadas = fechadas ? [...fechadas] : [
       PASTA_DADOS, join(casa, 'AppData'), join(casa, 'Library'),
       ...(WINDOWS
         ? [e.SystemRoot, e.ProgramFiles, e['ProgramFiles(x86)'], e.ProgramData].filter((x): x is string => Boolean(x))
@@ -40,12 +52,14 @@ export class Lugares {
 
   /** O OneDrive e a própria pessoa mudam essas pastas de lugar, então quem responde é o Windows. */
   preparar(): Promise<void> {
-    if (!this.perguntarAoWindows) return Promise.resolve();
     return this.pronto ??= (async () => {
-      try {
+      // O pedido é conferido pelo caminho real, então as cercas também precisam do caminho real: elas podem vir por nome curto (RUNNER~1) ou por atalho.
+      for (const lista of [this.fechadas, this.casas]) lista.push(...(await Promise.all(lista.map(caminhoReal))));
+      if (this.perguntarAoWindows) try {
         const l = JSON.parse(await powershell(`$p=@('MyDocuments','Desktop','MyPictures','MyVideos','MyMusic')|%{[Environment]::GetFolderPath($_)};$p+=(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path;ConvertTo-Json -Compress -InputObject @($p)`)) as string[];
         (['documentos', 'desktop', 'imagens', 'videos', 'musicas', 'downloads'] as const).forEach((n, i) => { if (l[i] && isAbsolute(l[i]!)) this.conhecidas[n] = l[i]!; });
       } catch { /* ficam os lugares de costume */ }
+      this.principais = [...Object.values(this.conhecidas), ...(await Promise.all(Object.values(this.conhecidas).map(caminhoReal)))];
     })();
   }
 
@@ -114,14 +128,14 @@ export class Lugares {
     if (this.fechadas.some((p) => estaDentro(p, caminho))) return true;
     if (caminho.split(/[\\/]/).some((p) => NOMES_FECHADOS.has(p.toLowerCase()))) return true;
     // Pasta com ponto dentro da casa (.ssh, .claude, .config) guarda configuração e chave.
-    return estaDentro(this.casa, caminho) && relative(this.casa, caminho).startsWith('.');
+    return this.casas.some((c) => estaDentro(c, caminho) && relative(c, caminho).startsWith('.'));
   }
 
   /** O que não pode ser movido, renomeado, copiado inteiro nem apagado, mesmo com confirmação. */
   conferirOrigem(caminho: string): void {
     if (parse(caminho).root === caminho) throw new ErroFerramenta('Não mexo no disco inteiro de uma vez.');
-    if ([this.casa, ...this.fechadas].some((p) => estaDentro(caminho, p))) throw new ErroFerramenta('Essa pasta tem coisas do sistema dentro, então eu não mexo nela inteira.');
-    if (Object.values(this.conhecidas).some((p) => estaDentro(caminho, p))) throw new ErroFerramenta(`${basename(caminho)} é uma pasta principal do computador. Eu mexo no que está dentro dela, não nela.`);
+    if ([...this.casas, ...this.fechadas].some((p) => estaDentro(caminho, p))) throw new ErroFerramenta('Essa pasta tem coisas do sistema dentro, então eu não mexo nela inteira.');
+    if (this.principais.some((p) => estaDentro(caminho, p))) throw new ErroFerramenta(`${basename(caminho)} é uma pasta principal do computador. Eu mexo no que está dentro dela, não nela.`);
     if (SEGREDO.test(basename(caminho))) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
   }
 

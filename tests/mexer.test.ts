@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,8 @@ import type { DoServidor } from '../nucleo/protocolo';
 import { ferramentasDeMexer } from '../servidor/ferramentas/mexer';
 import { Lugares } from '../servidor/lugares';
 
-const base = mkdtempSync(join(tmpdir(), 'menoli-mexer-'));
+// O caminho temporário pode vir com nome curto (RUNNER~1), e a resposta sai sempre com o real.
+const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-mexer-')));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 let n = 0;
 let casa: string;
@@ -143,6 +144,15 @@ describe('lugares', () => {
     symlinkSync(join(casa, '.ssh'), join(docs, 'atalho'), 'junction');
     for (const c of ['~/.ssh/id_rsa', 'atalho/x', '~/fechada/x', '\\\\servidor\\pasta', '//servidor/pasta']) await expect(ver(c), c).rejects.toThrow();
     expect((await ver('Área de Trabalho/x.txt')).caminho).toBe(join(casa, 'Desktop', 'x.txt'));
+  });
+  it('as cercas valem mesmo quando a casa e a lista chegam por um atalho', async () => {
+    const outra = `${casa}-atalho`;
+    symlinkSync(casa, outra, 'junction');
+    const l = new Lugares(outra, [join(outra, 'fechada'), join(outra, 'AindaNaoExiste')], false);
+    const pc = { acessoArquivos: 'pc' as const, pastasBusca: [] };
+    for (const c of ['~/fechada/x', join(casa, 'fechada', 'x'), join(casa, 'AindaNaoExiste', 'x'), join(casa, '.ssh', 'id_rsa')]) await expect(l.conferir(c, pc), c).rejects.toThrow();
+    for (const c of [casa, join(casa, 'Documents')]) expect(() => l.conferirOrigem(c), c).toThrow();
+    expect(() => l.conferirOrigem(join(casa, 'Documents', 'a.txt'))).not.toThrow();
   });
   it('lista a pasta e acha os maiores', async () => {
     por('Downloads/grande.bin', 'x'.repeat(5000)); por('Downloads/p.txt');
