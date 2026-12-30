@@ -103,11 +103,11 @@ describe('mudar', () => {
     expect(await falar('libera a pasta Downloads')).toContain('PC inteiro');
   });
   it('só o nome acha a pasta, com ou sem traço, e pergunta qual quando tem duas', async () => {
-    mkdirSync(join(casa, 'pasta-de-teste-zq'));
-    await falar('libera a pasta pasta de teste zq para os agentes');
-    expect(cfg().trabalhador.pastas).toEqual([join(casa, 'pasta-de-teste-zq')]);
-    mkdirSync(join(casa, 'Documents', 'Pasta de Teste ZQ'));
-    expect(await falar('libera a pasta pastadetestezq')).toContain('mais de uma');
+    mkdirSync(join(casa, 'quintal-zq-menoli'));
+    await falar('libera a pasta quintal zq menoli para os agentes');
+    expect(cfg().trabalhador.pastas).toEqual([join(casa, 'quintal-zq-menoli')]);
+    mkdirSync(join(casa, 'Documents', 'Quintal ZQ Menoli'));
+    expect(await falar('libera a pasta quintalzqmenoli')).toContain('mais de uma');
     expect(await falar('libera a pasta fechada')).toContain('Não achei');
     expect(cfg().pastasBusca).toEqual([]);
   });
