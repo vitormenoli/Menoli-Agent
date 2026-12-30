@@ -4,8 +4,9 @@ import '@fontsource-variable/jetbrains-mono';
 import './estilo.css';
 import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
-import { enviar, useEstado } from './estado';
+import { acao, enviar, useEstado } from './estado';
 import { atenderPedidos } from './midia';
+import { contarParaMini } from './resumoMini';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
@@ -19,6 +20,8 @@ window.menoliApp?.aoAlternarEscuta(() => voz.alternarEscuta());
 if (window.menoliApp) {
   let antes = '';
   let via = false;
+  if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
+  window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
   window.menoliApp.aoPararDeVer(() => enviar({ tipo: 'parar_de_ver' }));
   useEstado.subscribe((s) => {
     const ve = (s.retrato?.tela.ate ?? 0) > 0;

@@ -109,7 +109,11 @@ export function receber(m: DoServidor): void {
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });
     case 'copia': return salvarArquivo(m.nome, m.conteudo);
-    case 'mostrar': return mudar({ janela: 'config', aba: m.aba });
+    case 'mostrar': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'config', aba: m.aba });
+    case 'mini':
+      // Pequeno, o roteiro sumiria no meio da leitura.
+      if (ler().teleprompter && m.pedido !== 'grande') return recado('Teleprompter aberto', 'Feche o teleprompter antes de me deixar pequeno.');
+      return window.menoliApp?.mini?.(m.pedido);
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
     // O relógio ou o botão chamou uma rotina: ela entra na conversa como se a pessoa tivesse pedido.

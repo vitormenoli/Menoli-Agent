@@ -1,3 +1,4 @@
+import type { PedidoDaMini } from './mini';
 import type { ResumoCopiado } from './copiados';
 import type { EstadoJogo } from './jogo';
 import type { EstadoTela } from './ferramentas/tela';
@@ -93,7 +94,7 @@ export type DoCliente =
   | { tipo: 'sem_censura'; ligar: boolean; modelo?: string; maior?: boolean }
   | { tipo: 'testar'; provedor: string }
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
-  | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean }
+  | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean; pequeno?: boolean }
   | { tipo: 'procurar_memoria'; busca: string }
   | { tipo: 'copia'; fazer: 'criar' }
   | { tipo: 'copia'; fazer: 'baixar'; nome: string }
@@ -133,5 +134,6 @@ export type DoServidor =
   | { tipo: 'copia'; nome: string; conteudo: string }
   | { tipo: 'mostrar'; aba: 'voz' | 'memoria' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
+  | { tipo: 'mini'; pedido: PedidoDaMini }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }
   | { tipo: 'teste'; provedor: string; ok: boolean; texto: string };

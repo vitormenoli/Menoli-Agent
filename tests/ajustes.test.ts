@@ -307,6 +307,14 @@ describe('muda e desfaz', () => {
     await falar('muda o modelo para llama');
     expect(cfg().provedores.ollama!.modelo).toBe('llama4');
   });
+  it('modo mini só no aplicativo', async () => {
+    expect(await falar('fica pequeno')).toMatch(/clique duas vezes/);
+    expect(saidas).toContainEqual({ tipo: 'mini', pedido: 'mini' });
+    await falar('some da tela');
+    expect(saidas).toContainEqual({ tipo: 'mini', pedido: 'sumir' });
+    aparelhos.noAplicativo = false;
+    expect(await falar('modo mini')).toMatch(/aplicativo instalado/);
+  });
   it('iniciar com o sistema só no aplicativo', async () => {
     await falar('abre junto com o Windows');
     expect(saidas).toContainEqual({ tipo: 'iniciar_sozinho', ligar: true });
