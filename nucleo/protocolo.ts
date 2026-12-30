@@ -2,6 +2,7 @@ import type { PedidoDaMini } from './mini';
 import type { EstadoAprender } from './aprender';
 import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
+import type { EstadoCelular } from './celular';
 import type { EstadoJogo } from './jogo';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
@@ -52,6 +53,7 @@ export interface Retrato {
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
+  celular: EstadoCelular;
   jogo: EstadoJogo & { /** Este sistema sabe quando há um jogo em tela cheia. */ percebe: boolean };
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
@@ -110,7 +112,10 @@ export type DoCliente =
   | { tipo: 'copia'; fazer: 'baixar'; nome: string }
   /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */
   | { tipo: 'copia'; fazer: 'restaurar'; modo: ModoDeVolta; nome?: string; conteudo?: string }
-  | { tipo: 'cancelar_servico'; id: string };
+  | { tipo: 'cancelar_servico'; id: string }
+  /** Todos vêm de um clique em Configurações, na aba Celular. */
+  | { tipo: 'celular'; fazer: 'bot'; codigo: string }
+  | { tipo: 'celular'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' | 'esquecer' | 'apagar_bot' };
 
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
@@ -143,7 +148,7 @@ export type DoServidor =
   | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
-  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' }
+  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'mini'; pedido: PedidoDaMini }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }

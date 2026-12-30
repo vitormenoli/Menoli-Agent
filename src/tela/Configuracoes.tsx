@@ -18,6 +18,7 @@ import { reconhecedor, type ControleDeVoz } from '../voz/controle';
 import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
 import { Memoria } from './Memoria';
+import { Celular } from './Celular';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -790,7 +791,7 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
 
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba) as keyof typeof ABAS;

@@ -29,6 +29,8 @@ export interface Dependencias {
   /** A janela dele está no modo mini, ou sumiu da tela. */
   pequeno?(): boolean;
   aprendendo?(): EtapaDeAprender;
+  /** Esta conversa é de longe, pelo celular: tem menos ferramentas e explica por quê. */
+  remoto?: { ajuda: string; naoTem(ferramenta: string): string; instrucao(): string };
   deposito: Deposito;
   registro: Registro;
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -209,7 +211,7 @@ export class Assistente {
         if (config.cerebro === 'comandos') return solto ? this.calarSe(turno) : this.responder(turno, `Para explicar um erro eu preciso de uma IA que entenda imagens, como ${IA_QUE_VE}. Escolha em Configurações, na aba Cérebro.`);
         const semTela = erro === 'tela' ? await this.semTela() : null;
         // Sem nada na conversa, a IA só repetiria o motivo.
-        if (semTela && !solto && !this.historico.length) return this.responder(turno, `${semTela} Se preferir, copie o texto do erro e cole aqui.`, { erro: true });
+        if (semTela && !solto && !this.historico.length) return this.responder(turno, `${semTela} ${this.d.remoto ? 'Mande uma foto do erro, ou o texto dele' : 'Se preferir, copie o texto do erro e cole aqui'}.`, { erro: true });
         turno.erro = { tipo: erro, ...(semTela ? { semTela } : {}) };
         this.erroAberto = 2;
         this.viuErro = true;
@@ -236,6 +238,7 @@ export class Assistente {
   /** Por que não dá para olhar a tela agora. Só confere, sem perguntar nem fotografar. */
   private async semTela(): Promise<string | null> {
     const f = this.d.registro.obter('ver_tela');
+    if (this.d.remoto) return 'Daqui do celular eu não vejo a tela do PC.';
     if (!f) return null;
     const { config } = this.d.deposito.ler();
     if (this.d.registro.nivelDe(f, config) === 'bloqueada') return `"${f.titulo}" está bloqueada nas configurações.`;
@@ -328,6 +331,9 @@ export class Assistente {
     this.vistos.clear();
     this.conversa++;
   }
+
+  /** Esta conversa sabe desfazer aquela ação? */
+  temVolta(id: string): boolean { return this.desfazeres.has(id); }
 
   async desfazer(id?: string): Promise<string> {
     const atividades = this.d.deposito.ler().atividades;
@@ -445,6 +451,7 @@ export class Assistente {
   }
 
   private ajuda(): string {
+    if (this.d.remoto) return this.d.remoto.ajuda;
     return 'Posso abrir programas e sites, arrumar as janelas, avisar quando um render ou download terminar, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos, guardar rotinas ("quando eu falar modo live, abre o OBS e o Discord") e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
@@ -462,7 +469,7 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).concat(turno.feito).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }]);
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
@@ -562,7 +569,7 @@ export class Assistente {
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
   private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
-    if (!f) return { texto: `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
+    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
     const v = validar(f.parametros, cru);
     if (v.ok && turno.origem === 'ia' && !turno.separado) {
@@ -845,6 +852,7 @@ export class Assistente {
       id: novoId(), quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
       // A conversa do modo não fica gravada no registro.
       resumo: separado ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
+      ...(this.d.remoto ? { celular: true as const } : {}),
     };
     if (r.desfazer && resultado === 'ok') this.desfazeres.set(a.id, r.desfazer);
     const velho = this.desfazeres.size > MAX_DESFAZER ? this.desfazeres.keys().next().value : undefined;
