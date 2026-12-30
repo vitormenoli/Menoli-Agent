@@ -84,9 +84,9 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Cortar silêncios | Testado com o ffmpeg 6 no Linux: um vídeo de 10 minutos com 120 cortes ficou com som e imagem juntos até o fim. Gravação de verdade, Windows, e o XML aberto no Premiere e no DaVinci Resolve: **não testado** |
 | Modo jogo | Regras, avisos e tela testados com um jogo simulado. Com um jogo de verdade em tela cheia: **não testado** |
 | Teleprompter | Rolagem, teclado e espelho vistos em um navegador sem janela. Acompanhar a voz: testado com falas escritas. Tela cheia no aplicativo e microfone de verdade: **não testado** |
-| Ditado em outro programa | Comandos, travas e caminho da fala testados com escuta e campo simulados. O código que digita foi compilado no Windows, mas **não foi testado** em nenhum programa de verdade, nem com microfone |
+| Ditado em outro programa | Comandos, travas e caminho da fala testados com escuta e campo simulados. No Windows, uma janela de teste recebe texto de verdade a cada versão: acentos, linhas, "apaga isso" e a recusa em senha, campo só de leitura e programa de administrador. Word, navegador, programas de conversa e microfone: **não testado** |
 | Histórico do copiar | Regras, limites e tela testados com textos de mentira. Leitura da área de transferência do Windows e avisos dos programas de senha: **não testado** |
-| Modo mini | Regras, posição e ligação com a janela testadas com o Electron simulado, e o desenho visto em um navegador sem janela. A janelinha de verdade, por cima dos programas, sem tomar o teclado, fora do Alt+Tab e fora das fotos: **não testado** em nenhum sistema |
+| Modo mini | Regras, posição e ligação com a janela testadas com o Electron simulado. No Linux, com o aplicativo de verdade em uma tela virtual: fica pequeno, some, aparece, volta com clique duplo, e o cartão abre a janela grande sem tomar o teclado. Arrastar, transparência, Alt+Tab e fotos da tela, no Windows e no Mac: **não testado** |
 | Lixeira no macOS e no Linux | **Não testado** |
 | Avisar quando terminar | Testado com arquivos de teste. **Não testado** com um editor de vídeo nem com um navegador baixando |
 | Janelas e abas: arrumar, desfazer, fechar e trocar de aba | **Não testado** em janelas de verdade. A lista de janelas foi testada no Windows; o resto, com janelas simuladas |
