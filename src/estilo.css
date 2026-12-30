@@ -240,3 +240,4 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .prazo { animation: none !important; } }
 .mic-mudo { display: grid; gap: 6px; padding: 14px 22px; border: 1px solid var(--aviso); border-radius: 14px; background: var(--chapa2); color: var(--suave); font-size: 15px; text-align: center; }
 .mic-mudo b { color: var(--aviso); font-size: 26px; font-weight: 600; }
+.fora.por-cima { position: fixed; inset: 0; } .fora p { max-width: 46ch; color: var(--suave); } .fora .botoes { display: flex; gap: 10px; margin-top: 8px; } .fora button { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; } .fora button.principal { background: var(--cor); color: var(--sobre); border-color: var(--cor); font-weight: 600; }

@@ -8,6 +8,7 @@ import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { Janela, Medidor } from './Pecas';
+import { Espera } from './Socorro';
 
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
 
@@ -21,7 +22,11 @@ function Palco() {
     try { cena.current = new Cena(caixa.current!); } catch { setSemVideo(true); }
     return () => { cena.current?.fechar(); cena.current = null; };
   }, []);
-  useEffect(() => { if (config) cena.current?.configurar(config); }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
+  useEffect(() => {
+    if (!config) return;
+    // Sem placa de vídeo livre, o núcleo simples entra no lugar e o resto da tela continua.
+    try { cena.current?.configurar(config); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
+  }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);
@@ -145,7 +150,8 @@ function Conversa() {
   const falas = useEstado((s) => s.falas);
   const nome = useEstado((s) => s.retrato?.config.nome);
   const fim = useRef<HTMLDivElement>(null);
-  useEffect(() => fim.current?.scrollIntoView(), [falas.length]);
+  // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
+  useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length]);
   return (
     <Janela titulo="Conversa" estreita>
       <div className="rolar conversa">
@@ -174,6 +180,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const janela = useEstado((s) => s.janela);
   const esperandoNome = useEstado((s) => s.atento) && estado === 'dormindo';
   const gasto = useEstado((s) => s.gasto);
+  const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const [gaveta, setGaveta] = useState(false);
   const tema = retrato?.config.tema ?? 'verde';
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
@@ -184,10 +191,10 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   );
   const cerebro = retrato && (retrato.config.cerebro === 'comandos' ? null : retrato.provedores.find((p) => p.id === retrato.config.cerebro));
   const mudo = retrato?.config.voz.falar === 'desligado';
-  const microfoneMudo = useEstado((s) => s.microfoneMudo);
   return (
     <>
       <Palco />
+      {!retrato && <Espera />}
       {retrato && (
         <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
           <header className="topo">

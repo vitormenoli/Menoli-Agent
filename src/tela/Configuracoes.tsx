@@ -237,7 +237,7 @@ function Tom() {
   const [tom, setTom] = useState(c.tom);
   const [erro, setErro] = useState('');
   const parar = useRef<() => void>(() => undefined);
-  useEffect(() => setTom(c.tom), [c.tom]);
+  useEffect(() => { setTom(c.tom); }, [c.tom]);
   useEffect(() => () => parar.current(), []);
   const ouvir = async () => {
     parar.current();
