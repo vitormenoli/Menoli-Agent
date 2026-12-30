@@ -52,6 +52,7 @@ code, pre, .medidor b, .relogio b, .registro time { font-family: 'JetBrains Mono
 .baixar small { color: var(--suave); overflow-wrap: anywhere; }
 button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--cor); text-decoration: underline; }
 .uso-mic { display: flex; align-items: center; gap: 8px; }
+.estado.mutado::before { background: var(--ruim); box-shadow: none; }
 .estado.erro::before { background: var(--ruim); box-shadow: 0 0 12px var(--ruim); }
 .relogio { text-align: center; display: grid; }
 .relogio b { font-weight: 400; font-size: 23px; line-height: 1.2; }
@@ -59,6 +60,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .topo nav { display: flex; justify-content: flex-end; gap: 6px; }
 .topo nav button { min-width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--chapa); border: 1px solid var(--linha); transition: border-color .2s, color .2s; }
 .topo nav button:hover { border-color: var(--linha2); color: var(--cor); }
+.topo nav button.mutado { color: var(--ruim); border-color: var(--ruim); }
 .topo nav .cerebro { display: flex; align-items: center; gap: 9px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 .cerebro i { width: 8px; height: 8px; border-radius: 2px; background: var(--cor); }
 .cerebro i.pago { background: var(--aviso); } .cerebro i.depende { background: linear-gradient(90deg, var(--cor) 50%, var(--aviso) 50%); }
@@ -135,6 +137,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .comando input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 16px; padding: 0 4px; }
 .mic, .enviar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .mic { background: var(--cor); color: var(--sobre); }
+.mic.mutado { background: var(--chapa2); color: var(--ruim); border: 1px solid var(--ruim); }
 .mic.ativo { animation: ouvindo 1.4s infinite; }
 @keyframes ouvindo { 0% { box-shadow: 0 0 0 0 var(--cor); } 100% { box-shadow: 0 0 0 13px transparent; } }
 .enviar:not(:disabled) { color: var(--cor); }
@@ -230,7 +233,8 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
   .com-gaveta > * { flex: none; } .com-gaveta .lado { display: flex; overflow: visible; } .com-gaveta .painel.cresce { flex: none; } .com-gaveta .centro { display: none; }
 }
 @media (max-width: 720px) {
-  .topo nav .cerebro { font-size: 0; gap: 0; width: 38px; padding: 0; justify-content: center; } .cerebro i { width: 11px; height: 11px; } .cerebro span { display: none; } .topo nav button { min-width: 38px; width: 38px; }
+  .topo nav .cerebro { font-size: 0; gap: 0; width: 34px; padding: 0; justify-content: center; } .cerebro i { width: 11px; height: 11px; } .cerebro span { display: none; } .topo nav { gap: 4px; } .topo nav button { min-width: 34px; width: 34px; } .topo { grid-template-columns: minmax(0, 1fr) auto; }
+  .marca .estado { font-size: 13px; gap: 6px; }
   .painel ul { overflow: visible; }
   .config { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .config > nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--linha); }
   .cerebros { grid-template-columns: 1fr; } .rolar { padding: 18px; } .sugestoes button:nth-child(n + 3) { display: none; }

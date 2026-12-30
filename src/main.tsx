@@ -18,7 +18,7 @@ window.menoliApp?.aoAlternarEscuta(() => voz.alternarEscuta());
 if (window.menoliApp) {
   let antes = '';
   useEstado.subscribe((s) => {
-    const agora = { ouvindo: s.atento, pode: (s.retrato?.config.voz.ouvir ?? 'desligado') !== 'desligado' };
+    const agora = { ouvindo: s.atento, pode: (s.retrato?.config.voz.ouvir ?? 'desligado') !== 'desligado', mutado: s.retrato?.config.voz.mutado === true };
     if (JSON.stringify(agora) === antes) return;
     antes = JSON.stringify(agora);
     window.menoliApp!.contarEscuta(agora);
