@@ -27,6 +27,8 @@ import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
+import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
+import { Aprendiz, type JanelaVista } from '../nucleo/aprender';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
@@ -56,7 +58,7 @@ import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira, tamanhoDaLixeira } from './lixeira';
 import { ListaVista } from './ferramentas/assunto';
 import { Lugares } from './lugares';
-import { OlhosDoPc } from './tela';
+import { OlhosDoPc, proibida } from './tela';
 import { ferramentasDeTela } from '../nucleo/ferramentas/tela';
 import { PcDeVerdade } from './ferramentas/computador';
 import { JanelasDoPc } from './ferramentas/janelas';
@@ -170,6 +172,7 @@ export class Aplicativo {
   private readonly pc: PcDeVerdade;
   private readonly janelas = new JanelasDoPc();
   private readonly vigia: Vigia;
+  private readonly aprendiz: Aprendiz;
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
   private readonly vozEstudio: VozPronta;
@@ -263,12 +266,15 @@ export class Aplicativo {
     this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
     this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
+    this.aprendiz = new Aprendiz({
+      mudou: () => this.agendarRetrato(),
+      // O que a pessoa pediu para nunca olhar perde o nome e o título aqui, antes de chegar em quem anota.
+      listar: async () => (await (o.janelas ?? this.janelas).listar()).map((j): JanelaVista => (proibida({ titulo: j.titulo, programa: `${j.nome} ${j.processo}` }, deposito.ler().config.nuncaVer) ? { ...j, titulo: '', nome: '', processo: '', segredo: true } : j)),
+    });
+    const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
-      ...ferramentasDeRotinas({
-        deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
-        comando: (t) => this.assistente.comando(t),
-      }),
+      ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeDiario({
@@ -299,6 +305,7 @@ export class Aplicativo {
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
       jogando: () => this.jogo.ligado,
+      aprendendo: () => this.aprendiz.estado().etapa,
       nomesPrivados: nomesDestePc(),
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
@@ -350,6 +357,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
+      setInterval(() => void this.aprendiz.tique(), 1500),
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
@@ -756,7 +764,7 @@ export class Aplicativo {
       clearTimeout(prazo);
       this.clientes.delete(s);
       // Ninguém mais na tela para responder: o que estava esperando confirmação é cancelado.
-      if (dentro && !this.clientes.size) { this.assistente.cancelar(); this.ditado.desligar(); }
+      if (dentro && !this.clientes.size) { this.assistente.cancelar(); this.ditado.desligar(); this.aprendiz.descartar(); }
     });
     s.on('message', (cru, binario) => {
       let m: DoCliente;
@@ -791,6 +799,19 @@ export class Aplicativo {
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
+      case 'aprender':
+        try {
+          if (m.fazer === 'comecar') await this.aprendiz.comecar();
+          else if (m.fazer === 'terminar') {
+            this.aprendiz.terminar();
+            if (this.aprendiz.estado().etapa === 'parado') responder({ tipo: 'aviso', titulo: 'Aprender olhando', texto: 'Não vi nenhum programa, site ou arquivo mudar, então não anotei nada.', falar: false, tom: 'info' });
+          } else if (m.fazer === 'descartar') this.aprendiz.descartar();
+          else if (m.fazer === 'corrigir') this.aprendiz.corrigir(m.passos);
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) throw e;
+          responder({ tipo: 'aviso', titulo: 'Aprender olhando', texto: e.message, falar: false, tom: 'erro' });
+        }
+        return;
       case 'dono':
         if (m.fazer === 'baixar') await this.modeloDono.instalar();
         else if (m.fazer === 'cancelar') this.modeloDono.cancelar();
@@ -926,7 +947,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, aprender: this.aprendiz.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

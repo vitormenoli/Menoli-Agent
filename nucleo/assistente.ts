@@ -1,6 +1,7 @@
 import { autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco } from './internet';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
+import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Deposito } from './deposito';
@@ -27,6 +28,7 @@ export interface Dependencias {
   jogando?(): boolean;
   /** A janela dele está no modo mini, ou sumiu da tela. */
   pequeno?(): boolean;
+  aprendendo?(): EtapaDeAprender;
   deposito: Deposito;
   registro: Registro;
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -141,6 +143,8 @@ export class Assistente {
     // Fora da gravação, "marca aí dentista amanhã" é um compromisso.
     const marca = gravando(this.d.deposito.ler()) ? lerMarca(texto) : null;
     if (marca && this.d.registro.obter('marcar_gravacao')) return [{ acao: 'marcar_gravacao', args: marca.nota ? { nota: marca.nota } : {} }];
+    const aprender = this.d.aprendendo ? pedidoDeAprender(texto, this.d.aprendendo()) : null;
+    if (aprender) return [aprender];
     if (this.d.pequeno?.() && querVoltar(texto)) return [{ acao: 'ajustar', args: { opcao: 'janela', valor: 'grande' } }];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos);
     return pedido ? [pedido] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
@@ -662,6 +666,13 @@ export class Assistente {
         const lido = lerPasso(passo, this.agora());
         if (lido?.tipo === 'dizer') { linhas.push(lido.texto); emVoz.push(lido.texto); continue; }
         if (lido?.tipo === 'esperar') { await dormir(lido.ms, sinal); continue; }
+        if (lido?.tipo === 'manual') {
+          // O texto pode ter vindo do título de uma janela: aparece para a pessoa e nunca chega à IA.
+          const fez = await this.pedirConfirmacao(turno, { titulo: 'Já fez a sua parte', detalhe: lido.texto, botao: 'Já fiz' });
+          if (sinal.aborted) break;
+          if (!fez) falhou('Um passo que era seu não foi feito.');
+          continue;
+        }
         const pedidos = passoPronto(this.comando(passo)) ?? (lido ? [lido.pedido] : null);
         if (pedidos) {
           let errou = false;

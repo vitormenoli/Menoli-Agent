@@ -1,4 +1,5 @@
 import type { PedidoDaMini } from './mini';
+import type { EstadoAprender } from './aprender';
 import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
 import type { EstadoJogo } from './jogo';
@@ -47,6 +48,7 @@ export interface Retrato {
   memoria: { total: number; criados: number; ultimas: Lembranca[] };
   copias: ResumoCopia[];
   gravacao: Gravacao | null;
+  aprender: EstadoAprender;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
@@ -84,6 +86,9 @@ export type DoCliente =
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
+  /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
+  | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
