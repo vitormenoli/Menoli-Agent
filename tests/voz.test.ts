@@ -4,11 +4,12 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { pathToFileURL } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES } from '../nucleo/vozes';
 import { Som } from '../src/voz/fala';
-import { InstaladorDeVozes, MODELOS_ESTUDIO } from '../servidor/voz/modelos';
+import { InstaladorDeVozes, MODELOS, MODELOS_ESTUDIO } from '../servidor/voz/modelos';
 import { Registro } from '../app/registro';
 import { semConversa } from '../nucleo/erro';
 import { abrirWav, RECEITAS, VozEstudio } from '../servidor/voz/estudio';
@@ -190,6 +191,26 @@ describe('motor de voz', () => {
     const m = new MotorDeVoz(() => pasta, () => 'Menoli', new URL('file:///nada.js'));
     expect(() => m.ouvir(() => undefined, () => undefined)).toThrow(/ainda não foram baixadas/);
     expect(() => m.prepararFala()).toThrow(/ainda não foram baixadas/);
+  });
+  it('para a escuta sem cortar o trabalhador à força, e só começa outra depois que ele saiu', async () => {
+    const base = join(pasta, 'motor');
+    for (const m of MODELOS) for (const f of m.precisa) { mkdirSync(join(base, m.pasta), { recursive: true }); writeFileSync(join(base, m.pasta, f), 'x'); }
+    const linhas = join(base, 'linhas.txt');
+    const falso = join(base, 'falso.mjs');
+    // Ocupado ao nascer, como quem carrega um modelo. Só anota a saída se terminou por conta própria.
+    writeFileSync(falso, `import { parentPort } from 'node:worker_threads'; import { appendFileSync } from 'node:fs'; const f = ${JSON.stringify(linhas)};
+appendFileSync(f, 'entrou '); const t = Date.now(); while (Date.now() - t < 150); parentPort.on('message', (m) => { if (m.tipo === 'sair') { appendFileSync(f, 'saiu '); process.exit(0); } }); parentPort.postMessage({ tipo: 'pronto' });`);
+    const m = new MotorDeVoz(() => base, () => 'Menoli', pathToFileURL(falso));
+    const fins: number[] = [];
+    m.ouvir(() => undefined, () => fins.push(1));
+    await vi.waitFor(() => expect(readFileSync(linhas, 'utf8')).toBe('entrou '));
+    m.ouvir(() => undefined, () => fins.push(2));
+    // A terceira chega antes de a segunda nascer, então a segunda nem carrega.
+    const terceira = await new Promise<ReturnType<typeof m.ouvir>>((ok) => { const e = m.ouvir((x) => { if (x.tipo === 'pronto') ok(e); }, () => fins.push(3)); });
+    expect(readFileSync(linhas, 'utf8')).toBe('entrou saiu entrou ');
+    expect(fins).toEqual([1, 2]);
+    terceira.fechar();
+    await vi.waitFor(() => expect(readFileSync(linhas, 'utf8')).toBe('entrou saiu entrou saiu '));
   });
   it('monta um WAV válido', () => {
     const w = emWav(new Int16Array([1, -1, 2]).buffer, 44_100);

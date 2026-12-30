@@ -44,6 +44,7 @@ if (papel === 'ouvir') {
     return r;
   };
   porta.on('message', (m: ParaTrabalhador) => {
+    if (m.tipo === 'sair') process.exit(0);
     if (m.tipo === 'zerar') { vad.reset(); falando = false; total = 0; return; }
     if (m.tipo !== 'som') return;
     const cru = new Int16Array(m.pcm);
@@ -74,6 +75,7 @@ if (papel === 'ouvir') {
     model: { supertonic: { durationPredictor: p('duration_predictor.int8.onnx'), textEncoder: p('text_encoder.int8.onnx'), vectorEstimator: p('vector_estimator.int8.onnx'), vocoder: p('vocoder.int8.onnx'), ttsJson: p('tts.json'), unicodeIndexer: p('unicode_indexer.bin'), voiceStyle: p('voice.bin') }, numThreads: LINHAS, provider: 'cpu', debug: false },
   });
   porta.on('message', (m: ParaTrabalhador) => {
+    if (m.tipo === 'sair') process.exit(0);
     if (m.tipo !== 'falar') return;
     try {
       const a = boca.generate({ text: m.texto, enableExternalBuffer: false, generationConfig: { sid: Math.min(m.voz, boca.numSpeakers - 1), speed: m.velocidade, numSteps: 5, extra: { lang: 'pt' } } });

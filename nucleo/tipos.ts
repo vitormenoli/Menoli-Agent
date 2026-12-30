@@ -53,6 +53,8 @@ export interface ConfigVoz {
   sempreOuvindo: boolean;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
+  /** O id muda se o programa fechar de repente. O nome ajuda a achar o mesmo aparelho. */
+  microfoneNome: string;
   /** O que faz ele parar de falar: qualquer fala de verdade ou só o nome. */
   interromper: 'fala' | 'nome';
   /** Como o reconhecedor escreve o nome na voz desta pessoa, aprendido em "Ensinar meu nome". */

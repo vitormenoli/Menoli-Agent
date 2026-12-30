@@ -35,6 +35,8 @@ export class ControleDeVoz {
   /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
   private volumeNormal = 0;
   private relogioPausa = 0;
+  /** Muda a cada começo e parada, para uma tentativa velha não derrubar a nova. */
+  private vez = 0;
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
@@ -97,6 +99,7 @@ export class ControleDeVoz {
   }
 
   parar(): void {
+    this.vez++;
     this.ligado = false;
     this.escutaLigada = '';
     this.desligar?.();
@@ -112,14 +115,17 @@ export class ControleDeVoz {
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
     if (this.ligado) return;
     this.ligado = true;
+    const vez = ++this.vez;
     this.escutaLigada = c.ouvir;
     useEstado.setState({ avisoVoz: '' });
     try {
-      this.desligar = await (c.ouvir === 'embutido' ? this.ouvirEmbutido() : c.ouvir === 'local' ? this.ouvirLocal() : this.ouvirNavegador(c.ouvir === 'aparelho'));
-      if (!this.ligado) { (this.desligar as () => void)(); this.desligar = null; return; }
+      const desligar = await (c.ouvir === 'embutido' ? this.ouvirEmbutido() : c.ouvir === 'local' ? this.ouvirLocal() : this.ouvirNavegador(c.ouvir === 'aparelho'));
+      if (vez !== this.vez) { desligar(); return; }
+      this.desligar = desligar;
       useEstado.setState({ atento: true });
       if (peloBotao) this.abrirJanela();
     } catch (e) {
+      if (vez !== this.vez) return;
       this.parar();
       useEstado.setState({ avisoVoz: e instanceof DOMException && e.name === 'NotAllowedError' ? 'O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.' : e instanceof Error ? e.message : 'Não consegui usar o microfone.' });
     }
@@ -127,7 +133,9 @@ export class ControleDeVoz {
 
   /** Abre o microfone escolhido e avisa na tela quando ele não serve, em vez de ficar calado. */
   private async microfone(aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<() => void> {
-    const m = await abrirMicrofone(this.cfg()?.microfone ?? '', aoBloco, proprio);
+    const c = this.cfg();
+    const m = await abrirMicrofone(c?.microfone ?? '', c?.microfoneNome, aoBloco, proprio);
+    if (c?.microfone && !m.trocado && m.nome && m.nome !== c.microfoneNome) configurar({ voz: { microfoneNome: m.nome } });
     this.semVoz = 0;
     useEstado.setState({ microfone: m.nome, ...(m.trocado ? { avisoVoz: `O microfone escolhido não está ligado. Estou usando: ${m.nome}.` } : {}) });
     const soltar = this.destravarSom(proprio);
@@ -302,6 +310,7 @@ export class ControleDeVoz {
     if (!useEstado.getState().retrato?.vozes.instaladas) { useEstado.setState({ janela: 'config', aba: 'voz' }); throw new Error('Baixe as vozes uma vez para eu poder te ouvir.'); }
     const s = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/voz`);
     s.binaryType = 'arraybuffer';
+    const vez = this.vez;
     let vivo = true;
     await new Promise<void>((ok, falha) => {
       s.onopen = () => s.send(JSON.stringify({ tipo: 'entrar', token: this.token }));
@@ -316,7 +325,7 @@ export class ControleDeVoz {
         if (!vivo) return;
         vivo = false;
         // O servidor pode ter reiniciado, então tenta de novo em vez de ficar surdo em silêncio.
-        if (this.ligado && this.escutaLigada === 'embutido') { this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
+        if (vez === this.vez && this.escutaLigada === 'embutido') { this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
       };
     }).catch((e: unknown) => { vivo = false; s.close(); throw e; });
     const ctx = new AudioContext({ sampleRate: 16_000 });
