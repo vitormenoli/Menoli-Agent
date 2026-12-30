@@ -2,7 +2,7 @@
  * Provedores conhecidos. Só endereços e como cobra: a lista de modelos é sempre buscada na hora,
  * porque nome de modelo muda toda semana.
  */
-export type Tipo = 'anthropic' | 'compativel' | 'claude-code' | 'opencode';
+export type Tipo = 'anthropic' | 'compativel' | 'claude-code' | 'opencode' | 'codex';
 export type Cobranca = 'pago' | 'depende' | 'local' | 'assinatura';
 
 export interface ItemCatalogo {
@@ -41,6 +41,7 @@ export const CATALOGO: readonly ItemCatalogo[] = [
   local('ollama', 'Ollama', 'http://localhost:11434/v1', 'Roda no seu PC, de graça e sem internet. Prefira um modelo que saiba usar ferramentas.'),
   local('lmstudio', 'LM Studio', 'http://localhost:1234/v1', 'Roda no seu PC. Ligue o servidor local na aba de desenvolvedor.'),
   { id: 'claude-code', nome: 'Claude Code (CLI)', grupo: 'agente', tipo: 'claude-code', url: '', urlEditavel: false, chave: 'nao', cobranca: 'assinatura', dica: 'Usa o login que você já tem no Claude Code e gasta do limite dele.' },
+  { id: 'codex', nome: 'ChatGPT (Codex)', grupo: 'agente', tipo: 'codex', url: '', urlEditavel: false, chave: 'nao', cobranca: 'assinatura', dica: 'Usa a conta do ChatGPT que você já tem, pelo Codex, o programa oficial da OpenAI. Gasta do limite do seu plano, sem chave de API. Se ainda não entrou, rode "codex login" uma vez.' },
   { id: 'opencode', nome: 'OpenCode (CLI)', grupo: 'agente', tipo: 'opencode', url: '', urlEditavel: false, chave: 'nao', cobranca: 'depende', dica: 'Usa os provedores que você já configurou no OpenCode, inclusive os gratuitos.' },
 ];
 

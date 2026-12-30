@@ -81,14 +81,22 @@ Para desligar, diga "para de citar seu criador" ou use a chave em Configuraçõe
 | Tipo | Opções |
 |---|---|
 | No seu PC | Ollama, LM Studio |
-| Agentes que você já usa | Claude Code, OpenCode |
+| Agentes que você já usa | Claude Code, ChatGPT (pelo Codex), OpenCode |
 | Roteadores | 9Router, FreeLLMAPI, LiteLLM |
 | Na nuvem | Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter |
 | Outra | Qualquer API no padrão da OpenAI: endereço, chave e modelo |
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 
 
-**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode como cérebro, APIs com chave ainda **não foram testados**. A lista completa está em [Arquitetura](ARQUITETURA.md#o-que-foi-testado).
+**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode e ChatGPT como cérebro, APIs com chave ainda **não foram testados**. A lista completa está em [Arquitetura](ARQUITETURA.md#o-que-foi-testado).
+
+### ChatGPT com a sua conta
+
+O app do ChatGPT não deixa outros programas conversarem com ele, mas o Codex, que é da própria OpenAI, deixa. Escolha **ChatGPT (Codex)** em Configurações > Cérebro: ele usa a conta em que você entrou no Codex, gasta do limite do seu plano e não precisa de chave de API.
+
+- No Windows, eu tento usar o Codex que vem dentro do app do ChatGPT. Se o Windows não deixar, instale com `npm i -g @openai/codex`.
+- Se aparecer que falta a conta, rode `codex login` uma vez e entre pelo navegador.
+- Aqui o Codex só escreve texto: comandos, internet e arquivos dele ficam desligados, e as ações passam pelas permissões do Menoli.
 
 ### Modo direto
 

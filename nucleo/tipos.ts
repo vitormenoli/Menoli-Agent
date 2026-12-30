@@ -46,6 +46,8 @@ export interface EstadoPc {
 }
 
 export type AgenteId = 'claude-code' | 'opencode';
+/** O Codex só conversa por enquanto: ainda não recebe serviços em uma pasta. */
+export type CerebroAgente = AgenteId | 'codex';
 export type ModoAgente = 'analisar' | 'editar';
 export type Tema = 'verde' | 'ambar' | 'oceano' | 'violeta' | 'claro';
 

@@ -141,8 +141,8 @@ export const nomeDaVoz = (id: number): string => {
 };
 
 const APELIDOS: Record<string, string[]> = {
-  anthropic: ['claude api', 'api do claude'], openai: ['openai', 'gpt', 'chatgpt'], gemini: ['gemini'], xai: ['grok', 'xai'], '9router': ['9router', 'nove router'],
-  'claude-code': ['claude code', 'claude'], opencode: ['opencode', 'open code'], lmstudio: ['lm studio', 'lmstudio'], comandos: ['so comandos', 'sem ia', 'nenhuma'],
+  anthropic: ['claude api', 'api do claude'], openai: ['openai', 'gpt', 'api do chatgpt'], gemini: ['gemini'], xai: ['grok', 'xai'], '9router': ['9router', 'nove router'],
+  'claude-code': ['claude code', 'claude'], opencode: ['opencode', 'open code'], codex: ['chatgpt', 'chat gpt', 'codex'], lmstudio: ['lm studio', 'lmstudio'], comandos: ['so comandos', 'sem ia', 'nenhuma'],
 };
 /** Id do cérebro citado na frase. O nome mais comprido ganha, para "claude api" não virar "claude". */
 export function acharCerebro(texto: string): string | null {
