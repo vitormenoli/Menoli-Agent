@@ -6,6 +6,7 @@ import { numeroDito } from './assunto';
 import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
 import { interpretarCopiados } from './copiados';
+import { interpretarSilencios } from './silencios';
 import { interpretarJogo } from './jogo';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
@@ -225,6 +226,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const ditado = interpretarDitado(texto);
   if (ditado) return ditado;
+
+  const silencio = interpretarSilencios(texto);
+  if (silencio) return silencio;
 
   const jogo = interpretarJogo(texto);
   if (jogo) return jogo;

@@ -139,6 +139,18 @@ function FaixaDitado() {
   );
 }
 
+function FaixaCorte() {
+  const corte = useEstado((s) => s.retrato?.corte);
+  if (!corte) return null;
+  return (
+    <div className="lendo" role="region" aria-label="Corte de silêncios">
+      <span><b>{corte.nome}</b>Cortando os silêncios, {Math.round(corte.feito * 100)}%</span>
+      <button onClick={() => dizer('para o corte')}>Parar</button>
+      <i style={{ transform: `scaleX(${corte.feito})` }} />
+    </div>
+  );
+}
+
 /** O núcleo está parado: sem esta faixa pareceria um defeito. */
 function FaixaJogo() {
   const jogo = useEstado((s) => s.retrato?.jogo);
@@ -394,7 +406,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaGravacao /><FaixaJogo /><FaixaDitado /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
