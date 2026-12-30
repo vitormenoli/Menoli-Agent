@@ -68,7 +68,7 @@ export function ligarDemo(): void {
       ler: () => deposito.ler().config,
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
       emitir: entregar, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [],
-      desligarSemCensura: () => false, convidado: () => false,
+      desligarSemCensura: () => false, soDono: async () => false, convidado: () => false,
       aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
       apertar: async () => {
         const soltas = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && registro.nivelDe(f, deposito.ler().config) === 'livre');

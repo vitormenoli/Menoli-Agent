@@ -63,6 +63,9 @@ describe('criar e editar', () => {
     expect(f.exige!({ caminho: 'a.ps1' }, c)).toMatch(/roda/);
     expect(f.exige!({ caminho: 'a.PS1 ' }, c)).toMatch(/roda/);
     expect(f.exige!({ caminho: 'a.txt' }, c)).toBeNull();
+    expect(registro.obter('mover_arquivo')!.exige!({ origem: 'a.txt', destino: 'a.bat' }, c)).toMatch(/roda/);
+    expect(await f.detalhe!({ caminho: 'a.bat', conteudo: `${'rem '.repeat(400)}FIM` }, c)).toMatch(/FIM$/);
+    await expect(fazer('criar_arquivo', { caminho: '.env', conteudo: 'x' })).rejects.toThrow('senha');
   });
   it('troca só um trecho único, guarda a versão anterior e volta', async () => {
     por('Documents/a.txt', 'casa azul\r\ncasa verde\r\n');
@@ -90,6 +93,22 @@ describe('mover, copiar, renomear e apagar', () => {
     await r.desfazer!();
     expect(readdirSync(join(casa, 'Downloads')).sort()).toEqual(['a.txt', 'b.txt']);
     expect(ler('Downloads/a.txt')).toBe('novo');
+  });
+  it('organiza com um plano só e um desfazer volta tudo, até as pastas novas', async () => {
+    por('Downloads/a.jpg'); por('Downloads/b.txt'); mkdirSync(join(casa, 'Downloads', 'Textos'));
+    const args = { pasta: 'Downloads', plano: 'a.jpg => Fotos/2027\nb.txt -> Textos' };
+    expect(await registro.obter('organizar_arquivos')!.detalhe!(args, deposito.ler().config)).toMatch(/2 itens[^]*2027\n  a\.jpg[^]*Textos\n  b\.txt/);
+    const r = await fazer('organizar_arquivos', args);
+    expect(existsSync(join(casa, 'Downloads', 'Fotos', '2027', 'a.jpg'))).toBe(true);
+    await r.desfazer!();
+    expect(readdirSync(join(casa, 'Downloads')).sort()).toEqual(['Textos', 'a.jpg', 'b.txt']);
+  });
+  it('plano com linha errada, repetida ou para lugar fechado não move nada', async () => {
+    por('Downloads/a.jpg');
+    for (const plano of ['a.jpg', 'a.jpg => X\na.jpg => Y', `a.jpg => ${join(casa, 'fechada')}`]) {
+      await expect(fazer('organizar_arquivos', { pasta: 'Downloads', plano }), plano).rejects.toThrow();
+    }
+    expect(readdirSync(join(casa, 'Downloads'))).toEqual(['a.jpg']);
   });
   it('copia pasta inteira e não deixa colocar dentro dela mesma', async () => {
     mkdirSync(join(docs, 'P', 'Q'), { recursive: true }); por('Documents/P/Q/x.txt', 'oi');
@@ -137,7 +156,7 @@ describe('confirmação', () => {
     const saidas: DoServidor[] = [];
     const passos = [{ texto: '', chamadas: [{ id: 'c', nome: 'apagar_arquivo', args: { origem: 'a.txt' } }] }, { texto: 'pronto', chamadas: [] }];
     const a = new Assistente({ deposito, registro, agora: () => new Date(), nomeProvedor: (i) => i, prazoConfirmacaoMs: 40, emitir: (m) => saidas.push(m), provedor: async (id) => ({ id, listarModelos: async () => [], passo: async () => passos.shift()! }) });
-    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'x', reserva: [] }); });
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'openai', reserva: [] }); });
     return { a, pedidos: () => saidas.filter((s) => s.tipo === 'confirmacao') as Array<Extract<DoServidor, { tipo: 'confirmacao' }>> };
   };
   it('apagar pergunta mesmo se a pessoa liberou, e mostra o caminho de verdade', async () => {

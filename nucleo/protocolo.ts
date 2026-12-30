@@ -79,7 +79,7 @@ export type DoServidor =
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; erro?: boolean; por?: string; uso?: Uso }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }

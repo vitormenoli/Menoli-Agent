@@ -1,8 +1,8 @@
 import { constants } from 'node:fs';
 import { copyFile, cp, lstat, mkdir, opendir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, parse } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, parse, relative } from 'node:path';
 import { esquema, type Args } from '../../nucleo/esquema';
-import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
+import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
 import { novoId } from '../../nucleo/tipos';
 import { estaDentro } from '../caminhos';
 import { SEGREDO, type Acesso, type Lugares } from '../lugares';
@@ -41,6 +41,14 @@ async function lerTexto(caminho: string): Promise<string> {
     if (!t.includes('\0')) return t;
   } catch { /* não é UTF-8 */ }
   throw new ErroFerramenta('Esse arquivo não é texto simples em UTF-8, então eu poderia estragar.');
+}
+
+/** Tira a pasta e as de dentro só enquanto estiverem vazias. */
+async function tirarVazias(pasta: string): Promise<void> {
+  try {
+    for (const e of await readdir(pasta, { withFileTypes: true })) if (e.isDirectory()) await tirarVazias(join(pasta, e.name));
+    await rmdir(pasta);
+  } catch { /* tem coisa dentro: fica */ }
 }
 
 async function copiar(de: string, para: string, sinal: AbortSignal): Promise<void> {
@@ -93,6 +101,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   };
   const novoTexto = async (a: Args, acesso: Acesso): Promise<string> => {
     const { caminho: c } = await lugares.conferir(String(a.caminho), acesso);
+    if (SEGREDO.test(basename(c))) throw new ErroFerramenta('Esse nome é de arquivo que guarda senha ou chave, então eu não crio.');
     if (BINARIO.has(extname(c).toLowerCase())) throw new ErroFerramenta(`Eu só escrevo arquivos de texto. ${extname(c)} eu ainda não crio.`);
     return nomeLivre(extname(c) ? c : `${c}.txt`);
   };
@@ -108,11 +117,13 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   /** Um a um. Se um falhar, conta o que já foi feito em vez de fingir que deu tudo certo. */
   const emLote = async (pares: Array<[string, string]>, sinal: AbortSignal, fazer: (de: string, para: string) => Promise<void>) => {
     const feitos: Array<[string, string]> = [];
+    const pastasNovas: string[] = [];
     const falhas: string[] = [];
     for (const [de, querido] of pares) {
       if (sinal.aborted) break;
       try {
-        await mkdir(dirname(querido), { recursive: true });
+        const nova = await mkdir(dirname(querido), { recursive: true });
+        if (nova) pastasNovas.push(nova);
         const para = await nomeLivre(querido);
         await fazer(de, para);
         feitos.push([de, para]);
@@ -121,7 +132,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         falhas.push(basename(de));
       }
     }
-    return { feitos, falhas };
+    return { feitos, falhas, pastasNovas };
   };
   const contar = (verbo: string, r: { feitos: Array<[string, string]>; falhas: string[] }, total: number): string => {
     if (total === 1 && r.feitos[0]) return `${verbo} ${basename(r.feitos[0][0])} para ${r.feitos[0][1]}.`;
@@ -137,6 +148,41 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       try { await lixeira([de]); } catch (falha) { throw new ErroFerramenta(`Copiei para ${para}, mas o original continua no lugar. ${falha instanceof Error ? falha.message : ''}`); }
     }
   };
+  /** Move tudo e sabe voltar tudo, inclusive as pastas que nasceram agora. */
+  const moverTodos = async (pares: Array<[string, string]>, sinal: AbortSignal): Promise<Resultado> => {
+    const r = await emLote(pares, sinal, (x, y) => mover(x, y, sinal));
+    const texto = contar('Movi', r, pares.length);
+    if (!r.feitos.length) return { texto };
+    return {
+      texto,
+      desfazer: async () => {
+        let n = 0;
+        for (const [x, y] of [...r.feitos].reverse()) {
+          try { if ((await existe(x)) || !(await existe(y))) continue; await mkdir(dirname(x), { recursive: true }); await mover(y, x, new AbortController().signal); n++; } catch { /* conta como não voltou */ }
+        }
+        for (const p of r.pastasNovas) await tirarVazias(p);
+        return `Coloquei de volta ${n} de ${plural(r.feitos.length)}.`;
+      },
+    };
+  };
+  /** "a.jpg => Fotos" em cada linha. O destino é sempre uma pasta, dentro da pasta organizada ou com caminho completo. */
+  const planejar = async (a: Args, acesso: Acesso): Promise<{ raiz: string; pares: Array<[string, string]> }> => {
+    const raiz = await achar(String(a.pasta), acesso);
+    const pares: Array<[string, string]> = [];
+    for (const l of linhasDe(a.plano)) {
+      const m = /^(.+?)\s*(?:=>|->|→)\s*(.+)$/.exec(l);
+      if (!m) throw new ErroFerramenta(`Não entendi esta linha do plano: "${l.slice(0, 80)}". Use "arquivo => pasta".`);
+      const inteiro = (c: string) => (isAbsolute(c) ? c : join(raiz, c));
+      const de = await achar(inteiro(m[1]!), acesso);
+      lugares.conferirOrigem(de);
+      const pasta = await lugares.conferir(inteiro(m[2]!), acesso);
+      if (pasta.existe && !(await stat(pasta.caminho)).isDirectory()) throw new ErroFerramenta(`"${basename(pasta.caminho)}" é um arquivo, não uma pasta.`);
+      if (estaDentro(de, pasta.caminho)) throw new ErroFerramenta('Não dá para colocar uma pasta dentro dela mesma.');
+      if (pares.some(([x]) => estaDentro(x, de) || estaDentro(de, x))) throw new ErroFerramenta(`"${basename(de)}" aparece duas vezes no plano.`);
+      if (dirname(de) !== pasta.caminho) pares.push([de, join(pasta.caminho, basename(de))]);
+    }
+    return { raiz, pares };
+  };
 
   const caminho = { type: 'string' as const, description: 'Caminho completo, ou começando por Documentos, Desktop, Downloads, Imagens, Videos ou Musicas. Só o nome vai para Documentos.', maxLength: 1000 };
   const varios = { type: 'string' as const, description: 'Caminho do arquivo ou pasta. Para vários, um por linha.', maxLength: 30_000 };
@@ -151,6 +197,8 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       detalhe: async (a, c) => {
         const livre = await novoTexto(a, c);
         const t = String(a.conteudo ?? '');
+        // O que roda ao abrir aparece inteiro: a parte perigosa pode estar no fim.
+        if (EXECUTA.has(extname(livre).toLowerCase())) return `${livre}\n\n${t}`.trim();
         return `${livre}\n\n${t.slice(0, 600)}${t.length > 600 ? `\n(mais ${t.length - 600} letras)` : ''}`.trim();
       },
       executar: async (a, { deposito }) => {
@@ -183,7 +231,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       exige: executavel('caminho'),
       detalhe: async (a, c) => {
         const alvo = await achar(String(a.caminho), c);
-        const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 ? `${t.slice(0, 400)}…` : t; };
+        const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 && !EXECUTA.has(extname(alvo).toLowerCase()) ? `${t.slice(0, 400)}…` : t; };
         return `${alvo}\n\n${a.modo === 'trocar' ? `Sai:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
       },
       executar: async (a, { deposito }) => {
@@ -248,7 +296,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         itens.sort((x, y) => (a.ordem === 'tamanho' ? y.bytes - x.bytes : a.ordem === 'recentes' ? y.quando - x.quando : Number(y.pasta) - Number(x.pasta) || x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true })));
         const pastas = itens.filter((i) => i.pasta).length;
         const cabeca = `${basename(alvo) || alvo} tem ${pastas === 1 ? '1 pasta' : `${pastas} pastas`} e ${itens.length - pastas === 1 ? '1 arquivo' : `${itens.length - pastas} arquivos`}${mais ? ', pelo menos' : ''}.`;
-        return { externo: true, resumo: alvo, texto: `${cabeca}\n${itens.slice(0, 100).map((i) => (i.pasta ? `${i.nome} (pasta)` : `${i.nome} (${tamanho(i.bytes)})`)).join('\n')}${itens.length > 100 ? `\ne mais ${itens.length - 100}` : ''}\nCaminho: ${alvo}` };
+        return { externo: true, resumo: alvo, fala: `${cabeca} A lista está na tela.`, texto: `${cabeca}\n${itens.slice(0, 100).map((i) => (i.pasta ? `${i.nome} (pasta)` : `${i.nome} (${tamanho(i.bytes)})`)).join('\n')}${itens.length > 100 ? `\ne mais ${itens.length - 100}` : ''}\nCaminho: ${alvo}` };
       },
     },
     {
@@ -276,30 +324,38 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         }
         maiores = maiores.sort((x, y) => y.b - x.b).slice(0, 15);
         if (!maiores.length) return { texto: 'Não achei arquivos aí.' };
-        return { externo: true, texto: `${completo ? 'Os maiores' : 'Os maiores que achei em 15 segundos'}:\n${maiores.map((m) => `${tamanho(m.b)}  ${m.c}`).join('\n')}` };
+        return { externo: true, fala: `O maior é ${basename(maiores[0]!.c)}, com ${tamanho(maiores[0]!.b)}. A lista está na tela.`, texto: `${completo ? 'Os maiores' : 'Os maiores que achei em 15 segundos'}:\n${maiores.map((m) => `${tamanho(m.b)}  ${m.c}`).join('\n')}` };
+      },
+    },
+    {
+      ...base, nome: 'organizar_arquivos', titulo: 'Organizar arquivos',
+      descricao: 'Organiza muitos arquivos de uma pasta com um plano só, criando as pastas que faltam. A pessoa vê e aprova o plano inteiro uma vez, e um desfazer volta tudo.',
+      parametros: esquema({ pasta: { ...caminho, description: 'A pasta a organizar' }, plano: { type: 'string', description: 'Uma linha por item, no formato: arquivo.jpg => Fotos', maxLength: 60_000 } }, ['pasta', 'plano']),
+      exige: loteGrande('plano'),
+      detalhe: async (a, c) => {
+        const { raiz, pares } = await planejar(a, c);
+        if (!pares.length) throw new ErroFerramenta('Já está tudo no lugar.');
+        const grupos = new Map<string, string[]>();
+        for (const [de, para] of pares) grupos.set(dirname(para), [...grupos.get(dirname(para)) ?? [], relative(raiz, de)]);
+        return `${raiz}\n${plural(pares.length)}\n\n${[...grupos].map(([p, l]) => `${estaDentro(raiz, p) ? relative(raiz, p) || '(aqui mesmo)' : p}\n${l.map((x) => `  ${x}`).join('\n')}`).join('\n\n')}`;
+      },
+      executar: async (a, { deposito, sinal }) => {
+        const { pares } = await planejar(a, deposito.ler().config);
+        if (!pares.length) return { texto: 'Já está tudo no lugar.' };
+        try { return await moverTodos(pares, sinal); } catch (e) { return erroDoDisco(e, 'organizar'); }
       },
     },
     {
       ...base, nome: 'mover_arquivo', titulo: 'Mover arquivos',
       descricao: 'Move arquivos ou pastas. Se o destino for uma pasta, vai para dentro dela. Nunca substitui o que já existe.',
       parametros: esquema({ origem: varios, destino: { ...caminho, description: 'Pasta de destino, ou caminho com nome novo' } }, ['origem', 'destino']),
-      exige: loteGrande('origem'), detalhe: detalheDePar,
+      exige: (a) => loteGrande('origem')(a) ?? executavel('destino')(a), detalhe: detalheDePar,
       executar: async (a, { deposito, sinal }) => {
         const c = deposito.ler().config;
         const pares = (await destinos(await origens(a, c), a, c)).filter(([x, y]) => x !== y);
         if (!pares.length) return { texto: 'Já está nesse lugar.' };
         try {
-          const r = await emLote(pares, sinal, (x, y) => mover(x, y, sinal));
-          return {
-            texto: contar('Movi', r, pares.length),
-            ...(r.feitos.length ? { desfazer: async () => {
-              let n = 0;
-              for (const [x, y] of [...r.feitos].reverse()) {
-                try { if ((await existe(x)) || !(await existe(y))) continue; await mkdir(dirname(x), { recursive: true }); await mover(y, x, new AbortController().signal); n++; } catch { /* conta como não voltou */ }
-              }
-              return `Coloquei de volta ${n} de ${plural(r.feitos.length)}.`;
-            } } : {}),
-          };
+          return await moverTodos(pares, sinal);
         } catch (e) { return erroDoDisco(e, 'mover'); }
       },
     },
@@ -307,7 +363,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       ...base, nome: 'copiar_arquivo', titulo: 'Copiar arquivos',
       descricao: 'Copia arquivos ou pastas. Nunca substitui o que já existe.',
       parametros: esquema({ origem: varios, destino: { ...caminho, description: 'Pasta de destino, ou caminho com nome novo' } }, ['origem', 'destino']),
-      exige: loteGrande('origem'), detalhe: detalheDePar,
+      exige: (a) => loteGrande('origem')(a) ?? executavel('destino')(a), detalhe: detalheDePar,
       executar: async (a, { deposito, sinal }) => {
         const c = deposito.ler().config;
         const pares = await destinos(await origens(a, c), a, c);

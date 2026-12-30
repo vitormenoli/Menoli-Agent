@@ -75,6 +75,8 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
+| Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada |
+| Lixeira no macOS e no Linux | **Não testado** |
 | Interromper falando | Testado com microfone e servidor de voz simulados |
 | Agente em "editar arquivos" | **Não testado** |
 | OpenCode como cérebro dentro do app | **Não testado** |

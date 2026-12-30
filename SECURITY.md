@@ -9,7 +9,9 @@
 - **Ajustes por voz só apertam.** Falando, dá para mudar voz, cor, nome, microfone e IA já configurada. Permissões, pastas, chaves, endereços e plugins só mudam com um clique. Com conteúdo de fora na conversa, a IA não muda ajuste nenhum.
 - **"Só a minha voz" não é senha.** Serve para não responder a outras pessoas, e nenhuma confirmação deixa de aparecer por causa dela. A medida da voz fica em `voz-dono.bin`, cifrada no Windows com a sua conta, e não vai para a tela, para o registro nem para nenhuma IA. O que outra pessoa disse também não chega à tela.
 - **Modo sem censura é só na conversa.** Esses modelos obedecem mais fácil a uma ordem escondida em um arquivo. Por isso, com ele ligado, tudo que muda algo pede confirmação e a IA não recebe ferramentas de internet, agentes, plugins nem memória. O modo aceita apenas o Ollama em `localhost`, não tem IA de reserva e não fica salvo: ao abrir o app, está sempre desligado. Um pedido seu, como "pesquisa receita de bolo", ainda abre o navegador depois que você confirma.
-- **Sem terminal livre.** A IA não tem ferramenta para rodar comandos. A busca só enxerga as pastas liberadas e nunca abre programas ou scripts.
+- **Sem terminal livre.** A IA não tem ferramenta para rodar comandos, e nunca abre programas baixados ou scripts.
+- **Arquivos com cerca.** O padrão é só mexer nas pastas que você escolheu. Mesmo com "PC inteiro", ficam de fora: Windows, programas instalados, AppData, pastas com ponto na sua pasta de usuário (`.ssh`, `.config`), a pasta de dados deste app, pastas de rede e atalhos que levem a esses lugares. Arquivos com nome de senha ou chave (`.env`, `.pem`) não são lidos, editados, movidos nem apagados. Uma pasta inteira pode conter um deles, e a confirmação mostra a pasta.
+- **Arquivo que roda pergunta sempre.** Criar um `.bat`, `.ps1`, `.lnk` ou parecido mostra o conteúdo inteiro antes, mesmo com a ação liberada, e o app não executa.
 
 ## O que você precisa saber
 

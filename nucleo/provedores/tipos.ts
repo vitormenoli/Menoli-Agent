@@ -8,8 +8,8 @@ export interface Chamada {
 
 export type Mensagem =
   | { papel: 'usuario'; texto: string }
-  /** `nativo` guarda a resposta crua do provedor, que alguns exigem de volta no meio de um turno com ferramentas. */
-  | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown } }
+  /** `feito` lista as ações confirmadas de turnos passados. `nativo` guarda a resposta crua do provedor, que alguns exigem de volta no meio de um turno com ferramentas. */
+  | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown }; feito?: string[] }
   | { papel: 'ferramentas'; resultados: Array<{ id: string; nome: string; texto: string; erro: boolean }> };
 
 export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema }

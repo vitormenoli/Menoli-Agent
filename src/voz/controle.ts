@@ -384,7 +384,7 @@ export class ControleDeVoz {
       this.falante.adicionar(m.texto);
     } else if (m.tipo === 'resposta') {
       if (this.comTrechos.delete(m.id) && !m.erro) this.falante.terminar();
-      else { this.falante.calar(); this.falante.falar(m.texto); }
+      else { this.falante.calar(); this.falante.falar(m.fala ?? m.texto); }
       // Só depois da resposta, porque ela cala o que estiver tocando.
       if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
     } else if (m.tipo === 'previas') this.previas = m.vozes;

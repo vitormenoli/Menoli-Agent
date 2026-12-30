@@ -55,7 +55,11 @@ Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e o atalh
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "abre a calculadora" | Abre o programa |
-| "procura o arquivo contrato" | Busca só nas pastas que você liberou |
+| "procura o arquivo contrato" | Busca só onde você liberou |
+| "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
+| "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
+| "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
+| "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
@@ -66,6 +70,15 @@ Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livrement
 Pergunte "o que você consegue mudar?". Ele troca voz, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
 
 Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
+
+### Arquivos no PC todo
+
+Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configurações > Arquivos e agentes**, você escolhe entre **só nas pastas escolhidas** (o padrão) e **PC inteiro**.
+
+- Nunca substitui: se o nome já existe, cria "nome (2)".
+- Editar guarda a versão anterior, e "desfaz" volta a última ação.
+- Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
+- Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
 
 ### Só a minha voz
 

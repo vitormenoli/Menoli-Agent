@@ -29,7 +29,7 @@ const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 30;
 
-interface Turno { id: string; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+interface Turno { id: string; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins'].includes(f.grupo);
 
@@ -170,7 +170,7 @@ export class Assistente {
 
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, separado: this.semCensura, pedido, completar: [], controle: new AbortController(), origem };
+    const turno: Turno = { id, separado: this.semCensura, pedido, completar: [], feito: [], controle: new AbortController(), origem };
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     return turno;
@@ -182,7 +182,7 @@ export class Assistente {
     this.d.emitir({ tipo: 'estado', estado: 'dormindo' });
   }
 
-  private responder(turno: Turno, texto: string, extra: { erro?: boolean; por?: string; uso?: Uso } = {}): void {
+  private responder(turno: Turno, texto: string, extra: { erro?: boolean; fala?: string; por?: string; uso?: Uso } = {}): void {
     if (turno.controle.signal.aborted) return;
     // Um minuto depois de terminar de falar, contando uns 14 caracteres por segundo.
     this.falandoAte = this.agora().getTime() + 60_000 + (texto.length / 14) * 1000;
@@ -195,6 +195,7 @@ export class Assistente {
 
   private async porRegra(turno: Turno, texto: string, pedidos: Pedido[]): Promise<void> {
     const falas: string[] = [];
+    const emVoz: string[] = [];
     let erro = false;
     for (const p of pedidos) {
       if (p.acao === 'ajuda') { falas.push(this.ajuda()); continue; }
@@ -202,11 +203,12 @@ export class Assistente {
       const r = await this.usar(turno, p.acao, p.args);
       if (turno.controle.signal.aborted) return;
       falas.push(r.texto);
+      if (r.fala) emVoz.push(r.fala);
       erro ||= r.erro;
     }
     const fala = falas.join(' ');
     this.guardar(turno, texto, fala);
-    this.responder(turno, fala, erro ? { erro } : {});
+    this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}) });
   }
 
   private ajuda(): string {
@@ -216,7 +218,9 @@ export class Assistente {
   private async porIa(turno: Turno, texto: string): Promise<void> {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => !turno.separado || !foraDoModo(f));
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado);
+    // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
+    const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).slice(-12);
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito);
     const conversa: Mensagem[] = [...this.historico, { papel: 'usuario', texto }];
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
@@ -290,7 +294,7 @@ export class Assistente {
   }
 
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
-  private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; externo?: boolean }> {
+  private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; fala?: string; externo?: boolean }> {
     const f = this.d.registro.obter(nome);
     if (!f) return { texto: `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     const v = validar(f.parametros, cru);
@@ -340,10 +344,11 @@ export class Assistente {
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa });
       if (r.completar) turno.completar.push(r.completar);
+      turno.feito.push(f.soLeitura ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);
-      return { texto: r.texto, erro: false, ...(r.externo ? { externo: true } : {}) };
+      return { texto: r.texto, erro: false, ...(r.fala ? { fala: r.fala } : {}), ...(r.externo ? { externo: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));
       const texto = e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`;
@@ -400,7 +405,7 @@ export class Assistente {
   private guardar(turno: Turno, usuario: string, assistente: string): void {
     // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
     if (turno.separado !== this.semCensura) return;
-    this.historico.push({ papel: 'usuario', texto: usuario }, { papel: 'assistente', texto: assistente, chamadas: [] });
+    this.historico.push({ papel: 'usuario', texto: usuario }, { papel: 'assistente', texto: assistente, chamadas: [], ...(turno.feito.length ? { feito: turno.feito } : {}) });
     this.historico = this.historico.slice(-2 * MAX_TURNOS);
   }
 }

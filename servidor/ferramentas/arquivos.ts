@@ -58,7 +58,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
         const aviso = completo ? '' : ' Parei no tempo limite, então pode ter mais.';
         if (!achados.length) return { texto: `Não achei nenhum arquivo com "${String(a.termo)}".${aviso}` };
         // Nome de arquivo também é escolhido por outra pessoa, então conta como conteúdo de fora.
-        return { externo: true, texto: `Achei ${achados.length}:\n${achados.map((x) => { const r = pastas.find((p) => estaDentro(p, x))!; return `${basename(x)} (${join(basename(r) || r, relative(r, x))})\n${x}`; }).join('\n')}${aviso}` };
+        return { externo: true, fala: `${achados.length === 1 ? 'Achei 1 arquivo' : `Achei ${achados.length} arquivos`}. Está na tela.`, texto: `Achei ${achados.length}:\n${achados.map((x) => { const r = pastas.find((p) => estaDentro(p, x))!; return `${basename(x)} (${join(basename(r) || r, relative(r, x))})\n${x}`; }).join('\n')}${aviso}` };
       },
     },
     {
