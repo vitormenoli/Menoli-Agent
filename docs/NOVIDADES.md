@@ -13,6 +13,7 @@ O Menoli agora mexe nos seus arquivos.
 - **Conversa ao vivo com o Google, opcional e desligada por padrão.** Você fala e interrompe como em uma ligação. Precisa da sua chave do Gemini, e a sua voz vai para o Google só durante a conversa, com aviso na tela e limite de tempo por dia. Ainda não testada com o Google de verdade.
 - **Voz do Google, opcional.** Um bloco só para o Google na aba Voz: a chave, a conversa ao vivo e 30 vozes para ele falar. O texto do que ele fala vai para o Google. Se a cota acabar, a voz do PC continua. Ainda não testada com o Google de verdade.
 - **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.
+- **Acha arquivo pelo assunto.** "Acha aquele contrato do aluguel" olha nome, tipo, data e o que está escrito dentro, tudo neste PC. Mostra até 5 e pergunta qual abrir.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 - **ChatGPT com a sua conta.** Pelo Codex, sem chave de API, gastando do limite do seu plano.
 - **Modo autônomo.** Ligado, ele faz o pedido inteiro sem pedir autorização a cada passo. Ainda pergunta antes de apagar e do que é sério. O raio no alto da tela mostra e desliga.
