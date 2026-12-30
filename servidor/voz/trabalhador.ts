@@ -111,6 +111,8 @@ if (papel === 'ouvir') {
     modelConfig: { transducer: { encoder: p('encoder.int8.onnx'), decoder: p('decoder.int8.onnx'), joiner: p('joiner.int8.onnx') }, tokens: p('tokens.txt'), modelType: 'nemo_transducer', numThreads: LINHAS, provider: 'cpu', debug: false },
     decodingMethod: 'greedy_search',
   });
+  const guarda = new Float32Array(16_000 * 30);
+  let total = 0;
   porta.on('message', (m: ParaTrabalhador) => {
     if (m.tipo === 'sair') process.exit(0);
     if (m.tipo !== 'pedaco') return;
@@ -120,9 +122,11 @@ if (papel === 'ouvir') {
         while (!vad.isEmpty()) {
           const { start, samples } = vad.front(false);
           vad.pop();
-          // Um respiro nas pontas: rente à voz, a primeira e a última palavra saem erradas.
-          const som = new Float32Array(samples.length + 6400);
-          som.set(samples, 3200);
+          // Um respiro nas pontas, com o som de verdade: rente à voz, a primeira e a última palavra saem erradas.
+          const de = Math.max(0, total - guarda.length, start - 4800);
+          const ate = Math.min(total, start + samples.length + 3200);
+          const som = new Float32Array(Math.max(0, ate - de) + 4800);
+          for (let i = de; i < ate; i++) som[i - de] = guarda[i % guarda.length]!;
           const fluxo = ouvido.createStream();
           fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
           ouvido.decode(fluxo);
@@ -131,8 +135,11 @@ if (papel === 'ouvir') {
         }
       };
       const cru = new Int16Array(m.pcm);
-      for (let i = 0; i < cru.length; i += 16_000) {
-        vad.acceptWaveform(Float32Array.from(cru.subarray(i, i + 16_000), (x) => x / 32768));
+      // O separador só decide uma vez por entrega: em pedaços grandes ele perde o começo da frase e junta as vizinhas.
+      for (let i = 0; i < cru.length; i += 512) {
+        const passo = Float32Array.from(cru.subarray(i, i + 512), (x) => x / 32768);
+        for (const x of passo) guarda[total++ % guarda.length] = x;
+        vad.acceptWaveform(passo);
         colher();
       }
       if (m.fim) { vad.flush(); colher(); }
