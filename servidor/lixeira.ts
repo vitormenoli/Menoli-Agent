@@ -1,4 +1,5 @@
-import { lstat, opendir } from 'node:fs/promises';
+import { lstat, opendir, readdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { acharNoPath, powershell, rodar } from './processos';
@@ -7,10 +8,10 @@ import { acharNoPath, powershell, rodar } from './processos';
  * No Windows, a Lixeira apaga de vez o que não cabe nela e expulsa o mais antigo quando enche.
  * Por isso o espaço é conferido antes, e na dúvida nada é apagado.
  */
-const WINDOWS = String.raw`
+const CONSULTA = String.raw`Add-Type -Namespace M -Name L -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct I { public int cb; public long tam; public long n; } [DllImport("shell32.dll", CharSet=CharSet.Unicode)] public static extern int SHQueryRecycleBin(string r, ref I i);'`;
+const WINDOWS = `${CONSULTA}${String.raw`
 $itens=@([Console]::In.ReadToEnd()|ConvertFrom-Json)
 Add-Type -AssemblyName Microsoft.VisualBasic
-Add-Type -Namespace M -Name L -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct I { public int cb; public long tam; public long n; } [DllImport("shell32.dll", CharSet=CharSet.Unicode)] public static extern int SHQueryRecycleBin(string r, ref I i);'
 $soma=@{}
 foreach($c in $itens){
   $i=Get-Item -LiteralPath $c -Force
@@ -32,7 +33,36 @@ foreach($c in $itens){
   if(Test-Path -LiteralPath $c -PathType Container){[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($c,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')}
   else{[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($c,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')}
 }
-'ok'`;
+'ok'`}`;
+
+const TAMANHO = `${CONSULTA}${String.raw`
+$b=[long]0;$n=[long]0
+foreach($d in [IO.DriveInfo]::GetDrives()){
+  if($d.DriveType -ne 'Fixed' -or -not $d.IsReady){continue}
+  $q=New-Object M.L+I; $q.cb=[Runtime.InteropServices.Marshal]::SizeOf($q)
+  if([M.L]::SHQueryRecycleBin($d.Name,[ref]$q) -eq 0){$b+=$q.tam;$n+=$q.n}
+}
+"$b $n"`}`;
+
+/** Quanto a Lixeira ocupa. No Mac, o sistema não deixa ler sem uma permissão a mais, então devolve nulo. */
+export async function tamanhoDaLixeira(): Promise<{ bytes: number; itens: number } | null> {
+  if (process.platform === 'win32') {
+    const m = /^(\d+) (\d+)$/.exec((await powershell(TAMANHO, '', 15_000)).trim());
+    return m && { bytes: Number(m[1]), itens: Number(m[2]) };
+  }
+  if (process.platform !== 'linux') return null;
+  const pasta = join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'Trash', 'files');
+  const itens = await readdir(pasta).catch(() => []);
+  const fim = Date.now() + 5000;
+  let bytes = 0;
+  const fila = itens.map((n) => join(pasta, n));
+  for (let c = fila.pop(); c !== undefined; c = fila.pop()) {
+    if (Date.now() > fim) return null;
+    const s = await lstat(c).catch(() => null);
+    if (s?.isDirectory()) fila.push(...(await readdir(c).catch(() => [])).map((n) => join(c!, n))); else bytes += s?.size ?? 0;
+  }
+  return { bytes, itens: itens.length };
+}
 
 /** O Windows apaga de vez, sem Lixeira, o que tem caminho comprido demais. */
 export async function temCaminhoComprido(caminho: string, limite = 248): Promise<boolean> {

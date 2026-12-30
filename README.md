@@ -41,7 +41,7 @@ Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e o atalh
 - **Passa serviço** para o Claude Code ou o OpenCode.
 - **Muda falando:** voz, volume, nome, microfone, IA e modelo.
 
-Pensa com o Claude Code, o OpenCode, o Ollama, o LM Studio, a Claude, a OpenAI, o Gemini, o Groq, o DeepSeek, o OpenRouter e outras. **Até agora, só o Claude Code e o Ollama foram testados com respostas reais.**
+Pensa com o Claude Code, o OpenCode, o Ollama, o LM Studio, a Claude, a OpenAI, o Gemini, o Groq, a NVIDIA, o DeepSeek, o OpenRouter e outras. **Até agora, só o Claude Code e o Ollama foram testados com respostas reais.**
 
 O guia completo está em [Usar](docs/USAR.md).
 

@@ -53,7 +53,7 @@ O pedido é o que você digitou; se você só colou, o anexo é o pedido. Quem l
 
 ### Mudar o assistente falando
 
-Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
+Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, brilho, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
 
 Por voz ele nunca solta permissões, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
 
@@ -74,6 +74,19 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.
 - Para em 9 segundos e avisa se faltou olhar algo.
 - Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem. Planilha do Excel, só pelo nome, pasta e data.
+
+### Faxina
+
+"Faz uma faxina" ou "o que está ocupando espaço?" olha só as pastas liberadas e mostra, com números:
+
+- repetidos idênticos, conferidos por dentro, e qual cópia fica;
+- instaladores e compactados com mais de 30 dias em Downloads;
+- os 10 maiores arquivos;
+- pastas vazias.
+
+Olhar não muda nada. Para limpar, diga "limpa os repetidos", "limpa o 2 e o 5" ou "limpa os repetidos menos o 3". Ele mostra a lista inteira, pergunta sempre, até no modo autônomo, e manda para a Lixeira. O espaço só volta quando você esvaziar a Lixeira. Ele abre, mas nunca esvazia.
+
+Nunca entram: vídeos, pastas com projeto de editor (Premiere, DaVinci, After Effects, Blender, Kdenlive, CapCut e outros), repositórios git, projetos de código, programas, segredos e o que mudou nos últimos 7 dias. Se um projeto usa uma imagem ou música guardada em outra pasta, ele não tem como saber: confira a lista. Dos maiores arquivos, ele só tira os números que você disser.
 
 ### Pastas e agentes
 
@@ -165,7 +178,7 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 | No seu PC | Ollama, LM Studio |
 | Agentes que você já usa | Claude Code, ChatGPT (pelo Codex), OpenCode |
 | Roteadores | 9Router, FreeLLMAPI, LiteLLM |
-| Na nuvem | Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter |
+| Na nuvem | Claude, OpenAI, Gemini, Groq, NVIDIA, DeepSeek, Mistral, xAI, OpenRouter |
 | Outra | Qualquer API no padrão da OpenAI: endereço, chave e modelo |
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 

@@ -30,6 +30,7 @@ export const CATALOGO: readonly ItemCatalogo[] = [
   nuvem('openai', 'OpenAI (GPT)', 'https://api.openai.com/v1', 'https://platform.openai.com/api-keys', 'pago', 'Cobrado por uso, separado do ChatGPT Plus.'),
   nuvem('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'https://aistudio.google.com/apikey', 'depende', 'Pode ter cota gratuita, conforme o modelo e a conta.'),
   nuvem('groq', 'Groq', 'https://api.groq.com/openai/v1', 'https://console.groq.com/keys', 'depende', 'Respostas muito rápidas, boas para voz.'),
+  nuvem('nvidia', 'NVIDIA', 'https://integrate.api.nvidia.com/v1', 'https://build.nvidia.com/settings/api-keys', 'depende', 'Modelos abertos rodando nas placas da NVIDIA, como Nemotron e Kimi. Grátis para testar, com limite de pedidos por minuto. Para uso comercial, a NVIDIA pede outra licença.'),
   nuvem('deepseek', 'DeepSeek', 'https://api.deepseek.com', 'https://platform.deepseek.com/api_keys', 'pago', 'Cobrado por uso.'),
   nuvem('mistral', 'Mistral', 'https://api.mistral.ai/v1', 'https://console.mistral.ai/api-keys', 'depende', 'Cobrado por uso, conforme o plano.'),
   nuvem('xai', 'xAI (Grok)', 'https://api.x.ai/v1', 'https://console.x.ai/', 'pago', 'Cobrado por uso.'),

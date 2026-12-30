@@ -77,6 +77,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
 | Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada |
+| Faxina: analisar e limpar | Testada em pastas de teste no Windows, com uma lixeira simulada. O tamanho da Lixeira e o comando que abre a janela dela: **não testado** |
 | Lixeira no macOS e no Linux | **Não testado** |
 | Avisar quando terminar | Testado com arquivos de teste. **Não testado** com um editor de vídeo nem com um navegador baixando |
 | Janelas e abas: arrumar, desfazer, fechar e trocar de aba | **Não testado** em janelas de verdade. A lista de janelas foi testada no Windows; o resto, com janelas simuladas |

@@ -9,6 +9,9 @@ Em preparação: ainda não dá para baixar.
 - **Avisa quando terminar.** "Me avisa quando o render terminar" vale para render, download e programa que fechar.
 - **Vê a sua tela, quando você pede.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai. Vem desligado, só no Windows, e não olha quando reconhece senhas, bancos ou janela privada. Ainda não testado com uma IA na nuvem de verdade.
 - **Acha arquivo pelo assunto.** "Acha aquele contrato do aluguel" olha nome, tipo, data e o que está escrito dentro, tudo neste PC. Mostra até 5 e pergunta qual abrir.
+- **NVIDIA na aba Cérebro.** Com uma chave gratuita da NVIDIA, dá para usar os modelos abertos que ela hospeda, como Nemotron e Kimi. Tem limite de pedidos por minuto. Ainda não testada com uma chave de verdade.
+- **Brilho mais suave.** O núcleo não vira mais uma luz branca quando você fala ou ele responde. Para ajustar, diga "menos brilho" ou use Configurações, em Aparência.
+- **Faxina.** "O que está ocupando espaço?" mostra repetidos, instaladores velhos, maiores arquivos e pastas vazias. Você escolhe o que sai, e tudo vai para a Lixeira depois do seu ok. Vídeos e projetos de editor nunca entram.
 
 ## 0.3.0
 

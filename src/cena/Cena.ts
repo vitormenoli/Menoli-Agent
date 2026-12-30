@@ -46,8 +46,9 @@ void main(){
   vec4 mv=modelViewMatrix*vec4(p,1.);
   vec3 vn=normalize(normalMatrix*n);
   vBorda=1.-abs(vn.z); vFrente=smoothstep(-.7,.4,vn.z);
-  vLuz=mix(.5,.35,bola)+.65*smoothstep(-.4,.7,r+som*.8)+dir.w*(.7+som*.8);
-  gl_PointSize=tamanho*(.55+sorte*.9+som*.7)*mix(1.55+dir.w*.35,1.,bola)/-mv.z;
+  // A fala mexe a forma. A luz sobe pouco, senão tudo vira branco.
+  vLuz=mix(.5,.35,bola)+.65*smoothstep(-.4,.7,r+som*.25)+dir.w*(.7+som*.25);
+  gl_PointSize=tamanho*(.55+sorte*.9+som*.3)*mix(1.55+dir.w*.35,1.,bola)/-mv.z;
   gl_Position=projectionMatrix*mv;
 }`;
 const PONTOS_F = /* glsl */ `
@@ -65,7 +66,7 @@ void main(){
 const MIOLO_V = /* glsl */ `uniform float tempo,som,onda; varying vec3 vN,vV; varying float vR; ${RUIDO}
 void main(){vec3 n=normalize(position);vR=ruido(n*2.2+tempo*.5);vec3 p=position*(1.+vR*(onda*.7+som*.25));vec4 mv=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*n);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const MIOLO_F = /* glsl */ `uniform vec3 base,claro;uniform float brilho,som,opaco;varying vec3 vN,vV;varying float vR;
-void main(){float f=pow(1.-max(dot(vN,vV),0.),2.2);float veio=smoothstep(.06,0.,abs(vR))*.55;vec3 c=mix(mix(base*.16,base*1.5+.12,opaco),claro,f*.75+veio*(.5+som));gl_FragColor=vec4(c*mix(brilho,1.,opaco),mix(.32,.55,opaco)+f*.6+veio*.3);
+void main(){float f=pow(1.-max(dot(vN,vV),0.),2.2);float veio=smoothstep(.06,0.,abs(vR))*.55;vec3 c=mix(mix(base*.16,base*1.5+.12,opaco),claro,f*.6+veio*(.5+som*.3));gl_FragColor=vec4(c*mix(brilho,1.,opaco),mix(.32,.55,opaco)+f*.6+veio*.3);
 #include <colorspace_fragment>
 }`;
 
@@ -93,7 +94,7 @@ export class Cena {
   private bloom: UnrealBloomPass | null = null;
   private estado: EstadoNucleo = 'dormindo';
   private tamanho = 1;
-  private config: Pick<Config, 'tema' | 'corpo' | 'qualidade' | 'tamanho'> | null = null;
+  private config: Pick<Config, 'tema' | 'corpo' | 'qualidade' | 'tamanho' | 'brilho'> | null = null;
   private forma = '';
   private nuvem: ReturnType<typeof nuvemDe> | null = null;
   private miolo!: THREE.Mesh;
@@ -137,11 +138,11 @@ export class Cena {
 
   mostrar(estado: EstadoNucleo): void { this.estado = estado; }
 
-  configurar(c: Pick<Config, 'tema' | 'corpo' | 'forma' | 'qualidade' | 'tamanho'>, desenhos: readonly Desenho[]): void {
+  configurar(c: Pick<Config, 'tema' | 'corpo' | 'forma' | 'qualidade' | 'tamanho' | 'brilho'>, desenhos: readonly Desenho[]): void {
     const novaQualidade = c.qualidade !== this.config?.qualidade;
     const novoTema = c.tema !== this.config?.tema;
     const primeira = !this.config;
-    this.config = { tema: c.tema, corpo: c.corpo, qualidade: c.qualidade, tamanho: c.tamanho };
+    this.config = { tema: c.tema, corpo: c.corpo, qualidade: c.qualidade, tamanho: c.tamanho, brilho: c.brilho };
     const p = PALETAS[c.tema];
     this.alvo.base.set(p.base);
     this.alvo.claro.set(p.brilho);
@@ -273,7 +274,9 @@ export class Cena {
     u.onda.value += (m.onda - u.onda.value) * k;
     u.aperto.value += (m.aperto - u.aperto.value) * k;
     u.caos.value += (m.caos * suave - u.caos.value) * k;
-    u.brilho.value += (m.brilho - u.brilho.value) * k;
+    // A escolha da pessoa pesa menos no núcleo do que no halo: com pouco brilho, a forma continua visível.
+    const luz = this.config!.brilho;
+    u.brilho.value += (m.brilho * (0.45 + 0.55 * luz) - u.brilho.value) * k;
     const p = PALETAS[this.config!.tema];
     this.alvo.base.set(this.estado === 'erro' ? p.erro : p.base);
     u.base.value.lerp(this.alvo.base, k);
@@ -310,7 +313,7 @@ export class Cena {
     if (this.poeira) this.poeira.rotation.z += dt * 0.006 * suave;
     if (this.bloom) {
       // O personagem é um objeto iluminado: brilho forte apagaria o rosto dele.
-      this.bloom.strength = comAvatar ? 0.16 : (0.42 + u.som.value * 0.35 + m.brilho * 0.12) * (0.55 + 0.45 * u.bolaB.value);
+      this.bloom.strength = comAvatar ? 0.16 : (0.2 + u.som.value * 0.05 + m.brilho * 0.1) * luz * (0.55 + 0.45 * u.bolaB.value);
       this.bloom.threshold = comAvatar ? 0.85 : 0.22;
     }
     if (this.composer) this.composer.render(); else this.render.render(this.cena, this.camera);

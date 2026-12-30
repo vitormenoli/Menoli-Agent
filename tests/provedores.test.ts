@@ -65,6 +65,11 @@ describe('API compatível', () => {
     const { p } = montar(() => Response.json({ data: [{ id: 'models/b' }, { id: 'a' }, {}] }));
     expect(await p.listarModelos(new AbortController().signal)).toEqual(['a', 'b']);
   });
+  it('NVIDIA: só lista modelo de conversa e nunca mostra a chave', async () => {
+    const p = new ProvedorCompativel({ id: 'nvidia', url: 'https://integrate.api.nvidia.com/v1', chave: 'x', modelo: 'm', buscar: (async () => Response.json({ data: ['nvidia/nemotron-3-ultra', 'nvidia/nv-embedqa-e5-v5', 'nvidia/llama-3.1-nemoguard-8b-content-safety', 'moonshotai/kimi-k2.6', 'nvidia/llama-nemotron-rerank-1b', 'nvidia/nemotron-parse'].map((id) => ({ id })) })) as unknown as typeof fetch });
+    expect(await p.listarModelos(new AbortController().signal)).toEqual(['moonshotai/kimi-k2.6', 'nvidia/nemotron-3-ultra']);
+    expect(esconderChaves('chave nvapi-abcDEF123456_x ruim')).toBe('chave [chave] ruim');
+  });
   it('esconde chaves mascaradas', () => expect(esconderChaves('chave sk-ab***************yz ruim')).toBe('chave [chave] ruim'));
 });
 
