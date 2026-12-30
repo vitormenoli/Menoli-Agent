@@ -27,6 +27,7 @@ function carregar(arquivo: string): Dados {
     const lista = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
     return {
       config: juntarConfig(configPadrao(), j.config),
+      desenhos: lista(j.desenhos).filter((d) => typeof d?.id === 'string' && typeof d.nome === 'string' && typeof d.pecas === 'string'),
       tarefas: lista(j.tarefas), lembretes: lista(j.lembretes), compromissos: lista(j.compromissos),
       notas: lista(j.notas), fatos: lista(j.fatos), atividades: lista(j.atividades),
       ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),

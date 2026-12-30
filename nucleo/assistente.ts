@@ -3,6 +3,7 @@ import type { Deposito } from './deposito';
 import { validar } from './esquema';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
 import { instrucoes } from './instrucoes';
+import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
 import type { DoServidor } from './protocolo';
 import { ErroProvedor, type Mensagem, type Passo, type Provedor, type Uso } from './provedores/tipos';
@@ -65,7 +66,8 @@ export class Assistente {
     try {
       if (!texto) return this.responder(turno, 'Oi! Pode falar.');
       const frase = this.d.registro.porFrase(texto);
-      const pedidos = frase ? [frase] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
+      const forma = interpretarForma(texto, this.d.deposito.ler().desenhos);
+      const pedidos = frase ? [frase] : forma ? [forma] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
       const config = this.d.deposito.ler().config;
       if (pedidos) {
         await this.porRegra(turno, texto, pedidos);

@@ -3,7 +3,7 @@ import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
-import type { AgenteId, Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
+import type { AgenteId, Atividade, Compromisso, Config, Desenho, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
 
 /** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
 
@@ -26,6 +26,8 @@ export interface Retrato {
   versao: string;
   demonstracao: boolean;
   config: Config;
+  /** Formas que ele mesmo desenhou. */
+  desenhos: Desenho[];
   tarefas: Tarefa[];
   lembretes: Lembrete[];
   compromissos: Compromisso[];

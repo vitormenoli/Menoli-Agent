@@ -7,6 +7,7 @@ import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
+import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
@@ -83,7 +84,7 @@ export function ligarDemo(): void {
         return soltas.length;
       },
     }),
-    ...ferramentasDoDia(), ...ferramentasDeMemoria(),
+    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',

@@ -1,6 +1,7 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
+import { interpretarForma } from './formas';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -86,6 +87,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const acesso = interpretarAcesso(texto);
   if (acesso) return acesso;
+
+  const forma = interpretarForma(texto);
+  if (forma) return forma;
 
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;

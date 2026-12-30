@@ -102,6 +102,8 @@ export interface Config {
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
   corpo: 'nucleo' | 'avatar';
+  /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
+  forma: string;
   qualidade: 'leve' | 'normal' | 'alta';
   voz: ConfigVoz;
   /** Id do provedor, ou 'comandos' para funcionar só por regra, sem IA. */
@@ -117,8 +119,12 @@ export interface Config {
   plugins: string[];
 }
 
+/** Uma forma que o próprio assistente desenhou. As peças são texto, conferido de novo a cada uso. */
+export interface Desenho { id: string; nome: string; pecas: string }
+
 export interface Dados {
   config: Config;
+  desenhos: Desenho[];
   tarefas: Tarefa[];
   lembretes: Lembrete[];
   compromissos: Compromisso[];

@@ -9,7 +9,7 @@ export function configPadrao(): Config {
     nome: NOME_PADRAO,
     primeiraVez: true,
     tema: 'verde',
-    corpo: 'nucleo',
+    corpo: 'nucleo', forma: 'esfera',
     tamanho: 1,
     citarCriador: true,
     direto: false,
@@ -30,7 +30,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>
@@ -115,6 +115,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
+    forma: typeof m.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(m.forma) ? m.forma : atual.forma,
     qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),
     voz,
     cerebro,

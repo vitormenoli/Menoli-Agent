@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cena } from '../cena/Cena';
 import { comecoParecido } from '../../nucleo/texto';
+import type { Desenho } from '../../nucleo/tipos';
 import { configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
 import { Configuracoes } from './Configuracoes';
@@ -17,6 +18,9 @@ function Palco() {
   const cena = useRef<Cena | null>(null);
   const [semVideo, setSemVideo] = useState(false);
   const config = useEstado((s) => s.retrato?.config);
+  // O retrato chega inteiro a cada mudança: o texto diz se os desenhos mudaram de verdade.
+  const desenhosTexto = useEstado((s) => JSON.stringify(s.retrato?.desenhos ?? []));
+  const desenhos = useMemo(() => JSON.parse(desenhosTexto) as Desenho[], [desenhosTexto]);
   const estado = useEstado(estadoVisual);
   useEffect(() => {
     try { cena.current = new Cena(caixa.current!); } catch { setSemVideo(true); }
@@ -25,8 +29,8 @@ function Palco() {
   useEffect(() => {
     if (!config) return;
     // Sem placa de vídeo livre, o núcleo simples entra no lugar e o resto da tela continua.
-    try { cena.current?.configurar(config); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
-  }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
+    try { cena.current?.configurar(config, desenhos); } catch { cena.current?.fechar(); cena.current = null; setSemVideo(true); }
+  }, [config?.tema, config?.corpo, config?.forma, desenhos, config?.qualidade, config?.tamanho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);

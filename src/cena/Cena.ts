@@ -3,7 +3,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { Config, EstadoNucleo } from '../../nucleo/tipos';
+import { nuvemDe } from '../../nucleo/formas';
+import type { Config, Desenho, EstadoNucleo } from '../../nucleo/tipos';
 import { nivel } from '../voz/audio';
 import { Avatar } from './Avatar';
 import { MODOS, PALETAS } from './paletas';
@@ -24,28 +25,40 @@ vec4 norm=raiz(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=norm.x;p1*
 vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}`;
 
 const PONTOS_V = /* glsl */ `
-attribute float sorte; uniform float tempo,onda,aperto,som,caos,tamanho; varying float vLuz,vBorda; ${RUIDO}
+attribute float sorte; attribute vec3 destino; attribute vec4 dirA,dirB,corA,corB;
+uniform float tempo,onda,aperto,som,caos,tamanho,troca,bolaA,bolaB; varying float vLuz,vBorda,vBola,vFrente; varying vec4 vCor; ${RUIDO}
 void main(){
-  vec3 n=normalize(position);
-  float r=ruido(n*1.7+vec3(0.,tempo*.35,tempo*.2));
-  float fino=ruido(n*5.+tempo*.8);
+  // Cada ponto sai em uma hora: a forma se desmancha e se monta, em vez de deslizar inteira.
+  float e=smoothstep(0.,1.,clamp(troca*1.6-sorte*.6,0.,1.));
+  float bola=mix(bolaA,bolaB,e);
+  vec3 lugar=mix(position,destino,e);
+  vec4 dir=mix(dirA,dirB,e);
+  vec3 n=normalize(dir.xyz+vec3(0.,0.,1e-4));
+  vCor=mix(corA,corB,e); vBola=bola;
+  vec3 onde=mix(lugar*1.05,n*1.7,bola);
+  float r=ruido(onde+vec3(0.,tempo*.35,tempo*.2));
+  float fino=ruido(onde*2.94+tempo*.8);
   float d=1.+r*onda*(1.+som*2.2)+fino*(.015+som*.13);
   d+=caos*.28*step(.86,sorte)*ruido(vec3(sorte*90.,tempo*2.,0.));
   float solta=smoothstep(.93,1.,sorte)*(.25+som*.9);
-  vec3 p=n*length(position)*aperto*(d+solta*abs(fino));
+  vec3 p=lugar*aperto+n*mix(1.4,length(lugar),bola)*aperto*(d-1.+solta*abs(fino))*mix(.3,1.,bola);
+  p+=n*sin(e*3.14159)*(.25+sorte*.7);
   vec4 mv=modelViewMatrix*vec4(p,1.);
   vec3 vn=normalize(normalMatrix*n);
-  vBorda=1.-abs(vn.z);
-  vLuz=.35+.65*smoothstep(-.4,.7,r+som*.8);
-  gl_PointSize=tamanho*(.55+sorte*.9+som*.7)/-mv.z;
+  vBorda=1.-abs(vn.z); vFrente=smoothstep(-.7,.4,vn.z);
+  vLuz=.35+.65*smoothstep(-.4,.7,r+som*.8)+dir.w*(.55+som*.8);
+  gl_PointSize=tamanho*(.55+sorte*.9+som*.7)*mix(.86,1.,bola)/-mv.z;
   gl_Position=projectionMatrix*mv;
 }`;
 const PONTOS_F = /* glsl */ `
-uniform vec3 base,claro; uniform float brilho,opaco; varying float vLuz,vBorda;
+uniform vec3 base,claro; uniform float brilho,opaco,propria; varying float vLuz,vBorda,vBola,vFrente; varying vec4 vCor;
 void main(){
   float a=smoothstep(.5,.08,length(gl_PointCoord-.5)); if(a<.02)discard;
-  vec3 c=mix(base,claro,vLuz*vLuz*.55+vBorda*.25);
-  gl_FragColor=vec4(c*brilho*(.35+vBorda*1.05),a*(.18+vLuz*.62)*mix(.35+vBorda*.65,1.,opaco));
+  float da=vCor.a*propria;
+  vec3 c=mix(mix(base,vCor.rgb,da),mix(claro,vCor.rgb*1.5+.06,da),vLuz*vLuz*.55+vBorda*.25);
+  float corpo=mix(.62+vBorda*.7,.35+vBorda*1.05,vBola);
+  float cobre=mix((.55+vBorda*.45)*mix(.25,1.,vFrente),.35+vBorda*.65,vBola);
+  gl_FragColor=vec4(c*brilho*corpo,a*(.18+vLuz*.62)*mix(cobre,1.,opaco));
   #include <colorspace_fragment>
 
 }`;
@@ -55,6 +68,8 @@ const MIOLO_F = /* glsl */ `uniform vec3 base,claro;uniform float brilho,som,opa
 void main(){float f=pow(1.-max(dot(vN,vV),0.),2.2);float veio=smoothstep(.06,0.,abs(vR))*.55;vec3 c=mix(mix(base*.16,base*1.5+.12,opaco),claro,f*.75+veio*(.5+som));gl_FragColor=vec4(c*mix(brilho,1.,opaco),mix(.32,.55,opaco)+f*.6+veio*.3);
 #include <colorspace_fragment>
 }`;
+
+const PONTOS: Record<Config['qualidade'], number> = { leve: 5000, normal: 14_000, alta: 30_000 };
 
 interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBasicMaterial; opacidade: number }
 
@@ -68,6 +83,7 @@ export class Cena {
   private readonly avatar = new Avatar();
   private readonly uni = {
     tempo: { value: 0 }, onda: { value: 0.07 }, aperto: { value: 1 }, som: { value: 0 }, caos: { value: 0 }, brilho: { value: 0.6 }, opaco: { value: 0 }, tamanho: { value: 20 },
+    troca: { value: 1 }, bolaA: { value: 1 }, bolaB: { value: 1 }, propria: { value: 1 },
     base: { value: new THREE.Color() }, claro: { value: new THREE.Color() },
   };
   private pontos: THREE.Points | null = null;
@@ -78,6 +94,10 @@ export class Cena {
   private estado: EstadoNucleo = 'dormindo';
   private tamanho = 1;
   private config: Pick<Config, 'tema' | 'corpo' | 'qualidade' | 'tamanho'> | null = null;
+  private forma = '';
+  private nuvem: ReturnType<typeof nuvemDe> | null = null;
+  private miolo!: THREE.Mesh;
+  private relogio = 0;
   private readonly alvo = { base: new THREE.Color(), claro: new THREE.Color() };
   private readonly ponteiro = new THREE.Vector2();
   private antes = 0;
@@ -99,7 +119,8 @@ export class Cena {
     sol.position.set(3, 4, 6);
     this.cena.add(sol);
     this.conjunto.position.y = 0.42;
-    this.nucleo.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.92, 24), new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: MIOLO_V, fragmentShader: MIOLO_F, transparent: true, depthWrite: false })));
+    this.miolo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.92, 24), new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: MIOLO_V, fragmentShader: MIOLO_F, transparent: true, depthWrite: false }));
+    this.nucleo.add(this.miolo);
     this.observador = new ResizeObserver(() => this.medir());
     this.observador.observe(caixa);
     addEventListener('pointermove', this.mover, { passive: true });
@@ -116,7 +137,7 @@ export class Cena {
 
   mostrar(estado: EstadoNucleo): void { this.estado = estado; }
 
-  configurar(c: Pick<Config, 'tema' | 'corpo' | 'qualidade' | 'tamanho'>): void {
+  configurar(c: Pick<Config, 'tema' | 'corpo' | 'forma' | 'qualidade' | 'tamanho'>, desenhos: readonly Desenho[]): void {
     const novaQualidade = c.qualidade !== this.config?.qualidade;
     const novoTema = c.tema !== this.config?.tema;
     const primeira = !this.config;
@@ -130,7 +151,12 @@ export class Cena {
       this.cena.fog = new THREE.Fog(p.fundo, 9, 19);
       this.uni.opaco.value = c.tema === 'claro' ? 1 : 0;
     }
+    const forma = `${c.forma}|${desenhos.find((d) => d.id === c.forma)?.pecas ?? ''}`;
+    const novaForma = forma !== this.forma;
+    this.forma = forma;
+    if (novaQualidade || novaForma || !this.nuvem) this.nuvem = nuvemDe(c.forma, desenhos, PONTOS[c.qualidade]);
     if (novaQualidade || novoTema) this.montar();
+    else if (novaForma) this.transformar();
     this.medir();
   }
 
@@ -140,21 +166,15 @@ export class Cena {
     for (const o of [this.pontos, this.poeira]) if (o) { o.removeFromParent(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
     for (const a of this.aneis) { a.grupo.removeFromParent(); a.grupo.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); a.material.dispose(); }
 
-    const n = { leve: 5000, normal: 14_000, alta: 30_000 }[q];
-    const pos = new Float32Array(n * 3);
-    const sorte = new Float32Array(n);
-    const ouro = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < n; i++) {
-      const y = 1 - (2 * (i + 0.5)) / n;
-      const r = Math.sqrt(1 - y * y);
-      const raio = i % 5 === 0 ? 1.28 : 1.62;
-      pos.set([Math.cos(ouro * i) * r * raio, y * raio, Math.sin(ouro * i) * r * raio], i * 3);
-      sorte[i] = Math.random();
-    }
+    const nuvem = this.nuvem!;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('sorte', new THREE.BufferAttribute(sorte, 1));
+    g.setAttribute('sorte', new THREE.BufferAttribute(Float32Array.from({ length: PONTOS[q] }, () => Math.random()), 1));
+    for (const [nome, dados, lados] of [['position', nuvem.pos, 3], ['destino', nuvem.pos, 3], ['dirA', nuvem.dir, 4], ['dirB', nuvem.dir, 4], ['corA', nuvem.cor, 4], ['corB', nuvem.cor, 4]] as const) g.setAttribute(nome, new THREE.BufferAttribute(dados, lados));
+    this.uni.troca.value = 1;
+    this.uni.bolaA.value = this.uni.bolaB.value = nuvem.esfera ? 1 : 0;
     this.pontos = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: PONTOS_V, fragmentShader: PONTOS_F, transparent: true, depthWrite: false, blending: claro ? THREE.NormalBlending : THREE.AdditiveBlending }));
+    // Os pontos andam no shader: a caixa de antes não serve para saber se eles aparecem.
+    this.pontos.frustumCulled = false;
     this.nucleo.add(this.pontos);
 
     this.aneis = [
@@ -180,6 +200,20 @@ export class Cena {
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
     }
+  }
+
+  /** Sai da forma de agora para a nova. Se a troca anterior não acabou, parte do destino dela. */
+  private transformar(): void {
+    const g = this.pontos?.geometry;
+    const nuvem = this.nuvem!;
+    if (!g) return;
+    for (const [de, para, dados, lados] of [['position', 'destino', nuvem.pos, 3], ['dirA', 'dirB', nuvem.dir, 4], ['corA', 'corB', nuvem.cor, 4]] as const) {
+      g.setAttribute(de, g.getAttribute(para));
+      g.setAttribute(para, new THREE.BufferAttribute(dados, lados));
+    }
+    this.uni.bolaA.value = this.uni.bolaB.value;
+    this.uni.bolaB.value = nuvem.esfera ? 1 : 0;
+    this.uni.troca.value = 0;
   }
 
   /** Anel de tracinhos, com falhas, como o mostrador de um instrumento. */
@@ -249,7 +283,17 @@ export class Cena {
     const tamanho = this.nucleo.scale.x + ((comAvatar ? 0.001 : 1) - this.nucleo.scale.x) * k;
     this.nucleo.scale.setScalar(tamanho);
     this.nucleo.visible = tamanho > 0.02;
-    this.nucleo.rotation.y += dt * m.giro * suave;
+    this.relogio += dt;
+    if (u.troca.value < 1) u.troca.value = Math.min(1, u.troca.value + dt / (this.calmo.matches ? 0.3 : 1.7));
+    u.propria.value += ((this.estado === 'erro' ? 0.15 : 1) - u.propria.value) * k;
+    const comMiolo = this.miolo.scale.x + ((this.nuvem?.esfera ? 1 : 0.001) - this.miolo.scale.x) * k;
+    this.miolo.scale.setScalar(comMiolo);
+    this.miolo.visible = comMiolo > 0.02;
+    if (this.nuvem?.frente) {
+      // Balança de frente para a pessoa, pelo caminho mais curto a partir de onde estava.
+      const frente = Math.round(this.nucleo.rotation.y / (Math.PI * 2)) * Math.PI * 2;
+      this.nucleo.rotation.y += (frente + Math.sin(this.relogio * (0.45 + m.giro)) * 0.42 * suave - this.nucleo.rotation.y) * k;
+    } else this.nucleo.rotation.y += dt * m.giro * suave * (this.nuvem?.esfera ? 1 : 1.8);
     this.avatar.animar(dt, this.estado, u.som.value, this.ponteiro, comAvatar, u.base.value, suave);
     this.aneis.forEach((a, i) => {
       a.grupo.children[0]!.rotation.z += dt * a.velocidade * (1 + m.giro * 4) * suave;

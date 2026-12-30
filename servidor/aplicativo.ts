@@ -10,6 +10,7 @@ import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferr
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
+import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -131,7 +132,7 @@ export class Aplicativo {
     }));
     const lugares = new Lugares();
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
       ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
@@ -594,7 +595,7 @@ export class Aplicativo {
   private retrato(): Retrato {
     const d = this.o.deposito.ler();
     return {
-      versao: this.o.versao, demonstracao: false, config: d.config,
+      versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos,
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({

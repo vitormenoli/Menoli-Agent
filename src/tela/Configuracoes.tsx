@@ -3,7 +3,8 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
-import type { Nivel, Tema } from '../../nucleo/tipos';
+import { FORMAS, nuvemDe } from '../../nucleo/formas';
+import type { Desenho, Nivel, Tema } from '../../nucleo/tipos';
 import { PALETAS } from '../cena/paletas';
 import { acao, configurar, enviar, useEstado } from '../estado';
 import { pegarToken } from '../ligacao';
@@ -465,6 +466,54 @@ function PluginsAba() {
   );
 }
 
+/** Prévia parada da forma, desenhada com os mesmos pontos do corpo na tela. */
+function MiniForma({ id, desenhos, cor }: { id: string; desenhos: Desenho[]; cor: string }) {
+  const tela = useRef<HTMLCanvasElement>(null);
+  const pecas = desenhos.find((d) => d.id === id)?.pecas;
+  useEffect(() => {
+    const c = tela.current?.getContext('2d');
+    if (!c) return;
+    const nitido = 2;
+    const lado = 64 * nitido;
+    c.canvas.width = c.canvas.height = lado;
+    const { pos, dir, cor: cores, frente } = nuvemDe(id, desenhos, 1500);
+    const [a, b] = frente ? [0.3, 0.08] : [0.55, 0.45];
+    for (let i = 0; i < pos.length / 3; i++) {
+      const [x, y, z] = [pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!];
+      const x1 = x * Math.cos(a) + z * Math.sin(a);
+      const z1 = z * Math.cos(a) - x * Math.sin(a);
+      const y1 = y * Math.cos(b) - z1 * Math.sin(b);
+      const z2 = z1 * Math.cos(b) + y * Math.sin(b);
+      const luz = dir[i * 4 + 3]!;
+      c.globalAlpha = Math.min(1, 0.16 + Math.max(0, z2) * 0.3 + luz * 0.5);
+      c.fillStyle = cores[i * 4 + 3] ? `rgb(${[0, 1, 2].map((k) => Math.round(cores[i * 4 + k]! ** (1 / 2.2) * 255)).join(' ')})` : cor;
+      c.fillRect((x1 / 4.1 + 0.5) * lado, (0.5 - y1 / 4.1) * lado, 1.1 * nitido, 1.1 * nitido);
+    }
+  }, [id, pecas, cor]);
+  return <canvas ref={tela} aria-hidden="true" />;
+}
+
+function EscolherForma({ simples }: { simples?: boolean }) {
+  const c = useEstado((s) => s.retrato!.config);
+  const desenhos = useEstado((s) => s.retrato!.desenhos);
+  const agora = c.corpo === 'avatar' ? 'personagem' : c.forma;
+  const usar = (id: string) => configurar(id === 'personagem' ? { corpo: 'avatar' } : { corpo: 'nucleo', forma: id });
+  const itens = [...FORMAS.map((f) => ({ id: f.id, nome: f.nome, dele: false })), ...(simples ? [] : desenhos.map((d) => ({ id: d.id, nome: d.nome, dele: true })))];
+  return (
+    <div className="campo"><span>Forma</span>
+      <div className="formas" role="radiogroup" aria-label="Forma">
+        {itens.map((f) => (
+          <div key={f.id}>
+            <button role="radio" aria-checked={agora === f.id} onClick={() => usar(f.id)}><MiniForma id={f.id} desenhos={desenhos} cor={PALETAS[c.tema].base} />{f.nome}</button>
+            {f.dele && <button className="tirar" aria-label={`Apagar o desenho ${f.nome}`} onClick={() => acao('apagar_desenho', { nome: f.id })}><Icone n="lixo" /></button>}
+          </div>
+        ))}
+      </div>
+      {!simples && <small>Diga "vira um gato" ou peça o que quiser, como "vira um dragão": com uma IA ligada, eu mesmo me desenho e guardo aqui.</small>}
+    </div>
+  );
+}
+
 const TEMAS: ReadonlyArray<readonly [Tema, string]> = [['verde', 'Verde'], ['ambar', 'Âmbar'], ['oceano', 'Oceano'], ['violeta', 'Violeta'], ['claro', 'Claro']];
 export function Aparencia({ simples }: { simples?: boolean }) {
   const c = useEstado((s) => s.retrato!.config);
@@ -472,7 +521,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
     <div className="grade">
       <Campo nome="Meu nome" dica="É por ele que você me chama. Nomes de duas ou mais sílabas são mais fáceis de ouvir."><Texto valor={c.nome} aoSalvar={(nome) => configurar({ nome })} maxLength={24} /></Campo>
       <div className="campo"><span>Cor</span><div className="temas" role="radiogroup" aria-label="Cor">{TEMAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={c.tema === id} onClick={() => configurar({ tema: id })} style={{ '--c': PALETAS[id].base, '--f': PALETAS[id].fundo } as React.CSSProperties}><i />{nome}</button>)}</div></div>
-      <div className="campo"><span>Corpo</span><Escolha nome="Corpo" valor={c.corpo} opcoes={[['nucleo', 'Núcleo de energia'], ['avatar', 'Personagem']]} aoMudar={(corpo) => configurar({ corpo })} /></div>
+      <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
     </div>

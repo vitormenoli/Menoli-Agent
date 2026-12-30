@@ -200,6 +200,12 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .temas button { display: flex; align-items: center; gap: 9px; border: 1px solid var(--linha2); border-radius: 10px; padding: 8px 13px 8px 9px; font-size: 14px; }
 .temas button[aria-checked='true'] { border-color: var(--cor); box-shadow: 0 0 0 1px var(--cor); }
 .temas i { width: 22px; height: 22px; border-radius: 6px; background: radial-gradient(circle, var(--c) 38%, var(--f) 42%); }
+.formas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.formas > div { position: relative; display: grid; }
+.formas button[role] { display: grid; justify-items: center; gap: 4px; border: 1px solid var(--linha2); border-radius: 12px; padding: 8px 6px 9px; font-size: 13px; overflow-wrap: anywhere; }
+.formas button[aria-checked='true'] { border-color: var(--cor); box-shadow: 0 0 0 1px var(--cor); }
+.formas canvas { width: 64px; height: 64px; }
+.formas .tirar { position: absolute; top: 2px; right: 2px; padding: 5px; color: var(--suave); }
 .cerebros { display: grid; grid-template-columns: 212px 1fr; gap: 26px; }
 .lista-prov h3 { font-size: 13px; color: var(--suave); font-weight: 500; margin: 12px 0 3px 11px; }
 .lista-prov button { width: 100%; display: flex; justify-content: space-between; gap: 8px; text-align: left; padding: 7px 11px; border-radius: 9px; font-size: 14px; }
