@@ -1,5 +1,6 @@
 import { pedeColadoNoTeleprompter } from '../../nucleo/teleprompter';
 import { abrirTeleprompter, ouvirNoTeleprompter } from '../teleprompter';
+import { interpretarDitado } from '../../nucleo/ditado';
 import { gravando, lerMarca } from '../../nucleo/gravacao';
 import type { DoServidor } from '../../nucleo/protocolo';
 import type { DaEscuta } from '../../nucleo/protocolo';
@@ -77,8 +78,8 @@ export class ControleDeVoz {
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
-      // Gravando, ele responde só na tela.
-      cfg: () => { const c = this.cfg(); return c && this.gravando ? { ...c, falar: 'desligado' } : c; }, token,
+      // Gravando, ele responde só na tela. Ditando também, senão o microfone ouviria e escreveria a voz dele.
+      cfg: () => { const c = this.cfg(); return c && (this.gravando || this.ditando) ? { ...c, falar: 'desligado' } : c; }, token,
       aoMudar: (falando) => {
         useEstado.setState({ falando });
         this.ajustarDetector(falando);
@@ -93,12 +94,20 @@ export class ControleDeVoz {
     let ultima = '';
     let eraMudo = false;
     let gravava = false;
+    let ditava = false;
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
       if (this.aoVivo && ((v && !podeAoVivo(v)) || s.teleprompter)) this.encerrarAoVivo();
       if (this.gravando !== gravava) {
         gravava = this.gravando;
         if (gravava) { this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela(); }
+      }
+      if (this.ditando !== ditava) {
+        ditava = this.ditando;
+        if (ditava) {
+          this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela();
+          if (!this.ligado) void this.comecar(false);
+        } else if (!v?.sempreOuvindo) this.parar();
       }
       if (this.leitura && v?.falar === 'desligado') this.pararLeitura();
       else if (this.lendo && this.precisaDeClique()) this.pausarLeitura();
@@ -123,6 +132,7 @@ export class ControleDeVoz {
 
   private cfg(): ConfigVoz | null { return useEstado.getState().retrato?.config.voz ?? null; }
   private get gravando(): boolean { return gravando({ gravacao: useEstado.getState().retrato?.gravacao ?? undefined }); }
+  private get ditando(): boolean { return useEstado.getState().retrato?.ditado?.ligado === true; }
   private get nome(): string { return useEstado.getState().retrato?.config.nome ?? 'Menoli'; }
 
   /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
@@ -189,6 +199,7 @@ export class ControleDeVoz {
   lerTexto(titulo: string, texto: string): void {
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
     if (this.cfg()?.falar === 'desligado') { useEstado.setState({ avisoVoz: 'A minha voz está desligada. Ligue no botão de som para eu poder ler.' }); return; }
+    if (this.ditando) { useEstado.setState({ avisoVoz: 'Estou mudo enquanto você dita. Pare o ditado e peça de novo.' }); return; }
     if (this.gravando) { useEstado.setState({ avisoVoz: 'Estou mudo no modo gravação. Peça para ler quando terminar de gravar.' }); return; }
     this.encerrarAoVivo();
     this.pararLeitura();
@@ -210,7 +221,7 @@ export class ControleDeVoz {
 
   /** `clicou`: só um clique aceita mandar o texto para uma voz de fora. */
   continuarLeitura(clicou = false): void {
-    if (!this.leitura || this.lendo || this.gravando) return;
+    if (!this.leitura || this.lendo || this.gravando || this.ditando) return;
     if (clicou) this.foraAceita = this.vozDeFora;
     if (!this.precisaDeClique()) { this.lendo = true; this.falante.ler(this.leitura); }
     this.mostrarLeitura();
@@ -384,12 +395,12 @@ export class ControleDeVoz {
     this.largar();
     useEstado.setState({ escutando: false, parcial: '' });
     if (this.leitura && ordemDeLeitura(texto)) this.pedir(texto);
-    else if (chamado && !solto && this.querAoVivo()) this.abrirAoVivo(texto); else this.pedir(texto, solto);
+    else if (chamado && !solto && !interpretarDitado(texto) && this.querAoVivo()) this.abrirAoVivo(texto); else this.pedir(texto, solto);
   }
 
   private querAoVivo(): boolean {
     const c = this.cfg();
-    return c !== null && !this.gravando && !useEstado.getState().teleprompter && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
+    return c !== null && !this.gravando && !this.ditando && !useEstado.getState().teleprompter && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
   }
 
   private abrirAoVivo(texto: string): void {
@@ -440,7 +451,7 @@ export class ControleDeVoz {
     this.largar();
     this.abertoAte = 0;
     useEstado.setState({ escutando: false, parcial: '' });
-    if (!this.cfg()?.sempreOuvindo) this.parar();
+    if (!this.cfg()?.sempreOuvindo && !this.ditando) this.parar();
   }
 
   /** Durante "Ensinar meu nome", o que for ouvido vai só para aquela tela. Devolve como parar. */
@@ -681,8 +692,8 @@ export class ControleDeVoz {
       this.noLugar = false;
       // Só depois da resposta, porque ela cala o que estiver tocando.
       if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
-    } else if (m.tipo === 'previas' && m.agora && !this.gravando) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
-    else if (m.tipo === 'previas' && this.gravando) return;
+    } else if (m.tipo === 'previas' && m.agora && !this.gravando && !this.ditando) { this.falante.calar(); this.falante.previas(m.vozes); this.noLugar = true; }
+    else if (m.tipo === 'previas' && (this.gravando || this.ditando)) return;
     else if (m.tipo === 'previas') this.previas = m.vozes;
     // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
     else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }

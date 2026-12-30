@@ -124,6 +124,18 @@ function FaixaGravacao() {
   );
 }
 
+/** Tudo que ele ouve vai para outro programa: a faixa diz qual e, quando não escreve, o motivo. */
+function FaixaDitado() {
+  const d = useEstado((s) => s.retrato?.ditado);
+  if (!d?.ligado) return null;
+  return (
+    <div className="gravando ditando" role="region" aria-label="Ditado">
+      <i /><span role="status"><b>Ditado ligado</b>{d.aviso || (d.programa ? `Escrevendo em ${d.programa}` : 'Clique onde quer escrever')}</span>
+      <button onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' })}>Parar</button>
+    </div>
+  );
+}
+
 function FaixaLeitura({ voz }: { voz: ControleDeVoz }) {
   const l = useEstado((s) => s.leitura);
   if (!l) return null;
@@ -169,6 +181,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
   const semNome = useEstado((s) => s.retrato?.config.voz.semNome);
   const mutado = useMutado();
+  const podeDitar = useEstado((s) => s.retrato?.ditado.pode === true && !s.retrato.ditado.ligado);
   const avisoVoz = useEstado((s) => s.avisoVoz);
   const [anexos, setAnexos] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
@@ -249,6 +262,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
           onKeyDown={(e) => { if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
+        {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
           : <button className="enviar" aria-label="Enviar" disabled={!podeMandar}><Icone n="enviar" /></button>}
@@ -364,7 +378,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaGravacao /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaGravacao /><FaixaDitado /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>

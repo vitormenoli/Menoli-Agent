@@ -119,6 +119,7 @@ beforeEach(() => {
     ...ferramentasDoDia(), nivel('ler_fora', true),
     ...ferramentasDoCriador(async () => lista),
     ...ferramentasDeAjuste({
+      ditado: () => 'Ditado ligado.',
       ler: cfg, mudar: async (m) => { deposito.mudar((d) => { const antes = d.config.cerebro; d.config = juntarConfig(d.config, m); if (antes !== d.config.cerebro) assistente.esquecerConversa(); }); },
       emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), vozDemora: (id) => demora && id > 10, faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
       cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }, { id: 'gemini', nome: 'Google Gemini', pronto: comChaveGoogle, nuvem: true }],

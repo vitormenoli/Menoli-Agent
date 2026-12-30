@@ -53,10 +53,10 @@ public static class MJ {
 
  public static void Preparar() { try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { } }
  static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
- static string Classe(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+ public static string Classe(IntPtr h) { StringBuilder s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
 
  // Na dúvida, protegida: sem acesso ao processo, ele tem mais poder que este app.
- static bool Protegido(uint pid, out string caminho) {
+ public static bool Protegido(uint pid, out string caminho) {
   caminho = ""; IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return true;
   try {
    StringBuilder s = new StringBuilder(1024); int n = 1024; if (QueryFullProcessImageName(h, 0, s, ref n)) caminho = s.ToString();
@@ -65,12 +65,13 @@ public static class MJ {
   } finally { CloseHandle(h); }
  }
  // Aplicativos da loja ficam dentro de uma janela de outro programa.
- static uint Dono(IntPtr h) {
+ public static uint Dono(IntPtr h) {
   uint fora = Pid(h); if (Classe(h) != "ApplicationFrameWindow") return fora;
   uint dentro = 0; EnumChildWindows(h, delegate(IntPtr f, IntPtr p) { uint x = Pid(f); if (x != fora) { dentro = x; return false; } return true; }, IntPtr.Zero);
   return dentro;
  }
- static string Nome(string caminho) {
+ public static bool DoSistema(string caminho) { return caminho != "" && Sistema.Contains(Path.GetFileNameWithoutExtension(caminho)); }
+ public static string Nome(string caminho) {
   string n; if (nomes.TryGetValue(caminho, out n)) return n;
   try { n = FileVersionInfo.GetVersionInfo(caminho).FileDescription ?? ""; } catch (Exception) { n = ""; }
   nomes[caminho] = n; return n;

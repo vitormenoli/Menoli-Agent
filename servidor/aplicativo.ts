@@ -25,12 +25,14 @@ import { ferramentasDeMidia } from '../nucleo/ferramentas/midia';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
-import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
+import type { DaEscuta, DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Busca } from './busca';
+import { Ditado, type Escritor } from './ditado';
+import { EscritorDoWindows } from './escritorWindows';
 import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { lerPagina } from './pagina';
@@ -86,6 +88,9 @@ export interface Opcoes {
   pc?: PcDeVerdade;
   /** Trocado nos testes, para nenhuma janela de verdade ser mexida. */
   janelas?: Janelas;
+  /** Trocado nos testes, para nada ser digitado de verdade. */
+  escritor?: Escritor;
+  sistema?: NodeJS.Platform;
   /** Trocados nos testes, para não falar com o Google. */
   enderecoVozGoogle?: string;
   enderecoAoVivo?: string;
@@ -166,6 +171,7 @@ export class Aplicativo {
   private semCensura: EstadoSemCensura & { ferramentas: boolean } = { modelo: '', estado: 'desligado', ferramentas: false };
   private ligandoLivre: AbortController | null = null;
   private gravava: boolean;
+  private readonly ditado: Ditado;
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -187,6 +193,17 @@ export class Aplicativo {
         titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
         texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
       });
+    });
+    this.ditado = new Ditado({
+      escritor: o.escritor ?? new EscritorDoWindows(), ...(o.sistema ? { sistema: o.sistema } : {}),
+      semOuvir: () => {
+        const { voz } = deposito.ler().config;
+        if (voz.ouvir !== 'embutido' || !this.vozes.estado().instaladas) return 'O ditado usa a escuta do aplicativo, que roda neste PC. Escolha ela em Configurações, na aba Voz.';
+        return voz.mutado ? 'O microfone está mutado. Ligue ele no alto da tela e peça de novo.' : '';
+      },
+      nome: () => { const c = deposito.ler().config; return { nome: c.nome, grafias: c.voz.grafias }; },
+      aoMudar: () => this.agendarRetrato(),
+      aoDesligar: (motivo) => this.emitir({ tipo: 'aviso', titulo: 'Ditado desligado', texto: motivo, falar: false, tom: 'info' }),
     });
     const lugares = new Lugares();
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
@@ -322,6 +339,7 @@ export class Aplicativo {
         return this.dono.convidar(false);
       },
       desligarSemCensura: () => this.desligarSemCensura(),
+      ditado: (sim) => (sim ? this.ditado.ligar() : this.ditado.desligar() ? 'Ditado desligado.' : 'O ditado já está desligado.'),
       aparelhos: () => this.aparelhos,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
@@ -512,6 +530,7 @@ export class Aplicativo {
     this.modeloDono.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
     this.midia.fechar();
+    this.ditado.desligar();
     this.motor.fechar();
     this.janelas.encerrar();
     this.vozEstudio.encerrar();
@@ -604,7 +623,7 @@ export class Aplicativo {
     let escuta: ReturnType<MotorDeVoz['ouvir']> | null = null;
     const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
     s.on('error', () => s.terminate());
-    s.on('close', () => { clearTimeout(prazo); escuta?.fechar(); });
+    s.on('close', () => { clearTimeout(prazo); escuta?.fechar(); if (escuta) this.ditado.desligar('O microfone fechou.'); });
     s.on('message', (cru, binario) => {
       if (escuta) {
         const b = cru as Buffer;
@@ -617,14 +636,22 @@ export class Aplicativo {
       clearTimeout(prazo);
       const mandar = (r: unknown) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); };
       try {
-        escuta = this.motor.ouvir((x) => mandar(this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } }))), () => { this.dono.parar(); s.close(); }, {
+        escuta = this.motor.ouvir((x) => mandar(this.paraDitar(x, this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } })))), () => { this.dono.parar(); s.close(); }, {
           // Já olha a placa enquanto a pessoa fala, para não gastar esse tempo depois de ouvir o nome.
-          quer: () => { const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
+          quer: () => { if (this.ditado.ligado) return false; const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
           ouviu: (texto) => { const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) { this.aquecerVoz(); this.vozEstudio.acordar(); } },
         });
         if (this.o.deposito.ler().config.voz.falar === 'embutido') this.motor.prepararFala();
       } catch (e) { mandar({ tipo: 'erro', texto: e instanceof ErroVoz ? e.message : 'A escuta não conseguiu começar.' }); s.close(); }
     });
+  }
+
+  /** Com o ditado ligado, a fala vai para o campo em foco e a tela só sabe que alguém falou: nada vira pedido nem chega à IA. */
+  private paraDitar(crua: DaEscuta, m: DaEscuta): DaEscuta {
+    if (!this.ditado.ligado || m.tipo !== 'fala') return m;
+    // O filtro de voz troca a ordem de parar de outra pessoa por "para", e isso não é texto dela.
+    if (m.texto && crua.tipo === 'fala' && crua.texto === m.texto) void this.ditado.ouvir(m.texto);
+    return { ...m, texto: '' };
   }
 
   /** Conversa por voz com o Google. A tela manda o token, a primeira frase e depois só som. */
@@ -662,7 +689,7 @@ export class Aplicativo {
       clearTimeout(prazo);
       this.clientes.delete(s);
       // Ninguém mais na tela para responder: o que estava esperando confirmação é cancelado.
-      if (dentro && !this.clientes.size) this.assistente.cancelar();
+      if (dentro && !this.clientes.size) { this.assistente.cancelar(); this.ditado.desligar(); }
     });
     s.on('message', (cru, binario) => {
       let m: DoCliente;
@@ -807,6 +834,8 @@ export class Aplicativo {
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
+    const falta = this.ditado.ligado && (depois.voz.mutado || depois.voz.ouvir !== 'embutido');
+    if (falta) this.ditado.desligar('O microfone fechou.');
     this.olhos.conferir();
     this.ajustarDono();
     this.ajustarVoz();
@@ -822,7 +851,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null,
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, ditado: this.ditado.estado(),
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

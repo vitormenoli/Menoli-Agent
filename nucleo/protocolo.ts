@@ -1,6 +1,7 @@
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
+import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
@@ -56,6 +57,7 @@ export interface Retrato {
   semCensura: EstadoSemCensura;
   dono: EstadoDono;
   tela: EstadoTela;
+  ditado: EstadoDitado;
   /** Quem pesquisa na internet agora, e de quais serviços já existe chave guardada. */
   busca: EstadoBusca;
 }
