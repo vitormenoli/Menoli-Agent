@@ -1,5 +1,11 @@
 # Novidades
 
+## Próxima versão
+
+- **Mutar o microfone.** Um clique no alto da tela, Ctrl+Shift+M, a bandeja ou "muta o microfone". Os outros ajustes de escuta ficam como estavam.
+- **Entende mais jeitos de pedir.** "Abre o Discord pra mim" funciona, e um nome parecido vira sugestão.
+- **Vozes com nomes diferentes.** As três "Homem calmo" agora são firme, profundo e suave.
+
 ## 0.2.3
 
 Primeira versão com instalador para baixar.

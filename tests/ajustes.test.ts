@@ -21,7 +21,7 @@ describe('entende o pedido sem IA', () => {
     ['fala mais alto', 'volume'], ['fala um pouco mais baixo', 'volume'], ['volume quarenta por cento', 'volume'], ['coloca o volume em 40%', 'volume'], ['aumenta o volume', 'volume'], ['abaixa o volume da sua voz', 'volume'],
     ['fala mais devagar', 'velocidade'], ['fala mais rápido', 'velocidade'], ['coloca a voz 3', 'voz'], ['muda sua voz para homem calmo', 'voz'], ['coloca uma voz de mulher', 'voz'], ['usa a voz do Marius', 'voz'], ['troca de voz para a sete', 'voz'],
     ['ajusta sua voz', 'ver_ajustes'], ['quais vozes você tem?', 'ver_ajustes'], ['o que você consegue mudar?', 'ver_ajustes'], ['toca a prévia da voz homem calmo', 'ouvir_previa'], ['toca as prévias das vozes', 'ouvir_previa'],
-    ['tira o apertar pra falar', 'escuta'], ['para de me ouvir', 'escuta'], ['me ouve sempre', 'escuta'], ['desliga o microfone', 'escuta'], ['usa o microfone fifine', 'microfone'],
+    ['tira o apertar pra falar', 'escuta'], ['para de me ouvir', 'mutar'], ['muta o microfone', 'mutar'], ['Mutar o mic', 'mutar'], ['me muta', 'mutar'], ['coloca o microfone no mudo', 'mutar'], ['tira o microfone do mudo', 'mutar'], ['silencia meu microfone', 'mutar'], ['desmuta o microfone', 'mutar'], ['liga o microfone', 'mutar'], ['só me ouve quando eu apertar', 'escuta'], ['me ouve sempre', 'escuta'], ['desliga o microfone', 'mutar'], ['usa o microfone fifine', 'microfone'],
     ['só para se eu falar seu nome', 'interromper'], ['para com qualquer fala', 'interromper'], ['muda seu nome para Jorge', 'nome'], ['quero te chamar de Bia', 'nome'], ['aprende a ouvir o seu nome', 'ensinar_nome'],
     ['muda a cor para azul', 'cor'], ['fica roxo', 'cor'], ['fica maior', 'tamanho'], ['aumenta o núcleo', 'tamanho'], ['usa o Ollama', 'cerebro'], ['usa o OpenRouter', 'cerebro'], ['usa o microfone da webcam', 'microfone'], ['muda a sua voz para a mulher animada', 'voz'], ['troca a IA para o Claude Code', 'cerebro'], ['muda o modelo para sonnet', 'modelo'],
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
@@ -223,10 +223,26 @@ describe('muda e desfaz', () => {
   });
   it('parar de ouvir diz como voltar', async () => {
     deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.voz.sempreOuvindo = true; });
-    expect(await falar('para de me ouvir')).toMatch(/Ctrl, Alt e M/);
+    expect(await falar('só me ouve quando eu apertar')).toMatch(/Ctrl, Alt e M/);
     expect(cfg().voz.sempreOuvindo).toBe(false);
     await falar('tira o apertar pra falar');
     expect(cfg().voz.sempreOuvindo).toBe(true);
+  });
+  it('mutar fecha só o microfone, e a IA não abre sem a pessoa pedir', async () => {
+    deposito.mudar((d) => { d.config.voz.ouvir = 'desligado'; });
+    expect(await falar('muta o microfone')).toMatch(/aba Voz/);
+    deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.voz.sempreOuvindo = true; d.config.cerebro = 'ollama'; });
+    expect(await falar('Menoli, muta o microfone')).toMatch(/mutado.*botão/);
+    expect(cfg().voz).toMatchObject({ mutado: true, sempreOuvindo: true });
+    expect(await falar('muta o microfone')).toMatch(/já está mutado/);
+    ia = (_p, n) => (n === 1 ? chamar('ajustar', { opcao: 'mutar', valor: 'não' }) : { texto: 'ok', chamadas: [] });
+    await falar('me conta uma história comprida');
+    expect(cfg().voz.mutado).toBe(true);
+    expect(await falar('liga o microfone')).toMatch(/Microfone ligado/);
+    expect(cfg().voz).toMatchObject({ mutado: false, sempreOuvindo: true });
+    await falar('para de me ouvir');
+    await falar('me ouve sempre');
+    expect(cfg().voz.mutado).toBe(false);
   });
   it('atender sem o nome liga a escuta, diz para onde vai o que ouvir, e volta', async () => {
     deposito.mudar((d) => { d.config.voz.ouvir = 'desligado'; });
