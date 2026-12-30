@@ -1,0 +1,199 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import WebSocket from 'ws';
+import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
+import { Registro } from '../nucleo/ferramentas/registro';
+import type { DoCliente, DoServidor } from '../nucleo/protocolo';
+import { Aplicativo } from '../servidor/aplicativo';
+import { DepositoEmArquivo } from '../servidor/armazenamento';
+import { Cofre } from '../servidor/cofre';
+import { buscar, dentroDasPastas } from '../servidor/ferramentas/arquivos';
+import { escolherPrograma, PcDeVerdade } from '../servidor/ferramentas/computador';
+import { Plugins } from '../servidor/plugins';
+import { lerEvento, travarOpenCode } from '../servidor/provedores/agentes';
+
+const pasta = mkdtempSync(join(tmpdir(), 'menoli-teste-'));
+const TOKEN = 'token-de-teste';
+const abertos: string[] = [];
+class PcFalso extends PcDeVerdade {
+  override async abrirEndereco(u: string) { abertos.push(u); }
+  override async abrirPrograma(n: string) { abertos.push(n); return n; }
+  override async estado() { return { cpu: 1, ramUsada: 1, ramTotal: 2, discos: [], gpu: null, ligadoHa: 1 }; }
+}
+let app: Aplicativo;
+let porta: number;
+let deposito: DepositoEmArquivo;
+let cofre: Cofre;
+
+beforeAll(async () => {
+  mkdirSync(join(pasta, 'web'));
+  writeFileSync(join(pasta, 'web', 'index.html'), '<h1>oi</h1>');
+  writeFileSync(join(pasta, 'segredo.txt'), 'não pode sair');
+  deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
+  cofre = new Cofre(join(pasta, 'chaves'));
+  app = new Aplicativo({ deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso() });
+  porta = await app.iniciar(0);
+});
+afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });
+
+const pedir = (caminho: string, o: { host?: string; metodo?: string; cab?: Record<string, string>; corpo?: string } = {}) => new Promise<{ status: number; corpo: string; cab: Record<string, unknown> }>((ok, falha) => {
+  const r = request({ host: '127.0.0.1', port: porta, path: caminho, method: o.metodo ?? 'GET', headers: { host: o.host ?? `127.0.0.1:${porta}`, ...o.cab } }, (res) => {
+    let c = '';
+    res.on('data', (d) => { c += d; }).on('end', () => ok({ status: res.statusCode!, corpo: c, cab: res.headers }));
+  });
+  r.on('error', falha).end(o.corpo);
+});
+const ligar = (origem = `http://127.0.0.1:${porta}`) => {
+  const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: origem });
+  const chegou: DoServidor[] = [];
+  ws.on('message', (m) => chegou.push(JSON.parse(String(m)) as DoServidor));
+  const abriu = new Promise<void>((ok, falha) => { ws.on('open', ok); ws.on('error', falha); });
+  const fechou = new Promise<number>((ok) => ws.on('close', ok));
+  return { ws, chegou, abriu, fechou, mandar: (m: DoCliente) => ws.send(JSON.stringify(m)) };
+};
+const entrar = async () => {
+  const c = ligar();
+  await c.abriu;
+  c.mandar({ tipo: 'entrar', token: TOKEN });
+  await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'retrato')).toBe(true));
+  return c;
+};
+
+describe('portas de entrada', () => {
+  it('serve a página com CSP e sem sair da pasta', async () => {
+    const r = await pedir('/');
+    expect(r.status).toBe(200);
+    expect(r.cab['content-security-policy']).toContain("frame-ancestors 'none'");
+    for (const c of ['/../segredo.txt', '/%2e%2e/segredo.txt', '/..%5csegredo.txt', '/%2e%2e%2fsegredo.txt', '/assets/..%2f..%2fsegredo.txt']) expect((await pedir(c)).corpo).not.toContain('não pode sair');
+  });
+  it('recusa Host de fora (DNS rebinding)', async () => {
+    expect((await pedir('/', { host: 'evil.com' })).status).toBe(403);
+    expect((await pedir('/', { host: `evil.com:${porta}` })).status).toBe(403);
+  });
+  it('API exige token e origem', async () => {
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    expect((await pedir('/api/saude')).status).toBe(401);
+    expect((await pedir('/api/saude', { cab: auth })).status).toBe(200);
+    expect((await pedir('/api/falar', { metodo: 'POST', cab: auth, corpo: '{"texto":"oi"}' })).status).toBe(403);
+    expect((await pedir('/api/falar', { metodo: 'POST', cab: { ...auth, origin: 'https://evil.com' }, corpo: '{"texto":"oi"}' })).status).toBe(403);
+    expect((await pedir('/api/falar', { metodo: 'POST', cab: { ...auth, origin: `http://127.0.0.1:${porta}` }, corpo: '{' })).status).toBe(400);
+  });
+  it('WebSocket recusa outra origem, token errado e lixo', async () => {
+    await expect(ligar('https://evil.com').abriu).rejects.toThrow('403');
+    const c = ligar();
+    await c.abriu;
+    c.mandar({ tipo: 'entrar', token: 'errado' });
+    expect(await c.fechou).toBe(4401);
+    const d = ligar();
+    await d.abriu;
+    d.mandar({ tipo: 'falar', id: '1', texto: 'abre o google' });
+    expect(await d.fechou).toBe(4401);
+    expect(abertos).toEqual([]);
+  });
+});
+
+describe('uso pela tela', () => {
+  it('conversa, abre site e salva em disco', async () => {
+    const c = await entrar();
+    c.mandar({ tipo: 'falar', id: 'a', texto: 'abre o YouTube e cria uma tarefa de gravar' });
+    await vi.waitFor(() => expect(c.chegou.find((m) => m.tipo === 'resposta')).toMatchObject({ texto: 'Abrindo youtube. Anotei a tarefa: gravar.' }));
+    expect(abertos).toEqual(['https://www.youtube.com/']);
+    deposito.salvar();
+    expect(JSON.parse(readFileSync(join(pasta, 'dados.json'), 'utf8')).tarefas[0].texto).toBe('gravar');
+    c.ws.close();
+  });
+  it('a chave nunca volta para a tela, fica cifrada no Windows e some se o endereço mudar', async () => {
+    const c = await entrar();
+    c.mandar({ tipo: 'chave', provedor: 'litellm', chave: 'sk-super-secreta-123' });
+    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.provedores.find((p) => p.id === 'litellm')!.temChave).toBe(true), 15_000);
+    expect(JSON.stringify(c.chegou)).not.toContain('super-secreta');
+    if (process.platform === 'win32') expect(readFileSync(join(pasta, 'chaves'), 'utf8')).toMatch(/^dpapi:/);
+    expect(readFileSync(join(pasta, 'chaves'), 'utf8').includes('super-secreta')).toBe(process.platform !== 'win32');
+    const outro = new Cofre(join(pasta, 'chaves'));
+    await outro.abrir();
+    expect(outro.obter('litellm')).toBe('sk-super-secreta-123');
+    c.mandar({ tipo: 'configurar', config: { provedores: { litellm: { url: 'https://outro.com/v1' } } } });
+    await vi.waitFor(() => expect(cofre.obter('litellm')).toBeUndefined(), 15_000);
+    c.ws.close();
+  }, 40_000);
+  it('liga plugin, usa por frase e desliga', async () => {
+    const c = await entrar();
+    c.mandar({ tipo: 'configurar', config: { plugins: ['sorteio'] } });
+    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.ferramentas.some((f) => f.nome === 'sorteio_moeda')).toBe(true));
+    c.mandar({ tipo: 'falar', id: 'm', texto: 'Cara ou coroa?' });
+    await vi.waitFor(() => expect(c.chegou.find((m) => m.tipo === 'resposta')).toMatchObject({ texto: expect.stringMatching(/^Deu (cara|coroa)\.$/) as string }));
+    c.mandar({ tipo: 'configurar', config: { plugins: [] } });
+    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.ferramentas.some((f) => f.nome === 'sorteio_moeda')).toBe(false));
+    c.ws.close();
+  });
+});
+
+describe('arquivos', () => {
+  const raiz = join(pasta, 'docs');
+  beforeAll(() => {
+    mkdirSync(join(raiz, 'sub', 'node_modules'), { recursive: true });
+    writeFileSync(join(raiz, 'sub', 'Contrato João 2026.txt'), 'x');
+    writeFileSync(join(raiz, 'sub', 'node_modules', 'contrato.txt'), 'x');
+    symlinkSync(pasta, join(raiz, 'fuga'), 'junction');
+  });
+  it('acha pelo nome sem acento e pula pastas de sistema', async () => {
+    expect((await buscar('contrato joao', [raiz], new AbortController().signal)).achados).toEqual([join(raiz, 'sub', 'Contrato João 2026.txt')]);
+    expect((await buscar('contrato', [raiz], new AbortController().signal)).achados).toHaveLength(1);
+  });
+  it('não sai das pastas liberadas, nem por atalho', async () => {
+    await expect(dentroDasPastas('../segredo.txt', [raiz])).rejects.toThrow('fora das pastas');
+    await expect(dentroDasPastas(join(raiz, 'fuga', 'segredo.txt'), [raiz])).rejects.toThrow('fora das pastas');
+    await expect(dentroDasPastas(join(pasta, 'segredo.txt'), [raiz])).rejects.toThrow('fora das pastas');
+    await expect(dentroDasPastas('x', [])).rejects.toThrow('Nenhuma pasta');
+    expect(await dentroDasPastas('sub/Contrato João 2026.txt', [raiz])).toContain('Contrato');
+  });
+});
+
+describe('programas', () => {
+  const lista = ['Bloco de Notas', 'Visual Studio Code', 'Visual Studio 2026', 'Discord', 'Uninstall Discord', 'OBS Studio', 'Word'].map((nome, i) => ({ nome, id: String(i) }));
+  it.each([['discord', 'Discord'], ['bloco de notas', 'Bloco de Notas'], ['o b s', 'OBS Studio'], ['obs', 'OBS Studio'], ['studio code', 'Visual Studio Code']])('%s → %s', (p, r) => {
+    if (p === 'o b s') return expect(() => escolherPrograma(lista, p)).toThrow();
+    expect(escolherPrograma(lista, p).nome).toBe(r);
+  });
+  it('pergunta quando há dúvida e não abre desinstalador', () => {
+    expect(() => escolherPrograma(lista, 'visual studio')).toThrow('Achei mais de um');
+    expect(() => escolherPrograma(lista, 'uninstall discord')).toThrow('Não achei');
+  });
+});
+
+describe('dados e agentes', () => {
+  it('guarda cópia de arquivo estragado', () => {
+    const a = join(pasta, 'ruim.json');
+    writeFileSync(a, '{quebrado');
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(new DepositoEmArquivo(a).ler().tarefas).toEqual([]);
+    expect(aviso).toHaveBeenCalledOnce();
+    aviso.mockRestore();
+  });
+  it('plugin quebrado não derruba o resto', async () => {
+    const p = join(pasta, 'plug');
+    mkdirSync(join(p, 'ruim'), { recursive: true });
+    writeFileSync(join(p, 'ruim', 'plugin.json'), '{"nome":"Ruim"}');
+    writeFileSync(join(p, 'ruim', 'plugin.mjs'), 'export default {}');
+    const plugins = new Plugins(new Registro(ferramentasDoDia()), [{ pasta: p, origem: 'seu' }]);
+    await plugins.ajustar(['ruim']);
+    expect(plugins.resumo(['ruim'])[0]).toMatchObject({ nome: 'Ruim', ligado: true, erro: expect.stringContaining('exportar') as string });
+  });
+  it('entende a saída do Claude Code e do OpenCode', () => {
+    expect(lerEvento('claude-code', '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"oi"}}}')).toEqual({ texto: 'oi' });
+    expect(lerEvento('claude-code', '{"type":"result","is_error":false,"result":"fim","permission_denials":[{}],"usage":{"input_tokens":1,"output_tokens":2}}')).toMatchObject({ final: { texto: 'fim', erro: false, negadas: 1 }, uso: { entrada: 1, saida: 2 } });
+    expect(lerEvento('opencode', '{"type":"text","part":{"text":"oi"}}')).toEqual({ texto: 'oi' });
+    expect(lerEvento('opencode', '{"type":"error","error":{"message":"limite"}}')).toMatchObject({ final: { erro: true, texto: 'limite' } });
+    expect(lerEvento('opencode', 'aviso solto')).toBeNull();
+  });
+  it('OpenCode sempre roda com a trava', () => {
+    const regras = (m: Parameters<typeof travarOpenCode>[0]) => (JSON.parse(travarOpenCode(m).env.OPENCODE_CONFIG_CONTENT!) as { permissions: Array<{ action: string; effect: string }> }).permissions;
+    expect(regras('conversar').every((r) => r.effect === 'deny')).toBe(true);
+    for (const m of ['analisar', 'editar'] as const) expect(regras(m).some((r) => r.effect === 'allow' && ['*', 'shell', 'external_directory'].includes(r.action))).toBe(false);
+    expect(regras('analisar').some((r) => r.action === 'edit')).toBe(false);
+    expect(travarOpenCode('editar')).toMatchObject({ args: ['--standalone'], env: { OPENCODE_DISABLE_PROJECT_CONFIG: '1' } });
+  });
+});

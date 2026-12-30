@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { extrairQuando, falarQuando } from '../nucleo/datas';
+import { interpretar, interpretarVarios } from '../nucleo/intencoes';
+import { ehEco, normalizar, paraFalar, pedeSilencio, separarAtivacao } from '../nucleo/texto';
+
+// quarta-feira, 30/12/2026, 10:00
+const agora = new Date(2026, 11, 30, 10, 0, 0);
+const p = (t: string) => interpretar(t, agora);
+const em = (d: number, mes: number, h: number, m = 0, ano = 2026) => new Date(ano, mes - 1, d, h, m, 0, 0).toISOString();
+
+describe('texto', () => {
+  it('normaliza sem mudar o tamanho', () => {
+    const t = 'Às três, AÇÃO já!';
+    expect(normalizar(t)).toBe('as tres, acao ja!');
+    expect(normalizar(t)).toHaveLength(t.length);
+  });
+  it('reconhece a ativação só no começo', () => {
+    expect(separarAtivacao('Ei Menoli, abre o YouTube', 'Menoli')).toEqual({ chamou: true, resto: 'abre o YouTube' });
+    expect(separarAtivacao('o canal do Menoli é legal', 'Menoli').chamou).toBe(false);
+    expect(separarAtivacao('Menolino chegou', 'Menoli').chamou).toBe(false);
+  });
+});
+
+describe('datas', () => {
+  const casos: Array<[string, string, string]> = [
+    ['gravar daqui a 10 minutos', em(30, 12, 10, 10), 'gravar'],
+    ['tirar o bolo em meia hora', em(30, 12, 10, 30), 'tirar o bolo'],
+    ['reunião amanhã às 9', em(31, 12, 9), 'reunião'],
+    ['gravar às 15h30', em(30, 12, 15, 30), 'gravar'],
+    ['ligar pra Ana às 8', em(31, 12, 8), 'ligar pra Ana'],
+    ['dentista sexta às três da tarde', em(1, 1, 15, 0, 2027), 'dentista'],
+    ['almoço ao meio-dia', em(30, 12, 12), 'almoço'],
+    ['live às 7 e meia da noite', em(30, 12, 19, 30), 'live'],
+  ];
+  it.each(casos)('%s', (t, quando, resto) => {
+    const q = extrairQuando(t, agora);
+    expect(q?.quando.toISOString()).toBe(quando);
+    expect(q?.resto).toBe(resto);
+  });
+  it('não inventa horário', () => {
+    expect(extrairQuando('comprar 3 pães', agora)).toBeNull();
+    expect(extrairQuando('gravar às 99h', agora)).toBeNull();
+  });
+  it('fala a data de um jeito natural', () => {
+    expect(falarQuando(new Date(2026, 11, 30, 15, 0), agora)).toBe('hoje às 15h');
+    expect(falarQuando(new Date(2026, 11, 31, 9, 5), agora)).toBe('amanhã às 9h05');
+    expect(falarQuando(new Date(2027, 0, 2, 8, 0), agora)).toBe('sábado, 02/01, às 8h');
+  });
+});
+
+describe('intenções', () => {
+  it.each([
+    ['abre o YouTube', 'abrir_site', { site: 'youtube' }],
+    ['abre o YouTube Studio', 'abrir_site', { site: 'youtube studio' }],
+    ['abre o Bloco de Notas', 'abrir_programa', { nome: 'Bloco de Notas' }],
+    ['pesquisa sobre Three.js', 'pesquisar', { termo: 'Three.js' }],
+    ['quanto tem de placa livre?', 'estado_pc', {}],
+    ['como tá o meu PC', 'estado_pc', {}],
+    ['cria uma tarefa de editar o vídeo', 'criar_tarefa', { texto: 'editar o vídeo' }],
+    ['terminei a tarefa de editar o vídeo', 'concluir_tarefa', { texto: 'editar o vídeo' }],
+    ['quais são minhas tarefas', 'listar_tarefas', {}],
+    ['anota que a senha do café é grátis', 'anotar', { texto: 'a senha do café é grátis' }],
+    ['como tá meu dia', 'meu_dia', {}],
+    ['que horas são?', 'que_horas', {}],
+    ['pede pro Claude criar um site de barbearia', 'mandar_servico', { pedido: 'criar um site de barbearia', agente: 'claude-code' }],
+  ])('%s', (t, acao, args) => expect(p(t)).toEqual({ acao, args }));
+  it('cria lembrete com horário', () => {
+    expect(p('me lembra de gravar às 15h')).toEqual({ acao: 'criar_lembrete', args: { texto: 'gravar', quando: em(30, 12, 15) } });
+    expect(p('me lembra amanhã às 9 de ligar pro banco')).toEqual({ acao: 'criar_lembrete', args: { texto: 'ligar pro banco', quando: em(31, 12, 9) } });
+  });
+  it('pede horário quando falta', () => expect(p('me lembra de beber água')).toEqual({ acao: 'criar_lembrete', args: { texto: 'beber água' } }));
+  it('deixa conversa livre para a IA', () => {
+    for (const t of ['me conta uma piada', 'qual a capital da França', '']) expect(p(t)).toBeNull();
+  });
+});
+
+describe('nome escolhido pela pessoa', () => {
+  it.each([
+    ['me noli abre o google', 'Menoli', 'abre o google'],
+    ['Menolli, que horas são', 'Menoli', 'que horas são'],
+    ['ei sexta-feira, resumo do dia', 'Sexta Feira', 'resumo do dia'],
+    ['Zé, toca aí', 'Zé', 'toca aí'],
+  ])('%s', (t, nome, resto) => expect(separarAtivacao(t, nome)).toEqual({ chamou: true, resto }));
+  it('não quebra com símbolos no nome', () => expect(separarAtivacao('a+b (c', 'a+b (').chamou).toBe(false));
+});
+
+describe('voz', () => {
+  it('separa eco de interrupção', () => {
+    const fala = 'Você tem duas tarefas: editar o vídeo e gravar a chamada.';
+    expect(ehEco('duas tarefas editar o vídeo', fala)).toBe(true);
+    expect(ehEco('para, abre o navegador', fala)).toBe(false);
+  });
+  it('entende pedido de silêncio', () => {
+    expect(pedeSilencio('Chega!')).toBe(true);
+    expect(pedeSilencio('para amanhã')).toBe(false);
+  });
+  it('limpa a resposta para falar', () => {
+    expect(paraFalar('**Pronto.**\n- veja [o guia](https://a.b/c)\n```js\nx()\n```')).toBe('Pronto. veja o guia.');
+    expect(paraFalar('abre https://x.com/abc')).toBe('abre o link na tela');
+  });
+});
+
+describe('mais intenções', () => {
+  it.each([
+    ['marca dentista amanhã às 9', { acao: 'criar_compromisso', args: { titulo: 'Dentista', inicio: em(31, 12, 9) } }],
+    ['lembra que eu prefiro café sem açúcar', { acao: 'lembrar_fato', args: { texto: 'eu prefiro café sem açúcar' } }],
+    ['me lembra todo dia às 8 de tomar água', { acao: 'criar_lembrete', args: { texto: 'tomar água', quando: em(31, 12, 8), repetir: 'diario' } }],
+    ['me lembra toda sexta às 18h de fazer backup', { acao: 'criar_lembrete', args: { texto: 'fazer backup', quando: em(1, 1, 18, 0, 2027), repetir: 'semanal' } }],
+    ['acha o arquivo contrato', { acao: 'buscar_arquivos', args: { termo: 'contrato' } }],
+    ['cancela o lembrete de gravar', { acao: 'cancelar_lembrete', args: { texto: 'gravar' } }],
+    ['desfaz isso', { acao: 'desfazer', args: {} }],
+    ['manda pro opencode: arrumar os testes', { acao: 'mandar_servico', args: { pedido: 'arrumar os testes', agente: 'opencode' } }],
+  ])('%s', (t, r) => expect(p(t)).toEqual(r));
+  it('divide pedidos compostos só quando entende todos', () => {
+    expect(interpretarVarios('abre o YouTube e me lembra de gravar às 15h', agora)?.map((x) => x.acao)).toEqual(['abrir_site', 'criar_lembrete']);
+    expect(interpretarVarios('cria uma tarefa de comprar pão e leite', agora)).toEqual([{ acao: 'criar_tarefa', args: { texto: 'comprar pão e leite' } }]);
+    expect(interpretarVarios('que horas são e me conta uma piada', agora)).toHaveLength(1);
+    expect(interpretarVarios('abre o google e diz uma piada', agora)).toBeNull();
+  });
+});

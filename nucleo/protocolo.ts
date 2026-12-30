@@ -1,0 +1,63 @@
+import type { ItemCatalogo } from './provedores/catalogo';
+import type { Uso } from './provedores/tipos';
+import type { Atividade, Compromisso, Config, EstadoNucleo, EstadoPc, Fato, Lembrete, Nivel, Nota, Servico, Tarefa } from './tipos';
+
+/** Mensagens trocadas entre a tela e o assistente. O app usa WebSocket; a demonstração, chamadas diretas. */
+
+export interface ResumoProvedor extends ItemCatalogo {
+  modelo: string;
+  temChave: boolean;
+  /** A chave veio de variável de ambiente, então a tela não consegue apagar. */
+  chaveDoAmbiente: boolean;
+  /** Nos agentes de linha de comando, diz se o programa foi achado no PC. */
+  instalado: boolean;
+}
+
+export interface ResumoFerramenta { nome: string; titulo: string; descricao: string; grupo: string; nivel: Nivel; piso: Nivel }
+export interface ResumoPlugin { id: string; nome: string; descricao: string; origem: 'exemplo' | 'seu'; ligado: boolean; erro?: string }
+
+export interface Retrato {
+  versao: string;
+  demonstracao: boolean;
+  config: Config;
+  tarefas: Tarefa[];
+  lembretes: Lembrete[];
+  compromissos: Compromisso[];
+  notas: Nota[];
+  fatos: Fato[];
+  atividades: Atividade[];
+  servicos: Servico[];
+  provedores: ResumoProvedor[];
+  ferramentas: ResumoFerramenta[];
+  plugins: ResumoPlugin[];
+  pastaDados: string;
+}
+
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
+
+export type DoCliente =
+  | { tipo: 'entrar'; token: string }
+  | { tipo: 'falar'; id: string; texto: string }
+  | { tipo: 'confirmar'; id: string; aceita: boolean }
+  | { tipo: 'cancelar' }
+  | { tipo: 'nova_conversa' }
+  | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
+  | { tipo: 'desfazer'; id: string }
+  | { tipo: 'configurar'; config: unknown }
+  | { tipo: 'chave'; provedor: string; chave: string }
+  | { tipo: 'modelos'; provedor: string }
+  | { tipo: 'testar'; provedor: string }
+  | { tipo: 'cancelar_servico'; id: string };
+
+export type DoServidor =
+  | { tipo: 'retrato'; retrato: Retrato }
+  | { tipo: 'pc'; pc: EstadoPc }
+  | { tipo: 'estado'; estado: EstadoNucleo }
+  | { tipo: 'trecho'; id: string; texto: string }
+  | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
+  | { tipo: 'resposta'; id: string; texto: string; erro?: boolean; por?: string; uso?: Uso }
+  | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
+  | { tipo: 'confirmacao_fim'; id: string }
+  | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
+  | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }
+  | { tipo: 'teste'; provedor: string; ok: boolean; texto: string };

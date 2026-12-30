@@ -1,0 +1,63 @@
+import type { Esquema } from '../esquema';
+
+export interface Chamada {
+  id: string;
+  nome: string;
+  args: unknown;
+}
+
+export type Mensagem =
+  | { papel: 'usuario'; texto: string }
+  /** `nativo` guarda a resposta crua do provedor, que alguns exigem de volta no meio de um turno com ferramentas. */
+  | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown } }
+  | { papel: 'ferramentas'; resultados: Array<{ id: string; nome: string; texto: string; erro: boolean }> };
+
+export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema }
+
+export interface Uso { entrada: number; saida: number; custoUsd?: number }
+
+export interface PedidoPasso {
+  sistema: string;
+  mensagens: Mensagem[];
+  ferramentas: DescricaoFerramenta[];
+  sinal: AbortSignal;
+  aoTexto(trecho: string): void;
+}
+
+export interface Passo {
+  texto: string;
+  chamadas: Chamada[];
+  nativo?: unknown;
+  uso?: Uso;
+}
+
+/** Todo cérebro implementa isto. Um "passo" é uma ida e volta à IA; quem repete até acabar é o assistente. */
+export interface Provedor {
+  readonly id: string;
+  passo(pedido: PedidoPasso): Promise<Passo>;
+  listarModelos(sinal: AbortSignal): Promise<string[]>;
+}
+
+export type CodigoErro = 'chave' | 'credito' | 'limite' | 'modelo' | 'rede' | 'servidor' | 'recusa' | 'config' | 'resposta';
+
+export class ErroProvedor extends Error {
+  constructor(readonly codigo: CodigoErro, mensagem: string) {
+    super(mensagem);
+    this.name = 'ErroProvedor';
+  }
+
+  /** Recusa por segurança não troca de provedor: a decisão de reformular é da pessoa. */
+  get tentaReserva(): boolean {
+    return this.codigo !== 'recusa';
+  }
+}
+
+export function erroPorStatus(status: number, detalhe: string): ErroProvedor {
+  const fim = detalhe ? ` (${detalhe.slice(0, 200)})` : '';
+  if (status === 401 || status === 403) return new ErroProvedor('chave', `A chave não foi aceita${fim}`);
+  if (status === 402) return new ErroProvedor('credito', `Sem crédito nesse provedor${fim}`);
+  if (status === 404) return new ErroProvedor('modelo', `Modelo ou endereço não encontrado${fim}`);
+  if (status === 429) return new ErroProvedor('limite', `Limite de uso atingido${fim}`);
+  if (status >= 500) return new ErroProvedor('servidor', `O provedor está com problema agora${fim}`);
+  return new ErroProvedor('config', `O provedor recusou o pedido: erro ${status}${fim}`);
+}

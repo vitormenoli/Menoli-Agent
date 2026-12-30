@@ -1,0 +1,82 @@
+import { esquema } from '../esquema';
+import { SITES } from '../intencoes';
+import { normalizar } from '../texto';
+import type { EstadoPc } from '../tipos';
+import { ErroFerramenta, type Ferramenta } from './registro';
+
+/** O que muda entre o app (PC de verdade) e a demonstração. */
+export interface Computador {
+  abrirEndereco(url: string): Promise<void> | void;
+  /** Devolve o nome do programa aberto. */
+  abrirPrograma(nome: string): Promise<string>;
+  estado(): Promise<EstadoPc>;
+}
+
+const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0).replace('.', ',')} GB`;
+
+/** Só http(s), sem usuário e senha escondidos no endereço. */
+export function enderecoSeguro(valor: string): URL | null {
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(valor) ? valor : `https://${valor}`);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password && (u.hostname.includes('.') || u.hostname === 'localhost') ? u : null;
+  } catch { return null; }
+}
+
+export function falarEstado(e: EstadoPc): string {
+  const partes = [`Processador em ${Math.round(e.cpu)}%`, `memória em ${Math.round((e.ramUsada / e.ramTotal) * 100)}%, com ${gb(e.ramTotal - e.ramUsada)} livres`];
+  if (e.gpu) partes.push(`placa de vídeo em ${Math.round(e.gpu.uso)}%, a ${Math.round(e.gpu.temperatura)} graus, usando ${gb(e.gpu.memoriaUsada)} de ${gb(e.gpu.memoriaTotal)}`);
+  const cheio = e.discos.filter((d) => d.livre / d.total < 0.1);
+  return `${partes.join('; ')}. ${e.discos.map((d) => `${d.nome} tem ${gb(d.livre)} livres`).join(' e ')}.${cheio.length ? ` Atenção: ${cheio.map((d) => d.nome).join(' e ')} está quase cheio.` : ''}`;
+}
+
+export function ferramentasDoPc(pc: Computador): Ferramenta[] {
+  return [
+    {
+      nome: 'abrir_programa', titulo: 'Abrir programa', grupo: 'pc', nivel: 'livre',
+      descricao: 'Abre um programa instalado, pelo nome que aparece no menu Iniciar.',
+      parametros: esquema({ nome: { type: 'string', description: 'Nome do programa', maxLength: 100 } }, ['nome']),
+      executar: async (a) => ({ texto: `Abrindo ${await pc.abrirPrograma(String(a.nome))}.` }),
+    },
+    {
+      nome: 'abrir_site', titulo: 'Abrir site conhecido', grupo: 'pc', nivel: 'livre',
+      descricao: `Abre um destes sites no navegador: ${Object.keys(SITES).join(', ')}.`,
+      parametros: esquema({ site: { type: 'string', description: 'Nome do site', maxLength: 60 } }, ['site']),
+      executar: async (a) => {
+        const nome = normalizar(String(a.site));
+        if (!Object.hasOwn(SITES, nome)) throw new ErroFerramenta('Esse site não está na lista dos conhecidos. Use o endereço completo.');
+        await pc.abrirEndereco(SITES[nome]!);
+        return { texto: `Abrindo ${String(a.site)}.` };
+      },
+    },
+    {
+      nome: 'abrir_endereco', titulo: 'Abrir endereço', grupo: 'pc', nivel: 'confirmar',
+      descricao: 'Abre qualquer endereço da internet no navegador. Pede confirmação.',
+      parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
+      detalhe: (a) => String(a.url),
+      executar: async (a) => {
+        const u = enderecoSeguro(String(a.url));
+        if (!u) throw new ErroFerramenta('Esse endereço não parece válido.');
+        await pc.abrirEndereco(u.href);
+        return { texto: `Abrindo ${u.hostname}.` };
+      },
+    },
+    {
+      nome: 'pesquisar', titulo: 'Pesquisar na internet', grupo: 'pc', nivel: 'livre',
+      descricao: 'Abre uma pesquisa no navegador. Você não vê o resultado, só a pessoa.',
+      parametros: esquema({
+        termo: { type: 'string', description: 'O que pesquisar', maxLength: 300 },
+        onde: { type: 'string', description: 'Onde pesquisar', enum: ['google', 'youtube'] },
+      }, ['termo']),
+      executar: async (a) => {
+        const q = encodeURIComponent(String(a.termo));
+        await pc.abrirEndereco(a.onde === 'youtube' ? `https://www.youtube.com/results?search_query=${q}` : `https://www.google.com/search?q=${q}`);
+        return { texto: `Pesquisando ${String(a.termo)}.` };
+      },
+    },
+    {
+      nome: 'estado_pc', titulo: 'Estado do PC', grupo: 'pc', nivel: 'livre', soLeitura: true,
+      descricao: 'Uso do processador, memória, placa de vídeo e espaço nos discos.', parametros: esquema(),
+      executar: async () => ({ texto: falarEstado(await pc.estado()) }),
+    },
+  ];
+}

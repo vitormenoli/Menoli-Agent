@@ -1,0 +1,38 @@
+/** Subconjunto de JSON Schema usado nas ferramentas: objeto raso com campos simples. */
+export interface Campo {
+  type: 'string' | 'number' | 'boolean';
+  description: string;
+  enum?: string[];
+  maxLength?: number;
+}
+
+export interface Esquema {
+  type: 'object';
+  properties: Record<string, Campo>;
+  required?: string[];
+  additionalProperties: false;
+}
+
+export type Args = Record<string, string | number | boolean>;
+
+export function esquema(properties: Record<string, Campo> = {}, required: string[] = []): Esquema {
+  return { type: 'object', properties, required, additionalProperties: false };
+}
+
+/** Confere o que a IA mandou antes de executar. Campo desconhecido, faltando ou de outro tipo é recusado. */
+export function validar(e: Esquema, valor: unknown): { ok: true; args: Args } | { ok: false; erro: string } {
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return { ok: false, erro: 'os argumentos precisam ser um objeto' };
+  const args: Args = {};
+  for (const [nome, v] of Object.entries(valor)) {
+    if (!Object.hasOwn(e.properties, nome)) return { ok: false, erro: `campo desconhecido: ${nome.slice(0, 40)}` };
+    const campo = e.properties[nome]!;
+    if (v === null || v === undefined || v === '') continue;
+    if (typeof v !== campo.type) return { ok: false, erro: `${nome} precisa ser ${campo.type}` };
+    if (typeof v === 'number' && !Number.isFinite(v)) return { ok: false, erro: `${nome} não é um número válido` };
+    if (typeof v === 'string' && v.length > (campo.maxLength ?? 2000)) return { ok: false, erro: `${nome} é longo demais` };
+    if (campo.enum && !campo.enum.includes(String(v))) return { ok: false, erro: `${nome} precisa ser um destes: ${campo.enum.join(', ')}` };
+    args[nome] = v as string | number | boolean;
+  }
+  for (const nome of e.required ?? []) if (!(nome in args)) return { ok: false, erro: `faltou ${nome}` };
+  return { ok: true, args };
+}

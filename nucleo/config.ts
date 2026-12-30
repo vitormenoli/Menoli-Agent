@@ -1,0 +1,105 @@
+import { CATALOGO, provedorPorId } from './provedores/catalogo';
+import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
+
+export const NOME_PADRAO = 'Menoli';
+
+export function configPadrao(): Config {
+  return {
+    nome: NOME_PADRAO,
+    primeiraVez: true,
+    tema: 'verde',
+    corpo: 'nucleo',
+    qualidade: 'normal',
+    voz: {
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, vozNavegador: '', velocidade: 1.05,
+      urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
+    },
+    cerebro: 'comandos',
+    reserva: [],
+    provedores: {},
+    niveis: {},
+    pastasBusca: [],
+    trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
+    plugins: [],
+  };
+}
+
+export function dadosVazios(): Dados {
+  return { config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], atividades: [] };
+}
+
+const texto = (v: unknown, max: number, reserva: string): string =>
+  typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : reserva;
+const um = <T extends string>(v: unknown, opcoes: readonly T[], reserva: T): T =>
+  opcoes.includes(v as T) ? (v as T) : reserva;
+const lista = (v: unknown, reserva: string[], max = 20): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().slice(0, 500)))].slice(0, max) : reserva;
+const objeto = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/** Aceita http só neste PC ou na rede de casa; fora disso, exige https para a chave não viajar aberta. */
+export function urlSegura(valor: string): string | null {
+  let u: URL;
+  try { u = new URL(valor); } catch { return null; }
+  if (u.username || u.password || u.search || u.hash) return null;
+  const h = u.hostname;
+  const daqui = h === 'localhost' || h === '[::1]' || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && daqui)) return null;
+  return u.toString().replace(/\/+$/, '');
+}
+
+/** Junta uma mudança vinda da tela com a configuração atual, aceitando só valores conhecidos. */
+export function juntarConfig(atual: Config, mudanca: unknown): Config {
+  const m = objeto(mudanca);
+  const v = objeto(m.voz);
+  const t = objeto(m.trabalhador);
+  const a = atual.voz;
+  const voz: ConfigVoz = {
+    ouvir: um(v.ouvir, ['navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
+    falar: um(v.falar, ['navegador', 'local', 'desligado'], a.falar),
+    sempreOuvindo: typeof v.sempreOuvindo === 'boolean' ? v.sempreOuvindo : a.sempreOuvindo,
+    vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
+    velocidade: typeof v.velocidade === 'number' && Number.isFinite(v.velocidade) ? Math.min(1.8, Math.max(0.6, v.velocidade)) : a.velocidade,
+    urlLocal: typeof v.urlLocal === 'string' ? urlSegura(v.urlLocal) ?? a.urlLocal : a.urlLocal,
+    modeloOuvir: texto(v.modeloOuvir, 120, a.modeloOuvir),
+    modeloFalar: texto(v.modeloFalar, 120, a.modeloFalar),
+    vozLocal: texto(v.vozLocal, 120, a.vozLocal),
+  };
+
+  const provedores = { ...atual.provedores };
+  for (const [id, cru] of Object.entries(objeto(m.provedores))) {
+    const p = provedorPorId(id);
+    if (!p) continue;
+    const c = objeto(cru);
+    const antes = provedores[id] ?? { modelo: '', url: p.url };
+    const url = p.urlEditavel && typeof c.url === 'string' ? urlSegura(c.url) ?? antes.url : antes.url;
+    provedores[id] = { modelo: texto(c.modelo, 200, antes.modelo), url };
+  }
+
+  const niveis = { ...atual.niveis };
+  for (const [nome, nivel] of Object.entries(objeto(m.niveis))) {
+    if (/^[a-z0-9_]{1,64}$/.test(nome)) niveis[nome] = um<Nivel>(nivel, ['livre', 'confirmar', 'bloqueada'], niveis[nome] ?? 'confirmar');
+  }
+
+  const ids = CATALOGO.map((p) => p.id);
+  const cerebro = um(m.cerebro, ['comandos', ...ids], atual.cerebro);
+  const nome = texto(m.nome, 24, atual.nome).replace(/[^\p{L}\p{N} '-]/gu, '').trim();
+  return {
+    nome: nome.length >= 2 ? nome : atual.nome,
+    primeiraVez: typeof m.primeiraVez === 'boolean' ? m.primeiraVez : atual.primeiraVez,
+    tema: um(m.tema, ['verde', 'ambar', 'oceano', 'violeta', 'claro'], atual.tema),
+    corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
+    qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),
+    voz,
+    cerebro,
+    reserva: lista(m.reserva, atual.reserva).filter((id) => ids.includes(id) && id !== cerebro),
+    provedores,
+    niveis,
+    pastasBusca: lista(m.pastasBusca, atual.pastasBusca),
+    trabalhador: {
+      agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),
+      pastas: lista(t.pastas, atual.trabalhador.pastas),
+      modo: um(t.modo, ['analisar', 'editar'], atual.trabalhador.modo),
+    },
+    plugins: lista(m.plugins, atual.plugins).filter((p) => /^[a-z0-9-]{1,40}$/.test(p)),
+  };
+}

@@ -1,0 +1,161 @@
+import { extrairQuando, falarQuando } from '../datas';
+import { esquema } from '../esquema';
+import { limparPontas, normalizar } from '../texto';
+import { novoId, type Compromisso, type Lembrete } from '../tipos';
+import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const enumerar = (itens: string[]) => (itens.length < 2 ? itens.join('') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`);
+
+function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oque: string): T {
+  const alvo = limparPontas(normalizar(procurado));
+  const exato = lista.filter((t) => limparPontas(normalizar(texto(t))) === alvo);
+  const achados = exato.length ? exato : lista.filter((t) => normalizar(texto(t)).includes(alvo));
+  if (!achados.length) throw new ErroFerramenta(`Não achei ${oque} com "${procurado}".`);
+  if (achados.length > 1 && !exato.length) throw new ErroFerramenta(`Achei mais de um: ${enumerar(achados.slice(0, 4).map((a) => `"${texto(a)}"`))}. Qual deles?`);
+  return achados[0]!;
+}
+
+/** Aceita data em ISO (o que a IA manda) ou em português ("amanhã às 9"). */
+function lerQuando(valor: string, ctx: Contexto): Date {
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor) ? new Date(valor) : null;
+  const d = iso && !Number.isNaN(iso.getTime()) ? iso : extrairQuando(valor, ctx.agora())?.quando;
+  if (!d) throw new ErroFerramenta('Não entendi o horário. Diga, por exemplo, "amanhã às 9".');
+  return d;
+}
+
+const mesmoDia = (iso: string, d: Date) => new Date(iso).toDateString() === d.toDateString();
+const hora = (iso: string) => falarQuando(new Date(iso), new Date(iso)).replace('hoje às ', '');
+const ordenar = (a: Compromisso, b: Compromisso) => a.inicio.localeCompare(b.inicio);
+
+export function ferramentasDoDia(): Ferramenta[] {
+  return [
+    {
+      nome: 'que_horas', titulo: 'Dizer as horas', grupo: 'dia', nivel: 'livre', soLeitura: true,
+      descricao: 'Diz a data e a hora de agora.', parametros: esquema(),
+      executar: (_a, ctx) => {
+        const d = ctx.agora();
+        const m = d.getMinutes();
+        return { texto: `São ${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}, ${d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}.` };
+      },
+    },
+    {
+      nome: 'criar_tarefa', titulo: 'Criar tarefa', grupo: 'dia', nivel: 'livre',
+      descricao: 'Adiciona uma tarefa à lista de coisas a fazer.',
+      parametros: esquema({ texto: { type: 'string', description: 'A tarefa, curta', maxLength: 300 } }, ['texto']),
+      executar: (a, { deposito, agora }) => {
+        const t = { id: novoId(), texto: String(a.texto), feita: false, criadaEm: agora().toISOString() };
+        deposito.mudar((d) => d.tarefas.push(t));
+        return { texto: `Anotei a tarefa: ${t.texto}.`, desfazer: () => { deposito.mudar((d) => { d.tarefas = d.tarefas.filter((x) => x.id !== t.id); }); return `Tirei a tarefa "${t.texto}".`; } };
+      },
+    },
+    {
+      nome: 'listar_tarefas', titulo: 'Ler as tarefas', grupo: 'dia', nivel: 'livre', soLeitura: true,
+      descricao: 'Lista as tarefas que ainda faltam.', parametros: esquema(),
+      executar: (_a, { deposito }) => {
+        const f = deposito.ler().tarefas.filter((t) => !t.feita);
+        return { texto: f.length ? `Você tem ${plural(f.length, 'tarefa', 'tarefas')}: ${enumerar(f.slice(0, 12).map((t) => t.texto))}.` : 'Nenhuma tarefa pendente.' };
+      },
+    },
+    {
+      nome: 'concluir_tarefa', titulo: 'Concluir tarefa', grupo: 'dia', nivel: 'livre',
+      descricao: 'Marca uma tarefa como feita, procurando pelo texto.',
+      parametros: esquema({ texto: { type: 'string', description: 'Texto ou parte do texto da tarefa', maxLength: 300 } }, ['texto']),
+      executar: (a, { deposito, agora }) => {
+        const t = parecido(deposito.ler().tarefas.filter((x) => !x.feita), (x) => x.texto, String(a.texto), 'tarefa pendente');
+        deposito.mudar(() => { t.feita = true; t.feitaEm = agora().toISOString(); });
+        return { texto: `Feito: ${t.texto}.`, desfazer: () => { deposito.mudar(() => { t.feita = false; delete t.feitaEm; }); return `"${t.texto}" voltou para a lista.`; } };
+      },
+    },
+    {
+      nome: 'apagar_tarefa', titulo: 'Apagar tarefa', grupo: 'dia', nivel: 'livre',
+      descricao: 'Apaga uma tarefa da lista, sem marcar como feita.',
+      parametros: esquema({ texto: { type: 'string', description: 'Texto ou parte do texto da tarefa', maxLength: 300 } }, ['texto']),
+      executar: (a, { deposito }) => {
+        const t = parecido(deposito.ler().tarefas, (x) => x.texto, String(a.texto), 'tarefa');
+        deposito.mudar((d) => { d.tarefas = d.tarefas.filter((x) => x !== t); });
+        return { texto: `Apaguei a tarefa "${t.texto}".`, desfazer: () => { deposito.mudar((d) => d.tarefas.push(t)); return `"${t.texto}" voltou para a lista.`; } };
+      },
+    },
+    {
+      nome: 'criar_lembrete', titulo: 'Criar lembrete', grupo: 'dia', nivel: 'livre',
+      descricao: 'Avisa a pessoa em um horário. Use para "me lembra de...".',
+      parametros: esquema({
+        texto: { type: 'string', description: 'O que lembrar', maxLength: 300 },
+        quando: { type: 'string', description: 'Data e hora locais em ISO (2026-01-31T15:00:00) ou em português ("daqui a 10 minutos")', maxLength: 80 },
+        repetir: { type: 'string', description: 'Só se for repetido', enum: ['diario', 'semanal'] },
+      }, ['texto', 'quando']),
+      executar: (a, ctx) => {
+        const quando = lerQuando(String(a.quando), ctx);
+        if (quando.getTime() < ctx.agora().getTime() - 60_000) throw new ErroFerramenta('Esse horário já passou.');
+        const l: Lembrete = { id: novoId(), texto: String(a.texto), quando: quando.toISOString(), avisado: false, ...(a.repetir ? { repetir: a.repetir as 'diario' | 'semanal' } : {}) };
+        ctx.deposito.mudar((d) => d.lembretes.push(l));
+        const vezes = l.repetir === 'diario' ? ', e todo dia nesse horário' : l.repetir ? ', e toda semana' : '';
+        return { texto: `Combinado, te lembro ${falarQuando(quando, ctx.agora())}${vezes}: ${l.texto}.`, desfazer: () => { ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.filter((x) => x.id !== l.id); }); return 'Cancelei o lembrete.'; } };
+      },
+    },
+    {
+      nome: 'listar_lembretes', titulo: 'Ler os lembretes', grupo: 'dia', nivel: 'livre', soLeitura: true,
+      descricao: 'Lista os lembretes que ainda vão tocar.', parametros: esquema(),
+      executar: (_a, ctx) => {
+        const l = ctx.deposito.ler().lembretes.filter((x) => !x.avisado).sort((x, y) => x.quando.localeCompare(y.quando));
+        return { texto: l.length ? `Lembretes: ${enumerar(l.slice(0, 10).map((x) => `${x.texto}, ${falarQuando(new Date(x.quando), ctx.agora())}`))}.` : 'Nenhum lembrete marcado.' };
+      },
+    },
+    {
+      nome: 'cancelar_lembrete', titulo: 'Cancelar lembrete', grupo: 'dia', nivel: 'livre',
+      descricao: 'Cancela um lembrete, procurando pelo texto.',
+      parametros: esquema({ texto: { type: 'string', description: 'Texto ou parte do texto do lembrete', maxLength: 300 } }, ['texto']),
+      executar: (a, { deposito }) => {
+        const l = parecido(deposito.ler().lembretes.filter((x) => !x.avisado), (x) => x.texto, String(a.texto), 'lembrete');
+        deposito.mudar((d) => { d.lembretes = d.lembretes.filter((x) => x !== l); });
+        return { texto: `Cancelei o lembrete "${l.texto}".`, desfazer: () => { deposito.mudar((d) => d.lembretes.push(l)); return `O lembrete "${l.texto}" voltou.`; } };
+      },
+    },
+    {
+      nome: 'criar_compromisso', titulo: 'Marcar na agenda', grupo: 'dia', nivel: 'livre',
+      descricao: 'Marca um compromisso na agenda local do aplicativo (não mexe no Google Agenda).',
+      parametros: esquema({
+        titulo: { type: 'string', description: 'Nome do compromisso', maxLength: 200 },
+        inicio: { type: 'string', description: 'Data e hora locais em ISO ou em português', maxLength: 80 },
+      }, ['titulo', 'inicio']),
+      executar: (a, ctx) => {
+        const inicio = lerQuando(String(a.inicio), ctx);
+        const c: Compromisso = { id: novoId(), titulo: String(a.titulo), inicio: inicio.toISOString() };
+        ctx.deposito.mudar((d) => { d.compromissos.push(c); d.compromissos.sort(ordenar); });
+        return { texto: `Marquei ${c.titulo}, ${falarQuando(inicio, ctx.agora())}.`, desfazer: () => { ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x.id !== c.id); }); return `Desmarquei ${c.titulo}.`; } };
+      },
+    },
+    {
+      nome: 'cancelar_compromisso', titulo: 'Desmarcar da agenda', grupo: 'dia', nivel: 'livre',
+      descricao: 'Remove um compromisso da agenda local, procurando pelo nome.',
+      parametros: esquema({ titulo: { type: 'string', description: 'Nome ou parte do nome', maxLength: 200 } }, ['titulo']),
+      executar: (a, { deposito }) => {
+        const c = parecido(deposito.ler().compromissos, (x) => x.titulo, String(a.titulo), 'compromisso');
+        deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x !== c); });
+        return { texto: `Desmarquei ${c.titulo}.`, desfazer: () => { deposito.mudar((d) => { d.compromissos.push(c); d.compromissos.sort(ordenar); }); return `${c.titulo} voltou para a agenda.`; } };
+      },
+    },
+    {
+      nome: 'meu_dia', titulo: 'Resumo do dia', grupo: 'dia', nivel: 'livre', soLeitura: true,
+      descricao: 'Resume compromissos, lembretes e tarefas de hoje e o próximo compromisso.', parametros: esquema(),
+      executar: (_a, { deposito, agora }) => {
+        const d = deposito.ler();
+        const h = agora();
+        const comp = d.compromissos.filter((c) => mesmoDia(c.inicio, h) && new Date(c.inicio) >= h);
+        const lem = d.lembretes.filter((l) => !l.avisado && mesmoDia(l.quando, h));
+        const tar = d.tarefas.filter((t) => !t.feita);
+        const partes: string[] = [];
+        if (comp.length) partes.push(`Na agenda: ${enumerar(comp.map((c) => `${c.titulo} às ${hora(c.inicio)}`))}.`);
+        if (lem.length) partes.push(`Vou te lembrar de: ${enumerar(lem.map((l) => `${l.texto} às ${hora(l.quando)}`))}.`);
+        if (tar.length) partes.push(`${plural(tar.length, 'tarefa pendente', 'tarefas pendentes')}: ${enumerar(tar.slice(0, 5).map((t) => t.texto))}${tar.length > 5 ? ', entre outras' : ''}.`);
+        if (!comp.length) {
+          const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
+          if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
+        }
+        const s = h.getHours() < 5 ? 'Boa madrugada' : h.getHours() < 12 ? 'Bom dia' : h.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
+        return { texto: partes.length ? `${s}! ${partes.join(' ')}` : `${s}! Seu dia está livre: nada na agenda, nenhum lembrete e nenhuma tarefa.` };
+      },
+    },
+  ];
+}

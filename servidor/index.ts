@@ -1,0 +1,42 @@
+import { readFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Aplicativo } from './aplicativo';
+import { DepositoEmArquivo, gravarSeguro } from './armazenamento';
+import { PASTA_DADOS, PASTA_PLUGINS, prepararPastas } from './caminhos';
+import { Cofre } from './cofre';
+import { novoToken } from './seguranca';
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const versao = (JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')) as { version: string }).version;
+
+prepararPastas();
+const deposito = new DepositoEmArquivo(join(PASTA_DADOS, 'dados.json'));
+const cofre = new Cofre(join(PASTA_DADOS, 'chaves'));
+await cofre.abrir();
+
+const origemDev = process.env.MENOLI_ORIGEM_DEV;
+const token = novoToken();
+const app = new Aplicativo({
+  deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
+  pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
+  ...(origemDev ? { origemDev } : {}),
+});
+const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
+// O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
+const url = `${origemDev ?? `http://127.0.0.1:${porta}`}/#t=${token}`;
+const sessao = join(PASTA_DADOS, 'sessao.json');
+gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
+console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
+process.send?.({ tipo: 'pronto', url });
+
+let saindo = false;
+const sair = () => {
+  if (saindo) return;
+  saindo = true;
+  try { if ((JSON.parse(readFileSync(sessao, 'utf8')) as { token: string }).token === token) rmSync(sessao); } catch { /* já não existe */ }
+  void app.fechar().finally(() => process.exit(0));
+};
+process.on('SIGINT', sair);
+process.on('SIGTERM', sair);
+process.on('disconnect', sair);

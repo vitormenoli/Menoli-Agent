@@ -1,0 +1,302 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { Assistente } from '../nucleo/assistente';
+import { juntarConfig } from '../nucleo/config';
+import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
+import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
+import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
+import { Registro } from '../nucleo/ferramentas/registro';
+import type { DoCliente, DoServidor, Retrato } from '../nucleo/protocolo';
+import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
+import { ErroProvedor } from '../nucleo/provedores/tipos';
+import type { AgenteId } from '../nucleo/tipos';
+import type { DepositoEmArquivo } from './armazenamento';
+import { estaDentro } from './caminhos';
+import { Cofre } from './cofre';
+import { ferramentasDeArquivos } from './ferramentas/arquivos';
+import { PcDeVerdade } from './ferramentas/computador';
+import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
+import { Plugins } from './plugins';
+import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
+import { criarProvedor } from './provedores/criar';
+import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
+import { ErroVoz, falar, transcrever } from './voz/local';
+
+export interface Opcoes {
+  deposito: DepositoEmArquivo;
+  cofre: Cofre;
+  token: string;
+  versao: string;
+  pastaDados: string;
+  pastaWeb: string;
+  pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
+  origemDev?: string;
+  pc?: PcDeVerdade;
+}
+
+const TIPOS: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+};
+const MAX_AUDIO = 12 * 1024 * 1024;
+
+class PedidoRuim extends Error { constructor(readonly status: number, m: string) { super(m); } }
+
+async function corpo(req: IncomingMessage, max: number): Promise<Buffer> {
+  const partes: Buffer[] = [];
+  let total = 0;
+  for await (const p of req as AsyncIterable<Buffer>) {
+    total += p.length;
+    if (total > max) throw new PedidoRuim(413, 'Grande demais.');
+    partes.push(p);
+  }
+  return Buffer.concat(partes);
+}
+
+export class Aplicativo {
+  readonly http: Server;
+  porta = 0;
+  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+  private readonly clientes = new Set<WebSocket>();
+  private readonly registro: Registro;
+  private readonly servicos: Servicos;
+  private readonly plugins: Plugins;
+  private readonly assistente: Assistente;
+  private readonly pc: PcDeVerdade;
+  private readonly relogios: NodeJS.Timeout[] = [];
+  private agendado: NodeJS.Timeout | null = null;
+  private instalados: Partial<Record<AgenteId, boolean>> = {};
+  private filaPlugins: Promise<void> = Promise.resolve();
+
+  constructor(private readonly o: Opcoes) {
+    const { deposito, cofre } = o;
+    this.pc = o.pc ?? new PcDeVerdade();
+    this.servicos = new Servicos(() => this.agendarRetrato(), (s) => this.emitir({
+      tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
+      titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
+      texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
+    }));
+    this.registro = new Registro([
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c)), ...ferramentasDeServico(this.servicos),
+    ]);
+    this.plugins = new Plugins(this.registro, o.pastasPlugins);
+    this.assistente = new Assistente({
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m),
+      nomeProvedor: (id) => provedorPorId(id)?.nome ?? id,
+      provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre),
+    });
+    deposito.eventos.em('mudou', () => this.agendarRetrato());
+    this.http = createServer((req, res) => void this.atender(req, res));
+    this.http.on('upgrade', (req, socket, head) => {
+      const certo = req.url === '/ws' && this.origemOk(req);
+      if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
+    });
+  }
+
+  async iniciar(porta: number): Promise<number> {
+    this.verAgentes();
+    await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
+    for (let p = porta; ; p++) {
+      try {
+        await new Promise<void>((ok, falha) => {
+          this.http.once('error', falha);
+          this.http.listen(p, '127.0.0.1', () => { this.http.off('error', falha); ok(); });
+        });
+        break;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' || porta === 0 || p >= porta + 10) throw e;
+      }
+    }
+    this.porta = (this.http.address() as { port: number }).port;
+    this.relogios.push(
+      setInterval(() => this.assistente.tique(), 5000),
+      setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
+      setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
+    );
+    return this.porta;
+  }
+
+  async fechar(): Promise<void> {
+    this.relogios.forEach(clearInterval);
+    if (this.agendado) clearTimeout(this.agendado);
+    this.assistente.cancelar();
+    this.servicos.cancelarTodos();
+    for (const c of this.ws.clients) c.terminate();
+    this.o.deposito.salvar();
+    await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
+  }
+
+  private origemOk(req: IncomingMessage): boolean {
+    // Em desenvolvimento, o Vite repassa o pedido com o Host dele.
+    const dev = this.o.origemDev !== undefined && req.headers.host === new URL(this.o.origemDev).host;
+    return (dev || hostCerto(req, this.porta)) && origemCerta(req, this.porta, this.o.origemDev);
+  }
+
+  private async atender(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const cab = cabecalhos(this.porta);
+    const json = (status: number, valor: unknown) => { res.writeHead(status, { ...cab, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(valor)); };
+    try {
+      const dev = this.o.origemDev !== undefined && req.headers.host === new URL(this.o.origemDev).host;
+      if (!hostCerto(req, this.porta) && !dev) throw new PedidoRuim(403, 'Endereço não permitido.');
+      const caminho = new URL(req.url ?? '/', 'http://x').pathname;
+      if (caminho.startsWith('/api/')) {
+        if (!tokenCerto(this.o.token, req.headers.authorization?.replace(/^Bearer /, ''))) throw new PedidoRuim(401, 'Não autorizado.');
+        if (caminho === '/api/saude' && req.method === 'GET') return json(200, { app: 'menoli-assistente', versao: this.o.versao });
+        if (req.method !== 'POST' || !this.origemOk(req)) throw new PedidoRuim(403, 'Não permitido.');
+        const config = this.o.deposito.ler().config;
+        if (caminho === '/api/transcrever') return json(200, { texto: await transcrever(config, this.o.cofre, await corpo(req, MAX_AUDIO)) });
+        if (caminho === '/api/falar') {
+          const { texto } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown };
+          if (typeof texto !== 'string' || !texto.trim() || texto.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
+          const a = await falar(config, this.o.cofre, texto);
+          res.writeHead(200, { ...cab, 'content-type': a.tipo, 'cache-control': 'no-store' });
+          return void res.end(a.audio);
+        }
+        throw new PedidoRuim(404, 'Não existe.');
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new PedidoRuim(405, 'Não permitido.');
+      this.arquivoWeb(caminho, req, res, cab);
+    } catch (e) {
+      if (res.headersSent) return void res.destroy();
+      if (e instanceof PedidoRuim) return json(e.status, { erro: e.message });
+      if (e instanceof ErroVoz) return json(502, { erro: e.message });
+      if (e instanceof SyntaxError) return json(400, { erro: 'Pedido inválido.' });
+      console.error('[http]', e instanceof Error ? e.message : e);
+      json(500, { erro: 'Erro interno.' });
+    }
+  }
+
+  private arquivoWeb(caminho: string, req: IncomingMessage, res: ServerResponse, cab: Record<string, string>): void {
+    const base = resolve(this.o.pastaWeb);
+    let nome: string;
+    try { nome = decodeURIComponent(caminho); } catch { throw new PedidoRuim(400, 'Endereço inválido.'); }
+    const alvo = resolve(join(base, nome === '/' ? 'index.html' : nome));
+    let tamanho = -1;
+    if (estaDentro(base, alvo) && !nome.includes('\0')) try { const s = statSync(alvo); if (s.isFile()) tamanho = s.size; } catch { /* não existe */ }
+    if (tamanho < 0) throw new PedidoRuim(404, 'Não existe.');
+    res.writeHead(200, { ...cab, 'content-type': TIPOS[extname(alvo)] ?? 'application/octet-stream', 'content-length': tamanho, 'cache-control': caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    if (req.method === 'HEAD') return void res.end();
+    createReadStream(alvo).on('error', () => res.destroy()).pipe(res);
+  }
+
+  private conectar(s: WebSocket): void {
+    let dentro = false;
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    s.on('error', () => s.terminate());
+    s.on('close', () => {
+      clearTimeout(prazo);
+      this.clientes.delete(s);
+      // Ninguém mais na tela para responder: o que estava esperando confirmação é cancelado.
+      if (dentro && !this.clientes.size) this.assistente.cancelar();
+    });
+    s.on('message', (cru, binario) => {
+      let m: DoCliente;
+      try { m = JSON.parse(binario ? '' : cru.toString()) as DoCliente; } catch { return s.close(4400, 'mensagem inválida'); }
+      if (!m || typeof m !== 'object') return s.close(4400, 'mensagem inválida');
+      if (!dentro) {
+        if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
+        dentro = true;
+        clearTimeout(prazo);
+        this.clientes.add(s);
+        this.verAgentes();
+        s.send(JSON.stringify({ tipo: 'retrato', retrato: this.retrato() } satisfies DoServidor));
+        void this.mandarPc();
+        return;
+      }
+      this.receber(m, (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }).catch((e: unknown) => console.error('[mensagem]', e instanceof Error ? e.message : e));
+    });
+  }
+
+  private async receber(m: DoCliente, responder: (r: DoServidor) => void): Promise<void> {
+    const texto = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
+    const { deposito, cofre } = this.o;
+    switch (m.tipo) {
+      case 'falar': if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto); return;
+      case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
+      case 'cancelar': return this.assistente.cancelar();
+      case 'nova_conversa': return this.assistente.novaConversa();
+      case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
+      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.assistente.desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
+      case 'configurar': return this.configurar(m.config);
+      case 'chave': {
+        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
+        try {
+          await cofre.definir(m.provedor, m.chave.trim());
+          responder({ tipo: 'aviso', titulo: 'Chave', texto: m.chave ? 'Chave guardada neste PC.' : 'Chave apagada.', falar: false, tom: 'ok' });
+        } catch { responder({ tipo: 'aviso', titulo: 'Chave', texto: 'Não consegui guardar a chave.', falar: false, tom: 'erro' }); }
+        return this.agendarRetrato();
+      }
+      case 'modelos': case 'testar': {
+        if (!texto(m.provedor) || !provedorPorId(m.provedor)) return;
+        const { tipo, provedor } = m;
+        try {
+          const p = criarProvedor(provedor, deposito.ler().config, cofre);
+          if (tipo === 'modelos') return responder({ tipo, provedor, modelos: await p.listarModelos(AbortSignal.timeout(20_000)) });
+          const antes = Date.now();
+          const r = await p.passo({ sistema: 'Responda só com a palavra: pronto', mensagens: [{ papel: 'usuario', texto: 'Teste de conexão.' }], ferramentas: [], sinal: AbortSignal.timeout(90_000), aoTexto: () => undefined });
+          responder({ tipo: 'teste', provedor, ok: true, texto: `Funcionou em ${((Date.now() - antes) / 1000).toFixed(1).replace('.', ',')} s: "${r.texto.trim().slice(0, 80)}"` });
+        } catch (e) {
+          const erro = e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'Demorou demais para responder.' : 'Não consegui conectar.';
+          responder(tipo === 'modelos' ? { tipo, provedor, modelos: [], erro } : { tipo: 'teste', provedor, ok: false, texto: erro });
+        }
+        return;
+      }
+      default: return;
+    }
+  }
+
+  private async configurar(mudanca: unknown): Promise<void> {
+    const { deposito, cofre } = this.o;
+    const antes = deposito.ler().config;
+    const depois = juntarConfig(antes, mudanca);
+    // Chave digitada para um servidor não pode ir parar em outro.
+    const origem = (u: string) => { try { return new URL(u).origin; } catch { return u; } };
+    const trocou = Object.keys(depois.provedores).filter((id) => origem(depois.provedores[id]!.url) !== origem(antes.provedores[id]?.url ?? provedorPorId(id)!.url));
+    if (origem(depois.voz.urlLocal) !== origem(antes.voz.urlLocal)) trocou.push('voz');
+    for (const id of trocou) if (cofre.obter(id)) await cofre.definir(id, '');
+    deposito.mudar((d) => { d.config = depois; });
+    if (depois.cerebro !== antes.cerebro) this.assistente.novaConversa();
+    this.filaPlugins = this.filaPlugins.then(() => this.plugins.ajustar(deposito.ler().config.plugins));
+    await this.filaPlugins;
+    this.agendarRetrato();
+  }
+
+  private verAgentes(): void {
+    this.instalados = { 'claude-code': acharAgente('claude-code') !== null, opencode: acharAgente('opencode') !== null };
+  }
+
+  private retrato(): Retrato {
+    const d = this.o.deposito.ler();
+    return {
+      versao: this.o.versao, demonstracao: false, config: d.config,
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, fatos: d.fatos,
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
+      provedores: CATALOGO.map((p) => ({
+        ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
+        temChave: Boolean(this.o.cofre.obter(p.id)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id),
+        instalado: p.grupo !== 'agente' || Boolean(this.instalados[p.id as AgenteId]),
+      })),
+      ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
+      plugins: this.plugins.resumo(d.config.plugins),
+      pastaDados: this.o.pastaDados,
+    };
+  }
+
+  private agendarRetrato(): void {
+    this.agendado ??= setTimeout(() => { this.agendado = null; if (this.clientes.size) this.emitir({ tipo: 'retrato', retrato: this.retrato() }); }, 40);
+  }
+
+  private async mandarPc(): Promise<void> {
+    try { this.emitir({ tipo: 'pc', pc: await this.pc.estado() }); } catch { /* tenta de novo no próximo ciclo */ }
+  }
+
+  private emitir(m: DoServidor): void {
+    const texto = JSON.stringify(m);
+    for (const c of this.clientes) if (c.readyState === c.OPEN) c.send(texto);
+  }
+}

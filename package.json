@@ -1,0 +1,48 @@
+{
+  "name": "menoli-assistente",
+  "version": "0.1.0",
+  "description": "Menoli: assistente pessoal de voz com núcleo 3D, em português, que roda no seu PC com a IA que você escolher.",
+  "author": "Vitor Menoli (https://vitormenoli.com/)",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "homepage": "https://vitormenoli.github.io/menoli-assistente/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vitormenoli/menoli-assistente.git"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build && node scripts/build-server.mjs",
+    "build:pages": "vite build --mode pages --outDir dist-pages",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run test && npm run build && npm run build:pages"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/space-grotesk": "^6.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "ws": "^8.23.4",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

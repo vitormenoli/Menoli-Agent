@@ -1,0 +1,95 @@
+/** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
+
+export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
+export type Origem = 'comando' | 'ia' | 'painel';
+export type EstadoNucleo = 'dormindo' | 'ouvindo' | 'pensando' | 'falando' | 'trabalhando' | 'erro';
+
+export interface Tarefa { id: string; texto: string; feita: boolean; criadaEm: string; feitaEm?: string }
+export interface Lembrete { id: string; texto: string; quando: string; avisado: boolean; repetir?: 'diario' | 'semanal' }
+export interface Compromisso { id: string; titulo: string; inicio: string }
+export interface Nota { id: string; texto: string; criadaEm: string }
+export interface Fato { id: string; texto: string; criadoEm: string }
+
+export interface Atividade {
+  id: string;
+  quando: string;
+  ferramenta: string;
+  titulo: string;
+  resumo: string;
+  origem: Origem;
+  resultado: 'ok' | 'negada' | 'erro' | 'desfeita';
+  podeDesfazer: boolean;
+}
+
+export interface Servico {
+  id: string;
+  agente: AgenteId;
+  pasta: string;
+  pedido: string;
+  estado: 'rodando' | 'pronto' | 'erro' | 'cancelado';
+  andamento: string;
+  resultado?: string;
+  negadas?: number;
+  inicio: string;
+  fim?: string;
+}
+
+export interface EstadoPc {
+  cpu: number;
+  ramUsada: number;
+  ramTotal: number;
+  discos: Array<{ nome: string; livre: number; total: number }>;
+  gpu: { nome: string; uso: number; memoriaUsada: number; memoriaTotal: number; temperatura: number } | null;
+  ligadoHa: number;
+}
+
+export type AgenteId = 'claude-code' | 'opencode';
+export type ModoAgente = 'analisar' | 'editar';
+export type Tema = 'verde' | 'ambar' | 'oceano' | 'violeta' | 'claro';
+
+export interface ConfigVoz {
+  ouvir: 'navegador' | 'aparelho' | 'local' | 'desligado';
+  falar: 'navegador' | 'local' | 'desligado';
+  sempreOuvindo: boolean;
+  vozNavegador: string;
+  velocidade: number;
+  /** Servidor no padrão da OpenAI: /audio/transcriptions e /audio/speech. */
+  urlLocal: string;
+  modeloOuvir: string;
+  modeloFalar: string;
+  vozLocal: string;
+}
+
+export interface ConfigProvedor { modelo: string; url: string }
+
+export interface Config {
+  nome: string;
+  primeiraVez: boolean;
+  tema: Tema;
+  corpo: 'nucleo' | 'avatar';
+  qualidade: 'leve' | 'normal' | 'alta';
+  voz: ConfigVoz;
+  /** Id do provedor, ou 'comandos' para funcionar só por regra, sem IA. */
+  cerebro: string;
+  /** Provedores tentados em ordem quando o principal falha. */
+  reserva: string[];
+  provedores: Record<string, ConfigProvedor>;
+  niveis: Record<string, Nivel>;
+  pastasBusca: string[];
+  trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
+  plugins: string[];
+}
+
+export interface Dados {
+  config: Config;
+  tarefas: Tarefa[];
+  lembretes: Lembrete[];
+  compromissos: Compromisso[];
+  notas: Nota[];
+  fatos: Fato[];
+  atividades: Atividade[];
+}
+
+export function novoId(): string {
+  return globalThis.crypto.randomUUID().slice(0, 8);
+}
