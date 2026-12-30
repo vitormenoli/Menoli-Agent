@@ -1,3 +1,4 @@
+import { tudoLiberado } from '../autonomo';
 import { esquema } from '../esquema';
 import { provedorPorId } from '../provedores/catalogo';
 import type { Imagem } from '../provedores/tipos';
@@ -20,7 +21,7 @@ const MINUTOS = 10;
 const IA_SEM_OLHOS = ['comandos', 'opencode', 'codex'];
 
 export function conferirIa(c: Readonly<Config>): void {
-  if (!c.verTela) throw new ErroFerramenta('Ver a tela está desligado. Diga "liga ver a tela" e confirme com um clique, ou ligue em Configurações, na aba Tela.');
+  if (!c.verTela && !tudoLiberado(c)) throw new ErroFerramenta('Ver a tela está desligado. Diga "liga ver a tela" e confirme com um clique, ou ligue em Configurações, na aba Tela.');
   if (IA_SEM_OLHOS.includes(c.cerebro)) throw new ErroFerramenta('A IA em uso não entende imagens. Escolha outra em Configurações, na aba Cérebro.');
 }
 

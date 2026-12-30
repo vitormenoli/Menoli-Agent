@@ -27,6 +27,7 @@
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
 | "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
+| "abre o arquivo que você acabou de criar" | Abre o último. Também: "abre o site da padaria que você criou" e "abre o contrato.pdf" |
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
 | "o que você lembra sobre o canal?" | Procura na memória dele: veja [Memória e backup](#memória-e-backup) |
 | "faz um backup" | Guarda o que ele sabe em um arquivo |
@@ -124,7 +125,7 @@ Ele não lê páginas que pedem login, PDFs nem as que só aparecem com scripts.
 - os 10 maiores arquivos;
 - pastas vazias.
 
-Olhar não muda nada. Para limpar, diga "limpa os repetidos", "limpa o 2 e o 5" ou "limpa os repetidos menos o 3". Ele mostra a lista inteira, pergunta sempre, até no modo autônomo, e manda para a Lixeira. O espaço só volta quando você esvaziar a Lixeira. Ele abre, mas nunca esvazia.
+Olhar não muda nada. Para limpar, diga "limpa os repetidos", "limpa o 2 e o 5" ou "limpa os repetidos menos o 3". Ele mostra a lista inteira, pergunta sempre, até no modo autônomo (só o "Permitir tudo" não pergunta), e manda para a Lixeira. O espaço só volta quando você esvaziar a Lixeira. Ele abre, mas nunca esvazia.
 
 Nunca entram: vídeos, pastas com projeto de editor (Premiere, DaVinci, After Effects, Blender, Kdenlive, CapCut e outros), repositórios git, projetos de código, programas, segredos e o que mudou nos últimos 7 dias. Se um projeto usa uma imagem ou música guardada em outra pasta, ele não tem como saber: confira a lista. Dos maiores arquivos, ele só tira os números que você disser.
 
@@ -228,6 +229,17 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 - **Ainda pergunto:** antes de apagar, de mexer em mais de 10 itens de uma vez, de criar algo que roda sozinho, de tocar em arquivo com cara de senha, de baixar e de mudar pastas ou permissões. Depois de ler um arquivo, também pergunto antes de mandar algo para fora do PC ou para um agente. E a cada 30 mudanças no mesmo pedido, confirmo se é para continuar.
 - Tudo fica em "O que eu fiz", com a seta para desfazer. O que um agente mudou nos arquivos dele não volta por ali: tenha uma cópia, como o git.
 - O que você deixou em **Bloqueada** continua bloqueado, e o modo sem censura não usa isto.
+
+### Permitir tudo
+
+É o degrau acima: eu não pergunto nada. Vem desligado.
+
+- **Ligar:** em **Configurações > Permissões**, ou diga "ativa o permitir tudo" ou "libera tudo". Aparece um cartão que explica, e só vale depois do seu clique.
+- **Desligar:** clique em **Permitir tudo**, no alto da tela, ou diga "desliga o permitir tudo".
+- **O que muda:** mexo em qualquer pasta sua, mando para a Lixeira, fecho programas, abro qualquer tipo de arquivo, olho a tela, baixo vozes, uso plugins e mando serviço para os agentes, tudo sem cartão. O que eu leio e vejo vai para a IA que você escolheu.
+- **Só dois cuidados ficam, e só depois que eu leio algo de fora**, como um site ou um arquivo: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Um site mal-intencionado poderia pedir isso para a IA no seu lugar.
+- **O que eu não faço em modo nenhum:** ler senhas e chaves, mexer nas pastas do sistema, substituir um arquivo e apagar de vez.
+- Use com um backup em dia. A IA pode entender errado, e aqui ninguém confere antes.
 
 ## Escolher a IA
 

@@ -40,6 +40,15 @@ export interface Resultado {
   legenda?: string;
 }
 
+export interface Quando {
+  /** A IA está agindo com conteúdo de fora na conversa. */
+  externo: boolean;
+  pedido: string;
+  conversa: number;
+  /** Endereços que a pesquisa trouxe ou que já foram lidos nesta conversa. */
+  vistos: ReadonlySet<string>;
+}
+
 export interface Ferramenta {
   nome: string;
   titulo: string;
@@ -73,7 +82,9 @@ export interface Ferramenta {
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
-  exige?(args: Args, config: Readonly<Config>, quando?: { /** A IA está agindo com conteúdo de fora na conversa. */ externo: boolean; pedido: string; conversa: number }): string | null | Promise<string | null>;
+  exige?(args: Args, config: Readonly<Config>, quando?: Quando): string | null | Promise<string | null>;
+  /** O mesmo, mas vale até com "Permitir tudo" ligado. Só para o que um site ou arquivo poderia usar contra a pessoa. */
+  exigeSempre?(args: Args, config: Readonly<Config>, quando: Quando): string | null | Promise<string | null>;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 

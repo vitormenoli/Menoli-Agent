@@ -1,6 +1,7 @@
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
+import { tudoLiberado } from '../../nucleo/autonomo';
 import { EscolherAutonomo } from './Autonomo';
 import { ehModeloDeVoz, PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../../nucleo/vozGoogle';
 import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
@@ -557,7 +558,7 @@ function Permissoes() {
     <div className="grade">
       <EscolherAutonomo />
       <Internet />
-      <p className="dica">Aqui você decide ação por ação. Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
+      <p className="dica">{tudoLiberado(r.config) ? 'Com o "Permitir tudo" ligado, só vale aqui o que você marcar como bloqueado.' : 'Aqui você decide ação por ação.'} Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
         const lista = r.ferramentas.filter((f) => f.grupo === g);
         return lista.length > 0 && (
@@ -590,7 +591,8 @@ function ArquivosEAgentes() {
     <div className="grade">
       <p className="dica">Também dá para mudar falando: "libera a pasta Downloads", "usa o OpenCode como agente padrão". Eu sempre mostro o caminho e espero o seu clique.</p>
       <div className="campo"><span>Onde eu mexo em arquivos</span><Escolha nome="Onde eu mexo em arquivos" valor={c.acessoArquivos} opcoes={[['pastas', 'Só nas pastas escolhidas'], ['pc', 'PC inteiro']]} aoMudar={(acessoArquivos) => configurar({ acessoArquivos })} />
-        <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar sempre pergunta e vai para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
+        {tudoLiberado(c) && <small>O "Permitir tudo" está ligado: até você desligar, vale o PC inteiro.</small>}
+        <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar vai sempre para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
       {c.acessoArquivos === 'pastas' && <Pastas titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
       <Pastas titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
       <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} />
@@ -606,7 +608,7 @@ function TelaAba() {
   const ia = useEstado((s) => s.retrato!.provedores.find((p) => p.id === s.retrato!.config.cerebro));
   return (
     <div className="grade">
-      <Chave nome="Deixar eu ver sua tela" dica="Só fotografo quando você pede, e pergunto antes. A foto não é guardada neste PC." ligada={c.verTela} aoMudar={(verTela) => configurar({ verTela })} />
+      <Chave nome="Deixar eu ver sua tela" dica='Só fotografo quando você pede, e pergunto antes, a não ser com o "Permitir tudo" ligado. A foto não é guardada neste PC.' ligada={c.verTela} aoMudar={(verTela) => configurar({ verTela })} />
       {c.verTela && <p className="alerta">{ia?.grupo === 'local' ? `A foto vai para ${ia.nome}, no endereço que você configurou.` : `A foto vai para ${ia?.nome ?? 'a IA em uso'}, pela internet. Tudo que aparecer na tela vai junto.`}</p>}
       <p className="dica">Peça "olha esse erro na minha tela" ou "acompanha minha tela", que vale por 10 minutos. "Para de ver a tela" encerra.</p>
       <Pastas titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />

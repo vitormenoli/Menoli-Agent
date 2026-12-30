@@ -1,3 +1,4 @@
+import { tudoLiberado } from '../nucleo/autonomo';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { conferirIa, type EstadoTela, type Olhar, type Olhos } from '../nucleo/ferramentas/tela';
 import { normalizar } from '../nucleo/texto';
@@ -104,6 +105,6 @@ export class OlhosDoPc implements Olhos {
   }
 
   /** O ok vale para a IA que estava em uso. Trocar de IA ou desligar a opção encerra. */
-  conferir(): void { if (this.ate && (this.o.cfg().cerebro !== this.ia || !this.o.cfg().verTela)) this.parar(); }
+  conferir(): void { if (this.ate && (this.o.cfg().cerebro !== this.ia || !(this.o.cfg().verTela || tudoLiberado(this.o.cfg())))) this.parar(); }
   estado(): EstadoTela { return this.ate > Date.now() ? { ate: this.ate, ia: this.ia } : { ate: 0, ia: '' }; }
 }

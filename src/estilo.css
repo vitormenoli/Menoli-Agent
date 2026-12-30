@@ -62,6 +62,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .topo nav button:hover { border-color: var(--linha2); color: var(--cor); }
 .topo nav button.mutado { color: var(--ruim); border-color: var(--ruim); }
 .topo nav .autonomo.ligado { display: flex; align-items: center; gap: 7px; padding: 0 13px 0 10px; color: var(--aviso); border-color: var(--aviso); font-size: 14px; white-space: nowrap; }
+.topo nav .autonomo.tudo { background: var(--aviso); color: var(--sobre); font-weight: 600; } .permitir-tudo { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--aviso); border-radius: 12px; } .permitir-tudo p { color: var(--texto); font-size: 14px; } .permitir-tudo button.principal { background: var(--aviso); color: var(--sobre); border-color: var(--aviso); font-weight: 600; }
 .topo nav .cerebro { display: flex; align-items: center; gap: 9px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 .cerebro i { width: 8px; height: 8px; border-radius: 2px; background: var(--cor); }
 .cerebro i.pago { background: var(--aviso); } .cerebro i.depende { background: linear-gradient(90deg, var(--cor) 50%, var(--aviso) 50%); }

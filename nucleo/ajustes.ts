@@ -196,6 +196,11 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
   if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
+  // "Permitir tudo" abre o cartão que explica. Vem antes do autônomo, que é o degrau abaixo.
+  const TUDO = '(?:permitir|permite|permita|liberar|libera|libere|autorizar|autoriza|autorize|aprovar|aprova|aprove) tudo|bypass|liberar geral|libera geral|sem (?:bloqueio|bloqueios|limite|limites|trava|travas)';
+  const semDar = n.replace(/^(?:voce )?pode /, '');
+  if (new RegExp(`^(?:(?:liga|ligue|ligar|ativa|ative|ativar|entra|entre|usa|use|coloca|coloque|bota|quero|muda|mude) )?(?:(?:o|a|no|em|pro|para o) )*(?:modo )?(?:de )?(?:${TUDO})$`).test(semDar)) return ajuste('autonomo', 'permitir tudo');
+  if (new RegExp(`^(?:desliga|desligue|desligar|desativa|desative|desativar|sai|saia|sair|tira|tire|encerra) (?:(?:o|a|do|no) )*(?:modo )?(?:de )?(?:${TUDO})$`).test(n)) return ajuste('autonomo', 'não');
   if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pastas|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
   if (/^(?:pergunta|pergunte|pede|peca)(?: (?:confirmacao|permissao))? (?:antes de|para|pra) (?:fazer )?(?:tudo|qualquer coisa)$/.test(n)) return ajuste('perguntar_antes', 'sim');
   const verTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|voce|vc|pra|para|poder))*(?: (?:ver|veja|enxergar|olhar)(?: (?:a|minha))* tela| (?:visao|acesso) (?:da|a)(?: minha)? tela)(?: agora| por favor)?$/u.exec(n);

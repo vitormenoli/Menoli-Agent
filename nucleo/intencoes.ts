@@ -175,6 +175,28 @@ function interpretarCriado(texto: string): Pedido | null {
   return onde ? { acao: 'ver_criados', args: { busca: onde[1]! } } : null;
 }
 
+const COISA = 'arquivo|documento|pdf|planilha|pagina|site|html|texto|roteiro|foto|imagem|video|audio|musica|projeto|pasta|coisa|negocio|link';
+const DELE = '(?:(?:o|a|os|as|esse|essa|este|esta|aquele|aquela|meu|minha|ultimo|ultima|novo|nova|proprio|propria) )*';
+const CRIADO_POR_ELE = new RegExp(`^${DELE}(?:(${COISA})\\b)?(.*?),? ?\\b(?:que|q) (?:foi )?(?:voce|vc|tu) (?:(?:mesmo|mesma|proprio|propria|ja|me|que|acabou de|acaba de|tinha|agora) )*(?:criou|criar|criado|fez|fazer|feito|gerou|gerar|escreveu|escrever|montou|montar|salvou|salvar)\\b(.*)$`);
+/** O que o pedido de abrir quer, quando não é programa. Nulo: a IA entende melhor. Indefinido: segue como programa ou site. */
+function abrirArquivo(aberto: string): Pedido | null | undefined {
+  const n = normalizar(aberto);
+  const criado = CRIADO_POR_ELE.exec(n);
+  if (criado) {
+    // "abre o html que você criou e muda a cor" são dois pedidos.
+    if (/\b(?:e|depois|ai) (?:me )?[a-z]{2,}[aei]\b/.test(criado[3]!)) return null;
+    const busca = limparPontas(criado[2]!.replace(/^[\s,]*(?:(?:d[aeo]s?|chamad[oa]|com o nome|sobre) )*/, ''));
+    const tipo = /^(?:html|pagina|site)$/.test(criado[1] ?? '') ? 'html' : criado[1] === 'pasta' ? 'pasta' : '';
+    return { acao: 'abrir_criado', args: busca || tipo ? { busca: busca || tipo } : {} };
+  }
+  const comFim = new RegExp(`^${DELE}(?:(?:${COISA}) (?:chamad[oa] )?)?(?=\\S)`).exec(n);
+  const nome = comFim ? aberto.slice(comFim[0].length) : aberto;
+  if (/^[^\\/:*?"<>|,]{1,120}\.(?:html?|txt|md|pdf|csv|json|docx|xlsx|pptx|png|jpe?g|webp|gif|svg|mp4|mov|webm|mkv|mp3|wav|m4a|bat|ps1|py|js|css)$/i.test(nome)) return { acao: 'abrir_arquivo', args: { caminho: nome } };
+  const so = /^(?:arquivo|documento) (?:chamad[oa] )?(?=\S)/.exec(n.replace(/^(?:o|a) /, ''));
+  if (so && !/[,.]/.test(nome) && nome.split(/\s+/).length <= 5 && !/^(?:que|d[aeo]s?|no|na|em|com|aqui|ai|la|sim|novo|nova)\b/.test(normalizar(nome))) return { acao: 'abrir_arquivo', args: { caminho: nome } };
+  // "ele", "isso", "o arquivo, sim": só a conversa diz do que se trata.
+  return new RegExp(`^(?:(?:isso|isto|el[ea]|este|esse|essa|esta)(?: (?:aqui|ai|la))?|${DELE}(?:arquivo|documento|pdf|planilha|pagina|html|texto|roteiro|foto|imagem|video|audio))(?:$|[,.;]| (?:que|d[aeo]s?|no|na|em|aqui|ai|la|sim|pra|para|com)\\b)`).test(n) ? null : undefined;
+}
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
@@ -274,6 +296,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (numero) return { acao: 'abrir_achado', args: { numero } };
     const principal = new RegExp(`^(?:(?:a|o|os|as|meus?|minhas?) )*(${LUGAR})$`).exec(normalizar(aberto));
     if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
+    const arquivo = abrirArquivo(aberto);
+    if (arquivo !== undefined) return arquivo;
     const daPasta = /^(?:(?:a|minha)\s+)?pasta\s+(?:d[eoa]s?\s+)?(?:(?:meus?|minhas?)\s+)?(\S.*)$/i.exec(aberto);
     if (daPasta) return { acao: 'abrir_arquivo', args: { caminho: daPasta[1]! } };
     // Programa de uma janela só, como o Discord, volta para a frente ao ser aberto de novo.
@@ -343,6 +367,9 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
  */
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
   const frases = entrada.split(/(?<=[.?!;])\s+/).filter((f) => f.trim());
+  // "Abre o padaria.html que você criou. Ele está na área de trabalho." O resto só diz onde fica.
+  const abrir = frases.length > 1 ? interpretar(frases[0]!, agora, recente) : null;
+  if (abrir?.acao === 'abrir_criado' && frases.slice(1).every((f) => /^(?:el[ea] )?(?:esta|ta|fica|ficou)\b[^,]*\b(?:em|n[oa]s?|aqui|ai)\b/.test(normalizar(f)) && !/\b(?:e|depois) [a-z]+[aei]\b/.test(normalizar(f)))) return [abrir];
   if (frases.length > 1) {
     const cada = frases.map((f) => juntas(f, agora, recente));
     if (cada.every((c): c is Pedido[] => c !== null)) return cada.flat();
@@ -353,7 +380,7 @@ export function interpretarVarios(entrada: string, agora: Date, recente = false)
   }
   const pedidos = juntas(entrada, agora, recente);
   // Uma consulta simples dentro de uma frase comprida quase sempre é parte de um pedido maior.
-  if (pedidos?.length === 1 && !Object.keys(pedidos[0]!.args).length && normalizar(entrada).split(' ').length > 10) return null;
+  if (pedidos?.length === 1 && pedidos[0]!.acao !== 'abrir_criado' && !Object.keys(pedidos[0]!.args).length && normalizar(entrada).split(' ').length > 10) return null;
   return pedidos;
 }
 

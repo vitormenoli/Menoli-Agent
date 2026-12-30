@@ -1,6 +1,6 @@
 import { acharJeito, ehDireto, JEITOS } from '../personalidades';
 import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
-import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos } from '../autonomo';
+import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../autonomo';
 import { esquema } from '../esquema';
 import type { DoServidor } from '../protocolo';
 import { normalizar } from '../texto';
@@ -39,6 +39,8 @@ export interface Painel {
 }
 
 type Mudanca = Record<string, unknown>;
+/** O degrau acima do modo autônomo. */
+const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
 const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'internet', 'aprender', 'copias', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
@@ -273,7 +275,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         return { m: { verTela: quer }, texto: quer ? 'Certo. Peça "olha esse erro na minha tela" que eu pergunto e olho. Para desligar, diga "desliga ver a tela".' : 'Pronto, não vejo mais sua tela.' };
       }
       case 'autonomo': {
-        if (!ligar(valor)) return c.autonomo ? { m: { autonomo: '' }, texto: 'Modo autônomo desligado. Voltei a pedir a sua confirmação.' } : semMudar('O modo autônomo já está desligado.');
+        if (pediuTudo(valor)) {
+          if (tudoLiberado(c)) return semMudar('O "Permitir tudo" já está ligado.');
+          return { m: { autonomo: 'tudo' }, texto: 'Pronto, "Permitir tudo" ligado. Agora faço sem perguntar. Para desligar, diga "desliga o permitir tudo" ou clique no raio.' };
+        }
+        if (!ligar(valor)) return c.autonomo ? { m: { autonomo: '' }, texto: tudoLiberado(c) ? '"Permitir tudo" desligado. Voltei a pedir a sua confirmação.' : 'Modo autônomo desligado. Voltei a pedir a sua confirmação.' } : semMudar('O modo autônomo já está desligado.');
         const minutos = minutosDitos(valor);
         const ate = minutos ? new Date(agora.getTime() + minutos * 60_000) : null;
         return { m: { autonomo: ate ? ate.toISOString() : 'sempre' }, texto: `Modo autônomo ligado${ate ? ` até as ${horaDe(ate)}` : ''}. Vou fazendo sem perguntar, menos para apagar e outras coisas sérias. Para desligar, diga "desliga o modo autônomo".` };
@@ -284,10 +290,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas" ou "não": fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
+        if (a.opcao === 'autonomo' && pediuTudo(String(a.valor))) return { titulo: 'Ligar o "Permitir tudo"', botao: 'Permitir tudo', detalhe: `${TUDO_FAZ}\n\n${TUDO_LIMITE}` };
         if (a.opcao === 'autonomo' && ligar(String(a.valor))) {
           const minutos = minutosDitos(String(a.valor));
           return { titulo: 'Ligar o modo autônomo', botao: 'Ligar', detalhe: `${minutos ? `Por ${minutos % 60 ? `${minutos} minutos` : minutos === 60 ? '1 hora' : `${minutos / 60} horas`}` : 'Até você desligar'}\n\n${AUTONOMO_FAZ}\n\n${AUTONOMO_PERGUNTA}` };
@@ -302,7 +309,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         // Abrir o microfone é decisão da pessoa, nunca ideia da IA.
         if (origem === 'ia' && p.ler().voz.mutado && ['mutar', 'escuta', 'sem_nome'].includes(String(a.opcao)) && !/\bmic|\bmut|desmut|\bouv|\bouc|\bescut/.test(normalizar(pedido))) throw new ErroFerramenta('O microfone está mutado e a pessoa não pediu para ligar.');
         if (origem === 'ia' && a.opcao === 'voz' && !pediuVoz(pedido)) throw new ErroFerramenta('A pessoa não pediu outra voz. Para falar mais fino ou mais grosso, use a opção tom.');
-        if (origem === 'ia' && a.opcao === 'autonomo' && ligar(String(a.valor)) && !/\bautonom|\bautomatic|\bsozinh|\bpergunt|\bpedi|\bpede|\bpeca|\bconfirm|\bautoriz|\bpermiss/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu o modo autônomo.');
+        if (origem === 'ia' && a.opcao === 'autonomo' && (ligar(String(a.valor)) || pediuTudo(String(a.valor))) && !/\bpermit|\bliber|\bbypass|\bbloque|\bautonom|\bautomatic|\bsozinh|\bpergunt|\bpedi|\bpede|\bpeca|\bconfirm|\bautoriz|\bpermiss/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu o modo autônomo.');
         if (origem === 'ia' && a.opcao === 'ver_tela' && ligar(String(a.valor)) && !/\btela\b|\bmonitor|\bolh|\bve(?:r|ja|ndo|jo)?\b|\benxerg/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu para eu ver a tela.');
         // O texto livre entra nas instruções, então só vale o que a própria pessoa disse.
         if (origem === 'ia' && a.opcao === 'jeito') {
@@ -319,7 +326,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (previa) p.emitir({ tipo: 'previas', vozes: [{ id: previa, nome: nomeDaVoz(previa) }], agora: true });
         await p.mudar(m);
         // Desfazer nunca pode ligar de novo o modo autônomo nem ver a tela: para isso existe o clique.
-        if ('autonomo' in m) return { texto, ...(m.autonomo ? { desfazer: async () => { await p.mudar({ autonomo: '' }); return 'Pronto, desliguei o modo autônomo.'; } } : {}) };
+        if ('autonomo' in m) return { texto, ...(m.autonomo ? { desfazer: async () => { await p.mudar({ autonomo: '' }); return 'Pronto, desliguei. Voltei a perguntar antes.'; } } : {}) };
         if ('verTela' in m) return { texto, ...(m.verTela ? { desfazer: async () => { await p.mudar({ verTela: false }); return 'Pronto, não vejo mais sua tela.'; } } : {}) };
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };
       },

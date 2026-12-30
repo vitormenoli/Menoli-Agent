@@ -1,4 +1,5 @@
-import { autonomoLigado } from './autonomo';
+import { autonomoLigado, tudoLiberado } from './autonomo';
+import { mesmoEndereco } from './internet';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { semConversa } from './erro';
 import type { Deposito } from './deposito';
@@ -75,6 +76,8 @@ export class Assistente {
   private historico: Mensagem[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
   private temExterno = false;
+  /** De onde vieram as fontes desta conversa. */
+  private vistos = new Set<string>();
   private conversa = 0;
   /** Até quando "tá muito alto" ainda é sobre o que ele acabou de falar. */
   private falandoAte = 0;
@@ -255,6 +258,7 @@ export class Assistente {
   esquecerConversa(): void {
     this.historico = [];
     this.temExterno = false;
+    this.vistos.clear();
     this.conversa++;
   }
 
@@ -345,6 +349,8 @@ export class Assistente {
       if (p.acao === 'desfazer') { falas.push(await this.desfazer()); continue; }
       const r = await this.usar(turno, p.acao, p.args);
       if (turno.controle.signal.aborted) return;
+      // "Abre o negócio lá" virou nome de programa e não existe. A IA tem a conversa e entende melhor.
+      if (r.erro && pedidos.length === 1 && ['abrir_programa', 'abrir_criado'].includes(p.acao) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
       falas.push(r.texto);
       if (r.fala) emVoz.push(r.fala);
       erro ||= r.erro;
@@ -496,22 +502,26 @@ export class Assistente {
       this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado);
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
     }
-    if (f.semExterno && turno.origem === 'ia' && this.temExterno) {
+    const tudo = tudoLiberado(config);
+    if (f.semExterno && turno.origem === 'ia' && this.temExterno && !tudo) {
       this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada', turno.separado);
       return { texto: 'Esta conversa tem conteúdo de fora, então a IA não muda ajustes. Peça para a pessoa dizer o ajuste direto, como "volume 40%", ou começar uma conversa nova.', erro: true };
     }
-    const extra = f.perguntar?.(v.args) ?? null;
+    // Com um modelo sem censura, mandar algo para fora do PC segue as regras de sempre.
+    const livre = tudo && !(turno.separado && f.sai);
+    const extra = livre ? null : f.perguntar?.(v.args) ?? null;
     const externo = turno.origem === 'ia' && this.temExterno;
     // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
-    const solta = !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
+    const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
     if (solta && nivel === 'confirmar') nivel = 'livre';
     const suspeita = externo && !f.soLeitura && !solta;
-    const muita = solta && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
+    const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
     let exigencia: string | null;
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
-      exigencia = (await f.exige?.(v.args, config, { externo, pedido: turno.pedido, conversa: this.conversa })) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
+      const quando = { externo, pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
+      exigencia = (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -540,6 +550,7 @@ export class Assistente {
       if (solta && !f.soLeitura) turno.sozinho++;
       turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
+      for (const x of r.fontes ?? []) { const e = mesmoEndereco(x.endereco); if (e) this.vistos.add(e); }
       if (r.fontes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'fontes', id: turno.id, fontes: r.fontes });
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);

@@ -1,7 +1,7 @@
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Pagina } from '../internet';
 import { videoDoYoutube } from '../midia';
-import { enderecoSeguro } from './pc';
+import { ENDERECO_ESTRANHO, enderecoSeguro } from './pc';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 /** A parte que fala com a internet fica no servidor. A demonstração tem a versão dela. */
@@ -59,11 +59,11 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
       parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
       detalhe: (a) => enderecoSeguro(String(a.url))?.href ?? String(a.url),
       // Uma página pode mandar a IA abrir um endereço com dados da pessoa dentro dele.
-      exige: (a, _config, quando) => {
-        if (!quando?.externo) return null;
+      exigeSempre: (a, _config, quando) => {
+        if (!quando.externo) return null;
         const alvo = mesmoEndereco(String(a.url));
         if (alvo && ((quando.conversa === conversa && conhecidos.has(alvo)) || enderecosNoTexto(quando.pedido).some((e) => mesmoEndereco(e) === alvo))) return null;
-        return 'Este endereço não veio da pesquisa nem de você. Confira ele inteiro: um endereço pode levar dados seus embora.';
+        return ENDERECO_ESTRANHO;
       },
       executar: async (a, ctx) => {
         if (!rede.ligada()) throw new ErroFerramenta(DESLIGADA);

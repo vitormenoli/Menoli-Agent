@@ -5,6 +5,8 @@
 Em preparação: ainda não dá para baixar.
 
 - **Memória que não some.** Tudo que ele aprende fica guardado neste PC, sem limite de conversas. Ele leva um resumo curto para cada conversa e procura o resto quando precisa.
+- **Permitir tudo, opcional.** Ele faz o pedido inteiro, em qualquer pasta sua, sem mostrar cartão nenhum. Vem desligado e fica aceso no alto da tela. Senhas, pastas do sistema e apagar de vez continuam fora.
+- **Abre o que ele mesmo criou.** "Abre o arquivo que você acabou de criar" abre, e páginas HTML também. Antes ele procurava um programa com esse nome.
 - **Lembra do que já criou.** "Cadê aquele html que você fez?" mostra o arquivo, o caminho, a data e o que você tinha pedido, mesmo que você tenha mudado o arquivo de pasta por ele. Depois é só dizer "abre o 1".
 - **Backup e restauração.** Dois botões em Configurações, na aba Memória, ou "faz um backup" e "restaura o backup". Um por dia sai sozinho, e dá para guardar outra cópia em outro disco ou na sua nuvem.
 - **Médico do PC.** "Por que meu PC está lento?" olha memória, processador, discos, temperatura quando dá, os programas mais pesados e o que abre junto com o sistema, e diz a causa mais provável. Só olha, não fecha nada.

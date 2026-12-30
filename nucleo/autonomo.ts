@@ -5,10 +5,15 @@ import { normalizar } from './texto';
 export const AUTONOMO_FAZ = 'Crio, edito, copio, movo, renomeio e organizo arquivos, abro e leio os seus documentos e mando serviço para os agentes, sem perguntar. Só onde você já liberou, e tudo fica anotado em "O que eu fiz".';
 export const AUTONOMO_PERGUNTA = 'Continuo perguntando antes de apagar, mexer em mais de 10 itens de uma vez, criar algo que roda sozinho, tocar em arquivo com cara de senha, baixar, mudar pastas ou permissões, e mandar algo para fora depois de ler um arquivo.';
 
+/** "Permitir tudo": nenhum cartão. As recusas do código (senhas, sistema, apagar de vez) não são perguntas e continuam. */
+export const TUDO_FAZ = 'Faço tudo sem perguntar, em qualquer pasta sua: crio, edito, movo e mando para a Lixeira, abro e fecho programas, abro qualquer arquivo, olho a tela, mudo os meus ajustes, baixo vozes, uso plugins e mando serviço para os agentes. O que eu leio e vejo vai para a IA que você escolheu.';
+export const TUDO_LIMITE = 'Só pergunto em dois casos, e só depois de ler algo de fora: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Continuo sem mexer em senhas e em pastas do sistema, e nunca apago de vez.';
+export const tudoLiberado = (config: { autonomo?: string }): boolean => config.autonomo === 'tudo';
+
 export const MAX_HORAS = 12;
 
 export function autonomoLigado(config: Readonly<Pick<Config, 'autonomo'>>, agora: Date): boolean {
-  return config.autonomo === 'sempre' || (config.autonomo !== '' && new Date(config.autonomo) > agora);
+  return config.autonomo === 'sempre' || config.autonomo === 'tudo' || (config.autonomo !== '' && new Date(config.autonomo) > agora);
 }
 
 const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
