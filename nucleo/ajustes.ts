@@ -150,8 +150,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:fala|fale|falar) (?:bem )?(?:devagar|rapido)$/.test(n)) return ajuste('velocidade', n);
   if (/^(?:(?:fala|fale|falar) )?(?:(?:um pouco|bem|muito) )?(?:com (?:a )?voz )?mais (?:gross[oa]|grave|fin[oa]|agud[oa])$/.test(n)) return ajuste('voz', n);
   // "Tá muito alto" pode ser sobre o vídeo, então só vale logo depois de ele falar.
-  const queixa = recente ? /^(?:(?:ta|esta|ficou)(?: falando)? )?(?:muito|demais|alto demais|baixo demais)\b.*$/.exec(n) && /\b(alto|baixo|rapido|acelerado|lento|devagar)\b/.exec(n) : null;
-  if (queixa && n.split(' ').length <= 4) return ({ alto: ajuste('volume', 'mais baixo'), baixo: ajuste('volume', 'mais alto'), lento: ajuste('velocidade', 'mais rápido'), devagar: ajuste('velocidade', 'mais rápido') } as Record<string, PedidoAjuste>)[queixa[1]!] ?? ajuste('velocidade', 'mais devagar');
+  const queixa = recente ? /^(?:(?:ta|esta|ficou)(?: falando)? )?(?:muito )?(alto|baixo|rapido|acelerado|lento|devagar)(?: demais)?$/.exec(n) : null;
+  if (queixa && / /.test(n)) return ({ alto: ajuste('volume', 'mais baixo'), baixo: ajuste('volume', 'mais alto'), lento: ajuste('velocidade', 'mais rápido'), devagar: ajuste('velocidade', 'mais rápido') } as Record<string, PedidoAjuste>)[queixa[1]!] ?? ajuste('velocidade', 'mais devagar');
   if (/\bvelocidade (?:da (?:sua )?(?:voz|fala)|que voce fala)\b/.test(n) && novoNumero(n, 1, VELOCIDADE) !== null) return ajuste('velocidade', n);
 
   if (/\bprevias?\b|\bamostras?\b/.test(n) && /\bvoz(?:es)?\b/.test(n) && /^(?:toca|toque|mostra|mostre|quero|deixa|me)\b/.test(n)) return { acao: 'ouvir_previa', args: { voz: limparPontas(texto.replace(/^.*?\bvoz(?:es)?\b/i, '')) } };
