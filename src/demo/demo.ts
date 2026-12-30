@@ -23,6 +23,8 @@ import { ferramentasDeGravacao } from '../../nucleo/ferramentas/gravacao';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
+import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
+import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
@@ -229,6 +231,7 @@ export function ligarDemo(): void {
       },
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
+    ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     ...ferramentasDeJanelas({
@@ -269,7 +272,7 @@ export function ligarDemo(): void {
   ]);
   const cerebro = new CerebroSimulado();
   const outro = new CerebroSimulado(true);
-  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
+  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, trocouHabilidade: () => mandar(), emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
   // Na demonstração, alguém de mentira manda o código depois de uns segundos.
   let celular: EstadoCelular = { ...SEM_CELULAR };
@@ -286,7 +289,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -307,6 +310,12 @@ export function ligarDemo(): void {
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();
+      case 'habilidade': {
+        if (m.fazer === 'soltar') assistente.soltarHabilidade();
+        const r = mexerNasHabilidades(deposito, m, new Date());
+        if (r) entregar(r);
+        return mandar();
+      }
       case 'aprender':
         if (m.fazer === 'comecar') return void aprendiz.comecar();
         if (m.fazer === 'terminar') return aprendiz.estado().etapa === 'olhando' ? aprendiz.terminar() : undefined;
