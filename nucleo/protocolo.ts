@@ -66,7 +66,7 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
-  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[] }
+  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
@@ -114,6 +114,9 @@ export type DoServidor =
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
+  /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
+  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number }
+  | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
   | { tipo: 'mostrar'; aba: 'voz' }

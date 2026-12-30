@@ -5,6 +5,7 @@ import './estilo.css';
 import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
 import { enviar, useEstado } from './estado';
+import { atenderPedidos } from './midia';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
@@ -29,5 +30,5 @@ if (window.menoliApp) {
   });
 }
 if (__DEMO__) void import('./demo/demo').then((d) => d.ligarDemo());
-else ligar(token);
+else { atenderPedidos(token); ligar(token); }
 createRoot(document.getElementById('raiz')!).render(<Socorro><ComVoz value={voz}><App voz={voz} /></ComVoz></Socorro>);

@@ -1,3 +1,4 @@
+import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { juntarConfig } from '../../nucleo/config';
 import { Deposito } from '../../nucleo/deposito';
@@ -68,6 +69,7 @@ class CerebroSimulado implements Provedor {
     const ultima = p.mensagens.at(-1);
     const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
     await esperar(1100, p.sinal);
+    if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
     if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
     if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
     const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
@@ -211,7 +213,7 @@ export function ligarDemo(): void {
 
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
-      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos);
+      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();

@@ -149,6 +149,15 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .anexos .link { flex-shrink: 0; font-size: 13.5px; } .anexos .tirar { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; }
 .conversa article small { display: block; }
 .texto-colado { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
+.arquivos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-height: 30vh; overflow-y: auto; }
+.arquivos li { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 300px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 12px; padding: 5px; }
+.arquivos img, .arquivos .sem-foto { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex-shrink: 0; display: grid; place-items: center; background: var(--chapa); color: var(--cor); }
+.arquivos .nome { min-width: 0; } .arquivos b, .arquivos small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arquivos b { font-weight: 500; font-size: 14px; } .arquivos small { color: var(--suave); font-size: 13px; }
+.arquivos .ruim { border-color: var(--ruim); max-width: 100%; } .arquivos .ruim small { white-space: normal; color: var(--ruim); } .arquivos .tirar { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; }
+.arquivos .andando .sem-foto { animation: vendo 1.2s ease-in-out infinite alternate; } @keyframes vendo { to { opacity: .35; } }
+.soltar { position: fixed; inset: 14px; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 6px; border: 2px dashed var(--cor); border-radius: 20px; background: color-mix(in srgb, var(--fundo) 86%, transparent); pointer-events: none; } .soltar b { font-size: 26px; font-weight: 600; } .soltar span { color: var(--suave); }
+.conversa figure { margin: 8px 0 0; display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 13px; } .conversa figure img { max-width: 120px; max-height: 80px; border-radius: 8px; }
+.clipe { width: 40px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; color: var(--suave); } .clipe:hover { color: var(--texto); }
 .mic, .enviar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .mic { background: var(--cor); color: var(--sobre); }
 .mic.mutado { background: var(--chapa2); color: var(--ruim); border: 1px solid var(--ruim); }

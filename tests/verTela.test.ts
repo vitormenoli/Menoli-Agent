@@ -57,7 +57,7 @@ describe('uma foto', () => {
     passos = [olhar, dizer('É o erro X.'), dizer('oi')];
     await a.falar('1', 'olha esse erro');
     expect(perguntas()[0]!.pedido.detalhe).toMatch(/enviado para: openai/);
-    expect(pedidos[1]!.p.mensagens.at(-1)).toMatchObject({ papel: 'usuario', imagem: { dados: 'FOTO' } });
+    expect(pedidos[1]!.p.mensagens.at(-1)).toMatchObject({ papel: 'usuario', imagens: [{ dados: 'FOTO' }] });
     await a.falar('2', 'e agora, tudo certo?');
     expect(JSON.stringify(pedidos[2]!.p)).not.toContain('FOTO');
     expect(JSON.stringify([deposito.ler(), saidas])).not.toContain('FOTO');
@@ -95,7 +95,7 @@ describe('acompanhar', () => {
     expect(fotos).toBe(0);
     passos = [dizer('vejo')];
     await a.falar('2', 'o que mudou aqui?');
-    expect(pedidos[0]!.p.mensagens.at(-1)).toMatchObject({ imagem: { dados: 'FOTO' } });
+    expect(pedidos[0]!.p.mensagens.at(-1)).toMatchObject({ imagens: [{ dados: 'FOTO' }] });
     await a.falar('3', 'para de ver a tela');
     expect(resposta()).toMatch(/parei/);
     passos = [dizer('oi')];
@@ -111,7 +111,7 @@ describe('acompanhar', () => {
   it('junto com um anexo, a foto entra e o texto colado continua', async () => {
     olhos.acompanhar(10); passos = [dizer('vi')];
     await a.falar('1', 'compara com a tela', false, ['TEXTO COLADO']);
-    expect(pedidos[0]!.p.mensagens.at(-1)).toMatchObject({ imagem: { dados: 'FOTO' }, texto: expect.stringContaining('TEXTO COLADO') });
+    expect(pedidos[0]!.p.mensagens.at(-1)).toMatchObject({ imagens: [{ dados: 'FOTO' }], texto: expect.stringContaining('TEXTO COLADO') });
   });
   it('a conversa ao vivo não oferece nem usa a tela', async () => {
     const v = a.comecarAoVivo('gemini');

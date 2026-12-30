@@ -8,13 +8,13 @@ import type { DoTrabalhador, ParaTrabalhador } from './motor';
 /** Roda fora da linha principal, porque transcrever e falar ocupam o processador. */
 interface Som { samples: Float32Array; sampleRate: number }
 interface Sherpa {
-  Vad: new (c: unknown, segundos: number) => { acceptWaveform(s: Float32Array): void; isEmpty(): boolean; isDetected(): boolean; pop(): void; front(externo?: boolean): { start: number; samples: Float32Array }; reset(): void };
+  Vad: new (c: unknown, segundos: number) => { acceptWaveform(s: Float32Array): void; isEmpty(): boolean; isDetected(): boolean; pop(): void; front(externo?: boolean): { start: number; samples: Float32Array }; reset(): void; flush(): void };
   OfflineRecognizer: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void }; decode(s: unknown): void; getResult(s: unknown): { text: string } };
   SpeakerEmbeddingExtractor: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void; inputFinished(): void }; compute(fluxo: unknown, externo?: boolean): Float32Array };
   OfflineTts: new (c: unknown) => { numSpeakers: number; generate(p: unknown): Som };
 }
 
-const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
+const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar' | 'transcrever'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
 const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa;
 const porta = parentPort!;
 const dizer = (m: DoTrabalhador, passar: ArrayBuffer[] = []) => porta.postMessage(m, passar);
@@ -101,6 +101,43 @@ if (papel === 'ouvir') {
       espiarDe = -1;
       dizer({ tipo: 'espiada', texto: entender(comFolga(de, total - de)) });
     }
+  });
+} else if (papel === 'transcrever') {
+  // Um arquivo não precisa de resposta na hora: sem a dica do nome, e com frases mais longas para o texto sair melhor.
+  const p = (f: string) => join(base, pastaOuvir, f);
+  const vad = new sherpa.Vad({ sileroVad: { model: join(base, 'silero_vad.onnx'), threshold: 0.45, minSilenceDuration: 0.4, minSpeechDuration: 0.2, windowSize: 512, maxSpeechDuration: 25 }, sampleRate: 16_000, numThreads: 1, provider: 'cpu', debug: false }, 60);
+  const ouvido = new sherpa.OfflineRecognizer({
+    featConfig: { sampleRate: 16_000, featureDim: 80 },
+    modelConfig: { transducer: { encoder: p('encoder.int8.onnx'), decoder: p('decoder.int8.onnx'), joiner: p('joiner.int8.onnx') }, tokens: p('tokens.txt'), modelType: 'nemo_transducer', numThreads: LINHAS, provider: 'cpu', debug: false },
+    decodingMethod: 'greedy_search',
+  });
+  porta.on('message', (m: ParaTrabalhador) => {
+    if (m.tipo === 'sair') process.exit(0);
+    if (m.tipo !== 'pedaco') return;
+    try {
+      const falas: Array<{ de: number; texto: string }> = [];
+      const colher = () => {
+        while (!vad.isEmpty()) {
+          const { start, samples } = vad.front(false);
+          vad.pop();
+          // Um respiro nas pontas: rente à voz, a primeira e a última palavra saem erradas.
+          const som = new Float32Array(samples.length + 6400);
+          som.set(samples, 3200);
+          const fluxo = ouvido.createStream();
+          fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
+          ouvido.decode(fluxo);
+          const texto = ouvido.getResult(fluxo).text.trim();
+          if (texto) falas.push({ de: start / 16_000, texto });
+        }
+      };
+      const cru = new Int16Array(m.pcm);
+      for (let i = 0; i < cru.length; i += 16_000) {
+        vad.acceptWaveform(Float32Array.from(cru.subarray(i, i + 16_000), (x) => x / 32768));
+        colher();
+      }
+      if (m.fim) { vad.flush(); colher(); }
+      dizer({ tipo: 'pedaco', id: m.id, falas });
+    } catch (e) { dizer({ tipo: 'erro', id: m.id, texto: e instanceof Error ? e.message.slice(0, 200) : 'A escuta falhou.' }); }
   });
 } else {
   const p = (f: string) => join(base, pastaFalar, f);

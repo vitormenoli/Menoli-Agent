@@ -99,6 +99,8 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Tom e velocidade | Medidos em três vozes gravadas em arquivo |
 | Aviso de microfone no mudo | Testado na tela com um microfone simulado |
 | Ver a tela | Regras testadas com fotos simuladas. A lista de janelas foi testada no Windows com dois monitores, e uma imagem gerada no código chegou ao Claude Code de verdade. Fotografar pela tela do app e outras IAs: **não testado** |
+| Ver imagens e assistir a vídeos | Testado de ponta a ponta no Linux com um vídeo de verdade em WebM, a escuta real e uma IA de mentira. MP4 no aplicativo, imagem pelo Codex e IA de verdade: **não testado** |
+| Vídeo do YouTube pelo Gemini | **Não testado** com chave real |
 | Baixar modelos de dentro do app | Testado com um servidor simulado, inclusive queda no meio; o download real pela tela **não foi testado** |
 | Aplicativo de janela e instalador do Windows | Aplicativo empacotado testado no Windows 11; o instalador foi gerado, mas a instalação não foi testada |
 | Microfone real, voz do navegador, voz no aparelho, whisper.cpp e Kokoro | **Não testado** |

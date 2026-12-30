@@ -1,5 +1,6 @@
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Pagina } from '../internet';
+import { videoDoYoutube } from '../midia';
 import { enderecoSeguro } from './pc';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
@@ -68,6 +69,7 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
         if (!rede.ligada()) throw new ErroFerramenta(DESLIGADA);
         const u = enderecoSeguro(String(a.url));
         if (!u) throw new ErroFerramenta('Esse endereço não parece válido.');
+        if (videoDoYoutube(u.href)) throw new ErroFerramenta('Isso é um vídeo do YouTube, não uma página: use assistir_youtube.');
         if (!rede.comIa()) throw new ErroFerramenta('Para eu ler e resumir uma página, escolha uma IA nas configurações.');
         const p = await rede.ler(u.href, ctx.sinal);
         conhecer(ctx.conversa, [u.href, p.endereco]);

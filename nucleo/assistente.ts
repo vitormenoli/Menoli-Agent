@@ -349,7 +349,7 @@ export class Assistente {
       if (r.fala) emVoz.push(r.fala);
       erro ||= r.erro;
     }
-    if (turno.anexos.length + turno.imagens.length) falas.push('O que você mandou junto eu não vi: para isso, escolha uma IA nas configurações.');
+    if (turno.anexos.length + turno.imagens.length) falas.push(`O que você mandou junto eu ${turno.imagens.length ? 'não vi' : 'não li'}: para isso, escolha uma IA nas configurações.`);
     const fala = falas.join(' ');
     this.guardar(turno, texto, fala);
     this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}) });

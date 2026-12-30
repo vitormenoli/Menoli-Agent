@@ -12,6 +12,8 @@
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
 | "olha esse erro na minha tela" | Pergunta, tira uma foto da tela e explica. Vem desligado: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
+| "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
+| "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "abre uma pesquisa de…" | Abre a pesquisa no seu navegador |
 | "abre a calculadora" | Abre o programa |
 | "o que está aberto?" | Diz os programas com janela aberta |
@@ -169,6 +171,24 @@ Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configuraçõ
 - **Nunca olhar.** Se uma janela de senhas, banco, navegação privada, um arquivo de chave como o `.env` ou algo da sua lista estiver aberto na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
 
 A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
+
+### Imagens e vídeos
+
+Ele precisa de uma IA que entenda imagens, como Claude, ChatGPT ou Gemini. No Ollama, escolha um modelo com visão. O OpenCode não recebe imagens por aqui.
+
+**Mandar pela barra.** Clique no clipe, cole com Ctrl+V ou arraste para a janela: imagem, vídeo, áudio ou arquivo de texto. Vão até 8 imagens por vez. Dá para mandar sem escrever nada.
+
+**Pedir pelo arquivo.** "Olha a foto do gato em Downloads" ou "assiste o vídeo aula.mp4 e resume". Só vale nas pastas que você liberou, e o cartão mostra o caminho e para qual IA vai.
+
+**Como ele assiste.** Um vídeo vira até 16 quadros, espalhados do começo ao fim, mais as falas com o tempo de cada uma. As falas são transcritas neste PC, pela escuta da aba Voz. O arquivo não sai daqui: a IA recebe só os quadros e o texto.
+
+- Entre um quadro e outro, ele não vê. Para olhar melhor um trecho, diga "assiste de 2:10 até 2:40".
+- Ele ouve até 40 minutos por vez. Se o vídeo for maior, peça a parte seguinte.
+- Abre MP4 (H.264), WebM e MOV, e áudio em MP3, WAV, M4A, OGG e FLAC. MKV e AVI, só alguns.
+
+**YouTube.** Com um link, quem assiste é o Google Gemini, com a sua chave da aba Cérebro. Só vídeo público. O link e a sua pergunta vão para o Google, e o limite grátis dele é por dia.
+
+As imagens ficam na conversa por três pedidos e depois saem. Nada disso é gravado, só o Codex precisa de uma cópia da imagem no disco, que é apagada quando ele termina de responder.
 
 ### Como ele escuta
 

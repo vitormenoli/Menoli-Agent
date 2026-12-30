@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { contar, MAX_ESCRITO } from '../../nucleo/anexos';
+import { contar, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGENS } from '../../nucleo/anexos';
+import { contarVisto, IMAGENS, MAX_FOLHAS, relogio, SONS, VIDEOS } from '../../nucleo/midia';
+import type { Enviado } from '../estado';
+import { assistir, ErroMidia, prepararImagem } from '../midia';
 import { Icone } from './Icones';
 import { Janela } from './Pecas';
 
@@ -19,5 +22,78 @@ export function Anexos({ lista, escrito, aoTirar, aoVirarTexto }: { lista: strin
       </ul>
       {aberto !== null && <Janela titulo={`Texto colado, ${contar(aberto)}`} aoFechar={() => setAberto(null)}><pre className="rolar texto-colado" tabIndex={0}>{aberto}</pre></Janela>}
     </>
+  );
+}
+
+/** Um arquivo na barra. Sem `pronto`, ainda está sendo visto; com `erro`, não deu. */
+export interface NaBarra { id: string; nome: string; especie: 'imagem' | 'video' | 'som'; passo: string; erro?: string; detalhe?: string; pronto?: Enviado; corte: AbortController }
+
+export const ACEITA = 'image/*,video/*,audio/*,.mkv,.txt,.md,.csv,.json,.log,.srt';
+const TEXTO = /\.(?:txt|md|csv|json|log|srt|vtt|ya?ml|xml|html|css|jsx?|tsx?|py|java|cs|go|rs|php|sql)$/i;
+
+function especieDe(f: File): NaBarra['especie'] | 'texto' | null {
+  const fim = /\.[^.]+$/.exec(f.name)?.[0].toLowerCase() ?? '';
+  if (f.type.startsWith('image/') || IMAGENS.includes(fim)) return 'imagem';
+  if (TEXTO.test(f.name)) return 'texto';
+  if (f.type.startsWith('video/') || VIDEOS.includes(fim)) return 'video';
+  if (f.type.startsWith('audio/') || SONS.includes(fim)) return 'som';
+  return f.type.startsWith('text/') ? 'texto' : null;
+}
+
+/** Os arquivos que a pessoa colou, soltou na janela ou escolheu, vistos aqui mesmo antes de mandar. */
+export function useArquivos(token: string, textosColados: number, aoTexto: (t: string) => void, aoErro: (t: string) => void) {
+  const [lista, setLista] = useState<NaBarra[]>([]);
+  const mudar = (id: string, m: Partial<NaBarra>) => setLista((l) => l.map((x) => (x.id === id ? { ...x, ...m } : x)));
+
+  const ver = async (f: File, item: NaBarra) => {
+    if (item.especie === 'imagem') {
+      const p = await prepararImagem(f);
+      return mudar(item.id, { pronto: { nome: f.name, mini: p.mini, imagens: [p.dados] }, detalhe: `${p.largura}x${p.altura}` });
+    }
+    const v = await assistir(f, { token, bytes: f.size, sinal: item.corte.signal, aoAndar: (passo) => mudar(item.id, { passo }) });
+    mudar(item.id, {
+      pronto: { nome: f.name, mini: v.imagens[0] ? `data:image/jpeg;base64,${v.imagens[0]}` : '', imagens: v.imagens, texto: contarVisto(f.name, v, MAX_ANEXO - 2000) },
+      detalhe: `${relogio(v.duracao)}, ${v.semSom ? 'sem som' : v.falas.length ? 'com as falas' : 'ninguém fala'}`,
+    });
+  };
+
+  const receber = (arquivos: Iterable<File>) => {
+    let vagas = MAX_IMAGENS - lista.reduce((s, x) => s + (x.especie === 'imagem' ? 1 : x.especie === 'video' ? MAX_FOLHAS : 0), 0);
+    let textos = textosColados + lista.filter((x) => x.especie !== 'imagem').length;
+    aoErro('');
+    for (const f of arquivos) {
+      const especie = especieDe(f);
+      if (!especie) { aoErro(`"${f.name}" eu ainda não abro por aqui. Mande imagem, vídeo, áudio ou texto.`); continue; }
+      if (especie === 'texto') {
+        if (textos >= MAX_ANEXOS) { aoErro(`Já tem ${MAX_ANEXOS} textos, que é o limite. Mande estes primeiro.`); break; }
+        textos++;
+        if (f.size > MAX_ANEXO * 4) { aoErro(`"${f.name}" é grande demais para ler de uma vez.`); continue; }
+        void f.text().then((t) => (t.trim() && t.length <= MAX_ANEXO ? aoTexto(t.replace(/\r\n?/g, '\n')) : aoErro(`"${f.name}" está vazio ou é grande demais.`)));
+        continue;
+      }
+      const custo = especie === 'imagem' ? 1 : especie === 'video' ? MAX_FOLHAS : 0;
+      if (custo > vagas || (especie !== 'imagem' && textos >= MAX_ANEXOS)) { aoErro('Isso é o máximo que eu vejo de uma vez. Mande estes e depois os outros.'); break; }
+      vagas -= custo;
+      if (especie !== 'imagem') textos++;
+      const item: NaBarra = { id: crypto.randomUUID(), nome: f.name || 'Imagem colada', especie, passo: 'Abrindo', corte: new AbortController() };
+      setLista((l) => [...l, item]);
+      void ver(f, item).catch((e: unknown) => { if (!item.corte.signal.aborted) mudar(item.id, { erro: e instanceof ErroMidia ? e.message : 'Não consegui abrir esse arquivo.' }); });
+    }
+  };
+  const tirar = (id: string) => setLista((l) => l.filter((x) => { if (x.id === id) x.corte.abort(); return x.id !== id; }));
+  return { lista, receber, tirar, limpar: () => setLista([]), andando: lista.some((x) => !x.pronto && !x.erro), prontos: lista.flatMap((x) => (x.pronto ? [x.pronto] : [])) };
+}
+
+export function Arquivos({ lista, aoTirar }: { lista: NaBarra[]; aoTirar: (id: string) => void }) {
+  return (
+    <ul className="arquivos" aria-label="Arquivos para mandar">
+      {lista.map((x) => (
+        <li key={x.id} className={x.erro ? 'ruim' : x.pronto ? '' : 'andando'}>
+          {x.pronto?.mini ? <img src={x.pronto.mini} alt="" /> : <span className="sem-foto"><Icone n={x.especie === 'som' ? 'som' : x.especie === 'video' ? 'rodar' : 'painel'} /></span>}
+          <span className="nome"><b title={x.nome}>{x.nome}</b><small role="status">{x.erro ?? (x.pronto ? x.detalhe : x.passo)}</small></span>
+          <button className="tirar" aria-label={`Tirar ${x.nome}`} title="Tirar" onClick={() => aoTirar(x.id)}><Icone n="fechar" /></button>
+        </li>
+      ))}
+    </ul>
   );
 }

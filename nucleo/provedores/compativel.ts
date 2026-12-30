@@ -54,7 +54,7 @@ export class ProvedorCompativel implements Provedor {
       }),
     }).catch((e: unknown) => {
       // Cada serviço recusa imagem com um erro diferente, e nenhum deles diz à pessoa o que fazer.
-      if (temImagem && e instanceof ErroProvedor && (e.codigo === 'config' || e.codigo === 'modelo')) throw new ErroProvedor(e.codigo, `${e.message}. Pode ser que o modelo ${this.o.modelo} não entenda imagens: escolha outro em Configurações, na aba Cérebro.`);
+      if (temImagem && e instanceof ErroProvedor && (e.codigo === 'config' || e.codigo === 'modelo')) throw new ErroProvedor(e.codigo, `${e.message.replace(/\.$/, '')}. Pode ser que o modelo ${this.o.modelo} não entenda imagens: escolha outro em Configurações, na aba Cérebro.`);
       throw e;
     });
     if (!r.body) throw new ErroProvedor('resposta', 'O provedor respondeu sem conteúdo.');

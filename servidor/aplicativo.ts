@@ -19,6 +19,7 @@ import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janela
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
 import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
+import { ferramentasDeMidia } from '../nucleo/ferramentas/midia';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
@@ -29,6 +30,7 @@ import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Busca } from './busca';
 import { Cofre } from './cofre';
+import { MidiaDoPc } from './midia';
 import { lerPagina } from './pagina';
 import { baixar } from './rede';
 import { Copias, MAX_COPIA } from './copias';
@@ -51,7 +53,8 @@ import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
-import { conferirAnexos, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO } from '../nucleo/anexos';
+import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
+import { MAX_FOLHAS } from '../nucleo/midia';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
@@ -99,6 +102,9 @@ const ESPERA_FRIA_MS = 3000;
 const ESPERA_GOOGLE_MS = 8000;
 const GOOGLE_PARADO_MS = 5 * 60_000;
 const MAX_AUDIO = 12 * 1024 * 1024;
+/** Um minuto de som, com folga. */
+const MAX_PEDACO = 2 * 1024 * 1024;
+const MAX_VISTO = MAX_IMAGEM * MAX_FOLHAS + 3 * 1024 * 1024;
 
 class PedidoRuim extends Error { constructor(readonly status: number, m: string) { super(m); } }
 
@@ -123,11 +129,12 @@ export class Aplicativo {
   readonly http: Server;
   porta = 0;
   /** Cabe uma mensagem com todos os anexos no limite, até com cada letra ocupando 6 bytes. */
-  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: Math.max(MAX_ANEXO * MAX_ANEXOS * 6 + 256 * 1024, MAX_COPIA * 1.5) });
+  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: Math.max(MAX_ANEXO * MAX_ANEXOS * 6 + MAX_IMAGEM * MAX_IMAGENS + 256 * 1024, MAX_COPIA * 1.5) });
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
   private readonly busca: Busca;
+  private readonly midia: MidiaDoPc;
   private readonly plugins: Plugins;
   private readonly copias: Copias;
   private readonly assistente: Assistente;
@@ -181,6 +188,16 @@ export class Aplicativo {
     const lugares = new Lugares();
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato() });
+    this.midia = new MidiaDoPc({
+      lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
+      modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
+      pedirATela: (m) => {
+        if (m.tipo === 'soltar_midia') { this.emitir(m); return true; }
+        const janela = [...this.clientes].findLast((c) => c.readyState === c.OPEN);
+        janela?.send(JSON.stringify(m));
+        return janela !== undefined;
+      },
+    });
     this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null) });
     const vista = new ListaVista();
     this.copias = new Copias({
@@ -195,7 +212,7 @@ export class Aplicativo {
       }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -489,6 +506,7 @@ export class Aplicativo {
     this.vozes.cancelar();
     this.modeloDono.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
+    this.midia.fechar();
     this.motor.fechar();
     this.janelas.encerrar();
     this.vozEstudio.encerrar();
@@ -517,6 +535,13 @@ export class Aplicativo {
         if (req.method !== 'POST' || !this.origemOk(req)) throw new PedidoRuim(403, 'Não permitido.');
         const config = this.o.deposito.ler().config;
         if (caminho === '/api/transcrever') return json(200, { texto: await transcrever(config, this.o.cofre, await corpo(req, MAX_AUDIO)) });
+        const som = /^\/api\/som\/([\w-]{8,64})(\/fim)?$/.exec(caminho);
+        if (som) return json(200, { falas: await this.midia.ouvir(som[1]!, await corpo(req, MAX_PEDACO), som[2] !== undefined) });
+        const visto = /^\/api\/midia\/([\w-]{20,64})$/.exec(caminho);
+        if (visto) {
+          if (!this.midia.receber(visto[1]!, JSON.parse((await corpo(req, MAX_VISTO)).toString('utf8')))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
+          return json(200, {});
+        }
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/vozes-google') return json(200, { modelos: await this.modelosDeVoz() });
         if (caminho === '/api/falar') {
@@ -543,11 +568,13 @@ export class Aplicativo {
         throw new PedidoRuim(404, 'Não existe.');
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new PedidoRuim(405, 'Não permitido.');
+      const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
+      if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
       this.arquivoWeb(caminho, req, res, cab);
     } catch (e) {
       if (res.headersSent) return void res.destroy();
       if (e instanceof PedidoRuim) return json(e.status, { erro: e.message });
-      if (e instanceof ErroVoz) return json(502, { erro: e.message });
+      if (e instanceof ErroVoz || e instanceof ErroFerramenta) return json(502, { erro: e.message });
       if (e instanceof SyntaxError) return json(400, { erro: 'Pedido inválido.' });
       console.error('[http]', semConversa(e));
       json(500, { erro: 'Erro interno.' });
@@ -657,9 +684,10 @@ export class Aplicativo {
       case 'falar': {
         if (!texto(m.id, 64)) return;
         const anexos = conferirAnexos(m.anexos);
-        if (!texto(m.texto, MAX_ESCRITO) || !anexos) return responder({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
+        const imagens = conferirImagens(m.imagens);
+        if (!texto(m.texto, MAX_ESCRITO) || !anexos || !imagens) return responder({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
         this.aquecerVoz();
-        return this.assistente.falar(m.id, m.texto, m.solto === true, anexos);
+        return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
