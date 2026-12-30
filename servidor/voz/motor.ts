@@ -103,7 +103,8 @@ export class MotorDeVoz {
         aoOuvir(m);
       });
       novo.on('error', (e) => { console.error('[escuta]', e.message); eu.fim(); });
-      novo.on('exit', eu.fim);
+      // Já saiu: esperar a saída dele de novo travaria a próxima escuta para sempre.
+      novo.on('exit', () => { w = null; eu.fim(); });
     }).catch((e: unknown) => { console.error('[escuta]', e instanceof Error ? e.message : e); eu.fim(); });
     return { som: (pcm) => { if (vivo) w?.postMessage({ tipo: 'som', pcm } satisfies ParaTrabalhador, [pcm]); }, fechar: eu.fim };
   }

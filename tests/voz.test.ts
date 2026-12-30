@@ -225,6 +225,18 @@ appendFileSync(f, 'entrou '); const t = Date.now(); while (Date.now() - t < 150)
     terceira.fechar();
     await vi.waitFor(() => expect(readFileSync(linhas, 'utf8')).toBe('entrou saiu entrou saiu '));
   });
+  it('se a escuta cair sozinha, a próxima ainda abre', async () => {
+    const base = join(pasta, 'caiu');
+    for (const m of MODELOS) for (const f of m.precisa) { mkdirSync(join(base, m.pasta), { recursive: true }); writeFileSync(join(base, m.pasta, f), 'x'); }
+    const falso = join(base, 'falso.mjs');
+    writeFileSync(falso, `import { parentPort as p } from 'node:worker_threads'; p.on('message', (m) => process.exit(0)); p.postMessage({ tipo: 'pronto' });`);
+    const m = new MotorDeVoz(() => base, () => 'Menoli', pathToFileURL(falso));
+    const abrir = (aoFim: () => void) => new Promise<ReturnType<typeof m.ouvir>>((ok) => { const e = m.ouvir((x) => { if (x.tipo === 'pronto') ok(e); }, aoFim); });
+    let caiu = false;
+    (await abrir(() => { caiu = true; })).som(new ArrayBuffer(2));
+    await vi.waitFor(() => expect(caiu).toBe(true));
+    (await abrir(() => undefined)).fechar();
+  });
   it('espia o começo da fala só quando pedem, e não repassa a espiada para a tela', async () => {
     const base = join(pasta, 'espia');
     for (const m of MODELOS) for (const f of m.precisa) { mkdirSync(join(base, m.pasta), { recursive: true }); writeFileSync(join(base, m.pasta, f), 'x'); }

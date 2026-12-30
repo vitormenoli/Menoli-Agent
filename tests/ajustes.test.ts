@@ -36,7 +36,7 @@ describe('entende o pedido sem IA', () => {
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([['tá muito alto', 'volume', 'mais baixo'], ['tá muito baixo', 'volume', 'mais alto'], ['tá muito acelerado', 'velocidade', 'mais devagar'], ['tá muito lento', 'velocidade', 'mais rápido']])('logo depois de ele falar: %s', (frase, opcao, valor) => expect(interpretar(frase, agora, true)).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
-  it('logo depois de falar, só a queixa muda de sentido', () => { for (const f of ['tá muito quente hoje', 'esse vídeo tá muito alto', 'tá muito bom']) expect(interpretar(f, agora, true)).toBeNull(); });
+  it('logo depois de falar, só a queixa muda de sentido', () => { for (const f of ['tá muito quente hoje', 'esse vídeo tá muito alto', 'tá muito bom', 'muito rápido esse computador', 'muito alto esse preço']) expect(interpretar(f, agora, true)).toBeNull(); });
 
   it('dois ajustes na mesma frase', () => {
     expect(interpretarVarios('coloca a voz 3 e aumenta o volume', agora)?.map((p) => p.args.opcao)).toEqual(['voz', 'volume']);
@@ -226,7 +226,7 @@ describe('criador', () => {
     expect(await falar(PEDIDO)).not.toMatch(/Vitor/);
   });
   it.each([
-    ['como começar no claude code', 'KjVu6pRP-vU'], ['bater limite do claude', 'lsR3Kmsvb3Q'], ['rodar vários agentes', 'OTfjfGr3Www'], ['ia local com ollama', 'YO6k-CCm8K0'], ['clonar minha voz', 'cA-lyUAsku4'],
+    ['como começar no claude code', 'KjVu6pRP-vU'], ['rodar claude code em pc fraco', 'PYoXhQz4soY'], ['bater limite do claude', 'lsR3Kmsvb3Q'], ['rodar vários agentes', 'OTfjfGr3Www'], ['ia local com ollama', 'YO6k-CCm8K0'], ['clonar minha voz', 'cA-lyUAsku4'],
     ['gerar vídeo com ia', 'JP2omalHCQU'], ['engenharia reversa com ia', 'udkTDXloZ6g'], ['bot no discord', 'ieqwBbItPqk'], ['automação com n8n', null], ['gemini', null],
   ])('assunto "%s" nos vídeos fixos', (assunto, id) => expect(escolherVideo(assunto, [...VIDEOS_FIXOS])?.link ?? null).toBe(id && `https://www.youtube.com/watch?v=${id}`));
   it('sem a lista do canal, ainda sugere um fixo; o de 2024 vai com aviso', async () => {

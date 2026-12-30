@@ -19,7 +19,7 @@ const fixo = (id: string, titulo: string, assuntos: string[], aviso?: string): V
 /** Vídeos que não envelhecem rápido, com o assunto posto à mão. Valem também quando a lista do canal não responde. */
 export const VIDEOS_FIXOS: readonly VideoDoCriador[] = [
   fixo('KjVu6pRP-vU', 'Como Usar o Claude Code 100% GRÁTIS Sem Erro (Versão Fácil)', ['claude code']),
-  fixo('PYoXhQz4soY', 'Como Usar o Claude Code De Graça e Infinito (Sem PC Forte)', ['claude code pc fraco', 'claude code sem pc forte']),
+  fixo('PYoXhQz4soY', 'Como Usar o Claude Code De Graça e Infinito (Sem PC Forte)', ['claude code', 'pc fraco', 'pc forte']),
   fixo('PnxTXZ_bBy0', 'Como Usar IA de Graça e ILIMITADA pra Programar (Testei o OpenCode)', ['opencode', 'open code', 'programar com ia', 'ia para programar', 'ia pra programar']),
   fixo('NZCEjWtQils', 'Como Usar o DeepSeek Harness: o Agente de Código Open-Source DE GRAÇA', ['deepseek', 'agente de codigo']),
   fixo('lsR3Kmsvb3Q', 'Como Usar o 9Router pra Nunca Mais Bater Limite de IA (De Graça)', ['9router', 'limite de ia', 'limite da ia', 'limite do claude', 'roteador de ia']),
