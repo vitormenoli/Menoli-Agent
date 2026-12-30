@@ -113,6 +113,8 @@ export type DoServidor =
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }>; /** Toca já, no lugar da resposta falada. */ agora?: true }
   /** Um texto longo para a tela ler em voz alta. Não passa pela IA nem entra na conversa. */
   | { tipo: 'leitura'; titulo: string; texto: string }
+  /** Sem texto, a tela pede para colar. */
+  | { tipo: 'teleprompter'; titulo: string; texto: string }
   | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */

@@ -1,3 +1,4 @@
+import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Rigor } from './dono';
 import type { Paciencia } from './turno';
@@ -141,6 +142,7 @@ export interface Config {
   autonomo: string;
   /** Pode pesquisar na web e ler páginas. No modo sem censura, a IA não usa mesmo com isto ligado. */
   internet: boolean;
+  teleprompter: ConfigTeleprompter;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;

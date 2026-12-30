@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('menoliApp', {
   iniciarSozinho: (ligar: boolean) => ipcRenderer.send('iniciar-sozinho', ligar),
   comoInicia: () => ipcRenderer.invoke('como-inicia'),
   aoMudarInicio: (f: () => void) => { ipcRenderer.on('inicio-mudou', () => f()); },
+  telaCheia: (sim: boolean) => ipcRenderer.send('tela-cheia', sim),
   sair: () => ipcRenderer.send('sair'),
   contarErro: (texto: string) => ipcRenderer.send('erro-na-tela', texto),
   abrirRegistro: () => ipcRenderer.send('abrir-registro'),

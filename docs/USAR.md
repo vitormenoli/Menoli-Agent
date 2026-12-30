@@ -63,6 +63,17 @@ Enquanto está ligado, ele responde só na tela e não atende conversa sem o nom
 
 Ele não começa nem para a gravação no OBS, então o tempo das marcas conta de quando você ligou o modo. Se você esquecer ligado, ele sai sozinho depois de 12 horas.
 
+### Teleprompter
+
+- **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx e pdf das pastas liberadas, até 120 mil letras.
+- **Teclado:** espaço rola e pausa, ↑ e ↓ mudam a velocidade, ← e → voltam e avançam, + e − mudam a letra, E espelha, Home volta ao começo e Esc fecha.
+- **Por voz, sem o nome dele:** "continua", "pausa", "mais rápido", "mais devagar", "volta um pouco", "volta pro começo", "aumenta a letra", "espelha", "fecha o teleprompter". Se a palavra está escrita naquele trecho do roteiro, ele entende que você está lendo. Para mandar mesmo assim, chame pelo nome: "Menoli, pausa".
+- **Seguir a minha voz:** o texto acompanha a sua fala, espera quando você para ou improvisa e volta se você repetir uma frase. Precisa da escuta do aplicativo, com a opção de ficar ouvindo o nome ligada.
+
+O arquivo vai direto para a tela, e a IA recebe só o nome dele. Enquanto o teleprompter está aberto, o que você fala sem chamar o Menoli não vira pedido, e a conversa ao vivo com o Google fica fechada. Se a sua escuta for a do navegador, é o serviço dele que transcreve a sua voz, como sempre.
+
+Velocidade, letra, espelho e voz ficam guardados. Dá para mudar antes de abrir: "teleprompter mais rápido".
+
 ### Escrever e colar
 
 Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem manda é o botão.

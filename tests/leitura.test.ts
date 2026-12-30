@@ -74,7 +74,7 @@ describe('arquivo', () => {
   let achados: string[] = [];
   const config = () => juntarConfig(configPadrao(), { voz: { falar: 'embutido' }, acessoArquivos: 'pastas', pastasBusca: [join(casa, 'docs')] });
   const ler = (args: Record<string, string | number>, c = config()) => {
-    const f = ferramentasDeLeitura(new Lugares(casa, [join(casa, 'fechada')], false), lista, async () => ({ achados }), (m) => enviados.push(m))[0]!;
+    const f = ferramentasDeLeitura(new Lugares(casa, [join(casa, 'fechada')], false), lista, async () => ({ achados }), (m) => enviados.push(m)).find((x) => x.nome === 'ler_em_voz_alta')!;
     return f.executar(args, { deposito: { ler: () => ({ config: c }) }, sinal: new AbortController().signal } as unknown as Contexto);
   };
   beforeAll(async () => {

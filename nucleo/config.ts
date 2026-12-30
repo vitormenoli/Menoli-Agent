@@ -2,6 +2,7 @@ import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
+import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
 export const NOME_PADRAO = 'Menoli';
@@ -22,6 +23,7 @@ export function configPadrao(): Config {
     jeitoMeu: '',
     autonomo: '',
     internet: true,
+    teleprompter: { ...TELEPROMPTER },
     qualidade: 'normal',
     voz: {
       ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, mutado: false, semNome: false, aoVivo: false, aoVivoMinutos: 30, paciencia: 'normal', microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], soMinha: false, rigor: 'normal', vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', vozGoogle: VOZ_GOOGLE_PADRAO, modeloGoogle: MODELO_VOZ_GOOGLE, velocidade: 1.05, tom: 0, semprePronta: true, volume: 1,
@@ -74,6 +76,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const v = objeto(m.voz);
   const t = objeto(m.trabalhador);
   const k = objeto(m.copias);
+  const tp = objeto(m.teleprompter);
+  const sim = (v: unknown, antes: boolean): boolean => (typeof v === 'boolean' ? v : antes);
   const a = atual.voz;
   const voz: ConfigVoz = {
     ouvir: um(v.ouvir, ['embutido', 'navegador', 'aparelho', 'local', 'desligado'], a.ouvir),
@@ -139,6 +143,10 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || m.autonomo === 'tudo' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
+    teleprompter: {
+      velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),
+      espelhar: sim(tp.espelhar, atual.teleprompter.espelhar), seguirVoz: sim(tp.seguirVoz, atual.teleprompter.seguirVoz),
+    },
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
     forma: typeof m.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(m.forma) ? m.forma : atual.forma,
     qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),

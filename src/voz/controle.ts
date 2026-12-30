@@ -1,3 +1,5 @@
+import { pedeColadoNoTeleprompter } from '../../nucleo/teleprompter';
+import { abrirTeleprompter, ouvirNoTeleprompter } from '../teleprompter';
 import { gravando, lerMarca } from '../../nucleo/gravacao';
 import type { DoServidor } from '../../nucleo/protocolo';
 import type { DaEscuta } from '../../nucleo/protocolo';
@@ -93,7 +95,7 @@ export class ControleDeVoz {
     let gravava = false;
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
-      if (this.aoVivo && v && !podeAoVivo(v)) this.encerrarAoVivo();
+      if (this.aoVivo && ((v && !podeAoVivo(v)) || s.teleprompter)) this.encerrarAoVivo();
       if (this.gravando !== gravava) {
         gravava = this.gravando;
         if (gravava) { this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela(); }
@@ -167,6 +169,7 @@ export class ControleDeVoz {
     const ordem = this.leitura && !anexos.length && !vistos.length ? ordemDeLeitura(texto) : null;
     if (ordem) { this.mandarNaLeitura(ordem); return true; }
     const { colado } = useEstado.getState();
+    if (colado && !solto && !vistos.length && pedeColadoNoTeleprompter(texto, anexos.length > 0 || colado.aqui)) { abrirTeleprompter('Texto colado', colado.texto); return true; }
     if (colado && !solto && !vistos.length && pedeColado(texto, anexos.length > 0 || colado.aqui)) { this.lerTexto('Texto colado', colado.texto); return true; }
     dizer(texto, solto, anexos, vistos);
     return false;
@@ -386,7 +389,7 @@ export class ControleDeVoz {
 
   private querAoVivo(): boolean {
     const c = this.cfg();
-    return c !== null && !this.gravando && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
+    return c !== null && !this.gravando && !useEstado.getState().teleprompter && podeAoVivo(c) && this.ligado && Date.now() >= this.semAoVivoAte && useEstado.getState().retrato?.semCensura.estado === 'desligado';
   }
 
   private abrirAoVivo(texto: string): void {
@@ -509,6 +512,8 @@ export class ControleDeVoz {
     if (!limpo) return;
     if (this.aluno) { if (final) this.aluno(limpo); return; }
     const { chamou, resto } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
+    const noVideo = this.gravando || useEstado.getState().teleprompter !== null;
+    if (noVideo && final && !this.falante.falando && !this.montando && ouvirNoTeleprompter(resto || limpo, chamou)) { useEstado.setState({ ouviu: '' }); return; }
     if (this.falante.podePausar) return this.ouvidoNaFala(limpo, final, volume, continua);
     if (this.falante.falando) {
       if (this.lendo && this.ordemOuvida(limpo, final)) return;
@@ -518,12 +523,12 @@ export class ControleDeVoz {
       this.interromper();
       if (!final) { this.abrirJanela(); return; }
     }
-    // Gravando, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
-    const aberta = this.montando !== '' || (Date.now() < this.abertoAte && !(this.gravando && this.abertaSozinha));
+    // Gravando ou lendo o roteiro, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
+    const aberta = this.montando !== '' || (Date.now() < this.abertoAte && !(noVideo && this.abertaSozinha));
     // Sem o nome, só "marca aí" é com ele.
     const marca = this.gravando && lerMarca(limpo) !== null;
     const solto = !chamou && !aberta && !marca;
-    if (solto && (this.gravando || !this.cfg()?.semNome)) {
+    if (solto && (noVideo || !this.cfg()?.semNome)) {
       if (final) this.mostrarOuvido(limpo);
       return;
     }
@@ -654,6 +659,7 @@ export class ControleDeVoz {
   }
 
   private mensagem(m: DoServidor): void {
+    if (m.tipo === 'teleprompter') return abrirTeleprompter(m.titulo, m.texto);
     if (!this.donoDaVoz) return;
     if (m.tipo === 'leitura') {
       this.leituraNova = { titulo: m.titulo, texto: m.texto };
