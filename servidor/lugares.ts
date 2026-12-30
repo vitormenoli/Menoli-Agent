@@ -134,6 +134,20 @@ export class Lugares {
     return { caminho, existe: base === alvo };
   }
 
+  dentro(pai: string, filho: string): boolean { return estaDentro(pai, filho); }
+
+  /** Uma pasta que a pessoa quer liberar falando. Pelo clique dá para escolher mais; por voz, o disco inteiro não entra. */
+  async paraLiberar(pedido: string, agentes: boolean): Promise<string> {
+    const { caminho, existe } = await this.conferir(pedido, { acessoArquivos: 'pc', pastasBusca: [] });
+    if (!existe) throw new ErroFerramenta(`Não achei a pasta ${caminho}. Diga o caminho completo, como D:\\projetos\\site.`);
+    if (!(await lstat(caminho)).isDirectory()) throw new ErroFerramenta('Isso é um arquivo. Eu libero só pastas.');
+    if (parse(caminho).root === caminho) throw new ErroFerramenta('O disco inteiro eu não libero por voz. Escolha uma pasta.');
+    // A cerca dos arquivos não vale para o Claude Code nem para o OpenCode, então a pasta deles não pode ter nada fechado dentro.
+    if (agentes && [...this.casas, ...this.fechadas].some((p) => estaDentro(caminho, p))) throw new ErroFerramenta('Essa pasta tem coisas do sistema ou senhas dentro. Para os agentes, escolha a pasta de um projeto.');
+    if (caminho.length > 500) throw new ErroFerramenta('Esse caminho é comprido demais.');
+    return caminho;
+  }
+
   fechado(caminho: string): boolean {
     if (this.fechadas.some((p) => estaDentro(p, caminho))) return true;
     if (caminho.split(/[\\/]/).some((p) => NOMES_FECHADOS.has(p.toLowerCase()))) return true;

@@ -8,6 +8,7 @@ O Menoli agora mexe nos seus arquivos.
 - **"Desfaz" volta a última ação.** Ele nunca substitui um arquivo e guarda a versão anterior do que edita.
 - **Apagar sempre pergunta** e só manda para a Lixeira.
 - **Você escolhe o alcance:** só nas pastas escolhidas, que é o padrão, ou no PC inteiro. Pastas do sistema, chaves e senhas ficam de fora sempre.
+- **Sabe onde ficam as pastas dele e dos agentes**, e muda essa lista quando você pede. "Libera a pasta Downloads" mostra o caminho e pergunta antes.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 
 ## 0.2.3

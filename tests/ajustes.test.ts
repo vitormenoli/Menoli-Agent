@@ -33,7 +33,7 @@ describe('entende o pedido sem IA', () => {
     ['me escuta mesmo sem eu falar seu nome', 'sem_nome'], ['não preciso mais falar seu nome', 'sem_nome'], ['responde sem eu te chamar', 'sem_nome'], ['escuta tudo que eu falar', 'sem_nome'], ['pode me ouvir sem precisar falar o seu nome', 'sem_nome'], ['só responde quando eu te chamar', 'sem_nome'], ['responde só quando eu falar seu nome', 'sem_nome'],
     ['não me corta', 'paciencia'], ['para de me cortar', 'paciencia'], ['você me cortou no meio', 'paciencia'], ['espera eu terminar de falar', 'paciencia'], ['espera mais tempo pra responder', 'paciencia'], ['responde mais rápido', 'paciencia'],
     ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
-    ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
+    ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'mudar_pastas'], ['libera acesso a tudo', 'so_com_clique'], ['libera todas as pastas', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([
