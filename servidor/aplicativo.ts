@@ -26,7 +26,7 @@ import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
-import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
+import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
@@ -174,6 +174,7 @@ export class Aplicativo {
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
     this.verAgentes();
+    void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
     for (let p = porta; ; p++) {
       try {
@@ -601,7 +602,7 @@ export class Aplicativo {
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
-        instalado: p.grupo !== 'agente' || this.agentes.some((a) => a.id === p.id && a.caminho !== null),
+        instalado: p.grupo !== 'agente' || (p.id === 'codex' ? acharAgente('codex') !== null : this.agentes.some((a) => a.id === p.id && a.caminho !== null)),
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins),

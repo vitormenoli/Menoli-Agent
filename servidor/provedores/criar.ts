@@ -1,7 +1,7 @@
 import { provedorPorId } from '../../nucleo/provedores/catalogo';
 import { ProvedorCompativel } from '../../nucleo/provedores/compativel';
 import { ErroProvedor, type Provedor } from '../../nucleo/provedores/tipos';
-import type { Config } from '../../nucleo/tipos';
+import type { CerebroAgente, Config } from '../../nucleo/tipos';
 import type { Cofre } from '../cofre';
 import { ProvedorAgente } from './agentes';
 import { ProvedorAnthropic } from './anthropic';
@@ -11,7 +11,7 @@ export function criarProvedor(id: string, config: Readonly<Config>, cofre: Cofre
   if (!item) throw new ErroProvedor('config', 'Provedor desconhecido.');
   const escolha = config.provedores[id];
   const modelo = escolha?.modelo ?? '';
-  if (item.grupo === 'agente') return new ProvedorAgente(id as 'claude-code' | 'opencode', modelo);
+  if (item.grupo === 'agente') return new ProvedorAgente(id as CerebroAgente, modelo);
   const url = escolha?.url || item.url;
   const chave = cofre.obter(id, url);
   if (item.chave === 'obrigatoria' && !chave) throw new ErroProvedor('chave', `Falta a chave de ${item.nome}. Coloque nas configurações.`);
