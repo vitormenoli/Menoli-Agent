@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { EscritorDoWindows } from '../servidor/escritorWindows';
+import { DITADO_CSHARP, EscritorDoWindows } from '../servidor/escritorWindows';
+import { CSHARP } from '../servidor/ferramentas/janelasWindows';
 import { powershell } from '../servidor/processos';
 
 /** Uma janela com um campo comum, um de senha, um só de leitura e um botão. O teste escolhe o foco por um arquivo. */
@@ -37,7 +38,9 @@ public static class Campos {
 describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitando de verdade no Windows', () => {
   let pasta: string;
   let janela: ChildProcess;
-  const escritor = new EscritorDoWindows();
+  // A máquina de testes roda tudo como administrador, e isso ele recusa. Só esta conferência sai, e o teste de baixo prova que ela existe.
+  const SEM_ADMIN = CSHARP.replace(' || alto != 0', '');
+  const escritor = new EscritorDoWindows(SEM_ADMIN + DITADO_CSHARP);
   const estado = () => { try { const [foco = '', texto = '', resto = ''] = readFileSync(join(pasta, 'estado'), 'utf8').split('|'); return { foco, texto, resto }; } catch { return { foco: '', texto: '', resto: '' }; } };
   const focar = async (nome: string) => { writeFileSync(join(pasta, 'foco'), nome); await vi.waitFor(() => expect(estado().foco).toBe(nome), { timeout: 10_000, interval: 50 }); };
   const tem = (texto: string) => vi.waitFor(() => expect(estado().texto).toBe(texto), { timeout: 5000, interval: 50 });
@@ -57,6 +60,12 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
     await new Promise((ok) => setTimeout(ok, 500));
     rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
+
+  it('recusa programa de administrador', async () => {
+    expect(SEM_ADMIN).not.toBe(CSHARP);
+    const deVerdade = new EscritorDoWindows();
+    try { expect(await deVerdade.foco()).toMatchObject({ programa: 'Campos', campo: '', bloqueio: 'admin' }); } finally { deVerdade.encerrar(); }
+  }, 60_000);
 
   it('escreve com acento, pula linha, apaga só o que escreveu e recusa senha', async () => {
     const f = await escritor.foco();

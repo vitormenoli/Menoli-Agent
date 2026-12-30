@@ -27,7 +27,7 @@ public static class MDitado {
  static Lido Janela() {
   Lido r = new Lido(); r.janela = GetForegroundWindow(); if (r.janela == IntPtr.Zero) { r.bloqueio = "sem_campo"; return r; }
   string classe = MJ.Classe(r.janela), caminho = ""; uint dono = MJ.Dono(r.janela); bool prot = dono == 0 || MJ.Protegido(dono, out caminho);
-  string exe = Path.GetFileNameWithoutExtension(caminho); r.programa = caminho == "" ? "" : MJ.Nome(caminho); if (r.programa == "") r.programa = exe;
+  string exe = Path.GetFileNameWithoutExtension(caminho); r.programa = caminho == "" ? "" : MJ.Nome(caminho).Trim(); if (r.programa == "") r.programa = exe;
   if (caminho != "" && string.Equals(caminho, eu, StringComparison.OrdinalIgnoreCase)) r.bloqueio = "eu";
   else if (Terminais.Contains(exe) || classe == "ConsoleWindowClass" || classe == "CASCADIA_HOSTING_WINDOW_CLASS" || classe == "PseudoConsoleWindow") r.bloqueio = "terminal";
   // O Executar, a barra de endereço e o menu Iniciar rodam o que estiver escrito.
@@ -171,6 +171,8 @@ export class EscritorDoWindows implements Escritor {
   private quente = false;
   private readonly esperando = new Map<number, (campos: string[]) => void>();
 
+  constructor(private readonly codigo = CSHARP + DITADO_CSHARP) {}
+
   private ligar(): ChildProcess {
     if (this.p) return this.p;
     const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(CODIGO_DITADO, 'utf16le').toString('base64')], { windowsHide: true, env: ambienteLimpo(), stdio: 'pipe' });
@@ -185,7 +187,7 @@ export class EscritorDoWindows implements Escritor {
     p.once('exit', caiu);
     p.stdin!.on('error', () => undefined);
     p.stderr!.resume();
-    p.stdin!.write(`${JSON.stringify(CSHARP + DITADO_CSHARP)}\n0\teu\t${em64(process.execPath)}\n`);
+    p.stdin!.write(`${JSON.stringify(this.codigo)}\n0\teu\t${em64(process.execPath)}\n`);
     void (async () => {
       for await (const l of linhas(p)) {
         if (this.p !== p) return;
