@@ -334,6 +334,7 @@ export class Aplicativo {
       },
       desligarSemCensura: () => this.desligarSemCensura(),
       aparelhos: () => this.aparelhos,
+      guardaCopiados: () => this.vigiaDeCopia.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));

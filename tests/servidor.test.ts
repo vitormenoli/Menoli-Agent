@@ -92,6 +92,24 @@ describe('memória e backup pela tela', () => {
   });
 });
 
+it('o histórico do copiar liga por voz só depois do clique', async () => {
+  const c = await entrar();
+  const perguntas = () => c.chegou.filter((m) => m.tipo === 'confirmacao') as Array<Extract<DoServidor, { tipo: 'confirmacao' }>>;
+  c.mandar({ tipo: 'falar', id: 'hc1', texto: 'liga o histórico do copiar' });
+  await vi.waitFor(() => expect(perguntas()).toHaveLength(1));
+  expect(vigiando).toBe(false);
+  c.mandar({ tipo: 'confirmar', id: perguntas()[0]!.pedido.id, aceita: false });
+  await new Promise((ok) => setTimeout(ok, 50));
+  expect(vigiando).toBe(false);
+  c.mandar({ tipo: 'falar', id: 'hc2', texto: 'liga o histórico do copiar' });
+  await vi.waitFor(() => expect(perguntas()).toHaveLength(2));
+  c.mandar({ tipo: 'confirmar', id: perguntas()[1]!.pedido.id, aceita: true });
+  await vi.waitFor(() => expect(vigiando).toBe(true));
+  c.mandar({ tipo: 'falar', id: 'hc3', texto: 'desliga o histórico do copiar' });
+  await vi.waitFor(() => expect(vigiando).toBe(false));
+  c.ws.close();
+});
+
 it('o histórico do copiar liga pela tela, mostra só o começo, não vai para o disco e some ao desligar', async () => {
   const c = await entrar();
   const copiados = () => (c.chegou.filter((m) => m.tipo === 'retrato').at(-1) as Extract<DoServidor, { tipo: 'retrato' }>).retrato.copiados;

@@ -3,7 +3,7 @@ import { esquema, type Args } from '../esquema';
 import type { Config } from '../tipos';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
-export const COMO_LIGAR = 'O histórico do copiar está desligado. Ele só liga com um clique seu, em Configurações, na aba Memória.';
+const COMO_LIGAR = 'O histórico do copiar está desligado. Para ligar, diga "liga o histórico do copiar" ou use Configurações, na aba Memória.';
 
 export function ferramentasDeCopiados(o: { copiados: Copiados; existe: boolean; mostrar(): void; copiar(texto: string): Promise<void> }): Ferramenta[] {
   const { copiados } = o;

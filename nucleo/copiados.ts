@@ -9,7 +9,8 @@ export interface Copiado { id: string; texto: string; quando: string }
 export interface ResumoCopiado { id: string; previa: string; letras: number; quando: string }
 
 const CHAVES = /\b(?:sk|pk|rk)[-_](?:[a-z]+[-_])*[A-Za-z0-9_-]{12,}|\bgh[pousr]_[A-Za-z0-9]{16,}|\bgithub_pat_\w{16,}|\bglpat-[\w-]{12,}|\bAIza[\w-]{20,}|\bA(?:KIA|SIA)[A-Z0-9]{12,}|\bxox[a-z]-[\w-]{10,}|\bnvapi-[\w-]{12,}|\bhf_[A-Za-z0-9]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}|-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE)|\botpauth:\/\/|:\/\/[^\s/:@]+:[^\s/@]+@/;
-const ROTULO = /(?:\bsenha|\bpass(?:word|wd|phrase|code)?|\bsecret|\btoken|\bapi[ _-]?key|\bchave(?: (?:de |da )?(?:api|acesso|pix))?|\bcredencia(?:l|is)|\bpin|\bcvv|\bcvc|[_-](?:key|secret|token|password))\s*(?:e|is)?\s*["']?\s*[:=]\s*["']?\S/;
+/** Os espaços têm limite: sem isso, um texto copiado com milhares deles travaria o programa. */
+const ROTULO = /(?:\bsenha|\bpass(?:word|wd|phrase|code)?|\bsecret|\btoken|\bapi[ _-]?key|\bchave(?: (?:de |da )?(?:api|acesso|pix))?|\bcredencia(?:l|is)|\bpin|\bcvv|\bcvc|[_-](?:key|secret|token|password))\s{0,4}(?:(?:e|is)\s{0,4})?["']?\s{0,4}[:=]\s{0,4}["']?\S/;
 const FALA_DE_CODIGO = /\b(?:codigo|code|verificacao|verification|otp|2fa|token|pin|confirmacao)\b/;
 
 function temCartao(t: string): boolean {
@@ -75,4 +76,4 @@ export function interpretarCopiados(texto: string): PedidoDeCopiado | null {
 }
 
 /** A pessoa falou do que copiou. Sem isto, a IA não recebe item nenhum. */
-export const falouDoCopiado = (pedido: string): boolean => /\b(?:copi(?:ei|ado|ados|ada|adas|amos|ar)|copia|area de transferencia|clipboard|ctrl ?\+? ?c)\b/.test(normalizar(pedido));
+export const falouDoCopiado = (pedido: string): boolean => /\b(?:copi(?:ei|ado|ados|ada|adas|amos|ar|a|o)|area de transferencia|clipboard|ctrl ?\+? ?c)\b/.test(normalizar(pedido));
