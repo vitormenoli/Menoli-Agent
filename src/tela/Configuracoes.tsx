@@ -282,8 +282,8 @@ function LojaDeVozes() {
           <button className={p.recomendado ? 'principal' : ''} disabled={baixando} onClick={() => pedir('baixar')}>{e.parcial ? `Continuar: faltam ${megas(e.total - e.parcial)}` : `Baixar, ${megas(e.total)}`}</button>
           {e.parcial > 0 && <button disabled={baixando} onClick={() => pedir('remover')}>Descartar</button>}
         </span>
-          : remover === p.id ? <span className="junto"><button className="perigo" onClick={() => { setRemover(''); pedir('remover'); }}>Apagar {megas(e.total)} do PC</button><button onClick={() => setRemover('')}>Manter</button></span>
-            : <button onClick={() => setRemover(p.id)}>Remover</button>}
+          : remover === p.id ? <span className="junto"><button className="perigo" disabled={baixando} onClick={() => { setRemover(''); pedir('remover'); }}>Apagar {megas(e.total)} do PC</button><button onClick={() => setRemover('')}>Manter</button></span>
+            : <button disabled={baixando} title={baixando ? 'Espere o download terminar' : ''} onClick={() => setRemover(p.id)}>Remover</button>}
         {e.erro && <small className="ruim">{e.erro}</small>}
         <small>Licença {p.licenca}.</small>
       </section>

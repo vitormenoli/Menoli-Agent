@@ -113,6 +113,8 @@ export class InstaladorDeVozes {
     if (this.corte) return;
     this.erro = '';
     const base = this.pasta();
+    // O motor é dividido: outro pacote pode ter acabado de instalar e ainda não contar como pronto.
+    if (InstaladorDeVozes.ocupado.has(base)) { this.erro = 'Espere o outro download terminar para apagar este.'; return this.aoMudar(); }
     try {
       for (const m of this.modelos) this.tirar(base, m);
       if (!this.comum.emUso()) for (const m of this.comum.modelos) this.tirar(base, m);

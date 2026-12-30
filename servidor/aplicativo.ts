@@ -320,6 +320,7 @@ export class Aplicativo {
           // Quem acabou de baixar um modelo quer ouvir uma voz dele.
           else if (m.fazer === 'baixar') { if (await i.instalar()) await this.configurar({ voz: { vozEmbutida: VOZES.find((v) => v.pacote === p)!.id } }); }
           else if (m.fazer === 'remover') {
+            if (Object.values(this.estudio).some((x) => x.estado().etapa !== 'parado') || this.vozes.estado().etapa !== 'parado') return i.remover();
             this.vozEstudio.fechar();
             if (pacoteDaVoz(this.o.deposito.ler().config.voz.vozEmbutida) === p) await this.configurar({ voz: { vozEmbutida: VOZ_LEVE_PADRAO } });
             await new Promise((ok) => setTimeout(ok, 500));

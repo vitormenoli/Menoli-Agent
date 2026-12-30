@@ -89,6 +89,16 @@ describe('baixar os modelos de voz', () => {
     b.remover();
     expect(readdirSync(pasta)).toEqual([]);
   });
+  it('não apaga nada enquanto outro modelo baixa', async () => {
+    const comum = { modelos: um({ precisa: ['motor.exe'] }), emUso: () => false };
+    const [a, b] = ['a.onnx', 'b.onnx'].map((f) => new InstaladorDeVozes(() => pasta, () => undefined, um({ precisa: [f] }), comum)) as [InstaladorDeVozes, InstaladorDeVozes];
+    await a.instalar();
+    const baixando = b.instalar();
+    a.remover();
+    expect(a.estado()).toMatchObject({ instaladas: true, erro: expect.stringMatching(/Espere/) });
+    expect(await baixando).toBe(true);
+    expect(readdirSync(pasta).sort()).toEqual(['a.onnx', 'b.onnx', 'motor.exe']);
+  });
   it('remover apaga só o que ele baixa', async () => {
     writeFileSync(join(pasta, 'outro.txt'), 'meu');
     const i = new InstaladorDeVozes(() => pasta, () => undefined, um());

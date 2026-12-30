@@ -23,6 +23,8 @@ export class ControleDeVoz {
   private abertoAte = 0;
   /** A janela abriu sozinha, depois de uma resposta, e não porque a pessoa chamou. */
   private abertaSozinha = false;
+  /** A última resposta terminou perguntando algo, então "uhum" é uma resposta. */
+  private eraPergunta = false;
   private relogio = 0;
   private comTrechos = new Set<string>();
   private relogioOuviu = 0;
@@ -37,7 +39,14 @@ export class ControleDeVoz {
   constructor(private readonly token: string) {
     this.falante = new Falante({
       cfg: () => this.cfg(), token,
-      aoMudar: (falando) => { useEstado.setState({ falando }); this.ajustarDetector(falando); if (!falando && this.ligado) this.abrirJanela(true); },
+      aoMudar: (falando) => {
+        useEstado.setState({ falando });
+        this.ajustarDetector(falando);
+        if (falando) return;
+        // O texto falado é apagado logo depois deste aviso.
+        this.eraPergunta = /\?["”')\s]*$/.test(this.falante.dito);
+        if (this.ligado) this.abrirJanela(true);
+      },
       aoErro: (t) => useEstado.setState({ avisoVoz: t }),
     });
     aoReceber((m) => this.mensagem(m));
@@ -240,7 +249,7 @@ export class ControleDeVoz {
       if (final) this.mostrarOuvido(limpo);
       return;
     }
-    if (!chamou && this.abertaSozinha && ehSoBarulho(limpo, /\?\s*$/.test(this.falante.dito))) {
+    if (!chamou && this.abertaSozinha && ehSoBarulho(limpo, this.eraPergunta)) {
       if (final) this.mostrarOuvido(limpo);
       return;
     }
