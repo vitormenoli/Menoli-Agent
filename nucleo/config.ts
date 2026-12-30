@@ -21,6 +21,7 @@ export function configPadrao(): Config {
     reserva: [],
     provedores: {},
     niveis: {},
+    acessoArquivos: 'pastas',
     pastasBusca: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
@@ -113,6 +114,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     reserva: lista(m.reserva, atual.reserva).filter((id) => ids.includes(id) && id !== cerebro),
     provedores,
     niveis,
+    acessoArquivos: um(m.acessoArquivos, ['pastas', 'pc'], atual.acessoArquivos),
     pastasBusca: lista(m.pastasBusca, atual.pastasBusca),
     trabalhador: {
       agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),

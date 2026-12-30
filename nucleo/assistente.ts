@@ -210,7 +210,7 @@ export class Assistente {
   }
 
   private ajuda(): string {
-    return 'Posso abrir programas e sites, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
+    return 'Posso abrir programas e sites, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
   private async porIa(turno: Turno, texto: string): Promise<void> {
@@ -314,11 +314,19 @@ export class Assistente {
     }
     const extra = f.perguntar?.(v.args) ?? null;
     const suspeita = turno.origem === 'ia' && this.temExterno && !f.soLeitura;
-    if (nivel === 'confirmar' || suspeita || extra) {
+    const exigencia = f.exige?.(v.args, config) ?? null;
+    if (nivel === 'confirmar' || suspeita || exigencia || extra) {
+      let detalhe: string;
+      // Se já dá para saber que não vai funcionar, nem pergunta.
+      try { detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · '); } catch (e) {
+        if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, e instanceof Error ? e.message : e);
+        return { texto: e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`, erro: true };
+      }
+      if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: extra?.titulo ?? f.titulo,
-        detalhe: (extra?.detalhe ?? f.detalhe?.(v.args, config) ?? Object.values(v.args).join(' · ')) + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
-        ...(suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
+        detalhe: detalhe + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
+        ...(exigencia ? { motivo: exigencia } : suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
       });
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       if (!aceita) {

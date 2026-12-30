@@ -10,7 +10,8 @@ import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
-import { buscar, dentroDasPastas } from '../servidor/ferramentas/arquivos';
+import { Lugares } from '../servidor/lugares';
+import { buscar } from '../servidor/ferramentas/arquivos';
 import { escolherPrograma, PcDeVerdade } from '../servidor/ferramentas/computador';
 import { Plugins } from '../servidor/plugins';
 import { lerEvento, travarOpenCode } from '../servidor/provedores/agentes';
@@ -144,11 +145,14 @@ describe('arquivos', () => {
     expect((await buscar('contrato', [raiz], new AbortController().signal)).achados).toHaveLength(1);
   });
   it('não sai das pastas liberadas, nem por atalho', async () => {
-    await expect(dentroDasPastas('../segredo.txt', [raiz])).rejects.toThrow('fora das pastas');
-    await expect(dentroDasPastas(join(raiz, 'fuga', 'segredo.txt'), [raiz])).rejects.toThrow('fora das pastas');
-    await expect(dentroDasPastas(join(pasta, 'segredo.txt'), [raiz])).rejects.toThrow('fora das pastas');
-    await expect(dentroDasPastas('x', [])).rejects.toThrow('Nenhuma pasta');
-    expect(await dentroDasPastas('sub/Contrato João 2026.txt', [raiz])).toContain('Contrato');
+    const l = new Lugares(join(pasta, 'casa'), [], false);
+    const ver = (c: string, pastas = [raiz]) => l.conferir(c, { acessoArquivos: 'pastas', pastasBusca: pastas });
+    await expect(ver('../segredo.txt')).rejects.toThrow('fora das pastas');
+    await expect(ver(join(raiz, 'fuga', 'segredo.txt'))).rejects.toThrow('fora das pastas');
+    await expect(ver(join(raiz, 'fuga', 'nova', 'x.txt'))).rejects.toThrow('fora das pastas');
+    await expect(ver(join(pasta, 'segredo.txt'))).rejects.toThrow('fora das pastas');
+    await expect(ver('x', [])).rejects.toThrow('Nenhuma pasta');
+    expect(await ver('sub/Contrato João 2026.txt')).toMatchObject({ existe: true });
   });
 });
 

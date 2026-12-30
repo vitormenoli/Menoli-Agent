@@ -63,6 +63,18 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
   if (arquivo) return { acao: 'buscar_arquivos', args: { termo: arquivo } };
 
+  // "na área de trabalho" e parecidos no fim da frase dizem o lugar.
+  const comLugar = (t: string): string => {
+    const m = /^(.+?) (?:n[oa]s?|em|dentro d[eoa]s?) (?:meus? |minhas? |pasta (?:d[eoa]s? )?)*(area de trabalho|desktop|documentos|downloads|imagens|fotos|videos|musicas)$/.exec(normalizar(t));
+    return m ? `${m[2]}/${limparPontas(t.slice(0, m[1]!.length))}` : t;
+  };
+  const pasta = depois(/^(?:cri[ae]|criar|faz|faca)(?: (?:uma|a))?(?: nova)? pasta\b(?: (?:chamada|com (?:o )?nome(?: de)?|de nome))?/);
+  if (pasta) return { acao: 'criar_pasta', args: { caminho: comLugar(pasta) } };
+  const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
+  if (ver) return { acao: 'listar_pasta', args: { caminho: ver } };
+  const abrirPasta = depois(/^(?:abr[ae]|abrir)(?: (?:a|minha))? pasta\b(?: d[eoa]s?\b)?/);
+  if (abrirPasta) return { acao: 'abrir_arquivo', args: { caminho: abrirPasta } };
+
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);
   if (lembrar !== null) {
     const q = extrairQuando(lembrar, agora);

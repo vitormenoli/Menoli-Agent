@@ -48,7 +48,9 @@ export interface Ferramenta {
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */
   frases?: string[];
   /** Frase mostrada no pedido de confirmação. */
-  detalhe?(args: Args, config: Readonly<Config>): string;
+  detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
+  /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
+  exige?(args: Args, config: Readonly<Config>): string | null;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 

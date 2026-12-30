@@ -404,7 +404,9 @@ function ArquivosEAgentes() {
   const t = c.trabalhador;
   return (
     <div className="grade">
-      <Pastas titulo="Pastas onde eu procuro arquivos" dica="Fora delas eu não enxergo nada. Só abro documentos, imagens, áudio e vídeo, nunca programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />
+      <div className="campo"><span>Onde eu mexo em arquivos</span><Escolha nome="Onde eu mexo em arquivos" valor={c.acessoArquivos} opcoes={[['pastas', 'Só nas pastas escolhidas'], ['pc', 'PC inteiro']]} aoMudar={(acessoArquivos) => configurar({ acessoArquivos })} />
+        <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar sempre pergunta e vai para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
+      {c.acessoArquivos === 'pastas' && <Pastas titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
       <Pastas titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
       <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} /></div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />

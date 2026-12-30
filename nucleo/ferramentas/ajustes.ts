@@ -25,6 +25,8 @@ export interface Painel {
   apertar(): Promise<number>;
   /** Deixa qualquer pessoa falar por 10 minutos, ou volta a ouvir só o dono. Falso se o filtro não está em uso. */
   convidado(sim: boolean): boolean;
+  /** Liga "só a minha voz", se a pessoa já ensinou a voz dela. Desligar é só por clique. */
+  soDono(): Promise<boolean>;
   /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
   desligarSemCensura(): boolean;
 }
@@ -215,8 +217,9 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     {
       nome: 'ouvir_convidado', titulo: 'Ouvir um convidado', grupo: 'ajustes', nivel: 'livre', semExterno: true,
       descricao: 'Com "Só a minha voz" ligado, deixa outra pessoa falar por 10 minutos, ou volta a ouvir só o dono. Só quando a pessoa pedir.',
-      parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono'] } }, ['quem']),
-      executar: ({ quem }) => {
+      parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono', 'so_dono'] } }, ['quem']),
+      executar: async ({ quem }) => {
+        if (quem === 'so_dono') return { texto: (await p.soDono()) ? 'Pronto, agora só ouço você. Para desligar, vá em Configurações, na aba Voz.' : 'Ainda não conheço a sua voz, então continuo ouvindo qualquer pessoa. Leia as 5 frases em Configurações, na aba Voz.' };
         const vale = p.convidado(quem === 'qualquer');
         if (quem !== 'qualquer') return { texto: 'Pronto, voltei a ouvir só você.' };
         return { texto: vale ? 'Pode falar. Escuto qualquer pessoa por 10 minutos.' : 'Já ouço qualquer pessoa. "Só a minha voz" está desligado.' };

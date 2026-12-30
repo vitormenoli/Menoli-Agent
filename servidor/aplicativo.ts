@@ -19,6 +19,9 @@ import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Cofre } from './cofre';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
+import { ferramentasDeMexer } from './ferramentas/mexer';
+import { paraLixeira } from './lixeira';
+import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
@@ -119,10 +122,11 @@ export class Aplicativo {
       titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
       texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
     }));
+    const lugares = new Lugares();
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c)), ...ferramentasDeServico(this.servicos),
-      ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares), ...ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes')),
+      ...ferramentasDeServico(this.servicos), ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
     this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
     this.modeloDono = new InstaladorDeVozes(pastaVozes, () => this.ajustarDono(), [MODELO_DONO]);
@@ -201,6 +205,11 @@ export class Aplicativo {
       cerebros: () => this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) })),
       modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
       convidado: (sim) => this.dono.convidar(sim),
+      soDono: async () => {
+        if (!this.dono.estado().temPerfil || ler().voz.ouvir !== 'embutido') return false;
+        await this.naFila(() => this.configurar({ voz: { soMinha: true } }));
+        return this.dono.convidar(false);
+      },
       desligarSemCensura: () => this.desligarSemCensura(),
       aparelhos: () => this.aparelhos,
       apertar: async () => {

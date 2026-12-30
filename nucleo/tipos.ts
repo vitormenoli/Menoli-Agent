@@ -97,6 +97,8 @@ export interface Config {
   reserva: string[];
   provedores: Record<string, ConfigProvedor>;
   niveis: Record<string, Nivel>;
+  /** Mexer em arquivos só nas pastas liberadas, ou no PC inteiro menos sistema e segredos. */
+  acessoArquivos: 'pastas' | 'pc';
   pastasBusca: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];
