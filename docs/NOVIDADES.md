@@ -1,5 +1,11 @@
 # Novidades
 
+## 0.5.0
+
+Em preparação: ainda não dá para baixar.
+
+- **Resolve o erro da tela.** "Que erro é esse?" e ele olha a janela da frente, com a sua permissão de sempre, e diz o que é, por que acontece e o que fazer agora. Se o passo for um comando, ele aparece em um bloco com botão de copiar, e nunca roda sozinho. "Não funcionou" continua do mesmo ponto. Ainda não testado com uma IA de verdade.
+
 ## 0.4.0
 
 Em preparação: ainda não dá para baixar.

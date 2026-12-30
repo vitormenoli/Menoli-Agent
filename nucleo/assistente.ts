@@ -2,6 +2,7 @@ import { autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco } from './internet';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { semConversa } from './erro';
+import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
@@ -13,7 +14,7 @@ import { interpretarVarios, type Pedido } from './intencoes';
 import type { DoServidor } from './protocolo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
-import { AVISO_TELA } from './ferramentas/tela';
+import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
 import { SEM_CENSURA } from './semCensura';
 import { separarAtivacao } from './texto';
 import { novoId, type Atividade, type Origem, type Rotina } from './tipos';
@@ -33,6 +34,8 @@ export interface Dependencias {
   /** O modelo local do modo sem censura, que só existe com o modo ligado. */
   semCensura?(): Provedor;
   emitir(m: DoServidor): void;
+  /** Nome da conta e do computador: não saem em pesquisa de erro. */
+  nomesPrivados?: readonly string[];
   agora?: () => Date;
   prazoConfirmacaoMs?: number;
 }
@@ -64,7 +67,7 @@ const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true }
+interface Turno { id: string; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'tela'].includes(f.grupo);
 
@@ -78,10 +81,14 @@ const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((o
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
 export class Assistente {
   /** Conversa normal, guardada de lado enquanto o modo sem censura está ligado. Nulo: modo desligado. */
-  private normal: { historico: Mensagem[]; temExterno: boolean } | null = null;
+  private normal: { historico: Mensagem[]; temExterno: boolean; viuErro: boolean } | null = null;
   private historico: Mensagem[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
   private temExterno = false;
+  /** Uma foto da tela ou um erro entrou na conversa: o que a IA pesquisar passa por uma limpeza antes. */
+  private viuErro = false;
+  /** Por quantos pedidos "não funcionou" ainda é sobre o último erro. */
+  private erroAberto = 0;
   /** De onde vieram as fontes desta conversa. */
   private vistos = new Set<string>();
   private conversa = 0;
@@ -175,7 +182,20 @@ export class Assistente {
       const temIa = config.cerebro !== 'comandos' || this.semCensura;
       // Com anexo, o pedido é sobre ele, e só a IA consegue ler. Um texto enorme também não é um comando.
       const porComando = texto.length <= 8000 && !(trouxe && temIa);
-      const pedidos = porComando && texto ? this.porRegras(texto) : null;
+      let pedidos = porComando && texto ? this.porRegras(texto) : null;
+      const erro = turno.separado ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
+      this.erroAberto = Math.max(0, this.erroAberto - 1);
+      // "Pesquisa esse erro" não é uma pesquisa pelas palavras "esse erro".
+      if (erro && (!pedidos || pedidos.every((p) => p.acao.startsWith('pesquisar')))) {
+        if (config.cerebro === 'comandos') return solto ? this.calarSe(turno) : this.responder(turno, `Para explicar um erro eu preciso de uma IA que entenda imagens, como ${IA_QUE_VE}. Escolha em Configurações, na aba Cérebro.`);
+        const semTela = erro === 'tela' ? await this.semTela() : null;
+        // Sem nada na conversa, a IA só repetiria o motivo.
+        if (semTela && !solto && !this.historico.length) return this.responder(turno, `${semTela} Se preferir, copie o texto do erro e cole aqui.`, { erro: true });
+        turno.erro = { tipo: erro, ...(semTela ? { semTela } : {}) };
+        this.erroAberto = 2;
+        this.viuErro = true;
+        pedidos = null;
+      }
       if (pedidos && !(temIa && pedidos.some((p) => this.d.registro.obter(p.acao)?.pronta?.() === false))) {
         await this.porRegra(turno, texto, pedidos);
       } else if (!temIa) {
@@ -194,9 +214,23 @@ export class Assistente {
     }
   }
 
+  /** Por que não dá para olhar a tela agora. Só confere, sem perguntar nem fotografar. */
+  private async semTela(): Promise<string | null> {
+    const f = this.d.registro.obter('ver_tela');
+    if (!f) return null;
+    const { config } = this.d.deposito.ler();
+    if (this.d.registro.nivelDe(f, config) === 'bloqueada') return `"${f.titulo}" está bloqueada nas configurações.`;
+    try { await f.detalhe?.({}, config); return null; } catch (e) {
+      if (e instanceof ErroFerramenta) return e.message;
+      throw e;
+    }
+  }
+
   private falhou(turno: Turno, e: unknown): void {
     if (turno.controle.signal.aborted) return;
-    this.responder(turno, e instanceof ErroProvedor || e instanceof ErroFerramenta ? e.message : 'Algo deu errado aqui dentro. Tente de novo.', { erro: true });
+    // O provedor só diz "erro 400" quando o modelo não aceita imagem.
+    const cego = turno.viuTela && e instanceof ErroProvedor && e.codigo === 'config' ? ` Talvez o modelo em uso não entenda imagens. Tente ${IA_QUE_VE}, em Configurações, na aba Cérebro.` : '';
+    this.responder(turno, e instanceof ErroProvedor || e instanceof ErroFerramenta ? e.message + cego : 'Algo deu errado aqui dentro. Tente de novo.', { erro: true });
     if (!(e instanceof ErroProvedor || e instanceof ErroFerramenta)) console.error('[assistente]', semConversa(e));
   }
 
@@ -238,17 +272,19 @@ export class Assistente {
   ligarSemCensura(): void {
     if (this.normal) return;
     this.cancelar();
-    this.normal = { historico: this.historico, temExterno: this.temExterno };
+    this.normal = { historico: this.historico, temExterno: this.temExterno, viuErro: this.viuErro };
     this.esquecerConversa();
   }
 
   /** Apaga a conversa do modo e volta para a normal, sem interromper o pedido em andamento. */
   desligarSemCensura(): void {
     if (!this.normal) return;
-    const { historico, temExterno } = this.normal;
+    const { historico, temExterno, viuErro } = this.normal;
     this.normal = null;
     this.historico = historico;
     this.temExterno = temExterno;
+    this.viuErro = viuErro;
+    this.erroAberto = 0;
     this.conversa++;
   }
 
@@ -268,6 +304,8 @@ export class Assistente {
   esquecerConversa(): void {
     this.historico = [];
     this.temExterno = false;
+    this.viuErro = false;
+    this.erroAberto = 0;
     this.vistos.clear();
     this.conversa++;
   }
@@ -400,7 +438,7 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).concat(turno.feito).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (turno.solto ? `\n${SOLTO}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }]);
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
@@ -414,6 +452,7 @@ export class Assistente {
         atual.imagens = [...(atual.imagens ?? []), imagem];
         atual.texto = `${atual.texto}\n\n(${AVISO_TELA})`;
         this.temExterno = true;
+        turno.viuTela = this.viuErro = true;
         // O ok da pessoa foi para esta IA, não para as reservas.
         fila.length = 1;
       }
@@ -505,6 +544,10 @@ export class Assistente {
     if (!f) return { texto: `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
     const v = validar(f.parametros, cru);
+    if (v.ok && turno.origem === 'ia' && !turno.separado) {
+      const naoPode = this.travaDoErro(turno, f, v.args);
+      if (naoPode) return { texto: naoPode, erro: true };
+    }
     if (!v.ok) return { texto: v.erro === 'faltou quando' ? 'Para quando? Diga, por exemplo, "às três da tarde" ou "daqui a 10 minutos".' : `Não consegui: ${v.erro}.`, erro: true };
 
     const config = this.d.deposito.ler().config;
@@ -567,6 +610,7 @@ export class Assistente {
       if (solta && !f.soLeitura) turno.sozinho++;
       turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
+      if (f.grupo === 'tela' && r.imagens?.length) turno.viuTela = this.viuErro = true;
       for (const x of r.fontes ?? []) { const e = mesmoEndereco(x.endereco); if (e) this.vistos.add(e); }
       if (r.fontes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'fontes', id: turno.id, fontes: r.fontes });
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
@@ -635,6 +679,19 @@ export class Assistente {
     if (falhas) linhas.push(`Fiz ${total - falhas} de ${total} passos.`);
     if (paraIa.length) linhas.push(`Faltam estes passos, faça você agora: ${paraIa.join('; ')}`);
     return { texto: linhas.join('\n') || `Pronto, ${r.nome}.`, fala: emVoz.join(' ') || `Pronto, ${r.nome}.`, resumo: `${r.nome}, ${total - falhas} de ${total} ${total === 1 ? 'passo' : 'passos'}` };
+  }
+
+  /** Em um pedido sobre erro, a IA explica e oferece. A pessoa responde, e aí valem as permissões de sempre. */
+  private travaDoErro(turno: Turno, f: Ferramenta, args: Record<string, unknown>): string | null {
+    if (turno.erro) {
+      if (['ver_tela', 'acompanhar_tela'].includes(f.nome) && turno.erro.tipo !== 'tela') return 'A pessoa não pediu para olhar a tela agora. Continue pelo que já está na conversa e, se precisar ver, pergunte se pode olhar.';
+      if (!f.soLeitura) return `Neste pedido você só explica. Ofereça "${f.titulo}" com uma pergunta e espere a resposta da pessoa.`;
+    }
+    if (this.viuErro && f.nome.startsWith('pesquisar')) {
+      args.termo = limparErroParaPesquisa(String(args.termo ?? ''), this.d.nomesPrivados);
+      if (!args.termo) return 'Não pesquisei: só tinha dados que não podem sair deste PC. Use só a mensagem ou o código do erro.';
+    }
+    return null;
   }
 
   /** O que não acontece com o modo ligado, nem com confirmação. */

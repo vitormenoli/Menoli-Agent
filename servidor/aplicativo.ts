@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
@@ -116,6 +117,9 @@ const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
+/** Costumam ser o nome da pessoa, e aparecem no meio das mensagens de erro. */
+const nomesDestePc = (): string[] => { try { return [userInfo().username, hostname()]; } catch { return [hostname()]; } };
+
 /** Quanto a resposta espera uma voz que ainda está carregando. */
 const ESPERA_FRIA_MS = 3000;
 /** Sem som do Google até aqui, a voz do PC assume. */
@@ -284,6 +288,7 @@ export class Aplicativo {
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
       jogando: () => this.jogo.ligado,
+      nomesPrivados: nomesDestePc(),
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       telaAgora: async () => { this.olhos.conferir(); return this.olhos.estado().ate ? (await this.olhos.ver()).imagem : null; },
