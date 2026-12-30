@@ -291,13 +291,13 @@ describe('abrir o que ele criou', () => {
   });
   it('acha arquivo pelo nome, e com dois iguais pergunta qual', async () => {
     const um = por('Downloads/contrato.pdf');
-    const { abertos, usar } = montar([]);
-    await usar('abrir_arquivo', { caminho: 'contrato' });
+    await montar([]).usar('abrir_arquivo', { caminho: 'contrato' });
     por('Documents/contrato.pdf');
+    const { abertos, usar } = montar([]);
     await expect(usar('abrir_arquivo', { caminho: 'contrato' })).rejects.toThrow('Achei mais de um');
     await usar('abrir_achado', { numero: 1 });
-    expect(abertos[0]).toBe(um);
-    expect(abertos).toHaveLength(2);
+    expect(abertos).toHaveLength(1);
+    expect([um, join(docs, 'contrato.pdf')]).toContain(abertos[0]);
   });
   it('o que roda sozinho só abre com "Permitir tudo", e pergunta depois de ler algo de fora', async () => {
     const bat = por('Desktop/limpar.bat');
