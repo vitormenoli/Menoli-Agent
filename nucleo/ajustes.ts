@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico', 'teleprompter'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -174,6 +174,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (jeito) return { acao: 'ajustar', args: { opcao: 'jeito', valor: jeito.slice(0, 120) } };
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
+
+  if (/\bteleprompter\b/.test(n) && /\b(?:espelh\w*|desespelh\w*|velocidade|rapido|devagar|lento|letra|fonte|maior|menor|voz|acelera|desacelera)\b/.test(n) && !/^(?:como|o que|qual|por ?que)\b/.test(n)) return { acao: 'ajustar', args: { opcao: 'teleprompter', valor: texto.slice(0, 120) } };
 
   if (/^(?:(?:des|re)?lig(?:a|ue|ar)|desativ(?:a|e|ar)|ativ(?:a|e|ar)|(?:nao )?(?:pode |deixo voce |deixa de |para de )?us(?:a|e|ar)|fica sem|(?:nao )?pode (?:acessar|entrar n)) ?(?:a |o )?(?:sua |seu )?(?:acesso (?:a |à )?)?(?:a )?(?:internet|web)(?: agora| de novo)?$/.test(n)) return { acao: 'ajustar', args: { opcao: 'internet', valor: /^(?:deslig|desativ|nao|para|deixa de|fica sem)/.test(n) ? 'não' : 'sim' } };
 

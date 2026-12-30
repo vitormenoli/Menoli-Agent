@@ -76,6 +76,12 @@ async function iniciar(): Promise<void> {
   ipcMain.on('iniciar-sozinho', (e, ligar: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof ligar === 'boolean') definirInicio(ligar); });
   // Fora do pacote, o que abriria seria o Electron puro.
   ipcMain.handle('como-inicia', (e) => (e.senderFrame && daCasa(e.senderFrame.url) && app.isPackaged ? abreSozinho() : null));
+  // O teleprompter pedido por voz não tem o clique que o navegador exige para abrir em tela cheia.
+  ipcMain.on('tela-cheia', (e, sim: unknown) => {
+    if (!janela || !e.senderFrame || !daCasa(e.senderFrame.url) || typeof sim !== 'boolean') return;
+    if (sim) mostrar();
+    janela.setFullScreen(sim);
+  });
   ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
   ipcMain.on('erro-na-tela', (e, texto: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof texto === 'string') registro.anotar(`[janela] ${texto.slice(0, 300)}`); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });

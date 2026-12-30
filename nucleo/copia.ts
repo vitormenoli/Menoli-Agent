@@ -21,7 +21,7 @@ export interface Copia {
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
 
-const GOSTOS = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'aprender', 'corpo', 'forma', 'qualidade'] as const satisfies ReadonlyArray<keyof Config>;
+const GOSTOS = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'aprender', 'corpo', 'forma', 'qualidade', 'teleprompter'] as const satisfies ReadonlyArray<keyof Config>;
 const GOSTOS_DA_VOZ = ['paciencia', 'interromper', 'grafias', 'rigor', 'vozEmbutida', 'vozGoogle', 'velocidade', 'tom', 'volume'] as const satisfies ReadonlyArray<keyof Config['voz']>;
 const soEstes = (de: object, chaves: readonly string[]): Record<string, unknown> => Object.fromEntries(Object.entries(de).filter(([k]) => chaves.includes(k)));
 const gostos = (de: unknown): Record<string, unknown> => {

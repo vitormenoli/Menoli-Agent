@@ -217,6 +217,26 @@ describe('pedido inteiro, com pausas no meio', () => {
     expect(pedidos.at(-1)).toBe('terminei de gravar');
     useEstado.setState((s) => ({ retrato: { ...s.retrato!, gravacao: null } }));
   });
+  it('com o teleprompter aberto, o roteiro falado não vira pedido, as ordens valem e o nome continua chamando', () => {
+    voz({ semNome: true });
+    const tele = () => useEstado.getState().teleprompter;
+    entregar({ tipo: 'teleprompter', titulo: 'r.md', texto: 'Oi pessoal, hoje eu vou mostrar uma coisa.\n\nPausa.\n\nE agora abre o bloco de notas comigo.' } as DoServidor);
+    const antes = pedidos.length;
+    fala('oi pessoal, hoje eu vou mostrar uma coisa');
+    vi.advanceTimersByTime(5000);
+    fala('continua');
+    expect(tele()).toMatchObject({ rolando: true });
+    fala('pausa');
+    expect(tele()).toMatchObject({ rolando: true });
+    fala('Menoli, pausa');
+    expect(tele()).toMatchObject({ rolando: false });
+    expect(pedidos).toHaveLength(antes);
+    fala('Menoli, que horas são?');
+    vi.advanceTimersByTime(5000);
+    expect(pedidos.slice(antes)).toEqual(['que horas são?']);
+    fala('fecha o teleprompter');
+    expect(tele()).toBeNull();
+  });
   it('barulho não segura a janela aberta para sempre', () => {
     fala('Menoli');
     for (let i = 0; i < 8; i++) { vi.advanceTimersByTime(1400); eu().daEscuta({ tipo: 'comecou' }); eu().daEscuta({ tipo: 'descartada' }); }

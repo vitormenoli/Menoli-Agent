@@ -13,6 +13,7 @@ Em preparação: ainda não dá para baixar.
 - **NVIDIA na aba Cérebro.** Com uma chave gratuita da NVIDIA, dá para usar os modelos abertos que ela hospeda, como Nemotron e Kimi. Tem limite de pedidos por minuto. Ainda não testada com uma chave de verdade.
 - **Brilho mais suave.** O núcleo não vira mais uma luz branca quando você fala ou ele responde. Para ajustar, diga "menos brilho" ou use Configurações, em Aparência.
 - **Modo gravação.** Diga "comecei a gravar" e ele fica mudo, segura avisos, lembretes e rotinas com horário e solta a placa de vídeo. "Marca aí, corta esse erro" anota o tempo, e no fim ele mostra a lista e pode salvar em um arquivo. Não mexe no OBS.
+- **Teleprompter.** "Abre o teleprompter com o roteiro X", ou com o texto que você colou. Tela cheia, com velocidade, letra e espelho por voz ou teclado, e pode acompanhar a sua fala. O roteiro não vai para a IA.
 - **Faxina.** "O que está ocupando espaço?" mostra repetidos, instaladores velhos, maiores arquivos e pastas vazias. Você escolhe o que sai, e tudo vai para a Lixeira depois do seu ok. Vídeos e projetos de editor nunca entram.
 
 - **Jeitos de falar.** Normal, direto, brincalhão, professor, calmo ou um descrito por você. Diga "fala de um jeito mais engraçado" ou escolha em Configurações, na aba Cérebro. Muda só o tom, nunca as permissões.

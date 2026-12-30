@@ -14,6 +14,7 @@ import { PrimeiraVez } from './PrimeiraVez';
 import { Anexos } from './Anexos';
 import { Fontes, Janela, Medidor } from './Pecas';
 import { Espera } from './Socorro';
+import { Teleprompter } from './Teleprompter';
 
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
 
@@ -283,6 +284,7 @@ function Recados() {
 }
 
 export function App({ voz }: { voz: ControleDeVoz }) {
+  const roteiro = useEstado((s) => s.teleprompter !== null);
   const retrato = useEstado((s) => s.retrato);
   const ligado = useEstado((s) => s.ligado);
   const estado = useEstado(estadoVisual);
@@ -305,7 +307,8 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const parado = estado === 'dormindo';
   return (
     <>
-      <Palco />
+      {/* Com o teleprompter aberto, o núcleo sai para a placa de vídeo ficar livre. */}
+      {!roteiro && <Palco />}
       {!retrato && <Espera />}
       {retrato && (
         <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
@@ -339,6 +342,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       )}
       {janela === 'config' && <Configuracoes />}
       {janela === 'conversa' && <Conversa />}
+      {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Confirmacao />
       <Recados />

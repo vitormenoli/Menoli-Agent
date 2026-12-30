@@ -7,6 +7,7 @@ import { interpretarForma } from './formas';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
 import { interpretarInternet } from './internet';
+import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -121,6 +122,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const gravacao = interpretarGravacao(texto);
   if (gravacao) return gravacao;
+
+  const roteiro = interpretarTeleprompter(texto);
+  if (roteiro) return roteiro;
 
   const leitura = interpretarLeitura(texto);
   if (leitura) return leitura;

@@ -252,6 +252,16 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .conversa { display: grid; gap: 14px; align-content: start; } .conversa article b { color: var(--cor); font-size: 14px; font-weight: 500; } .conversa .voce b { color: var(--suave); } .conversa article p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rodape { padding: 14px 24px; border-top: 1px solid var(--linha); }
 
+.teleprompter { position: fixed; inset: 0; z-index: 8; background: #000; color: #fff; overflow: hidden; }
+.teleprompter.quieto { cursor: none; }
+.janela-do-roteiro { position: absolute; inset: 0; overflow: hidden; line-height: 1.35; font-weight: 600; }
+.folha { position: absolute; top: 36vh; left: 50%; width: min(86vw, 21em); margin-left: calc(min(86vw, 21em) / -2); padding-bottom: 100vh; will-change: transform; }
+.folha p { margin: 0 0 .7em; overflow-wrap: break-word; }
+.linha-de-leitura { position: absolute; top: calc(36vh + .3em); left: 1.2vw; border: .32em solid transparent; border-left-color: var(--cor); border-right: 0; }
+.controles { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 10px; font-size: 14px; border-radius: 14px; background: #141816; border: 1px solid #39413d; transition: opacity .25s; }
+.quieto .controles { opacity: 0; pointer-events: none; } .controles span { display: flex; align-items: center; gap: 6px; } .controles small { color: #c5cec9; font-size: 13px; } .controles .falta { flex-basis: 100%; text-align: center; }
+.controles button, .colar-roteiro button { min-height: 36px; padding: 6px 13px; border: 1px solid #4b5550; border-radius: 9px; color: #fff; } .controles button:hover, .colar-roteiro button:hover:enabled { border-color: var(--cor); } .controles button[aria-pressed='true'] { background: var(--cor); color: #000; } .colar-roteiro button:disabled { opacity: .5; }
+.colar-roteiro { position: absolute; inset: 0; margin: auto; width: min(760px, 90vw); height: min(560px, 84vh); display: grid; grid-template-rows: auto 1fr auto; gap: 12px; font-size: 16px; } .colar-roteiro textarea { padding: 14px; resize: none; color: #fff; background: #141816; border: 1px solid #4b5550; border-radius: 12px; font: inherit; } .colar-roteiro div { display: flex; gap: 8px; }
 .recados { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 12; width: min(420px, calc(100vw - 32px)); }
 .recado { background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 13px; padding: 12px 42px 12px 16px; position: relative; animation: chega .3s ease-out; box-shadow: 0 12px 40px rgb(0 0 0 / .35); }
 .recado.ok b { color: var(--cor); } .recado.erro b { color: var(--ruim); } .recado p { font-size: 14px; overflow-wrap: anywhere; } .recado button { position: absolute; top: 9px; right: 8px; padding: 5px; color: var(--suave); }
