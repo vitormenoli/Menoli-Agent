@@ -22,13 +22,17 @@ const JUNTAS = 600;
 /** O servidor não tem voz para pôr no lugar: esta frase sai pela voz do sistema. */
 class SemVozNoServidor extends Error {}
 
-interface Frase { texto: string; som?: Promise<Som>; corte?: AbortController }
+/** Entrega um texto longo aos poucos, para a voz não precisar dele inteiro na fila. */
+export interface FonteDeLeitura { proxima(): string | null; comecou(): void; acabou(): void; calou(): void }
+
+interface Frase { texto: string; lida?: true; som?: Promise<Som>; corte?: AbortController }
 
 /** Fala frase por frase, para começar antes de a resposta inteira chegar. */
 export class Falante {
   /** Tudo que foi falado nesta resposta, para separar eco de interrupção. */
   dito = '';
   private fila: Frase[] = [];
+  private fonte: FonteDeLeitura | null = null;
   private sobra = '';
   private tocando = false;
   private geracao = 0;
@@ -87,8 +91,26 @@ export class Falante {
 
   falar(texto: string): void { this.adicionar(`${texto}\n`); this.terminar(); }
 
+  /** Lê do começo ao fim, um pedaço por vez, sem o limite das respostas. */
+  ler(fonte: FonteDeLeitura): void {
+    this.calar();
+    this.fonte = fonte;
+    void this.tocar();
+  }
+
+  /** Mantém só a próxima frase na fila, além da que está tocando. */
+  private encher(): void {
+    while (this.fonte && this.fila.length < 1) {
+      const texto = this.fonte.proxima();
+      if (texto === null) return;
+      this.fila.push({ texto, lida: true });
+    }
+  }
+
   calar(): void {
     this.geracao++;
+    const fonte = this.fonte;
+    this.fonte = null;
     this.fila.forEach((f) => f.corte?.abort());
     this.fila = [];
     this.pausado = false;
@@ -100,6 +122,7 @@ export class Falante {
     this.aoRetomar = null;
     this.mudar(false);
     this.dito = '';
+    fonte?.calou();
   }
 
   private enfileirar(cru: string): void {
@@ -110,7 +133,7 @@ export class Falante {
     this.dito = `${this.dito} ${texto}`;
     if (this.dito.length > LIMITE) this.dito = this.dito.padEnd(LIMITE + 1);
     const ultima = this.fila.at(-1);
-    if (c.falar === 'google' && ultima && !ultima.som && ultima.texto.length + texto.length < JUNTAS) { ultima.texto += ` ${texto}`; return; }
+    if (c.falar === 'google' && ultima && !ultima.lida && !ultima.som && ultima.texto.length + texto.length < JUNTAS) { ultima.texto += ` ${texto}`; return; }
     this.fila.push(...(c.falar === 'google' ? [texto] : porArquivo(c) ? emFrases(texto) : [texto]).map((t) => ({ texto: t })));
     if (!this.tocando) void this.tocar();
     else this.adiantar();
@@ -126,17 +149,27 @@ export class Falante {
   private async tocar(): Promise<void> {
     const g = this.geracao;
     this.mudar(true);
-    while (this.fila.length && g === this.geracao) {
+    while ((this.encher(), this.fila.length) && g === this.geracao) {
       const frase = this.fila.shift()!;
       const c = this.b.cfg();
       if (!c) break;
+      if (frase.lida) {
+        this.dito = `${this.dito} ${frase.texto}`.slice(-Math.max(300, frase.texto.length));
+        this.fonte?.comecou();
+        this.encher();
+      }
       try {
         await (frase.som || porArquivo(c) ? this.local(frase).catch((e: unknown) => { if (e instanceof SemVozNoServidor && g === this.geracao) return this.navegador(frase.texto, c); throw e; }) : this.navegador(frase.texto, c));
       } catch (e) {
         if (g === this.geracao) this.b.aoErro(e instanceof Error ? e.message : 'A voz falhou.');
+        if (g === this.geracao && this.fonte) return this.calar();
         this.fila = [];
       }
     }
+    if (g !== this.geracao) return;
+    const fonte = this.fonte;
+    this.fonte = null;
+    fonte?.acabou();
     if (g !== this.geracao) return;
     this.mudar(false);
     this.dito = '';

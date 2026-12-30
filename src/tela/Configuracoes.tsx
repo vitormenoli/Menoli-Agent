@@ -4,6 +4,7 @@ import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { EscolherAutonomo } from './Autonomo';
 import { ehModeloDeVoz, PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../../nucleo/vozGoogle';
 import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
+import { ehDireto, JEITOS, MAX_JEITO } from '../../nucleo/personalidades';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
 import { FORMAS, nuvemDe } from '../../nucleo/formas';
@@ -76,6 +77,18 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
   );
 }
 
+function JeitoDeFalar() {
+  const c = useEstado((s) => s.retrato!.config);
+  return (
+    <div className="jeito">
+      <b>Jeito de falar</b>
+      <Escolha nome="Jeito de falar" valor={c.jeito === 'padrao' && c.direto ? 'direto' : c.jeito} opcoes={JEITOS.map((j) => [j.id, j.nome] as const)} aoMudar={(jeito) => configurar({ jeito, ...(jeito === 'direto' ? {} : { direto: false }) })} />
+      {c.jeito === 'meu' && <Campo nome="Descreva o jeito" dica={`Até ${MAX_JEITO} letras. Exemplo: como um narrador de futebol, animado e curto.`}><Texto valor={c.jeitoMeu} maxLength={MAX_JEITO} aoSalvar={(jeitoMeu) => configurar({ jeitoMeu })} /></Campo>}
+      <p className="dica">Muda só o tom das palavras. O que eu posso fazer e o que eu pergunto antes continuam iguais.</p>
+    </div>
+  );
+}
+
 export function Cerebro({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const [visto, setVisto] = useState(r.config.cerebro);
@@ -96,7 +109,8 @@ export function Cerebro({ simples }: { simples?: boolean }) {
         {p ? <AjusteProvedor key={p.id} p={p} /> : <p className="dica">Funciona sem internet e sem conta: programas, sites, tarefas, lembretes, agenda, notas, arquivos e estado do PC. Para conversar livremente, escolha uma IA.</p>}
         <div className="usar">
           {usando ? <p className="bom">É o cérebro em uso.</p> : <button className="principal" onClick={() => configurar({ cerebro: visto })}>Usar {p?.nome ?? 'só comandos'}</button>}
-          {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={r.config.direto} aoMudar={(direto) => configurar({ direto })} />}
+          {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={ehDireto(r.config)} aoMudar={(direto) => configurar({ direto, ...(!direto && r.config.jeito === 'direto' ? { jeito: 'padrao' } : {}) })} />}
+          {!simples && r.config.cerebro !== 'comandos' && <JeitoDeFalar />}
           {p && !simples && !usando && <Chave nome="Usar como reserva" dica="Entra se o principal falhar. A conversa também vai para ele." ligada={r.config.reserva.includes(p.id)} aoMudar={(v) => configurar({ reserva: v ? [...r.config.reserva, p.id] : r.config.reserva.filter((x) => x !== p.id) })} />}
         </div>
       </div>

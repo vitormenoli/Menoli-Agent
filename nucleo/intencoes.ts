@@ -4,6 +4,7 @@ import { interpretarAjuste } from './ajustes';
 import { numeroDito } from './assunto';
 import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
+import { interpretarLeitura } from './leitura';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -90,6 +91,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
+
+  const leitura = interpretarLeitura(texto);
+  if (leitura) return leitura;
 
   const faxina = interpretarFaxina(n);
   if (faxina) return faxina;

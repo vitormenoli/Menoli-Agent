@@ -1,3 +1,4 @@
+import { acharJeito, ehDireto, JEITOS } from '../personalidades';
 import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
 import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos } from '../autonomo';
 import { esquema } from '../esquema';
@@ -38,7 +39,7 @@ export interface Painel {
 }
 
 type Mudanca = Record<string, unknown>;
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'autonomo', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo só liga depois do clique na confirmação. */
@@ -230,8 +231,15 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       }
       case 'modo_direto': {
         const quer = ligar(valor);
-        if (quer === c.direto) return semMudar(quer ? 'Já estou no modo direto.' : 'O modo direto já está desligado.');
-        return { m: { direto: quer }, texto: quer ? 'Modo direto ligado. Agora vou sem rodeio.' : 'Certo, voltei ao meu jeito normal.' };
+        if (quer === ehDireto(c)) return semMudar(quer ? 'Já estou no modo direto.' : 'O modo direto já está desligado.');
+        return { m: { direto: quer, ...(!quer && c.jeito === 'direto' ? { jeito: 'padrao' } : {}) }, texto: quer ? 'Modo direto ligado. Agora vou sem rodeio.' : 'Certo, voltei ao meu jeito normal.' };
+      }
+      case 'jeito': {
+        const novo = acharJeito(valor);
+        if (!novo) throw new ErroFerramenta('Que jeito? Pode ser direto, brincalhão, professor, calmo ou normal, ou descreva o seu.');
+        const nome = JEITOS.find((j) => j.id === novo.jeito)!.nome.toLowerCase();
+        const semIa = c.cerebro === 'comandos' ? ' Vai aparecer quando você escolher uma IA: sem ela, minhas respostas são prontas.' : '';
+        return { m: { ...novo, ...(novo.jeito === 'padrao' ? { direto: false } : {}) }, texto: `${novo.jeito === 'padrao' ? 'Certo, voltei ao meu jeito normal.' : novo.jeito === 'meu' ? `Combinado, vou falar assim: ${novo.jeitoMeu}.` : `Combinado, jeito ${nome}.`}${semIa}` };
       }
       case 'ensinar_nome':
         p.emitir({ tipo: 'mostrar', aba: 'voz' });
@@ -255,7 +263,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome, perguntar_antes ("sim") e autonomo ("sim", "sim por 2 horas" ou "não": fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), ensinar_nome, perguntar_antes ("sim") e autonomo ("sim", "sim por 2 horas" ou "não": fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
@@ -273,6 +281,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && p.ler().voz.mutado && ['mutar', 'escuta', 'sem_nome'].includes(String(a.opcao)) && !/\bmic|\bmut|desmut|\bouv|\bouc|\bescut/.test(normalizar(pedido))) throw new ErroFerramenta('O microfone está mutado e a pessoa não pediu para ligar.');
         if (origem === 'ia' && a.opcao === 'voz' && !pediuVoz(pedido)) throw new ErroFerramenta('A pessoa não pediu outra voz. Para falar mais fino ou mais grosso, use a opção tom.');
         if (origem === 'ia' && a.opcao === 'autonomo' && ligar(String(a.valor)) && !/\bautonom|\bautomatic|\bsozinh|\bpergunt|\bpedi|\bpede|\bpeca|\bconfirm|\bautoriz|\bpermiss/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu o modo autônomo.');
+        // O texto livre entra nas instruções, então só vale o que a própria pessoa disse.
+        if (origem === 'ia' && a.opcao === 'jeito') {
+          const dito = new Set(normalizar(pedido).match(/[\p{L}\p{N}]+/gu) ?? []);
+          if (acharJeito(String(a.valor))?.jeito === 'meu' && !(normalizar(String(a.valor)).match(/[\p{L}\p{N}]+/gu) ?? []).every((p) => dito.has(p))) throw new ErroFerramenta('Use só as palavras que a pessoa disse para descrever o jeito.');
+        }
         // Mandar as respostas para o Google é escolha da pessoa, nunca ideia da IA.
         if (origem === 'ia' && a.opcao === 'voz' && p.ler().voz.falar !== 'google' && doGoogle(String(a.valor)) && !falouDoGoogle(pedido) && !acharVozGoogle(pedido, '', false)) throw new ErroFerramenta('A pessoa não pediu a voz do Google.');
         const { m, texto, previa } = await resolver(a.opcao as Opcao, String(a.valor), agora());

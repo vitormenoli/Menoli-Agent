@@ -1,3 +1,4 @@
+import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
@@ -15,6 +16,8 @@ export function configPadrao(): Config {
     brilho: 1,
     citarCriador: true,
     direto: false,
+    jeito: 'padrao',
+    jeitoMeu: '',
     autonomo: '',
     qualidade: 'normal',
     voz: {
@@ -121,6 +124,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
     brilho: faixa(m.brilho, 0.2, 1.6, atual.brilho),
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
+    jeito: um(m.jeito, IDS_JEITO, atual.jeito),
+    jeitoMeu: typeof m.jeitoMeu === 'string' ? limparJeito(m.jeitoMeu) : atual.jeitoMeu,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),

@@ -9,7 +9,10 @@ import { configurar, dizer, enviar, recado, useEstado } from '../estado';
 import { aoReceber } from '../ligacao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
 import { ConversaNaTela, type FimAoVivo } from './aoVivo';
-import { Falante } from './fala';
+import { escolherVoz, Falante } from './fala';
+import { Leitura } from './leitura';
+import { VELOCIDADE } from '../../nucleo/ajustes';
+import { ordemDeLeitura, pedeColado, type OrdemDeLeitura } from '../../nucleo/leitura';
 
 const JANELA_MS = 8000;
 /** Enquanto a pessoa fala, a janela não fecha. O limite é só para um microfone preso em barulho. */
@@ -57,6 +60,12 @@ export class ControleDeVoz {
   /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
   private volumeNormal = 0;
   private relogioPausa = 0;
+  private leitura: Leitura | null = null;
+  private lendo = false;
+  /** Chegou do servidor e espera a resposta dele, para uma não calar a outra. */
+  private leituraNova: { titulo: string; texto: string } | null = null;
+  /** A pessoa clicou para ler com uma voz de fora do PC. Vale só para esta leitura e esta voz. */
+  private foraAceita = '';
   /** Uma prévia está tocando no lugar da resposta: a voz nova ainda carrega. */
   private noLugar = false;
   private previas: Array<{ id: number; nome: string }> | null = null;
@@ -82,6 +91,9 @@ export class ControleDeVoz {
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
       if (this.aoVivo && v && !podeAoVivo(v)) this.encerrarAoVivo();
+      if (this.leitura && v?.falar === 'desligado') this.pararLeitura();
+      else if (this.lendo && this.precisaDeClique()) this.pausarLeitura();
+      else if (s.leitura && this.leitura && s.leitura.fora !== this.precisaDeClique()) this.mostrarLeitura();
       const mutado = v?.mutado === true;
       if (mutado !== eraMudo) {
         eraMudo = mutado;
@@ -140,6 +152,84 @@ export class ControleDeVoz {
     this.encerrarAoVivo();
     this.falante.calar();
     enviar({ tipo: 'cancelar' });
+  }
+
+  /** Tudo que a pessoa pede passa por aqui. Ordem de leitura e texto colado se resolvem na tela, sem IA. */
+  pedir(texto: string, solto = false, anexos: string[] = []): boolean {
+    const ordem = this.leitura && !anexos.length ? ordemDeLeitura(texto) : null;
+    if (ordem) { this.mandarNaLeitura(ordem); return true; }
+    const { colado } = useEstado.getState();
+    if (colado && !solto && pedeColado(texto, anexos.length > 0 || colado.aqui)) { this.lerTexto('Texto colado', colado.texto); return true; }
+    dizer(texto, solto, anexos);
+    return false;
+  }
+
+  /** Vazio quando a voz roda neste PC. Senão, para onde o texto vai. */
+  private get vozDeFora(): string {
+    const c = this.cfg();
+    if (c?.falar === 'google') return 'google';
+    if (c?.falar === 'local') { try { return /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(c.urlLocal).hostname) ? '' : c.urlLocal; } catch { return ''; } }
+    if (c?.falar === 'navegador') { const v = 'speechSynthesis' in window ? escolherVoz(c.vozNavegador) : undefined; return v && v.localService === false ? v.voiceURI : ''; }
+    return '';
+  }
+
+  private precisaDeClique(): boolean { return this.vozDeFora !== '' && this.vozDeFora !== this.foraAceita; }
+
+  lerTexto(titulo: string, texto: string): void {
+    if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
+    if (this.cfg()?.falar === 'desligado') { useEstado.setState({ avisoVoz: 'A minha voz está desligada. Ligue no botão de som para eu poder ler.' }); return; }
+    this.encerrarAoVivo();
+    this.pararLeitura();
+    this.foraAceita = '';
+    this.leitura = new Leitura(titulo, texto, {
+      juntar: () => this.cfg()?.falar === 'google', aoMudar: () => this.mostrarLeitura(),
+      aoAcabar: () => { this.leitura = null; this.lendo = false; this.mostrarLeitura(); },
+      aoCalar: () => { this.lendo = false; this.mostrarLeitura(); },
+    });
+    if (!this.leitura.partes.length) { this.leitura = null; useEstado.setState({ avisoVoz: 'Não achei nada para ler nesse texto.' }); return; }
+    this.continuarLeitura();
+  }
+
+  private mostrarLeitura(): void {
+    const l = this.leitura;
+    useEstado.setState({ leitura: l && { titulo: l.titulo, feito: l.onde, total: l.partes.length, lendo: this.lendo, fora: this.precisaDeClique() } });
+  }
+
+  /** `clicou`: só um clique aceita mandar o texto para uma voz de fora. */
+  continuarLeitura(clicou = false): void {
+    if (!this.leitura || this.lendo) return;
+    if (clicou) this.foraAceita = this.vozDeFora;
+    if (!this.precisaDeClique()) { this.lendo = true; this.falante.ler(this.leitura); }
+    this.mostrarLeitura();
+  }
+
+  pausarLeitura(): void {
+    // Calar avisa a tela na hora, e esse aviso não pode mandar pausar de novo.
+    if (this.lendo) { this.lendo = false; this.falante.calar(); }
+    this.mostrarLeitura();
+  }
+
+  pararLeitura(): void {
+    const falava = this.lendo;
+    this.leitura = null;
+    if (falava) this.falante.calar();
+    this.mostrarLeitura();
+  }
+
+  private mandarNaLeitura(ordem: OrdemDeLeitura): void {
+    if (ordem === 'parar') { if (!this.lendo) this.falante.calar(); return this.pararLeitura(); }
+    if (ordem === 'pausar') return this.pausarLeitura();
+    this.pausarLeitura();
+    if (ordem === 'voltar') this.leitura?.recuar(2);
+    const v = this.cfg()?.velocidade ?? VELOCIDADE.normal;
+    const nova = ordem === 'devagar' ? Math.max(VELOCIDADE.min, v - VELOCIDADE.passo) : ordem === 'rapido' ? Math.min(VELOCIDADE.max, v + VELOCIDADE.passo) : v;
+    if (nova === v) return this.continuarLeitura();
+    configurar({ voz: { velocidade: nova } });
+    // A próxima frase já tem que sair na velocidade nova, então espera o ajuste voltar do servidor.
+    const alvo = this.leitura;
+    const seguir = () => { clearTimeout(limite); sair(); if (alvo && this.leitura === alvo) this.continuarLeitura(); };
+    const limite = window.setTimeout(() => seguir(), 1500);
+    const sair = useEstado.subscribe(() => { if (this.cfg()?.velocidade !== v) seguir(); });
   }
 
   parar(): void {
@@ -280,7 +370,8 @@ export class ControleDeVoz {
     if (solto && useEstado.getState().servidor !== 'dormindo') { this.relogioFim = window.setTimeout(() => this.mandar(), 400); return; }
     this.largar();
     useEstado.setState({ escutando: false, parcial: '' });
-    if (chamado && !solto && this.querAoVivo()) this.abrirAoVivo(texto); else dizer(texto, solto);
+    if (this.leitura && ordemDeLeitura(texto)) this.pedir(texto);
+    else if (chamado && !solto && this.querAoVivo()) this.abrirAoVivo(texto); else this.pedir(texto, solto);
   }
 
   private querAoVivo(): boolean {
@@ -379,15 +470,28 @@ export class ControleDeVoz {
 
   /** Só na voz do servidor local, em que dá para pausar e o navegador tira o eco do microfone. */
   private ouvidoNaFala(limpo: string, final: boolean, volume: number, continua: boolean): void {
+    if (this.lendo && this.ordemOuvida(limpo, final)) return;
     const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, grafias: this.cfg()?.grafias ?? [], modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * 0.15, agora: new Date() });
     if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
     if (!final) { this.segurarFala(); clearTimeout(this.relogioPausa); this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 3000); return; }
     clearTimeout(this.relogioPausa);
     this.interromper();
     useEstado.setState({ ouviu: '' });
-    if (d === 'parar') this.fecharJanela();
+    if (d === 'parar') { this.pararLeitura(); this.fecharJanela(); }
     else if (d === 'esperar') this.abrirJanela();
     else { const { resto, chamou } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias); this.montar(resto, true, false, continua, chamou); }
+  }
+
+  /** "Pausa" ou "mais devagar" no meio da leitura. A mesma palavra dentro do texto lido não conta. */
+  private ordemOuvida(limpo: string, final: boolean): boolean {
+    const { chamou, resto } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
+    const ordem = final ? ordemDeLeitura(resto) : null;
+    if (!ordem || (!chamou && ordem !== 'parar' && (this.cfg()?.interromper === 'nome' || ehEco(limpo, this.falante.dito)))) return false;
+    clearTimeout(this.relogioPausa);
+    if (ordem === 'continuar') this.falante.retomar(); else this.mandarNaLeitura(ordem);
+    useEstado.setState({ ouviu: '' });
+    if (ordem === 'pausar') this.abrirJanela(true);
+    return true;
   }
 
   private ouvido(texto: string, final: boolean, volume = 0, continua = false): void {
@@ -397,6 +501,7 @@ export class ControleDeVoz {
     const { chamou, resto } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
     if (this.falante.podePausar) return this.ouvidoNaFala(limpo, final, volume, continua);
     if (this.falante.falando) {
+      if (this.lendo && this.ordemOuvida(limpo, final)) return;
       // O microfone também pega a voz dele: só o nome ou um "para" claro interrompem.
       if (ehEco(limpo, this.falante.dito)) return;
       if (!chamou && !pedeSilencio(limpo)) return;
@@ -422,7 +527,7 @@ export class ControleDeVoz {
       return;
     }
     const ordem = ordemDeFala(resto);
-    if (ordem === 'parar') { this.interromper(); this.fecharJanela(); return; }
+    if (ordem === 'parar') { this.pararLeitura(); this.interromper(); this.fecharJanela(); return; }
     if (!resto || ordem === 'esperar') { this.largar(); this.abrirJanela(); if (continua) this.vozComecou(); return; }
     this.montar(resto, chamou || !this.montando, solto, continua, chamou || (!this.montando && aberta && !this.abertaSozinha));
   }
@@ -529,8 +634,25 @@ export class ControleDeVoz {
     });
   }
 
+  private comecarNova(): void {
+    const n = this.leituraNova;
+    this.leituraNova = null;
+    if (n) this.lerTexto(n.titulo, n.texto);
+  }
+
   private mensagem(m: DoServidor): void {
     if (!this.donoDaVoz) return;
+    if (m.tipo === 'leitura') {
+      this.leituraNova = { titulo: m.titulo, texto: m.texto };
+      // Na conversa ao vivo não vem uma resposta depois: a leitura toma o lugar dela.
+      if (this.aoVivo) this.comecarNova();
+      return;
+    }
+    if (this.leituraNova && (m.tipo === 'trecho' || m.tipo === 'resposta')) {
+      // Quem fala agora é o arquivo. A resposta fica só escrita.
+      if (m.tipo === 'resposta') { this.comTrechos.delete(m.id); this.comecarNova(); }
+      return;
+    }
     if (m.tipo === 'trecho') {
       if (!this.comTrechos.has(m.id)) { if (!this.noLugar) this.falante.calar(); this.comTrechos.add(m.id); }
       this.falante.adicionar(m.texto);
