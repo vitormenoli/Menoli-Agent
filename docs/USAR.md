@@ -34,6 +34,7 @@
 | "faz um backup" | Guarda o que ele sabe em um arquivo |
 | "fica pequeno", "fica grande", "some da tela" | Vira uma janelinha no canto da tela: veja [Modo mini](#modo-mini) |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
+| "quem está trabalhando no escritório?", "alguém está esperando por mim?" | Conta o que os agentes do Escritório 3D estão fazendo: veja [Escritório 3D](#escritório-3d) |
 | "pede pro Claude revisar o projeto" | Manda o serviço para o Claude Code ou o OpenCode |
 
 Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livremente e ela usa as mesmas ferramentas.
@@ -263,6 +264,24 @@ Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, 
 - "Usa o OpenCode como agente padrão" ou "deixa os agentes só analisar".
 
 Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
+
+### Escritório 3D
+
+O [Escritório 3D](https://github.com/vitormenoli/agent-office-3d) é outro programa, que mostra os seus agentes de programação como pessoas em um escritório. Se ele estiver aberto neste PC, o Menoli conversa com ele. Não precisa configurar nada se o endereço for o de costume, `http://127.0.0.1:4317`.
+
+- "Quem está trabalhando no escritório?", "o que os agentes estão fazendo?"
+- "O que a Ada está fazendo?" ou "a Ada já terminou?", com o nome que aparece no escritório.
+- "Alguém está esperando por mim?" mostra quem parou em uma pergunta ou permissão.
+- "Abre o escritório 3D" abre a página no navegador. Ele não liga o escritório: se estiver fechado, avisa.
+- "Pergunta pra Ada por que o teste falhou" mostra um cartão com o agente e o texto exato, e só envia com o seu clique, mesmo com o "Permitir tudo".
+
+**Quem responde não é o agente do terminal.** O escritório faz uma cópia da conversa dele, que lembra do trabalho, só lê os arquivos do projeto e some depois. O agente de verdade não recebe a sua mensagem e não muda de rumo. Cada pergunta usa a cota da sua conta do Claude. Por enquanto só funciona com agentes do Claude Code e com as conversas ligadas na configuração do escritório. O Menoli não liga isso por você.
+
+**Não dá para dar ordens.** "Manda a Ada corrigir o teste" não envia nada: ele explica e oferece passar o serviço para o Claude Code, com "pede pro Claude...".
+
+**Avisos.** "Liga os avisos do escritório", ou a chave em Configurações, na aba Arquivos e agentes. Ele fala quando um agente termina, para com erro ou fica esperando você. Vem desligado, e no modo gravação e no modo jogo o aviso espera. O endereço só muda ali, com clique, e só vale deste PC.
+
+Com uma IA na nuvem, o nome dos agentes, do projeto e da tarefa vão para ela quando você pergunta. No modo sem censura, nada disso funciona.
 
 ### Janelas e abas
 

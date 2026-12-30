@@ -5,6 +5,7 @@ import { interpretarMini } from './mini';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
 import { numeroDito } from './assunto';
+import { interpretarEscritorio } from './escritorio';
 import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
 import { interpretarCopiados } from './copiados';
@@ -238,6 +239,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const silencio = interpretarSilencios(texto);
   if (silencio) return silencio;
+
+  const escritorio = interpretarEscritorio(texto);
+  if (escritorio) return escritorio;
 
   const jogo = interpretarJogo(texto);
   if (jogo) return jogo;

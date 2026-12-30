@@ -20,6 +20,8 @@ import { ModoJogo } from '../../nucleo/jogo';
 import { ferramentasDeJogo } from '../../nucleo/ferramentas/jogo';
 import { ferramentasDeGravacao } from '../../nucleo/ferramentas/gravacao';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
+import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
+import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
@@ -176,7 +178,26 @@ export function ligarDemo(): void {
   const meiaNoite = new Date().setHours(0, 0, 0, 0);
   passeio(meiaNoite - 3 * 3_600_000, 150);
   passeio(Date.now(), Math.max(3, Math.min(130, Math.floor((Date.now() - meiaNoite) / 60_000))));
+  // Um escritório de mentira: Ada termina pouco depois de os avisos serem ligados.
+  const agentes = [
+    { key: 'demo:1', provider: 'claude-code', kind: 'main', name: 'Ada', state: 'working', stateSince: 1, stateReason: 'tool.start', currentTool: 'Edit', projectName: 'site-da-padaria' },
+    { key: 'demo:2', provider: 'claude-code', kind: 'main', name: 'Grace', state: 'waiting', stateSince: 1, stateReason: 'permission.request', projectName: 'jogo-de-exemplo' },
+    { key: 'demo:3', provider: 'claude-code', kind: 'main', name: 'Tim', state: 'available', stateSince: 1, projectName: 'aplicativo-de-notas' },
+  ];
+  const olharEscritorio = async () => lerEscritorio({ agents: agentes });
+  const vigiaDoEscritorio = new VigiaDoEscritorio();
+  let olhadas = 0;
+  setInterval(() => void olharEscritorio().then((lista) => {
+    if (!deposito.ler().config.escritorio.avisar) { olhadas = 0; return vigiaDoEscritorio.zerar(); }
+    if (++olhadas === 3) Object.assign(agentes[0]!, { state: 'done', stateSince: 2, stateReason: 'turn.stop' });
+    const texto = vigiaDoEscritorio.olhar(lista);
+    if (texto) entregar({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
+  }), 3000);
   const registro: Registro = new Registro([
+    ...ferramentasDoEscritorio({
+      agentes: olharEscritorio, conversas: async () => ({ ligadas: true, provedores: ['claude-code'] }), abrir: async () => undefined,
+      perguntar: async () => { await new Promise((ok) => setTimeout(ok, 1200)); return 'Resposta de mentira, porque isto é a demonstração: terminei a página inicial e agora estou acertando as cores.'; },
+    }),
     ferramentaDeOpiniao,
     ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; } }),
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),

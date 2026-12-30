@@ -63,12 +63,9 @@ const GENERICOS = new Set(['user', 'usuario', 'users', 'admin', 'administrador',
 /** Um texto comprido que mistura letras e números não é nome de erro. `0x80070005` e `ERR_MODULE_NOT_FOUND` ficam. */
 const embaralhado = (p: string): boolean => p.length >= 20 && (p.match(/\d/g)?.length ?? 0) >= 3 && /[a-z]/i.test(p) && !/^0x[\da-f]{1,16}$/i.test(p);
 
-/**
- * O que pode ir para uma pesquisa: a mensagem ou o código do erro. Caminhos, e-mails, chaves, IPs, endereços e nomes saem.
- * Na dúvida, tira: uma pesquisa pior é melhor do que mandar um dado da pessoa. Vazio quando não sobra nada útil.
- */
-export function limparErroParaPesquisa(texto: string, nomes: readonly string[] = []): string {
-  let t = texto.slice(0, 2000).normalize('NFC').replace(/\x1b\[[\d;]*m/g, '').replace(/[\p{Cc}\p{Cf}]+/gu, ' ');
+/** Tira caminhos, e-mails, chaves, IPs, endereços e nomes. Na dúvida, tira. O texto volta em uma linha só. */
+export function semDadoPessoal(texto: string, nomes: readonly string[] = []): string {
+  let t = texto.normalize('NFC').replace(/\x1b\[[\d;]*m/g, '').replace(/[\p{Cc}\p{Cf}]+/gu, ' ');
   const tirar = (re: RegExp) => { t = t.replace(re, ' '); };
   tirar(CHAVE);
   tirar(ROTULADA);
@@ -94,7 +91,15 @@ export function limparErroParaPesquisa(texto: string, nomes: readonly string[] =
     if (nome.trim().length < 3 || GENERICOS.has(normalizar(nome.trim()))) continue;
     tirar(new RegExp(`(?<![\\p{L}\\p{N}])${nome.trim().replace(/[.*+?^${'$'}{}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'));
   }
-  t = t.replace(/"\s*"|'\s*'|`\s*`|\(\s*\)|\[\s*\]|<\s*>|\{\s*\}/g, ' ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,.;:)\]>}]+|[\s,;:(\[<{-]+$/g, '').trim();
+  return t.replace(/"\s*"|'\s*'|`\s*`|\(\s*\)|\[\s*\]|<\s*>|\{\s*\}/g, ' ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s,.;:)\]>}]+|[\s,;:(\[<{-]+$/g, '').trim();
+}
+
+/**
+ * O que pode ir para uma pesquisa: a mensagem ou o código do erro. Caminhos, e-mails, chaves, IPs, endereços e nomes saem.
+ * Na dúvida, tira: uma pesquisa pior é melhor do que mandar um dado da pessoa. Vazio quando não sobra nada útil.
+ */
+export function limparErroParaPesquisa(texto: string, nomes: readonly string[] = []): string {
+  let t = semDadoPessoal(texto.slice(0, 2000), nomes);
   if (t.length > 200) t = t.slice(0, 200).replace(/\s+\S*$/, '');
   return /[\p{L}]{3}|0x[\da-f]{3}|\d{3}/iu.test(t) ? t : '';
 }

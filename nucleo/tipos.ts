@@ -149,6 +149,8 @@ export interface Config {
   guardarCopiados: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
   diario: boolean;
+  /** O Escritório 3D deste PC. O endereço só muda com clique. */
+  escritorio: { endereco: string; avisar: boolean };
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;
