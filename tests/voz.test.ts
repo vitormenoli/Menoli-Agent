@@ -9,6 +9,7 @@ import { configPadrao, juntarConfig } from '../nucleo/config';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES } from '../nucleo/vozes';
 import { Som } from '../src/voz/fala';
 import { InstaladorDeVozes, MODELOS_ESTUDIO } from '../servidor/voz/modelos';
+import { InicioLinux } from '../app/inicio';
 import { Registro } from '../app/registro';
 import { semConversa } from '../nucleo/erro';
 import { abrirWav, RECEITAS, VozEstudio } from '../servidor/voz/estudio';
@@ -162,6 +163,18 @@ describe('voz de estúdio e a placa de vídeo', () => {
     const { taxa, pcm } = abrirWav(emWav(new Int16Array([5, -5]).buffer, 24_000));
     expect([taxa, pcm.readInt16LE(0), pcm.readInt16LE(2)]).toEqual([24_000, 5, -5]);
     expect(() => abrirWav(Buffer.from('erro'))).toThrow();
+  });
+});
+
+describe('abrir junto com o Linux', () => {
+  it('liga, escapa o caminho e desliga', () => {
+    const i = new InicioLinux('/home/eu/Meus "apps"/100%/Menoli.AppImage', join(pasta, 'autostart'));
+    expect(i.ligado).toBe(false);
+    i.definir(true);
+    expect(i.ligado).toBe(true);
+    expect(readFileSync(join(pasta, 'autostart', 'menoli.desktop'), 'utf8')).toContain('Exec="/home/eu/Meus \\\\"apps\\\\"/100%%/Menoli.AppImage" --escondido\n');
+    i.definir(false);
+    expect(i.ligado).toBe(false);
   });
 });
 
