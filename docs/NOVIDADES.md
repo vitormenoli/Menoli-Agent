@@ -9,6 +9,8 @@ O Menoli agora mexe nos seus arquivos.
 - **Apagar sempre pergunta** e só manda para a Lixeira.
 - **Você escolhe o alcance:** só nas pastas escolhidas, que é o padrão, ou no PC inteiro. Pastas do sistema, chaves e senhas ficam de fora sempre.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
+- **Mutar o microfone.** Um clique no alto da tela, Ctrl+Shift+M, a bandeja ou "muta o microfone". Os outros ajustes de escuta ficam como estavam.
+- **Vozes com nomes diferentes.** As três "Homem calmo" agora são firme, profundo e suave.
 
 ## 0.2.3
 

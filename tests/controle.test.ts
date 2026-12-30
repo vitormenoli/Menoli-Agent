@@ -87,6 +87,58 @@ it('duas trocas seguidas de microfone: a tentativa velha não derruba a nova', a
   expect(fechou).toHaveBeenCalledOnce();
 });
 
+describe('microfone mutado', () => {
+  const v = (voz: Record<string, unknown>) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, config: juntarConfig(s.retrato!.config, { voz }) } }));
+  /** Guarda a mudança como o servidor faria. */
+  const servidor = () => { const vistos: unknown[] = []; definirEnvio((m) => { if (m.tipo === 'configurar') { vistos.push(m.config); useEstado.setState((s) => ({ retrato: { ...s.retrato!, config: juntarConfig(s.retrato!.config, m.config) } })); } }); return vistos; };
+  const mutado = () => useEstado.getState().retrato!.config.voz.mutado;
+  afterEach(async () => { v({ mutado: false }); await respiro(); });
+
+  it('fecha na hora, antes de o servidor responder, e não ouve mais', async () => {
+    const pedidosDeAjuste: unknown[] = [];
+    definirEnvio((m) => { if (m.tipo === 'configurar') pedidosDeAjuste.push(m.config); if (m.tipo === 'falar') pedidos.push(m.texto); });
+    controle!.mutar(true);
+    expect(useEstado.getState()).toMatchObject({ atento: false, escutando: false });
+    expect(pedidosDeAjuste).toEqual([{ voz: { mutado: true } }]);
+    v({ mutado: true });
+    await responde('Pronto. Quer mais alguma coisa?');
+    expect(useEstado.getState()).toMatchObject({ atento: false, escutando: false });
+  });
+  it('outro ajuste não abre o microfone sozinho, e desmutar volta a esperar o nome', async () => {
+    servidor();
+    controle!.mutar(true);
+    v({ microfone: 'outro' });
+    await respiro();
+    expect(useEstado.getState().atento).toBe(false);
+    controle!.mutar(false);
+    await respiro();
+    expect(useEstado.getState()).toMatchObject({ atento: true, escutando: false });
+    expect(useEstado.getState().retrato!.config.voz.sempreOuvindo).toBe(true);
+  });
+  it('nem o atalho, nem o botão de falar, nem ensinar o nome abrem o microfone', async () => {
+    servidor();
+    controle!.mutar(true);
+    controle!.falarAgora();
+    controle!.alternar();
+    await expect(controle!.ensinar(() => undefined)).rejects.toThrow('mutado');
+    await respiro();
+    expect(mutado()).toBe(true);
+    expect(useEstado.getState()).toMatchObject({ atento: false, escutando: false });
+    expect(useEstado.getState().avisoVoz).toMatch(/mutado/);
+    controle!.mutar(false);
+    expect(useEstado.getState().avisoVoz).toBe('');
+  });
+  it('a bandeja muta e desmuta sem mexer no "sempre ouvindo"', async () => {
+    servidor();
+    controle!.alternarEscuta();
+    expect(mutado()).toBe(true);
+    controle!.alternarEscuta();
+    await respiro();
+    expect(useEstado.getState().atento).toBe(true);
+    expect(useEstado.getState().retrato!.config.voz).toMatchObject({ mutado: false, sempreOuvindo: true });
+  });
+});
+
 describe('pedido inteiro, com pausas no meio', () => {
   type Interno = { daEscuta(m: DaEscuta): void; abrirJanela(): void; fecharJanela(): void };
   const eu = () => controle as unknown as Interno;
