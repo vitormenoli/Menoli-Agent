@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useEstado } from '../estado';
+import { aoMudarTela, telaVisivel } from '../visivel';
 import { nivel } from '../voz/audio';
 import { Icone } from './Icones';
 
@@ -10,9 +11,11 @@ export function Medidor() {
   const barra = useRef<HTMLElement>(null);
   useEffect(() => {
     let quadro = 0;
-    const passo = () => { if (barra.current) barra.current.style.transform = `scaleX(${nivel.microfone.toFixed(2)})`; quadro = requestAnimationFrame(passo); };
-    passo();
-    return () => cancelAnimationFrame(quadro);
+    const passo = () => { if (!telaVisivel()) return; if (barra.current) barra.current.style.transform = `scaleX(${nivel.microfone.toFixed(2)})`; quadro = requestAnimationFrame(passo); };
+    const ligar = () => { cancelAnimationFrame(quadro); passo(); };
+    ligar();
+    const parar = aoMudarTela(ligar);
+    return () => { parar(); cancelAnimationFrame(quadro); };
   }, []);
   return <span className="medidor" aria-hidden="true"><i ref={barra} /></span>;
 }

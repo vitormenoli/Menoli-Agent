@@ -1,4 +1,4 @@
-import { paraFalar } from '../../nucleo/texto';
+import { emFrases, paraFalar } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { audio, nivel } from './audio';
 
@@ -10,6 +10,9 @@ export interface Boca {
   aoMudar(falando: boolean): void;
   aoErro(texto: string): void;
 }
+
+/** Nestes modos o som toca dentro da página, então dá para pausar e o navegador tira o eco do microfone. */
+const porArquivo = (c: ConfigVoz | null): boolean => c?.falar === 'local' || c?.falar === 'embutido';
 
 interface Frase { texto: string; som?: Promise<AudioBuffer>; corte?: AbortController }
 
@@ -31,7 +34,7 @@ export class Falante {
   get falando(): boolean { return this.tocando; }
   get emPausa(): boolean { return this.pausado; }
   /** Só dá para pausar o som que a própria página toca. */
-  get podePausar(): boolean { return this.tocando && this.b.cfg()?.falar === 'local'; }
+  get podePausar(): boolean { return this.tocando && porArquivo(this.b.cfg()); }
 
   pausar(): void {
     if (!this.podePausar || this.pausado) return;
@@ -84,7 +87,7 @@ export class Falante {
     if (this.dito.length + texto.length > LIMITE) texto = `${texto.slice(0, Math.max(0, LIMITE - this.dito.length)).replace(/\s+\S*$/, '')}. O resto está na tela.`;
     this.dito = `${this.dito} ${texto}`;
     if (this.dito.length > LIMITE) this.dito = this.dito.padEnd(LIMITE + 1);
-    this.fila.push({ texto });
+    this.fila.push(...(porArquivo(c) ? emFrases(texto) : [texto]).map((t) => ({ texto: t })));
     if (!this.tocando) void this.tocar();
     else this.adiantar();
   }
@@ -103,7 +106,7 @@ export class Falante {
       const frase = this.fila.shift()!;
       const c = this.b.cfg();
       if (!c) break;
-      try { await (c.falar === 'local' ? this.local(frase) : this.navegador(frase.texto, c)); } catch (e) {
+      try { await (porArquivo(c) ? this.local(frase) : this.navegador(frase.texto, c)); } catch (e) {
         if (g === this.geracao) this.b.aoErro(e instanceof Error ? e.message : 'A voz falhou.');
         this.fila = [];
       }
@@ -144,7 +147,7 @@ export class Falante {
   /** Pede a próxima frase enquanto a atual toca, para não ficar um buraco entre elas. */
   private adiantar(): void {
     const f = this.fila[0];
-    if (f && !f.som && this.b.cfg()?.falar === 'local') this.gerar(f).catch(() => undefined);
+    if (f && !f.som && porArquivo(this.b.cfg())) this.gerar(f).catch(() => undefined);
   }
 
   private gerar(f: Frase): Promise<AudioBuffer> {

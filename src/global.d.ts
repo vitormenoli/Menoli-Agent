@@ -21,4 +21,4 @@ interface ConstrutorReconhecimento {
   available?(o: OpcoesFala): Promise<'available' | 'downloadable' | 'downloading' | 'unavailable'>;
   install?(o: OpcoesFala): Promise<boolean>;
 }
-interface Window { SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento }
+interface Window { menoliApp?: { aoFalarAgora(f: () => void): void; aoMudarJanela(f: (visivel: boolean) => void): void }; SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento }

@@ -27,6 +27,7 @@ flowchart LR
 | Pasta | Papel |
 |---|---|
 | `nucleo/` | Conversa, comandos, datas, ferramentas, permissões, provedores compatíveis e protocolo |
+| `app/` | Janela do aplicativo e bandeja (Electron) |
 | `servidor/` | HTTP, WebSocket, cofre, arquivos, processos, agentes, voz local e plugins |
 | `src/` | Tela, voz no navegador, cena 3D e demonstração |
 | `plugins/` | Dois exemplos |
@@ -79,5 +80,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | LM Studio | **Não testado** |
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
 | APIs na nuvem, inclusive Claude, OpenAI e Gemini | **Não testado** com chave real |
+| Voz embutida, interromper e chamar pelo nome | Testado no Windows com os modelos reais e vozes sintéticas no lugar do microfone |
+| Aplicativo de janela e instalador do Windows | Aplicativo testado no Windows 11; o instalador foi gerado, mas a instalação não foi testada |
 | Microfone real, voz do navegador, voz no aparelho, whisper.cpp e Kokoro | **Não testado** |
 | Uso no macOS e no Linux | **Não testado** (o CI compila e roda os testes no Linux) |

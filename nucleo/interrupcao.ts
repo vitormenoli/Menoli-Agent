@@ -12,8 +12,8 @@ const INVENTADAS = /^(?:(?:muito )?obrigad[oa](?: por assistir.*)?|legendas? .*|
  * Decide o que fazer com algo ouvido enquanto o assistente fala. Na dúvida, ele continua falando:
  * perder uma interrupção é menos chato do que parar por qualquer barulho.
  */
-export function decidirInterrupcao(o: { ouvido: string; dito: string; nome: string; modo: 'fala' | 'nome'; baixo?: boolean; agora: Date }): Decisao {
-  const { chamou, resto } = separarAtivacao(o.ouvido, o.nome);
+export function decidirInterrupcao(o: { ouvido: string; dito: string; nome: string; grafias?: readonly string[]; modo: 'fala' | 'nome'; baixo?: boolean; agora: Date }): Decisao {
+  const { chamou, resto } = separarAtivacao(o.ouvido, o.nome, o.grafias);
   const n = limparPontas(normalizar(chamou ? resto : o.ouvido));
   if (!n) return chamou ? 'esperar' : 'ignorar';
   if (!chamou && ehEco(o.ouvido, o.dito) && !pedeSilencio(n)) return 'ignorar';

@@ -16,6 +16,8 @@ export interface ResumoProvedor extends ItemCatalogo {
 export interface ResumoFerramenta { nome: string; titulo: string; descricao: string; grupo: string; nivel: Nivel; piso: Nivel }
 export interface ResumoPlugin { id: string; nome: string; descricao: string; origem: 'exemplo' | 'seu'; ligado: boolean; erro?: string }
 
+export interface EstadoVozes { instaladas: boolean; pasta: string; etapa: 'parado' | 'baixando' | 'abrindo'; feito: number; total: number; erro?: string }
+
 export interface Retrato {
   versao: string;
   demonstracao: boolean;
@@ -31,9 +33,13 @@ export interface Retrato {
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
   pastaDados: string;
+  vozes: EstadoVozes;
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
+
+/** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
+export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number };
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
@@ -47,10 +53,12 @@ export type DoCliente =
   | { tipo: 'chave'; provedor: string; chave: string }
   | { tipo: 'modelos'; provedor: string }
   | { tipo: 'testar'; provedor: string }
+  | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' }
   | { tipo: 'cancelar_servico'; id: string };
 
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
+  | { tipo: 'vozes'; vozes: EstadoVozes }
   | { tipo: 'pc'; pc: EstadoPc }
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }

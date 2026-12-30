@@ -22,6 +22,8 @@ import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
+import { InstaladorDeVozes } from './voz/modelos';
+import { MotorDeVoz } from './voz/motor';
 import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
 
 export interface Opcoes {
@@ -30,6 +32,8 @@ export interface Opcoes {
   token: string;
   versao: string;
   pastaDados: string;
+  /** Trocado nos testes, que rodam sem os modelos de voz. */
+  trabalhadorDeVoz?: URL;
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -65,6 +69,9 @@ export class Aplicativo {
   private readonly plugins: Plugins;
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
+  private readonly vozes: InstaladorDeVozes;
+  private readonly motor: MotorDeVoz;
+  private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   private readonly relogios: NodeJS.Timeout[] = [];
   private agendado: NodeJS.Timeout | null = null;
   private instalados: Partial<Record<AgenteId, boolean>> = {};
@@ -73,6 +80,9 @@ export class Aplicativo {
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
     this.pc = o.pc ?? new PcDeVerdade();
+    const pastaVozes = () => deposito.ler().config.voz.pastaModelos || join(o.pastaDados, 'vozes');
+    this.vozes = new InstaladorDeVozes(pastaVozes, () => this.emitir({ tipo: 'vozes', vozes: this.vozes.estado() }));
+    this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));
     this.servicos = new Servicos(() => this.agendarRetrato(), (s) => this.emitir({
       tipo: 'aviso', falar: true, tom: s.estado === 'erro' ? 'erro' : 'ok',
       titulo: `${NOMES_AGENTES[s.agente]} ${s.estado === 'erro' ? 'parou com erro' : 'terminou'}`,
@@ -93,8 +103,9 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = req.url === '/ws' && this.origemOk(req);
+      const certo = (req.url === '/ws' || req.url === '/voz') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
       this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
     });
   }
@@ -128,7 +139,9 @@ export class Aplicativo {
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
     this.servicos.cancelarTodos();
-    for (const c of this.ws.clients) c.terminate();
+    this.vozes.cancelar();
+    this.motor.fechar();
+    for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
   }
@@ -152,10 +165,16 @@ export class Aplicativo {
         if (req.method !== 'POST' || !this.origemOk(req)) throw new PedidoRuim(403, 'Não permitido.');
         const config = this.o.deposito.ler().config;
         if (caminho === '/api/transcrever') return json(200, { texto: await transcrever(config, this.o.cofre, await corpo(req, MAX_AUDIO)) });
-        if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
+        if (caminho === '/api/vozes') return json(200, { vozes: config.voz.falar === 'embutido' ? Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1), nome: `Voz ${i + 1}` })) : await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/falar') {
           const { texto, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
           if (typeof texto !== 'string' || !texto.trim() || texto.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
+          if (config.voz.falar === 'embutido') {
+            const n = Number(voz) || config.voz.vozEmbutida;
+            const som = await this.motor.falar(texto, Math.min(10, Math.max(1, Math.trunc(n))) - 1, config.voz.velocidade);
+            res.writeHead(200, { ...cab, 'content-type': 'audio/wav', 'cache-control': 'no-store' });
+            return void res.end(som);
+          }
           const a = await falar(config, this.o.cofre, texto, typeof voz === 'string' && voz ? voz.slice(0, 120) : undefined);
           res.writeHead(200, { ...cab, 'content-type': a.tipo, 'cache-control': 'no-store' });
           return void res.end(a.audio);
@@ -185,6 +204,30 @@ export class Aplicativo {
     res.writeHead(200, { ...cab, 'content-type': TIPOS[extname(alvo)] ?? 'application/octet-stream', 'content-length': tamanho, 'cache-control': caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
     if (req.method === 'HEAD') return void res.end();
     createReadStream(alvo).on('error', () => res.destroy()).pipe(res);
+  }
+
+  /** Conexão só do microfone: primeiro o token, depois o som em blocos de 16 bits. */
+  private escutar(s: WebSocket): void {
+    let escuta: ReturnType<MotorDeVoz['ouvir']> | null = null;
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    s.on('error', () => s.terminate());
+    s.on('close', () => { clearTimeout(prazo); escuta?.fechar(); });
+    s.on('message', (cru, binario) => {
+      if (escuta) {
+        const b = cru as Buffer;
+        if (binario && b.length > 0 && b.length % 2 === 0) escuta.som(new Uint8Array(b).buffer);
+        return;
+      }
+      let m: { tipo?: unknown; token?: unknown } = {};
+      try { m = Object(JSON.parse(binario ? '' : cru.toString())) as typeof m; } catch { /* recusa abaixo */ }
+      if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
+      clearTimeout(prazo);
+      const mandar = (r: unknown) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); };
+      try {
+        escuta = this.motor.ouvir(mandar, () => s.close());
+        if (this.o.deposito.ler().config.voz.falar === 'embutido') this.motor.prepararFala();
+      } catch (e) { mandar({ tipo: 'erro', texto: e instanceof ErroVoz ? e.message : 'A escuta não conseguiu começar.' }); s.close(); }
+    });
   }
 
   private conectar(s: WebSocket): void {
@@ -225,6 +268,11 @@ export class Aplicativo {
       case 'nova_conversa': return this.assistente.novaConversa();
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.assistente.desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'vozes':
+        if (m.fazer === 'cancelar') return this.vozes.cancelar();
+        // Baixou agora, então já passa a usar: a pessoa acabou de pedir isso.
+        if (m.fazer === 'baixar' && await this.vozes.instalar()) await this.configurar({ voz: { ouvir: 'embutido', falar: 'embutido' } });
+        return;
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
       case 'configurar': {
         // Uma mudança por vez, senão uma pode desfazer a outra.
@@ -291,7 +339,7 @@ export class Aplicativo {
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins),
-      pastaDados: this.o.pastaDados,
+      pastaDados: this.o.pastaDados, vozes: this.vozes.estado(),
     };
   }
 

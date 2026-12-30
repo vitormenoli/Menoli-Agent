@@ -90,7 +90,7 @@ export class DetectorDeFala {
 export interface MicrofoneAberto { nome: string; /** O escolhido não estava ligado, então abriu o padrão. */ trocado: boolean; temSom: boolean; fechar: () => void }
 
 /** Abre o microfone para medir o volume e, no modo local, entregar os blocos de som. */
-export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Array, taxa: number) => void): Promise<MicrofoneAberto> {
+export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
   const som = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   let trocado = false;
   const fluxo = await navigator.mediaDevices.getUserMedia({ audio: microfone ? { ...som, deviceId: { exact: microfone } } : som }).catch((e: unknown) => {
@@ -99,16 +99,16 @@ export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Arr
     trocado = true;
     return navigator.mediaDevices.getUserMedia({ audio: som });
   });
-  const ctx = audio();
+  const ctx = proprio ?? audio();
   const fonte = ctx.createMediaStreamSource(fluxo);
-  const no = await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`).then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0 }));
+  const no = await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`).then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0, processorOptions: { tamanho: proprio ? 512 : 2048 } }));
   no.port.onmessage = (e: MessageEvent<Float32Array>) => {
     const v = volume(e.data);
     if (v > 0.0003) aberto.temSom = true;
     nivel.microfone = Math.min(1, v * 9);
     aoBloco?.(e.data, ctx.sampleRate);
   };
-  const aberto: MicrofoneAberto = { nome: fluxo.getAudioTracks()[0]?.label ?? '', trocado, temSom: false, fechar: () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; } };
+  const aberto: MicrofoneAberto = { nome: fluxo.getAudioTracks()[0]?.label ?? '', trocado, temSom: false, fechar: () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; if (proprio) void proprio.close(); } };
   fonte.connect(no);
   return aberto;
 }

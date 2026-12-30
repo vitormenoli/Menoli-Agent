@@ -13,6 +13,8 @@
 - **Agentes.** O Claude Code e o OpenCode são programas à parte, com as regras deles. O modo padrão é só analisar. No modo de edição, eles mudam arquivos da pasta escolhida sem perguntar de novo, então use git. O app desliga as configurações, os hooks e os servidores MCP da pasta e da sua conta nesses serviços.
 - **Plugins** rodam com o mesmo acesso do app. Ligue só os que você confia.
 - **IA na nuvem** recebe a conversa, a memória e o que as ferramentas devolverem.
+- **Voz embutida** roda no seu PC. O som vai do microfone para o servidor local, que transcreve e não grava. Os modelos são baixados só quando você pede e recusados se não forem exatamente os esperados.
+- **Aplicativo:** a página roda isolada, sem acesso ao Node, e só pode pedir o microfone. Ela não abre outras páginas dentro da janela.
 - **Voz do navegador** pode enviar o som do microfone para o fabricante do navegador.
 - Outro programa rodando na sua conta do Windows consegue ler os seus arquivos, inclusive os deste app.
 

@@ -1,4 +1,5 @@
 import type { DoServidor } from '../../nucleo/protocolo';
+import type { DaEscuta } from '../../nucleo/protocolo';
 import { decidirInterrupcao } from '../../nucleo/interrupcao';
 import { ehEco, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
@@ -26,6 +27,7 @@ export class ControleDeVoz {
   private relogioSom = 0;
   private semVoz = 0;
   private detector: DetectorDeFala | null = null;
+  private aluno: ((texto: string) => void) | null = null;
   /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
   private volumeNormal = 0;
   private relogioPausa = 0;
@@ -40,7 +42,7 @@ export class ControleDeVoz {
     let ultima = '';
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
-      const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.microfone}` : '';
+      const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.microfone}|${v.pastaModelos}|${v.ouvir === 'embutido' && s.retrato!.vozes.instaladas}` : '';
       if (chave === ultima) return;
       const primeira = ultima === '';
       ultima = chave;
@@ -60,6 +62,13 @@ export class ControleDeVoz {
     if (this.falante.falando) { this.interromper(); this.abrirJanela(); return; }
     if (this.ligado && Date.now() < this.abertoAte) this.fecharJanela();
     else if (this.ligado) this.abrirJanela();
+    else void this.comecar(true);
+  }
+
+  /** Atalho do teclado: ouve o próximo pedido sem precisar do nome, e nunca desliga o microfone. */
+  falarAgora(): void {
+    if (this.falante.falando) this.interromper();
+    if (this.ligado) this.abrirJanela();
     else void this.comecar(true);
   }
 
@@ -87,7 +96,7 @@ export class ControleDeVoz {
     this.escutaLigada = c.ouvir;
     useEstado.setState({ avisoVoz: '' });
     try {
-      this.desligar = await (c.ouvir === 'local' ? this.ouvirLocal() : this.ouvirNavegador(c.ouvir === 'aparelho'));
+      this.desligar = await (c.ouvir === 'embutido' ? this.ouvirEmbutido() : c.ouvir === 'local' ? this.ouvirLocal() : this.ouvirNavegador(c.ouvir === 'aparelho'));
       if (!this.ligado) { (this.desligar as () => void)(); this.desligar = null; return; }
       useEstado.setState({ atento: true });
       if (peloBotao) this.abrirJanela();
@@ -98,13 +107,20 @@ export class ControleDeVoz {
   }
 
   /** Abre o microfone escolhido e avisa na tela quando ele não serve, em vez de ficar calado. */
-  private async microfone(aoBloco?: (b: Float32Array, taxa: number) => void): Promise<() => void> {
-    const m = await abrirMicrofone(this.cfg()?.microfone ?? '', aoBloco);
+  private async microfone(aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<() => void> {
+    const m = await abrirMicrofone(this.cfg()?.microfone ?? '', aoBloco, proprio);
     this.semVoz = 0;
     useEstado.setState({ microfone: m.nome, ...(m.trocado ? { avisoVoz: `O microfone escolhido não está ligado. Estou usando: ${m.nome}.` } : {}) });
-    const soltar = this.destravarSom();
+    const soltar = this.destravarSom(proprio);
     clearTimeout(this.relogioSom);
-    this.relogioSom = window.setTimeout(() => { if (!m.temSom && audio().state === 'running') this.avisarMicrofone(m, 'está mudo'); }, 4000);
+    let mudo = false;
+    let olhadas = 0;
+    const olhar = () => {
+      if (m.temSom) { if (mudo) useEstado.setState({ avisoVoz: '' }); return; }
+      if (++olhadas > 8 && !mudo && (proprio ?? audio()).state === 'running') { mudo = true; this.avisarMicrofone(m, 'está mudo'); }
+      this.relogioSom = window.setTimeout(olhar, 1000);
+    };
+    this.relogioSom = window.setTimeout(olhar, 1000);
     return () => { soltar(); m.fechar(); };
   }
 
@@ -113,8 +129,7 @@ export class ControleDeVoz {
   }
 
   /** Sem um clique na página, o navegador pode segurar o som sem dar erro nenhum. */
-  private destravarSom(): () => void {
-    const ctx = audio();
+  private destravarSom(ctx: AudioContext = audio()): () => void {
     if (ctx.state === 'running') return () => undefined;
     const aviso = 'Clique em qualquer lugar para eu começar a ouvir.';
     const tentar = () => void ctx.resume();
@@ -147,6 +162,15 @@ export class ControleDeVoz {
     if (!this.cfg()?.sempreOuvindo) this.parar();
   }
 
+  /** Durante "Ensinar meu nome", o que for ouvido vai só para aquela tela. Devolve como parar. */
+  async ensinar(aoOuvir: (texto: string) => void): Promise<() => void> {
+    const jaOuvia = this.ligado;
+    this.falante.calar();
+    this.aluno = aoOuvir;
+    if (!jaOuvia) await this.comecar(false);
+    return () => { this.aluno = null; if (!jaOuvia) this.parar(); };
+  }
+
   private ajustarDetector(falando: boolean): void {
     if (!this.detector) return;
     this.detector.silencioMs = falando ? 550 : 800;
@@ -176,7 +200,7 @@ export class ControleDeVoz {
 
   /** Só na voz do servidor local, em que dá para pausar e o navegador tira o eco do microfone. */
   private ouvidoNaFala(limpo: string, final: boolean, volume: number): void {
-    const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * 0.35, agora: new Date() });
+    const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, grafias: this.cfg()?.grafias ?? [], modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * 0.15, agora: new Date() });
     if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
     if (!final) { this.segurarFala(); clearTimeout(this.relogioPausa); this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 3000); return; }
     clearTimeout(this.relogioPausa);
@@ -184,13 +208,14 @@ export class ControleDeVoz {
     useEstado.setState({ ouviu: '' });
     if (d === 'parar') this.fecharJanela();
     else if (d === 'esperar') this.abrirJanela();
-    else { clearTimeout(this.relogio); this.abertoAte = 0; useEstado.setState({ escutando: false, parcial: '' }); dizer(separarAtivacao(limpo, this.nome).resto); }
+    else { clearTimeout(this.relogio); this.abertoAte = 0; useEstado.setState({ escutando: false, parcial: '' }); dizer(separarAtivacao(limpo, this.nome, this.cfg()?.grafias).resto); }
   }
 
   private ouvido(texto: string, final: boolean, volume = 0): void {
     const limpo = texto.trim();
     if (!limpo) return;
-    const { chamou, resto } = separarAtivacao(limpo, this.nome);
+    if (this.aluno) { if (final) this.aluno(limpo); return; }
+    const { chamou, resto } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
     if (this.falante.podePausar) return this.ouvidoNaFala(limpo, final, volume);
     if (this.falante.falando) {
       // O microfone também pega a voz dele: só o nome ou um "para" claro interrompem.
@@ -245,6 +270,47 @@ export class ControleDeVoz {
     r.onend = () => { if (vivo) setTimeout(() => { if (vivo) try { r.start(); } catch { /* já voltou */ } }, espera); };
     r.start();
     return () => { vivo = false; r.abort(); pararMicrofone(); };
+  }
+
+  /** O som vai em blocos para o motor do próprio app, que separa voz de barulho e transcreve. */
+  private async ouvirEmbutido(): Promise<() => void> {
+    if (!useEstado.getState().retrato?.vozes.instaladas) { useEstado.setState({ janela: 'config', aba: 'voz' }); throw new Error('Baixe as vozes uma vez para eu poder te ouvir.'); }
+    const s = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/voz`);
+    s.binaryType = 'arraybuffer';
+    let vivo = true;
+    await new Promise<void>((ok, falha) => {
+      s.onopen = () => s.send(JSON.stringify({ tipo: 'entrar', token: this.token }));
+      s.onmessage = (e) => {
+        const m = JSON.parse(e.data as string) as DaEscuta | { tipo: 'erro'; texto: string };
+        if (m.tipo === 'pronto') ok();
+        else if (m.tipo === 'erro') falha(new Error(m.texto));
+        else if (vivo) this.daEscuta(m);
+      };
+      s.onclose = () => {
+        falha(new Error('A escuta não conseguiu começar.'));
+        if (!vivo) return;
+        vivo = false;
+        // O servidor pode ter reiniciado, então tenta de novo em vez de ficar surdo em silêncio.
+        if (this.ligado && this.escutaLigada === 'embutido') { this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
+      };
+    }).catch((e: unknown) => { vivo = false; s.close(); throw e; });
+    const ctx = new AudioContext({ sampleRate: 16_000 });
+    const fechar = await this.microfone((bloco) => {
+      if (s.readyState !== s.OPEN || s.bufferedAmount > 640_000) return;
+      const pcm = new Int16Array(bloco.length);
+      for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i]!)) * 0x7fff;
+      s.send(pcm.buffer);
+    }, ctx).catch((e: unknown) => { vivo = false; s.close(); void ctx.close(); throw e; });
+    return () => { vivo = false; s.close(); fechar(); };
+  }
+
+  private daEscuta(m: DaEscuta): void {
+    if (m.tipo === 'comecou') this.segurarFala();
+    else if (m.tipo === 'descartada') this.continuarFala();
+    else if (m.tipo === 'fala') {
+      if (m.texto) { this.semVoz = 0; return this.ouvido(m.texto, true, m.volume); }
+      if (this.falante.falando) this.continuarFala();
+    }
   }
 
   private async ouvirLocal(): Promise<() => void> {

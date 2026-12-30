@@ -2,12 +2,44 @@
 
 | Opção | Precisa instalar | O som sai do PC? |
 |---|---|---|
-| Navegador | Não | Pode sair, para o fabricante do navegador |
+| Embutida | Baixar uma vez, cerca de 620 MB, pelo próprio app | Não |
+| Navegador (só fora do aplicativo) | Não | Pode sair, para o fabricante do navegador |
 | No aparelho | O navegador baixa o pacote de português | Não |
 | Servidor local | Sim | Não |
 | Só texto | Não | Não |
 
-Sem "Ficar ouvindo o nome", o microfone só abre pelo botão ou com Ctrl+Espaço. Para interromper uma fala, diga o nome do assistente, diga "para" ou aperte Esc. Com caixas de som altas, use fone: o microfone pode ouvir o próprio assistente.
+Sem "Ficar ouvindo o nome", o microfone só abre pelo botão ou com Ctrl+Espaço. Para interromper uma fala, aperte Esc ou fale. Com caixas de som altas, use fone: o microfone pode ouvir o próprio assistente.
+
+## Voz embutida
+
+Em **Configurações > Voz**, clique em **Baixar as vozes**. O app baixa três modelos da página oficial do [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), confere cada arquivo e passa a ouvir e falar sozinho, no processador, sem outro programa aberto. São 10 vozes, com um botão para ouvir cada uma. Com os modelos carregados, o app usa cerca de 1,6 GB de memória.
+
+**Se ele não atender pelo nome,** use **Ensinar meu nome**: você fala o nome cinco vezes e ele guarda como o seu jeito de falar é escrito.
+
+**Interromper.** Quando você fala, ele pausa e decide:
+
+| Você | Ele |
+|---|---|
+| Faz barulho, tosse ou diz "ahã", "tá", "hum" | Continua de onde parou |
+| Diz "para", "chega", "não" | Para |
+| Diz "espera" | Para e fica ouvindo |
+| Faz um pedido ou fala uma frase | Para e atende |
+
+Uma frase dita para outra pessoa pode interromper. Se isso atrapalhar, escolha **Só o nome ou "para"**. A voz do navegador não pode ser pausada, então nela vale sempre essa opção.
+
+Medido em um PC com 6 núcleos, com vozes sintéticas no lugar do microfone:
+
+| Teste | Resultado |
+|---|---|
+| Chamar pelo nome "Menoli" | 36 de 40 |
+| Frases parecidas que não deviam chamar | 0 de 40 chamaram |
+| Pedido no meio da fala | 9 de 9 |
+| "Para", "chega", "Menoli, para" | 7 de 9 |
+| "Ahã", "hum", "tá", "é" | 12 de 12 ignorados |
+| Teclado, tosse e palma, simulados | 12 de 12 ignorados |
+| Tempo até pausar | 159 ms (mediana), 225 ms (pior) |
+
+O eco com caixas de som e o microfone de verdade ainda **não foram medidos**.
 
 ## Servidor local
 

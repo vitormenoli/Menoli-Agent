@@ -21,6 +21,22 @@ npm start
 
 O navegador abre sozinho e a primeira tela ajuda a escolher nome, cor, IA e voz. Nas próximas vezes, basta `npm start`. Para desligar, use Ctrl+C no terminal.
 
+### Usar como aplicativo
+
+O Menoli também roda em janela própria, sem navegador e sem terminal aberto:
+
+```powershell
+npm run app
+```
+
+Para gerar um instalador do Windows na pasta `instalador`:
+
+```powershell
+npm run instalador
+```
+
+O instalador não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Fechar a janela deixa o Menoli na bandeja, perto do relógio, ainda ouvindo se você ligou isso. Para encerrar, clique com o botão direito no ícone e em **Sair**. Ctrl+Alt+M faz ele te ouvir sem precisar do nome.
+
 O código foi escrito para funcionar também no macOS e no Linux, mas neles o uso ainda **não foi testado**: só no Windows 11.
 
 ## O que dá para pedir
@@ -50,7 +66,7 @@ Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livrement
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 
 
-**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode como cérebro, APIs com chave e voz com microfone real ainda **não foram testados**. A lista completa está em [Arquitetura](docs/ARQUITETURA.md#o-que-foi-testado).
+**Até agora, só o Claude Code e o Ollama foram testados com respostas reais.** LM Studio, roteadores, OpenCode como cérebro, APIs com chave ainda **não foram testados**. A lista completa está em [Arquitetura](docs/ARQUITETURA.md#o-que-foi-testado).
 
 ## Privacidade e segurança
 
@@ -58,7 +74,7 @@ A tela mostra quando a opção é paga. Você também pode deixar uma IA de rese
 - As chaves ficam no servidor local. No Windows, são cifradas com a sua conta de usuário. Elas nunca vão para o navegador.
 - Cada ferramenta pode ser livre, pedir confirmação ou ficar bloqueada.
 - Com uma IA na nuvem, a conversa e a memória são enviadas para ela. Com uma IA local, ficam no PC.
-- **Voz do navegador:** o Chrome e o Edge podem mandar o som do microfone para o serviço deles. Se isso incomodar, use o reconhecimento no aparelho, um [servidor de voz local](docs/VOZ.md) ou só texto.
+- **Voz do navegador:** o Chrome e o Edge podem mandar o som do microfone para o serviço deles. Se isso incomodar, use a voz embutida, o reconhecimento no aparelho, um [servidor de voz local](docs/VOZ.md) ou só texto.
 
 Os detalhes e os limites estão em [SECURITY.md](SECURITY.md).
 
