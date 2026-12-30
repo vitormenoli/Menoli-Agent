@@ -1,3 +1,4 @@
+import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
 import type { Imagem, Uso } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
@@ -113,7 +114,7 @@ export class Registro {
 
   adicionar(f: Ferramenta): void {
     if (!/^[a-z][a-z0-9_]{1,63}$/.test(f.nome)) throw new Error(`Nome de ferramenta inválido: ${f.nome}`);
-    if (this.mapa.has(f.nome)) throw new Error(`Ferramenta repetida: ${f.nome}`);
+    if (this.mapa.has(f.nome) || f.nome === PEGAR) throw new Error(`Ferramenta repetida: ${f.nome}`);
     this.mapa.set(f.nome, f);
   }
 

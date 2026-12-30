@@ -7,6 +7,7 @@ import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Deposito } from './deposito';
 import { validar } from './esquema';
+import { escolherFerramentas, PEGAR, pedidas, pegarFerramentas } from './escolha';
 import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
 import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
@@ -15,6 +16,7 @@ import { instrucoes } from './instrucoes';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
 import type { DoServidor } from './protocolo';
+import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
 import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
@@ -116,6 +118,8 @@ export class Assistente {
   private conversa = 0;
   /** O jeito de trabalhar que a pessoa escolheu para esta conversa. */
   private habilidade: Habilidade | null = null;
+  /** As ferramentas que a IA usou nesta conversa, da mais nova para a mais antiga: o próximo pedido costuma continuar o assunto. */
+  private usadas: string[] = [];
   /** Até quando "tá muito alto" ainda é sobre o que ele acabou de falar. */
   private falandoAte = 0;
   private turno: Turno | null = null;
@@ -346,6 +350,7 @@ export class Assistente {
     this.historico = [];
     this.soltarHabilidade();
     this.temExterno = false;
+    this.usadas = [];
     this.viuErro = false;
     this.erroAberto = 0;
     this.vistos.clear();
@@ -489,7 +494,8 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     // Sem isto, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     const feito = this.historico.flatMap((m) => (m.papel === 'assistente' ? m.feito ?? [] : [])).concat(turno.feito).slice(-12);
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const extras = (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, feito, turno.separado ? '' : this.d.deposito.lembrancas.resumo(texto)) + extras;
     const conversa: Mensagem[] = abrirAnexos([...this.historico, { papel: 'usuario', texto, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }]);
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
@@ -512,10 +518,21 @@ export class Assistente {
     let fala = '';
 
     const passos = !turno.separado && autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
+    const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
+    const local = fila[0] === SEM_CENSURA || provedorPorId(fila[0]!)?.grupo === 'local';
+    const escolha = escolherFerramentas(ferramentas, { texto, antes, usadas: this.usadas, citadas: extras, local });
+    const abrir = (fs: Ferramenta[]) => {
+      this.usadas = [...new Set([...fs.map((f) => f.nome), ...this.usadas])].slice(0, 8);
+      const novas = fs.filter((f) => escolha.guardadas.includes(f));
+      escolha.abertas = [...escolha.abertas, ...novas];
+      escolha.guardadas = escolha.guardadas.filter((f) => !novas.includes(f));
+    };
+    // Abrir ferramenta não é agir: não gasta os passos do pedido, mas também não pode virar volta sem fim.
+    let aberturas = 0;
     for (let n = 0; n < passos; n++) {
       const { passo, id } = await this.passoComReserva(turno, fila, {
         sistema, mensagens: conversa,
-        ferramentas: ferramentas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
+        ferramentas: [...escolha.abertas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })), ...(escolha.guardadas.length ? [pegarFerramentas(escolha.guardadas)] : [])],
       });
       if (turno.controle.signal.aborted) return null;
       somarUso(uso, passo.uso);
@@ -534,7 +551,16 @@ export class Assistente {
       conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: passo.chamadas, ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) });
       const resultados: Extract<Mensagem, { papel: 'ferramentas' }>['resultados'] = [];
       const vistas: Array<{ imagens: Imagem[]; legenda: string }> = [];
+      if (passo.chamadas.every((c) => c.nome === PEGAR) && aberturas++ < 3) n--;
       for (const c of passo.chamadas) {
+        if (c.nome === PEGAR) {
+          const fs = pedidas(c.args, escolha.guardadas);
+          abrir(fs);
+          resultados.push({ id: c.id, nome: c.nome, erro: !fs.length, texto: fs.length ? `Abertas: ${fs.map((f) => f.nome).join(', ')}. Use agora.` : 'Nenhuma ferramenta guardada tem esse nome. Use um nome da lista, ou uma das que já estão abertas.' });
+          continue;
+        }
+        const pedida = ferramentas.find((f) => f.nome === c.nome);
+        if (pedida) abrir([pedida]);
         const r = await this.usar(turno, c.nome, c.args);
         if (turno.controle.signal.aborted) return null;
         somarUso(uso, r.uso);

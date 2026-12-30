@@ -1,13 +1,11 @@
 import { SEM_CENSURA, soDestePc, type ModeloSemCensura } from '../nucleo/semCensura';
-import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../nucleo/provedores/tipos';
+import { ErroProvedor, erroPorStatus, type Provedor } from '../nucleo/provedores/tipos';
+import { CONTEXTO, passoNoOllama } from './provedores/ollama';
 
-/** Cabe a conversa com as ferramentas sem ocupar a placa à toa. Alguns modelos pedem 64 mil por conta própria. */
-const CONTEXTO = 16_384;
 const FICA = '20m';
 const TIRADOS = /ablit|heretic/i;
 
 interface Ficha { details?: { parent_model?: string }; model_info?: Record<string, unknown>; capabilities?: string[]; remote_host?: string; remote_model?: string }
-interface Trecho { message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> }; done?: boolean; done_reason?: string; prompt_eval_count?: number; eval_count?: number; error?: string }
 
 /** Conversa com o Ollama deste PC. Só enxerga modelos já publicados sem recusas; não baixa, não cria e não altera nenhum. */
 export class OllamaSemCensura {
@@ -57,46 +55,6 @@ export class OllamaSemCensura {
   }
 
   provedor(modelo: string, ferramentas: boolean): Provedor {
-    return { id: SEM_CENSURA, listarModelos: async () => [modelo], passo: (p) => this.passo(modelo, ferramentas, p) };
+    return { id: SEM_CENSURA, listarModelos: async () => [modelo], passo: (p) => passoNoOllama((c, corpo, sinal) => this.pedir(c, corpo, sinal), { think: false, keep_alive: FICA }, modelo, ferramentas, p) };
   }
-
-  private async passo(modelo: string, comFerramentas: boolean, p: PedidoPasso): Promise<Passo> {
-    const r = await this.pedir('/api/chat', {
-      model: modelo, stream: true, think: false, keep_alive: FICA, options: { num_ctx: CONTEXTO },
-      messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.flatMap(converter)],
-      ...(comFerramentas && p.ferramentas.length ? { tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })) } : {}),
-    }, p.sinal);
-    if (!r.body) throw new ErroProvedor('resposta', 'O modelo respondeu sem conteúdo.');
-    let texto = '';
-    let uso: Uso | undefined;
-    let acabou = false;
-    const chamadas: Passo['chamadas'] = [];
-    for await (const t of linhas(r.body)) {
-      if (t.error) throw new ErroProvedor('servidor', `O Ollama parou: ${t.error.slice(0, 200)}`);
-      const parte = t.message?.content;
-      if (parte) { texto += parte; p.aoTexto(parte); }
-      for (const c of t.message?.tool_calls ?? []) if (c.function?.name) chamadas.push({ id: `chamada_${p.mensagens.length}_${chamadas.length}`, nome: c.function.name, args: c.function.arguments ?? {} });
-      if (t.done) { acabou = true; uso = { entrada: t.prompt_eval_count ?? 0, saida: t.eval_count ?? 0 }; }
-    }
-    if (!acabou) throw new ErroProvedor('rede', 'A resposta foi cortada no meio.');
-    return { texto, chamadas, ...(uso ? { uso } : {}) };
-  }
-}
-
-function converter(m: Mensagem): object[] {
-  if (m.papel === 'usuario') return [{ role: 'user', content: m.texto }];
-  if (m.papel === 'ferramentas') return m.resultados.map((r) => ({ role: 'tool', tool_name: r.nome, content: r.erro ? `ERRO: ${r.texto}` : r.texto }));
-  return [{ role: 'assistant', content: m.texto, ...(m.chamadas.length ? { tool_calls: m.chamadas.map((c) => ({ function: { name: c.nome, arguments: c.args ?? {} } })) } : {}) }];
-}
-
-async function* linhas(corpo: ReadableStream<Uint8Array>): AsyncGenerator<Trecho> {
-  const ler = new TextDecoder();
-  let resto = '';
-  for await (const b of corpo as unknown as AsyncIterable<Uint8Array>) {
-    resto += ler.decode(b, { stream: true });
-    const partes = resto.split('\n');
-    resto = partes.pop()!;
-    for (const x of partes) if (x.trim()) yield JSON.parse(x) as Trecho;
-  }
-  if (resto.trim()) yield JSON.parse(resto) as Trecho;
 }

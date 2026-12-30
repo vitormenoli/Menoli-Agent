@@ -1,0 +1,111 @@
+import { esconderChaves, ProvedorCompativel } from '../../nucleo/provedores/compativel';
+import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
+
+/**
+ * Cabe a conversa com as ferramentas sem ocupar a placa à toa. Alguns modelos pedem 64 mil por conta própria.
+ * Sem dizer isto, o Ollama usa 4 mil em placa com menos de 24 GB, e corta o começo do pedido sem avisar: https://docs.ollama.com/context-length
+ */
+export const CONTEXTO = 16_384;
+
+interface Fala { content?: string; thinking?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> }
+interface Trecho { message?: Fala; done?: boolean; done_reason?: string; prompt_eval_count?: number; eval_count?: number; error?: string }
+type Pedir = (caminho: string, corpo: unknown, sinal: AbortSignal) => Promise<Response>;
+
+/** Um passo pela API do próprio Ollama. A que imita a OpenAI não aceita o tamanho do contexto. */
+export async function passoNoOllama(pedir: Pedir, opcoes: { think?: false; keep_alive?: string }, modelo: string, comFerramentas: boolean, p: PedidoPasso): Promise<Passo> {
+  const r = await pedir('/api/chat', {
+    model: modelo, stream: true, ...opcoes, options: { num_ctx: CONTEXTO },
+    messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.flatMap(converter)],
+    ...(comFerramentas && p.ferramentas.length ? { tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })) } : {}),
+  }, p.sinal);
+  if (!r.body) throw new ErroProvedor('resposta', 'O modelo respondeu sem conteúdo.');
+  let texto = '';
+  let pensou = '';
+  let uso: Uso | undefined;
+  let acabou = false;
+  const cruas: NonNullable<Fala['tool_calls']> = [];
+  for await (const t of linhas(r.body)) {
+    if (t.error) throw new ErroProvedor('servidor', `O Ollama parou: ${t.error.slice(0, 200)}`);
+    const parte = t.message?.content;
+    if (parte) { texto += parte; p.aoTexto(parte); }
+    pensou += t.message?.thinking ?? '';
+    for (const c of t.message?.tool_calls ?? []) if (c.function?.name) cruas.push(c);
+    if (t.done) { acabou = true; uso = { entrada: t.prompt_eval_count ?? 0, saida: t.eval_count ?? 0 }; }
+  }
+  if (!acabou) throw new ErroProvedor('rede', 'A resposta foi cortada no meio.');
+  return {
+    texto,
+    chamadas: cruas.map((c, i) => ({ id: `chamada_${p.mensagens.length}_${i}`, nome: c.function!.name!, args: c.function!.arguments ?? {} })),
+    // Quem raciocina precisa receber de volta o que pensou para continuar o mesmo pedido.
+    nativo: { role: 'assistant', content: texto, ...(pensou ? { thinking: pensou } : {}), ...(cruas.length ? { tool_calls: cruas } : {}) },
+    ...(uso ? { uso } : {}),
+  };
+}
+
+/** O Ollama como cérebro comum. Se no endereço houver outro servidor no padrão da OpenAI, usa esse padrão. */
+export class ProvedorOllama implements Provedor {
+  readonly id = 'ollama';
+  private readonly padrao: ProvedorCompativel;
+  private readonly buscar: typeof fetch;
+
+  constructor(private readonly o: { url: string; modelo: string; chave?: string; buscar?: typeof fetch }) {
+    this.padrao = new ProvedorCompativel({ id: 'ollama', ...o });
+    this.buscar = o.buscar ?? ((...a) => fetch(...a));
+  }
+
+  listarModelos(sinal: AbortSignal): Promise<string[]> { return this.padrao.listarModelos(sinal); }
+
+  async passo(p: PedidoPasso): Promise<Passo> {
+    const { modelo } = this.o;
+    if (!modelo) throw new ErroProvedor('config', 'Escolha um modelo para esse provedor nas configurações.');
+    const tentar = (comFerramentas: boolean) => passoNoOllama((c, corpo, sinal) => this.pedir(c, corpo, sinal), {}, modelo, comFerramentas, p);
+    try {
+      return await tentar(true);
+    } catch (e) {
+      if (e instanceof SemOllama) return this.padrao.passo(p);
+      if (e instanceof ErroProvedor && e.codigo === 'config') {
+        // Sem ferramentas ele ainda conversa, que é melhor do que não responder.
+        if (/does not support tools/i.test(e.message)) return tentar(false);
+        if (p.mensagens.some((m) => m.papel === 'usuario' && m.imagens?.length)) throw new ErroProvedor(e.codigo, `${e.message.replace(/\.$/, '')}. Pode ser que o modelo ${modelo} não entenda imagens: escolha outro em Configurações, na aba Cérebro.`);
+      }
+      throw e;
+    }
+  }
+
+  private async pedir(caminho: string, corpo: unknown, sinal: AbortSignal): Promise<Response> {
+    const base = this.o.url.replace(/\/+$/, '').replace(/\/v1$/, '');
+    let r: Response;
+    try {
+      r = await this.buscar(`${base}${caminho}`, { method: 'POST', redirect: 'error', signal: sinal, headers: { 'content-type': 'application/json', ...(this.o.chave ? { authorization: `Bearer ${this.o.chave}` } : {}) }, body: JSON.stringify(corpo) });
+    } catch (e) {
+      if (sinal.aborted) throw e;
+      throw new ErroProvedor('rede', `Não consegui falar com ${new URL(this.o.url).host}. O Ollama está ligado?`);
+    }
+    if (r.ok) return r;
+    const erro = ((await r.json().catch(() => null)) as { error?: unknown } | null)?.error;
+    // O Ollama sempre explica em um texto. Um 404 sem ele quer dizer que quem atende ali é outro programa.
+    if ((r.status === 404 || r.status === 405) && typeof erro !== 'string') throw new SemOllama();
+    throw erroPorStatus(r.status, esconderChaves(typeof erro === 'string' ? erro : '', this.o.chave));
+  }
+}
+
+class SemOllama extends Error {}
+
+function converter(m: Mensagem): object[] {
+  if (m.papel === 'usuario') return [{ role: 'user', content: m.texto, ...(m.imagens?.length ? { images: m.imagens.map((i) => i.dados) } : {}) }];
+  if (m.papel === 'ferramentas') return m.resultados.map((r) => ({ role: 'tool', tool_name: r.nome, content: r.erro ? `ERRO: ${r.texto}` : r.texto }));
+  if (m.nativo?.provedor === 'ollama' || m.nativo?.provedor === 'sem-censura') return [m.nativo.dados as object];
+  return [{ role: 'assistant', content: m.texto, ...(m.chamadas.length ? { tool_calls: m.chamadas.map((c) => ({ function: { name: c.nome, arguments: c.args ?? {} } })) } : {}) }];
+}
+
+async function* linhas(corpo: ReadableStream<Uint8Array>): AsyncGenerator<Trecho> {
+  const ler = new TextDecoder();
+  let resto = '';
+  for await (const b of corpo as unknown as AsyncIterable<Uint8Array>) {
+    resto += ler.decode(b, { stream: true });
+    const partes = resto.split('\n');
+    resto = partes.pop()!;
+    for (const x of partes) if (x.trim()) yield JSON.parse(x) as Trecho;
+  }
+  if (resto.trim()) yield JSON.parse(resto) as Trecho;
+}
