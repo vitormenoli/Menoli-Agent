@@ -109,6 +109,8 @@ export interface Opcoes {
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
   /** Trocado nos testes, para os avisos não demorarem. */
   olharEscritorioMs?: number;
+  /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
+  lugares?: Lugares;
   diario?: DiarioDoPc;
   /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
   semMini?: (sim: boolean) => Promise<void>;
@@ -258,7 +260,7 @@ export class Aplicativo {
       aoMudar: () => this.agendarRetrato(),
       aoDesligar: (motivo) => this.emitir({ tipo: 'aviso', titulo: 'Ditado desligado', texto: motivo, falar: false, tom: 'info' }),
     });
-    const lugares = new Lugares();
+    const lugares = o.lugares ?? new Lugares();
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.midia = new MidiaDoPc({

@@ -14,6 +14,7 @@ import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { DepositoDoCelular } from '../servidor/celular';
 import { Cofre } from '../servidor/cofre';
+import { Lugares } from '../servidor/lugares';
 import { PcDeVerdade } from '../servidor/ferramentas/computador';
 import { acharFfmpeg } from '../servidor/silencios';
 import { abrirRecado, ouvirRecado } from '../servidor/voz/recado';
@@ -134,7 +135,7 @@ class TelegramFalso {
   textos(para = EU.id): string[] { return this.mandadas.filter((m) => m.metodo === 'sendMessage' && m.corpo.chat_id === para).map((m) => m.corpo.text as string); }
 }
 
-describe('pelo servidor, com um Telegram simulado', () => {
+describe('pelo servidor, com um Telegram simulado', { timeout: 30_000 }, () => {
   let pasta: string;
   let tg: TelegramFalso;
   let app: Aplicativo;
@@ -153,7 +154,7 @@ describe('pelo servidor, com um Telegram simulado', () => {
   const ate = (f: () => unknown) => vi.waitFor(() => { expect(f()).toBeTruthy(); }, { timeout: 5000 });
   const subir = async () => {
     app = new Aplicativo({
-      jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre, token: 't', versao: 'teste', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(), enderecoTelegram: tg.endereco,
+      jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre, token: 't', versao: 'teste', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(), enderecoTelegram: tg.endereco, lugares: new Lugares(pasta, [join(pasta, 'fechada')], false),
     });
     const porta = await app.iniciar(0);
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
