@@ -61,8 +61,8 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       },
     },
     {
-      nome: 'pesquisar', titulo: 'Pesquisar na internet', sai: true, grupo: 'pc', nivel: 'livre',
-      descricao: 'Abre uma pesquisa no navegador. Você não vê o resultado, só a pessoa.',
+      nome: 'pesquisar', titulo: 'Abrir uma pesquisa no navegador', sai: true, grupo: 'pc', nivel: 'livre',
+      descricao: 'Abre uma pesquisa no navegador, só quando a pessoa pedir para abrir. Você não vê o resultado: para responder, use pesquisar_na_web.',
       parametros: esquema({
         termo: { type: 'string', description: 'O que pesquisar', maxLength: 300 },
         onde: { type: 'string', description: 'Onde pesquisar', enum: ['google', 'youtube'] },
