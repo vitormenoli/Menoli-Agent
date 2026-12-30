@@ -314,6 +314,7 @@ export function Voz({ simples }: { simples?: boolean }) {
   const noApp = Boolean(window.menoliApp);
   const embutido = v.ouvir === 'embutido' || v.falar === 'embutido';
   const pausa = v.falar === 'local' || v.falar === 'embutido';
+  const cerebroNuvem = r.provedores.find((x) => x.id === r.config.cerebro && x.grupo !== 'local');
   const local = v.ouvir === 'local' || v.falar === 'local';
   return (
     <div className="grade">
@@ -333,6 +334,10 @@ export function Voz({ simples }: { simples?: boolean }) {
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && <EscolherMicrofone escolhido={v.microfone} nome={v.microfoneNome} aoMudar={(microfone, microfoneNome) => mudar({ microfone, microfoneNome })} />}
       {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
+      {v.ouvir !== 'desligado' && v.sempreOuvindo && <Chave nome="Atender mesmo sem eu falar o nome" dica={`Tudo que o microfone ouvir vira pedido, até conversa e TV${cerebroNuvem ? `, e vai para ${cerebroNuvem.nome}, gastando do seu limite` : ''}. Quando não for com ele, ele fica quieto. Combina com "Só a minha voz".`} ligada={v.semNome} aoMudar={(semNome) => mudar({ semNome })} />}
+      {v.ouvir !== 'desligado' && !simples && <div className="campo"><span>Esperar eu terminar de falar</span>
+        <Escolha nome="Esperar eu terminar de falar" valor={v.paciencia} aoMudar={(paciencia) => mudar({ paciencia })} opcoes={[['rapida', 'Pouco'], ['normal', 'Normal'], ['calma', 'Bastante']]} />
+        <small>Se ele corta sua frase no meio, escolha Bastante. Ou diga "não me corta".</small></div>}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
       {v.ouvir === 'embutido' && !simples && !r.demonstracao && <SoMinhaVoz />}
       <div className="campo"><span>Como eu falo</span>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extrairQuando, falarQuando } from '../nucleo/datas';
 import { interpretar, interpretarVarios } from '../nucleo/intencoes';
-import { ehEco, normalizar, paraFalar, pedeSilencio, emFrases, separarAtivacao } from '../nucleo/texto';
+import { ehEco, normalizar, paraFalar, pedeSilencio, emFrases, comecoParecido, separarAtivacao } from '../nucleo/texto';
 
 // quarta-feira, 30/12/2026, 10:00
 const agora = new Date(2026, 11, 30, 10, 0, 0);
@@ -166,4 +166,19 @@ describe('nome mal transcrito pela voz', () => {
     expect(separarAtivacao('Zeh, toca aí', 'Zoe', ['Zeh oi']).chamou).toBe(false);
   });
   it('nome curto só vale igual', () => expect(separarAtivacao('Zeca chegou', 'Zé').chamou).toBe(false));
+});
+
+describe('o nome dito de vários jeitos', () => {
+  it.each(['Menóli', 'Menôli', 'Menori', 'Menore', 'Monoli', 'Manoli', 'Minóri', 'Benoli', 'Venoli', 'Enoli', 'Noli', 'Nóli', 'Mendoli', 'Menolis', 'Menolim', 'Menuli', 'Meloni', 'Emenoli', 'Me noli', 'Menor e', 'Ei Menori'])('"%s, abre o Chrome" chama', (t) =>
+    expect(separarAtivacao(`${t}, abre o Chrome`, 'Menoli')).toEqual({ chamou: true, resto: 'abre o Chrome' }));
+  it.each(['Menor e mais barato', 'Menor que isso', 'Menos um', 'Melhor eu ir', 'Menino chegou', 'Memória do computador', 'Manolo chegou', 'Minoria das pessoas', 'Meu nome é Vitor', 'Manual do carro', 'Não li o texto', 'Mano, liga lá', 'Monitor novo', 'Menorzinho', 'No link da descrição', 'Meloni venceu a eleição', 'Emanuele ligou'])('"%s" não chama', (t) =>
+    expect(separarAtivacao(t, 'Menoli').chamou).toBe(false));
+  it('vale para outros nomes', () => {
+    expect(separarAtivacao('Jarbis, que horas são?', 'Jarvis').chamou).toBe(true);
+    expect(separarAtivacao('Já vi esse filme', 'Jarvis').chamou).toBe(false);
+  });
+  it('sugere o começo da frase só quando ele lembra o nome', () => {
+    expect(comecoParecido('Menote, abre o Chrome', 'Menoli')).toBe('Menote');
+    expect(comecoParecido('eu vou sair agora', 'Menoli')).toBe('');
+  });
 });

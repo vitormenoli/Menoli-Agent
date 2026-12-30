@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Cena } from '../cena/Cena';
-import { dizer, enviar, estadoVisual, fecharRecado, useEstado } from '../estado';
+import { comecoParecido } from '../../nucleo/texto';
+import { configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
 import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
@@ -52,13 +53,20 @@ function Legenda() {
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const carregandoVoz = useEstado((s) => s.carregandoVoz);
   const caixa = useRef<HTMLDivElement>(null);
+  const era = ouviu ? comecoParecido(ouviu, nome) : '';
+  const ensinar = () => {
+    const grafias = useEstado.getState().retrato?.config.voz.grafias ?? [];
+    configurar({ voz: { grafias: [...new Set([...grafias, era])].slice(-12) } });
+    useEstado.setState({ ouviu: '' });
+    recado('Aprendi', `Agora também atendo por "${era}".`, 'ok');
+  };
   const pergunta = falas.findLast((f) => f.de === 'voce');
   const ultima = falas.at(-1);
   const resposta = ultima?.de === 'assistente' ? ultima : undefined;
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
-      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}</p> : pergunta && <p className="ouvido">{pergunta.texto}</p>}
+      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto}</p>}
       {resposta ? (
         <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 ? ' longa' : ''}`} ref={caixa} role="status">
           {resposta.texto.replace(/\*\*/g, '')}
@@ -80,6 +88,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const semFalas = useEstado((s) => s.falas.length === 0);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
+  const semNome = useEstado((s) => s.retrato?.config.voz.semNome);
   const avisoVoz = useEstado((s) => s.avisoVoz);
   const campo = useRef<HTMLInputElement>(null);
   const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
@@ -99,7 +108,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) { voz.falante.calar(); dizer(texto); setTexto(''); } }}>
         <button type="button" className={`mic${escutando ? ' ativo' : ''}`} aria-label={escutando ? 'Parar de ouvir' : 'Falar'} aria-pressed={escutando} title="Falar (Ctrl+Espaço)" onClick={() => voz.alternar()}><Icone n="mic" /></button>
-        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={8000} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : sempre ? `Diga "${nome}" ou escreva` : `Peça algo para ${nome}`} />
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={8000} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
           : <button className="enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" /></button>}

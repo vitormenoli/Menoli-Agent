@@ -26,7 +26,8 @@ if (papel === 'ouvir') {
   // O reconhecedor nunca viu este nome, então ganha uma dica para não trocar por palavras comuns.
   const dicas = mkdtempSync(join(tmpdir(), 'menoli-'));
   const arquivoDicas = join(dicas, 'nome.txt');
-  writeFileSync(arquivoDicas, `${nome}\n${nome.toLowerCase()}\n`);
+  const jeitos = /^menoli$/i.test(nome) ? [nome, 'Menóli', 'Menôli'] : [nome];
+  writeFileSync(arquivoDicas, jeitos.flatMap((j) => [j, j.toLowerCase()]).map((j) => `${j}\n`).join(''));
   const ouvido = new sherpa.OfflineRecognizer({
     featConfig: { sampleRate: 16_000, featureDim: 80 },
     modelConfig: { transducer: { encoder: p('encoder.int8.onnx'), decoder: p('decoder.int8.onnx'), joiner: p('joiner.int8.onnx') }, tokens: p('tokens.txt'), modelType: 'nemo_transducer', modelingUnit: 'bpe', bpeVocab: p('bpe.vocab'), numThreads: LINHAS, provider: 'cpu', debug: false },
@@ -90,7 +91,7 @@ if (papel === 'ouvir') {
       let soma = 0;
       for (const x of samples) soma += x * x;
       const vetor = medir(samples);
-      dizer({ tipo: 'fala', ...(vetor ? { vetor, segundos: samples.length / 16_000 } : {}), texto, volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
+      dizer({ tipo: 'fala', ...(vad.isDetected() || !vad.isEmpty() ? { continua: true as const } : {}), ...(vetor ? { vetor, segundos: samples.length / 16_000 } : {}), texto, volume: Math.sqrt(soma / Math.max(1, samples.length)), ms: Date.now() - t });
     }
     if (falando && !agora && !entregou) dizer({ tipo: 'descartada' });
     falando = agora;

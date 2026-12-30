@@ -1,4 +1,5 @@
 import type { Rigor } from './dono';
+import type { Paciencia } from './turno';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
 export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
@@ -52,6 +53,10 @@ export interface ConfigVoz {
   ouvir: 'embutido' | 'navegador' | 'aparelho' | 'local' | 'desligado';
   falar: 'embutido' | 'navegador' | 'local' | 'desligado';
   sempreOuvindo: boolean;
+  /** Com o microfone aberto, atende qualquer fala, mesmo sem o nome. */
+  semNome: boolean;
+  /** Quanto silêncio ele espera antes de achar que a pessoa terminou. */
+  paciencia: Paciencia;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
   /** O id muda se o programa fechar de repente. O nome ajuda a achar o mesmo aparelho. */

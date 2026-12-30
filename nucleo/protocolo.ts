@@ -47,11 +47,11 @@ export interface Retrato {
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
-export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true };
+export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
-  | { tipo: 'falar'; id: string; texto: string }
+  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
@@ -80,6 +80,8 @@ export type DoServidor =
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; erro?: boolean; por?: string; uso?: Uso }
+  /** O que ele ouviu não era com ele, então não responde nada. */
+  | { tipo: 'calado'; id: string }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
