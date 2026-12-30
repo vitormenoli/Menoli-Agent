@@ -149,7 +149,8 @@ function mostrar(): void {
   janela.focus();
 }
 
-function falarAgora(): void { janela?.webContents.send('falar-agora'); }
+/** Mutado, o atalho não abre o microfone: a janela aparece e diz por quê. */
+function falarAgora(): void { if (escuta.mutado) mostrar(); janela?.webContents.send('falar-agora'); }
 
 function criarBandeja(): void {
   // Alguns ambientes do Linux não têm bandeja: o assistente funciona sem ela.

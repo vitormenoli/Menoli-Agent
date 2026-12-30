@@ -61,7 +61,7 @@ const lista = (nomes: string[]) => (nomes.length < 2 ? nomes.join('') : `${nomes
 
 export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   const acharNoPainel = (valor: string) => acharVoz(valor, p.ler().voz.vozEmbutida, (id) => p.vozPronta(id));
-  const comoVoltar = () => (p.aparelhos().noAplicativo ? 'clique no microfone ou aperte Ctrl, Alt e M' : 'clique no microfone');
+  const comoVoltar = () => (p.aparelhos().noAplicativo ? 'aperte Ctrl, Alt e M, ou use Voltar a ouvir na bandeja' : 'use o botão do microfone');
 
   const resolver = async (opcao: Opcao, valor: string): Promise<{ m?: Mudanca; texto: string; previa?: number }> => {
     const c = p.ler();
@@ -127,7 +127,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const quer = ligar(valor);
         if (v.ouvir === 'desligado') throw new ErroFerramenta('Eu ainda não ouço nada. Escolha como em Configurações, na aba Voz.');
         if (quer === v.mutado) return semMudar(quer ? 'O microfone já está mutado.' : 'O microfone já está ligado.');
-        return { m: { voz: { mutado: quer } }, texto: quer ? `Microfone mutado. Para eu voltar a ouvir, ${comoVoltar()}.` : `Microfone ligado.${v.sempreOuvindo ? ` É só dizer ${c.nome}.` : ''}` };
+        return { m: { voz: { mutado: quer } }, texto: quer ? 'Microfone mutado. Para eu voltar a ouvir, clique no botão dele.' : `Microfone ligado.${v.sempreOuvindo ? ` É só dizer ${c.nome}.` : ''}` };
       }
       case 'escuta': {
         const sempre = /\b(?:sempre|sim|direto|tempo todo)\b/.test(normalizar(valor)) && ligar(valor);

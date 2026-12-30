@@ -30,7 +30,7 @@ Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em cha
 
 ### Mutar o microfone
 
-O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Enquanto está mutado, nada é ouvido, nem o nome, e ele continua assim quando o aplicativo abre de novo. Para voltar, clique em qualquer um dos botões de microfone, aperte Ctrl+Alt+M ou escreva "liga o microfone".
+O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone".
 
 ### Só a minha voz
 

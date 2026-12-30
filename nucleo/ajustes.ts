@@ -190,6 +190,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   }
 
   const mudo = /^(\p{L}+)(?: o| meu| seu| esse)* (?:microfone|mic|mike)(?: ai| agora| de novo)*$/u.exec(n)?.[1] ?? (/^(?:me (?:muta|mute|silencia)|(?:muta|mute) eu|(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar))$/.test(n) ? 'muta' : /^(?:me (?:desmuta|desmute)|(?:desmuta|desmute) eu)$/.test(n) ? 'desmuta' : '');
+  if (/^(?:coloca|coloque|bota|bote|poe|deixa) (?:o )?(?:seu |meu )?(?:microfone|mic|mike) no mudo$/.test(n)) return ajuste('mutar', 'sim');
+  if (/^(?:tira|tire) (?:o )?(?:seu |meu )?(?:microfone|mic|mike) do mudo$/.test(n)) return ajuste('mutar', 'não');
   if (/^(?:mut(?:a|e|ar)|silenci(?:a|e|ar)|deslig(?:a|ue|ar)|fech(?:a|e|ar)|cort(?:a|e|ar)|paus(?:a|e|ar))$/.test(mudo)) return ajuste('mutar', 'sim');
   if (/^(?:desmut(?:a|e|ar)|lig(?:a|ue|ar)|religa|religue|abr(?:e|a|ir)|reabre|ativ(?:a|e|ar))$/.test(mudo)) return ajuste('mutar', 'não');
 

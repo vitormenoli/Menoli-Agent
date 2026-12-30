@@ -115,13 +115,18 @@ describe('microfone mutado', () => {
     expect(useEstado.getState()).toMatchObject({ atento: true, escutando: false });
     expect(useEstado.getState().retrato!.config.voz.sempreOuvindo).toBe(true);
   });
-  it('falar pelo botão ou pelo atalho liga o microfone e já ouve o pedido', async () => {
+  it('nem o atalho, nem o botão de falar, nem ensinar o nome abrem o microfone', async () => {
     servidor();
     controle!.mutar(true);
+    controle!.falarAgora();
     controle!.alternar();
+    await expect(controle!.ensinar(() => undefined)).rejects.toThrow('mutado');
     await respiro();
-    expect(mutado()).toBe(false);
-    expect(useEstado.getState()).toMatchObject({ atento: true, escutando: true });
+    expect(mutado()).toBe(true);
+    expect(useEstado.getState()).toMatchObject({ atento: false, escutando: false });
+    expect(useEstado.getState().avisoVoz).toMatch(/mutado/);
+    controle!.mutar(false);
+    expect(useEstado.getState().avisoVoz).toBe('');
   });
   it('a bandeja muta e desmuta sem mexer no "sempre ouvindo"', async () => {
     servidor();
@@ -131,14 +136,6 @@ describe('microfone mutado', () => {
     await respiro();
     expect(useEstado.getState().atento).toBe(true);
     expect(useEstado.getState().retrato!.config.voz).toMatchObject({ mutado: false, sempreOuvindo: true });
-  });
-  it('ensinar o nome liga o microfone, que fica ligado depois', async () => {
-    servidor();
-    controle!.mutar(true);
-    const parar = await controle!.ensinar(() => undefined);
-    parar();
-    await respiro();
-    expect(useEstado.getState().atento).toBe(true);
   });
 });
 
