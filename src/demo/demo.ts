@@ -7,6 +7,8 @@ import { ferramentasDoCriador } from '../../nucleo/criador';
 import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeDiario } from '../../nucleo/ferramentas/diario';
+import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
+import { SISTEMA_DA_COMPARACAO } from '../../nucleo/opinioes';
 import { Diario } from '../../nucleo/diario';
 import { aplicarCopia, falarContagem, lerCopia, montarCopia, type ModoDeVolta } from '../../nucleo/copia';
 import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } from '../../nucleo/ferramentas/copias';
@@ -69,13 +71,21 @@ cone 1.62 -0.55 -0.48 0.34 0.42 0.1 0 0 -40 #ff7a4d
 cone 0 0.75 -0.2 0.1 0.3 0.22 -40 0 0 #ff7a4d
 cone 0 0.35 -0.5 0.12 0.36 0.26 -70 0 0 #ff7a4d`;
 
+/** Segunda opinião de mentira, sem nome de IA nenhuma: ninguém de verdade disse isto. */
+const OPINIOES = {
+  placa: ['Eu só trocaria se o que você mais usa está travando. Se o limite for o processador, a placa nova não muda nada, então olhe primeiro qual dos dois chega a 100%.', 'Depende do uso. Para editar vídeo ou rodar IA no PC, a memória da placa faz diferença todo dia e vale trocar. Só para jogar em Full HD, dá para esperar mais um ano.', 'As duas concordam que só para jogar dá para esperar. [1] e [2] olham para lados diferentes: uma manda ver antes quem está no limite, a outra decide pelo uso. Eu faria as duas coisas nessa ordem, porque conferir o limite é de graça.'],
+  outra: ['Exemplo da primeira resposta. No seu PC, aqui aparece o que a sua IA principal respondeu.', 'Exemplo da segunda resposta. No seu PC, aqui aparece o que a outra IA respondeu, sem ter visto a primeira.', 'Na demonstração as respostas são prontas. No seu PC, aqui eu digo em que [1] e [2] concordam, em que discordam e com qual eu ficaria.'],
+};
+
 class CerebroSimulado implements Provedor {
   readonly id = 'demo';
+  constructor(private readonly segundo = false) {}
   listarModelos = async () => ['cerebro-simulado'];
   async passo(p: PedidoPasso): Promise<Passo> {
     const ultima = p.mensagens.at(-1);
     const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
     await esperar(1100, p.sinal);
+    if (!p.ferramentas.length) return { texto: OPINIOES[/\bplacas?\b/.test(pergunta) ? 'placa' : 'outra'][p.sistema === SISTEMA_DA_COMPARACAO ? 2 : this.segundo ? 1 : 0]!, chamadas: [] };
     if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
     if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
     if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
@@ -90,7 +100,7 @@ export function ligarDemo(): void {
   const em = (h: number, m = 0, dias = 0) => new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + dias, h, m).toISOString();
   const deposito = new Deposito();
   deposito.mudar((d) => {
-    d.config = juntarConfig(d.config, { cerebro: 'ollama', primeiraVez: false, voz: { falar: 'desligado' }, trabalhador: { pastas: ['~/projetos/site'] } });
+    d.config = juntarConfig(d.config, { cerebro: 'ollama', opiniao: 'gemini', primeiraVez: false, voz: { falar: 'desligado' }, trabalhador: { pastas: ['~/projetos/site'] } });
     d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
     d.compromissos = [{ id: 'c1', titulo: 'Reunião com a equipe', inicio: new Date(+agora + 95 * 60_000).toISOString() }, { id: 'c2', titulo: 'Dentista', inicio: em(9, 30, 1) }];
     d.lembretes = [{ id: 'l1', texto: 'Beber água', quando: new Date(+agora + 25 * 60_000).toISOString(), avisado: false }];
@@ -156,6 +166,7 @@ export function ligarDemo(): void {
   passeio(meiaNoite - 3 * 3_600_000, 150);
   passeio(Date.now(), Math.max(3, Math.min(130, Math.floor((Date.now() - meiaNoite) / 60_000))));
   const registro: Registro = new Registro([
+    ferramentaDeOpiniao,
     ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; } }),
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
     ...ferramentasDaInternet({
@@ -212,7 +223,8 @@ export function ligarDemo(): void {
     },
   ]);
   const cerebro = new CerebroSimulado();
-  const assistente = new Assistente({ deposito, registro, emitir: entregar, provedor: async () => cerebro, nomeProvedor: () => 'Cérebro simulado' });
+  const outro = new CerebroSimulado(true);
+  const assistente = new Assistente({ deposito, registro, emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());

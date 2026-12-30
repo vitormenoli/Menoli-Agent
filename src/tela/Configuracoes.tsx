@@ -103,7 +103,7 @@ export function Cerebro({ simples }: { simples?: boolean }) {
         <button aria-current={visto === 'comandos'} onClick={() => setVisto('comandos')}><b>Só comandos</b><span>sem IA</span></button>
         {(Object.keys(GRUPOS) as Array<keyof typeof GRUPOS>).map((g) => (
           <div key={g}><h3>{GRUPOS[g]}</h3>
-            {r.provedores.filter((x) => x.grupo === g).map((x) => <button key={x.id} aria-current={visto === x.id} onClick={() => setVisto(x.id)}><b>{x.nome}</b>{r.config.cerebro === x.id ? <span className="bom">em uso</span> : r.config.reserva.includes(x.id) ? <span>reserva</span> : x.grupo === 'agente' && x.instalado ? <span>instalado</span> : null}</button>)}
+            {r.provedores.filter((x) => x.grupo === g).map((x) => <button key={x.id} aria-current={visto === x.id} onClick={() => setVisto(x.id)}><b>{x.nome}</b>{r.config.cerebro === x.id ? <span className="bom">em uso</span> : r.config.opiniao === x.id ? <span>2ª opinião</span> : r.config.reserva.includes(x.id) ? <span>reserva</span> : x.grupo === 'agente' && x.instalado ? <span>instalado</span> : null}</button>)}
           </div>
         ))}
       </div>
@@ -115,6 +115,7 @@ export function Cerebro({ simples }: { simples?: boolean }) {
           {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={ehDireto(r.config)} aoMudar={(direto) => configurar({ direto, ...(!direto && r.config.jeito === 'direto' ? { jeito: 'padrao' } : {}) })} />}
           {!simples && r.config.cerebro !== 'comandos' && <JeitoDeFalar />}
           {p && !simples && !usando && <Chave nome="Usar como reserva" dica="Entra se o principal falhar. A conversa também vai para ele." ligada={r.config.reserva.includes(p.id)} aoMudar={(v) => configurar({ reserva: v ? [...r.config.reserva, p.id] : r.config.reserva.filter((x) => x !== p.id) })} />}
+          {p && !simples && !usando && r.config.cerebro !== 'comandos' && <Chave nome="Dar a segunda opinião" dica='Só quando você pedir, como em "segunda opinião: vale a pena?". As duas respondem e eu comparo.' ligada={r.config.opiniao === p.id} aoMudar={(v) => configurar({ opiniao: v ? p.id : '' })} />}
         </div>
       </div>
     </div>

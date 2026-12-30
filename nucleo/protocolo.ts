@@ -7,6 +7,7 @@ import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
 import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
+import type { Opiniao } from './opinioes';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
@@ -113,6 +114,7 @@ export type DoServidor =
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'fontes'; id: string; fontes: Fonte[] }
+  | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
