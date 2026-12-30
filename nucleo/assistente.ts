@@ -148,6 +148,9 @@ export class Assistente {
     const alvo = id ? atividades.find((a) => a.id === id) : atividades.find((a) => this.desfazeres.has(a.id));
     const fn = alvo && this.desfazeres.get(alvo.id);
     if (!alvo || !fn) return 'Não tenho nada para desfazer.';
+    // "Desfaz" é sobre a última mudança. Se ela não tem volta, desfazer outra mais antiga seria surpresa. Abrir algo não conta.
+    const depois = id ? undefined : atividades.slice(0, atividades.indexOf(alvo)).find((a) => a.resultado === 'ok' && !a.ferramenta.startsWith('abrir_') && this.d.registro.obter(a.ferramenta)?.grupo !== 'pc');
+    if (depois) return `A última coisa que eu fiz foi "${depois.titulo}", e essa não tem como desfazer. Para voltar uma mais antiga, clique na seta ao lado dela em "O que eu fiz".`;
     this.desfazeres.delete(alvo.id);
     const texto = await fn();
     this.d.deposito.mudar(() => { alvo.podeDesfazer = false; alvo.resultado = 'desfeita'; });
