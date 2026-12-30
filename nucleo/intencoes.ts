@@ -67,6 +67,81 @@ function interpretarAcesso(cru: string): Pedido | null {
   return modo ? { acao: 'mudar_agente', args: { modo: modo[1] ? 'analisar' : 'editar' } } : null;
 }
 
+const LADOS: Array<[RegExp, string]> = [
+  [/ (?:d[oe]|n[oa]|para o|pro|a|pra|para a)? ?(?:lado (?:esquerdo|da esquerda)|esquerda)(?: da tela)?$/, 'esquerda'],
+  [/ (?:d[oe]|n[oa]|para o|pro|a|pra|para a)? ?(?:lado (?:direito|da direita)|direita)(?: da tela)?$/, 'direita'],
+  [/ (?:n[oa]|para [oa]|pr[oa]|em) (?:outr[oa]|segund[oa]) (?:monitor|tela)$/, 'outro_monitor'],
+  [/ (?:(?:para|pra|na|a) (?:a )?)frente$/, 'frente'],
+];
+const VERBO_JANELA = '(?:minimiz|maximiz|restaur|poe|ponha|por|coloc|bot|joga|mand|pass|mov|traz|traga|fech|encerr)';
+
+/** Só devolve o nome de um programa. "ele", "tudo" e dois nomes juntos ficam para a IA. */
+function janelaFalada(cru: string): string | null {
+  const nome = limparPontas(semGentileza(cru).replace(/^(?:(?:o|a|os|as)\s+)?(?:(?:meu|minha)\s+)?(?:(?:janela|programa|aplicativo|app)(?:\s+d[oa])?(?:\s+|$))?/i, ''));
+  const n = normalizar(nome);
+  // Nome de programa é curto. "fecha a conta do restaurante às oito" não é.
+  if (!n || n.split(' ').length > 5 || / e | esquerd| direit| monitor$/.test(` ${n}`) || /^(?:ele|ela|eles|elas|isso|ess[ea]|est[ea]|aquel[ea]|aquilo|tudo|todas?|todos|outr[oa]|janelas?|abas?|(?:o )?que)\b/.test(n) || /^(?:arquivo|pasta|tarefa|lembrete|nota|versao|modo|conversa)\b/.test(n)) return null;
+  return nome;
+}
+
+/** Janelas e abas. `texto` já vem sem pontas, e `n` é ele sem acento. */
+function interpretarJanela(texto: string, n: string): Pedido | null {
+  const t = n.replace(/^(?:(?:voce )?(?:pode|consegue) |da (?:pra|para) )/, '');
+  const inicio = n.length - t.length;
+  if (/^(?:quais (?:sao )?|que |list[ae] |mostr[ae] )(?:(?:as |os )?janelas(?: (?:que )?(?:estao |tao )?abertas)?|(?:os )?(?:programas|aplicativos) (?:que )?(?:estao |tao )?abertos)(?: agora)?$/.test(t) || /^o que (?:esta|ta) aberto(?: n[oe](?:ste| meu)? (?:pc|computador))?(?: agora)?$/.test(t)) return { acao: 'listar_janelas', args: {} };
+
+  const doNavegador = /^(.+?) (?:d|n)o (chrome|edge|firefox|brave|opera|vivaldi|navegador)$/.exec(t);
+  const aba = semGentileza(doNavegador ? doNavegador[1]! : t);
+  const qual: Args = doNavegador && doNavegador[2] !== 'navegador' ? { navegador: doNavegador[2]! } : {};
+  if (/^(?:(?:vai|va|muda|troca|passa|pula|ir|abre|abrir) )?(?:(?:pra|para) )?(?:a )?(?:proxima aba|aba seguinte|outra aba)$/.test(aba)) return { acao: 'mudar_aba', args: { acao: 'proxima', ...qual } };
+  if (/^(?:(?:vai|va|muda|troca|passa|volta|voltar) )?(?:(?:pra|para) )?(?:a |uma )?(?:aba anterior|aba de tras)$|^volta(?:r)? uma aba$/.test(aba)) return { acao: 'mudar_aba', args: { acao: 'anterior', ...qual } };
+  if (/^(?:(?:abr[ae]|abrir|cri[ae]) )?(?:uma )?(?:nova aba|aba nova)$|^abr(?:[ae]|ir) (?:uma|outra) aba$/.test(aba)) return { acao: 'mudar_aba', args: { acao: 'nova', ...qual } };
+  if (/^fech(?:[ae]|ar) (?:a |ess[ae] |est[ae] )?aba(?: atual| aberta)?$/.test(aba)) return { acao: 'fechar_aba', args: qual };
+
+  const tudo = /^(?:minimiz(?:[ae]|ar)|abaix(?:[ae]|ar)) (?:tudo|(?:todas )?as janelas|todas(?: elas)?)(?:,? (?:menos|exceto|fora) (.+))?$/.exec(semGentileza(t));
+  if (tudo) {
+    if (!tudo[1]) return { acao: 'minimizar_tudo', args: {} };
+    const menos = janelaFalada(tudo[1]);
+    return menos ? { acao: 'minimizar_tudo', args: { menos } } : null;
+  }
+
+  const verbo = new RegExp(`^${VERBO_JANELA}[a-z]* `).exec(t);
+  if (!verbo) return null;
+  const resto = semGentileza(texto.slice(inicio + verbo[0].length));
+  const v = verbo[0];
+  const direta = v.startsWith('minimiz') ? 'minimizar' : v.startsWith('maximiz') ? 'maximizar' : v.startsWith('restaur') ? 'restaurar' : null;
+  if (direta) { const janela = janelaFalada(resto); return janela ? { acao: 'mexer_janela', args: { janela, acao: direta } } : null; }
+  if (/^(?:fech|encerr)/.test(v)) { const janela = janelaFalada(resto); return janela ? { acao: 'fechar_programa', args: { janela } } : null; }
+  const r = ` ${normalizar(resto)}`;
+  for (const [re, acao] of LADOS) {
+    const m = re.exec(r);
+    const janela = m && janelaFalada(resto.slice(0, Math.max(0, m.index - 1)));
+    if (janela) return { acao: 'mexer_janela', args: { janela, acao } };
+  }
+  return null;
+}
+
+/** "me avisa quando o render terminar". Com hora, é lembrete; sem saber o que é, fica para a IA. */
+function interpretarVigia(texto: string, n: string): Pedido | null {
+  if (/^o que (?:e que )?(?:voce|vc) (?:esta|ta) (?:vigiando|olhando|de olho)$|^(?:voce|vc)? ?(?:esta|ta) de olho em (?:que|quais coisas|alguma coisa)$/.test(n)) return { acao: 'ver_vigias', args: {} };
+  if (/^(?:para|pare) de (?:vigiar|ficar de olho)(?: tudo| nisso)?$/.test(n)) return { acao: 'parar_de_vigiar', args: {} };
+  const parar = /^(?:para|pare) de (?:vigiar |ficar de olho n?)(?:(?:o|a|os|as) )?(download|render|programa)s?$/.exec(n);
+  if (parar) return { acao: 'parar_de_vigiar', args: { alvo: parar[1] === 'render' ? 'arquivo' : parar[1]! } };
+
+  const inicio = /^(?:(?:me )?(?:avis[ae]|fal[ae]|cham[ae])(?: me)? (?:quando|assim que|na hora que) |fi(?:ca|que) de olho (?:n)?(?=[oa]s? ))/.exec(n);
+  if (!inicio) return null;
+  const r = semGentileza(texto.slice(inicio[0].length));
+  const t = normalizar(r).replace(/^(?:(?:o|a|os|as|um|uma|meu|minha|esse|essa|este|esta) )+/, '');
+  const FIM = '(?:terminar(?:em)?|acabar(?:em)?|finalizar|ficar(?:em)? pront[oa]s?|completar)';
+  if (new RegExp(`^(?:downloads?(?: ${FIM})?|${FIM} (?:de baixar|o download|os downloads)|(?:arquivo |jogo |programa )?${FIM} de baixar|baixar tudo)$`).test(t)) return { acao: 'vigiar', args: { tipo: 'download' } };
+  const RENDER = '(?:render(?:izacao)?|exportacao|gravacao|video|export)';
+  if (new RegExp(`^(?:${RENDER}(?: (?:do|da|no) [a-z0-9 ]{2,30}?)?(?: ${FIM})?|(?:[a-z0-9 ]{2,30} )?${FIM} (?:de (?:renderizar|exportar)|o render|a exportacao|a renderizacao))$`).test(t)) return { acao: 'vigiar', args: { tipo: 'arquivo' } };
+  const pasta = new RegExp(`^${RENDER} (?:n|d)a pasta .+? ${FIM}$`).test(t) && /\bpasta (.+?) \S+(?: pront[oa]s?)?$/i.exec(r);
+  if (pasta) return { acao: 'vigiar', args: { tipo: 'arquivo', alvo: pasta[1]! } };
+  const programa = /^(?:(?:o|a|os|as|meu|minha) )*(?:programa |aplicativo |app )?(.+?) (?:fechar|encerrar|for fechado|sair do ar)$/i.exec(r);
+  return programa && !/^(?:ele|ela|isso|eu|voce)$/.test(normalizar(programa[1]!)) ? { acao: 'vigiar', args: { tipo: 'programa', alvo: programa[1]! } } : null;
+}
+
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
@@ -134,6 +209,11 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
   if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
 
+  const daVigia = interpretarVigia(texto, n);
+  if (daVigia) return daVigia;
+  const daJanela = interpretarJanela(texto, n);
+  if (daJanela) return daJanela;
+
   const abrir = depois(new RegExp(`^${PODE}(?:abr(?:[ae]|ir)|inici(?:[ae]|ar)|execut(?:[ae]|ar)|entr(?:[ae]|ar) n[oa])\\b`));
   // "o OBS pra eu gravar": o motivo não faz parte do nome.
   const aberto = abrir && semGentileza(semGentileza(abrir).replace(/\s+(?:pra|para) (?:eu|a gente|gente|n[oó]s) \S.*$/i, ''));
@@ -177,7 +257,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (termo) return { acao: 'pesquisar', args: { termo } };
   }
 
-  if (aberto) {
+  // "abre o Chrome e põe na esquerda" são dois pedidos, e o segundo depende do primeiro: fica para a IA.
+  if (aberto && !new RegExp(` (?:e|depois) (?:depois )?${VERBO_JANELA}[a-z]* `).test(`${normalizar(aberto)} `)) {
     // O espaço depois do artigo é obrigatório: sem ele, "OBS" virava "BS" e "aí" virava "í".
     const alvo = limparPontas(aberto.replace(/^(?:(?:o|a|os|as)\s+)?(?:(?:meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
     const chave = normalizar(alvo);
@@ -187,7 +268,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   return null;
 }
 
-const VERBO = 'abr[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc[ae]|procur[ae]|marca|agenda|me lembr[ae]|lembr[ae]|mand[ae]|ped[ae]|conclui|cancela|desmarca|adicion[ae]|diz|fala|mostra|le|(?:coloca|muda|troca|aumenta|abaixa|diminui|deixa)(?=.*\\b(?:voz|volume|cor|nome)\\b)';
+const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc[ae]|procur[ae]|marca|agenda|me lembr[ae]|lembr[ae]|mand[ae]|ped[ae]|conclui|cancela|desmarca|adicion[ae]|diz|fala|mostra|le|(?:coloca|muda|troca|aumenta|abaixa|diminui|deixa)(?=.*\\b(?:voz|volume|cor|nome)\\b)';
 
 /**
  * "abre o YouTube e me lembra de gravar às 15h" são dois pedidos. Só divide quando TODAS as partes

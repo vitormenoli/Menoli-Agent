@@ -9,6 +9,8 @@ import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
+import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
+import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
 import { Registro } from '../../nucleo/ferramentas/registro';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
@@ -92,8 +94,16 @@ export function ligarDemo(): void {
     discos: [{ nome: 'C:', livre: 412 * GB, total: 1000 * GB }, { nome: 'D:', livre: 96 * GB, total: 1000 * GB }],
     gpu: { nome: 'Placa simulada', uso: onda(36, 22, 7400), memoriaUsada: 5.2 * GB, memoriaTotal: 12 * GB, temperatura: onda(54, 5, 9000) },
   });
+  const janelas: Janela[] = [['chrome', 'Google Chrome', 'Vídeo novo'], ['discord', 'Discord', 'Discord'], ['notepad', 'Bloco de Notas', 'Ideias']].map(([processo, nome, titulo], i) => ({ id: String(i + 1), pid: i + 1, processo: processo!, nome: nome!, titulo: `${titulo!} (de mentira)`, minimizada: false, protegida: false, ocupada: false }));
+  /** Tudo aqui termina 20 segundos depois. */
+  const vigia = new Vigia({ achar: async (tipo, alvo) => {
+    const nome = tipo === 'programa' ? alvo : tipo === 'download' ? 'o download de mentira' : 'render-de-mentira.mp4';
+    let falta = 20_000;
+    return { nome, olhar: async (passou) => ((falta -= passou) > 0 ? null : { texto: `Terminou: ${nome}.`, certo: true }) };
+  } }, (a) => entregar({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: 'ok' }));
+  setInterval(() => void vigia.tique(), 5000);
   const registro: Registro = new Registro([
-    ...ferramentasDoCriador(async () => ''),
+    ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia),
     ...ferramentasDeAcesso({
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
       conferir: async (p) => p, dentro: (a, b) => b === a || b.startsWith(`${a}/`),
@@ -115,6 +125,13 @@ export function ligarDemo(): void {
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(),
     ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
+    ...ferramentasDeJanelas({
+      listar: async () => janelas.map((j) => ({ ...j })),
+      mover: async (j, acao) => { const x = janelas.find((y) => y.id === j.id); const antes = { modo: x?.minimizada ? 2 : 1, l: 0, t: 0, r: 0, b: 0 }; if (x) x.minimizada = acao === 'minimizar'; return { antes, ok: true }; },
+      repor: async (j, antes) => { const x = janelas.find((y) => y.id === j.id); if (x) x.minimizada = antes.modo === 2; },
+      fechar: async (lista) => { for (const j of lista) { const i = janelas.findIndex((x) => x.id === j.id); if (i >= 0) janelas.splice(i, 1); } return []; },
+      aba: async () => undefined,
+    }),
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
       parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),

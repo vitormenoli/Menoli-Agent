@@ -29,6 +29,7 @@ Your browser opens and a short setup asks for a name, color, AI and voice. macOS
 - PC status, opening programs and sites, and file search inside folders you allow.
 - Sends work to Claude Code or OpenCode, read-only by default.
 - Providers: Ollama, LM Studio, Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter, 9Router, FreeLLMAPI, LiteLLM and any OpenAI-compatible API, with an optional fallback.
+- Window control on Windows: bring to front, minimize, snap to a side, move to another monitor, switch browser tabs. Closing always asks first.
 - Per-tool permissions (free, ask first, blocked), an activity log, and undo where possible.
 - Change voice, volume, name, color, microphone or AI by asking, with undo. Loosening permissions always takes a click.
 - When you ask for a video or course about AI coding, it may suggest one by the project's creator, at most once a day and always with other sources. Turn it off in Settings, Memory tab.

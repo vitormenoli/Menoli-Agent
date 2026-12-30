@@ -2,7 +2,7 @@
 
 ## 0.3.0
 
-O Menoli agora mexe nos seus arquivos.
+O Menoli agora mexe nos seus arquivos e nas suas janelas.
 
 - **Cria, edita, copia, move, renomeia e organiza.** "Organiza a pasta Downloads por tipo" mostra o plano inteiro e só faz depois do seu ok.
 - **"Desfaz" volta a última ação.** Ele nunca substitui um arquivo e guarda a versão anterior do que edita.
@@ -11,6 +11,8 @@ O Menoli agora mexe nos seus arquivos.
 - **Sabe onde ficam as pastas dele e dos agentes**, e muda essa lista quando você pede. "Libera a pasta Downloads" mostra o caminho e pergunta antes.
 - **Cole textos grandes sem encher o campo.** Mais de 2.000 caracteres viram um anexo, e o campo agora cresce com o que você escreve. Shift+Enter pula linha.
 - **Conversa ao vivo com o Google, opcional e desligada por padrão.** Você fala e interrompe como em uma ligação. Precisa da sua chave do Gemini, e a sua voz vai para o Google só durante a conversa, com aviso na tela e limite de tempo por dia. Ainda não testada com o Google de verdade.
+- **Arruma as janelas, no Windows.** "Põe o Discord do lado esquerdo", "minimiza tudo menos o OBS", "próxima aba". Fechar programa ou aba sempre pergunta, e nunca é à força.
+- **Avisa quando terminar.** "Me avisa quando o render terminar" vale para render, download e programa que fechar.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 - **ChatGPT com a sua conta.** Pelo Codex, sem chave de API, gastando do limite do seu plano.
 - **Modo autônomo.** Ligado, ele faz o pedido inteiro sem pedir autorização a cada passo. Ainda pergunta antes de apagar e do que é sério. O raio no alto da tela mostra e desliga.

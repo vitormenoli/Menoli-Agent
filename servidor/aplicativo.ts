@@ -12,7 +12,9 @@ import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
+import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
+import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { Registro } from '../nucleo/ferramentas/registro';
 import type { DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
@@ -25,6 +27,8 @@ import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira } from './lixeira';
 import { Lugares } from './lugares';
 import { PcDeVerdade } from './ferramentas/computador';
+import { JanelasDoPc } from './ferramentas/janelas';
+import { OlheiroDoPc } from './ferramentas/vigia';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
@@ -58,10 +62,12 @@ export interface Opcoes {
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
   pc?: PcDeVerdade;
-  /** Trocado nos testes, para não depender da internet. */
+  /** Trocado nos testes, para nenhuma janela de verdade ser mexida. */
+  janelas?: Janelas;
   /** Trocado nos testes, para não falar com o Google. */
   enderecoAoVivo?: string;
   temposAoVivo?: Partial<TemposAoVivo>;
+  /** Trocado nos testes, para não depender da internet. */
   buscarLista?: (url: string, sinal: AbortSignal) => Promise<string>;
 }
 
@@ -103,6 +109,8 @@ export class Aplicativo {
   private readonly plugins: Plugins;
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
+  private readonly janelas = new JanelasDoPc();
+  private readonly vigia: Vigia;
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
   private readonly vozEstudio: VozPronta;
@@ -141,8 +149,9 @@ export class Aplicativo {
       texto: s.estado === 'erro' ? `O serviço "${s.pedido.slice(0, 80)}" deu erro.` : `Terminei o serviço "${s.pedido.slice(0, 80)}".${s.negadas ? ` ${s.negadas} ações foram negadas pelas permissões.` : ''}`,
     }));
     const lugares = new Lugares();
+    this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeRotinas({
         deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos',
         comando: (t) => this.assistente.comando(t),
@@ -206,6 +215,7 @@ export class Aplicativo {
     this.relogios.push(
       // Sem tela aberta ninguém veria o aviso, então o lembrete espera a próxima.
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
+      setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
@@ -377,6 +387,7 @@ export class Aplicativo {
     this.modeloDono.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
     this.motor.fechar();
+    this.janelas.encerrar();
     this.vozEstudio.encerrar();
     this.vigiaDeJogo.fechar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();

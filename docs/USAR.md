@@ -10,6 +10,11 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "abre a calculadora" | Abre o programa |
+| "o que está aberto?" | Diz os programas com janela aberta |
+| "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
+| "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
+| "me avisa quando o render terminar" | Fala quando o render, o download ou o programa acabar |
+| "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca só onde você liberou |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
@@ -70,6 +75,26 @@ Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, 
 - "Usa o OpenCode como agente padrão" ou "deixa os agentes só analisar".
 
 Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
+
+### Janelas e abas
+
+Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta ao tamanho normal, põe de um lado da tela ou no outro monitor.
+
+- Ele só mexe no programa que você disser. Se houver dois parecidos, pergunta qual.
+- Com várias janelas do mesmo programa, arruma a que você usou por último. Para fechar, mostra todas antes.
+- Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força.
+- Não mexe em janelas do sistema nem em programas abertos como administrador.
+- Só enxerga as janelas da área de trabalho atual do Windows.
+
+### Avisar quando terminar
+
+- **Download:** "me avisa quando o download terminar". Olha a pasta Downloads.
+- **Render ou gravação:** "me avisa quando o render terminar". Ele acha o arquivo que está crescendo nas pastas que pode acessar. Se houver mais de um, pergunta qual: diga "me avisa quando o render da pasta Exportados terminar".
+- **Programa:** "me avisa quando o Blender fechar".
+
+O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
+
+Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
 
 ### Como ele escuta
 
