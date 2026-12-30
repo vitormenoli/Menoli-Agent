@@ -37,7 +37,7 @@ flowchart LR
 
 1. O texto passa primeiro pelas regras. "Me lembra de X às 9" não precisa de IA e responde na hora.
 2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com a lista de ferramentas permitidas.
-3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela.
+3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
 5. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
 6. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
@@ -81,6 +81,8 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Ler em voz alta | Testado com arquivos de teste e voz simulada. Com voz de verdade tocando e o microfone aberto: **não testado** |
 | Faxina: analisar e limpar | Testada em pastas de teste no Windows, com uma lixeira simulada. O tamanho da Lixeira e o comando que abre a janela dela: **não testado** |
 | Lixeira no macOS e no Linux | **Não testado** |
+| Avisar quando terminar | Testado com arquivos de teste. **Não testado** com um editor de vídeo nem com um navegador baixando |
+| Janelas e abas: arrumar, desfazer, fechar e trocar de aba | **Não testado** em janelas de verdade. A lista de janelas foi testada no Windows; o resto, com janelas simuladas |
 | Interromper falando | Testado com microfone e servidor de voz simulados |
 | Agente em "editar arquivos" | **Não testado** |
 | OpenCode como cérebro dentro do app | **Não testado** |
@@ -98,6 +100,9 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada, e interromper a fala foi testado com o Pocket. Soltar a placa para um jogo em tela cheia **não foi testado** |
 | Tom e velocidade | Medidos em três vozes gravadas em arquivo |
 | Aviso de microfone no mudo | Testado na tela com um microfone simulado |
+| Ver a tela | Regras testadas com fotos simuladas. A lista de janelas foi testada no Windows com dois monitores, e uma imagem gerada no código chegou ao Claude Code de verdade. Fotografar pela tela do app e outras IAs: **não testado** |
+| Ver imagens e assistir a vídeos | Testado de ponta a ponta no Linux com um vídeo de verdade em WebM, a escuta real e uma IA de mentira. MP4 no aplicativo, imagem pelo Codex e IA de verdade: **não testado** |
+| Vídeo do YouTube pelo Gemini | **Não testado** com chave real |
 | Baixar modelos de dentro do app | Testado com um servidor simulado, inclusive queda no meio; o download real pela tela **não foi testado** |
 | Aplicativo de janela e instalador do Windows | Aplicativo empacotado testado no Windows 11; o instalador foi gerado, mas a instalação não foi testada |
 | Microfone real, voz do navegador, voz no aparelho, whisper.cpp e Kokoro | **Não testado** |

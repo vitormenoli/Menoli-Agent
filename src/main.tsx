@@ -4,7 +4,8 @@ import '@fontsource-variable/jetbrains-mono';
 import './estilo.css';
 import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
-import { useEstado } from './estado';
+import { enviar, useEstado } from './estado';
+import { atenderPedidos } from './midia';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
@@ -17,7 +18,11 @@ window.menoliApp?.aoFalarAgora(() => voz.falarAgora());
 window.menoliApp?.aoAlternarEscuta(() => voz.alternarEscuta());
 if (window.menoliApp) {
   let antes = '';
+  let via = false;
+  window.menoliApp.aoPararDeVer(() => enviar({ tipo: 'parar_de_ver' }));
   useEstado.subscribe((s) => {
+    const ve = (s.retrato?.tela.ate ?? 0) > 0;
+    if (ve !== via) window.menoliApp!.contarTela(via = ve);
     const agora = { ouvindo: s.atento, pode: (s.retrato?.config.voz.ouvir ?? 'desligado') !== 'desligado', mutado: s.retrato?.config.voz.mutado === true };
     if (JSON.stringify(agora) === antes) return;
     antes = JSON.stringify(agora);
@@ -25,5 +30,5 @@ if (window.menoliApp) {
   });
 }
 if (__DEMO__) void import('./demo/demo').then((d) => d.ligarDemo());
-else ligar(token);
+else { atenderPedidos(token); ligar(token); }
 createRoot(document.getElementById('raiz')!).render(<Socorro><ComVoz value={voz}><App voz={voz} /></ComVoz></Socorro>);

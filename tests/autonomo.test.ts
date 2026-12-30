@@ -48,6 +48,7 @@ beforeEach(() => {
     f('mover', { autonoma: 'sempre' }), f('servico', { autonoma: 'sem-externo', nivelMinimo: 'confirmar', grupo: 'agentes' }),
     f('grande', { autonoma: 'sempre', exige: () => 'São 40 itens de uma vez.' }),
     f('apagar', { nivelMinimo: 'confirmar' }), f('de_plugin', { grupo: 'plugins', nivel: 'livre' }), f('sair', { nivel: 'livre', sai: true, grupo: 'pc' }),
+    f('pergunta_sempre', { autonoma: 'sempre', exigeSempre: (_a, _c, q) => (q.externo ? 'Veio de fora.' : null) }), f('so_do_pedido', { semExterno: true, nivel: 'livre' }),
     f('listar', { nivel: 'livre', soLeitura: true, executar: () => ({ texto: 'ordem.txt', externo: true }) }),
   ]);
   assistente = new Assistente({
@@ -176,5 +177,69 @@ describe('ligado', () => {
     ligar();
     expect(instrucoes(deposito.ler(), hora)).toContain('Modo autônomo ligado');
     expect(instrucoes(deposito.ler(), hora, true)).not.toContain('Modo autônomo');
+  });
+});
+
+describe('permitir tudo', () => {
+  const tudo = () => ligar('tudo');
+  it('por voz abre o cartão que explica, e só o clique liga', async () => {
+    for (const [i, t] of ['ativa o modo permitir tudo', 'libera tudo', 'coloca no modo bypass'].entries()) await assistente.falar(String(i), t);
+    expect(cartoes().map((c) => [c.titulo, c.botao])).toEqual(Array(3).fill(['Ligar o "Permitir tudo"', 'Permitir tudo']));
+    expect(cartoes()[0]!.detalhe).toContain('Só pergunto em dois casos');
+    expect(deposito.ler().config.autonomo).toBe('');
+    responde = () => true;
+    await assistente.falar('9', 'permite tudo');
+    expect(deposito.ler().config.autonomo).toBe('tudo');
+    saidas = [];
+    await assistente.falar('10', 'desliga o permitir tudo');
+    expect([deposito.ler().config.autonomo, cartoes().length]).toEqual(['', 0]);
+  });
+  it('subir do autônomo para ele também pede o clique, e a IA não liga por conta própria', async () => {
+    ligar();
+    await assistente.falar('1', 'ativa o permitir tudo');
+    expect([deposito.ler().config.autonomo, cartoes().length]).toEqual(['sempre', 1]);
+    ligar(''); saidas = []; responde = () => true;
+    passos = emOrdem(chamar('ajustar', { opcao: 'autonomo', valor: 'permitir tudo' }));
+    await assistente.falar('2', 'qual a capital da França?');
+    expect(deposito.ler().config.autonomo).toBe('');
+  });
+  it('nenhum cartão: apagar, lote, plugin, envio e pedido só da pessoa, mesmo depois de ler algo de fora', async () => {
+    tudo();
+    passos = emOrdem(chamar('listar'), chamar('apagar'), chamar('grande'), chamar('de_plugin'), chamar('servico'), chamar('sair'), chamar('so_do_pedido'));
+    await assistente.falar('1', 'faz tudo');
+    expect([cartoes().length, feitas.mock.calls.flat()]).toEqual([0, ['apagar', 'grande', 'de_plugin', 'servico', 'sair', 'so_do_pedido']]);
+  });
+  it('não para a cada 30 mudanças', async () => {
+    tudo();
+    passos = (_, i) => (i <= 20 ? { texto: '', chamadas: [1, 2].map((k) => ({ id: `${i}-${k}`, nome: 'mover', args: {} })) } : dizer('Pronto.'));
+    await assistente.falar('1', 'organiza tudo');
+    expect([feitas.mock.calls.length, cartoes().length]).toEqual([40, 0]);
+  });
+  it('o que um site poderia usar contra a pessoa pergunta, só depois de ler algo de fora', async () => {
+    tudo();
+    passos = emOrdem(chamar('pergunta_sempre'), chamar('listar'), chamar('pergunta_sempre'));
+    await assistente.falar('1', 'abre os dois');
+    expect([feitas.mock.calls.length, cartoes().map((c) => c.motivo)]).toEqual([1, ['Veio de fora.']]);
+  });
+  it('o bloqueado continua bloqueado', async () => {
+    tudo();
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: { mover: 'bloqueada' } }); });
+    passos = emOrdem(chamar('mover'));
+    await assistente.falar('1', 'move isso');
+    expect(feitas).not.toHaveBeenCalled();
+  });
+  it('no modo sem censura vale, e mandar algo para fora continua bloqueado', async () => {
+    tudo();
+    assistente.ligarSemCensura();
+    passos = emOrdem(chamar('mover'), chamar('sair'));
+    await assistente.falar('1', 'move e manda');
+    expect([feitas.mock.calls.flat(), cartoes().map((c) => c.titulo)]).toEqual([['mover'], []]);
+  });
+  it('não acaba com o tempo, e a IA sabe que não precisa pedir licença', () => {
+    tudo();
+    expect(autonomoLigado(deposito.ler().config, new Date(hora.getTime() + 90 * 86_400_000))).toBe(true);
+    const t = instrucoes(deposito.ler(), hora);
+    expect(t).toContain('"Permitir tudo" ligado');
+    expect(t).not.toContain('Modo autônomo ligado');
   });
 });

@@ -2,6 +2,7 @@ import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, parse, relative, sep } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import { tudoLiberado } from '../nucleo/autonomo';
 import { normalizar } from '../nucleo/texto';
 import type { Config } from '../nucleo/tipos';
 import { estaDentro as dentro, PASTA_DADOS, PASTAS_DO_APP } from './caminhos';
@@ -26,7 +27,9 @@ const APELIDOS: Record<string, Conhecida> = {
   imagens: 'imagens', fotos: 'imagens', pictures: 'imagens', videos: 'videos', musicas: 'musicas', musica: 'musicas', music: 'musicas',
 };
 
-export type Acesso = Pick<Config, 'acessoArquivos' | 'pastasBusca'>;
+export type Acesso = Pick<Config, 'acessoArquivos' | 'pastasBusca'> & { autonomo?: string };
+/** "Permitir tudo" vale no PC inteiro, menos nos lugares fechados. */
+export const soPastas = (a: Acesso): boolean => a.acessoArquivos === 'pastas' && !tudoLiberado(a);
 
 /** Caminho real, mesmo que a ponta ainda não exista. */
 async function caminhoReal(p: string): Promise<string> {
@@ -101,7 +104,7 @@ export class Lugares {
   /** Sem pasta no pedido, vai para Documentos, ou para a primeira pasta liberada. */
   private base(acesso: Acesso): string {
     const doc = this.conhecidas.documentos;
-    if (acesso.acessoArquivos === 'pc' || acesso.pastasBusca.some((p) => estaDentro(p, doc))) return doc;
+    if (!soPastas(acesso) || acesso.pastasBusca.some((p) => estaDentro(p, doc))) return doc;
     if (!acesso.pastasBusca[0]) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações, em Arquivos e agentes.');
     return acesso.pastasBusca[0];
   }
@@ -110,7 +113,7 @@ export class Lugares {
   async conferir(pedido: string, acesso: Acesso): Promise<{ caminho: string; existe: boolean }> {
     await this.preparar();
     const alvo = this.absoluto(pedido, acesso);
-    if (acesso.acessoArquivos === 'pastas') {
+    if (soPastas(acesso)) {
       if (!acesso.pastasBusca.length) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações, em Arquivos e agentes.');
       if (!acesso.pastasBusca.some((p) => estaDentro(p, alvo))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
     }
@@ -126,7 +129,7 @@ export class Lugares {
     }
     const caminho = join(real, relative(base, alvo));
     if (/^[\\/]{2}/.test(caminho)) throw new ErroFerramenta('Não mexo em pastas de rede.');
-    if (acesso.acessoArquivos === 'pastas') {
+    if (soPastas(acesso)) {
       const reais = await Promise.all(acesso.pastasBusca.map((p) => realpath(p).catch(() => null)));
       if (!reais.some((p) => p && estaDentro(p, caminho))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
     }
@@ -197,7 +200,7 @@ export class Lugares {
     // O caminho real de um atalho é a pasta para onde ele aponta: apagar um apagaria a outra.
     if ((await lstat(this.absoluto(pedido, acesso))).isSymbolicLink()) throw new ErroFerramenta(`"${basename(this.absoluto(pedido, acesso))}" é um atalho para outro lugar, então eu não mexo nele.`);
     this.conferirOrigem(r.caminho);
-    if (acesso.acessoArquivos === 'pastas') {
+    if (soPastas(acesso)) {
       const liberadas = await Promise.all(acesso.pastasBusca.map(caminhoReal));
       if (liberadas.some((p) => estaDentro(r.caminho, p))) throw new ErroFerramenta(`"${basename(r.caminho)}" é uma pasta que você liberou para mim. Eu mexo no que está dentro dela, não nela.`);
     }
@@ -214,7 +217,7 @@ export class Lugares {
 
   /** Onde procurar quando a pessoa libera o PC inteiro: primeiro as pastas do dia a dia, depois o resto. */
   raizes(acesso: Acesso): string[] {
-    if (acesso.acessoArquivos === 'pastas') return acesso.pastasBusca;
+    if (soPastas(acesso)) return acesso.pastasBusca;
     return [...new Set([...Object.values(this.conhecidas), this.casa, ...(WINDOWS ? [...'CDEFGH'].map((l) => `${l}:\\`) : [])])];
   }
 }

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { acharCerebro } from '../nucleo/ajustes';
 import { lerEvento, travarCodex } from '../servidor/provedores/agentes';
 
@@ -36,3 +39,46 @@ describe('eventos do Codex 0.180', () => {
 });
 
 it('"usa o ChatGPT" escolhe a conta, e não a API paga', () => expect(acharCerebro('ChatGPT')).toBe('codex'));
+
+describe('imagem no Codex', () => {
+  const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-codex-')));
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  afterAll(() => rmSync(pasta, { recursive: true, force: true }));
+  /** Um codex de mentira: conta o que recebeu e se a imagem estava lá na hora. */
+  const montar = async (nome: string, ajuda: string) => {
+    const p = join(pasta, nome);
+    mkdirSync(p);
+    const js = join(p, 'codex.mjs');
+    writeFileSync(js, `import fs from 'node:fs';const a=process.argv.slice(2);
+if(a[0]==='login')process.exit(0);
+if(a[0]==='features'){console.log(${JSON.stringify(RECURSOS)});process.exit(0)}
+if(a.includes('--help')){console.log(${JSON.stringify(ajuda)});process.exit(0)}
+process.stdin.resume().on('end',()=>{const f=a.filter(x=>x.startsWith('--image=')).map(x=>x.slice(8));
+console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:f.map(x=>fs.readFileSync(x,'utf8')).join('+')+' '+f.join(' ')}}));console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}))});`);
+    if (process.platform === 'win32') writeFileSync(join(p, 'codex.cmd'), `@"${process.execPath}" "%~dp0codex.mjs" %*\r\n`);
+    else { writeFileSync(join(p, 'codex'), `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); chmodSync(join(p, 'codex'), 0o755); }
+    vi.stubEnv('PATH', `${p}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('MENOLI_DADOS', join(p, 'dados'));
+    vi.resetModules();
+    const { prepararPastas, PASTA_VAZIA } = await import('../servidor/caminhos');
+    prepararPastas();
+    const { ProvedorAgente } = await import('../servidor/provedores/agentes');
+    const ver = () => new ProvedorAgente('codex', '').passo({ sistema: 's', ferramentas: [], sinal: new AbortController().signal, aoTexto: () => undefined,
+      mensagens: [{ papel: 'usuario', texto: 'olha', imagens: ['UM', 'DOIS'].map((t) => ({ tipo: 'image/jpeg', dados: Buffer.from(t).toString('base64') })) }] });
+    return { ver, prepararPastas, PASTA_VAZIA };
+  };
+  it('entrega por arquivo, e ele some depois', async () => {
+    const { ver, PASTA_VAZIA } = await montar('novo', `${AJUDA}  -i, --image <FILE>...\n`);
+    expect((await ver()).texto).toMatch(/^UM\+DOIS imagem-[\w-]+\.jpg imagem-[\w-]+\.jpg$/);
+    expect(readdirSync(PASTA_VAZIA).filter((n) => n.startsWith('imagem-'))).toEqual([]);
+  }, 20_000);
+  it('versão antiga avisa, e o que sobrou de um fechamento sai ao abrir', async () => {
+    const { ver, prepararPastas, PASTA_VAZIA } = await montar('antigo', AJUDA);
+    await expect(ver()).rejects.toThrow('não recebe imagens');
+    writeFileSync(join(PASTA_VAZIA, 'imagem-abc.jpg'), 'x');
+    writeFileSync(join(PASTA_VAZIA, 'outra.txt'), 'x');
+    prepararPastas();
+    expect(readdirSync(PASTA_VAZIA)).toContain('outra.txt');
+    expect(readdirSync(PASTA_VAZIA)).not.toContain('imagem-abc.jpg');
+  }, 20_000);
+});

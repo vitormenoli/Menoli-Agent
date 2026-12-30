@@ -10,7 +10,8 @@ import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
-import { Anexos } from './Anexos';
+import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
+import { pegarToken } from '../ligacao';
 import { Fontes, Janela, Medidor } from './Pecas';
 import { Espera } from './Socorro';
 
@@ -149,17 +150,22 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const [anexos, setAnexos] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null);
-  const podeMandar = texto.trim() !== '' || anexos.length > 0;
+  const [soltando, setSoltando] = useState(false);
+  const seletor = useRef<HTMLInputElement>(null);
+  const token = useMemo(() => (__DEMO__ ? 'demo' : pegarToken()), []);
+  const arquivos = useArquivos(token, anexos.length, (t) => setAnexos((l) => [...l, t]), setAviso);
+  const podeMandar = texto.trim() !== '' || anexos.length > 0 || arquivos.prontos.length > 0;
   // O campo cresce com o texto. O limite de altura fica no estilo.
   useLayoutEffect(() => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; }, [texto]);
   const mandar = () => {
     if (!podeMandar) return;
     // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
     if (useEstado.getState().ligado !== 'sim') return setAviso('Estou sem conexão com o programa. Tente de novo em instantes.');
+    if (arquivos.andando) return setAviso('Ainda estou vendo o que você mandou. Espere só um pouco.');
     const { leitura } = useEstado.getState();
     if (!leitura) voz.falante.calar();
-    if (!voz.pedir(texto, false, anexos) && leitura) voz.falante.calar();
-    setTexto(''); setAnexos([]); setAviso('');
+    if (!voz.pedir(texto, false, anexos, arquivos.prontos) && leitura) voz.falante.calar();
+    setTexto(''); setAnexos([]); arquivos.limpar(); setAviso('');
   };
   // "Lê o que eu colei" também vale falando, com o texto ainda no campo ou já mandado.
   useEffect(() => {
@@ -168,6 +174,8 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     else if (colado?.aqui) useEstado.setState({ colado: { ...colado, aqui: false } });
   }, [anexos]);
   const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    // O Word e o Excel copiam o texto e uma foto dele: quando tem texto, é o texto que vale.
+    if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); return arquivos.receber(e.clipboardData.files); }
     const r = lerColagem(e.clipboardData.getData('text/plain'), anexos.length);
     setAviso(r && 'erro' in r ? r.erro : '');
     if (!r) return;
@@ -180,6 +188,18 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     setTexto(texto.slice(0, onde) + anexos[i]! + texto.slice(onde));
     tirar(i);
   };
+  const receber = useRef(arquivos.receber);
+  receber.current = arquivos.receber;
+  useEffect(() => {
+    const temArquivo = (e: DragEvent) => e.dataTransfer?.types.includes('Files') === true;
+    const livre = () => useEstado.getState().janela === 'nenhuma' && !useEstado.getState().confirmacao;
+    const passar = (e: DragEvent) => { if (!temArquivo(e)) return; e.preventDefault(); setSoltando(livre()); };
+    const sair = (e: DragEvent) => { if (!e.relatedTarget) setSoltando(false); };
+    // Sem isto, soltar um arquivo na janela abriria ele no lugar do app.
+    const soltar = (e: DragEvent) => { if (!temArquivo(e)) return; e.preventDefault(); setSoltando(false); if (livre()) receber.current(e.dataTransfer!.files); campo.current?.focus(); };
+    addEventListener('dragover', passar); addEventListener('dragleave', sair); addEventListener('drop', soltar);
+    return () => { removeEventListener('dragover', passar); removeEventListener('dragleave', sair); removeEventListener('drop', soltar); };
+  }, []);
   const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -198,10 +218,14 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
+      {arquivos.lista.length > 0 && <Arquivos lista={arquivos.lista} aoTirar={arquivos.tirar} />}
+      {soltando && <div className="soltar"><b>Solte aqui</b><span>Imagem, vídeo, áudio ou texto</span></div>}
       <form onSubmit={(e) => { e.preventDefault(); mandar(); }}>
+        <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? 'Microfone mutado. Clique para ligar' : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.mutar(false) : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
           onKeyDown={(e) => { if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+        <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
           : <button className="enviar" aria-label="Enviar" disabled={!podeMandar}><Icone n="enviar" /></button>}
@@ -243,7 +267,7 @@ function Conversa() {
     <Janela titulo="Conversa" estreita>
       <div className="rolar conversa">
         {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
-        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && <p>{f.texto}</p>}<Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}</article>)}
+        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && <p>{f.texto}</p>}<Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}{f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}</article>)}
         <div ref={fim} />
       </div>
       <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], fontes: {}, gasto: 0 }); }}>Começar conversa nova</button></footer>
@@ -302,7 +326,14 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
             </nav>
           </header>
-          <div className="faixas">{retrato.semCensura.estado !== 'desligado' && (
+          <div className="faixas">
+          {retrato.tela.ate > 0 && (
+            <div className="sem-censura vendo-tela" role="status">
+              <span><b>Vendo sua tela a cada pedido</b>até {new Date(retrato.tela.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, com {retrato.provedores.find((p) => p.id === retrato.tela.ia)?.nome ?? retrato.tela.ia}</span>
+              <button onClick={() => enviar({ tipo: 'parar_de_ver' })}>Parar</button>
+            </div>
+          )}
+          {retrato.semCensura.estado !== 'desligado' && (
             <div className="sem-censura" role="status">
               <span><b>{retrato.semCensura.estado === 'ligando' ? 'Ligando o modo sem censura' : 'Modo sem censura ligado'}</b>{retrato.semCensura.modelo}, só neste PC</span>
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>

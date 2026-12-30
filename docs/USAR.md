@@ -10,15 +10,24 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
+| "olha esse erro na minha tela" | Pergunta, tira uma foto da tela e explica. Vem desligado: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
+| "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
+| "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "abre uma pesquisa de…" | Abre a pesquisa no seu navegador |
 | "abre a calculadora" | Abre o programa |
+| "o que está aberto?" | Diz os programas com janela aberta |
+| "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
+| "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
+| "me avisa quando o render terminar" | Fala quando o render, o download ou o programa acabar |
+| "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca pelo nome, só onde você liberou |
 | "acha aquele contrato do aluguel" | Busca pelo assunto quando você não lembra o nome: veja [Achar pelo assunto](#achar-pelo-assunto) |
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
 | "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
+| "abre o arquivo que você acabou de criar" | Abre o último. Também: "abre o site da padaria que você criou" e "abre o contrato.pdf" |
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
 | "o que você lembra sobre o canal?" | Procura na memória dele: veja [Memória e backup](#memória-e-backup) |
 | "faz um backup" | Guarda o que ele sabe em um arquivo |
@@ -116,7 +125,7 @@ Ele não lê páginas que pedem login, PDFs nem as que só aparecem com scripts.
 - os 10 maiores arquivos;
 - pastas vazias.
 
-Olhar não muda nada. Para limpar, diga "limpa os repetidos", "limpa o 2 e o 5" ou "limpa os repetidos menos o 3". Ele mostra a lista inteira, pergunta sempre, até no modo autônomo, e manda para a Lixeira. O espaço só volta quando você esvaziar a Lixeira. Ele abre, mas nunca esvazia.
+Olhar não muda nada. Para limpar, diga "limpa os repetidos", "limpa o 2 e o 5" ou "limpa os repetidos menos o 3". Ele mostra a lista inteira, pergunta sempre, até no modo autônomo (só o "Permitir tudo" não pergunta), e manda para a Lixeira. O espaço só volta quando você esvaziar a Lixeira. Ele abre, mas nunca esvazia.
 
 Nunca entram: vídeos, pastas com projeto de editor (Premiere, DaVinci, After Effects, Blender, Kdenlive, CapCut e outros), repositórios git, projetos de código, programas, segredos e o que mudou nos últimos 7 dias. Se um projeto usa uma imagem ou música guardada em outra pasta, ele não tem como saber: confira a lista. Dos maiores arquivos, ele só tira os números que você disser.
 
@@ -132,6 +141,55 @@ Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, 
 - "Usa o OpenCode como agente padrão" ou "deixa os agentes só analisar".
 
 Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
+
+### Janelas e abas
+
+Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta ao tamanho normal, põe de um lado da tela ou no outro monitor.
+
+- Ele só mexe no programa que você disser. Se houver dois parecidos, pergunta qual.
+- Com várias janelas do mesmo programa, arruma a que você usou por último. Para fechar, mostra todas antes.
+- Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força, e não fecha OBS, editor de vídeo, programa do sistema nem a si mesmo.
+- Não mexe em janelas do sistema nem em programas abertos como administrador.
+- Só enxerga as janelas da área de trabalho atual do Windows.
+
+### Avisar quando terminar
+
+- **Download:** "me avisa quando o download terminar". Olha a pasta Downloads.
+- **Render ou gravação:** "me avisa quando o render terminar". Ele acha o arquivo que está crescendo nas pastas que pode acessar. Se houver mais de um, pergunta qual: diga "me avisa quando o render da pasta Exportados terminar".
+- **Programa:** "me avisa quando o Blender fechar".
+
+O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
+
+Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
+
+### Ver a sua tela
+
+Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**, ou diga "liga ver a tela" e confirme no cartão. "Desliga ver a tela" vale na hora.
+
+- **Uma foto por vez.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai.
+- **Acompanhar.** "Acompanha minha tela" vale por 10 minutos: cada pedido seu leva uma foto do monitor em uso. Entre um pedido e outro, ele não fotografa nada. Uma faixa fica no alto enquanto isso.
+- **Parar.** "Para de ver a tela", o botão da faixa ou o ícone da bandeja. Trocar de IA também encerra.
+- **Nunca olhar.** Se uma janela de senhas, banco, navegação privada, um arquivo de chave como o `.env` ou algo da sua lista estiver aberto na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
+
+A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
+
+### Imagens e vídeos
+
+Ele precisa de uma IA que entenda imagens, como Claude, ChatGPT ou Gemini. No Ollama, escolha um modelo com visão. O OpenCode não recebe imagens por aqui.
+
+**Mandar pela barra.** Clique no clipe, cole com Ctrl+V ou arraste para a janela: imagem, vídeo, áudio ou arquivo de texto. Vão até 8 imagens por vez. Dá para mandar sem escrever nada.
+
+**Pedir pelo arquivo.** "Olha a foto do gato em Downloads" ou "assiste o vídeo aula.mp4 e resume". Só vale nas pastas que você liberou, e o cartão mostra o caminho e para qual IA vai.
+
+**Como ele assiste.** Um vídeo vira até 16 quadros, espalhados do começo ao fim, mais as falas com o tempo de cada uma. As falas são transcritas neste PC, pela escuta da aba Voz. O arquivo não sai daqui: a IA recebe só os quadros e o texto.
+
+- Entre um quadro e outro, ele não vê. Para olhar melhor um trecho, diga "assiste de 2:10 até 2:40".
+- Ele ouve até 40 minutos por vez. Se o vídeo for maior, peça a parte seguinte.
+- Abre MP4 (H.264), WebM e MOV, e áudio em MP3, WAV, M4A, OGG e FLAC. MKV e AVI, só alguns.
+
+**YouTube.** Com um link, quem assiste é o Google Gemini, com a sua chave da aba Cérebro. Só vídeo público. O link e a sua pergunta vão para o Google, e o limite grátis dele é por dia.
+
+As imagens ficam na conversa por três pedidos e depois saem. Nada disso é gravado, só o Codex precisa de uma cópia da imagem no disco, que é apagada quando ele termina de responder.
 
 ### Como ele escuta
 
@@ -171,6 +229,17 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 - **Ainda pergunto:** antes de apagar, de mexer em mais de 10 itens de uma vez, de criar algo que roda sozinho, de tocar em arquivo com cara de senha, de baixar e de mudar pastas ou permissões. Depois de ler um arquivo, também pergunto antes de mandar algo para fora do PC ou para um agente. E a cada 30 mudanças no mesmo pedido, confirmo se é para continuar.
 - Tudo fica em "O que eu fiz", com a seta para desfazer. O que um agente mudou nos arquivos dele não volta por ali: tenha uma cópia, como o git.
 - O que você deixou em **Bloqueada** continua bloqueado, e o modo sem censura não usa isto.
+
+### Permitir tudo
+
+É o degrau acima: eu não pergunto nada. Vem desligado.
+
+- **Ligar:** em **Configurações > Permissões**, ou diga "ativa o permitir tudo" ou "libera tudo". Aparece um cartão que explica, e só vale depois do seu clique.
+- **Desligar:** clique em **Permitir tudo**, no alto da tela, ou diga "desliga o permitir tudo".
+- **O que muda:** mexo em qualquer pasta sua, mando para a Lixeira, fecho programas, abro qualquer tipo de arquivo, olho a tela, baixo vozes, uso plugins e mando serviço para os agentes, tudo sem cartão. O que eu leio e vejo vai para a IA que você escolheu.
+- **Só dois cuidados ficam, e só depois que eu leio algo de fora**, como um site ou um arquivo: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Um site mal-intencionado poderia pedir isso para a IA no seu lugar.
+- **O que eu não faço em modo nenhum:** ler senhas e chaves, mexer nas pastas do sistema, substituir um arquivo e apagar de vez.
+- Use com um backup em dia. A IA pode entender errado, e aqui ninguém confere antes.
 
 ## Escolher a IA
 

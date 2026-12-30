@@ -39,6 +39,7 @@ export class ProvedorCompativel implements Provedor {
 
   async passo(p: PedidoPasso): Promise<Passo> {
     if (!this.o.modelo) throw new ErroProvedor('config', 'Escolha um modelo para esse provedor nas configurações.');
+    const temImagem = p.mensagens.some((m) => m.papel === 'usuario' && m.imagens?.length);
     const r = await this.chamar('/chat/completions', {
       method: 'POST',
       signal: p.sinal,
@@ -51,6 +52,10 @@ export class ProvedorCompativel implements Provedor {
           ? { tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })) }
           : {}),
       }),
+    }).catch((e: unknown) => {
+      // Cada serviço recusa imagem com um erro diferente, e nenhum deles diz à pessoa o que fazer.
+      if (temImagem && e instanceof ErroProvedor && (e.codigo === 'config' || e.codigo === 'modelo')) throw new ErroProvedor(e.codigo, `${e.message.replace(/\.$/, '')}. Pode ser que o modelo ${this.o.modelo} não entenda imagens: escolha outro em Configurações, na aba Cérebro.`);
+      throw e;
     });
     if (!r.body) throw new ErroProvedor('resposta', 'O provedor respondeu sem conteúdo.');
 
@@ -96,7 +101,7 @@ export class ProvedorCompativel implements Provedor {
   }
 
   private converter(m: Mensagem): object[] {
-    if (m.papel === 'usuario') return [{ role: 'user', content: m.texto }];
+    if (m.papel === 'usuario') return [{ role: 'user', content: m.imagens?.length ? [{ type: 'text', text: m.texto }, ...m.imagens.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.tipo};base64,${i.dados}` } }))] : m.texto }];
     if (m.papel === 'ferramentas') return m.resultados.map((r) => ({ role: 'tool', tool_call_id: r.id, content: r.erro ? `ERRO: ${r.texto}` : r.texto }));
     if (m.nativo?.provedor === this.id) return [m.nativo.dados as object];
     return [{

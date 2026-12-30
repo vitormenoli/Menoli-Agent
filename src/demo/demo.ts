@@ -1,3 +1,4 @@
+import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { juntarConfig } from '../../nucleo/config';
 import { Deposito } from '../../nucleo/deposito';
@@ -11,6 +12,8 @@ import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
+import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
+import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
 import { ferramentasDaInternet } from '../../nucleo/ferramentas/internet';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
@@ -66,6 +69,7 @@ class CerebroSimulado implements Provedor {
     const ultima = p.mensagens.at(-1);
     const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
     await esperar(1100, p.sinal);
+    if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
     if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
     if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
     const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
@@ -125,8 +129,16 @@ export function ligarDemo(): void {
     discos: [{ nome: 'C:', livre: 412 * GB, total: 1000 * GB }, { nome: 'D:', livre: 96 * GB, total: 1000 * GB }],
     gpu: { nome: 'Placa simulada', uso: onda(36, 22, 7400), memoriaUsada: 5.2 * GB, memoriaTotal: 12 * GB, temperatura: onda(54, 5, 9000) },
   });
+  const janelas: Janela[] = [['chrome', 'Google Chrome', 'Vídeo novo'], ['discord', 'Discord', 'Discord'], ['notepad', 'Bloco de Notas', 'Ideias']].map(([processo, nome, titulo], i) => ({ id: String(i + 1), pid: i + 1, processo: processo!, nome: nome!, titulo: `${titulo!} (de mentira)`, minimizada: false, protegida: false, ocupada: false }));
+  /** Tudo aqui termina 20 segundos depois. */
+  const vigia = new Vigia({ achar: async (tipo, alvo) => {
+    const nome = tipo === 'programa' ? alvo : tipo === 'download' ? 'o download de mentira' : 'render-de-mentira.mp4';
+    let falta = 20_000;
+    return { nome, olhar: async (passou) => ((falta -= passou) > 0 ? null : { texto: `Terminou: ${nome}.`, certo: true }) };
+  } }, (a) => entregar({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: 'ok' }));
+  setInterval(() => void vigia.tique(), 5000);
   const registro: Registro = new Registro([
-    ...ferramentasDoCriador(async () => ''),
+    ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia),
     ...ferramentasDaInternet({
       ligada: () => deposito.ler().config.internet, comIa: () => true, abrirPesquisa: () => undefined,
       buscar: async (termo) => ({ quem: 'wikipedia', achados: [{ titulo: `Resultado de mentira sobre ${termo}`, endereco: 'https://example.com/', resumo: 'Isto é a demonstração: nada foi pesquisado.' }] }),
@@ -153,6 +165,13 @@ export function ligarDemo(): void {
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
+    ...ferramentasDeJanelas({
+      listar: async () => janelas.map((j) => ({ ...j })),
+      mover: async (j, acao) => { const x = janelas.find((y) => y.id === j.id); const antes = { modo: x?.minimizada ? 2 : 1, l: 0, t: 0, r: 0, b: 0 }; if (x) x.minimizada = acao === 'minimizar'; return { antes, ok: true }; },
+      repor: async (j, antes) => { const x = janelas.find((y) => y.id === j.id); if (x) x.minimizada = antes.modo === 2; },
+      fechar: async (lista) => { for (const j of lista) { const i = janelas.findIndex((x) => x.id === j.id); if (i >= 0) janelas.splice(i, 1); } return []; },
+      aba: async () => undefined,
+    }),
     ...ferramentasDoMedico({ examinar: async () => ({ nucleos: 8, temperatura: null, discos: [], inicio: ['Programa de exemplo'], processos: [{ nome: 'Navegador de exemplo', cpu: 6, memoria: 4 * 1024 ** 3 }, { nome: 'Editor de exemplo', cpu: 3, memoria: 2 * 1024 ** 3 }] }) }, { estado: pc }),
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
@@ -177,7 +196,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -194,7 +213,7 @@ export function ligarDemo(): void {
 
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
-      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos);
+      case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();

@@ -1,3 +1,4 @@
+import { videoDoYoutube } from './midia';
 import { limparPontas, normalizar } from './texto';
 
 /** Quem faz a pesquisa. As chaves são da pessoa; o Claude Code usa o login que ela já tem. */
@@ -30,7 +31,8 @@ export function interpretarInternet(texto: string): { acao: 'pesquisar_na_web' |
   const n = normalizar(texto);
   if (/^(?:(?:me )?(?:resum(?:e|a|ir)|le|leia|explica|explique)|o que (?:diz|tem|fala)|do que fala)\b.*\b(?:site|pagina|link|artigo|materia|noticia|endereco)\b/.test(n)) {
     const [url] = enderecosNoTexto(texto);
-    if (url) return { acao: 'ler_pagina', args: { url } };
+    // Vídeo não é página: quem escolhe como assistir é a IA.
+    if (url) return videoDoYoutube(url) ? null : { acao: 'ler_pagina', args: { url } };
   }
   const novo = /^(?:me (?:conta|diz|fala) )?(?:o que (?:saiu|tem|aconteceu)(?: de)? (?:novo|nova|novidade)|quais (?:sao )?(?:as )?(?:novidades|ultimas noticias)|(?:as )?ultimas noticias|(?:as )?novidades) (?:sobre|d[aeo]s?|n[ao]s?) /.exec(n);
   const assunto = novo && limparPontas(texto.normalize('NFC').slice(novo[0].length));
