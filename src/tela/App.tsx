@@ -20,7 +20,7 @@ function Palco() {
     try { cena.current = new Cena(caixa.current!); } catch { setSemVideo(true); }
     return () => { cena.current?.fechar(); cena.current = null; };
   }, []);
-  useEffect(() => { if (config) cena.current?.configurar(config); }, [config?.tema, config?.corpo, config?.qualidade]);
+  useEffect(() => { if (config) cena.current?.configurar(config); }, [config?.tema, config?.corpo, config?.qualidade, config?.tamanho]);
   useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
   // O erro some sozinho depois de um instante.
   const erroAte = useEstado((s) => s.erroAte);

@@ -58,6 +58,7 @@ export type DoCliente =
   | { tipo: 'modelos'; provedor: string }
   | { tipo: 'testar'; provedor: string }
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
+  | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean }
   | { tipo: 'cancelar_servico'; id: string };
 
 export type DoServidor =
@@ -71,5 +72,8 @@ export type DoServidor =
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro' }
+  | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }> }
+  | { tipo: 'mostrar'; aba: 'voz' }
+  | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }
   | { tipo: 'teste'; provedor: string; ok: boolean; texto: string };

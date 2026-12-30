@@ -63,6 +63,8 @@ export interface ConfigVoz {
   pastaModelos: string;
   vozNavegador: string;
   velocidade: number;
+  /** De 0,05 a 1,5. Acima de 1, um limitador segura os picos. */
+  volume: number;
   /** Servidor no padrão da OpenAI: /audio/transcriptions e /audio/speech. */
   urlLocal: string;
   modeloOuvir: string;
@@ -76,6 +78,10 @@ export interface Config {
   nome: string;
   primeiraVez: boolean;
   tema: Tema;
+  /** Tamanho do núcleo na tela, de 0,6 a 1,4. */
+  tamanho: number;
+  /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
+  citarCriador: boolean;
   corpo: 'nucleo' | 'avatar';
   qualidade: 'leve' | 'normal' | 'alta';
   voz: ConfigVoz;
@@ -98,6 +104,8 @@ export interface Dados {
   notas: Nota[];
   fatos: Fato[];
   atividades: Atividade[];
+  /** Dia da última sugestão de um vídeo do criador. */
+  criadorCitadoEm?: string;
 }
 
 export function novoId(): string {

@@ -35,6 +35,7 @@ export class ControleDeVoz {
   /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
   private volumeNormal = 0;
   private relogioPausa = 0;
+  private previas: Array<{ id: number; nome: string }> | null = null;
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
@@ -371,7 +372,10 @@ export class ControleDeVoz {
     } else if (m.tipo === 'resposta') {
       if (this.comTrechos.delete(m.id) && !m.erro) this.falante.terminar();
       else { this.falante.calar(); this.falante.falar(m.texto); }
-    } else if (m.tipo === 'aviso' && m.falar) this.falante.falar(m.texto);
+      // Só depois da resposta, porque ela cala o que estiver tocando.
+      if (this.previas) { this.falante.previas(this.previas); this.previas = null; }
+    } else if (m.tipo === 'previas') this.previas = m.vozes;
+    else if (m.tipo === 'aviso' && m.falar) this.falante.falar(m.texto);
     else if (m.tipo === 'confirmacao') this.falante.falar(`Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
   }
 }

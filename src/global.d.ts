@@ -21,4 +21,4 @@ interface ConstrutorReconhecimento {
   available?(o: OpcoesFala): Promise<'available' | 'downloadable' | 'downloading' | 'unavailable'>;
   install?(o: OpcoesFala): Promise<boolean>;
 }
-interface Window { menoliApp?: { aoFalarAgora(f: () => void): void; aoMudarJanela(f: (visivel: boolean) => void): void; aoAlternarEscuta(f: () => void): void; contarEscuta(e: { ouvindo: boolean; pode: boolean }): void; abrirRegistro(): void; sair(): void }; SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento }
+interface Window { menoliApp?: { aoFalarAgora(f: () => void): void; aoMudarJanela(f: (visivel: boolean) => void): void; aoAlternarEscuta(f: () => void): void; contarEscuta(e: { ouvindo: boolean; pode: boolean }): void; abrirRegistro(): void; sair(): void; iniciarSozinho(ligar: boolean): void; comoInicia(): Promise<boolean | null>; aoMudarInicio(f: () => void): void }; SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento }

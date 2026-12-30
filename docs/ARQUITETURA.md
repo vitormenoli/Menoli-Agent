@@ -69,6 +69,8 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Parte | Situação |
 |---|---|
 | Claude Code como cérebro, com o Haiku | Testado de verdade, com ferramentas |
+| Ajustes por texto na tela do aplicativo: volume, cor, tamanho, microfone, voz, prévia e desfazer | Testado de verdade no Windows |
+| Ajustes e sugestão do criador com uma IA de verdade escolhendo a ferramenta | **Não testado**: só com IA simulada |
 | Claude Code como agente, em "só analisar" | Testado de verdade |
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |

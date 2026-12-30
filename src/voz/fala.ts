@@ -1,5 +1,6 @@
 import { emFrases, paraFalar } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
+import { TEXTO_REFERENCIA } from '../../nucleo/vozes';
 import { audio, nivel } from './audio';
 
 const LIMITE = 900;
@@ -63,6 +64,20 @@ export class Falante {
     this.sobra = '';
   }
 
+  /** Toca prévias gravadas na mesma fila da fala, para o "para" e o filtro de eco valerem também aqui. */
+  previas(vozes: Array<{ id: number; nome: string }>): void {
+    for (const v of vozes) {
+      const texto = vozes.length > 1 ? `Voz ${v.nome}.` : '';
+      if (texto) this.enfileirar(texto);
+      this.dito = `${this.dito} ${TEXTO_PREVIA}`;
+      const f: Frase = { texto: TEXTO_PREVIA, som: pegarPrevia(v.id) };
+      // Quem toca trata o erro; sem isto, uma prévia que falha antes da vez dela vira erro solto.
+      f.som!.catch(() => undefined);
+      this.fila.push(f);
+      if (!this.tocando) void this.tocar();
+    }
+  }
+
   falar(texto: string): void { this.adicionar(`${texto}\n`); this.terminar(); }
 
   calar(): void {
@@ -106,7 +121,7 @@ export class Falante {
       const frase = this.fila.shift()!;
       const c = this.b.cfg();
       if (!c) break;
-      try { await (porArquivo(c) ? this.local(frase) : this.navegador(frase.texto, c)); } catch (e) {
+      try { await (frase.som || porArquivo(c) ? this.local(frase) : this.navegador(frase.texto, c)); } catch (e) {
         if (g === this.geracao) this.b.aoErro(e instanceof Error ? e.message : 'A voz falhou.');
         this.fila = [];
       }
@@ -124,6 +139,7 @@ export class Falante {
       f.lang = voz?.lang ?? 'pt-BR';
       if (voz) f.voice = voz;
       f.rate = c.velocidade;
+      f.volume = Math.min(1, c.volume);
       // O navegador não entrega o som da voz dele, então o movimento segue as palavras.
       let vivo = true;
       let impulso = 0;
@@ -166,7 +182,7 @@ export class Falante {
     if (g !== this.geracao) return;
     this.adiantar();
     await new Promise<void>((ok, falha) => {
-      const t = tocarSom(som, (e) => { this.aoPausar = null; this.aoRetomar = null; if (e) falha(e); else ok(); });
+      const t = tocarSom(som, (e) => { this.aoPausar = null; this.aoRetomar = null; if (e) falha(e); else ok(); }, this.b.cfg()?.volume);
       this.aoPausar = t.pausar;
       this.aoRetomar = t.retomar;
       this.parada = () => { f.corte?.abort(); t.parar(); };
@@ -174,14 +190,33 @@ export class Falante {
   }
 }
 
+/** O que as prévias dizem, para o microfone não confundir com a pessoa chamando. */
+const TEXTO_PREVIA = `${TEXTO_REFERENCIA} Como posso te ajudar? Menoli`;
+export async function pegarPrevia(id: number): Promise<Som> {
+  const p = await fetch(`previas/${id}.mp3`);
+  if (!p.ok) throw new Error('Não achei a prévia desta voz.');
+  const b = await audio().decodeAudioData(await p.arrayBuffer());
+  return new Som(b.sampleRate, b.getChannelData(0));
+}
+
 const RESERVA_S = 0.3;
 
 /** Toca um som que ainda pode estar chegando, com pausa e volta. */
-export function tocarSom(som: Som, aoFim: (e?: Error) => void): { pausar(): void; retomar(): void; parar(): void } {
+export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pausar(): void; retomar(): void; parar(): void } {
   const ctx = audio();
   const medidor = ctx.createAnalyser();
   medidor.fftSize = 512;
-  medidor.connect(ctx.destination);
+  const ganho = ctx.createGain();
+  ganho.gain.value = volume;
+  medidor.connect(ganho);
+  let limite: DynamicsCompressorNode | null = null;
+  if (volume > 1) {
+    // Acima do normal, segura os picos para o som não estourar.
+    limite = ctx.createDynamicsCompressor();
+    limite.threshold.value = -6;
+    limite.ratio.value = 12;
+    ganho.connect(limite).connect(ctx.destination);
+  } else ganho.connect(ctx.destination);
   const dados = new Float32Array(medidor.fftSize);
   let trechos: Array<{ fonte: AudioBufferSourceNode; em: number; de: number; n: number }> = [];
   let agendado = 0;
@@ -194,6 +229,8 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void): { pausar(): void
     som.aoChegar = null;
     soltar();
     medidor.disconnect();
+    ganho.disconnect();
+    limite?.disconnect();
     aoFim(e);
   };
   const soltar = () => { const t = trechos; trechos = []; for (const x of t) { x.fonte.onended = null; try { x.fonte.stop(); } catch { /* já parou */ } } };

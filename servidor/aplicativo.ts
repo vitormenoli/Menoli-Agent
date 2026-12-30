@@ -5,6 +5,8 @@ import { extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
+import { ferramentasDoCriador } from '../nucleo/criador';
+import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
@@ -25,6 +27,7 @@ import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio } from './voz/modelos';
 import { semConversa } from '../nucleo/erro';
+import { nomeDaVoz } from '../nucleo/ajustes';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../nucleo/vozes';
 import { VozEstudio } from './voz/estudio';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
@@ -42,6 +45,8 @@ export interface Opcoes {
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
   pc?: PcDeVerdade;
+  /** Trocado nos testes, para não depender da internet. */
+  buscarLista?: (url: string, sinal: AbortSignal) => Promise<string>;
 }
 
 const TIPOS: Record<string, string> = {
@@ -63,6 +68,12 @@ async function corpo(req: IncomingMessage, max: number): Promise<Buffer> {
   return Buffer.concat(partes);
 }
 
+async function lerNaInternet(url: string, sinal: AbortSignal): Promise<string> {
+  const r = await fetch(url, { signal: AbortSignal.any([sinal, AbortSignal.timeout(8000)]), redirect: 'error' });
+  if (!r.ok) throw new Error('lista indisponível');
+  return (await r.text()).slice(0, 500_000);
+}
+
 export class Aplicativo {
   readonly http: Server;
   porta = 0;
@@ -79,6 +90,7 @@ export class Aplicativo {
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   private readonly relogios: NodeJS.Timeout[] = [];
+  private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
   private instalados: Partial<Record<AgenteId, boolean>> = {};
   private filaConfig: Promise<void> = Promise.resolve();
@@ -101,6 +113,7 @@ export class Aplicativo {
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDoPc(this.pc),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c)), ...ferramentasDeServico(this.servicos),
+      ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.assistente = new Assistente({
@@ -145,6 +158,52 @@ export class Aplicativo {
   }
 
   private estadoEstudio(): EstadoEstudio { return Object.fromEntries(PACOTES.map((p) => [p.id, this.estudio[p.id].estado()])); }
+
+  /** O que os ajustes por voz enxergam e podem fazer. */
+  private painel(): Painel {
+    const ler = () => this.o.deposito.ler().config;
+    const pronta = (id: number) => this.vozes.estado().instaladas && (id <= 10 || this.temEstudio(id));
+    return {
+      ler, vozPronta: pronta,
+      mudar: async (m) => {
+        await this.naFila(() => this.configurar(m, true));
+        this.emitir({ tipo: 'retrato', retrato: this.retrato() });
+      },
+      emitir: (m) => this.emitir(m),
+      faltaBaixar: (id) => {
+        const p = pacoteDaVoz(id);
+        const extra = p ? this.estudio[p].estado() : null;
+        if (extra && !extra.total) return null;
+        const falta = (e: { instaladas: boolean; total: number; parcial: number }) => (e.instaladas ? 0 : Math.max(0, e.total - e.parcial));
+        return falta(this.vozes.estado()) + (extra ? falta(extra) : 0);
+      },
+      baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
+      cerebros: () => this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) })),
+      modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
+      aparelhos: () => this.aparelhos,
+      apertar: async () => {
+        const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
+        if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
+        return soltas.length;
+      },
+    };
+  }
+
+  /** Baixa o que falta para uma voz e passa a usar. A pessoa já confirmou o tamanho. */
+  private async baixarVoz(id: number): Promise<void> {
+    const p = pacoteDaVoz(id);
+    const certo = (this.vozes.estado().instaladas || await this.vozes.instalar()) && (!p || this.estudio[p].estado().instaladas || await this.estudio[p].instalar());
+    if (!certo) return this.emitir({ tipo: 'aviso', titulo: 'Voz nova', texto: 'O download da voz não terminou. Dá para continuar em Configurações, na aba Voz.', falar: true, tom: 'erro' });
+    await this.painel().mudar({ voz: { falar: 'embutido', vozEmbutida: id } });
+    this.emitir({ tipo: 'aviso', titulo: 'Voz nova', texto: `Terminei de baixar. Agora eu falo assim, com a voz ${nomeDaVoz(id)}.`, falar: true, tom: 'ok' });
+  }
+
+  /** Uma mudança por vez, senão uma pode desfazer a outra. */
+  private naFila(fn: () => Promise<void>): Promise<void> {
+    const vez = this.filaConfig.then(fn);
+    this.filaConfig = vez.catch(() => undefined);
+    return vez;
+  }
 
   private temEstudio(voz: number): boolean {
     const p = pacoteDaVoz(voz);
@@ -333,12 +392,13 @@ export class Aplicativo {
         if (m.fazer === 'baixar' && await this.vozes.instalar()) await this.configurar({ voz: { ouvir: 'embutido', falar: 'embutido' } });
         return;
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
-      case 'configurar': {
-        // Uma mudança por vez, senão uma pode desfazer a outra.
-        const vez = this.filaConfig.then(() => this.configurar(m.config));
-        this.filaConfig = vez.catch(() => undefined);
-        return vez;
-      }
+      case 'configurar': return this.naFila(() => this.configurar(m.config));
+      case 'aparelhos':
+        this.aparelhos = {
+          noAplicativo: m.noAplicativo === true, iniciaSozinho: typeof m.iniciaSozinho === 'boolean' ? m.iniciaSozinho : null,
+          microfones: (Array.isArray(m.microfones) ? m.microfones : []).slice(0, 20).filter((x) => texto(x?.id) && texto(x?.nome) && x.nome).map((x) => ({ id: x.id, nome: x.nome })),
+        };
+        return;
       case 'chave': {
         if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
         try {
@@ -366,7 +426,7 @@ export class Aplicativo {
     }
   }
 
-  private async configurar(mudanca: unknown): Promise<void> {
+  private async configurar(mudanca: unknown, noPedido = false): Promise<void> {
     const { deposito, cofre } = this.o;
     const antes = deposito.ler().config;
     const depois = juntarConfig(antes, mudanca);
@@ -376,7 +436,7 @@ export class Aplicativo {
     if (origem(depois.voz.urlLocal) !== origem(antes.voz.urlLocal)) trocou.push('voz');
     for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
-    if (depois.cerebro !== antes.cerebro) this.assistente.novaConversa();
+    if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
     await this.plugins.ajustar(deposito.ler().config.plugins);
     this.agendarRetrato();
   }

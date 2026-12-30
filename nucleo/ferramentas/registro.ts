@@ -1,12 +1,17 @@
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
-import type { Config, Nivel } from '../tipos';
+import type { Config, Nivel, Origem } from '../tipos';
 
 export interface Contexto {
   deposito: Deposito;
   agora(): Date;
   sinal: AbortSignal;
+  origem: Origem;
+  /** O que a pessoa disse neste turno. Vazio quando foi um clique. */
+  pedido: string;
+  /** Muda a cada conversa nova. */
+  conversa: number;
 }
 
 export interface Resultado {
@@ -17,6 +22,8 @@ export interface Resultado {
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */
   externo?: boolean;
   desfazer?: () => string | Promise<string>;
+  /** Confere a resposta final da IA e devolve o que faltou dizer. */
+  completar?: (final: string) => string;
 }
 
 export interface Ferramenta {
@@ -29,7 +36,11 @@ export interface Ferramenta {
   nivelMinimo?: 'confirmar';
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
-  grupo: 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
+  /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */
+  semExterno?: boolean;
+  /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
+  perguntar?(args: Args): { titulo: string; detalhe: string } | null;
+  grupo: 'ajustes' | 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */

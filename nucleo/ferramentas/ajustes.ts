@@ -1,0 +1,218 @@
+import { acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, OPCOES, TAMANHO, VELOCIDADE, VOLUME, type Opcao } from '../ajustes';
+import { esquema } from '../esquema';
+import type { DoServidor } from '../protocolo';
+import { normalizar } from '../texto';
+import type { Config } from '../tipos';
+import { PACOTES, VOZES } from '../vozes';
+import { ErroFerramenta, type Ferramenta } from './registro';
+
+export interface Aparelhos { microfones: Array<{ id: string; nome: string }>; /** Nulo quando não dá para saber ou mudar, como no navegador. */ iniciaSozinho: boolean | null; noAplicativo: boolean }
+
+/** O que os ajustes precisam do programa em volta. A demonstração tem a versão dela. */
+export interface Painel {
+  ler(): Readonly<Config>;
+  /** Grava e já avisa a tela, para a confirmação sair com o ajuste novo. */
+  mudar(m: Record<string, unknown>): Promise<void>;
+  emitir(m: DoServidor): void;
+  vozPronta(id: number): boolean;
+  /** Bytes que faltam para usar a voz. Nulo quando ela não existe neste sistema. */
+  faltaBaixar(id: number): number | null;
+  baixarVoz(id: number): void;
+  cerebros(): Array<{ id: string; nome: string; pronto: boolean; nuvem: boolean }>;
+  modelos(id: string): Promise<string[]>;
+  aparelhos(): Aparelhos;
+  /** Faz as ferramentas livres pedirem confirmação e devolve quantas mudaram. */
+  apertar(): Promise<number>;
+}
+
+type Mudanca = Record<string, unknown>;
+const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'cerebro', 'provedores', 'voz'];
+const DA_VOZ = ['volume', 'velocidade', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'sempreOuvindo', 'interromper', 'grafias'];
+
+/** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
+export function soPermitido(m: Mudanca): Mudanca {
+  const certo = Object.keys(m).every((k) => RAIZ.includes(k))
+    && Object.keys((m.voz ?? {}) as Mudanca).every((k) => DA_VOZ.includes(k))
+    && Object.values((m.provedores ?? {}) as Record<string, Mudanca>).every((p) => Object.keys(p).every((k) => k === 'modelo'));
+  if (!certo) throw new ErroFerramenta('Isso só dá para mudar com um clique em Configurações.');
+  return m;
+}
+
+/** O pedaço da configuração atual que desfaz a mudança. */
+function inverso(atual: Mudanca, m: Mudanca): Mudanca {
+  return Object.fromEntries(Object.entries(m).map(([k, v]) => {
+    const a = atual[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) return [k, inverso((a ?? {}) as Mudanca, v as Mudanca)];
+    return [k, a ?? ''];
+  }));
+}
+
+const NOMES_COR = { verde: 'verde', ambar: 'âmbar', oceano: 'azul', violeta: 'violeta', claro: 'claro' };
+const porCento = (v: number) => `${Math.round(v * 100)}%`;
+export const tamanhoFalado = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
+const ligar = (valor: string): boolean => !/^(?:nao|off|false|desliga\w*|para|nunca)\b/.test(normalizar(valor));
+const lista = (nomes: string[]) => (nomes.length < 2 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`);
+
+export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
+  const acharNoPainel = (valor: string) => acharVoz(valor, p.ler().voz.vozEmbutida, (id) => p.vozPronta(id));
+  const comoVoltar = () => (p.aparelhos().noAplicativo ? 'aperte Ctrl, Alt e M, ou use Voltar a ouvir na bandeja' : 'use o botão do microfone');
+
+  const resolver = async (opcao: Opcao, valor: string): Promise<{ m?: Mudanca; texto: string }> => {
+    const c = p.ler();
+    const v = c.voz;
+    const semMudar = (texto: string) => ({ texto });
+    switch (opcao) {
+      case 'voz': {
+        const voz = acharNoPainel(valor);
+        if (!voz) throw new ErroFerramenta('Não achei essa voz. Diga "quais vozes você tem" para ouvir a lista.');
+        const falta = p.faltaBaixar(voz.id);
+        if (falta === null) throw new ErroFerramenta(`A voz ${nomeDaVoz(voz.id)} ainda não existe para este sistema.`);
+        if (!p.vozPronta(voz.id)) { p.baixarVoz(voz.id); return semMudar(`Comecei a baixar a voz ${nomeDaVoz(voz.id)}. Quando terminar, eu aviso e já passo a usar.`); }
+        if (v.falar === 'embutido' && v.vozEmbutida === voz.id) return semMudar('Já estou com essa voz.');
+        return { m: { voz: { falar: 'embutido', vozEmbutida: voz.id } }, texto: `Pronto, agora eu falo assim. Esta é a voz ${nomeDaVoz(voz.id)}.` };
+      }
+      case 'volume': {
+        const novo = novoNumero(valor, v.volume, VOLUME);
+        if (novo === null) throw new ErroFerramenta('Que volume? Diga, por exemplo, "volume 40%" ou "mais alto".');
+        if (novo === v.volume) return semMudar(novo === VOLUME.max ? 'Já estou no volume máximo. Para mais que isso, aumente o do computador.' : novo === VOLUME.min ? 'Já estou no volume mínimo.' : 'O volume já está assim.');
+        return { m: { voz: { volume: novo } }, texto: `Pronto, volume em ${porCento(novo)}. Assim está bom?` };
+      }
+      case 'velocidade': {
+        if (v.falar === 'embutido' && v.vozEmbutida > 10) throw new ErroFerramenta('Esta voz não deixa mudar a velocidade. As vozes leves, de 1 a 10, deixam.');
+        const novo = novoNumero(valor, v.velocidade, VELOCIDADE);
+        if (novo === null) throw new ErroFerramenta('Mais rápido ou mais devagar?');
+        if (novo === v.velocidade) return semMudar('Já estou nessa velocidade, não passo disso.');
+        return { m: { voz: { velocidade: novo } }, texto: `Pronto, estou falando mais ${novo > v.velocidade ? 'rápido' : 'devagar'}. Assim está bom?` };
+      }
+      case 'nome': {
+        const nome = valor.replace(/[^\p{L}\p{N} '-]/gu, '').trim().slice(0, 24).trim();
+        if (nome.length < 2) throw new ErroFerramenta('Esse nome é curto demais. Escolha um com duas letras ou mais.');
+        if (nome === c.nome) return semMudar(`Já me chamo ${nome}.`);
+        const bonito = nome[0]!.toUpperCase() + nome.slice(1);
+        return { m: { nome: bonito, voz: { grafias: [] } }, texto: `Pronto, agora eu me chamo ${bonito}. Me chame por esse nome.` };
+      }
+      case 'microfone': {
+        const todos = p.aparelhos().microfones;
+        if (/^(?:padrao|do sistema|normal)/.test(normalizar(valor))) return { m: { voz: { microfone: '' } }, texto: 'Pronto, voltei para o microfone padrão do sistema.' };
+        const palavras = normalizar(valor).match(/[a-z0-9]+/g) ?? [];
+        const achados = todos.filter((x) => palavras.length > 0 && palavras.every((t) => normalizar(x.nome).includes(t)));
+        if (achados.length !== 1) throw new ErroFerramenta(todos.length ? `${achados.length ? 'Achei mais de um' : 'Não achei esse microfone'}. Os que eu vejo são: ${lista(todos.map((x) => x.nome))}.` : 'Ainda não consigo ver os seus microfones. Libere em Configurações, na aba Voz.');
+        return { m: { voz: { microfone: achados[0]!.id } }, texto: `Pronto, estou ouvindo pelo ${achados[0]!.nome}.` };
+      }
+      case 'escuta': {
+        const sempre = /\b(?:sempre|sim|direto|tempo todo)\b/.test(normalizar(valor)) && ligar(valor);
+        if (!sempre) return { m: { voz: { sempreOuvindo: false } }, texto: `Certo, parei de ouvir. Para eu voltar, ${comoVoltar()}.` };
+        if (v.ouvir === 'desligado' && !p.vozPronta(1)) throw new ErroFerramenta('Antes você precisa escolher como eu te ouço, em Configurações, na aba Voz.');
+        if (v.sempreOuvindo && v.ouvir !== 'desligado') return semMudar(`Já estou sempre ouvindo. É só dizer ${c.nome}.`);
+        return { m: { voz: { sempreOuvindo: true, ...(v.ouvir === 'desligado' ? { ouvir: 'embutido' } : {}) } }, texto: `Pronto, não precisa mais apertar nada. É só dizer ${c.nome}.` };
+      }
+      case 'interromper': {
+        const nome = /\bnome\b/.test(normalizar(valor));
+        return { m: { voz: { interromper: nome ? 'nome' : 'fala' } }, texto: nome ? 'Certo, só paro de falar com o meu nome ou se você disser "para".' : 'Certo, paro de falar assim que você falar comigo.' };
+      }
+      case 'cor': {
+        const cor = acharCor(valor);
+        if (!cor) throw new ErroFerramenta('Tenho verde, âmbar, azul, violeta e claro. Qual você quer?');
+        return cor === c.tema ? semMudar('Já estou com essa cor.') : { m: { tema: cor }, texto: `Pronto, fiquei ${NOMES_COR[cor]}.` };
+      }
+      case 'tamanho': {
+        const novo = novoNumero(valor, c.tamanho, TAMANHO);
+        if (novo === null) throw new ErroFerramenta('Maior ou menor?');
+        return novo === c.tamanho ? semMudar('Não consigo passar deste tamanho.') : { m: { tamanho: novo }, texto: `Pronto, fiquei ${novo > c.tamanho ? 'maior' : 'menor'}.` };
+      }
+      case 'cerebro': {
+        const id = acharCerebro(valor);
+        const prontos = p.cerebros().filter((x) => x.pronto);
+        const alvo = p.cerebros().find((x) => x.id === id);
+        if (id === 'comandos') return { m: { cerebro: 'comandos' }, texto: 'Certo, agora funciono só com comandos, sem IA.' };
+        if (!alvo?.pronto) throw new ErroFerramenta(`${alvo ? `${alvo.nome} ainda não está configurado` : 'Não conheço essa IA'}. ${prontos.length ? `Prontas para usar: ${lista(prontos.map((x) => x.nome))}.` : 'Configure uma em Configurações, na aba Cérebro.'}`);
+        if (id === c.cerebro) return semMudar(`Já estou usando ${alvo.nome}.`);
+        return { m: { cerebro: alvo.id }, texto: `Pronto, agora quem pensa é ${alvo.nome}. ${alvo.nuvem ? 'A conversa vai para esse serviço. ' : ''}Começamos uma conversa nova.` };
+      }
+      case 'modelo': {
+        if (c.cerebro === 'comandos') throw new ErroFerramenta('Agora estou sem IA. Escolha uma primeiro.');
+        const partes = normalizar(valor).match(/[a-z0-9]+/g) ?? [];
+        const todos = (await p.modelos(c.cerebro)).filter(Boolean);
+        const achados = todos.filter((x) => partes.length > 0 && partes.every((t) => normalizar(x).includes(t))).sort((a, b) => a.length - b.length);
+        if (!achados.length) throw new ErroFerramenta(todos.length ? `Não achei esse modelo. Alguns que existem: ${lista(todos.slice(0, 4))}.` : 'Esta IA não me contou quais modelos ela tem.');
+        if (achados.length > 1 && normalizar(achados[0]!).replace(/[^a-z0-9]/g, '') !== partes.join('')) throw new ErroFerramenta(`Achei mais de um: ${lista(achados.slice(0, 4))}. Qual deles?`);
+        return { m: { provedores: { [c.cerebro]: { modelo: achados[0]! } } }, texto: `Pronto, agora uso o modelo ${achados[0]!}.` };
+      }
+      case 'iniciar_com_o_sistema': {
+        const quer = ligar(valor);
+        if (p.aparelhos().iniciaSozinho === null) throw new ErroFerramenta('Isso só funciona no aplicativo instalado.');
+        p.emitir({ tipo: 'iniciar_sozinho', ligar: quer });
+        return semMudar(quer ? 'Pronto, vou abrir junto com o computador, escondido na bandeja.' : 'Certo, não abro mais sozinho.');
+      }
+      case 'citar_criador': {
+        const quer = ligar(valor);
+        return { m: { citarCriador: quer }, texto: quer ? 'Certo, posso sugerir algo de quem me criou quando ajudar, sempre com outras opções.' : 'Certo, não sugiro mais nada do meu criador.' };
+      }
+      case 'ensinar_nome':
+        p.emitir({ tipo: 'mostrar', aba: 'voz' });
+        return semMudar('Abri a aba Voz. Clique no botão em Ensinar meu nome e fale o nome cinco vezes.');
+      case 'perguntar_antes': {
+        if (!ligar(valor)) throw new ErroFerramenta('Para eu perguntar menos, só com um clique em Configurações, na aba Permissões.');
+        const quantas = await p.apertar();
+        return semMudar(quantas ? 'Certo, agora pergunto antes de mudar qualquer coisa. Para soltar de novo, só com um clique em Configurações, na aba Permissões.' : 'Já pergunto antes de mudar qualquer coisa.');
+      }
+    }
+  };
+
+  return [
+    {
+      nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (nome, número, "outra", "mulher calma"), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
+      perguntar: (a) => {
+        if (a.opcao !== 'voz') return null;
+        const voz = acharNoPainel(String(a.valor));
+        const falta = voz && !p.vozPronta(voz.id) ? p.faltaBaixar(voz.id) : null;
+        return voz && falta !== null ? { titulo: 'Baixar uma voz nova', detalhe: `${nomeDaVoz(voz.id)}\nDownload de ${tamanhoFalado(falta)}` } : null;
+      },
+      executar: async (a) => {
+        const { m, texto } = await resolver(a.opcao as Opcao, String(a.valor));
+        if (!m) return { texto };
+        const antes = inverso(p.ler() as unknown as Mudanca, soPermitido(m));
+        await p.mudar(m);
+        return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };
+      },
+    },
+    {
+      nome: 'ver_ajustes', titulo: 'Ver meus ajustes', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      descricao: 'Diz o que dá para mudar em você e como está agora. Com assunto "vozes" ou "microfones", lista as opções.',
+      parametros: esquema({ assunto: { type: 'string', description: 'O que listar', enum: ['vozes', 'microfones'] } }),
+      executar: (a) => {
+        const c = p.ler();
+        if (a.assunto === 'microfones') {
+          const m = p.aparelhos().microfones;
+          return { texto: m.length ? `Eu vejo estes microfones: ${lista(m.map((x) => x.nome))}. Diga "usa o microfone" e o nome.` : 'Ainda não consigo ver os seus microfones. Libere em Configurações, na aba Voz.' };
+        }
+        if (a.assunto === 'vozes') {
+          const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
+          return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
+        }
+        return { texto: `Posso mudar minha voz, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
+      },
+    },
+    {
+      nome: 'ouvir_previa', titulo: 'Tocar prévia de voz', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      descricao: 'Toca a prévia gravada de uma voz, sem baixar nada. Sem dizer qual, toca uma de cada modelo.',
+      parametros: esquema({ voz: { type: 'string', description: 'Nome ou número da voz', maxLength: 80 } }),
+      executar: (a) => {
+        const uma = a.voz ? acharNoPainel(String(a.voz)) : null;
+        if (a.voz && !uma) throw new ErroFerramenta('Não achei essa voz. Diga "quais vozes você tem" para ouvir a lista.');
+        const vozes = uma ? [uma.id] : PACOTES.map((x) => VOZES.find((v) => v.pacote === x.id)!.id).filter((id) => p.faltaBaixar(id) !== null);
+        const tocar = vozes.length ? vozes : [1, 4, 7];
+        p.emitir({ tipo: 'previas', vozes: tocar.map((id) => ({ id, nome: nomeDaVoz(id) })) });
+        return { texto: uma ? `Esta é a voz ${nomeDaVoz(uma.id)}.` : 'Vou tocar uma de cada modelo. Diga "para" quando quiser.' };
+      },
+    },
+    {
+      nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
+      descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins ou trocar chaves e endereços.',
+      parametros: esquema(),
+      executar: () => ({ texto: 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
+    },
+  ];
+}

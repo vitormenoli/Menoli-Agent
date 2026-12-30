@@ -26,13 +26,14 @@ const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 30;
 
-interface Turno { id: string; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
+interface Turno { id: string; pedido: string; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
 
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
 export class Assistente {
   private historico: Mensagem[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
   private temExterno = false;
+  private conversa = 0;
   private turno: Turno | null = null;
   private esperando = new Map<string, (aceita: boolean) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
@@ -49,7 +50,7 @@ export class Assistente {
   async falar(id: string, entrada: string): Promise<void> {
     const { chamou, resto: texto } = separarAtivacao(entrada.slice(0, 8000), this.d.deposito.ler().config.nome);
     if (!texto && !chamou) return;
-    const turno = this.comecar(id, 'comando');
+    const turno = this.comecar(id, 'comando', texto);
     try {
       if (!texto) return this.responder(turno, 'Oi! Pode falar.');
       const frase = this.d.registro.porFrase(texto);
@@ -80,7 +81,7 @@ export class Assistente {
     const v = validar(f.parametros, args);
     if (!v.ok) return this.avisar(f.titulo, v.erro, 'erro');
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: new AbortController().signal });
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: new AbortController().signal, origem: 'painel', pedido: '', conversa: this.conversa });
       this.registrar(f, r, 'painel', 'ok');
     } catch (e) {
       this.avisar(f.titulo, e instanceof ErroFerramenta ? e.message : 'Não deu certo.', 'erro');
@@ -96,8 +97,14 @@ export class Assistente {
 
   novaConversa(): void {
     this.cancelar();
+    this.esquecerConversa();
+  }
+
+  /** Começa do zero sem interromper o pedido em andamento, para quando ele mesmo trocou a IA. */
+  esquecerConversa(): void {
     this.historico = [];
     this.temExterno = false;
+    this.conversa++;
   }
 
   async desfazer(id?: string): Promise<string> {
@@ -131,9 +138,9 @@ export class Assistente {
     });
   }
 
-  private comecar(id: string, origem: Origem): Turno {
+  private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, controle: new AbortController(), origem };
+    const turno: Turno = { id, pedido, completar: [], controle: new AbortController(), origem };
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     return turno;
@@ -170,7 +177,7 @@ export class Assistente {
   }
 
   private ajuda(): string {
-    return 'Posso abrir programas e sites, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Com uma IA ligada, também converso sobre qualquer coisa.';
+    return 'Posso abrir programas e sites, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar arquivos e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
   private async porIa(turno: Turno, texto: string): Promise<void> {
@@ -196,7 +203,13 @@ export class Assistente {
       }
       if (passo.texto.trim()) fala = [fala, passo.texto.trim()].filter(Boolean).join('\n\n');
       if (!passo.chamadas.length) {
-        const final = fala || 'Fiquei sem resposta para isso.';
+        let final = fala || 'Fiquei sem resposta para isso.';
+        for (const f of turno.completar) {
+          const falta = f(final);
+          if (!falta) continue;
+          final = `${final}\n\n${falta}`;
+          this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
+        }
         this.guardar(texto, final);
         return this.responder(turno, final, { por: this.d.nomeProvedor(id), uso });
       }
@@ -255,11 +268,16 @@ export class Assistente {
       this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada');
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
     }
+    if (f.semExterno && turno.origem === 'ia' && this.temExterno) {
+      this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada');
+      return { texto: 'Esta conversa tem conteúdo de fora, então a IA não muda ajustes. Peça para a pessoa dizer o ajuste direto, como "volume 40%", ou começar uma conversa nova.', erro: true };
+    }
+    const extra = f.perguntar?.(v.args) ?? null;
     const suspeita = turno.origem === 'ia' && this.temExterno && !f.soLeitura;
-    if (nivel === 'confirmar' || suspeita) {
+    if (nivel === 'confirmar' || suspeita || extra) {
       const aceita = await this.pedirConfirmacao(turno, {
-        titulo: f.titulo,
-        detalhe: (f.detalhe?.(v.args, config) ?? Object.values(v.args).join(' · ')) + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
+        titulo: extra?.titulo ?? f.titulo,
+        detalhe: (extra?.detalhe ?? f.detalhe?.(v.args, config) ?? Object.values(v.args).join(' · ')) + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
         ...(suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
       });
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
@@ -272,7 +290,8 @@ export class Assistente {
     this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal });
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa });
+      if (r.completar) turno.completar.push(r.completar);
       if (r.externo) this.temExterno = true;
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok');

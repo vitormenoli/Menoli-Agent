@@ -1,5 +1,6 @@
 import { extrairQuando } from './datas';
 import type { Args } from './esquema';
+import { interpretarAjuste } from './ajustes';
 import { limparPontas, normalizar } from './texto';
 
 export interface Pedido { acao: string; args: Args }
@@ -27,6 +28,9 @@ export function interpretar(entrada: string, agora: Date): Pedido | null {
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
+
+  const ajuste = interpretarAjuste(texto);
+  if (ajuste) return ajuste;
 
   const agente = /^(?:pede|peca|manda|fala|diz)(?: isso)? (?:pro|para o|ao|pra o) (claude(?: code)?|open ?code)\b[ ,:]*/.exec(n);
   if (agente) {
@@ -97,7 +101,7 @@ export function interpretar(entrada: string, agora: Date): Pedido | null {
   return null;
 }
 
-const VERBO = 'abr[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc[ae]|procur[ae]|marca|agenda|me lembr[ae]|lembr[ae]|mand[ae]|ped[ae]|conclui|cancela|desmarca|adicion[ae]|diz|fala|mostra|le';
+const VERBO = 'abr[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc[ae]|procur[ae]|marca|agenda|me lembr[ae]|lembr[ae]|mand[ae]|ped[ae]|conclui|cancela|desmarca|adicion[ae]|diz|fala|mostra|le|(?:coloca|muda|troca|aumenta|abaixa|diminui|deixa)(?=.*\\b(?:voz|volume|cor|nome)\\b)';
 
 /**
  * "abre o YouTube e me lembra de gravar às 15h" são dois pedidos. Só divide quando TODAS as partes
