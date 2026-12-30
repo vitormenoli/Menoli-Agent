@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { contar } from '../nucleo/anexos';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
 import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
@@ -38,13 +39,15 @@ interface Estado {
   carregandoVoz: boolean;
   /** Conversa com o Google aberta agora: desde quando, e os segundos já usados e permitidos no dia. */
   aoVivo: { desde: number; hoje: number; limite: number } | null;
+  /** O último resultado da busca na aba Memória. */
+  lembrancas: { busca: string; itens: Lembranca[] } | null;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', microfoneMudo: '', carregandoVoz: false, aoVivo: null, semCensura: null,
+  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', microfoneMudo: '', carregandoVoz: false, aoVivo: null, lembrancas: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -76,6 +79,12 @@ export const falaAoVivo = (id: string, de: Fala['de'], texto: string): void => m
   ? { falas: s.falas.map((f) => (f.id === id ? { ...f, texto: f.texto + texto } : f)) }
   : { falas: [...s.falas.slice(-60), { id, de, texto: texto.trimStart(), pronta: true, ...(de === 'assistente' ? { por: 'Google, ao vivo' } : {}) }], passo: '' }));
 
+function salvarArquivo(nome: string, conteudo: string): void {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: nome }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function receber(m: DoServidor): void {
   switch (m.tipo) {
     case 'retrato': return mudar({ retrato: m.retrato, ligado: 'sim' });
@@ -85,6 +94,8 @@ export function receber(m: DoServidor): void {
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'conversa_limpa': return mudar({ falas: [], ouviu: '', passo: '' });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
+    case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });
+    case 'copia': return salvarArquivo(m.nome, m.conteudo);
     case 'mostrar': return mudar({ janela: 'config', aba: m.aba });
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });

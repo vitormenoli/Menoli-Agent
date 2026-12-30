@@ -1,0 +1,114 @@
+import { configPadrao, juntarConfig } from './config';
+import type { Deposito } from './deposito';
+import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
+import { lerRotinas } from './rotinas';
+import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Tarefa } from './tipos';
+
+/**
+ * Backup do que ele aprendeu. Nunca leva chave, medida da voz, pastas liberadas nem permissões: assim o arquivo pode
+ * ir para a nuvem da pessoa, e um backup vindo de outro lugar não solta trava nenhuma.
+ */
+export interface Contagem { lembrancas: number; criados: number; tarefas: number; lembretes: number; compromissos: number; notas: number; rotinas: number; formas: number }
+export interface Copia {
+  menoli: 'backup';
+  formato: 1;
+  versao: string;
+  criadoEm: string;
+  contagem: Contagem;
+  ajustes: Record<string, unknown>;
+  tarefas: Tarefa[]; lembretes: Lembrete[]; compromissos: Compromisso[]; notas: Nota[]; rotinas: Rotina[]; desenhos: Desenho[];
+  memoria: string;
+}
+export type ModoDeVolta = 'juntar' | 'trocar';
+
+const GOSTOS = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'aprender', 'corpo', 'forma', 'qualidade'] as const satisfies ReadonlyArray<keyof Config>;
+const GOSTOS_DA_VOZ = ['paciencia', 'interromper', 'grafias', 'rigor', 'vozEmbutida', 'vozGoogle', 'velocidade', 'tom', 'volume'] as const satisfies ReadonlyArray<keyof Config['voz']>;
+const soEstes = (de: object, chaves: readonly string[]): Record<string, unknown> => Object.fromEntries(Object.entries(de).filter(([k]) => chaves.includes(k)));
+const gostos = (de: unknown): Record<string, unknown> => {
+  const c = (de && typeof de === 'object' ? de : {}) as Record<string, unknown>;
+  return { ...soEstes(c, GOSTOS), ...(c.voz && typeof c.voz === 'object' ? { voz: soEstes(c.voz, GOSTOS_DA_VOZ) } : {}) };
+};
+
+const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembretes' | 'compromissos' | 'notas' | 'rotinas' | 'desenhos'>): Contagem => {
+  const criados = memoria.filter((l) => l.tipo === 'arquivo').length;
+  return { lembrancas: memoria.length - criados, criados, tarefas: d.tarefas.length, lembretes: d.lembretes.length, compromissos: d.compromissos.length, notas: d.notas.length, rotinas: d.rotinas.length, formas: d.desenhos.length };
+};
+
+export function montarCopia(deposito: Deposito, versao: string, agora: Date): Copia {
+  const d = structuredClone(deposito.ler()) as Dados;
+  const memoria = deposito.lembrancas.todas();
+  return {
+    menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d), ajustes: gostos(d.config),
+    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, desenhos: d.desenhos, memoria: escreverMemoria(memoria),
+  };
+}
+
+export class CopiaInvalida extends Error {}
+
+const MAX_ITENS = 20_000;
+const id = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
+const frase = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+const data = (v: unknown): v is string => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
+const lista = <T>(v: unknown, ler: (x: Record<string, unknown>) => T | null): T[] =>
+  (Array.isArray(v) ? v.slice(0, MAX_ITENS) : []).flatMap((x) => { const r = x && typeof x === 'object' ? ler(x as Record<string, unknown>) : null; return r ? [r] : []; });
+
+/** Confere campo por campo. O que não tem a forma certa fica de fora. */
+export function lerCopia(texto: string): Copia {
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(texto.replace(/^\uFEFF/, '')) as Record<string, unknown>; } catch { throw new CopiaInvalida('Esse arquivo não é um backup, ou está estragado.'); }
+  if (!j || typeof j !== 'object' || j.menoli !== 'backup') throw new CopiaInvalida('Esse arquivo não é um backup do assistente.');
+  if (j.formato !== 1) throw new CopiaInvalida('Esse backup é de uma versão mais nova. Atualize o assistente e tente de novo.');
+  const partes = {
+    tarefas: lista<Tarefa>(j.tarefas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm, feita: x.feita === true, ...(data(x.feitaEm) ? { feitaEm: x.feitaEm } : {}) } : null)),
+    lembretes: lista<Lembrete>(j.lembretes, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.quando) ? { id: x.id, texto: x.texto, quando: x.quando, avisado: x.avisado === true, ...(x.repetir === 'diario' || x.repetir === 'semanal' ? { repetir: x.repetir } : {}) } : null)),
+    compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio } : null)),
+    notas: lista<Nota>(j.notas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm } : null)),
+    rotinas: lerRotinas(j.rotinas),
+    desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
+  };
+  const memoria = lerMemoria(typeof j.memoria === 'string' ? j.memoria : '').slice(0, MAX_ITENS);
+  return {
+    menoli: 'backup', formato: 1, versao: typeof j.versao === 'string' ? j.versao.slice(0, 20) : '', criadoEm: data(j.criadoEm) ? j.criadoEm : new Date(0).toISOString(),
+    contagem: contar(memoria, partes), ajustes: gostos(j.ajustes), ...partes, memoria: escreverMemoria(memoria),
+  };
+}
+
+/**
+ * `juntar` só acrescenta o que falta. `trocar` deixa tudo como estava no dia do backup.
+ * `deFora` é um arquivo que a pessoa escolheu: rotina com horário volta pausada, porque rodaria sozinha.
+ */
+export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, agora: Date, deFora = false): number {
+  const lembretes = c.lembretes.map((l) => {
+    if (l.avisado || new Date(l.quando) > agora) return l;
+    if (!l.repetir) return { ...l, avisado: true };
+    const q = new Date(l.quando);
+    while (q <= agora) q.setDate(q.getDate() + (l.repetir === 'diario' ? 1 : 7));
+    return { ...l, quando: q.toISOString() };
+  });
+  const rotinas = deFora ? c.rotinas.map((r) => (r.hora ? { ...r, ligada: false } : r)) : c.rotinas;
+  const memoria = lerMemoria(c.memoria);
+  let novos = 0;
+  const entrar = <T extends { id: string }>(tem: T[], vem: T[], repetido: (a: T, b: T) => boolean = () => false): T[] => {
+    if (modo === 'trocar') { novos += vem.length; return vem; }
+    const faltam = vem.filter((x) => !tem.some((y) => y.id === x.id || repetido(x, y)));
+    novos += faltam.length;
+    return [...tem, ...faltam];
+  };
+  deposito.mudar((d) => {
+    d.tarefas = entrar(d.tarefas, c.tarefas);
+    d.lembretes = entrar(d.lembretes, lembretes);
+    d.compromissos = entrar(d.compromissos, c.compromissos);
+    d.notas = entrar(d.notas, c.notas).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
+    d.rotinas = lerRotinas(entrar(d.rotinas, rotinas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
+    d.desenhos = entrar(d.desenhos, c.desenhos);
+    if (modo === 'trocar') d.config = juntarConfig(juntarConfig(d.config, gostos(configPadrao())), c.ajustes);
+  });
+  if (modo === 'trocar') { deposito.lembrancas.substituir(memoria); novos += memoria.length; } else novos += deposito.lembrancas.juntar(memoria);
+  return novos;
+}
+
+const plural = (n: number, um: string, varios: string): string => (n ? `${n} ${n === 1 ? um : varios}` : '');
+export function falarContagem(c: Contagem): string {
+  const l = [plural(c.lembrancas, 'lembrança', 'lembranças'), plural(c.criados, 'arquivo criado', 'arquivos criados'), plural(c.notas, 'nota', 'notas'), plural(c.tarefas, 'tarefa', 'tarefas'), plural(c.lembretes, 'lembrete', 'lembretes'), plural(c.compromissos, 'compromisso', 'compromissos'), plural(c.rotinas, 'rotina', 'rotinas'), plural(c.formas, 'forma', 'formas')].filter(Boolean);
+  return l.length ? l.join(', ').replace(/, ([^,]*)$/, ' e $1') : 'nada guardado ainda';
+}

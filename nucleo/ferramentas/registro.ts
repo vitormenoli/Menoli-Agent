@@ -1,6 +1,7 @@
 import type { Imagem } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
+import type { Rastro } from '../lembrancas';
 import { limparPontas, normalizar } from '../texto';
 import type { Config, Nivel, Origem, Rotina } from '../tipos';
 
@@ -27,6 +28,8 @@ export interface Resultado {
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */
   externo?: boolean;
   desfazer?: () => string | Promise<string>;
+  /** Arquivos que nasceram ou mudaram de lugar, para ele lembrar depois. */
+  rastro?: Rastro[];
   /** Confere a resposta final da IA e devolve o que faltou dizer. */
   completar?: (final: string) => string;
   /** Vai para a IA na mensagem seguinte e some no fim do pedido. */

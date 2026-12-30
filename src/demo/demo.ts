@@ -5,6 +5,8 @@ import { esquema } from '../../nucleo/esquema';
 import { ferramentasDoCriador } from '../../nucleo/criador';
 import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
+import { aplicarCopia, falarContagem, lerCopia, montarCopia, type ModoDeVolta } from '../../nucleo/copia';
+import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
@@ -13,7 +15,8 @@ import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/jane
 import { ferramentasDeVigia, Vigia } from '../../nucleo/ferramentas/vigia';
 import { ferramentasDoMedico } from '../../nucleo/ferramentas/medico';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
-import { Registro } from '../../nucleo/ferramentas/registro';
+import { ErroFerramenta, Registro } from '../../nucleo/ferramentas/registro';
+import { resumirMemoria } from '../../nucleo/lembrancas';
 import type { DoCliente, Retrato } from '../../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../../nucleo/provedores/catalogo';
 import type { Passo, PedidoPasso, Provedor } from '../../nucleo/provedores/tipos';
@@ -87,6 +90,34 @@ export function ligarDemo(): void {
     ];
   });
 
+  deposito.lembrancas.guardar({ tipo: 'preferencia', texto: 'Prefere respostas curtas e café sem açúcar.', fixa: true });
+  deposito.lembrancas.seguirRastro([{ fez: 'criou', caminho: '~/projetos/site/index.html' }], 'cria uma página de barbearia');
+
+  // Os backups da demonstração duram só enquanto a aba estiver aberta.
+  const guardadas = new Map<string, { copia: ResumoCopia; texto: string }>();
+  const copiar = (tipo: ResumoCopia['tipo']): ResumoCopia => {
+    const texto = JSON.stringify(montarCopia(deposito, 'demo', new Date()), null, 1);
+    const { criadoEm, contagem } = lerCopia(texto);
+    const copia: ResumoCopia = { nome: `menoli-backup-demo-${guardadas.size + 1}.json`, criadoEm, contagem, bytes: texto.length, tipo };
+    guardadas.set(copia.nome, { copia, texto });
+    mandar();
+    return copia;
+  };
+  const restaurar = (texto: string, modo: ModoDeVolta): string => {
+    const c = lerCopia(texto);
+    copiar('antes');
+    aplicarCopia(deposito, c, modo, new Date(), true);
+    mandar();
+    return `Restaurei o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}.`;
+  };
+  const listar = () => [...guardadas.values()].map((g) => g.copia).reverse();
+  const cofre: CofreDeCopias = {
+    fazer: async () => ({ copia: copiar('pedida'), onde: 'Só nesta aba, porque isto é a demonstração.' }),
+    listar: async () => listar(),
+    voltar: async (nome, modo) => restaurar(guardadas.get(nome)?.texto ?? '', modo),
+    conferirPasta: async () => { throw new ErroFerramenta('Na demonstração não existem pastas de verdade.'); }, mudarPasta: async () => undefined,
+  };
+
   const servicos: Servico[] = [];
   const onda = (base: number, amplitude: number, periodo: number) => base + amplitude * Math.sin(Date.now() / periodo) + Math.random() * 4;
   const GB = 1024 ** 3;
@@ -123,7 +154,7 @@ export function ligarDemo(): void {
         return soltas.length;
       },
     }),
-    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeForma(),
+    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     ...ferramentasDeJanelas({
@@ -157,7 +188,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -169,6 +200,7 @@ export function ligarDemo(): void {
     queueMicrotask(() => { pendente = false; entregar({ tipo: 'retrato', retrato: retrato() }); });
   };
   deposito.eventos.em('mudou', mandar);
+  deposito.lembrancas.eventos.em('mudou', mandar);
   const mandarPc = () => void pc().then((e) => entregar({ tipo: 'pc', pc: e }));
 
   definirEnvio((m: DoCliente) => {
@@ -183,6 +215,15 @@ export function ligarDemo(): void {
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
       case 'modelos': return entregar({ tipo: 'modelos', provedor: m.provedor, modelos: ['cerebro-simulado'] });
       case 'testar': return void setTimeout(() => entregar({ tipo: 'teste', provedor: m.provedor, ok: true, texto: `Teste simulado de ${provedorPorId(m.provedor)?.nome ?? m.provedor}.` }), 700);
+      case 'procurar_memoria': return entregar({ tipo: 'lembrancas', busca: m.busca, itens: deposito.lembrancas.buscar(m.busca, 40) });
+      case 'copia': {
+        const avisar = (texto: string, tom: 'ok' | 'erro') => entregar({ tipo: 'aviso', titulo: 'Backup', texto, falar: false, tom });
+        try {
+          if (m.fazer === 'criar') return avisar(`Feito, com ${falarContagem(copiar('pedida').contagem)}. Dura só enquanto esta aba estiver aberta.`, 'ok');
+          const texto = m.fazer === 'restaurar' && m.conteudo ? m.conteudo : guardadas.get(m.nome ?? '')?.texto ?? '';
+          return m.fazer === 'baixar' ? entregar({ tipo: 'copia', nome: m.nome, conteudo: texto }) : avisar(restaurar(texto, m.modo), 'ok');
+        } catch (e) { return avisar(e instanceof Error ? e.message : 'Não deu certo.', 'erro'); }
+      }
       default:
     }
   });

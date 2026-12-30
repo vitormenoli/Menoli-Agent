@@ -5,7 +5,7 @@ import { acharVozGoogle } from './vozGoogle';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo', 'ver_tela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo', 'ver_tela', 'aprender', 'backup_automatico'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -206,6 +206,12 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   }
   if (new RegExp(`^(?:(?:para|pare) de (?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo))|nao (?:precisa|fica|fique) (?:mais )?(?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo)|confirma(?:r|ndo))|(?:faz|faca|fazer|executa|execute|executar|mexe|mexa|mexer|age|agir|trabalha|trabalhe|trabalhar)(?: [a-z]+){0,5}? sem (?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo)|confirma(?:r|ndo)))(?: (?:confirmacao|permissao|autorizacao|licenca|nada|tudo|toda hora|o tempo todo|sempre))*${tempo}$`).test(n)) return ajuste('autonomo', `sim ${n}`);
   if (/^(?:volta|volte) a (?:me )?(?:pedir|perguntar)(?: (?:confirmacao|permissao|autorizacao|antes|tudo))*$/.test(n)) return ajuste('autonomo', 'não');
+
+  const copiaSozinha = /^(\p{L}+)(?: (?:o|de))? backup (?:automatico|sozinho|todo dia|diario)$/u.exec(n)?.[1];
+  if (copiaSozinha && /^(?:desliga|desligue|desativa|desative|para|pare|tira|tire)$/.test(copiaSozinha)) return ajuste('backup_automatico', 'não');
+  if (copiaSozinha && /^(?:liga|ligue|ativa|ative|faz|faca|quero)$/.test(copiaSozinha)) return ajuste('backup_automatico', 'sim');
+  if (/^(?:(?:para|pare) de|nao) (?:aprender?|aprenda|guardar?|guarde) (?:nada |as coisas |coisas )?(?:sobre mim |de mim )?(?:sozinho|por conta propria|sem eu pedir)$/.test(n)) return ajuste('aprender', 'não');
+  if (/^(?:(?:volta|volte|pode) (?:a )?)?(?:aprender?|aprenda) (?:as coisas |coisas )?(?:sobre mim )?(?:sozinho|por conta propria)$/.test(n)) return ajuste('aprender', 'sim');
 
   if (/\bcriador\b|^\S+(?: de)? \S+ (?:o )?vitor(?: menoli)?$/.test(n)) {
     if (/^(?:para|pare|deixa|deixe) de (?:citar|falar|recomendar|indicar|mencionar)\b|^nao (?:cita|cite|recomenda|recomende|indica|indique|fala|fale)\b/.test(n)) return ajuste('citar_criador', 'não');
