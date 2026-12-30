@@ -68,7 +68,7 @@ export type Tema = 'verde' | 'ambar' | 'oceano' | 'violeta' | 'claro';
 
 export interface ConfigVoz {
   ouvir: 'embutido' | 'navegador' | 'aparelho' | 'local' | 'desligado';
-  falar: 'embutido' | 'navegador' | 'local' | 'desligado';
+  falar: 'embutido' | 'navegador' | 'google' | 'local' | 'desligado';
   sempreOuvindo: boolean;
   /** Fechado pela pessoa: nem o nome, nem o atalho abrem o microfone até ela ligar de novo. Os outros ajustes de escuta ficam como estavam. */
   mutado: boolean;
@@ -96,6 +96,9 @@ export interface ConfigVoz {
   /** Onde ficam os modelos de voz. Vazio usa a pasta de dados. */
   pastaModelos: string;
   vozNavegador: string;
+  /** Nome da voz e modelo do Google, usados quando `falar` é 'google'. */
+  vozGoogle: string;
+  modeloGoogle: string;
   velocidade: number;
   /** Em semitons, sobre a voz escolhida. Trocar de voz volta para zero. */
   tom: number;

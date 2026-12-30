@@ -13,6 +13,7 @@ O Menoli agora mexe nos seus arquivos e nas suas janelas.
 - **Conversa ao vivo com o Google, opcional e desligada por padrão.** Você fala e interrompe como em uma ligação. Precisa da sua chave do Gemini, e a sua voz vai para o Google só durante a conversa, com aviso na tela e limite de tempo por dia. Ainda não testada com o Google de verdade.
 - **Arruma as janelas, no Windows.** "Põe o Discord do lado esquerdo", "minimiza tudo menos o OBS", "próxima aba". Fechar programa ou aba sempre pergunta, e nunca é à força.
 - **Avisa quando terminar.** "Me avisa quando o render terminar" vale para render, download e programa que fechar.
+- **Voz do Google, opcional.** Um bloco só para o Google na aba Voz: a chave, a conversa ao vivo e 30 vozes para ele falar. O texto do que ele fala vai para o Google. Se a cota acabar, a voz do PC continua. Ainda não testada com o Google de verdade.
 - **Entende o seu jeito de pedir.** "Abre aí o Discord pra gente, por favor" abre o Discord. Se o nome sair errado, ele sugere o mais parecido.
 - **ChatGPT com a sua conta.** Pelo Codex, sem chave de API, gastando do limite do seu plano.
 - **Modo autônomo.** Ligado, ele faz o pedido inteiro sem pedir autorização a cada passo. Ainda pergunta antes de apagar e do que é sério. O raio no alto da tela mostra e desliga.

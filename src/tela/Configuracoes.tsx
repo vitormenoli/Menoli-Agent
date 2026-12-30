@@ -2,6 +2,7 @@ import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { EscolherAutonomo } from './Autonomo';
+import { ehModeloDeVoz, PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../../nucleo/vozGoogle';
 import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
@@ -28,11 +29,26 @@ const COBRANCA = {
 };
 const GRUPOS = { local: 'No seu PC', agente: 'Agentes que você já usa', roteador: 'Roteadores', nuvem: 'Na nuvem' };
 
+function ChaveDoProvedor({ p }: { p: ResumoProvedor }) {
+  const demo = useEstado((s) => s.retrato!.demonstracao);
+  const [chave, setChave] = useState('');
+  if (demo) return <p className="dica">Na demonstração não dá para colocar chave. Isso só existe no app instalado.</p>;
+  if (p.chaveDoAmbiente) return <p className="dica">A chave está vindo de uma variável de ambiente.</p>;
+  return (
+    <Campo nome={p.chave === 'opcional' ? 'Chave (se o servidor pedir)' : 'Chave de API'} dica={p.ondeChave ? <a href={p.ondeChave} target="_blank" rel="noreferrer">Onde pegar a chave</a> : undefined}>
+      <span className="junto">
+        <input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} placeholder={p.temChave ? 'Guardada. Cole outra para trocar' : 'Cole aqui'} />
+        <button type="button" disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: p.id, chave }); setChave(''); }}>Guardar</button>
+        {p.temChave && <button type="button" onClick={() => enviar({ tipo: 'chave', provedor: p.id, chave: '' })}>Apagar</button>}
+      </span>
+    </Campo>
+  );
+}
+
 export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
   const modelos = useEstado((s) => s.modelos[p.id]);
   const teste = useEstado((s) => s.testes[p.id]);
   const demo = useEstado((s) => s.retrato!.demonstracao);
-  const [chave, setChave] = useState('');
   const salvar = (v: { modelo?: string; url?: string }) => configurar({ provedores: { [p.id]: v } });
   const buscar = () => {
     useEstado.setState((s) => ({ modelos: { ...s.modelos, [p.id]: { lista: modelos?.lista ?? [], carregando: true } } }));
@@ -47,15 +63,7 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
       <p className="dica">{p.dica}{p.grupo !== 'local' && p.grupo !== 'agente' && ' O que você conversar é enviado para esse serviço.'}</p>
       {!p.instalado && <p className="alerta">Não achei este programa no PC. Instale e faça login nele antes.</p>}
       {p.urlEditavel && <Campo nome="Endereço" dica={p.temChave ? 'Se mudar o servidor, a chave guardada é apagada.' : 'http só vale para este PC e para a rede de casa.'}><Texto valor={p.url} aoSalvar={(url) => salvar({ url })} spellCheck={false} /></Campo>}
-      {p.chave !== 'nao' && (demo ? <p className="dica">Na demonstração não dá para colocar chave. Isso só existe no app instalado.</p> : p.chaveDoAmbiente ? <p className="dica">A chave está vindo de uma variável de ambiente.</p> : (
-        <Campo nome={p.chave === 'opcional' ? 'Chave (se o servidor pedir)' : 'Chave de API'} dica={p.ondeChave ? <a href={p.ondeChave} target="_blank" rel="noreferrer">Onde pegar a chave</a> : undefined}>
-          <span className="junto">
-            <input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} placeholder={p.temChave ? 'Guardada. Cole outra para trocar' : 'Cole aqui'} />
-            <button type="button" disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: p.id, chave }); setChave(''); }}>Guardar</button>
-            {p.temChave && <button type="button" onClick={() => enviar({ tipo: 'chave', provedor: p.id, chave: '' })}>Apagar</button>}
-          </span>
-        </Campo>
-      ))}
+      {p.chave !== 'nao' && <ChaveDoProvedor p={p} />}
       <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : quantos ? `${quantos === 1 ? '1 modelo disponível' : `${quantos} modelos disponíveis`}.` : undefined}>
         <EscolherModelo key={p.id} valor={p.modelo} lista={modelos?.lista ?? []} vazio={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} aoMudar={(modelo) => salvar({ modelo })} />
       </Campo>
@@ -329,6 +337,66 @@ function LojaDeVozes() {
   );
 }
 
+/** A voz e a chave do Google ficam juntas aqui. É a mesma chave do cérebro Gemini, mas a lista só tem modelos de voz. */
+function VozDoGoogle() {
+  const r = useEstado((s) => s.retrato)!;
+  const v = r.config.voz;
+  const p = r.provedores.find((x) => x.id === PROVEDOR_VOZ_GOOGLE)!;
+  const [modelos, setModelos] = useState<string[]>([]);
+  const [tocando, setTocando] = useState('');
+  const [erro, setErro] = useState('');
+  const parar = useRef<() => void>(() => undefined);
+  const falando = v.falar === 'google';
+  const mudar = (x: Partial<typeof v>) => configurar({ voz: x });
+  useEffect(() => () => parar.current(), []);
+  useEffect(() => {
+    if (!falando || !p.temChave) return;
+    let vivo = true;
+    fetch('/api/vozes-google', { method: 'POST', headers: { authorization: `Bearer ${pegarToken()}` } }).then(async (x) => {
+      const j = (await x.json()) as { modelos?: string[]; erro?: string };
+      if (vivo) { setModelos((j.modelos ?? []).filter(ehModeloDeVoz)); setErro(x.ok ? '' : j.erro ?? 'Não consegui a lista de modelos.'); }
+    }).catch(() => { if (vivo) setErro('Não consegui a lista de modelos.'); });
+    return () => { vivo = false; };
+  }, [falando, p.temChave]);
+  const ouvir = async () => {
+    parar.current();
+    setErro(''); setTocando(v.vozGoogle);
+    const corte = new AbortController();
+    parar.current = () => { corte.abort(); setTocando(''); };
+    try {
+      const som = await pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, v, corte.signal, v.vozGoogle);
+      if (corte.signal.aborted) return;
+      const t = tocarSom(som, () => { if (!corte.signal.aborted) setTocando(''); }, v.volume);
+      parar.current = () => { corte.abort(); t.parar(); setTocando(''); };
+    } catch (e) { if (!corte.signal.aborted) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); setTocando(''); } }
+  };
+  return (
+    <fieldset><legend>Google</legend>
+      <p className="dica">Uma chave só para as duas opções abaixo. É a mesma do Google Gemini na aba Cérebro.</p>
+      <ChaveDoProvedor p={p} />
+      <div className="campo"><span>Falar com a voz do Google</span>
+        {!falando ? <>
+          <small>O texto de tudo que eu falar vai para o Google. No uso grátis, ele pode usar esse texto para melhorar os produtos dele.</small>
+          <button disabled={!p.temChave} onClick={() => mudar({ falar: 'google', tom: 0 })}>Usar a voz do Google</button>
+          {!p.temChave && <small>Guarde a chave primeiro.</small>}
+        </> : <>
+          <Campo nome="Voz"><span className="junto">
+            <select value={v.vozGoogle} onChange={(e) => { parar.current(); mudar({ vozGoogle: e.target.value, tom: 0 }); }}>{VOZES_GOOGLE.map((x) => <option key={x.id} value={x.id}>{x.id}, {x.jeito}</option>)}</select>
+            <button disabled={!p.temChave} onClick={() => { if (tocando) parar.current(); else void ouvir(); }}>{tocando ? 'Parar' : 'Ouvir'}</button>
+          </span></Campo>
+          <Campo nome="Modelo de voz" dica="A lista só mostra modelos de voz.">
+            <select value={v.modeloGoogle} onChange={(e) => mudar({ modeloGoogle: e.target.value })}>{[...new Set([v.modeloGoogle, ...modelos])].map((m) => <option key={m} value={m}>{m}</option>)}</select>
+          </Campo>
+          <small>O texto de tudo que eu falar, e cada prévia, vai para o Google e gasta da sua cota. Se ele falhar, eu continuo com a voz do PC e aviso uma vez.</small>
+          {!p.temChave && <small className="ruim">Falta a chave. Até lá, falo com a voz do PC.</small>}
+        </>}
+        {erro && <small className="ruim">{erro}</small>}
+      </div>
+      {v.ouvir === 'embutido' ? <AoVivo /> : <small className="dica">Para conversar ao vivo com o Google, escolha "Embutido" em "Como eu te ouço".</small>}
+    </fieldset>
+  );
+}
+
 /** Desligada por padrão. Ligar é sempre aqui, depois de ler para onde a voz vai. */
 function AoVivo() {
   const r = useEstado((s) => s.retrato)!;
@@ -337,12 +405,12 @@ function AoVivo() {
   const temChave = r.provedores.find((p) => p.id === PROVEDOR_AO_VIVO)?.temChave;
   const mudar = (x: Partial<typeof v>) => configurar({ voz: x });
   return (
-    <div className="campo"><span>Conversa ao vivo com o Google</span>
-      <small>Você e ele falam como em uma ligação, com o Gemini Live. É opcional: sem isto, a escuta deste PC continua igual.</small>
+    <div className="campo"><span>Conversa ao vivo (bidirecional)</span>
+      <small>Você e ele falam como em uma ligação, com o Gemini Live 1. No uso grátis, o Google dá 20 pedidos por dia. É opcional: sem isto, a escuta deste PC continua igual.</small>
       {v.aoVivo ? <>
         <Escolha nome="Limite por dia" valor={String(v.aoVivoMinutos)} aoMudar={(m) => mudar({ aoVivoMinutos: Number(m) })} opcoes={(['10', '30', '60', '120'] as const).map((m) => [m, `${m} min por dia`])} />
         <small>Começa quando você diz "{r.config.nome}" ou usa o botão, e fecha depois de uns 12 segundos de silêncio ou {MINUTOS_POR_CONVERSA} minutos. Comandos simples, como "volume 40%", continuam neste PC.</small>
-        {!temChave && <small className="ruim">Falta a chave do Google Gemini, na aba Cérebro. Até lá, uso a voz deste PC.</small>}
+        {!temChave && <small className="ruim">Falta a chave do Google. Até lá, uso a voz deste PC.</small>}
         <button onClick={() => mudar({ aoVivo: false })}>Desligar</button>
       </> : lendo ? <>
         <ul className="dica">
@@ -353,7 +421,7 @@ function AoVivo() {
         </ul>
         <span className="junto"><button className="principal" onClick={() => { setLendo(false); mudar({ aoVivo: true }); }}>Ligar e mandar minha voz</button><button onClick={() => setLendo(false)}>Agora não</button></span>
       </> : <button disabled={!temChave} onClick={() => setLendo(true)}>Ligar conversa ao vivo</button>}
-      {!v.aoVivo && !temChave && <small>Precisa da sua chave do Google Gemini, na aba Cérebro.</small>}
+      {!v.aoVivo && !temChave && <small>Guarde a chave do Google primeiro.</small>}
     </div>
   );
 }
@@ -373,7 +441,7 @@ export function Voz({ simples }: { simples?: boolean }) {
   }, [v.ouvir]);
   const noApp = Boolean(window.menoliApp);
   const embutido = v.ouvir === 'embutido' || v.falar === 'embutido';
-  const pausa = v.falar === 'local' || v.falar === 'embutido';
+  const pausa = v.falar === 'local' || v.falar === 'embutido' || v.falar === 'google';
   const cerebroNuvem = r.provedores.find((x) => x.id === r.config.cerebro && x.grupo !== 'local');
   const local = v.ouvir === 'local' || v.falar === 'local';
   return (
@@ -400,9 +468,8 @@ export function Voz({ simples }: { simples?: boolean }) {
         <small>Se ele corta sua frase no meio, escolha Bastante. Ou diga "não me corta".</small></div>}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
       {v.ouvir === 'embutido' && !simples && !r.demonstracao && <SoMinhaVoz />}
-      {v.ouvir === 'embutido' && !simples && !r.demonstracao && <AoVivo />}
       <div className="campo"><span>Como eu falo</span>
-        <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
+        <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['google', 'Google'] as const, ['local', 'Servidor local'] as const])]} />
       </div>
       {v.falar !== 'desligado' && v.ouvir !== 'desligado' && (
         <div className="campo"><span>Me interromper com</span>
@@ -410,6 +477,7 @@ export function Voz({ simples }: { simples?: boolean }) {
           <small>{pausa ? 'Com qualquer fala, eu pauso na hora e continuo se for só barulho.' : 'Para me interromper com qualquer fala, use a voz embutida: a do navegador não pode ser pausada direito.'}</small>
         </div>
       )}
+      {!simples && !r.demonstracao && <VozDoGoogle />}
       {v.falar === 'embutido' && !simples && <LojaDeVozes />}
       {v.falar === 'navegador' && (
         <Campo nome="Voz" dica={vozes.length ? 'Vozes com "Online" ou "Google" no nome são geradas na internet.' : 'Nenhuma voz em português foi encontrada neste navegador.'}>

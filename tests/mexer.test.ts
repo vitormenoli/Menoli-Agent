@@ -208,6 +208,10 @@ describe('lugares', () => {
     expect((await busca!.executar({ termo: 'projeto menoli' }, ctx)).texto).toContain(`${join(docs, 'Trabalho', 'Projeto Menoli')}${sep}`);
     await abrir!.executar({ caminho: 'projeto menoli' }, ctx);
     expect(abertos).toEqual([join(docs, 'Trabalho', 'Projeto Menoli')]);
+    // O nome da pasta não tem a palavra "projeto", mas quem fala diz.
+    mkdirSync(join(docs, 'Trabalho', 'foguete azul'), { recursive: true });
+    await abrir!.executar({ caminho: 'projeto foguete azul' }, ctx);
+    expect(abertos.at(-1)).toBe(join(docs, 'Trabalho', 'foguete azul'));
     await expect(Promise.resolve(abrir!.executar({ caminho: 'Calc.app' }, ctx))).rejects.toThrow('segurança');
     await expect(Promise.resolve(abrir!.executar({ caminho: 'inexistente' }, ctx))).rejects.toThrow('Não achei');
   });
