@@ -109,6 +109,13 @@ describe('ações', () => {
     expect(perguntas()[0]!.pedido.detalhe).toMatch(/Vídeo[\s\S]*Outra/);
     expect(feitas).toEqual(['fechar 1,3']);
   });
+  it.each([['obs64', 'OBS Studio'], ['Adobe Premiere Pro', 'Adobe Premiere Pro'], ['Resolve', 'DaVinci Resolve'], ['Menoli', 'Menoli'], ['Taskmgr', 'Gerenciador de Tarefas']])('%s nunca é fechado, nem chega a perguntar', async (exe, nome) => {
+    lista.unshift(j('8', exe, nome));
+    aoPerguntar = () => true;
+    expect(await falar(`fecha o ${nome}`)).toMatch(/não fecho/);
+    expect(perguntas()).toEqual([]);
+    expect(feitas).toEqual([]);
+  });
   it('sem o sim, não fecha; e avisa se o programa continuou aberto', async () => {
     aoPerguntar = () => false;
     await falar('fecha o Discord');

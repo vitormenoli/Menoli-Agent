@@ -39,6 +39,9 @@ const APELIDOS: Record<string, string> = {
   'vs code': 'code', vscode: 'code', 'visual studio code': 'code', terminal: 'windowsterminal', obs: 'obs64', 'obs studio': 'obs64', edge: 'msedge', chrome: 'chrome',
   explorador: 'explorer', 'explorador de arquivos': 'explorer', 'explorador de arquivo': 'explorer', 'gerenciador de arquivos': 'explorer',
 };
+/** Fechar por engano custaria uma gravação, uma edição ou o próprio assistente. Estes só a pessoa fecha. */
+const SO_A_PESSOA_FECHA = /^(?:obs|obs64|obs32|streamlabs.*|adobe premiere pro|adobe media encoder|premiere.*|afterfx|resolve|capcut|kdenlive|shotcut|handbrake|blender|final cut pro|menoli|electron)$/;
+const DO_SISTEMA = /^(?:dwm|csrss|winlogon|wininit|services|lsass|smss|sihost|taskmgr|textinputhost|shellexperiencehost|startmenuexperiencehost|searchhost|lockapp|securityhealth.*|sechealthui|consent|finder|windowserver|systemuiserver|gnome-shell|plasmashell)$/;
 const NAVEGADORES = ['chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi'];
 const NOMES: Record<string, string> = { notepad: 'Bloco de Notas', calculatorapp: 'Calculadora', explorer: 'Explorador de Arquivos', msedge: 'Microsoft Edge', chrome: 'Google Chrome' };
 
@@ -91,6 +94,12 @@ const FALAS: Record<AcaoJanela, (n: string) => string> = {
   outro_monitor: (n) => `${n} no outro monitor.`,
 };
 const NOMES_ACAO: Record<AcaoJanela, string> = { frente: 'trazer para a frente', minimizar: 'minimizar', maximizar: 'maximizar', restaurar: 'voltar ao tamanho normal', esquerda: 'pôr do lado esquerdo', direita: 'pôr do lado direito', outro_monitor: 'pôr no outro monitor' };
+
+function podeFechar(lista: Janela[]): Janela[] {
+  const j = lista.find((x) => SO_A_PESSOA_FECHA.test(processo(x)) || DO_SISTEMA.test(processo(x)));
+  if (j) throw new ErroFerramenta(DO_SISTEMA.test(processo(j)) ? `${nomeDaJanela(j)} é do sistema, então eu não fecho.` : `${nomeDaJanela(j)} eu não fecho, para você não perder nada. Feche você mesmo.`);
+  return lista;
+}
 
 const semQuebra = (t: string) => t.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069]+/g, ' ').trim().slice(0, 100);
 
@@ -168,10 +177,10 @@ export function ferramentasDeJanelas(pc: Janelas): Ferramenta[] {
     },
     {
       nome: 'fechar_programa', titulo: 'Fechar programa', grupo: 'pc', nivel: 'confirmar', nivelMinimo: 'confirmar',
-      descricao: 'Fecha as janelas de um programa, como clicar no X. Sempre pergunta antes e nunca força.',
+      descricao: 'Fecha as janelas de um programa, como clicar no X. Sempre pergunta antes e nunca força. Não fecha OBS, editor de vídeo, programa do sistema nem o próprio app.',
       parametros: esquema({ janela: nomeJanela }, ['janela']),
       detalhe: async (a) => {
-        const dele = escolherJanelas(await pc.listar(), String(a.janela));
+        const dele = podeFechar(escolherJanelas(await pc.listar(), String(a.janela)));
         mostradas.set(a, dele);
         return `${nomeDaJanela(dele[0]!)}\n${dele.map((j) => `- ${semQuebra(j.titulo)}`).join('\n')}\nSe houver algo sem salvar, o programa deve perguntar.`;
       },
