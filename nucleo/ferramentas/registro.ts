@@ -56,6 +56,8 @@ export interface Ferramenta {
   autonoma?: 'sempre' | 'sem-externo';
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */
   frases?: string[];
+  /** Falso: a frase que chamou esta ferramenta deve ser outra coisa, então quem responde é a IA, se houver. */
+  pronta?(): boolean;
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
