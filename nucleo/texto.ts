@@ -25,7 +25,48 @@ export function separarAtivacao(texto: string, nome: string): { chamou: boolean;
   const limpo = texto.normalize('NFC');
   const re = new RegExp(`^\\s*(?:(?:ei|oi|ola|e ai|hey|ok|fala|bom dia|boa tarde|boa noite)[\\s,]+)?${padraoDoNome(nome)}(?![\\p{L}\\p{N}])[\\s,.!?:;-]*`, 'u');
   const m = re.exec(normalizar(limpo));
-  return m ? { chamou: true, resto: limpo.slice(m[0].length).trim() } : { chamou: false, resto: limpo.trim() };
+  if (m) return { chamou: true, resto: limpo.slice(m[0].length).trim() };
+  const parecido = nomeParecido(limpo, nome);
+  return parecido === null ? { chamou: false, resto: limpo.trim() } : { chamou: true, resto: parecido };
+}
+
+const SAUDACAO = /^(?:ei|oi|ola|hey|ok|fala|opa|alo)$/;
+const semH = (t: string) => t.replace(/h/g, '');
+const consoantes = (t: string) => t.replace(/[aeiouyw]/g, '').replace(/(.)\1+/g, '$1');
+
+function distancia(a: string, b: string): number {
+  let linha = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nova = [i];
+    for (let j = 1; j <= b.length; j++) nova.push(Math.min(nova[j - 1]! + 1, linha[j]! + 1, linha[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    linha = nova;
+  }
+  return linha[b.length]!;
+}
+
+/**
+ * Pega o nome mal transcrito ("Manoli", "me não li") e o nome no fim ("tudo bem, Menoli?").
+ * As consoantes têm que bater, senão "menos" e "menina" também chamariam.
+ */
+function nomeParecido(texto: string, nome: string): string | null {
+  const alvo = semH(palavras(nome).join(''));
+  if (alvo.length < 5) return null;
+  const partes = [...normalizar(texto).matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ t: m[0], ini: m.index, fim: m.index + m[0].length }));
+  const bate = (de: number, ate: number) => {
+    const junto = semH(partes.slice(de, ate).map((x) => x.t).join(''));
+    return junto[0] === alvo[0] && consoantes(junto) === consoantes(alvo) && distancia(junto, alvo) <= Math.floor(alvo.length / 3);
+  };
+  const max = palavras(nome).length + 2;
+  // "ô Menoli" chama; "o Menoli" fala sobre ele.
+  const comeco = partes[0] && (SAUDACAO.test(partes[0].t) || /^\s*[ôÔ][\s,]/.test(texto)) ? 1 : 0;
+  for (let n = Math.min(max, partes.length - comeco); n > 0; n--) {
+    if (bate(comeco, comeco + n)) return texto.slice(partes[comeco + n - 1]!.fim).replace(/^[\s,.!?:;-]+/, '').trim();
+  }
+  for (let n = Math.min(max, partes.length - 1); n > 0; n--) {
+    const de = partes.length - n;
+    if (bate(de, partes.length) && !/^(?:o|a|do|da|de|no|na|ao|pro|pra|para|com|e|um|chama|chamado)$/.test(partes[de - 1]!.t)) return texto.slice(0, partes[de]!.ini).replace(/[\s,;:-]+$/, '').trim();
+  }
+  return null;
 }
 
 export function limparPontas(texto: string): string {

@@ -5,7 +5,7 @@ import { PALETAS } from '../cena/paletas';
 import { acao, configurar, enviar, useEstado } from '../estado';
 import { reconhecedor } from '../voz/controle';
 import { Icone } from './Icones';
-import { Campo, Chave, Escolha, Janela, Texto } from './Pecas';
+import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
 const COBRANCA = {
   pago: 'Pago: cada conversa é cobrada na sua conta desse serviço.',
@@ -96,6 +96,30 @@ function useVozes(): SpeechSynthesisVoice[] {
   return v;
 }
 
+/** Lista os microfones. Os nomes só aparecem depois que o navegador libera o microfone. */
+function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: string) => void }) {
+  const [lista, setLista] = useState<MediaDeviceInfo[]>([]);
+  const [erro, setErro] = useState('');
+  const emUso = useEstado((s) => s.atento ? s.microfone : '');
+  const ler = () => navigator.mediaDevices?.enumerateDevices().then((d) => setLista(d.filter((x) => x.kind === 'audioinput' && x.deviceId && !/^(?:default|communications)$/.test(x.deviceId))), () => undefined);
+  useEffect(() => {
+    void ler();
+    navigator.mediaDevices?.addEventListener('devicechange', ler);
+    return () => navigator.mediaDevices?.removeEventListener('devicechange', ler);
+  }, [emUso]);
+  const liberar = () => navigator.mediaDevices.getUserMedia({ audio: true }).then((f) => { f.getTracks().forEach((t) => t.stop()); setErro(''); return ler(); }).catch(() => setErro('O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.'));
+  const semNomes = !lista.some((x) => x.label);
+  return (
+    <div className="campo"><span>Microfone</span>
+      {semNomes
+        ? <button onClick={() => void liberar()}>Liberar o microfone para escolher</button>
+        : <select aria-label="Microfone" value={valor} onChange={(e) => aoMudar(e.target.value)}><option value="">Padrão do sistema</option>{valor && !lista.some((x) => x.deviceId === valor) && <option value={valor}>O escolhido (desligado)</option>}{lista.map((x) => <option key={x.deviceId} value={x.deviceId}>{x.label}</option>)}</select>}
+      {emUso && <span className="uso-mic"><Medidor /><small>Ouvindo agora: {emUso}</small></span>}
+      {erro && <small className="ruim">{erro}</small>}
+    </div>
+  );
+}
+
 export function Voz({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const v = r.config.voz;
@@ -123,6 +147,8 @@ export function Voz({ simples }: { simples?: boolean }) {
         {v.ouvir === 'aparelho' && aparelho === 'downloadable' && <button onClick={() => { setAparelho('downloading'); void R!.install!({ langs: ['pt-BR'], processLocally: true }).then((ok) => setAparelho(ok ? 'available' : 'unavailable')); }}>Baixar o português</button>}
         {!R && (v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="ruim">Este navegador não reconhece voz. Use o Chrome ou o Edge.</small>}
       </div>
+      {v.ouvir === 'local' && <EscolherMicrofone valor={v.microfone} aoMudar={(microfone) => mudar({ microfone })} />}
+      {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
       <div className="campo"><span>Como eu falo</span>
         <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ['navegador', 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />

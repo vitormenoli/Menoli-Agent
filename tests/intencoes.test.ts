@@ -139,3 +139,15 @@ it('entende o estado do PC mesmo com o reconhecimento de voz trocando palavras',
   for (const t of ['como este é o meu computador?', 'como está o meu computador', 'como tá meu pc']) expect(interpretarVarios(t, agora)?.[0]?.acao).toBe('estado_pc');
   expect(interpretarVarios('como limpar meu computador', agora)).toBeNull();
 });
+
+describe('nome mal transcrito pela voz', () => {
+  it.each([
+    ['Manoli, tudo bem?', 'tudo bem?'], ['Me não li, tudo bem?', 'tudo bem?'], ['Minha oli, que horas são?', 'que horas são?'],
+    ['Ô Menoli, como está meu PC?', 'como está meu PC?'], ['tudo bem, Menoli?', 'tudo bem'], ['Oi Menole', ''],
+  ])('%s chama', (t, resto) => expect(separarAtivacao(t, 'Menoli')).toEqual({ chamou: true, resto }));
+  it.each([
+    'melhor deixar para depois', 'me ouve agora', 'menos barulho aí', 'menina, vem cá', 'me ligue mais tarde', 'manual do carro', 'mais um minuto',
+    'eu vi o vídeo do Menoli', 'o Menoli é legal', 'animal bonito', 'não me diga', '',
+  ])('%s não chama', (t) => expect(separarAtivacao(t, 'Menoli').chamou).toBe(false));
+  it('nome curto só vale igual', () => expect(separarAtivacao('Zeca chegou', 'Zé').chamou).toBe(false));
+});

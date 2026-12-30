@@ -3,7 +3,7 @@ import { ehEco, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { dizer, enviar, useEstado } from '../estado';
 import { aoReceber } from '../ligacao';
-import { abrirMicrofone, DetectorDeFala, paraWav } from './audio';
+import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
 import { Falante } from './fala';
 
 const JANELA_MS = 8000;
@@ -21,6 +21,9 @@ export class ControleDeVoz {
   private abertoAte = 0;
   private relogio = 0;
   private comTrechos = new Set<string>();
+  private relogioOuviu = 0;
+  private relogioSom = 0;
+  private semVoz = 0;
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
@@ -32,7 +35,7 @@ export class ControleDeVoz {
     let ultima = '';
     useEstado.subscribe((s) => {
       const v = s.retrato?.config.voz;
-      const chave = v ? `${v.ouvir}|${v.sempreOuvindo}` : '';
+      const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.microfone}` : '';
       if (chave === ultima) return;
       const primeira = ultima === '';
       ultima = chave;
@@ -66,7 +69,8 @@ export class ControleDeVoz {
     this.desligar?.();
     this.desligar = null;
     clearTimeout(this.relogio);
-    useEstado.setState({ escutando: false, parcial: '' });
+    clearTimeout(this.relogioSom);
+    useEstado.setState({ escutando: false, atento: false, parcial: '', ouviu: '' });
   }
 
   private async comecar(peloBotao: boolean): Promise<void> {
@@ -80,11 +84,48 @@ export class ControleDeVoz {
     try {
       this.desligar = await (c.ouvir === 'local' ? this.ouvirLocal() : this.ouvirNavegador(c.ouvir === 'aparelho'));
       if (!this.ligado) { (this.desligar as () => void)(); this.desligar = null; return; }
+      useEstado.setState({ atento: true });
       if (peloBotao) this.abrirJanela();
     } catch (e) {
       this.parar();
       useEstado.setState({ avisoVoz: e instanceof DOMException && e.name === 'NotAllowedError' ? 'O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.' : e instanceof Error ? e.message : 'Não consegui usar o microfone.' });
     }
+  }
+
+  /** Abre o microfone escolhido e avisa na tela quando ele não serve, em vez de ficar calado. */
+  private async microfone(aoBloco?: (b: Float32Array, taxa: number) => void): Promise<() => void> {
+    const m = await abrirMicrofone(this.cfg()?.microfone ?? '', aoBloco);
+    this.semVoz = 0;
+    useEstado.setState({ microfone: m.nome, ...(m.trocado ? { avisoVoz: `O microfone escolhido não está ligado. Estou usando: ${m.nome}.` } : {}) });
+    const soltar = this.destravarSom();
+    clearTimeout(this.relogioSom);
+    this.relogioSom = window.setTimeout(() => { if (!m.temSom && audio().state === 'running') this.avisarMicrofone(m, 'está mudo'); }, 4000);
+    return () => { soltar(); m.fechar(); };
+  }
+
+  private avisarMicrofone(m: Pick<MicrofoneAberto, 'nome'>, problema: string): void {
+    useEstado.setState({ avisoVoz: `O microfone "${m.nome || 'padrão'}" ${problema}. Troque em Configurações, na aba Voz.` });
+  }
+
+  /** Sem um clique na página, o navegador pode segurar o som sem dar erro nenhum. */
+  private destravarSom(): () => void {
+    const ctx = audio();
+    if (ctx.state === 'running') return () => undefined;
+    const aviso = 'Clique em qualquer lugar para eu começar a ouvir.';
+    const tentar = () => void ctx.resume();
+    const mudou = () => { if (ctx.state === 'running') soltar(); };
+    const espera = window.setTimeout(() => { if (ctx.state !== 'running') useEstado.setState({ avisoVoz: aviso }); }, 700);
+    const soltar = () => {
+      clearTimeout(espera);
+      removeEventListener('pointerdown', tentar);
+      removeEventListener('keydown', tentar);
+      ctx.removeEventListener('statechange', mudou);
+      if (useEstado.getState().avisoVoz === aviso) useEstado.setState({ avisoVoz: '' });
+    };
+    addEventListener('pointerdown', tentar);
+    addEventListener('keydown', tentar);
+    ctx.addEventListener('statechange', mudou);
+    return soltar;
   }
 
   private abrirJanela(): void {
@@ -113,7 +154,15 @@ export class ControleDeVoz {
       if (!final) { this.abrirJanela(); return; }
     }
     const aberta = Date.now() < this.abertoAte;
-    if (!chamou && !aberta) return;
+    if (!chamou && !aberta) {
+      if (final) {
+        useEstado.setState({ ouviu: limpo });
+        clearTimeout(this.relogioOuviu);
+        this.relogioOuviu = window.setTimeout(() => useEstado.setState({ ouviu: '' }), 6000);
+      }
+      return;
+    }
+    useEstado.setState({ ouviu: '' });
     if (!final) {
       useEstado.setState({ parcial: resto || limpo });
       this.abrirJanela();
@@ -130,7 +179,7 @@ export class ControleDeVoz {
   private async ouvirNavegador(noAparelho: boolean): Promise<() => void> {
     const R = reconhecedor();
     if (!R) throw new Error('Este navegador não reconhece voz. Use o Chrome ou o Edge, ou um servidor local.');
-    const pararMicrofone = await abrirMicrofone();
+    const pararMicrofone = await this.microfone();
     const r = new R();
     r.lang = 'pt-BR';
     r.continuous = true;
@@ -158,14 +207,21 @@ export class ControleDeVoz {
   private async ouvirLocal(): Promise<() => void> {
     let detector: DetectorDeFala | null = null;
     let fila = Promise.resolve();
-    return abrirMicrofone((bloco, taxa) => {
+    return this.microfone((bloco, taxa) => {
       detector ??= new DetectorDeFala(taxa, (blocos) => {
         fila = fila.then(async () => {
           const r = await fetch('/api/transcrever', { method: 'POST', headers: { authorization: `Bearer ${this.token}`, 'content-type': 'audio/wav' }, body: paraWav(blocos, taxa) });
           const j = (await r.json()) as { texto?: string; erro?: string };
           if (!r.ok) throw new Error(j.erro);
+          if (!this.ligado || this.escutaLigada !== 'local') return;
+          if (!j.texto?.trim()) {
+            // Um barulho solto é normal; vários seguidos são sinal de microfone errado ou longe.
+            if (++this.semVoz === 3) this.avisarMicrofone({ nome: useEstado.getState().microfone }, 'está pegando som, mas não reconheci nenhuma voz');
+            return;
+          }
+          this.semVoz = 0;
           useEstado.setState({ avisoVoz: '' });
-          if (this.ligado && this.escutaLigada === 'local') this.ouvido(j.texto ?? '', true);
+          this.ouvido(j.texto, true);
         }).catch((e: unknown) => useEstado.setState({ avisoVoz: e instanceof Error && e.message ? e.message : 'O servidor de voz falhou.' }));
       });
       detector.receber(bloco);

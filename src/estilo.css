@@ -34,6 +34,9 @@ code, pre, .medidor b, .relogio b, .registro time { font-family: 'JetBrains Mono
 .estado { color: var(--suave); display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 3px; }
 .estado::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--suave); transition: background .3s, box-shadow .3s; }
 .estado:not(.dormindo)::before { background: var(--cor); box-shadow: 0 0 12px var(--cor); }
+.medidor { width: 46px; height: 4px; border-radius: 2px; background: var(--linha); overflow: hidden; flex-shrink: 0; }
+.medidor i { display: block; height: 100%; background: var(--cor); transform: scaleX(0); transform-origin: left; }
+.uso-mic { display: flex; align-items: center; gap: 8px; }
 .estado.erro::before { background: var(--ruim); box-shadow: 0 0 12px var(--ruim); }
 .relogio { text-align: center; display: grid; }
 .relogio b { font-weight: 400; font-size: 23px; line-height: 1.2; }

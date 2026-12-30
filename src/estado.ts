@@ -15,6 +15,11 @@ interface Estado {
   falando: boolean;
   escutando: boolean;
   parcial: string;
+  /** O microfone está aberto esperando o nome. */
+  atento: boolean;
+  /** Fala que foi entendida, mas não era para o assistente. */
+  ouviu: string;
+  microfone: string;
   erroAte: number;
   falas: Fala[];
   passo: string;
@@ -29,7 +34,7 @@ interface Estado {
 }
 
 export const useEstado = create<Estado>(() => ({
-  ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', erroAte: 0,
+  ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
   falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '',
 }));
 

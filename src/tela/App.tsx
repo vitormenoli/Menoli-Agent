@@ -6,7 +6,7 @@ import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
-import { Janela } from './Pecas';
+import { Janela, Medidor } from './Pecas';
 
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
 
@@ -46,6 +46,7 @@ function Relogio() {
 function Legenda() {
   const falas = useEstado((s) => s.falas);
   const parcial = useEstado((s) => s.parcial);
+  const ouviu = useEstado((s) => s.ouviu);
   const passo = useEstado((s) => s.passo);
   const servidor = useEstado((s) => s.servidor);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
@@ -56,7 +57,7 @@ function Legenda() {
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
-      {parcial ? <p className="ouvido">{parcial}…</p> : pergunta && <p className="ouvido">{pergunta.texto}</p>}
+      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}</p> : pergunta && <p className="ouvido">{pergunta.texto}</p>}
       {resposta ? (
         <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 ? ' longa' : ''}`} ref={caixa} role="status">
           {resposta.texto.replace(/\*\*/g, '')}
@@ -158,6 +159,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const ligado = useEstado((s) => s.ligado);
   const estado = useEstado(estadoVisual);
   const janela = useEstado((s) => s.janela);
+  const esperandoNome = useEstado((s) => s.atento) && estado === 'dormindo';
   const gasto = useEstado((s) => s.gasto);
   const [gaveta, setGaveta] = useState(false);
   const tema = retrato?.config.tema ?? 'verde';
@@ -175,7 +177,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {retrato && (
         <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
           <header className="topo">
-            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${estado}`}>{ligado === 'caiu' ? 'Reconectando' : NOMES[estado]}</p></div>
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">

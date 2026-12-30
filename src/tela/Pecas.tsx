@@ -1,8 +1,21 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useEstado } from '../estado';
+import { nivel } from '../voz/audio';
 import { Icone } from './Icones';
 
 const fechar = () => useEstado.setState({ janela: 'nenhuma' });
+
+/** Barrinha com o volume do microfone, atualizada direto no elemento para não redesenhar a tela. */
+export function Medidor() {
+  const barra = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let quadro = 0;
+    const passo = () => { if (barra.current) barra.current.style.transform = `scaleX(${nivel.microfone.toFixed(2)})`; quadro = requestAnimationFrame(passo); };
+    passo();
+    return () => cancelAnimationFrame(quadro);
+  }, []);
+  return <span className="medidor" aria-hidden="true"><i ref={barra} /></span>;
+}
 
 export function Janela({ titulo, estreita, children }: { titulo: string; estreita?: boolean; children: ReactNode }) {
   const caixa = useRef<HTMLDialogElement>(null);

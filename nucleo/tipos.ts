@@ -51,6 +51,8 @@ export interface ConfigVoz {
   ouvir: 'navegador' | 'aparelho' | 'local' | 'desligado';
   falar: 'navegador' | 'local' | 'desligado';
   sempreOuvindo: boolean;
+  /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
+  microfone: string;
   vozNavegador: string;
   velocidade: number;
   /** Servidor no padrão da OpenAI: /audio/transcriptions e /audio/speech. */
