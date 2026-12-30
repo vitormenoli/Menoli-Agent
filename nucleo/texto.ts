@@ -127,6 +127,25 @@ export function limparPontas(texto: string): string {
   return texto.replace(/\s+/g, ' ').replace(/^[\s,.;:!?-]+|[\s,.;:!?-]+$/g, '');
 }
 
+const PRA_QUEM = '(?:pra|para) (?:mim|a gente|gente|n[oó]s)';
+const POR_FAVOR = 'por favor|pfv|por gentileza';
+const GENTIL_NO_FIM = new RegExp(`(?:^|[\\s,.;!?]+)(?:${PRA_QUEM}|${POR_FAVOR}|a[ií]|l[aá])$`, 'i');
+// Com maiúscula é nome, como em "Jornal Agora". Sozinho também: "abre o agora".
+const PRESSA_NO_FIM = /[\s,.;!?]+(?:agora|rapidinho)$/;
+// Sem acento, "ai" e "la" podem ser nome ("AI Studio", "La Casa"). Só saem quando vem um artigo depois.
+const GENTIL_NO_COMECO = new RegExp(`^(?:(?:${PRA_QUEM}|${POR_FAVOR}|aí|lá)(?=[\\s,]|$)|(?:ai|la|agora|rapidinho)(?=[\\s,]+(?:o|a|os|as|meu|minha)\\s))[\\s,]*`, 'i');
+
+/** Tira das pontas o que é só jeito de pedir: "aí o Discord pra mim, por favor" vira "o Discord". */
+export function semGentileza(texto: string, comPressa = false): string {
+  let t = limparPontas(texto);
+  for (let antes = ''; antes !== t;) {
+    antes = t;
+    t = limparPontas(t.replace(GENTIL_NO_COMECO, '').replace(GENTIL_NO_FIM, ''));
+    if (!comPressa && !/^(?:o|a)\s+\S+$/i.test(t)) t = limparPontas(t.replace(PRESSA_NO_FIM, ''));
+  }
+  return /^(?:agora|rapidinho)$/.test(t) && !comPressa ? '' : t;
+}
+
 const palavras = (t: string) => normalizar(t).match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** O microfone aberto ouve a própria voz do assistente. Isto separa o eco de alguém interrompendo de verdade. */

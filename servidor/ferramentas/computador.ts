@@ -11,6 +11,30 @@ interface Programa { nome: string; id: string }
 
 const REMOVEDOR = /\b(?:uninstall|desinstalar|remover|remove)\b/i;
 
+/** Quantas letras é preciso trocar, pôr ou tirar para ir de um texto ao outro. */
+function distancia(a: string, b: string): number {
+  let linha = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nova = [i];
+    for (let j = 1; j <= b.length; j++) nova[j] = Math.min(linha[j]! + 1, nova[j - 1]! + 1, linha[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    linha = nova;
+  }
+  return linha[b.length]!;
+}
+
+/** O nome mais próximo, só para sugerir. Compara com o nome inteiro e com o começo dele. Longe demais, não sugere nada. */
+function maisParecido(itens: Array<{ p: Programa; n: string }>, alvo: string): Programa | null {
+  const curto = alvo.slice(0, 40);
+  if (curto.length < 3 || REMOVEDOR.test(alvo)) return null;
+  const quantas = curto.split(' ').length;
+  let melhor: { p: Programa; d: number } | null = null;
+  for (const { p, n } of itens) {
+    const d = Math.min(distancia(curto, n.slice(0, 60)), distancia(curto, n.split(' ').slice(0, quantas).join(' ')));
+    if (!melhor || d < melhor.d || (d === melhor.d && p.nome.length < melhor.p.nome.length)) melhor = { p, d };
+  }
+  return melhor && melhor.d <= Math.max(1, Math.floor(curto.length / 3)) ? melhor.p : null;
+}
+
 /** Escolhe o programa pelo nome falado: igual, começo, todas as palavras. Empate vira pergunta. */
 export function escolherPrograma(lista: Programa[], pedido: string): Programa {
   const alvo = normalizar(pedido).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -31,7 +55,8 @@ export function escolherPrograma(lista: Programa[], pedido: string): Programa {
       throw new ErroFerramenta(`Achei mais de um: ${nomes.join(', ')}. Qual deles?`);
     }
   }
-  throw new ErroFerramenta(`Não achei o programa "${pedido.slice(0, 60)}" no menu Iniciar.`);
+  const parecido = maisParecido(itens, alvo);
+  throw new ErroFerramenta(`Não achei o programa "${pedido.slice(0, 60)}" no menu Iniciar.${parecido ? ` Você quis dizer "${parecido.nome}"?` : ''}`);
 }
 
 export class PcDeVerdade implements Computador {
