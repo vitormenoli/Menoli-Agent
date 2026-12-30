@@ -34,15 +34,15 @@ Tom medido em 10 frases diferentes, com a mesma voz:
 
 | Voz | Média | Menor | Maior |
 |---|---|---|---|
-| Qwen3-TTS, Homem calmo | 112 Hz | 93 Hz | 122 Hz |
-| Qwen3-TTS por descrição, Homem calmo | 106 Hz | 82 Hz | 141 Hz |
-| VoxCPM2, Homem calmo | 104 Hz | 82 Hz | 132 Hz |
+| Qwen3-TTS, Homem calmo suave | 112 Hz | 93 Hz | 122 Hz |
+| Qwen3-TTS por descrição, Homem calmo firme | 106 Hz | 82 Hz | 141 Hz |
+| VoxCPM2, Homem calmo profundo | 104 Hz | 82 Hz | 132 Hz |
 
 - **Deixar a voz sempre pronta**, em Configurações > Voz, vem ligado: a voz escolhida carrega quando o app abre e fica na placa, cerca de 3 GB. Desligado, ela sai depois de 10 minutos parada.
 - Com a voz carregada, medido pela tela do app: a resposta chega em 0,3 a 0,4 s. Se ela ainda estiver carregando e passar de 3 s, a Voz 7 responde no lugar.
 - Ao trocar de voz, toca na hora a prévia gravada da nova. Se for de outro modelo e couberem os dois na placa, a voz antiga continua respondendo até a nova ficar pronta. Medido: 2,6 s no mesmo modelo e 8,8 s para outro.
 - Com uma voz de estúdio ainda parada, o Menoli confere o começo da fala: se ouviu o nome, já vai carregando a voz enquanto a pessoa termina o pedido, e a tela mostra "Carregando a voz". Medido no mesmo PC com um pedido de 5 segundos: o primeiro som saiu 1,6 s depois do fim do pedido. Um pedido curto ainda espera o carregamento, de uns 6 s.
-- As vozes foram criadas por descrição, seguem uma amostra feita assim ou vêm prontas no modelo. As do Pocket são de [vozes liberadas pelos autores](https://huggingface.co/kyutai/tts-voices). Os nomes seguem o tom medido de cada amostra: abaixo de 160 Hz é homem, acima de 180 Hz é mulher.
+- As vozes foram criadas por descrição, seguem uma amostra feita assim ou vêm prontas no modelo. As do Pocket são de [vozes liberadas pelos autores](https://huggingface.co/kyutai/tts-voices). Os nomes seguem o tom medido de cada amostra: abaixo de 160 Hz é homem, acima de 180 Hz é mulher. Há três homens calmos: **profundo**, o mais grave, **firme** e **suave**. Dizer só "homem calmo" mantém a voz em uso, se for uma delas; senão, prefere uma já baixada.
 - Rodam em um programa escondido, o [audio.cpp](https://github.com/0xShug0/audio.cpp), que só atende este PC.
 - A Voz 7 assume sozinha quando falta memória na placa ou quando o OBS, o Premiere, o After Effects, o DaVinci Resolve, o CapCut, o Blender ou o ffmpeg está aberto. Com a voz já carregada, o app confere isso a cada 10 s, devolve a placa e carrega de novo quando o programa fecha. Jogo em tela cheia e menos de 1,5 GB livre na placa também fazem a voz sair. A detecção de jogo **não foi testada** com um jogo aberto.
 - Se a internet cair, o download continua de onde parou. O arquivo inteiro é conferido no fim.
@@ -56,8 +56,8 @@ Tom médio medido na mesma frase. A duração não mudou em nenhum caso:
 
 | Voz | Normal | -4 | -2 | +2 | +4 |
 |---|---|---|---|---|---|
-| VoxCPM2, Homem calmo | 106 Hz | 85 Hz | 94 Hz | 120 Hz | 133 Hz |
-| Qwen3-TTS, Homem calmo | 123 Hz | 97 Hz | 110 Hz | 140 Hz | 154 Hz |
+| VoxCPM2, Homem calmo profundo | 106 Hz | 85 Hz | 94 Hz | 120 Hz | 133 Hz |
+| Qwen3-TTS, Homem calmo suave | 123 Hz | 97 Hz | 110 Hz | 140 Hz | 154 Hz |
 | Qwen3-TTS, Mulher descontraída | 238 Hz | 191 Hz | 214 Hz | 267 Hz | 300 Hz |
 
 ### Microfone no mudo
