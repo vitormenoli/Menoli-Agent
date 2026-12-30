@@ -136,6 +136,9 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .fontes { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; text-align: left; } .legenda .fontes { justify-content: center; } .fontes li { min-width: 0; max-width: 100%; }
 .fontes a { display: flex; align-items: baseline; gap: 8px; max-width: 300px; padding: 6px 10px; border: 1px solid var(--linha); border-radius: 8px; background: var(--chapa); color: var(--texto); font-size: 13px; font-weight: 400; line-height: 1.3; text-shadow: none; text-decoration: none; pointer-events: auto; }
 .fontes a:hover { border-color: var(--cor); } .fontes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fontes small { color: var(--suave); white-space: nowrap; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+.opinioes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; margin-top: 12px; }
+.opinioes section { min-width: 0; max-height: 30vh; overflow-y: auto; padding: 10px 14px 12px; border: 1px solid var(--linha); border-radius: 10px; font-size: 14.5px; font-weight: 400; line-height: 1.5; text-align: left; white-space: pre-wrap; text-shadow: none; pointer-events: auto; scrollbar-width: thin; scrollbar-color: var(--linha2) transparent; }
+.opinioes h4 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; color: var(--cor); } .resposta:has(.opinioes) { max-height: 58vh; }
 .autor { color: var(--suave); font-size: 13px; }
 .passo { font-size: 19px; color: var(--claro); }
 .passo i { display: inline-block; width: 1.4em; text-align: left; }

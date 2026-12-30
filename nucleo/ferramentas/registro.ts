@@ -1,4 +1,5 @@
-import type { Imagem } from '../provedores/tipos';
+import type { Opiniao } from '../opinioes';
+import type { Imagem, Uso } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import type { Fonte } from '../internet';
@@ -15,6 +16,8 @@ export interface Contexto {
   pedido: string;
   /** Muda a cada conversa nova. */
   conversa: number;
+  /** Leva a pergunta a outra IA e compara as respostas. */
+  opinar?(p: { pergunta?: string; cerebro?: string }): Promise<Resultado>;
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
 }
@@ -32,6 +35,10 @@ export interface Resultado {
   externo?: boolean;
   /** De onde veio: aparece como link na tela e nunca é lido em voz alta. */
   fontes?: Fonte[];
+  /** O que cada IA respondeu: aparece lado a lado na tela e não é lido em voz alta. */
+  opinioes?: Opiniao[];
+  /** O que as IAs chamadas pela ferramenta gastaram. */
+  uso?: Uso;
   desfazer?: () => string | Promise<string>;
   /** Arquivos que nasceram ou mudaram de lugar, para ele lembrar depois. */
   rastro?: Rastro[];

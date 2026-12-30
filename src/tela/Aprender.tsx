@@ -24,6 +24,7 @@ export function FaixaAprender({ escondida, aoConferir }: { escondida: boolean; a
   );
 }
 
+/** O foco fica no não: um Enter que já estava a caminho não pode começar. */
 function Pedido() {
   return (
     <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); descartar(); } }}>
@@ -31,7 +32,7 @@ function Pedido() {
         <h2 id="apr-t">Aprender o que você vai fazer</h2>
         <p className="aprender-texto">Faça a tarefa uma vez. Eu anoto os programas, sites e arquivos que você abrir ou fechar, e no fim você confere a lista.</p>
         <p className="aprender-texto">Não vejo o que você digita, onde clica nem o que copia, e não tiro fotos da tela. Janelas de senha, de banco e da sua lista de "nunca olhar" ficam de fora.</p>
-        <footer><button onClick={descartar}>Agora não</button><button className="principal" autoFocus onClick={() => enviar({ tipo: 'aprender', fazer: 'comecar' })}>Começar</button></footer>
+        <footer><button autoFocus onClick={descartar}>Agora não</button><button className="principal" onClick={() => enviar({ tipo: 'aprender', fazer: 'comecar' })}>Começar</button></footer>
       </section>
     </div>
   );

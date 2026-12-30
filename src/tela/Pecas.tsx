@@ -1,9 +1,11 @@
 import type { Fonte } from '../../nucleo/internet';
+import type { Opiniao } from '../../nucleo/opinioes';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
 import { nivel } from '../voz/audio';
 import { Icone } from './Icones';
+import { Texto as Resposta } from './Texto';
 
 const fechar = () => useEstado.setState({ janela: 'nenhuma' });
 
@@ -57,6 +59,12 @@ export function Escolha<T extends string>({ valor, opcoes, aoMudar, nome }: { va
 export function Fontes({ lista }: { lista: Fonte[] | undefined }) {
   if (!lista?.length) return null;
   return <ul className="fontes" aria-label="Fontes">{lista.map((f) => <li key={f.endereco}><a href={f.endereco} target="_blank" rel="noreferrer" title={f.endereco}><span>{f.titulo}</span><small>{new URL(f.endereco).hostname.replace(/^www\./, '')}</small></a></li>)}</ul>;
+}
+
+/** As respostas inteiras, lado a lado, embaixo da comparação. */
+export function Opinioes({ lista }: { lista: Opiniao[] | undefined }) {
+  if (!lista?.length) return null;
+  return <div className="opinioes">{lista.map((o) => <section key={o.id} aria-label={`Resposta de ${o.nome}`} tabIndex={0}><h4>{o.nome}</h4><Resposta texto={o.texto.replace(/\*\*/g, '')} /></section>)}</div>;
 }
 
 export function Chave({ ligada, aoMudar, nome, dica }: { ligada: boolean; aoMudar: (v: boolean) => void; nome: string; dica?: string }) {
