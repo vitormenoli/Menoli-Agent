@@ -218,7 +218,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono'] } }, ['quem']),
       executar: ({ quem }) => {
         const vale = p.convidado(quem === 'qualquer');
-        if (quem !== 'qualquer') return { texto: 'Pronto, voltei a ouvir só você.' };
+        if (quem !== 'qualquer') return { texto: vale ? 'Pronto, só ouço você.' : '"Só a minha voz" está desligado, então ainda ouço qualquer pessoa. Ligue em Configurações, na aba Voz.' };
         return { texto: vale ? 'Pode falar. Escuto qualquer pessoa por 10 minutos.' : 'Já ouço qualquer pessoa. "Só a minha voz" está desligado.' };
       },
     },

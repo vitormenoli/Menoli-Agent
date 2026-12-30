@@ -75,8 +75,9 @@ describe('só a minha voz', () => {
     expect(fala('oi', OUTRO)).toMatchObject({ texto: 'oi' });
     vi.advanceTimersByTime(10 * 60_000 + 1);
     expect(fala('oi', OUTRO)).toMatchObject({ outra: true });
+    expect(dono.convidar(false)).toBe(true);
     cfg.ligado = false;
-    expect(dono.convidar(true)).toBe(false);
+    expect([dono.convidar(true), dono.convidar(false)]).toEqual([false, false]);
   });
   it('guarda para a próxima vez, cifrado no Windows, e apaga de verdade', async () => {
     await ensinar();

@@ -48,12 +48,13 @@ export class VozDoDono {
     this.f.aoMudar();
   }
 
+  /** Devolve se o filtro está em uso, para ninguém achar que está filtrando quando não está. */
   convidar(sim: boolean): boolean {
     if (this.relogio) clearTimeout(this.relogio);
     this.relogio = null;
     this.convidadoAte = 0;
-    const vale = sim && this.precisaDoModelo;
-    if (vale) {
+    const vale = this.precisaDoModelo;
+    if (sim && vale) {
       this.convidadoAte = Date.now() + CONVIDADO_MS;
       this.relogio = setTimeout(() => this.convidar(false), CONVIDADO_MS);
       this.relogio.unref();
