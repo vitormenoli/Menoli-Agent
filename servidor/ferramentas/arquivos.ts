@@ -7,7 +7,7 @@ import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
-import type { Acesso, Lugares } from '../lugares';
+import { soPastas, type Acesso, type Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
 import { ferramentasDeAssunto, ListaVista } from './assunto';
 
@@ -75,33 +75,50 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
   };
   const semFim = (c: string) => normalizar(basename(c, extname(c)));
   /** "abre a pasta do projeto menoli" ou "abre o padaria.html": sem caminho, procura pelo nome. */
-  const acharParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
+  const procurarParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso).catch((e: unknown) => { if (/[\\/]/.test(pedido)) throw e; return null; });
     if (r?.existe) return r.caminho;
     if (/[\\/]/.test(pedido)) throw new ErroFerramenta('Não achei esse arquivo.');
     const mesmoNome = (c: string) => normalizar(basename(c)) === normalizar(pedido) || semFim(c) === normalizar(pedido);
     const meu = await criado('', acesso, mesmoNome);
     if (meu) return meu;
-    const comNome = async (nome: string): Promise<string[]> => {
-      const { achados } = await buscar(nome, lugares.raizes(acesso), AbortSignal.timeout(5000), 4000, true);
-      const iguais = achados.filter((c) => normalizar(basename(c)) === normalizar(nome));
-      return iguais.length ? iguais : achados;
-    };
-    // "projeto" quase nunca faz parte do nome, então a segunda tentativa é sem ele.
-    const semProjeto = pedido.replace(/^projeto\s+(?:d[aeo]\s+)?/i, '');
-    let boas = await comNome(pedido);
-    if (!boas.length && semProjeto !== pedido) boas = await comNome(semProjeto);
-    if (!boas.length) {
-      const arquivos = (await buscar(pedido, lugares.raizes(acesso), AbortSignal.timeout(5000), 4000)).achados.filter(mesmoNome);
-      if (arquivos.length > 1) {
-        vista.guardar(arquivos.slice(0, 5));
-        throw new ErroFerramenta(`Achei mais de um:\n${arquivos.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}\nDiga "abre o 1", por exemplo.`);
+    const olhar = async (nome: string, onde: string[], pastas: boolean) => (await buscar(nome, onde, AbortSignal.timeout(5000), 4000, pastas)).achados;
+    // "projeto" quase nunca faz parte do nome, então a segunda tentativa é sem ele. Quem tem ".pdf" no nome não é pasta.
+    const nomes = extname(pedido).length > 1 ? [] : [...new Set([pedido, pedido.replace(/^projeto\s+(?:d[aeo]\s+)?/i, '')])];
+    const pastas = async (onde: string[], soIguais: boolean): Promise<string[]> => {
+      for (const nome of nomes) {
+        const achadas = await olhar(nome, onde, true);
+        const iguais = achadas.filter((c) => normalizar(basename(c)) === normalizar(nome));
+        if (iguais.length || (!soIguais && achadas.length)) return iguais.length ? iguais : achadas;
       }
-      boas = arquivos;
+      return [];
+    };
+    const arquivos = async (onde: string[]) => (await olhar(pedido, onde, false)).filter(mesmoNome);
+    // Primeiro Documentos, Downloads e as outras de costume. O disco inteiro leva segundos.
+    const raizes = lugares.raizes(acesso);
+    const perto = soPastas(acesso) ? raizes : (await lugares.deCostume()).map((p) => p.caminho);
+    let [dirs, arqs] = await Promise.all([pastas(perto, true), arquivos(perto)]);
+    if (!dirs.length && !arqs.length) [dirs, arqs] = await Promise.all([pastas(raizes, false), perto === raizes ? [] : arquivos(raizes)]);
+    if (!dirs.length && arqs.length > 1) {
+      vista.guardar(arqs.slice(0, 5));
+      throw new ErroFerramenta(`Achei mais de um:\n${arqs.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}\nDiga "abre o 1", por exemplo.`);
     }
+    const boas = dirs.length ? dirs : arqs;
     if (!boas.length) throw new ErroFerramenta(`Não achei "${pedido.slice(0, 80)}".`);
     if (boas.length > 1) throw new ErroFerramenta('Achei mais de uma pasta com esse nome. Peça para eu procurar por ela e me diga qual é.');
     return (await lugares.conferir(boas[0]!, acesso)).caminho;
+  };
+  /** O cartão, a conferência e a ação perguntam o mesmo em seguida. Procurar no disco uma vez basta. */
+  let ultimo: { chave: string; caminho: string; ate: number } | null = null;
+  const acharParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
+    const chave = JSON.stringify([pedido, acesso.acessoArquivos, acesso.pastasBusca, tudoLiberado(acesso)]);
+    if (ultimo?.chave === chave && Date.now() < ultimo.ate) {
+      const r = await lugares.conferir(ultimo.caminho, acesso).catch(() => null);
+      if (r?.existe) return r.caminho;
+    }
+    const caminho = await procurarParaAbrir(pedido, acesso);
+    ultimo = { chave, caminho, ate: Date.now() + 120_000 };
+    return caminho;
   };
   const podeRodar = async (real: string): Promise<boolean> => ((await stat(real)).isDirectory() ? PASTA_QUE_RODA.test(real) : !ABRE.has(extname(real).toLowerCase()));
   /** Pergunta até com "Permitir tudo": um site ou arquivo lido pode ter pedido para a IA abrir um programa, ou uma página que manda dados embora. */
