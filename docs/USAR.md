@@ -75,12 +75,12 @@ Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma 
 
 ### Ver a sua tela
 
-Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**: só o seu clique liga, falando não dá.
+Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**, ou diga "liga ver a tela" e confirme no cartão. "Desliga ver a tela" vale na hora.
 
 - **Uma foto por vez.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai.
 - **Acompanhar.** "Acompanha minha tela" vale por 10 minutos: cada pedido seu leva uma foto do monitor em uso. Entre um pedido e outro, ele não fotografa nada. Uma faixa fica no alto enquanto isso.
 - **Parar.** "Para de ver a tela", o botão da faixa ou o ícone da bandeja. Trocar de IA também encerra.
-- **Nunca olhar.** Se uma janela de senhas, banco, navegação privada ou da sua lista estiver aberta na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
+- **Nunca olhar.** Se uma janela de senhas, banco, navegação privada, um arquivo de chave como o `.env` ou algo da sua lista estiver aberto na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
 
 A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
 

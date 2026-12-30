@@ -141,7 +141,7 @@ export interface Config {
   /** Mexer em arquivos só nas pastas liberadas, ou no PC inteiro menos sistema e segredos. */
   acessoArquivos: 'pastas' | 'pc';
   pastasBusca: string[];
-  /** Permite olhar a tela. Só muda com um clique. */
+  /** Permite olhar a tela. Só liga com um clique, também quando a pessoa pede falando. */
   verTela: boolean;
   nuncaVer: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };

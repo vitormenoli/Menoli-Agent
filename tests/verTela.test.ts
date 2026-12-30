@@ -3,6 +3,7 @@ import { Assistente } from '../nucleo/assistente';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import { interpretarAjuste } from '../nucleo/ajustes';
+import { ferramentasDeAjuste, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDeTela } from '../nucleo/ferramentas/tela';
 import { Registro } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
@@ -32,13 +33,17 @@ beforeEach(() => {
   janelas = [{ titulo: 'Projeto', programa: 'Code' }];
   fotos = 0; pedidos = []; saidas = []; passos = []; aceitar = true;
   olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => undefined, sistema: 'win32', tirar: async (m) => { fotos++; return m > 2 ? { erro: 'monitor', monitores: 2 } as never : { monitor: m || 1, monitores: 2, janelas, foto: 'FOTO' }; } });
-  a = new Assistente({
-    deposito, registro: new Registro(ferramentasDeTela(olhos)), nomeProvedor: (i) => i, prazoConfirmacaoMs: 40,
+  a = novo(new Registro(ferramentasDeTela(olhos)));
+});
+
+function novo(registro: Registro): Assistente {
+  return new Assistente({
+    deposito, registro, nomeProvedor: (i) => i, prazoConfirmacaoMs: 40,
     emitir: (m) => { saidas.push(m); if (m.tipo === 'confirmacao') setTimeout(() => a.confirmar(m.pedido.id, aceitar)); },
     telaAgora: async () => { olhos.conferir(); return olhos.estado().ate ? (await olhos.ver()).imagem : null; },
     provedor: async (id) => ({ id, listarModelos: async () => [], passo: async (p) => { pedidos.push({ id, p: structuredClone({ ...p, sinal: undefined, aoTexto: undefined }) as never }); return passos.shift()!; } }),
   });
-});
+}
 
 describe('uma foto', () => {
   it('vem desligado: não pergunta nem fotografa', async () => {
@@ -62,6 +67,11 @@ describe('uma foto', () => {
     await a.falar('1', 'olha esse erro');
     expect(fotos).toBe(0);
   });
+  it('pergunta sempre, mesmo solta em Permissões ou no modo autônomo', async () => {
+    cfg({ autonomo: 'sempre', niveis: { ver_tela: 'livre' } }); aceitar = false; passos = [olhar, dizer('ok')];
+    await a.falar('1', 'olha esse erro');
+    expect([perguntas().length, fotos]).toEqual([1, 0]);
+  });
   it('janela de senha ou da lista faz a foto ser jogada fora, sem dizer qual é', async () => {
     janelas.push({ titulo: 'Cofre pessoal', programa: 'Bitwarden' });
     passos = [olhar, dizer('ok')];
@@ -74,7 +84,8 @@ describe('uma foto', () => {
 
 it.each([
   ['Extrato - Banco do Brasil - Google Chrome', true], ['Nubank', true], ['Nova guia - [InPrivate] - Edge', true], ['Itaú Empresas', true], ['KeePassXC', true],
-  ['Modelar banco de dados - YouTube', false], ['main.ts - Visual Studio Code', false], ['Embankment', false],
+  ['.env - site - Visual Studio Code', true], ['● .env.local — site — Cursor', true], ['senhas.txt - Bloco de Notas', true], ['*C:\\x\\id_rsa - Notepad++', true],
+  ['reset-password.tsx - site - Visual Studio Code', false], ['Como criar uma senha forte - YouTube', false], ['Modelar banco de dados - YouTube', false], ['main.ts - Visual Studio Code', false], ['Embankment', false],
 ])('%s', (titulo, sim) => expect(proibida({ titulo, programa: 'x' }, [])).toBe(sim));
 
 describe('acompanhar', () => {
@@ -122,8 +133,34 @@ describe('acompanhar', () => {
     olhos.acompanhar(10); cfg({ cerebro: 'groq' }); olhos.conferir(); expect(olhos.estado().ate).toBe(0);
     olhos.acompanhar(10); cfg({ verTela: false }); olhos.conferir(); expect(olhos.estado().ate).toBe(0);
   });
-  it('voz e texto não ligam a opção', () => {
-    for (const f of ['liga ver a tela', 'deixa ver minha tela', 'ativa a visão da tela']) expect(interpretarAjuste(f)?.acao ?? null).toBeNull();
+  it('falando, liga só depois do clique; desligar vale na hora e desfazer não liga de volta', async () => {
+    const mudar = vi.fn(async (m: object) => cfg(m));
+    const painel = { ler: () => deposito.ler().config, mudar } as unknown as Painel;
+    a = novo(new Registro([...ferramentasDeAjuste(painel), ...ferramentasDeTela(olhos)]));
+    cfg({ verTela: false }); aceitar = false;
+    await a.falar('1', 'liga ver a tela');
+    expect(perguntas()[0]!.pedido).toMatchObject({ titulo: 'Deixar eu ver sua tela', botao: 'Deixar' });
+    expect(deposito.ler().config.verTela).toBe(false);
+    aceitar = true;
+    await a.falar('2', 'ativa a visão da tela');
+    expect(deposito.ler().config.verTela).toBe(true);
+    await a.falar('3', 'desliga ver a tela');
+    expect([deposito.ler().config.verTela, perguntas().length]).toEqual([false, 2]);
+    expect(mudar).toHaveBeenCalledTimes(2);
+  });
+  it('a IA não liga por conta própria', async () => {
+    const painel = { ler: () => deposito.ler().config, mudar: async (m: object) => cfg(m) } as unknown as Painel;
+    a = novo(new Registro(ferramentasDeAjuste(painel)));
+    cfg({ verTela: false }); passos = [{ texto: '', chamadas: [{ id: '1', nome: 'ajustar', args: { opcao: 'ver_tela', valor: 'sim' } }] }, dizer('ok')];
+    await a.falar('1', 'me conta uma história bem comprida sobre dragões');
+    expect(deposito.ler().config.verTela).toBe(false);
+  });
+  it.each([
+    ['liga ver a tela', 'sim'], ['deixa ver minha tela', 'sim'], ['libera você ver a tela', 'sim'], ['ativa a visão da tela', 'sim'],
+    ['desliga ver a tela', 'não'], ['desativa a visão da tela', 'não'], ['não quero ver a tela', 'não'],
+  ])('%s', (frase, valor) => expect(interpretarAjuste(frase)?.args).toEqual({ opcao: 'ver_tela', valor }));
+  it('"para de ver a tela" só encerra o acompanhamento', () => {
+    expect(interpretarAjuste('para de ver a tela')).toBeNull();
     expect(interpretar('para de ver a tela', new Date())?.acao).toBe('parar_de_ver');
   });
 });

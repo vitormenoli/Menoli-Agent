@@ -20,13 +20,14 @@ const MINUTOS = 10;
 const IA_SEM_OLHOS = ['comandos', 'opencode', 'codex'];
 
 export function conferirIa(c: Readonly<Config>): void {
-  if (!c.verTela) throw new ErroFerramenta('Ver a tela está desligado. A pessoa liga com um clique em Configurações, na aba Tela.');
+  if (!c.verTela) throw new ErroFerramenta('Ver a tela está desligado. Diga "liga ver a tela" e confirme com um clique, ou ligue em Configurações, na aba Tela.');
   if (IA_SEM_OLHOS.includes(c.cerebro)) throw new ErroFerramenta('A IA em uso não entende imagens. Escolha outra em Configurações, na aba Cérebro.');
 }
 
 export function ferramentasDeTela(olhos: Olhos): Ferramenta[] {
   const monitor = { type: 'number' as const, description: 'Número do monitor, só se a pessoa disser. Sem isto, o da janela em uso.' };
-  const base = { grupo: 'tela' as const, nivel: 'confirmar' as const, soLeitura: true };
+  // Toda foto pergunta, mesmo com a ação solta em Permissões: para perguntar uma vez só existe o acompanhar.
+  const base = { grupo: 'tela' as const, nivel: 'confirmar' as const, nivelMinimo: 'confirmar' as const, soLeitura: true };
   return [
     {
       ...base, nome: 'ver_tela', titulo: 'Olhar a sua tela', sigilosa: true,
@@ -40,7 +41,7 @@ export function ferramentasDeTela(olhos: Olhos): Ferramenta[] {
       },
     },
     {
-      ...base, nome: 'acompanhar_tela', titulo: 'Acompanhar a sua tela', nivelMinimo: 'confirmar',
+      ...base, nome: 'acompanhar_tela', titulo: 'Acompanhar a sua tela',
       descricao: `Por ${MINUTOS} minutos, cada pedido da pessoa vem com uma foto da tela. Só quando ela pedir para acompanhar.`,
       parametros: esquema(),
       detalhe: (_a, c) => { olhos.podeVer(c); return `Por ${MINUTOS} minutos, cada pedido seu leva uma foto do monitor em uso. Entre um pedido e outro eu não fotografo nada.\nAs fotos vão para: ${provedorPorId(c.cerebro)?.nome ?? c.cerebro}\nPara parar antes: "para de ver a tela", ou o botão no alto.`; },

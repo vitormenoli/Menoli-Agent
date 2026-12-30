@@ -3,14 +3,20 @@ import { conferirIa, type EstadoTela, type Olhar, type Olhos } from '../nucleo/f
 import { normalizar } from '../nucleo/texto';
 import type { Config } from '../nucleo/tipos';
 import { powershell } from './processos';
+import { guardaSegredo } from './segredo';
 
 /** Senhas, bancos e navegação privada. Vale para o título da janela e para o nome do programa. */
 const NUNCA = /1password|bitwarden|keepass|lastpass|dashlane|nordpass|proton ?pass|enpass|roboform|gerenciador de senhas|password manager|\bbanco\b(?! de dados)|\bbank(?:ing)?\b|nubank|\bitau\b|bradesco|santander|sicredi|sicoob|picpay|mercado pago|paypal|metamask|inprivate|incognito|anonima|navegacao privativa|private browsing/;
 
 export interface Janela { titulo: string; programa: string }
+/** Editor com um arquivo de chave ou senha aberto: ".env - site - Visual Studio Code", "senhas.txt - Bloco de Notas". */
+const temSegredo = (titulo: string): boolean => titulo.split(/\s[-–—|•]\s/).some((x) => {
+  const nome = x.trim().replace(/^[^\p{L}\p{N}.\\/]+/u, '').split(/[\\/]/).at(-1)!;
+  return /^\.|^id_|\.\w{1,10}$/.test(nome) && guardaSegredo(nome);
+});
 export function proibida(j: Janela, extras: string[]): boolean {
   const t = normalizar(`${j.titulo} ${j.programa}`);
-  return NUNCA.test(t) || extras.some((x) => { const n = normalizar(x).trim(); return n.length > 1 && t.includes(n); });
+  return NUNCA.test(t) || temSegredo(j.titulo) || extras.some((x) => { const n = normalizar(x).trim(); return n.length > 1 && t.includes(n); });
 }
 
 /** Fotografa um monitor e lista as janelas visíveis nele. Quem chama joga a foto fora se alguma for proibida. */
@@ -75,7 +81,7 @@ export class OlhosDoPc implements Olhos {
       throw new ErroFerramenta('Não consegui fotografar a tela.');
     }
     if (r.erro) throw new ErroFerramenta(`Não existe o monitor ${monitor}. Este PC tem ${r.monitores}.`);
-    if (r.janelas.some((j) => proibida(j, this.o.cfg().nuncaVer))) throw new ErroFerramenta('Não olhei: nessa tela tem uma janela de senhas, banco, navegação privada ou da sua lista de "nunca olhar". Feche ou minimize e peça de novo.');
+    if (r.janelas.some((j) => proibida(j, this.o.cfg().nuncaVer))) throw new ErroFerramenta('Não olhei: nessa tela tem uma janela de senhas ou chaves, banco, navegação privada ou da sua lista de "nunca olhar". Feche ou minimize e peça de novo.');
     return { imagem: { tipo: 'image/jpeg', dados: r.foto }, monitor: r.monitor, monitores: r.monitores };
   }
 
