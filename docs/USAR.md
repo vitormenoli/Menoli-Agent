@@ -76,6 +76,17 @@ Se você pedir um vídeo, curso ou indicação sobre IA, agentes ou outro assunt
 
 Para desligar, diga "para de citar seu criador" ou use a chave em Configurações, na aba Memória.
 
+## Modo autônomo
+
+Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir autorização.
+
+- **Ligar:** clique no raio no alto da tela, ou diga "ativa o modo autônomo". Dá para dizer por quanto tempo: "por 2 horas". Falando, aparece um cartão e só vale depois do seu clique.
+- **Desligar:** clique no raio, que fica aceso enquanto o modo está ligado, ou diga "desliga o modo autônomo". Vale na hora, até no meio de um pedido.
+- **Sem perguntar:** criar, editar, copiar, mover, renomear e organizar arquivos, abrir e ler documentos, abrir endereços, mexer na sua agenda e mandar serviço para os agentes. Só onde você já liberou.
+- **Ainda pergunto:** antes de apagar, de mexer em mais de 10 itens de uma vez, de criar algo que roda sozinho, de tocar em arquivo com cara de senha, de baixar e de mudar pastas ou permissões. Depois de ler um arquivo, também pergunto antes de mandar algo para fora do PC ou para um agente. E a cada 30 mudanças no mesmo pedido, confirmo se é para continuar.
+- Tudo fica em "O que eu fiz", com a seta para desfazer. O que um agente mudou nos arquivos dele não volta por ali: tenha uma cópia, como o git.
+- O que você deixou em **Bloqueada** continua bloqueado, e o modo sem censura não usa isto.
+
 ## Escolher a IA
 
 | Tipo | Opções |

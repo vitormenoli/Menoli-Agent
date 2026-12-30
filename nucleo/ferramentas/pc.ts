@@ -49,7 +49,7 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       },
     },
     {
-      nome: 'abrir_endereco', titulo: 'Abrir endereço', sai: true, grupo: 'pc', nivel: 'confirmar',
+      nome: 'abrir_endereco', titulo: 'Abrir endereço', sai: true, grupo: 'pc', nivel: 'confirmar', autonoma: 'sem-externo',
       descricao: 'Abre qualquer endereço da internet no navegador. Pede confirmação.',
       parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
       detalhe: (a) => String(a.url),

@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -182,8 +182,16 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
   if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
-  if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pastas|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || /^(?:para|pare) de (?:me )?(?:pedir|perguntar)\b/.test(n) || /^nao precisa (?:mais )?(?:me )?(?:pedir|perguntar|confirmar)\b/.test(n) || /^(?:faz|faca|fazer|executa|execute|executar|mexe|mexa|mexer|age|agir)\b.*\bsem (?:me )?(?:perguntar|pedir|confirmar|confirmacao|permissao)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
+  if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pastas|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
   if (/^(?:pergunta|pergunte|pede|peca)(?: (?:confirmacao|permissao))? (?:antes de|para|pra) (?:fazer )?(?:tudo|qualquer coisa)$/.test(n)) return ajuste('perguntar_antes', 'sim');
+  const tempo = '((?: (?:por|durante|pelas proximas|pela proxima|nas proximas|na proxima)(?: [a-z0-9]+){1,6})?)(?: agora| por favor)?';
+  const auto = new RegExp(`^(\\p{L}+)(?: (?:o|a|do|no|em|seu|esse|este))*(?: modo)? (?:autonom[oa]|automatico|sozinho)${tempo}$`, 'u').exec(n);
+  if (auto && /\bmodo\b|\bautonom/.test(n)) {
+    if (/^(?:desliga|desligue|desligar|desativa|desative|desativar|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(auto[1]!)) return ajuste('autonomo', 'não');
+    if (/^(?:liga|ligue|ligar|ativa|ative|ativar|entra|entre|usa|use|coloca|coloque|bota|fica|fique|quero|deixa)$/.test(auto[1]!)) return ajuste('autonomo', `sim${auto[2]!}`);
+  }
+  if (new RegExp(`^(?:(?:para|pare) de (?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo))|nao (?:precisa|fica|fique) (?:mais )?(?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo)|confirma(?:r|ndo))|(?:faz|faca|fazer|executa|execute|executar|mexe|mexa|mexer|age|agir|trabalha|trabalhe|trabalhar)(?: [a-z]+){0,5}? sem (?:ficar )?(?:me )?(?:pedi(?:r|ndo)|pergunta(?:r|ndo)|confirma(?:r|ndo)))(?: (?:confirmacao|permissao|autorizacao|licenca|nada|tudo|toda hora|o tempo todo|sempre))*${tempo}$`).test(n)) return ajuste('autonomo', `sim ${n}`);
+  if (/^(?:volta|volte) a (?:me )?(?:pedir|perguntar)(?: (?:confirmacao|permissao|autorizacao|antes|tudo))*$/.test(n)) return ajuste('autonomo', 'não');
 
   if (/\bcriador\b|^\S+(?: de)? \S+ (?:o )?vitor(?: menoli)?$/.test(n)) {
     if (/^(?:para|pare|deixa|deixe) de (?:citar|falar|recomendar|indicar|mencionar)\b|^nao (?:cita|cite|recomenda|recomende|indica|indique|fala|fale)\b/.test(n)) return ajuste('citar_criador', 'não');

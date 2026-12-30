@@ -41,12 +41,17 @@ export interface Ferramenta {
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
-  perguntar?(args: Args): { titulo: string; detalhe: string } | null;
+  perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
+  /**
+   * No modo autônomo, roda sem perguntar. "sempre": fica dentro do PC e tem volta, então vale até depois de ler algo de fora.
+   * "sem-externo": só enquanto a conversa não tiver conteúdo de fora. Sem isto, o modo não muda nada nesta ferramenta.
+   */
+  autonoma?: 'sempre' | 'sem-externo';
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */
   frases?: string[];
   /** Frase mostrada no pedido de confirmação. */

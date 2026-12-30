@@ -4,6 +4,7 @@ import { comecoParecido } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
+import { BotaoAutonomo } from './Autonomo';
 import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
@@ -147,7 +148,7 @@ function Confirmacao() {
         <pre id="conf-d">{p.detalhe}</pre>
         <footer>
           <button ref={nao} onClick={() => responder(false)}>Não</button>
-          <button className="principal" onClick={() => responder(true)}>Autorizar uma vez</button>
+          <button className="principal" onClick={() => responder(true)}>{p.botao ?? 'Autorizar uma vez'}</button>
         </footer>
         <i className="prazo" key={p.id} />
       </section>
@@ -216,6 +217,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
                 <i className={retrato.semCensura.estado === 'ligado' ? 'local' : cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : retrato.semCensura.estado === 'ligado' ? 'Modelo local' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
               </button>
+              <BotaoAutonomo />
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>

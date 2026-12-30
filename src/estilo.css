@@ -61,6 +61,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .topo nav button { min-width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--chapa); border: 1px solid var(--linha); transition: border-color .2s, color .2s; }
 .topo nav button:hover { border-color: var(--linha2); color: var(--cor); }
 .topo nav button.mutado { color: var(--ruim); border-color: var(--ruim); }
+.topo nav .autonomo.ligado { display: flex; align-items: center; gap: 7px; padding: 0 13px 0 10px; color: var(--aviso); border-color: var(--aviso); font-size: 14px; white-space: nowrap; }
 .topo nav .cerebro { display: flex; align-items: center; gap: 9px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 .cerebro i { width: 8px; height: 8px; border-radius: 2px; background: var(--cor); }
 .cerebro i.pago { background: var(--aviso); } .cerebro i.depende { background: linear-gradient(90deg, var(--cor) 50%, var(--aviso) 50%); }
@@ -239,6 +240,7 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
   .com-gaveta > * { flex: none; } .com-gaveta .lado { display: flex; overflow: visible; } .com-gaveta .painel.cresce { flex: none; } .com-gaveta .centro { display: none; }
 }
 @media (max-width: 720px) {
+  .topo nav .autonomo:not(.ligado), .topo nav .autonomo span { display: none; } .topo nav .autonomo.ligado { display: grid; padding: 0; }
   .topo nav .cerebro { font-size: 0; gap: 0; width: 34px; padding: 0; justify-content: center; } .cerebro i { width: 11px; height: 11px; } .cerebro span { display: none; } .topo nav { gap: 4px; } .topo nav button { min-width: 34px; width: 34px; } .topo { grid-template-columns: minmax(0, 1fr) auto; }
   .marca .estado { font-size: 13px; gap: 6px; }
   .painel ul { overflow: visible; }

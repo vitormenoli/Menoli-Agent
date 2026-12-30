@@ -49,7 +49,7 @@ O guia completo está em [Usar](docs/USAR.md).
 
 - O servidor só atende este PC (`127.0.0.1`) e só a janela aberta por ele.
 - As chaves ficam no servidor local. No Windows, são cifradas com a sua conta de usuário. Elas nunca vão para o navegador.
-- Cada ferramenta pode ser livre, pedir confirmação ou ficar bloqueada.
+- Cada ferramenta pode ser livre, pedir confirmação ou ficar bloqueada. O modo autônomo, opcional, dispensa a confirmação do que tem volta.
 - Com uma IA na nuvem, a conversa e a memória são enviadas para ela. Com uma IA local, ficam no PC.
 - **Voz do navegador:** o Chrome e o Edge podem mandar o som do microfone para o serviço deles. Se isso incomodar, use a voz embutida, o reconhecimento no aparelho, um [servidor de voz local](docs/VOZ.md) ou só texto.
 
