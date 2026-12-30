@@ -7,8 +7,7 @@ type Estado = ReturnType<typeof useEstado.getState>;
 export function resumoMini(s: Estado, cor: string): EstadoMini {
   const c = s.retrato?.config;
   const ultima = s.falas.at(-1);
-  // O ditado chega em outra parte do projeto: sem ele, fica nulo.
-  const d = (s.retrato as { ditado?: { ligado: boolean; programa: string; aviso: string } } | null)?.ditado;
+  const d = s.retrato?.ditado;
   return {
     estado: estadoVisual(s),
     frase: cortarFrase((s.escutando && s.parcial) || (s.servidor !== 'dormindo' && s.passo) || ultima?.texto || ''),

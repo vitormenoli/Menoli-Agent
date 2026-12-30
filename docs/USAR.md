@@ -19,6 +19,7 @@
 | "o que está aberto?" | Diz os programas com janela aberta |
 | "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
 | "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
+| "começa o ditado", "escreve o que eu falar" | Escreve a sua fala no programa que estiver na frente: veja [Ditado](#ditado) |
 | "me avisa quando o render terminar" | Fala quando o render, o download ou o programa acabar |
 | "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca pelo nome, só onde você liberou |
@@ -101,6 +102,21 @@ Jogo em janela sem borda pode não ser reconhecido. Nesse caso, ligue falando. S
 O arquivo vai direto para a tela, e a IA recebe só o nome dele. Enquanto o teleprompter está aberto, o que você fala sem chamar o Menoli não vira pedido, e a conversa ao vivo com o Google fica fechada. Se a sua escuta for a do navegador, é o serviço dele que transcreve a sua voz, como sempre.
 
 Velocidade, letra, espelho e voz ficam guardados. Dá para mudar antes de abrir: "teleprompter mais rápido".
+
+### Ditado
+
+Você fala e ele escreve no campo em que está o cursor, em outro programa. Por enquanto, só no Windows e com a escuta do aplicativo, que transcreve neste PC. Vem desligado sempre que o Menoli abre.
+
+- **Ligar:** "começa o ditado", "modo ditado", "escreve o que eu falar" ou o botão de teclado ao lado do campo de texto. Depois clique onde quer escrever.
+- **Parar:** "para o ditado", "terminei de ditar" ou o botão Parar na faixa. Também para se você mutar o microfone ou ficar 3 minutos sem falar.
+- **Ditas sozinhas, viram comando:** "nova linha", "novo parágrafo", "apaga isso", "vírgula", "ponto", "interrogação" e "exclamação". No meio de uma frase, são texto. A escuta já pontua as frases, então "vírgula" troca o ponto que ela pôs no fim.
+- **"Apaga isso"** tira só o último trecho que ele escreveu, uma vez, e só se ninguém mexeu no texto depois.
+
+Ligado, ele não responde e nada do que você fala vai para a IA. Ele fica mudo, para o microfone não escrever a voz dele. A faixa no alto da janela do Menoli mostra o programa que vai receber o texto e avisa quando ele não escreve.
+
+Ele não escreve em campo de senha, terminal, Executar, Explorador de Arquivos, janelas do sistema nem programa aberto como administrador. Também não escreve quando o programa não conta ao Windows onde está o campo de texto. "Nova linha" usa Shift+Enter, que pula a linha sem mandar a mensagem na maioria dos programas de conversa. Em um campo de uma linha só, como uma busca, pode enviar.
+
+Se outra pessoa falar perto do microfone, a fala dela também é escrita. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz).
 
 ### Cortar silêncios
 
