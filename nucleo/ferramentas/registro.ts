@@ -32,8 +32,9 @@ export interface Resultado {
   rastro?: Rastro[];
   /** Confere a resposta final da IA e devolve o que faltou dizer. */
   completar?: (final: string) => string;
-  /** Vai para a IA na mensagem seguinte e some no fim do pedido. */
-  imagem?: Imagem;
+  /** Vão para a IA na mensagem seguinte e somem no fim do pedido. `legenda` diz a ela o que são. */
+  imagens?: Imagem[];
+  legenda?: string;
 }
 
 export interface Ferramenta {
@@ -44,6 +45,8 @@ export interface Ferramenta {
   nivel: Nivel;
   /** Piso de segurança: a pessoa pode deixar mais rígido que isto, nunca mais solto. */
   nivelMinimo?: 'confirmar';
+  /** Tudo que ela devolve é uma imagem, então não serve para quem só recebe texto. */
+  soImagem?: boolean;
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */

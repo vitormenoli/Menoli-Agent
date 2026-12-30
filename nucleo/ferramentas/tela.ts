@@ -37,7 +37,7 @@ export function ferramentasDeTela(olhos: Olhos): Ferramenta[] {
       executar: async (a, { deposito }) => {
         olhos.podeVer(deposito.ler().config);
         const o = await olhos.ver(Math.max(0, Math.trunc(Number(a.monitor ?? 0)) || 0));
-        return { externo: true, imagem: o.imagem, resumo: `Monitor ${o.monitor}`, texto: `Foto do monitor ${o.monitor} de ${o.monitores}. Ela vem na próxima mensagem.` };
+        return { externo: true, imagens: [o.imagem], legenda: AVISO_TELA, resumo: `Monitor ${o.monitor}`, texto: `Foto do monitor ${o.monitor} de ${o.monitores}. Ela vem na próxima mensagem.` };
       },
     },
     {

@@ -1,7 +1,8 @@
 import { APELIDOS_DO_CLAUDE } from '../../nucleo/modelos';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { explicarFerramentas, montarConversa, SeparadorDeAcoes } from '../../nucleo/provedores/porTexto';
@@ -183,10 +184,10 @@ export class ProvedorAgente implements Provedor {
     const sistema = `${p.sistema}${explicarFerramentas(p.ferramentas)}`;
     const conversa = montarConversa(p.mensagens);
     const entrada = `<instrucoes>\n${sistema}\n</instrucoes>\n\n${conversa}`;
-    const imagens = p.mensagens.flatMap((m) => (m.papel === 'usuario' && m.imagem ? [m.imagem] : []));
-    if (imagens.length && this.id !== 'claude-code') throw new ErroProvedor('config', `O ${NOMES_AGENTES[this.id]} não recebe imagens por aqui. Escolha outra IA para ver a tela.`);
+    const imagens = p.mensagens.flatMap((m) => (m.papel === 'usuario' ? m.imagens ?? [] : []));
+    if (imagens.length && this.id === 'opencode') throw new ErroProvedor('config', `O ${NOMES_AGENTES[this.id]} não recebe imagens por aqui. Escolha outra IA em Configurações, na aba Cérebro.`);
     if (this.id !== 'opencode') await writeFile(join(PASTA_VAZIA, PAPEL), TEXTO_DO_PAPEL);
-    if (this.id === 'codex') return this.passoCodex(programa, entrada, p);
+    if (this.id === 'codex') return this.passoCodex(programa, entrada, p, imagens);
     const trava = travarOpenCode('conversar');
     // Sem ferramentas próprias, sem MCP e sem configurações da pessoa: aqui ele só escreve texto.
     const args = this.id === 'claude-code'
@@ -198,7 +199,7 @@ export class ProvedorAgente implements Provedor {
   }
 
   /** As travas saem da lista de recursos da versão instalada. Uma opção que ela não conhece sai, menos as que travam. */
-  private async passoCodex(programa: string, entrada: string, p: PedidoPasso): Promise<Passo> {
+  private async passoCodex(programa: string, entrada: string, p: PedidoPasso, imagens: Imagem[]): Promise<Passo> {
     const pronto = codexPronto.get(programa) ?? { recursos: '', ajuda: '', sem: [] };
     if (!pronto.recursos) {
       // Sem login ele fica tentando por minutos: melhor avisar já.
@@ -207,8 +208,18 @@ export class ProvedorAgente implements Provedor {
       pronto.recursos = recursos.texto;
       pronto.ajuda = ajuda.texto;
     }
+    if (imagens.length && !pronto.ajuda.includes('--image')) throw new ErroProvedor('config', 'Este Codex é antigo e não recebe imagens. Atualize o ChatGPT ou escolha outra IA.');
+    // O Codex só aceita imagem por arquivo. Ela fica na pasta dele o tempo da resposta e sai em seguida.
+    const fotos = imagens.map(() => `imagem-${randomUUID()}.jpg`);
+    try {
+      await Promise.all(imagens.map((i, n) => writeFile(join(PASTA_VAZIA, fotos[n]!), Buffer.from(i.dados, 'base64'), { mode: 0o600 })));
+      return await this.tentarCodex(programa, entrada, p, pronto, fotos.map((f) => `--image=${f}`));
+    } finally { await Promise.all(fotos.map((f) => rm(join(PASTA_VAZIA, f), { force: true }).catch(() => undefined))); }
+  }
+
+  private async tentarCodex(programa: string, entrada: string, p: PedidoPasso, pronto: { recursos: string; ajuda: string; sem: string[] }, fotos: string[]): Promise<Passo> {
     for (;;) {
-      const args = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...travarCodex(pronto.recursos, pronto.ajuda, pronto.sem), ...(this.modelo ? ['--model', this.modelo] : []), '-'];
+      const args = ['exec', ...fotos, '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...travarCodex(pronto.recursos, pronto.ajuda, pronto.sem), ...(this.modelo ? ['--model', this.modelo] : []), '-'];
       try {
         const passo = await this.ouvir(iniciar(programa, args, PASTA_VAZIA, SEM_CHAVE_PAGA), entrada, p);
         codexPronto.set(programa, pronto);
