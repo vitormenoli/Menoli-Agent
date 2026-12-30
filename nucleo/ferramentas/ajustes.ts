@@ -23,12 +23,14 @@ export interface Painel {
   aparelhos(): Aparelhos;
   /** Faz as ferramentas livres pedirem confirmação e devolve quantas mudaram. */
   apertar(): Promise<number>;
+  /** Deixa qualquer pessoa falar por 10 minutos, ou volta a ouvir só o dono. Falso se o filtro não está em uso. */
+  convidado(sim: boolean): boolean;
   /** Desliga o modo sem censura. Ligar não existe aqui: só com clique. Falso se já estava desligado. */
   desligarSemCensura(): boolean;
 }
 
 type Mudanca = Record<string, unknown>;
-const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'direto', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
@@ -150,6 +152,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const quer = ligar(valor);
         return { m: { citarCriador: quer }, texto: quer ? 'Certo, posso sugerir algo de quem me criou quando ajudar, sempre com outras opções.' : 'Certo, não sugiro mais nada do meu criador.' };
       }
+      case 'modo_direto': {
+        const quer = ligar(valor);
+        if (quer === c.direto) return semMudar(quer ? 'Já estou no modo direto.' : 'O modo direto já está desligado.');
+        return { m: { direto: quer }, texto: quer ? 'Modo direto ligado. Agora vou sem rodeio.' : 'Certo, voltei ao meu jeito normal.' };
+      }
       case 'ensinar_nome':
         p.emitir({ tipo: 'mostrar', aba: 'voz' });
         return semMudar('Abri a aba Voz. Clique no botão em Ensinar meu nome e fale o nome cinco vezes.');
@@ -164,7 +171,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (nome, número, "outra", "mulher calma", "mais grossa", "mais fina"), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (nome, número, "outra", "mulher calma", "mais grossa", "mais fina"), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         if (a.opcao !== 'voz') return null;
@@ -211,6 +218,16 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       },
     },
     {
+      nome: 'ouvir_convidado', titulo: 'Ouvir um convidado', grupo: 'ajustes', nivel: 'livre', semExterno: true,
+      descricao: 'Com "Só a minha voz" ligado, deixa outra pessoa falar por 10 minutos, ou volta a ouvir só o dono. Só quando a pessoa pedir.',
+      parametros: esquema({ quem: { type: 'string', description: 'Quem ouvir', enum: ['qualquer', 'dono'] } }, ['quem']),
+      executar: ({ quem }) => {
+        const vale = p.convidado(quem === 'qualquer');
+        if (quem !== 'qualquer') return { texto: vale ? 'Pronto, só ouço você.' : '"Só a minha voz" está desligado, então ainda ouço qualquer pessoa. Ligue em Configurações, na aba Voz.' };
+        return { texto: vale ? 'Pode falar. Escuto qualquer pessoa por 10 minutos.' : 'Já ouço qualquer pessoa. "Só a minha voz" está desligado.' };
+      },
+    },
+    {
       nome: 'desligar_sem_censura', titulo: 'Desligar o modo sem censura', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
       descricao: 'Desliga o modo sem censura quando a pessoa pedir. Ligar, só ela, com um clique.',
       parametros: esquema(),
@@ -219,8 +236,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
       descricao: 'Use quando a pessoa pedir para soltar permissões, liberar pastas, ligar plugins, trocar chaves e endereços ou ligar o modo sem censura.',
-      parametros: esquema(),
-      executar: () => ({ texto: 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
+      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura', enum: ['sem_censura'] } }),
+      executar: ({ assunto }) => ({ texto: assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },
   ];
 }

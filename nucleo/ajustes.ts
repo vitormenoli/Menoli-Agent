@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -116,10 +116,14 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
 
+  if (/^(?:pode |escuta |ouve |ouvir |escutar |deixa )(?:ouvir |escutar )?(?:o |a |um |uma |meu |minha )?(?:convidad[oa]|outra pessoa|visita|amig[oa])(?: falar| tambem| por (?:10|dez) minutos)*$/.test(n)) return { acao: 'ouvir_convidado', args: { quem: 'qualquer' } };
+  if (/^(?:para de (?:ouvir|escutar) (?:o |a )?(?:convidad[oa]|visita)|volta a (?:me )?(?:ouvir|escutar)(?: so)? (?:so )?(?:eu|a mim|a minha voz)|(?:ouve|escuta) so (?:eu|a mim|a minha voz))$/.test(n)) return { acao: 'ouvir_convidado', args: { quem: 'dono' } };
   // A frase inteira precisa ser o pedido: "usa uma lista sem filtro repetido" é outra coisa.
   const doModo = /^(\p{L}+)(?: (?:o|a|do|da|no|na|esse|este|um|uma))?(?: (?:modo|modelo|ia|conversa) (?:sem (?:censura|filtro)|liberad[oa])| sem censura)(?: agora| por favor)?$/u.exec(n);
-  if (doModo && /^(?:desliga|desligue|desligar|desativa|desative|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(doModo[1]!) || /^(?:volta|volte)(?: (?:para|pra))? (?:o |ao |a )?(?:modo|ia) normal$/.test(n)) return { acao: 'desligar_sem_censura', args: {} };
-  if (doModo && /^(?:liga|ligue|ligar|ativa|ative|entra|entre|usa|use|abre|coloca|quero)$/.test(doModo[1]!)) return { acao: 'so_com_clique', args: {} };
+  if (doModo && /^(?:desliga|desligue|desligar|desativa|desative|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(doModo[1]!) || /^(?:volta|volte)(?: (?:para|pra|pro|ao|a))? (?:o |a )?(?:modo|ia|conversa) normal$/.test(n)) return { acao: 'desligar_sem_censura', args: {} };
+  if (doModo && /^(?:liga|ligue|ligar|ativa|ative|entra|entre|usa|use|abre|coloca|quero)$/.test(doModo[1]!)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
+  // Pode querer dizer ligar ou desligar: não mexe em nada e mostra onde fica.
+  if (/^(?:des)?(?:lig|ativ)\p{L}+ (?:a |essa )?censura$/u.test(n) || /^(?:tira|tire|remove|remova) (?:a |essa )?censura$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
   if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
@@ -176,6 +180,12 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
     if (/^(?:abre|abra|inicia|inicie|liga|ligue|comeca)(?: sozinho| junto| voce)*(?: com| quando) (?:o |eu ligar o )?(?:windows|computador|pc|sistema|mac)(?: ligar| iniciar)?$/.test(n)) return ajuste('iniciar_com_o_sistema', 'sim');
   }
 
+  const direto = /^(\p{L}+)(?: (?:o|no|do|em))? modo direto$/u.exec(n)?.[1];
+  if (direto && /^(?:liga|ligue|ativa|ative|entra|entre|usa|use|quero|coloca)$/.test(direto)) return ajuste('modo_direto', 'sim');
+  if (direto && /^(?:desliga|desligue|desativa|desative|sai|saia|tira|tire|para|pare)$/.test(direto)) return ajuste('modo_direto', 'não');
+
+  const doClaude = depois(new RegExp(`^${MUDA}\\b(?: (?:o|para|pra|pro|claude)\\b)*(?= (?:fable|opus|sonnet|haiku)$)`));
+  if (doClaude) return ajuste('modelo', doClaude);
   const modelo = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra)\\b)* modelo\\b(?: (?:para|pra|por|o|da ia)\\b)*`));
   if (modelo && !/\bvoz\b/.test(n)) return ajuste('modelo', modelo);
   const cerebro = depois(new RegExp(`^${MUDA}\\b(?: (?:o|a|de|seu|sua|para|pra|pro)\\b)*(?: (?:ia|cerebro|inteligencia(?: artificial)?)\\b(?: (?:para|pra|pro|por|o|a|do|da)\\b)*)?`));

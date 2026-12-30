@@ -183,6 +183,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .campo select option { background: var(--chapa2); color: var(--texto); }
 input[type='range'] { accent-color: var(--cor); width: 100%; }
 .junto { display: flex; gap: 8px; }
+.modelo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .modelo input, .modelo select { flex: 1 1 240px; } .modelo input[type='search'], .modelo small { flex-basis: 100%; }
 .escolha { display: flex; flex-wrap: wrap; gap: 3px; border: 1px solid var(--linha2); border-radius: 11px; padding: 3px; justify-self: start; }
 .escolha button { padding: 6px 13px; border-radius: 8px; color: var(--suave); font-size: 14px; }
 .escolha button[aria-checked='true'] { background: var(--cor); color: var(--sobre); font-weight: 500; }

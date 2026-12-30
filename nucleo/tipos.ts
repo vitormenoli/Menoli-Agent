@@ -1,3 +1,4 @@
+import type { Rigor } from './dono';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
 export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
@@ -59,6 +60,9 @@ export interface ConfigVoz {
   interromper: 'fala' | 'nome';
   /** Como o reconhecedor escreve o nome na voz desta pessoa, aprendido em "Ensinar meu nome". */
   grafias: string[];
+  /** Ignora quem não é a pessoa que ensinou a voz. Só funciona com a escuta embutida. */
+  soMinha: boolean;
+  rigor: Rigor;
   /** Número da voz embutida, a partir de 1. */
   vozEmbutida: number;
   /** Onde ficam os modelos de voz. Vazio usa a pasta de dados. */
@@ -84,6 +88,8 @@ export interface Config {
   tamanho: number;
   /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
   citarCriador: boolean;
+  /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
+  direto: boolean;
   corpo: 'nucleo' | 'avatar';
   qualidade: 'leve' | 'normal' | 'alta';
   voz: ConfigVoz;

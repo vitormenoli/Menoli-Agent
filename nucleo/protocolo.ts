@@ -1,4 +1,5 @@
 import type { PacoteId } from './vozes';
+import type { EstadoDono } from './dono';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
@@ -40,12 +41,13 @@ export interface Retrato {
   /** Modelos opcionais, cada um com o próprio download. Total zero: não existe para este sistema. */
   estudio: EstadoEstudio;
   semCensura: EstadoSemCensura;
+  dono: EstadoDono;
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
-export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number };
+export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true };
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
@@ -61,6 +63,8 @@ export type DoCliente =
   | { tipo: 'chave'; provedor: string; chave: string }
   | { tipo: 'modelos'; provedor: string }
   | { tipo: 'modelos_sem_censura' }
+  /** Reconhecer a voz de quem usa. Tudo aqui sai de um clique. */
+  | { tipo: 'dono'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' | 'esquecer' }
   /** Só sai de um clique em Configurações. `maior` é a confirmação de ter 18 anos ou mais. */
   | { tipo: 'sem_censura'; ligar: boolean; modelo?: string; maior?: boolean }
   | { tipo: 'testar'; provedor: string }

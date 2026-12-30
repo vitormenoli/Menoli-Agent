@@ -343,7 +343,10 @@ export class ControleDeVoz {
   private daEscuta(m: DaEscuta): void {
     if (m.tipo === 'comecou') this.segurarFala();
     else if (m.tipo === 'descartada') this.continuarFala();
-    else if (m.tipo === 'fala') {
+    else if (m.tipo === 'fala' && m.outra) {
+      this.mostrarOuvido('Outra voz: não respondi');
+      if (this.falante.falando) this.continuarFala();
+    } else if (m.tipo === 'fala') {
       if (m.texto) { this.semVoz = 0; return this.ouvido(m.texto, true, m.volume); }
       if (this.falante.falando) this.continuarFala();
     }

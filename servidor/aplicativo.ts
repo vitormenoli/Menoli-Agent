@@ -25,7 +25,8 @@ import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
-import { InstaladorDeVozes, instaladoresDeEstudio } from './voz/modelos';
+import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
+import { VozDoDono } from './voz/dono';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
@@ -98,6 +99,8 @@ export class Aplicativo {
   private instalados: Partial<Record<AgenteId, boolean>> = {};
   private filaConfig: Promise<void> = Promise.resolve();
   private readonly livre: OllamaSemCensura;
+  private readonly dono: VozDoDono;
+  private readonly modeloDono: InstaladorDeVozes;
   private semCensura: EstadoSemCensura & { ferramentas: boolean } = { modelo: '', estado: 'desligado', ferramentas: false };
   private ligandoLivre: AbortController | null = null;
 
@@ -122,6 +125,11 @@ export class Aplicativo {
       ...ferramentasDeAjuste(this.painel()), ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
     ]);
     this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
+    this.modeloDono = new InstaladorDeVozes(pastaVozes, () => this.ajustarDono(), [MODELO_DONO]);
+    this.dono = new VozDoDono({
+      cofre: new Cofre(join(o.pastaDados, 'voz-dono.bin')), aoMudar: () => this.ajustarDono(), instalado: () => this.modeloDono.estado().instaladas,
+      cfg: () => { const c = deposito.ler().config; return { ligado: c.voz.soMinha && c.voz.ouvir === 'embutido', rigor: c.voz.rigor, nome: c.nome, grafias: c.voz.grafias }; },
+    });
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m),
@@ -145,6 +153,7 @@ export class Aplicativo {
   }
 
   async iniciar(porta: number): Promise<number> {
+    void this.dono.abrir().then(() => this.ajustarDono());
     this.verAgentes();
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
     for (let p = porta; ; p++) {
@@ -191,6 +200,7 @@ export class Aplicativo {
       baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
       cerebros: () => this.retrato().provedores.map((p) => ({ id: p.id, nome: p.nome, nuvem: p.grupo !== 'local', pronto: p.grupo === 'agente' ? p.instalado : p.chave === 'obrigatoria' ? p.temChave : Boolean(p.modelo) })),
       modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
+      convidado: (sim) => this.dono.convidar(sim),
       desligarSemCensura: () => this.desligarSemCensura(),
       aparelhos: () => this.aparelhos,
       apertar: async () => {
@@ -199,6 +209,13 @@ export class Aplicativo {
         return soltas.length;
       },
     };
+  }
+
+  /** Carrega ou solta o modelo de quem fala, conforme o que está em uso. */
+  private ajustarDono(): void {
+    const pasta = this.o.deposito.ler().config.voz.pastaModelos || join(this.o.pastaDados, 'vozes');
+    this.motor.medirQuemFala(this.dono.precisaDoModelo ? join(pasta, MODELO_DONO.precisa[0]!) : '');
+    this.agendarRetrato();
   }
 
   /** Ligado por um clique, nunca por voz, texto, plugin ou conteúdo lido. */
@@ -306,6 +323,7 @@ export class Aplicativo {
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.servicos.cancelarTodos();
     this.vozes.cancelar();
+    this.modeloDono.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
     this.motor.fechar();
     this.vozEstudio.fechar();
@@ -393,7 +411,7 @@ export class Aplicativo {
       clearTimeout(prazo);
       const mandar = (r: unknown) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); };
       try {
-        escuta = this.motor.ouvir(mandar, () => s.close(), {
+        escuta = this.motor.ouvir((x) => mandar(this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } }))), () => { this.dono.parar(); s.close(); }, {
           // Já olha a placa enquanto a pessoa fala, para não gastar esse tempo depois de ouvir o nome.
           quer: () => { const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
           ouviu: (texto) => { const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) this.aquecerVoz(); },
@@ -438,6 +456,14 @@ export class Aplicativo {
       case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto); return;
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
+      case 'dono':
+        if (m.fazer === 'baixar') await this.modeloDono.instalar();
+        else if (m.fazer === 'cancelar') this.modeloDono.cancelar();
+        else if (m.fazer === 'remover') { await this.dono.esquecer(); await this.configurar({ voz: { soMinha: false } }); this.modeloDono.remover(); }
+        else if (m.fazer === 'comecar') this.dono.comecar();
+        else if (m.fazer === 'parar') this.dono.parar();
+        else if (m.fazer === 'esquecer') { await this.dono.esquecer(); await this.configurar({ voz: { soMinha: false } }); }
+        return;
       case 'modelos_sem_censura': {
         try { responder({ tipo: 'modelos_sem_censura', modelos: await this.livre.listar(AbortSignal.timeout(20_000)) }); }
         catch (e) { responder({ tipo: 'modelos_sem_censura', modelos: [], erro: e instanceof ErroProvedor ? e.message : 'O Ollama não respondeu.' }); }
@@ -520,6 +546,7 @@ export class Aplicativo {
     if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
+    this.ajustarDono();
     await this.plugins.ajustar(deposito.ler().config.plugins);
     this.agendarRetrato();
   }
@@ -543,6 +570,7 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
+      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() },
     };
   }
 

@@ -3,8 +3,9 @@ import type { DaEscuta } from '../../nucleo/protocolo';
 import { ErroVoz } from './local';
 import { MODELOS, vozesInstaladas } from './modelos';
 
-export type ParaTrabalhador = { tipo: 'sair' } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
-export type DoTrabalhador = DaEscuta | { tipo: 'espiada'; texto: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+export type FalaDoTrabalhador = Extract<DaEscuta, { tipo: 'fala' }> & { /** Medida da voz, só com o modelo de quem fala ligado. */ vetor?: Float32Array; segundos?: number };
+export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
+export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
 
 const FALTAM = 'As vozes ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
@@ -32,7 +33,8 @@ export function encerrar(w: Pick<Worker, 'once' | 'postMessage'>): Promise<void>
 /** Ouve e fala sem depender de nenhum outro programa. Só carrega o que está em uso. */
 export class MotorDeVoz {
   private boca: Worker | null = null;
-  private escuta: { fim: () => void } | null = null;
+  private escuta: { fim: () => void; quem: () => void } | null = null;
+  private modeloDeQuem = '';
   /** Termina quando a última escuta saiu de verdade. */
   private saida: Promise<void> = Promise.resolve();
   private pedidos = new Map<number, { ok: (a: Buffer) => void; falha: (e: Error) => void }>();
@@ -76,12 +78,19 @@ export class MotorDeVoz {
     w.on('exit', caiu);
   }
 
+  /** Liga ou desliga a medida de quem fala. Vazio desliga e solta o modelo. */
+  medirQuemFala(modelo: string): void {
+    if (modelo === this.modeloDeQuem) return;
+    this.modeloDeQuem = modelo;
+    this.escuta?.quem();
+  }
+
   /** Uma escuta por vez: a janela mais nova fica com o microfone. */
-  ouvir(aoOuvir: (m: DaEscuta) => void, aoFim: () => void, espia?: { quer(): boolean; ouviu(texto: string): void }): { som(pcm: ArrayBuffer): void; fechar(): void } {
+  ouvir(aoOuvir: (m: DaEscuta | FalaDoTrabalhador) => void, aoFim: () => void, espia?: { quer(): boolean; ouviu(texto: string): void }): { som(pcm: ArrayBuffer): void; fechar(): void } {
     if (!vozesInstaladas(this.pasta())) throw new ErroVoz(FALTAM);
     let w: Worker | null = null;
     let vivo = true;
-    const eu = { fim: () => {
+    const eu = { quem: () => w?.postMessage({ tipo: 'quem', modelo: this.modeloDeQuem } satisfies ParaTrabalhador), fim: () => {
       if (!vivo) return;
       vivo = false;
       if (this.escuta === eu) this.escuta = null;
@@ -96,7 +105,8 @@ export class MotorDeVoz {
       if (!vivo) return;
       const novo = this.criar('ouvir');
       w = novo;
-      novo.on('message', (m: DaEscuta | { tipo: 'espiada'; texto: string }) => {
+      if (this.modeloDeQuem) eu.quem();
+      novo.on('message', (m: DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string }) => {
         if (!vivo) return;
         if (m.tipo === 'espiada') return espia?.ouviu(m.texto);
         if (m.tipo === 'comecou' && espia?.quer()) novo.postMessage({ tipo: 'espiar' } satisfies ParaTrabalhador);

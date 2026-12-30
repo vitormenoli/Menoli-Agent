@@ -68,7 +68,7 @@ export function ligarDemo(): void {
       ler: () => deposito.ler().config,
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
       emitir: entregar, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [],
-      desligarSemCensura: () => false,
+      desligarSemCensura: () => false, convidado: () => false,
       aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
       apertar: async () => {
         const soltas = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && registro.nivelDe(f, deposito.ler().config) === 'livre');
@@ -101,7 +101,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, semCensura: { modelo: '', estado: 'desligado' }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };

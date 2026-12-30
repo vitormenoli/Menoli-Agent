@@ -145,6 +145,18 @@ describe('sem censura é só na conversa', () => {
     await falar('cria uma tarefa de assunto particular');
     expect(JSON.stringify(deposito.ler().atividades)).not.toMatch(/particular/);
   });
+  it('nem quando o modo desliga no meio da ação', async () => {
+    assistente.ligarSemCensura();
+    usa('criar_tarefa', { texto: 'assunto particular' });
+    const f = falar('faz aquilo para mim');
+    await new Promise((r) => setTimeout(r, 5));
+    const c = saidas.find((s) => s.tipo === 'confirmacao') as { pedido: { id: string } };
+    assistente.desligarSemCensura();
+    assistente.confirmar(c.pedido.id, true);
+    await f;
+    expect(deposito.ler().tarefas).toHaveLength(1);
+    expect(JSON.stringify(deposito.ler().atividades)).not.toMatch(/particular/);
+  });
   it('nada na configuração liga o modo', () => {
     const c = juntarConfig(deposito.ler().config, { semCensura: true, cerebro: 'sem-censura', reserva: ['sem-censura'], provedores: { 'sem-censura': { modelo: 'x' } } });
     expect(JSON.stringify(c)).not.toMatch(/sem-?censura/i);

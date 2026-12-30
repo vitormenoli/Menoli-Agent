@@ -9,6 +9,7 @@ import { acao, configurar, enviar, useEstado } from '../estado';
 import { pegarToken } from '../ligacao';
 import { reconhecedor, type ControleDeVoz } from '../voz/controle';
 import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
+import { EscolherModelo } from './EscolherModelo';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -34,6 +35,7 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
     useEstado.setState((s) => ({ modelos: { ...s.modelos, [p.id]: { lista: modelos?.lista ?? [], carregando: true } } }));
     enviar({ tipo: 'modelos', provedor: p.id });
   };
+  const quantos = modelos?.lista.filter(Boolean).length ?? 0;
   const pronto = p.chave !== 'obrigatoria' || p.temChave || demo;
   useEffect(() => { if (pronto && p.instalado && !modelos) buscar(); }, [p.id, pronto]);
   return (
@@ -51,15 +53,12 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
           </span>
         </Campo>
       ))}
-      <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : modelos?.lista.length ? `${modelos.lista.length === 1 ? '1 modelo disponível' : `${modelos.lista.length} modelos disponíveis`}. Clique no campo e escolha, ou escreva o nome.` : undefined}>
-        <span className="junto">
-          <Texto key={p.id} valor={p.modelo} aoSalvar={(modelo) => salvar({ modelo })} list={`m-${p.id}`} spellCheck={false} placeholder={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} />
-          <button type="button" onClick={buscar}>Atualizar</button>
-        </span>
+      <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : quantos ? `${quantos === 1 ? '1 modelo disponível' : `${quantos} modelos disponíveis`}.` : undefined}>
+        <EscolherModelo key={p.id} valor={p.modelo} lista={modelos?.lista ?? []} vazio={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} aoMudar={(modelo) => salvar({ modelo })} />
       </Campo>
-      <datalist id={`m-${p.id}`}>{modelos?.lista.filter(Boolean).map((m) => <option key={m} value={m} />)}</datalist>
       <div className="testar">
         <button type="button" disabled={!pronto} onClick={() => { useEstado.setState((s) => ({ testes: { ...s.testes, [p.id]: { texto: 'Testando…' } } })); enviar({ tipo: 'testar', provedor: p.id }); }}>Testar conexão</button>
+        <button type="button" disabled={!pronto || modelos?.carregando} onClick={buscar}>Atualizar modelos</button>
         {teste && <span className={teste.ok === false ? 'ruim' : teste.ok ? 'bom' : ''} role="status">{teste.texto}</span>}
       </div>
     </div>
@@ -86,6 +85,7 @@ export function Cerebro({ simples }: { simples?: boolean }) {
         {p ? <AjusteProvedor key={p.id} p={p} /> : <p className="dica">Funciona sem internet e sem conta: programas, sites, tarefas, lembretes, agenda, notas, arquivos e estado do PC. Para conversar livremente, escolha uma IA.</p>}
         <div className="usar">
           {usando ? <p className="bom">É o cérebro em uso.</p> : <button className="principal" onClick={() => configurar({ cerebro: visto })}>Usar {p?.nome ?? 'só comandos'}</button>}
+          {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={r.config.direto} aoMudar={(direto) => configurar({ direto })} />}
           {p && !simples && !usando && <Chave nome="Usar como reserva" dica="Entra se o principal falhar. A conversa também vai para ele." ligada={r.config.reserva.includes(p.id)} aoMudar={(v) => configurar({ reserva: v ? [...r.config.reserva, p.id] : r.config.reserva.filter((x) => x !== p.id) })} />}
         </div>
       </div>
@@ -334,6 +334,7 @@ export function Voz({ simples }: { simples?: boolean }) {
       {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
+      {v.ouvir === 'embutido' && !simples && !r.demonstracao && <SoMinhaVoz />}
       <div className="campo"><span>Como eu falo</span>
         <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
       </div>
@@ -454,6 +455,58 @@ function Memoria() {
         <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
       </section>
     </div>
+  );
+}
+
+/** Aprende a voz de quem usa e, se a pessoa quiser, ignora as outras. */
+function SoMinhaVoz() {
+  const { dono: d, config } = useEstado((s) => s.retrato)!;
+  const controle = useVoz();
+  const [erro, setErro] = useState('');
+  const parar = useRef<() => void>(() => undefined);
+  const aprendendo = d.aprendendo !== null;
+  useEffect(() => () => { parar.current(); }, []);
+  useEffect(() => { if (!aprendendo) parar.current(); }, [aprendendo]);
+  const comecar = async () => {
+    setErro('');
+    try {
+      const fim = await controle.ensinar(() => undefined);
+      parar.current = () => { parar.current = () => undefined; fim(); enviar({ tipo: 'dono', fazer: 'parar' }); };
+      enviar({ tipo: 'dono', fazer: 'comecar' });
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui usar o microfone.'); }
+  };
+  const z = d.modelo;
+  if (!z.instaladas) return (
+    <div className="campo"><span>Só a minha voz</span>
+      {z.etapa === 'parado'
+        ? <button onClick={() => enviar({ tipo: 'dono', fazer: 'baixar' })}>{z.parcial ? 'Continuar o download' : `Baixar o modelo (${megas(z.total)})`}</button>
+        : <button onClick={() => enviar({ tipo: 'dono', fazer: 'cancelar' })}>Cancelar, {megas(z.feito)} de {megas(z.total)}</button>}
+      <small>Para eu reconhecer a sua voz e ignorar as outras. Tudo é comparado neste PC.</small>
+      {z.erro && <small className="ruim">{z.erro}</small>}
+    </div>
+  );
+  return (
+    <>
+      <Chave nome="Só a minha voz" dica={d.temPerfil ? 'Ignoro outras pessoas e a TV. É um filtro, não uma tranca: uma gravação sua ou uma voz parecida pode passar, então ações sensíveis continuam pedindo confirmação.' : 'Primeiro me ensine a sua voz, aqui embaixo.'} ligada={config.voz.soMinha && d.temPerfil} aoMudar={(soMinha) => { if (d.temPerfil) configurar({ voz: { soMinha } }); }} />
+      <div className="campo"><span>Ensinar minha voz</span>
+        {d.aprendendo ? <>
+          <p role="status">Leia em voz alta, {d.aprendendo.feitas + 1} de 5: <b>{d.aprendendo.frase}</b></p>
+          {d.aprendendo.recado && <small className="ruim">{d.aprendendo.recado}</small>}
+          <button onClick={() => parar.current()}>Cancelar</button>
+        </> : <span className="junto">
+          <button onClick={() => void comecar()}>{d.temPerfil ? 'Ensinar de novo' : 'Ler 5 frases'}</button>
+          {d.temPerfil && <button onClick={() => enviar({ tipo: 'dono', fazer: 'esquecer' })}>Apagar minha voz</button>}
+        </span>}
+        {!d.aprendendo && <small>{d.temPerfil ? 'Guardo só uma medida da voz, nunca o som. Ela fica neste PC e não vai para nenhuma IA.' : 'Use o microfone de sempre, em um lugar sem outras vozes.'}</small>}
+        {erro && <small className="ruim">{erro}</small>}
+      </div>
+      {d.temPerfil && config.voz.soMinha && (
+        <div className="campo"><span>Exigência</span>
+          <Escolha nome="Exigência" valor={config.voz.rigor} aoMudar={(rigor) => configurar({ voz: { rigor } })} opcoes={[['solto', 'Baixa'], ['normal', 'Normal'], ['rigoroso', 'Alta']]} />
+          <small>{d.convidadoAte ? `Ouvindo qualquer pessoa até ${new Date(d.convidadoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : 'Se eu ignorar você, baixe. Para outra pessoa falar por 10 minutos, diga "escuta o convidado".'}</small>
+        </div>
+      )}
+    </>
   );
 }
 

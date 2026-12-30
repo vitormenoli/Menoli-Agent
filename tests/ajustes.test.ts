@@ -26,7 +26,8 @@ describe('entende o pedido sem IA', () => {
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'voz'], ['troca pra voz mais grossa', 'voz'], ['fala mais grosso', 'voz'], ['fala mais fino', 'voz'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
     ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
-    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'],
+    ['deixa meu amigo falar', 'ouvir_convidado'], ['escuta o convidado', 'ouvir_convidado'], ['escuta só a minha voz', 'ouvir_convidado'],
+    ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
     ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
@@ -76,6 +77,7 @@ let lista: string;
 let hora: Date;
 let assistente: Assistente;
 let registro: Registro;
+let filtro = false;
 const cfg = () => deposito.ler().config;
 const resposta = () => (saidas.filter((s) => s.tipo === 'resposta').at(-1) as Extract<DoServidor, { tipo: 'resposta' }>).texto;
 const falar = async (t: string) => { await assistente.falar(crypto.randomUUID(), t); return resposta(); };
@@ -94,7 +96,7 @@ beforeEach(() => {
       ler: cfg, mudar: async (m) => { deposito.mudar((d) => { const antes = d.config.cerebro; d.config = juntarConfig(d.config, m); if (antes !== d.config.cerebro) assistente.esquecerConversa(); }); },
       emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
       cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }],
-      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos, desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
+      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos, convidado: () => filtro, desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
       apertar: async () => { const l = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes'); deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(l.map((f) => [f.nome, 'confirmar'])) }); }); return l.length; },
     }),
   ]);
@@ -129,6 +131,12 @@ describe('muda e desfaz', () => {
     expect(baixar).toHaveBeenCalledWith(20);
     expect(cfg().voz.vozEmbutida).toBe(3);
     expect(await falar('usa a voz do Marius')).toMatch(/não existe para este sistema/);
+  });
+  it('só diz que ouve uma pessoa quando o filtro está mesmo ligado', async () => {
+    filtro = false;
+    expect(await falar('escuta só a minha voz')).toMatch(/desligado.*Configurações/);
+    filtro = true;
+    expect(await falar('escuta só a minha voz')).toBe('Pronto, só ouço você.');
   });
   it('"tá muito alto" vale só logo depois de ele falar', async () => {
     deposito.mudar((d) => { d.config.cerebro = 'ollama'; });
