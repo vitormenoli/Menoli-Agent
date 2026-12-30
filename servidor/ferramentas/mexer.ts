@@ -5,10 +5,16 @@ import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
 import { novoId } from '../../nucleo/tipos';
 import { estaDentro } from '../caminhos';
-import { SEGREDO, type Acesso, type Lugares } from '../lugares';
+import type { Acesso, Lugares } from '../lugares';
+import { guardaSegredo, segredoDentro } from '../segredo';
 
 /** Estes rodam quando alguém abre. O assistente até escreve, mas sempre pergunta e nunca executa. */
-const EXECUTA = new Set('.exe .com .bat .cmd .ps1 .psm1 .psd1 .vbs .vbe .js .jse .wsf .wsh .hta .msi .msp .scr .pif .cpl .reg .lnk .url .scf .inf .jar .py .pyw .sh .bash .zsh .command .app .desktop .docm .xlsm .pptm .xll .iso .appref-ms .settingcontent-ms'.split(' '));
+const EXECUTA = new Set(('.exe .com .bat .cmd .ps1 .ps1xml .psm1 .psd1 .vb .vbs .vbe .js .jse .wsf .wsh .ws .wsc .sct .hta .msi .msp .msix .appx .appinstaller .scr .pif .cpl .dll .reg .lnk .url .scf .inf .jar .py .pyw .sh .bash .zsh .fish .run .bin .command .app .application .desktop .appref-ms .settingcontent-ms .diagcab .library-ms .search-ms .theme .chm .ahk .one .iso'
+  + ' .docm .dotm .xlsm .xlam .xll .pptm .ppam .applescript .scpt .workflow .service .timer .plist').split(' '));
+/** Outros programas leem estes sozinhos e fazem o que está escrito. */
+const COMANDA = new Set(['package.json', 'makefile', 'dockerfile', 'justfile', 'claude.md', 'agents.md', 'gemini.md', 'desktop.ini', 'autorun.inf']);
+const comanda = (c: string): boolean => c.split(/[\\/]/).some((p) => /^\.[^.]/.test(p)) || COMANDA.has(basename(c).toLowerCase());
+const roda = (c: string): boolean => EXECUTA.has(extname(c).toLowerCase()) || comanda(c);
 /** Formatos que não são texto: escrever letras neles só criaria um arquivo quebrado. */
 const BINARIO = new Set('.docx .xlsx .pptx .pdf .png .jpg .jpeg .webp .gif .bmp .mp4 .mkv .mov .mp3 .wav .zip .rar .7z .exe .com .msi .dll .lnk .iso .jar .docm .xlsm .pptm'.split(' '));
 const MAX_EDITAR = 2 * 1024 * 1024;
@@ -83,7 +89,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   };
   const origens = async (a: Args, acesso: Acesso): Promise<string[]> => {
     const l: string[] = [];
-    for (const o of linhasDe(a.origem)) { const c = await achar(o, acesso); lugares.conferirOrigem(c); l.push(c); }
+    for (const o of linhasDe(a.origem)) l.push(await lugares.origem(o, acesso));
     if (!l.length) throw new ErroFerramenta('Faltou dizer o que mover ou copiar.');
     return l;
   };
@@ -101,7 +107,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   };
   const novoTexto = async (a: Args, acesso: Acesso): Promise<string> => {
     const { caminho: c } = await lugares.conferir(String(a.caminho), acesso);
-    if (SEGREDO.test(basename(c))) throw new ErroFerramenta('Esse nome é de arquivo que guarda senha ou chave, então eu não crio.');
+    if (guardaSegredo(c)) throw new ErroFerramenta('Esse nome é de arquivo que guarda senha ou chave, então eu não crio.');
     if (BINARIO.has(extname(c).toLowerCase())) throw new ErroFerramenta(`Eu só escrevo arquivos de texto. ${extname(c)} eu ainda não crio.`);
     return nomeLivre(extname(c) ? c : `${c}.txt`);
   };
@@ -112,7 +118,21 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
     return `${pares.length} itens para ${dirname(pares[0]![1])}\n${listaCurta(pares.map((p) => p[0]))}`;
   };
   const loteGrande = (campo: string) => (a: Args) => { const n = linhasDe(a[campo]).length; return n > LOTE ? `São ${n} itens de uma vez.` : null; };
-  const executavel = (campo: string) => (a: Args) => (EXECUTA.has(extname(String(a[campo]).trim()).toLowerCase()) ? 'Esse tipo de arquivo roda quando é aberto. Eu não vou executar.' : null);
+  const executavel = (campo: string) => (a: Args) => {
+    const c = String(a[campo]).trim();
+    if (EXECUTA.has(extname(c).toLowerCase())) return 'Esse tipo de arquivo roda quando é aberto. Eu não vou executar.';
+    return comanda(c) ? 'Outros programas seguem o que está nesse arquivo ou pasta. Confira antes.' : null;
+  };
+  /** Uma pasta de projeto pode ter um .env dentro. Mexer nela pode, mas a pessoa fica sabendo antes. */
+  const comSegredo = async (itens: string[]): Promise<string | null> => {
+    for (const c of itens) {
+      if (!(await stat(c)).isDirectory()) continue;
+      const achado = await segredoDentro(c);
+      if (achado) return `Dentro de "${basename(c)}" tem um arquivo que parece guardar senha ou chave: ${achado}.`;
+      if (achado === undefined) return `"${basename(c)}" é grande demais para eu conferir tudo o que tem dentro.`;
+    }
+    return null;
+  };
 
   /** Um a um. Se um falhar, conta o que já foi feito em vez de fingir que deu tudo certo. */
   const emLote = async (pares: Array<[string, string]>, sinal: AbortSignal, fazer: (de: string, para: string) => Promise<void>) => {
@@ -173,8 +193,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       const m = /^(.+?)\s*(?:=>|->|→)\s*(.+)$/.exec(l);
       if (!m) throw new ErroFerramenta(`Não entendi esta linha do plano: "${l.slice(0, 80)}". Use "arquivo => pasta".`);
       const inteiro = (c: string) => (isAbsolute(c) ? c : join(raiz, c));
-      const de = await achar(inteiro(m[1]!), acesso);
-      lugares.conferirOrigem(de);
+      const de = await lugares.origem(inteiro(m[1]!), acesso);
       const pasta = await lugares.conferir(inteiro(m[2]!), acesso);
       if (pasta.existe && !(await stat(pasta.caminho)).isDirectory()) throw new ErroFerramenta(`"${basename(pasta.caminho)}" é um arquivo, não uma pasta.`);
       if (estaDentro(de, pasta.caminho)) throw new ErroFerramenta('Não dá para colocar uma pasta dentro dela mesma.');
@@ -198,7 +217,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         const livre = await novoTexto(a, c);
         const t = String(a.conteudo ?? '');
         // O que roda ao abrir aparece inteiro: a parte perigosa pode estar no fim.
-        if (EXECUTA.has(extname(livre).toLowerCase())) return `${livre}\n\n${t}`.trim();
+        if (roda(livre)) return `${livre}\n\n${t}`.trim();
         return `${livre}\n\n${t.slice(0, 600)}${t.length > 600 ? `\n(mais ${t.length - 600} letras)` : ''}`.trim();
       },
       executar: async (a, { deposito }) => {
@@ -231,12 +250,12 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       exige: executavel('caminho'),
       detalhe: async (a, c) => {
         const alvo = await achar(String(a.caminho), c);
-        const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 && !EXECUTA.has(extname(alvo).toLowerCase()) ? `${t.slice(0, 400)}…` : t; };
+        const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 && !roda(alvo) ? `${t.slice(0, 400)}…` : t; };
         return `${alvo}\n\n${a.modo === 'trocar' ? `Sai:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
       },
       executar: async (a, { deposito }) => {
         const alvo = await achar(String(a.caminho), deposito.ler().config);
-        if (SEGREDO.test(basename(alvo))) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
+        if (guardaSegredo(alvo)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
         const antes = await lerTexto(alvo);
         const quebra = antes.includes('\r\n') ? '\r\n' : '\n';
         const ajustar = (v: unknown) => String(v ?? '').replace(/\r?\n/g, quebra);
@@ -331,7 +350,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       ...base, nome: 'organizar_arquivos', titulo: 'Organizar arquivos',
       descricao: 'Organiza muitos arquivos de uma pasta com um plano só, criando as pastas que faltam. A pessoa vê e aprova o plano inteiro uma vez, e um desfazer volta tudo.',
       parametros: esquema({ pasta: { ...caminho, description: 'A pasta a organizar' }, plano: { type: 'string', description: 'Uma linha por item, no formato: arquivo.jpg => Fotos', maxLength: 60_000 } }, ['pasta', 'plano']),
-      exige: loteGrande('plano'),
+      exige: async (a, c) => loteGrande('plano')(a) ?? comSegredo((await planejar(a, c)).pares.map((p) => p[0])),
       detalhe: async (a, c) => {
         const { raiz, pares } = await planejar(a, c);
         if (!pares.length) throw new ErroFerramenta('Já está tudo no lugar.');
@@ -349,7 +368,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       ...base, nome: 'mover_arquivo', titulo: 'Mover arquivos',
       descricao: 'Move arquivos ou pastas. Se o destino for uma pasta, vai para dentro dela. Nunca substitui o que já existe.',
       parametros: esquema({ origem: varios, destino: { ...caminho, description: 'Pasta de destino, ou caminho com nome novo' } }, ['origem', 'destino']),
-      exige: (a) => loteGrande('origem')(a) ?? executavel('destino')(a), detalhe: detalheDePar,
+      exige: async (a, c) => loteGrande('origem')(a) ?? executavel('destino')(a) ?? (linhasDe(a.origem).some(comanda) ? 'Outros programas seguem o que está nesse arquivo ou pasta. Confira antes.' : comSegredo(await origens(a, c))), detalhe: detalheDePar,
       executar: async (a, { deposito, sinal }) => {
         const c = deposito.ler().config;
         const pares = (await destinos(await origens(a, c), a, c)).filter(([x, y]) => x !== y);
@@ -363,7 +382,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       ...base, nome: 'copiar_arquivo', titulo: 'Copiar arquivos',
       descricao: 'Copia arquivos ou pastas. Nunca substitui o que já existe.',
       parametros: esquema({ origem: varios, destino: { ...caminho, description: 'Pasta de destino, ou caminho com nome novo' } }, ['origem', 'destino']),
-      exige: (a) => loteGrande('origem')(a) ?? executavel('destino')(a), detalhe: detalheDePar,
+      exige: async (a, c) => loteGrande('origem')(a) ?? executavel('destino')(a) ?? (linhasDe(a.origem).some(comanda) ? 'Outros programas seguem o que está nesse arquivo ou pasta. Confira antes.' : comSegredo(await origens(a, c))), detalhe: detalheDePar,
       executar: async (a, { deposito, sinal }) => {
         const c = deposito.ler().config;
         const pares = await destinos(await origens(a, c), a, c);
@@ -377,12 +396,11 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       ...base, nome: 'renomear_arquivo', titulo: 'Renomear',
       descricao: 'Troca o nome de um arquivo ou pasta, no mesmo lugar. Sem extensão no nome novo, mantém a atual.',
       parametros: esquema({ caminho, nome: { type: 'string', description: 'Só o nome novo', maxLength: 200 } }, ['caminho', 'nome']),
-      detalhe: async (a, c) => `${await achar(String(a.caminho), c)}\nNome novo: ${String(a.nome)}`,
-      exige: (a) => executavel('nome')(a) ?? executavel('caminho')(a),
+      detalhe: async (a, c) => `${await lugares.origem(String(a.caminho), c)}\nNome novo: ${String(a.nome)}`,
+      exige: async (a, c) => executavel('nome')(a) ?? executavel('caminho')(a) ?? comSegredo([await lugares.origem(String(a.caminho), c)]),
       executar: async (a, { deposito }) => {
         const c = deposito.ler().config;
-        const de = await achar(String(a.caminho), c);
-        lugares.conferirOrigem(de);
+        const de = await lugares.origem(String(a.caminho), c);
         const nome = String(a.nome).trim();
         if (/[\\/]/.test(nome) || nome === '.' || nome === '..') throw new ErroFerramenta('O nome novo não pode ter barras.');
         const pasta = (await stat(de)).isDirectory();
@@ -398,6 +416,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       ...base, nome: 'apagar_arquivo', titulo: 'Mandar para a Lixeira', nivelMinimo: 'confirmar',
       descricao: 'Manda arquivos ou pastas para a Lixeira. Nunca apaga de vez.',
       parametros: esquema({ origem: varios }, ['origem']),
+      exige: async (a, c) => comSegredo(await origens(a, c)),
       detalhe: async (a, c) => {
         const l = await origens(a, c);
         let bytes = 0;

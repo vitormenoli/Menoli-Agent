@@ -13,6 +13,27 @@ export const SITES: Record<string, string> = {
   spotify: 'https://open.spotify.com/', twitch: 'https://www.twitch.tv/', reddit: 'https://www.reddit.com/',
 };
 
+const LUGAR = 'area de trabalho|desktop|documentos|downloads|imagens|fotos|videos|musicas';
+const NO_LUGAR = `(?:n[oa]s?|em|dentro d[eoa]s?) (?:meus? |minhas? |pasta (?:d[eoa]s? )?)*(${LUGAR})`;
+const CHAMADA = '(?:chamada|com (?:o )?nome(?: de)?|de nome|que (?:se )?cham[ae])';
+
+/** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
+function pastaNova(texto: string): string | null {
+  let t = texto;
+  let lugar = '';
+  const tirar = (re: string): RegExpExecArray | null => new RegExp(re).exec(normalizar(t));
+  const antes = tirar(`^${NO_LUGAR}(?= ${CHAMADA} )`);
+  if (antes) { lugar = antes[1]!; t = limparPontas(t.slice(antes[0].length)); }
+  const chamada = tirar(`^${CHAMADA} `);
+  if (chamada) t = limparPontas(t.slice(chamada[0].length));
+  const fim = lugar ? null : tirar(`^(.+?) ${NO_LUGAR}$`);
+  if (fim) { lugar = fim[2]!; t = limparPontas(t.slice(0, fim[1]!.length)); }
+  const n = normalizar(t);
+  // "de backup", "pra colocar as fotos" e "Fotos e move tudo pra lá" não são nomes.
+  if (!t || /[\\/]/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
+  return lugar ? `${lugar}/${t}` : t;
+}
+
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
 export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
   const texto = limparPontas(entrada.normalize('NFC')).replace(/^(?:por favor|pfv)[, ]+/i, '');
@@ -63,16 +84,16 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
   if (arquivo) return { acao: 'buscar_arquivos', args: { termo: arquivo } };
 
-  // "na área de trabalho" e parecidos no fim da frase dizem o lugar.
-  const comLugar = (t: string): string => {
-    const m = /^(.+?) (?:n[oa]s?|em|dentro d[eoa]s?) (?:meus? |minhas? |pasta (?:d[eoa]s? )?)*(area de trabalho|desktop|documentos|downloads|imagens|fotos|videos|musicas)$/.exec(normalizar(t));
-    return m ? `${m[2]}/${limparPontas(t.slice(0, m[1]!.length))}` : t;
-  };
-  const pasta = depois(/^(?:cri[ae]|criar|faz|faca)(?: (?:uma|a))?(?: nova)? pasta\b(?: (?:chamada|com (?:o )?nome(?: de)?|de nome))?/);
-  if (pasta) return { acao: 'criar_pasta', args: { caminho: comLugar(pasta) } };
+  const pasta = depois(/^(?:cri[ae]|criar|faz|faca)(?: (?:uma|a))?(?: nova)? pasta\b(?: nova\b)?/);
+  if (pasta) {
+    const caminho = pastaNova(pasta);
+    if (caminho) return { acao: 'criar_pasta', args: { caminho } };
+  }
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
   if (ver) return { acao: 'listar_pasta', args: { caminho: ver } };
-  const abrirPasta = depois(/^(?:abr[ae]|abrir)(?: (?:a|minha))? pasta\b(?: d[eoa]s?\b)?/);
+  const principal = new RegExp(`^(?:abr[ae]|abrir) (?:(?:a|o|os|as|meus?|minhas?) )*(${LUGAR})$`).exec(n);
+  if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
+  const abrirPasta = depois(/^(?:abr[ae]|abrir)(?: (?:a|minha))? pasta\b(?: d[eoa]s?\b)?(?: (?:meus?|minhas?)\b)?/);
   if (abrirPasta) return { acao: 'abrir_arquivo', args: { caminho: abrirPasta } };
 
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);

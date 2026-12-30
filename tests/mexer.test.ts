@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
@@ -9,8 +9,12 @@ import { validar } from '../nucleo/esquema';
 import { Registro, type Resultado } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import type { DoServidor } from '../nucleo/protocolo';
+import { PASTAS_DO_APP } from '../servidor/caminhos';
+import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentasDeMexer } from '../servidor/ferramentas/mexer';
+import { temCaminhoComprido } from '../servidor/lixeira';
 import { Lugares } from '../servidor/lugares';
+import { guardaSegredo, segredoDentro } from '../servidor/segredo';
 
 // O caminho temporário pode vir com nome curto (RUNNER~1), e a resposta sai sempre com o real.
 const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-mexer-')));
@@ -61,10 +65,11 @@ describe('criar e editar', () => {
     await expect(fazer('criar_arquivo', { caminho: 'a.docx', conteudo: 'x' })).rejects.toThrow('arquivos de texto');
     const f = registro.obter('criar_arquivo')!;
     const c = deposito.ler().config;
-    expect(f.exige!({ caminho: 'a.ps1' }, c)).toMatch(/roda/);
-    expect(f.exige!({ caminho: 'a.PS1 ' }, c)).toMatch(/roda/);
-    expect(f.exige!({ caminho: 'a.txt' }, c)).toBeNull();
-    expect(registro.obter('mover_arquivo')!.exige!({ origem: 'a.txt', destino: 'a.bat' }, c)).toMatch(/roda/);
+    for (const caminho of ['a.ps1', 'a.PS1 ', 'a.ahk', 'a.wsc', 'a.dotm']) expect(await f.exige!({ caminho }, c), caminho).toMatch(/roda/);
+    for (const caminho of ['site/package.json', 'CLAUDE.md', '.claude/x.json', 'site/.vscode/tasks.json', '.bashrc']) expect(await f.exige!({ caminho }, c), caminho).toMatch(/Outros programas/);
+    for (const caminho of ['a.txt', '../a.txt', 'versao 1.2/a.md']) expect(await f.exige!({ caminho }, c), caminho).toBeNull();
+    expect(await registro.obter('mover_arquivo')!.exige!({ origem: 'a.txt', destino: 'a.bat' }, c)).toMatch(/roda/);
+    expect(await f.detalhe!({ caminho: 'CLAUDE.md', conteudo: `${'x '.repeat(600)}FIM` }, c)).toMatch(/FIM$/);
     expect(await f.detalhe!({ caminho: 'a.bat', conteudo: `${'rem '.repeat(400)}FIM` }, c)).toMatch(/FIM$/);
     await expect(fazer('criar_arquivo', { caminho: '.env', conteudo: 'x' })).rejects.toThrow('senha');
   });
@@ -131,6 +136,29 @@ describe('mover, copiar, renomear e apagar', () => {
     for (const origem of ['Documentos', '~', join(casa, 'fechada'), join(casa, '..')]) await expect(fazer('apagar_arquivo', { origem })).rejects.toThrow();
     expect(lixo).toHaveLength(1);
   });
+  it('atalho não vale pela pasta para onde ele aponta', async () => {
+    mkdirSync(join(casa, 'Projetos')); por('Projetos/a.txt');
+    symlinkSync(join(casa, 'Projetos'), join(docs, 'atalho'), 'junction');
+    for (const [f, a] of [['apagar_arquivo', { origem: 'atalho' }], ['mover_arquivo', { origem: 'atalho', destino: 'Desktop' }], ['renomear_arquivo', { caminho: 'atalho', nome: 'x' }]] as const) await expect(fazer(f, a), f).rejects.toThrow('atalho para outro lugar');
+    expect([lixo, readdirSync(join(casa, 'Projetos'))]).toEqual([[], ['a.txt']]);
+    await fazer('apagar_arquivo', { origem: 'atalho/a.txt' });
+    expect(lixo).toEqual([join(casa, 'Projetos', 'a.txt')]);
+  });
+  it('a pasta liberada não sai do lugar, só o que está dentro', async () => {
+    const livre = join(casa, 'Livre'); mkdirSync(join(livre, 'dentro'), { recursive: true });
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [livre] }); });
+    await expect(fazer('apagar_arquivo', { origem: livre })).rejects.toThrow('liberou');
+    await fazer('apagar_arquivo', { origem: join(livre, 'dentro') });
+    expect(lixo).toEqual([join(livre, 'dentro')]);
+  });
+  it('pasta com arquivo de senha pergunta mesmo liberada, dizendo qual é', async () => {
+    mkdirSync(join(docs, 'site', 'api'), { recursive: true }); por('Documents/site/api/.env'); mkdirSync(join(docs, 'limpa'));
+    const c = deposito.ler().config;
+    const exige = (nome: string, a: Record<string, string>) => registro.obter(nome)!.exige!(a, c);
+    for (const [f, a] of [['mover_arquivo', { origem: 'site', destino: 'Desktop' }], ['copiar_arquivo', { origem: 'site', destino: 'Desktop' }], ['apagar_arquivo', { origem: 'site' }], ['renomear_arquivo', { caminho: 'site', nome: 'x' }], ['organizar_arquivos', { pasta: 'Documentos', plano: 'site => Velhos' }]] as const) expect(await exige(f, a), f).toMatch(/\.env/);
+    expect(await exige('mover_arquivo', { origem: 'limpa', destino: 'Desktop' })).toBeNull();
+    await expect(fazer('mover_arquivo', { origem: 'site/api/.env', destino: 'Desktop' })).rejects.toThrow('senha');
+  });
   it('lote com um item proibido não faz nada', async () => {
     por('Downloads/a.txt');
     await expect(fazer('mover_arquivo', { origem: 'Downloads/a.txt\n~/.ssh', destino: 'Documentos' })).rejects.toThrow();
@@ -153,6 +181,35 @@ describe('lugares', () => {
     for (const c of ['~/fechada/x', join(casa, 'fechada', 'x'), join(casa, 'AindaNaoExiste', 'x'), join(casa, '.ssh', 'id_rsa')]) await expect(l.conferir(c, pc), c).rejects.toThrow();
     for (const c of [casa, join(casa, 'Documents')]) expect(() => l.conferirOrigem(c), c).toThrow();
     expect(() => l.conferirOrigem(join(casa, 'Documents', 'a.txt'))).not.toThrow();
+  });
+  it('nome com letra invisível e perfil do PowerShell ficam fechados', async () => {
+    await expect(ver('foto\u202egpj.exe')).rejects.toThrow('invisíveis');
+    await expect(ver('Documentos/WindowsPowerShell/profile.ps1')).rejects.toThrow('sistema');
+    for (const p of PASTAS_DO_APP) await expect(new Lugares(casa, undefined, false).conferir(join(p, 'package.json'), { acessoArquivos: 'pc', pastasBusca: [] }), p).rejects.toThrow('sistema');
+  });
+  it('sabe o que guarda senha e o que só fala disso', async () => {
+    for (const c of ['.env', '.env.local', 'prod.env', 'id_rsa', 'chave.pem', 'putty.ppk', '.npmrc', 'Senhas.xlsx', 'minhasenha.txt', 'passwords.csv', 'credenciais banco.docx', 'client_secret_12.json', 'clientSecret.json', 'token.txt', 'token', 'api-key.txt']) expect(guardaSegredo(c), c).toBe(true);
+    for (const c of ['+9 BILHÕES de Tokens GRÁTIS.mp4', 'Como criar uma senha forte.mp4', 'secretaria.docx', 'resenha.txt', 'desenhar.txt', 'desenha isso.png', 'reset-password.tsx', 'tokens.md', 'Tokens infinitos.docx', 'Tokenização.txt', 'secretario.txt', 'nota.txt']) expect(guardaSegredo(c), c).toBe(false);
+    expect(await segredoDentro(docs)).toBeNull();
+    por('Documents/a.txt'); por('Documents/b.txt');
+    expect(await segredoDentro(docs, 1)).toBeUndefined();
+  });
+  it('caminho comprido demais não vai para a Lixeira do Windows', async () => {
+    const f = join(docs, 'p', 'x'.repeat(60)); mkdirSync(f, { recursive: true });
+    expect(await temCaminhoComprido(join(docs, 'p'), docs.length + 40)).toBe(true);
+    expect(await temCaminhoComprido(join(docs, 'p'), docs.length + 80)).toBe(false);
+  });
+  it('acha pasta pelo nome e abre, mas não abre pasta que roda', async () => {
+    mkdirSync(join(docs, 'Trabalho', 'Projeto Menoli'), { recursive: true }); mkdirSync(join(docs, 'Calc.app')); por('Documents/projeto menoli.txt');
+    const abertos: string[] = [];
+    const [busca, abrir] = ferramentasDeArquivos(async (c) => { abertos.push(c); }, lugares).filter((f) => f.nome !== 'ler_arquivo');
+    const ctx = { deposito, sinal: new AbortController().signal } as never;
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [docs] }); });
+    expect((await busca!.executar({ termo: 'projeto menoli' }, ctx)).texto).toContain(`${join(docs, 'Trabalho', 'Projeto Menoli')}${sep}`);
+    await abrir!.executar({ caminho: 'projeto menoli' }, ctx);
+    expect(abertos).toEqual([join(docs, 'Trabalho', 'Projeto Menoli')]);
+    await expect(Promise.resolve(abrir!.executar({ caminho: 'Calc.app' }, ctx))).rejects.toThrow('segurança');
+    await expect(Promise.resolve(abrir!.executar({ caminho: 'inexistente' }, ctx))).rejects.toThrow('Não achei');
   });
   it('lista a pasta e acha os maiores', async () => {
     por('Downloads/grande.bin', 'x'.repeat(5000)); por('Downloads/p.txt');
@@ -188,6 +245,13 @@ it.each([
   ['cria uma pasta chamada Clientes 2027 na área de trabalho', 'criar_pasta', { caminho: 'area de trabalho/Clientes 2027' }],
   ['o que tem na pasta downloads', 'listar_pasta', { caminho: 'downloads' }],
   ['abre a pasta de documentos', 'abrir_arquivo', { caminho: 'documentos' }],
+  ['abre minha área de trabalho', 'abrir_arquivo', { caminho: 'area de trabalho' }],
+  ['abre a pasta do projeto menoli', 'abrir_arquivo', { caminho: 'projeto menoli' }],
+  ['cria uma pasta na área de trabalho chamada Clientes', 'criar_pasta', { caminho: 'area de trabalho/Clientes' }],
+  ['cria uma pasta nova em documentos com o nome Notas', 'criar_pasta', { caminho: 'documentos/Notas' }],
+  ['cria uma pasta Fotos da Viagem', 'criar_pasta', { caminho: 'Fotos da Viagem' }],
+  ['cria uma pasta de backup', undefined, undefined],
+  ['cria uma pasta pra colocar as fotos', undefined, undefined],
 ])('%s', (frase, acao, args) => {
   const r = interpretar(frase, new Date());
   expect([r?.acao, r?.args]).toEqual([acao, args]);

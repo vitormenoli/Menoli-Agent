@@ -1,16 +1,23 @@
-import { realpath } from 'node:fs/promises';
+import { lstat, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, parse, relative, sep } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { normalizar } from '../nucleo/texto';
 import type { Config } from '../nucleo/tipos';
-import { estaDentro, PASTA_DADOS } from './caminhos';
+import { estaDentro as dentro, PASTA_DADOS, PASTAS_DO_APP } from './caminhos';
 import { powershell } from './processos';
+import { guardaSegredo } from './segredo';
 
 const WINDOWS = process.platform === 'win32';
-export const SEGREDO = /^\.env|credential|secret|senha|password|token|id_(?:rsa|ed25519|ecdsa)|\.(?:pem|key|p12|pfx|kdbx)$/i;
+/** O disco do Mac não liga para maiúsculas, e o acento pode vir escrito de dois jeitos. */
+const igual = (c: string) => (process.platform === 'darwin' ? c.normalize('NFC').toLowerCase() : c);
+const estaDentro = (pai: string, filho: string): boolean => dentro(igual(pai), igual(filho));
 /** Uma pasta com um destes nomes é do sistema ou guarda coisas que rodam sozinhas, em qualquer disco. */
 const NOMES_FECHADOS = new Set(['$recycle.bin', 'system volume information', '.git', '.ssh', '.gnupg']);
+/** No começo de qualquer disco do Windows, estas pastas são do sistema, mesmo que o Windows em uso esteja em outro. */
+const RAIZ_FECHADA = new Set(['windows', 'windows.old', 'program files', 'program files (x86)', 'programdata', 'windowsapps', 'recovery', 'boot', 'perflogs', 'msocache', '$windows.~bt', '$windows.~ws']);
+/** Letras que não aparecem e mudam a ordem do nome: "foto\u202egpj.exe" parece "fotoexe.jpg". */
+const INVISIVEL = /[\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/;
 const RESERVADO = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
 
 type Conhecida = 'documentos' | 'desktop' | 'downloads' | 'imagens' | 'videos' | 'musicas';
@@ -43,10 +50,10 @@ export class Lugares {
     this.casas = [casa];
     const e = process.env;
     this.fechadas = fechadas ? [...fechadas] : [
-      PASTA_DADOS, join(casa, 'AppData'), join(casa, 'Library'),
+      PASTA_DADOS, ...PASTAS_DO_APP, join(casa, 'AppData'), join(casa, 'Library'),
       ...(WINDOWS
         ? [e.SystemRoot, e.ProgramFiles, e['ProgramFiles(x86)'], e.ProgramData].filter((x): x is string => Boolean(x))
-        : ['/etc', '/usr', '/bin', '/sbin', '/lib', '/lib64', '/var', '/private/etc', '/private/var', '/proc', '/sys', '/dev', '/boot', '/root', '/System', '/Library', '/Applications']),
+        : ['/etc', '/usr', '/bin', '/sbin', '/lib', '/lib64', '/var', '/private/etc', '/private/var', '/proc', '/sys', '/dev', '/boot', '/root', '/opt', '/snap', '/System', '/Library', '/Applications']),
     ];
   }
 
@@ -59,6 +66,8 @@ export class Lugares {
         const l = JSON.parse(await powershell(`$p=@('MyDocuments','Desktop','MyPictures','MyVideos','MyMusic')|%{[Environment]::GetFolderPath($_)};$p+=(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path;ConvertTo-Json -Compress -InputObject @($p)`)) as string[];
         (['documentos', 'desktop', 'imagens', 'videos', 'musicas', 'downloads'] as const).forEach((n, i) => { if (l[i] && isAbsolute(l[i]!)) this.conhecidas[n] = l[i]!; });
       } catch { /* ficam os lugares de costume */ }
+      // Os perfis do PowerShell rodam sozinhos quando ele abre.
+      for (const p of ['WindowsPowerShell', 'PowerShell'].map((x) => join(this.conhecidas.documentos, x))) this.fechadas.push(p, await caminhoReal(p));
       this.principais = [...Object.values(this.conhecidas), ...(await Promise.all(Object.values(this.conhecidas).map(caminhoReal)))];
     })();
   }
@@ -70,6 +79,7 @@ export class Lugares {
     // Só olhar um caminho de rede já conecta no outro computador.
     if (/^[\\/]{2}/.test(cru)) throw new ErroFerramenta('Não mexo em pastas de rede.');
     if (/[\u0000-\u001f]/.test(cru)) throw new ErroFerramenta('Esse caminho não é válido.');
+    if (INVISIVEL.test(cru)) throw new ErroFerramenta('Esse nome tem letras invisíveis, que podem esconder o tipo do arquivo. Então eu não mexo.');
     let c = cru;
     if (WINDOWS && /^[a-z]:$/i.test(c)) c += '\\';
     if (WINDOWS && /^[a-z]:[^\\/]/i.test(c)) throw new ErroFerramenta('Diga o caminho completo, com a barra depois do disco.');
@@ -127,16 +137,33 @@ export class Lugares {
   fechado(caminho: string): boolean {
     if (this.fechadas.some((p) => estaDentro(p, caminho))) return true;
     if (caminho.split(/[\\/]/).some((p) => NOMES_FECHADOS.has(p.toLowerCase()))) return true;
+    if (WINDOWS && RAIZ_FECHADA.has(caminho.slice(parse(caminho).root.length).split(/[\\/]/)[0]!.toLowerCase())) return true;
+    // Em alguns Linux, o pendrive aparece em /run/media. O resto de /run é do sistema.
+    if (process.platform === 'linux' && estaDentro('/run', caminho) && !estaDentro('/run/media', caminho)) return true;
     // Pasta com ponto dentro da casa (.ssh, .claude, .config) guarda configuração e chave.
     return this.casas.some((c) => estaDentro(c, caminho) && relative(c, caminho).startsWith('.'));
+  }
+
+  /** Um item que vai sair do lugar, ser copiado ou apagado: confere o lugar, o item e se ele é ele mesmo. */
+  async origem(pedido: string, acesso: Acesso): Promise<string> {
+    const r = await this.conferir(pedido, acesso);
+    if (!r.existe) throw new ErroFerramenta(`Não achei "${basename(r.caminho)}" em ${dirname(r.caminho)}.`);
+    // O caminho real de um atalho é a pasta para onde ele aponta: apagar um apagaria a outra.
+    if ((await lstat(this.absoluto(pedido, acesso))).isSymbolicLink()) throw new ErroFerramenta(`"${basename(this.absoluto(pedido, acesso))}" é um atalho para outro lugar, então eu não mexo nele.`);
+    this.conferirOrigem(r.caminho);
+    if (acesso.acessoArquivos === 'pastas') {
+      const liberadas = await Promise.all(acesso.pastasBusca.map(caminhoReal));
+      if (liberadas.some((p) => estaDentro(r.caminho, p))) throw new ErroFerramenta(`"${basename(r.caminho)}" é uma pasta que você liberou para mim. Eu mexo no que está dentro dela, não nela.`);
+    }
+    return r.caminho;
   }
 
   /** O que não pode ser movido, renomeado, copiado inteiro nem apagado, mesmo com confirmação. */
   conferirOrigem(caminho: string): void {
     if (parse(caminho).root === caminho) throw new ErroFerramenta('Não mexo no disco inteiro de uma vez.');
-    if ([...this.casas, ...this.fechadas].some((p) => estaDentro(caminho, p))) throw new ErroFerramenta('Essa pasta tem coisas do sistema dentro, então eu não mexo nela inteira.');
     if (this.principais.some((p) => estaDentro(caminho, p))) throw new ErroFerramenta(`${basename(caminho)} é uma pasta principal do computador. Eu mexo no que está dentro dela, não nela.`);
-    if (SEGREDO.test(basename(caminho))) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
+    if ([...this.casas, ...this.fechadas].some((p) => estaDentro(caminho, p))) throw new ErroFerramenta('Essa pasta tem coisas do sistema dentro, então eu não mexo nela inteira.');
+    if (guardaSegredo(caminho)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
   }
 
   /** Onde procurar quando a pessoa libera o PC inteiro: primeiro as pastas do dia a dia, depois o resto. */

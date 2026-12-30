@@ -318,14 +318,17 @@ export class Assistente {
     }
     const extra = f.perguntar?.(v.args) ?? null;
     const suspeita = turno.origem === 'ia' && this.temExterno && !f.soLeitura;
-    const exigencia = f.exige?.(v.args, config) ?? null;
+    let exigencia: string | null;
+    let detalhe = '';
+    // Se já dá para saber que não vai funcionar, nem pergunta.
+    try {
+      exigencia = (await f.exige?.(v.args, config)) ?? null;
+      if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
+    } catch (e) {
+      if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
+      return { texto: e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`, erro: true };
+    }
     if (nivel === 'confirmar' || suspeita || exigencia || extra) {
-      let detalhe: string;
-      // Se já dá para saber que não vai funcionar, nem pergunta.
-      try { detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · '); } catch (e) {
-        if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, e instanceof Error ? e.message : e);
-        return { texto: e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`, erro: true };
-      }
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: extra?.titulo ?? f.titulo,
@@ -344,7 +347,7 @@ export class Assistente {
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa });
       if (r.completar) turno.completar.push(r.completar);
-      turno.feito.push(f.soLeitura ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
+      turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);

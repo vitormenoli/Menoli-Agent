@@ -1,3 +1,5 @@
+import { lstat, opendir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { acharNoPath, powershell, rodar } from './processos';
 
@@ -32,10 +34,22 @@ foreach($c in $itens){
 }
 'ok'`;
 
+/** O Windows apaga de vez, sem Lixeira, o que tem caminho comprido demais. */
+export async function temCaminhoComprido(caminho: string, limite = 248): Promise<boolean> {
+  if (caminho.length > limite) return true;
+  if (!(await lstat(caminho)).isDirectory()) return false;
+  for await (const e of await opendir(caminho)) {
+    const c = join(caminho, e.name);
+    if (c.length > limite || (e.isDirectory() && await temCaminhoComprido(c, limite))) return true;
+  }
+  return false;
+}
+
 /** Manda para a Lixeira. Se não der, lança erro e nunca apaga de vez. */
 export async function paraLixeira(caminhos: string[]): Promise<void> {
   try {
     if (process.platform === 'win32') {
+      for (const c of caminhos) if (await temCaminhoComprido(c)) throw new ErroFerramenta('Tem um caminho comprido demais aí dentro, e o Windows apagaria de vez em vez de usar a Lixeira. Então não apaguei nada.');
       // Só ASCII na entrada: o PowerShell 5 lê a entrada na página de código antiga.
       const lista = JSON.stringify(caminhos).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
       const r = (await powershell(WINDOWS, lista, 60_000)).trim();

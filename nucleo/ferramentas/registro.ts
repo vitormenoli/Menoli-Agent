@@ -52,7 +52,7 @@ export interface Ferramenta {
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
-  exige?(args: Args, config: Readonly<Config>): string | null;
+  exige?(args: Args, config: Readonly<Config>): string | null | Promise<string | null>;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 
