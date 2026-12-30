@@ -128,7 +128,7 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 | No seu PC | Ollama, LM Studio |
 | Agentes que você já usa | Claude Code, ChatGPT (pelo Codex), OpenCode |
 | Roteadores | 9Router, FreeLLMAPI, LiteLLM |
-| Na nuvem | Claude, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, OpenRouter |
+| Na nuvem | Claude, OpenAI, Gemini, Groq, NVIDIA, DeepSeek, Mistral, xAI, OpenRouter |
 | Outra | Qualquer API no padrão da OpenAI: endereço, chave e modelo |
 
 A tela mostra quando a opção é paga. Você também pode deixar uma IA de reserva para quando a principal falhar. 
