@@ -1,3 +1,4 @@
+import type { Anexo } from '../anexos';
 import type { Esquema } from '../esquema';
 
 export interface Chamada {
@@ -7,7 +8,8 @@ export interface Chamada {
 }
 
 export type Mensagem =
-  | { papel: 'usuario'; texto: string }
+  /** Os anexos entram no texto em `abrirAnexos`, antes de chegar ao provedor. */
+  | { papel: 'usuario'; texto: string; anexos?: Anexo[] }
   /** `feito` lista as ações confirmadas de turnos passados. `nativo` guarda a resposta crua do provedor, que alguns exigem de volta no meio de um turno com ferramentas. */
   | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown }; feito?: string[] }
   | { papel: 'ferramentas'; resultados: Array<{ id: string; nome: string; texto: string; erro: boolean }> };

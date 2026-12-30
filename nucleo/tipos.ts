@@ -61,6 +61,10 @@ export interface ConfigVoz {
   semNome: boolean;
   /** Quanto silêncio ele espera antes de achar que a pessoa terminou. */
   paciencia: Paciencia;
+  /** Conversa por voz com o Google: o som do microfone sai do PC. Só liga por clique. */
+  aoVivo: boolean;
+  /** Quantos minutos por dia ela pode ficar aberta. */
+  aoVivoMinutos: number;
   /** Id do microfone no navegador. Vazio usa o padrão do sistema. */
   microfone: string;
   /** O id muda se o programa fechar de repente. O nome ajuda a achar o mesmo aparelho. */
@@ -137,6 +141,8 @@ export interface Dados {
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;
+  /** Tempo de conversa ao vivo já usado no dia. */
+  aoVivo?: { dia: string; segundos: number };
 }
 
 export function novoId(): string {

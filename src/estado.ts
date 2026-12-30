@@ -1,9 +1,10 @@
 import { create } from 'zustand';
+import { contar } from '../nucleo/anexos';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
 import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
-export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; erro?: boolean; por?: string; custo?: number; pronta: boolean }
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; erro?: boolean; por?: string; custo?: number; pronta: boolean }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
 export type Janela = 'nenhuma' | 'config' | 'conversa';
 
@@ -35,13 +36,15 @@ interface Estado {
   /** Nome do microfone aberto que não manda som nenhum. */
   microfoneMudo: string;
   carregandoVoz: boolean;
+  /** Conversa com o Google aberta agora: desde quando, e os segundos já usados e permitidos no dia. */
+  aoVivo: { desde: number; hoje: number; limite: number } | null;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', microfoneMudo: '', carregandoVoz: false, semCensura: null,
+  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', microfoneMudo: '', carregandoVoz: false, aoVivo: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -60,13 +63,18 @@ export function recado(titulo: string, texto: string, tom: Recado['tom'] = 'info
 export const fecharRecado = (id: number): void => mudar((s) => ({ recados: s.recados.filter((r) => r.id !== id) }));
 
 /** `solto`: ouviu sem ninguém chamar o nome, então o assistente pode decidir que não era com ele. */
-export function dizer(texto: string, solto = false): void {
+export function dizer(texto: string, solto = false, anexos: string[] = []): void {
   const limpo = texto.trim();
-  if (!limpo) return;
+  if (!limpo && !anexos.length) return;
   const id = crypto.randomUUID();
-  mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true }], parcial: '', passo: '' }));
-  enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}) });
+  mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(contar) } : {}) }], parcial: '', passo: '' }));
+  enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}), ...(anexos.length ? { anexos } : {}) });
 }
+
+/** Na conversa ao vivo o texto chega aos pedaços, dos dois lados. */
+export const falaAoVivo = (id: string, de: Fala['de'], texto: string): void => mudar((s) => (s.falas.some((f) => f.id === id)
+  ? { falas: s.falas.map((f) => (f.id === id ? { ...f, texto: f.texto + texto } : f)) }
+  : { falas: [...s.falas.slice(-60), { id, de, texto: texto.trimStart(), pronta: true, ...(de === 'assistente' ? { por: 'Google, ao vivo' } : {}) }], passo: '' }));
 
 export function receber(m: DoServidor): void {
   switch (m.tipo) {

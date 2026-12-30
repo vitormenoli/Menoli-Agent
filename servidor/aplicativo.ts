@@ -31,6 +31,7 @@ import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
+import { conferirAnexos, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO } from '../nucleo/anexos';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
@@ -40,6 +41,8 @@ import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../
 import { pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
+import { ENDERECO_AO_VIVO, podeAoVivo, PROVEDOR_AO_VIVO } from '../nucleo/aoVivo';
+import { ConversaAoVivo, type TemposAoVivo } from './voz/aoVivo';
 import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
 
 export interface Opcoes {
@@ -55,6 +58,9 @@ export interface Opcoes {
   origemDev?: string;
   pc?: PcDeVerdade;
   /** Trocado nos testes, para não depender da internet. */
+  /** Trocado nos testes, para não falar com o Google. */
+  enderecoAoVivo?: string;
+  temposAoVivo?: Partial<TemposAoVivo>;
   buscarLista?: (url: string, sinal: AbortSignal) => Promise<string>;
 }
 
@@ -88,7 +94,8 @@ async function lerNaInternet(url: string, sinal: AbortSignal): Promise<string> {
 export class Aplicativo {
   readonly http: Server;
   porta = 0;
-  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+  /** Cabe uma mensagem com todos os anexos no limite, até com cada letra ocupando 6 bytes. */
+  private readonly ws = new WebSocketServer({ noServer: true, maxPayload: MAX_ANEXO * MAX_ANEXOS * 6 + 256 * 1024 });
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
@@ -101,6 +108,8 @@ export class Aplicativo {
   private readonly vigiaDeJogo = new VigiaDeJogo();
   private readonly motor: MotorDeVoz;
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  /** Uma por vez: duas conversas juntas gastariam em dobro. */
+  private aoVivo: ConversaAoVivo | null = null;
   private readonly relogios: NodeJS.Timeout[] = [];
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
@@ -163,9 +172,10 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = (req.url === '/ws' || req.url === '/voz') && this.origemOk(req);
+      const certo = ['/ws', '/voz', '/ao-vivo'].includes(req.url ?? '') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
+      if (req.url === '/ao-vivo') return this.microfone.handleUpgrade(req, socket, head, (s) => this.conversarAoVivo(s));
       this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
     });
   }
@@ -458,6 +468,33 @@ export class Aplicativo {
     });
   }
 
+  /** Conversa por voz com o Google. A tela manda o token, a primeira frase e depois só som. */
+  private conversarAoVivo(s: WebSocket): void {
+    let conversa: ConversaAoVivo | null = null;
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    s.on('error', () => s.terminate());
+    s.on('close', () => { clearTimeout(prazo); conversa?.encerrar(); });
+    s.on('message', (cru, binario) => {
+      if (conversa) { if (binario) conversa.som(cru as Buffer); return; }
+      let m: { tipo?: unknown; token?: unknown; texto?: unknown } = {};
+      try { m = Object(JSON.parse(binario ? '' : cru.toString())) as typeof m; } catch { /* recusa abaixo */ }
+      if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
+      clearTimeout(prazo);
+      const { deposito, cofre } = this.o;
+      // O modo sem censura promete que nada sai do PC, e sem a tela aberta ninguém responde às confirmações.
+      if (!podeAoVivo(deposito.ler().config.voz) || this.semCensura.estado !== 'desligado' || !this.clientes.size) return s.close(4403, 'desligada');
+      this.aoVivo?.encerrar();
+      const minha = conversa = this.aoVivo = new ConversaAoVivo({
+        tela: { mandar: (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }, som: (b) => { if (s.readyState === s.OPEN) s.send(b); } },
+        assistente: this.assistente, deposito, endereco: this.o.enderecoAoVivo ?? ENDERECO_AO_VIVO,
+        chave: cofre.obter(PROVEDOR_AO_VIVO, provedorPorId(PROVEDOR_AO_VIVO)!.url),
+        aoFim: () => { if (this.aoVivo === minha) this.aoVivo = null; s.close(); },
+        ...(this.o.temposAoVivo ? { tempos: this.o.temposAoVivo } : {}),
+      });
+      minha.comecar(typeof m.texto === 'string' ? m.texto.trim().slice(0, 2000) : '');
+    });
+  }
+
   private conectar(s: WebSocket): void {
     let dentro = false;
     const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
@@ -490,7 +527,13 @@ export class Aplicativo {
     const texto = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
     const { deposito, cofre } = this.o;
     switch (m.tipo) {
-      case 'falar': this.aquecerVoz(); if (texto(m.texto, 20_000) && texto(m.id, 64)) await this.assistente.falar(m.id, m.texto, m.solto === true); return;
+      case 'falar': {
+        if (!texto(m.id, 64)) return;
+        const anexos = conferirAnexos(m.anexos);
+        if (!texto(m.texto, MAX_ESCRITO) || !anexos) return responder({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
+        this.aquecerVoz();
+        return this.assistente.falar(m.id, m.texto, m.solto === true, anexos);
+      }
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'dono':
@@ -583,6 +626,7 @@ export class Aplicativo {
     if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
+    if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
     this.ajustarDono();
     this.ajustarVoz();
     await this.plugins.ajustar(deposito.ler().config.plugins);

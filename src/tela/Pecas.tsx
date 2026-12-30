@@ -20,13 +20,13 @@ export function Medidor() {
   return <span className="medidor" aria-hidden="true"><i ref={barra} /></span>;
 }
 
-export function Janela({ titulo, estreita, children }: { titulo: string; estreita?: boolean; children: ReactNode }) {
+export function Janela({ titulo, estreita, aoFechar = fechar, children }: { titulo: string; estreita?: boolean; aoFechar?: () => void; children: ReactNode }) {
   const caixa = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = caixa.current!; d.showModal(); return () => d.close(); }, []);
   return (
-    <dialog ref={caixa} className={`janela${estreita ? ' estreita' : ''}`} aria-label={titulo} onCancel={(e) => { e.preventDefault(); fechar(); }} onClick={(e) => { if (e.target === caixa.current) fechar(); }}>
+    <dialog ref={caixa} className={`janela${estreita ? ' estreita' : ''}`} aria-label={titulo} onCancel={(e) => { e.preventDefault(); aoFechar(); }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }} onClick={(e) => { if (e.target === caixa.current) aoFechar(); }}>
       <div className="miolo">
-        <header><h2>{titulo}</h2><button aria-label="Fechar" onClick={fechar}><Icone n="fechar" /></button></header>
+        <header><h2>{titulo}</h2><button aria-label="Fechar" onClick={aoFechar}><Icone n="fechar" /></button></header>
         {children}
       </div>
     </dialog>

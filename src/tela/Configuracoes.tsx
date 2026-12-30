@@ -2,6 +2,7 @@ import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { EscolherAutonomo } from './Autonomo';
+import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
 import { separarAtivacao } from '../../nucleo/texto';
 import type { ResumoProvedor } from '../../nucleo/protocolo';
 import { FORMAS, nuvemDe } from '../../nucleo/formas';
@@ -328,6 +329,35 @@ function LojaDeVozes() {
   );
 }
 
+/** Desligada por padrão. Ligar é sempre aqui, depois de ler para onde a voz vai. */
+function AoVivo() {
+  const r = useEstado((s) => s.retrato)!;
+  const v = r.config.voz;
+  const [lendo, setLendo] = useState(false);
+  const temChave = r.provedores.find((p) => p.id === PROVEDOR_AO_VIVO)?.temChave;
+  const mudar = (x: Partial<typeof v>) => configurar({ voz: x });
+  return (
+    <div className="campo"><span>Conversa ao vivo com o Google</span>
+      <small>Você e ele falam como em uma ligação, com o Gemini Live. É opcional: sem isto, a escuta deste PC continua igual.</small>
+      {v.aoVivo ? <>
+        <Escolha nome="Limite por dia" valor={String(v.aoVivoMinutos)} aoMudar={(m) => mudar({ aoVivoMinutos: Number(m) })} opcoes={(['10', '30', '60', '120'] as const).map((m) => [m, `${m} min por dia`])} />
+        <small>Começa quando você diz "{r.config.nome}" ou usa o botão, e fecha depois de uns 12 segundos de silêncio ou {MINUTOS_POR_CONVERSA} minutos. Comandos simples, como "volume 40%", continuam neste PC.</small>
+        {!temChave && <small className="ruim">Falta a chave do Google Gemini, na aba Cérebro. Até lá, uso a voz deste PC.</small>}
+        <button onClick={() => mudar({ aoVivo: false })}>Desligar</button>
+      </> : lendo ? <>
+        <ul className="dica">
+          <li>Durante a conversa, tudo que o microfone pegar vai para o Google, inclusive outras pessoas por perto. "Só a minha voz" não filtra lá.</li>
+          <li>Vão junto o que você pediu para eu lembrar e o resultado das ações.</li>
+          <li>No uso grátis, o Google pode usar o que recebe para melhorar os produtos dele. No pago, a conta é sua.</li>
+          <li>Ações continuam pedindo a sua confirmação na tela.</li>
+        </ul>
+        <span className="junto"><button className="principal" onClick={() => { setLendo(false); mudar({ aoVivo: true }); }}>Ligar e mandar minha voz</button><button onClick={() => setLendo(false)}>Agora não</button></span>
+      </> : <button disabled={!temChave} onClick={() => setLendo(true)}>Ligar conversa ao vivo</button>}
+      {!v.aoVivo && !temChave && <small>Precisa da sua chave do Google Gemini, na aba Cérebro.</small>}
+    </div>
+  );
+}
+
 export function Voz({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const v = r.config.voz;
@@ -370,6 +400,7 @@ export function Voz({ simples }: { simples?: boolean }) {
         <small>Se ele corta sua frase no meio, escolha Bastante. Ou diga "não me corta".</small></div>}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
       {v.ouvir === 'embutido' && !simples && !r.demonstracao && <SoMinhaVoz />}
+      {v.ouvir === 'embutido' && !simples && !r.demonstracao && <AoVivo />}
       <div className="campo"><span>Como eu falo</span>
         <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ...(r.demonstracao ? [] : [['embutido', 'Embutida'] as const]), ['navegador', noApp ? 'Do sistema' : 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
       </div>
