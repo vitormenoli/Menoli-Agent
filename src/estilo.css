@@ -192,6 +192,9 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .confirmar { width: min(480px, 100%); padding: 22px; position: relative; overflow: hidden; }
 .confirmar h2 { font-size: 20px; font-weight: 600; }
 .confirmar .motivo { color: var(--aviso); font-size: 14px; margin-top: 6px; }
+.aprender-texto { margin-top: 10px; color: var(--suave); } .confirmar .aprender-texto + footer { margin-top: 18px; }
+.aprendidos ol { display: grid; gap: 8px; margin: 14px 0; padding: 0; list-style: none; } .aprendidos li { display: flex; gap: 6px; } .aprendidos li input { flex: 1; min-width: 0; } .aprendidos li button:disabled { opacity: .3; }
+.aprendidos .campo { margin-top: 16px; } .aprendidos footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; } .aprendidos .motivo { color: var(--aviso); }
 .confirmar pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--fundo); border-radius: 10px; padding: 12px 14px; margin: 14px 0 18px; max-height: 40vh; overflow: auto; }
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }
@@ -222,7 +225,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .campo { display: grid; gap: 7px; } .campo > span:first-child { font-weight: 500; }
 .campo small, .chave small, .dica, small.dica { color: var(--suave); font-size: 13.5px; line-height: 1.45; font-weight: 400; }
 .campo small.ruim { color: var(--ruim); }
-.campo input:not([type='range']), .campo select, .junto input { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; min-width: 0; }
+.campo input:not([type='range']), .campo select, .junto input, .aprendidos li input { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; min-width: 0; }
 .campo select option { background: var(--chapa2); color: var(--texto); }
 input[type='range'] { accent-color: var(--cor); width: 100%; }
 .junto { display: flex; gap: 8px; }

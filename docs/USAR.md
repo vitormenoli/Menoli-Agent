@@ -53,6 +53,21 @@ Cada passo segue as suas permissões. O que pergunta antes continua perguntando,
 
 Rotina com horário só roda com o Menoli aberto. Se ele estava fechado ou o PC dormindo na hora, ele avisa em vez de rodar atrasado. Até 15 minutos de atraso, ainda roda.
 
+### Aprender olhando
+
+Em vez de ditar os passos, mostre. Funciona no Windows.
+
+1. Diga "aprende o que eu vou fazer" e clique em **Começar**. Sem esse clique ele não olha nada.
+2. Faça a tarefa. Uma faixa na tela mostra o último passo que ele anotou.
+3. Diga "pronto" ou clique em **Pronto**. Ele para sozinho em 10 minutos ou 15 passos.
+4. Confira a lista, corrija, mude a ordem, dê um nome e salve. Vira uma rotina igual às outras.
+
+Ele anota pela lista de janelas: qual programa abriu, qual fechou, o site e o arquivo pelo título. Não vê o que você digita, onde clica nem o que copia, e não tira foto da tela. Janelas de senhas, de banco, de navegação privada e da sua lista de "nunca olhar" ficam de fora, e a tela só diz quantas foram.
+
+O que ele não sabe repetir, como uma página que não está na lista de sites dele, vira um passo "faça você: ...". Quando a rotina chega nele, aparece um cartão e ela espera o seu "Já fiz" por dois minutos. Você pode escrever passos assim em qualquer rotina.
+
+Nada fica gravado até você salvar. Os títulos das janelas não vão para a IA enquanto ele aprende. Depois de salva, a rotina é como as outras: a IA pode ler os passos, menos os "faça você".
+
 ### Modo gravação
 
 Para gravar um vídeo sem ele se meter no meio.
