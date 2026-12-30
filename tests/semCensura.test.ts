@@ -65,6 +65,7 @@ describe('só modelo local já publicado sem recusas', () => {
     expect(vozQueSai(voz({}))).toBeNull();
     expect(vozQueSai(voz({ ouvir: 'navegador' }))).toMatch(/escuta/);
     expect(vozQueSai(voz({ falar: 'navegador' }))).toMatch(/fala/);
+    expect(vozQueSai(voz({ falar: 'google' }))).toMatch(/Google/);
     expect(vozQueSai(voz({ falar: 'local', urlLocal: 'http://192.168.0.5:80' }))).toMatch(/outro computador/);
   });
 });

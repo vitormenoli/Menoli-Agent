@@ -1,10 +1,11 @@
 import { CATALOGO } from './provedores/catalogo';
 import { limparPontas, normalizar } from './texto';
 import type { Tema } from './tipos';
+import { acharVozGoogle } from './vozGoogle';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'autonomo'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -177,9 +178,13 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const doModo = /^(\p{L}+)(?: (?:o|a|do|da|no|na|esse|este|um|uma))?(?: (?:modo|modelo|ia|conversa) (?:sem (?:censura|filtro)|liberad[oa])| sem censura)(?: agora| por favor)?$/u.exec(n);
   if (doModo && /^(?:desliga|desligue|desligar|desativa|desative|sai|saia|sair|para|pare|tira|tire|encerra|fecha)$/.test(doModo[1]!) || /^(?:volta|volte)(?: (?:para|pra|pro|ao|a))? (?:o |a )?(?:modo|ia|conversa) normal$/.test(n)) return { acao: 'desligar_sem_censura', args: {} };
   if (doModo && /^(?:liga|ligue|ligar|ativa|ative|entra|entre|usa|use|abre|coloca|quero)$/.test(doModo[1]!)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
-  const aoVivo = /^(\p{L}+) (?:a |o )?(?:conversa|modo|voz) (?:ao vivo|do google)(?: agora| por favor)?$/u.exec(n)?.[1];
+  const aoVivo = /^(\p{L}+) (?:a |o )?(?:(?:conversa|modo|voz) ao vivo|(?:conversa|modo) do google)(?: agora| por favor)?$/u.exec(n)?.[1];
   if (aoVivo && /^(?:desliga|desligue|desligar|desativa|desative|tira|tire|encerra|encerre)$/.test(aoVivo)) return { acao: 'desligar_ao_vivo', args: {} };
   if (aoVivo && /^(?:liga|ligue|ligar|ativa|ative|usa|use|coloca|quero)$/.test(aoVivo)) return { acao: 'so_com_clique', args: { assunto: 'ao_vivo' } };
+  if (/^(?:desliga|desligue|desativa|desative|tira|tire|(?:para|pare) (?:de usar|com)) (?:a )?(?:sua )?voz do google$/.test(n) || new RegExp(`^(?:${MUDA}|volta|volte|fala|fale)(?: (?:a|as|com|para|pra|sua))* voz (?:d[oe]|n[oe]ste|deste|d[oa]qui do) (?:meu )?(?:pc|computador)$`).test(n)) return ajuste('voz', 'do pc');
+  if (/^(?:liga|ligue|ativa|ative) (?:a )?(?:sua )?voz do google$/.test(n)) return ajuste('voz', 'google');
+  const modeloDeVoz = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra)\\b)* modelo (?:de|da)(?: sua)? voz\\b(?: (?:do google|para|pra|por|o)\\b)*`));
+  if (modeloDeVoz) return ajuste('modelo_voz', modeloDeVoz);
   // Pode querer dizer ligar ou desligar: não mexe em nada e mostra onde fica.
   if (/^(?:des)?(?:lig|ativ)\p{L}+ (?:a |essa )?censura$/u.test(n) || /^(?:tira|tire|remove|remova) (?:a |essa )?censura$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
@@ -244,7 +249,7 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const voz = depois(new RegExp(`^(?:${MUDA}|fala|fale)\\b(?: (?:a|as|sua|para|pra|de|com|uma|na|outra)\\b)*? (?:voz)\\b(?: (?:para|pra|por|de|do|da|a)\\b)*|^voz (?=\\d|${Object.keys(UNIDADES).join('|')}\\b)`));
   if (voz !== null && !DE_FORA.test(n)) {
     const outra = /\boutra voz\b/.test(n) ? `outra ${voz}`.trim() : voz;
-    if (outra && (OUTRA.test(outra) || acharVoz(outra, 1, () => true))) return ajuste('voz', outra);
+    if (outra && (OUTRA.test(normalizar(outra)) || acharVozGoogle(outra, '', false) !== null || acharVoz(outra, 1, () => true))) return ajuste('voz', outra);
   }
 
   const microfone = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra|pro)\\b)* microfone\\b(?: (?:para|pra|pro|por|o|do|da)\\b)*`));

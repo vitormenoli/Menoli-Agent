@@ -102,6 +102,8 @@ let registro: Registro;
 let filtro = false;
 let conhece = false;
 let demora = false;
+let comChaveGoogle = false;
+const modelosDeVoz = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
 const cfg = () => deposito.ler().config;
 const resposta = () => (saidas.filter((s) => s.tipo === 'resposta').at(-1) as Extract<DoServidor, { tipo: 'resposta' }>).texto;
 const falar = async (t: string) => { await assistente.falar(crypto.randomUUID(), t); return resposta(); };
@@ -119,8 +121,8 @@ beforeEach(() => {
     ...ferramentasDeAjuste({
       ler: cfg, mudar: async (m) => { deposito.mudar((d) => { const antes = d.config.cerebro; d.config = juntarConfig(d.config, m); if (antes !== d.config.cerebro) assistente.esquecerConversa(); }); },
       emitir: (m) => saidas.push(m), vozPronta: (id) => prontas.has(id), vozDemora: (id) => demora && id > 10, faltaBaixar: (id) => (prontas.has(id) ? 0 : id > 25 ? null : 2.1e9), baixarVoz: baixar,
-      cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }],
-      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], aparelhos: () => aparelhos, convidado: () => filtro, soDono: async () => (filtro = conhece), desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
+      cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true, nuvem: false }, { id: 'groq', nome: 'Groq', pronto: false, nuvem: true }, { id: 'gemini', nome: 'Google Gemini', pronto: comChaveGoogle, nuvem: true }],
+      modelos: async () => ['qwen3:8b', 'qwen3:14b', 'llama4'], modelosDeVoz: async () => modelosDeVoz, aparelhos: () => aparelhos, convidado: () => filtro, soDono: async () => (filtro = conhece), desligarSemCensura: () => { const l = assistente.semCensura; assistente.desligarSemCensura(); return l; },
       apertar: async () => { const l = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes'); deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(l.map((f) => [f.nome, 'confirmar'])) }); }); return l.length; },
     }),
   ]);
@@ -375,6 +377,32 @@ describe('criador', () => {
     const v = lerVideos(`<feed>${video('AAAAAAAAAAA', 'Bom &amp; certo')}${video('BBBBBBBBBBB', 'Curto', '<link href="https://www.youtube.com/shorts/BBBBBBBBBBB"/>')}${video('CCCCCCCCCCC', 'Pago', '<d>Parceria paga com X</d>')}${video('DDDDDDDDDDD', 'Jailbreak funciona?')}${video('x', 'Id errado')}</feed>`);
     expect(v).toEqual([{ titulo: 'Bom & certo', link: 'https://www.youtube.com/watch?v=AAAAAAAAAAA' }]);
     expect(escolherVideo('como usar ia', [{ titulo: 'Como Usar IA de Graça', link: '' }])).toBeNull();
+  });
+});
+
+describe('voz do Google', () => {
+  beforeEach(() => { comChaveGoogle = true; });
+  it('liga, troca de voz e de modelo, e volta para a do PC', async () => {
+    expect(await falar('usa a voz do Google')).toMatch(/voz Kore, do Google\. O texto do que eu falar vai para ele/);
+    expect(cfg().voz).toMatchObject({ falar: 'google', vozGoogle: 'Kore', tom: 0 });
+    expect(await falar('coloca a voz Puck')).toMatch(/Puck/);
+    expect(await falar('troca o modelo de voz para flash tts')).toMatch(/gemini-3\.8-flash-tts\./);
+    expect(cfg().voz).toMatchObject({ vozGoogle: 'Puck', modeloGoogle: 'gemini-3.8-flash-tts' });
+    await falar('volta para a voz do PC');
+    expect(cfg().voz.falar).toBe('embutido');
+    expect(await falar('troca o modelo de voz para flash lite')).toMatch(/só se escolhe na voz do Google/);
+  });
+  it('sem chave, explica onde colar e não muda nada', async () => {
+    comChaveGoogle = false;
+    const antes = cfg().voz.falar;
+    expect(await falar('usa a voz do Google')).toMatch(/Falta a sua chave do Google/);
+    expect(cfg().voz.falar).toBe(antes);
+  });
+  it('a IA não liga por conta própria', async () => {
+    const antes = cfg().voz.falar;
+    ia = (p) => (p.mensagens.at(-1)!.papel === 'ferramentas' ? { texto: 'Certo.', chamadas: [] } : chamar('ajustar', { opcao: 'voz', valor: 'google' }));
+    await falar('será que dá para você ter uma voz mais bonita hoje?');
+    expect(cfg().voz.falar).toBe(antes);
   });
 });
 

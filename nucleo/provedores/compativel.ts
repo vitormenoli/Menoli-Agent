@@ -1,3 +1,4 @@
+import { conversaPorTexto } from '../vozGoogle';
 import { lerSse } from './sse';
 import { erroPorStatus, ErroProvedor, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './tipos';
 
@@ -29,7 +30,7 @@ export class ProvedorCompativel implements Provedor {
     const r = await this.chamar('/models', { signal: sinal });
     const corpo = (await r.json().catch(() => null)) as { data?: Array<{ id?: unknown }> } | null;
     if (!Array.isArray(corpo?.data)) throw new ErroProvedor('resposta', 'A lista de modelos veio em um formato desconhecido.');
-    return corpo.data.map((m) => m.id).filter((id): id is string => typeof id === 'string').map((id) => id.replace(/^models\//, '')).sort();
+    return corpo.data.map((m) => m.id).filter((id): id is string => typeof id === 'string').map((id) => id.replace(/^models\//, '')).filter((id) => this.id !== 'gemini' || conversaPorTexto(id)).sort();
   }
 
   async passo(p: PedidoPasso): Promise<Passo> {

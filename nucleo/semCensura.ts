@@ -25,6 +25,7 @@ export function soDestePc(url: string): boolean {
 export function vozQueSai(voz: Config['voz']): string | null {
   if (voz.ouvir === 'navegador') return 'A escuta pelo navegador manda a sua voz para o serviço dele. Na aba Voz, troque para a embutida ou desligue.';
   if (voz.falar === 'navegador') return 'A fala pelo navegador pode mandar o texto para o serviço dele. Na aba Voz, troque para a embutida ou desligue.';
+  if (voz.falar === 'google') return 'A voz do Google manda o texto das respostas para ele. Na aba Voz, troque para a embutida ou desligue.';
   if ((voz.ouvir === 'local' || voz.falar === 'local') && !soDestePc(voz.urlLocal)) return 'O seu servidor de voz fica em outro computador. Na aba Voz, troque para a embutida ou desligue.';
   return null;
 }
