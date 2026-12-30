@@ -22,6 +22,7 @@
 - **Agentes.** O Claude Code e o OpenCode são programas à parte, com as regras deles. O modo padrão é só analisar. No modo de edição, eles mudam arquivos da pasta escolhida sem perguntar de novo, então use git. O app desliga as configurações, os hooks e os servidores MCP da pasta e da sua conta nesses serviços.
 - **Plugins** rodam com o mesmo acesso do app. Ligue só os que você confia.
 - **Conversa ao vivo** manda o som do microfone para o Google. Vem desligada, liga só por clique, abre só quando você chama e fecha sozinha. A chave fica no servidor deste PC e nunca vai para a página nem para o log. Ela viaja no endereço da conexão cifrada, que é o jeito que o Google documenta. Com o modo sem censura ligado, ela não abre.
+- **Voz do Google** manda para o Google o texto de tudo que o app fala. Vem desligada e a IA não liga por conta própria. A chave vai no cabeçalho da conexão cifrada, nunca para a página nem para o log. Com o modo sem censura ligado, ela não é usada.
 - **IA na nuvem** recebe a conversa, a memória e o que as ferramentas devolverem.
 - **Voz embutida** roda no seu PC. O som vai do microfone para o servidor local, que transcreve e não grava. Os modelos são baixados só quando você pede e recusados se não forem exatamente os esperados.
 - **Microfone à vista.** No aplicativo, o ícone da bandeja muda enquanto o microfone está aberto, mesmo com a janela escondida, e o menu tem **Parar de ouvir**.
