@@ -90,14 +90,19 @@ export class DetectorDeFala {
 export interface MicrofoneAberto { nome: string; /** O escolhido não estava ligado, então abriu o padrão. */ trocado: boolean; temSom: boolean; fechar: () => void }
 
 /** Abre o microfone para medir o volume e, no modo local, entregar os blocos de som. */
-export async function abrirMicrofone(microfone: string, aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
+export async function abrirMicrofone(microfone: string, nome = '', aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
   const som = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   let trocado = false;
-  const fluxo = await navigator.mediaDevices.getUserMedia({ audio: microfone ? { ...som, deviceId: { exact: microfone } } : som }).catch((e: unknown) => {
+  const fluxo = await navigator.mediaDevices.getUserMedia({ audio: microfone ? { ...som, deviceId: { exact: microfone } } : som }).catch(async (e: unknown) => {
     // O microfone escolhido foi desconectado: melhor usar o padrão do que ficar surdo.
     if (!microfone || !(e instanceof DOMException) || !/^(?:OverconstrainedError|NotFoundError)$/.test(e.name)) throw e;
-    trocado = true;
-    return navigator.mediaDevices.getUserMedia({ audio: som });
+    const padrao = await navigator.mediaDevices.getUserMedia({ audio: som });
+    // Com o microfone liberado os nomes aparecem, e dá para achar o mesmo aparelho com outro id.
+    const mesmo = nome ? (await navigator.mediaDevices.enumerateDevices()).find((x) => x.kind === 'audioinput' && x.label === nome) : undefined;
+    const achado = mesmo && await navigator.mediaDevices.getUserMedia({ audio: { ...som, deviceId: { exact: mesmo.deviceId } } }).catch(() => null);
+    if (!achado) { trocado = true; return padrao; }
+    padrao.getTracks().forEach((t) => t.stop());
+    return achado;
   });
   const ctx = proprio ?? audio();
   const fonte = ctx.createMediaStreamSource(fluxo);

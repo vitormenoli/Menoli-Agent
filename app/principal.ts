@@ -72,6 +72,9 @@ async function iniciar(): Promise<void> {
     escuta = { ouvindo: m?.ouvindo === true, pode: m?.pode === true };
     mostrarEscuta();
   });
+  ipcMain.on('iniciar-sozinho', (e, ligar: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof ligar === 'boolean') definirInicio(ligar); });
+  // Fora do pacote, o que abriria seria o Electron puro.
+  ipcMain.handle('como-inicia', (e) => (e.senderFrame && daCasa(e.senderFrame.url) && app.isPackaged ? abreSozinho() : null));
   ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
   criarJanela(url);
@@ -167,6 +170,13 @@ const inicioLinux = new InicioLinux(process.env.APPIMAGE || process.execPath);
 const abreSozinho = (): boolean => (LINUX ? inicioLinux.ligado : app.getLoginItemSettings(MAC ? {} : { args }).openAtLogin);
 const abriuEscondido = (): boolean => process.argv.includes('--escondido') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
 
+function definirInicio(ligar: boolean): void {
+  if (!app.isPackaged) return;
+  if (LINUX) inicioLinux.definir(ligar); else app.setLoginItemSettings({ openAtLogin: ligar, ...(MAC ? {} : { args }) });
+  montarMenu();
+  janela?.webContents.send('inicio-mudou');
+}
+
 function montarMenu(): void {
   bandeja?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir', click: mostrar },
@@ -175,7 +185,7 @@ function montarMenu(): void {
     { type: 'separator' },
     {
       label: MAC ? 'Abrir quando o Mac ligar' : LINUX ? 'Abrir quando o computador ligar' : 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && abreSozinho(),
-      click: (item) => { if (LINUX) inicioLinux.definir(item.checked); else app.setLoginItemSettings({ openAtLogin: item.checked, ...(MAC ? {} : { args }) }); montarMenu(); },
+      click: (item) => definirInicio(item.checked),
     },
     { label: 'Abrir pasta do registro de erros', click: abrirRegistro },
     { type: 'separator' },

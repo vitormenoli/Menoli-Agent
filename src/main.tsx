@@ -2,12 +2,14 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/jetbrains-mono';
 import './estilo.css';
+import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
 import { useEstado } from './estado';
 import { App } from './tela/App';
 import { ComVoz } from './tela/Configuracoes';
 import { ControleDeVoz } from './voz/controle';
 
+contarAparelhos();
 const token = __DEMO__ ? 'demo' : pegarToken();
 const voz = new ControleDeVoz(token);
 window.menoliApp?.aoFalarAgora(() => voz.falarAgora());

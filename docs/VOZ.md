@@ -38,6 +38,7 @@ Tom medido em 10 frases diferentes, com a mesma voz:
 | Qwen3-TTS por descrição, Homem calmo | 106 Hz | 82 Hz | 141 Hz |
 | VoxCPM2, Homem calmo | 104 Hz | 82 Hz | 132 Hz |
 
+- Com uma voz de estúdio ainda parada, o Menoli confere o começo da fala: se ouviu o nome, já vai carregando a voz enquanto a pessoa termina o pedido, e a tela mostra "Carregando a voz". Medido no mesmo PC com um pedido de 5 segundos: o primeiro som saiu 1,6 s depois do fim do pedido. Um pedido curto ainda espera o carregamento, de uns 6 s.
 - As vozes foram criadas por descrição, seguem uma amostra feita assim ou vêm prontas no modelo. As do Pocket são de [vozes liberadas pelos autores](https://huggingface.co/kyutai/tts-voices). Os nomes seguem o tom medido de cada amostra: abaixo de 160 Hz é homem, acima de 180 Hz é mulher.
 - Rodam em um programa escondido, o [audio.cpp](https://github.com/0xShug0/audio.cpp), que só atende este PC.
 - Os modelos que usam a placa ocupam cerca de 3 GB dela e largam depois de 10 minutos parados.

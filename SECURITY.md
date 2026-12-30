@@ -6,6 +6,7 @@
 - **Chaves fora do navegador.** No Windows, são cifradas com DPAPI, na sua conta. No macOS e no Linux, ficam em um arquivo que só o seu usuário lê. Também dá para usar variáveis de ambiente (`MENOLI_CHAVE_OPENAI`, por exemplo), que não são gravadas nem passadas para outros programas. Elas só valem para o endereço padrão do provedor; para usar outro, defina também `MENOLI_URL_OPENAI`, por exemplo. Se o servidor de um provedor mudar, a chave dele é apagada.
 - **Permissões por ferramenta.** Ações sensíveis têm um piso: podem pedir confirmação ou ficar bloqueadas, nunca livres.
 - **Conteúdo de fora é dado.** Depois que a IA lê um arquivo ou uma resposta externa, qualquer ação dela que mude algo pede confirmação, até a conversa recomeçar.
+- **Ajustes por voz só apertam.** Falando, dá para mudar voz, cor, nome, microfone e IA já configurada. Permissões, pastas, chaves, endereços e plugins só mudam com um clique. Com conteúdo de fora na conversa, a IA não muda ajuste nenhum.
 - **Sem terminal livre.** A IA não tem ferramenta para rodar comandos. A busca só enxerga as pastas liberadas e nunca abre programas ou scripts.
 
 ## O que você precisa saber

@@ -76,7 +76,8 @@ export class Cena {
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
   private estado: EstadoNucleo = 'dormindo';
-  private config: Pick<Config, 'tema' | 'corpo' | 'qualidade'> | null = null;
+  private tamanho = 1;
+  private config: Pick<Config, 'tema' | 'corpo' | 'qualidade' | 'tamanho'> | null = null;
   private readonly alvo = { base: new THREE.Color(), claro: new THREE.Color() };
   private readonly ponteiro = new THREE.Vector2();
   private antes = 0;
@@ -113,11 +114,11 @@ export class Cena {
 
   mostrar(estado: EstadoNucleo): void { this.estado = estado; }
 
-  configurar(c: Pick<Config, 'tema' | 'corpo' | 'qualidade'>): void {
+  configurar(c: Pick<Config, 'tema' | 'corpo' | 'qualidade' | 'tamanho'>): void {
     const novaQualidade = c.qualidade !== this.config?.qualidade;
     const novoTema = c.tema !== this.config?.tema;
     const primeira = !this.config;
-    this.config = { tema: c.tema, corpo: c.corpo, qualidade: c.qualidade };
+    this.config = { tema: c.tema, corpo: c.corpo, qualidade: c.qualidade, tamanho: c.tamanho };
     const p = PALETAS[c.tema];
     this.alvo.base.set(p.base);
     this.alvo.claro.set(p.brilho);
@@ -254,7 +255,8 @@ export class Cena {
       a.material.color.copy(u.base.value);
       a.material.opacity = a.opacidade * (0.55 + m.brilho * 0.5) * chegada;
     });
-    this.conjunto.scale.setScalar(0.6 + 0.4 * chegada);
+    this.tamanho += (this.config!.tamanho - this.tamanho) * k;
+    this.conjunto.scale.setScalar((0.6 + 0.4 * chegada) * this.tamanho);
     this.conjunto.rotation.x += (this.ponteiro.y * 0.1 * suave - this.conjunto.rotation.x) * k;
     this.conjunto.rotation.y += (this.ponteiro.x * 0.16 * suave - this.conjunto.rotation.y) * k;
     if (this.poeira) this.poeira.rotation.z += dt * 0.006 * suave;

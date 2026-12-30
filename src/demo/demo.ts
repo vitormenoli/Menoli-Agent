@@ -2,6 +2,8 @@ import { Assistente } from '../../nucleo/assistente';
 import { juntarConfig } from '../../nucleo/config';
 import { Deposito } from '../../nucleo/deposito';
 import { esquema } from '../../nucleo/esquema';
+import { ferramentasDoCriador } from '../../nucleo/criador';
+import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
@@ -60,7 +62,19 @@ export function ligarDemo(): void {
     discos: [{ nome: 'C:', livre: 412 * GB, total: 1000 * GB }, { nome: 'D:', livre: 96 * GB, total: 1000 * GB }],
     gpu: { nome: 'Placa simulada', uso: onda(36, 22, 7400), memoriaUsada: 5.2 * GB, memoriaTotal: 12 * GB, temperatura: onda(54, 5, 9000) },
   });
-  const registro = new Registro([
+  const registro: Registro = new Registro([
+    ...ferramentasDoCriador(async () => ''),
+    ...ferramentasDeAjuste({
+      ler: () => deposito.ler().config,
+      mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },
+      emitir: entregar, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [],
+      aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
+      apertar: async () => {
+        const soltas = registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && registro.nivelDe(f, deposito.ler().config) === 'livre');
+        deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }); });
+        return soltas.length;
+      },
+    }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     {

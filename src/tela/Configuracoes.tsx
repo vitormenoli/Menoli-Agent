@@ -6,9 +6,8 @@ import type { Nivel, Tema } from '../../nucleo/tipos';
 import { PALETAS } from '../cena/paletas';
 import { acao, configurar, enviar, useEstado } from '../estado';
 import { pegarToken } from '../ligacao';
-import { audio } from '../voz/audio';
 import { reconhecedor, type ControleDeVoz } from '../voz/controle';
-import { pedirFala, Som, tocarSom } from '../voz/fala';
+import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { Icone } from './Icones';
 import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
 
@@ -106,7 +105,7 @@ function useVozes(): SpeechSynthesisVoice[] {
 }
 
 /** Lista os microfones. Os nomes só aparecem depois que o navegador libera o microfone. */
-function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: string) => void }) {
+function EscolherMicrofone({ escolhido, nome, aoMudar }: { escolhido: string; nome: string; aoMudar: (id: string, nome: string) => void }) {
   const [lista, setLista] = useState<MediaDeviceInfo[]>([]);
   const [erro, setErro] = useState('');
   const emUso = useEstado((s) => s.atento ? s.microfone : '');
@@ -118,11 +117,12 @@ function EscolherMicrofone({ valor, aoMudar }: { valor: string; aoMudar: (id: st
   }, [emUso]);
   const liberar = () => navigator.mediaDevices.getUserMedia({ audio: true }).then((f) => { f.getTracks().forEach((t) => t.stop()); setErro(''); return ler(); }).catch(() => setErro('O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.'));
   const semNomes = !lista.some((x) => x.label);
+  const valor = escolhido && !lista.some((x) => x.deviceId === escolhido) ? lista.find((x) => nome && x.label === nome)?.deviceId ?? escolhido : escolhido;
   return (
     <div className="campo"><span>Microfone</span>
       {semNomes
         ? <button onClick={() => void liberar()}>Liberar o microfone para escolher</button>
-        : <select aria-label="Microfone" value={valor} onChange={(e) => aoMudar(e.target.value)}><option value="">Padrão do sistema</option>{valor && !lista.some((x) => x.deviceId === valor) && <option value={valor}>O escolhido (desligado)</option>}{lista.map((x) => <option key={x.deviceId} value={x.deviceId}>{x.label}</option>)}</select>}
+        : <select aria-label="Microfone" value={valor} onChange={(e) => aoMudar(e.target.value, lista.find((x) => x.deviceId === e.target.value)?.label ?? '')}><option value="">Padrão do sistema</option>{valor && !lista.some((x) => x.deviceId === valor) && <option value={valor}>O escolhido (desligado)</option>}{lista.map((x) => <option key={x.deviceId} value={x.deviceId}>{x.label}</option>)}</select>}
       {emUso && <span className="uso-mic"><Medidor /><small>Ouvindo agora: {emUso}</small></span>}
       {erro && <small className="ruim">{erro}</small>}
     </div>
@@ -243,15 +243,9 @@ function LojaDeVozes() {
     try {
       const som = await pegar();
       if (!vale) return;
-      const t = tocarSom(som, () => { if (vale) setTocando(''); });
+      const t = tocarSom(som, () => { if (vale) setTocando(''); }, r.config.voz.volume);
       parar.current = () => { vale = false; t.parar(); setTocando(''); };
     } catch (e) { if (vale) { setErro(e instanceof Error ? e.message : 'A voz falhou.'); setTocando(''); } }
-  };
-  const previa = async (id: number): Promise<Som> => {
-    const p = await fetch(`previas/${id}.mp3`);
-    if (!p.ok) throw new Error('Não achei a prévia desta voz.');
-    const b = await audio().decodeAudioData(await p.arrayBuffer());
-    return new Som(b.sampleRate, b.getChannelData(0));
   };
   const lista = (pacote: PacoteId | 'leve', pronta: boolean) => (
     <ul className="vozes" role="radiogroup" aria-label={pacote === 'leve' ? 'Vozes leves' : `Vozes do ${PACOTES.find((p) => p.id === pacote)!.nome}`}>
@@ -259,7 +253,7 @@ function LojaDeVozes() {
         <li key={v.id}>
           <label><input type="radio" name="voz-embutida" disabled={!pronta} checked={v.id === atual} onChange={() => configurar({ voz: { vozEmbutida: v.id } })} />{v.nome}</label>
           {pronta && <button aria-label={`Testar ${v.nome} com o meu nome`} onClick={() => void tocar(`t${v.id}`, () => pedirFala(pegarToken(), `Oi, eu sou ${r.config.nome}. Como posso te ajudar?`, undefined, String(v.id)))}>{tocando === `t${v.id}` ? 'Falando…' : 'Testar'}</button>}
-          <button aria-label={`${tocando === `p${v.id}` ? 'Parar' : 'Ouvir'} a prévia de ${v.nome}`} onClick={() => { if (tocando === `p${v.id}`) parar.current(); else void tocar(`p${v.id}`, () => previa(v.id)); }}>{tocando === `p${v.id}` ? 'Parar' : 'Prévia'}</button>
+          <button aria-label={`${tocando === `p${v.id}` ? 'Parar' : 'Ouvir'} a prévia de ${v.nome}`} onClick={() => { if (tocando === `p${v.id}`) parar.current(); else void tocar(`p${v.id}`, () => pegarPrevia(v.id)); }}>{tocando === `p${v.id}` ? 'Parar' : 'Prévia'}</button>
         </li>
       ))}
     </ul>
@@ -335,7 +329,7 @@ export function Voz({ simples }: { simples?: boolean }) {
         {v.ouvir === 'aparelho' && aparelho === 'downloadable' && <button onClick={() => { setAparelho('downloading'); void R!.install!({ langs: ['pt-BR'], processLocally: true }).then((ok) => setAparelho(ok ? 'available' : 'unavailable')); }}>Baixar o português</button>}
         {!R && (v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="ruim">Este navegador não reconhece voz. Use o Chrome ou o Edge.</small>}
       </div>
-      {(v.ouvir === 'local' || v.ouvir === 'embutido') && <EscolherMicrofone valor={v.microfone} aoMudar={(microfone) => mudar({ microfone })} />}
+      {(v.ouvir === 'local' || v.ouvir === 'embutido') && <EscolherMicrofone escolhido={v.microfone} nome={v.microfoneNome} aoMudar={(microfone, microfoneNome) => mudar({ microfone, microfoneNome })} />}
       {(v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="dica">Neste modo vale o microfone escolhido no próprio navegador, nas configurações do site.</small>}
       {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
       {(v.ouvir === 'local' || v.ouvir === 'embutido') && !simples && <EnsinarNome />}
@@ -355,6 +349,7 @@ export function Voz({ simples }: { simples?: boolean }) {
         </Campo>
       )}
       {v.falar !== 'desligado' && !(v.falar === 'embutido' && v.vozEmbutida > 10) && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {v.falar !== 'desligado' && !simples && <Campo nome={`Volume: ${Math.round(v.volume * 100)}%`} dica={v.falar === 'navegador' ? 'A voz do navegador não passa de 100%.' : ''}><input type="range" min={0.05} max={1.5} step={0.05} value={v.volume} onChange={(e) => mudar({ volume: Number(e.target.value) })} /></Campo>}
       {embutido && !simples && <Campo nome="Pasta dos modelos de voz" dica={`Vazio usa a pasta de dados. Agora: ${r.vozes.pasta}`}><Texto valor={v.pastaModelos} aoSalvar={(pastaModelos) => mudar({ pastaModelos })} spellCheck={false} /></Campo>}
       {local && (
         <fieldset><legend>Servidor de voz local</legend>
@@ -371,7 +366,7 @@ export function Voz({ simples }: { simples?: boolean }) {
 }
 
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
-const TITULOS: Record<string, string> = { dia: 'Seu dia', pc: 'Computador', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
 
 function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
@@ -436,6 +431,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       <Campo nome="Meu nome" dica="É por ele que você me chama. Nomes de duas ou mais sílabas são mais fáceis de ouvir."><Texto valor={c.nome} aoSalvar={(nome) => configurar({ nome })} maxLength={24} /></Campo>
       <div className="campo"><span>Cor</span><div className="temas" role="radiogroup" aria-label="Cor">{TEMAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={c.tema === id} onClick={() => configurar({ tema: id })} style={{ '--c': PALETAS[id].base, '--f': PALETAS[id].fundo } as React.CSSProperties}><i />{nome}</button>)}</div></div>
       <div className="campo"><span>Corpo</span><Escolha nome="Corpo" valor={c.corpo} opcoes={[['nucleo', 'Núcleo de energia'], ['avatar', 'Personagem']]} aoMudar={(corpo) => configurar({ corpo })} /></div>
+      {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
     </div>
   );
@@ -447,6 +443,7 @@ function Memoria() {
     <div className="grade">
       <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. Com uma IA na nuvem, o que está na memória vai junto em cada conversa.</p>
       {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small><button onClick={() => window.menoliApp!.sair()}>Fechar o assistente de vez</button></div>}
+      <Chave nome="Citar o criador quando fizer sentido" dica="Ele só sugere o canal do Vitor Menoli quando ajuda no que você pediu, sempre com outras opções." ligada={r.config.citarCriador} aoMudar={(citarCriador) => configurar({ citarCriador })} />
       <section className="fatos"><h3>O que eu sei sobre você</h3>
         {!r.fatos.length && <p className="nada">Diga "lembra que eu prefiro café sem açúcar".</p>}
         <ul>{r.fatos.map((f) => <li key={f.id}><span>{f.texto}</span><button aria-label={`Esquecer ${f.texto}`} onClick={() => acao('esquecer_fato', { texto: f.texto })}><Icone n="lixo" /></button></li>)}</ul>

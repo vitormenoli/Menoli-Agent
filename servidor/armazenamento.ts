@@ -29,6 +29,7 @@ function carregar(arquivo: string): Dados {
       config: juntarConfig(configPadrao(), j.config),
       tarefas: lista(j.tarefas), lembretes: lista(j.lembretes), compromissos: lista(j.compromissos),
       notas: lista(j.notas), fatos: lista(j.fatos), atividades: lista(j.atividades),
+      ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
     };
   } catch {
     const copia = `${arquivo}.estragado-${Date.now()}`;

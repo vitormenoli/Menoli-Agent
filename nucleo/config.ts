@@ -10,9 +10,11 @@ export function configPadrao(): Config {
     primeiraVez: true,
     tema: 'verde',
     corpo: 'nucleo',
+    tamanho: 1,
+    citarCriador: true,
     qualidade: 'normal',
     voz: {
-      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', interromper: 'fala', grafias: [], vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05,
+      ouvir: 'desligado', falar: 'navegador', sempreOuvindo: false, microfone: '', microfoneNome: '', interromper: 'fala', grafias: [], vozEmbutida: VOZ_LEVE_PADRAO, pastaModelos: '', vozNavegador: '', velocidade: 1.05, volume: 1,
       urlLocal: 'http://127.0.0.1:8080/v1', modeloOuvir: 'whisper-1', modeloFalar: 'tts-1', vozLocal: 'alloy',
     },
     cerebro: 'comandos',
@@ -33,6 +35,7 @@ const texto = (v: unknown, max: number, reserva: string): string =>
   typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : reserva;
 const um = <T extends string>(v: unknown, opcoes: readonly T[], reserva: T): T =>
   opcoes.includes(v as T) ? (v as T) : reserva;
+const faixa = (v: unknown, min: number, max: number, reserva: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : reserva);
 const lista = (v: unknown, reserva: string[], max = 20): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().slice(0, 500)))].slice(0, max) : reserva;
 const objeto = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -61,12 +64,14 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     falar: um(v.falar, ['embutido', 'navegador', 'local', 'desligado'], a.falar),
     sempreOuvindo: typeof v.sempreOuvindo === 'boolean' ? v.sempreOuvindo : a.sempreOuvindo,
     microfone: texto(v.microfone, 200, a.microfone),
+    microfoneNome: texto(v.microfoneNome, 200, a.microfoneNome),
     interromper: um(v.interromper, ['fala', 'nome'], a.interromper),
     grafias: lista(v.grafias, a.grafias, 12).map((g) => g.slice(0, 40)),
     vozEmbutida: typeof v.vozEmbutida === 'number' && Number.isInteger(v.vozEmbutida) ? Math.min(VOZES.length, Math.max(1, v.vozEmbutida)) : a.vozEmbutida,
     pastaModelos: typeof v.pastaModelos === 'string' && (v.pastaModelos === '' || /^(?:[a-zA-Z]:[\\/]|\/(?!\/))/.test(v.pastaModelos)) ? texto(v.pastaModelos, 300, '') : a.pastaModelos,
     vozNavegador: texto(v.vozNavegador, 200, a.vozNavegador),
     velocidade: typeof v.velocidade === 'number' && Number.isFinite(v.velocidade) ? Math.min(1.8, Math.max(0.6, v.velocidade)) : a.velocidade,
+    volume: faixa(v.volume, 0.05, 1.5, a.volume),
     urlLocal: typeof v.urlLocal === 'string' ? urlSegura(v.urlLocal) ?? a.urlLocal : a.urlLocal,
     modeloOuvir: texto(v.modeloOuvir, 120, a.modeloOuvir),
     modeloFalar: texto(v.modeloFalar, 120, a.modeloFalar),
@@ -97,6 +102,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     nome: nome.length >= 2 ? nome : atual.nome,
     primeiraVez: typeof m.primeiraVez === 'boolean' ? m.primeiraVez : atual.primeiraVez,
     tema: um(m.tema, ['verde', 'ambar', 'oceano', 'violeta', 'claro'], atual.tema),
+    tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
+    citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
     qualidade: um(m.qualidade, ['leve', 'normal', 'alta'], atual.qualidade),
     voz,
