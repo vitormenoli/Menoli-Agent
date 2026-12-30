@@ -70,16 +70,21 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
   it('escreve com acento, pula linha, apaga só o que escreveu e recusa senha', async () => {
     const f = await escritor.foco();
     expect(f).toMatchObject({ bloqueio: '' });
-    await escritor.escrever(f.campo, 'Olá, ação! 👋', false);
-    await tem('Olá, ação! 👋');
+    await escritor.escrever(f.campo, 'Olá, ação!', false);
+    await tem('Olá, ação!');
     await escritor.apagar(f.campo, 1);
-    await tem('Olá, ação! ');
-    await escritor.linha(f.campo, 1);
-    await tem('Olá, ação! \n');
-    await escritor.escrever(f.campo, 'Segunda.', false);
-    await tem('Olá, ação! \nSegunda.');
+    await tem('Olá, ação');
+    await escritor.escrever(f.campo, ',', true);
+    await tem('Olá, ação,');
+    await escritor.linha(f.campo, 2);
+    await tem('Olá, ação,\n\n');
     await escritor.apagar(f.campo);
-    await tem('Olá, ação! \n');
+    await tem('Olá, ação,');
+    await escritor.linha(f.campo, 1);
+    await escritor.escrever(f.campo, 'Segunda.', false);
+    await tem('Olá, ação,\nSegunda.');
+    await escritor.apagar(f.campo);
+    await tem('Olá, ação,\n');
 
     for (const [campo, bloqueio] of [['segredo1', 'senha'], ['caixa', 'senha'], ['fixo', 'sem_campo'], ['botao', 'sem_campo']] as const) {
       await focar(campo);
@@ -88,6 +93,23 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
       await expect(escritor.escrever(f.campo, 'vazou', false), campo).rejects.toThrow(bloqueio);
     }
     await new Promise((ok) => setTimeout(ok, 300));
-    await vi.waitFor(() => expect(estado()).toMatchObject({ foco: 'botao', texto: 'Olá, ação! \n', resto: '' }));
+    await vi.waitFor(() => expect(estado()).toMatchObject({ foco: 'botao', texto: 'Olá, ação,\n', resto: '' }));
+  }, 90_000);
+
+  it('não apaga depois que a pessoa mexeu, e conta certo uma letra de dois códigos', async () => {
+    await focar('texto');
+    const f = await escritor.foco();
+    await escritor.escrever(f.campo, 'Oi 👋', false);
+    await tem('Olá, ação,\nOi 👋');
+    await escritor.apagar(f.campo);
+    await tem('Olá, ação,\n');
+    await escritor.escrever(f.campo, 'Dele.', false);
+    await tem('Olá, ação,\nDele.');
+    // Outro "alguém" escreve no mesmo campo, sem este escritor saber.
+    const pessoa = new EscritorDoWindows(SEM_ADMIN + DITADO_CSHARP);
+    try { await pessoa.escrever((await pessoa.foco()).campo, ' Meu.', false); } finally { pessoa.encerrar(); }
+    await tem('Olá, ação,\nDele. Meu.');
+    await expect(escritor.apagar(f.campo)).rejects.toThrow('mexeu');
+    await tem('Olá, ação,\nDele. Meu.');
   }, 90_000);
 });

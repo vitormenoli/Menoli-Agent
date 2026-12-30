@@ -117,8 +117,9 @@ public static class MDitado {
     if (s.Length == 1) {
      if (s[0].GetText(1) != "") return false;
      System.Windows.Automation.Text.TextPatternRange a = s[0].Clone();
-     a.MoveEndpointByUnit(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start, System.Windows.Automation.Text.TextUnit.Character, -Letras(escrito));
-     string antes = a.GetText(escrito.Length + 8); if (antes != "") return Igual(antes) == Igual(escrito);
+     // Cada programa conta "um caractere" do seu jeito: volta de sobra e olha só o final.
+     a.MoveEndpointByUnit(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start, System.Windows.Automation.Text.TextUnit.Character, -(escrito.Length + escrito.Split('\n').Length));
+     string antes = a.GetText(-1); if (antes != "") return Igual(antes).EndsWith(Igual(escrito), StringComparison.Ordinal);
     }
    }
   } catch (Exception) { }
