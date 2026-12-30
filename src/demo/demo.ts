@@ -42,6 +42,7 @@ const esperar = (ms: number, sinal?: AbortSignal) => new Promise<void>((ok, falh
 /** Respostas prontas. Não é uma IA: é o que dá para mostrar em uma página sem servidor. */
 const FALAS: Array<[RegExp, string]> = [
   [/\b(?:oi|ola|e ai|bom dia|boa tarde|boa noite)\b/, 'Oi! Tudo certo por aqui. Esta é a demonstração, então meu cérebro é simulado. Mas tarefas, lembretes, agenda e permissões funcionam de verdade nesta aba.'],
+  [/\berro\b/, 'Exemplo de como eu explico um erro: "Cannot find module \'vite\'" quer dizer que o projeto procura uma peça que não está na pasta.\n\nQuase sempre é porque as dependências ainda não foram instaladas.\n\nAbra o terminal na pasta do projeto e cole:\n\n```\nnpm install\n```\n\nAqui na demonstração eu não vejo a sua tela. No seu PC, eu pergunto antes de olhar.'],
   [/\bpiada\b/, 'Por que o programador confunde Natal com Halloween? Porque outubro 31 é igual a dezembro 25. Em octal e decimal, claro.'],
   [/\b(?:quem e voce|seu nome|se apresenta)\b/, 'Eu sou o Menoli, um assistente que roda no seu PC. Você escolhe meu nome, minha cor e qual IA pensa por mim: na nuvem, em um roteador ou local, com o Ollama.'],
   [/\b(?:segur|privac|dados)\w*/, 'Eu fico só no seu computador. Suas chaves não vão para o navegador, e tudo que é sensível pede a sua confirmação antes.'],

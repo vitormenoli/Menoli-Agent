@@ -10,7 +10,7 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
-| "olha esse erro na minha tela" | Pergunta, tira uma foto da tela e explica. Vem desligado: veja [Ver a sua tela](#ver-a-sua-tela) |
+| "que erro é esse?", "resolve esse erro" | Pergunta, tira uma foto da tela e explica o que fazer: veja [Resolver um erro](#resolver-um-erro) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
@@ -261,6 +261,22 @@ Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configuraçõ
 - **Nunca olhar.** Se uma janela de senhas, banco, navegação privada, um arquivo de chave como o `.env` ou algo da sua lista estiver aberto na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
 
 A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
+
+### Resolver um erro
+
+Com o erro na tela, diga "que erro é esse?", "resolve esse erro" ou "me ajuda com esse erro que apareceu". Funciona falando e escrevendo. Ele usa o [Ver a sua tela](#ver-a-sua-tela), com a mesma pergunta antes da foto e a mesma lista de janelas que ele nunca olha.
+
+A resposta vem em três partes: o que é, por que acontece e o que fazer agora.
+
+- **Comandos** aparecem em um bloco com o botão **Copiar**. Ele não roda nenhum.
+- **Se ele mesmo puder fazer o passo**, ele oferece. Só faz depois que você responder, com as permissões de sempre.
+- **"E agora?" e "não funcionou"** continuam no mesmo erro, sem outra foto. Para ele olhar outra vez, diga "olha de novo".
+- **Sem foto:** cole o texto do erro na barra. Com o [histórico do copiar](#histórico-do-copiar) ligado, também dá para copiar o erro e dizer "o erro que eu copiei".
+- **"Pesquisa esse erro"** procura na internet. Se a sua internet estiver ligada, ele também pode pesquisar quando não reconhecer o erro.
+
+Antes de uma pesquisa dessas, o Menoli tira do texto caminhos de pasta, e-mails, chaves, IPs, endereços e o nome da sua conta. Um nome solto no meio da mensagem pode escapar.
+
+Precisa de uma IA que entenda imagens, como o Claude Code, o Google Gemini ou, no Ollama, um modelo com visão. Na conversa ao vivo com o Google ele não vê a tela.
 
 ### Imagens e vídeos
 
