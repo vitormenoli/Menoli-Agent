@@ -102,6 +102,18 @@ O arquivo vai direto para a tela, e a IA recebe só o nome dele. Enquanto o tele
 
 Velocidade, letra, espelho e voz ficam guardados. Dá para mudar antes de abrir: "teleprompter mais rápido".
 
+### Cortar silêncios
+
+Tira as pausas de um vídeo ou áudio e salva em um arquivo novo, na mesma pasta. O original não muda.
+
+- "Corta os silêncios do último vídeo" ou "corta os silêncios do vídeo aula.mp4".
+- "Quanto silêncio tem no vídeo aula.mp4?" só mede.
+- "Corta as pausas do vídeo aula.mp4 maiores que 1 segundo" deixa as curtas. Sem dizer, ele corta as maiores que 0,6 segundo e deixa um respiro em cada corte.
+- "Corta os silêncios do vídeo aula.mp4 pro Premiere" não cria vídeo: cria um arquivo XML com os cortes prontos, para importar no Premiere ou no DaVinci Resolve e ajustar lá.
+- "Para o corte" cancela.
+
+Precisa do [ffmpeg](https://ffmpeg.org), que é gratuito e não vem junto. No Windows: `winget install Gyan.FFmpeg`. O corte roda só no processador, com prioridade baixa, e avisa quando termina. Enquanto isso, a voz de estúdio pode dar lugar à voz leve. Com música ou barulho o tempo todo, ele avisa que não consegue separar a fala. Gravação com várias faixas de som usa só a primeira. No modo gravação e no modo jogo ele não começa.
+
 ### Histórico do copiar
 
 No Windows, diga "liga o histórico do copiar" e confirme na tela, ou ligue em **Configurações**, na aba **Memória**. Ele guarda os últimos 30 textos que você copiar, e tudo some quando o Menoli fecha ou quando você desliga a opção.
