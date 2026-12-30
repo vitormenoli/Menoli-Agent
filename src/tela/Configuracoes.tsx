@@ -1,3 +1,4 @@
+import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from '../../nucleo/escritorio';
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
@@ -585,6 +586,24 @@ function Pastas({ titulo, dica, valor, aoMudar, exemplo = 'Cole o caminho comple
   );
 }
 
+function EscritorioDosAgentes() {
+  const e = useEstado((s) => s.retrato!.config.escritorio);
+  const [recusado, setRecusado] = useState(false);
+  const salvar = (valor: string) => {
+    const endereco = enderecoDoEscritorio(valor);
+    setRecusado(!endereco);
+    if (endereco) configurar({ escritorio: { endereco } });
+  };
+  return (
+    <>
+      <Campo nome="Endereço do Escritório 3D" dica={recusado ? <em className="ruim">Só vale um endereço deste PC, como {ENDERECO_DO_ESCRITORIO}. O de antes continua valendo.</em> : 'Pergunte "quem está trabalhando no escritório?" ou "alguém está esperando por mim?". Só funciona com ele aberto neste PC.'}>
+        <Texto valor={e.endereco} aoSalvar={salvar} spellCheck={false} />
+      </Campo>
+      <Chave nome="Avisar dos agentes do escritório" dica="Quando um agente terminar, parar com erro ou ficar esperando a sua resposta. No modo gravação e no modo jogo, o aviso espera." ligada={e.avisar} aoMudar={(avisar) => configurar({ escritorio: { avisar } })} />
+    </>
+  );
+}
+
 function ArquivosEAgentes() {
   const c = useEstado((s) => s.retrato!.config);
   const agentes = useEstado((s) => s.retrato!.agentes);
@@ -601,6 +620,7 @@ function ArquivosEAgentes() {
         {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
+      <EscritorioDosAgentes />
     </div>
   );
 }

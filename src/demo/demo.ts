@@ -21,6 +21,8 @@ import { ModoJogo } from '../../nucleo/jogo';
 import { ferramentasDeJogo } from '../../nucleo/ferramentas/jogo';
 import { ferramentasDeGravacao } from '../../nucleo/ferramentas/gravacao';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
+import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
+import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
@@ -177,7 +179,26 @@ export function ligarDemo(): void {
   const meiaNoite = new Date().setHours(0, 0, 0, 0);
   passeio(meiaNoite - 3 * 3_600_000, 150);
   passeio(Date.now(), Math.max(3, Math.min(130, Math.floor((Date.now() - meiaNoite) / 60_000))));
+  // Um escritório de mentira: Ada termina pouco depois de os avisos serem ligados.
+  const agentes = [
+    { key: 'demo:1', provider: 'claude-code', kind: 'main', name: 'Ada', state: 'working', stateSince: 1, stateReason: 'tool.start', currentTool: 'Edit', projectName: 'site-da-padaria' },
+    { key: 'demo:2', provider: 'claude-code', kind: 'main', name: 'Grace', state: 'waiting', stateSince: 1, stateReason: 'permission.request', projectName: 'jogo-de-exemplo' },
+    { key: 'demo:3', provider: 'claude-code', kind: 'main', name: 'Tim', state: 'available', stateSince: 1, projectName: 'aplicativo-de-notas' },
+  ];
+  const olharEscritorio = async () => lerEscritorio({ agents: agentes });
+  const vigiaDoEscritorio = new VigiaDoEscritorio();
+  let olhadas = 0;
+  setInterval(() => void olharEscritorio().then((lista) => {
+    if (!deposito.ler().config.escritorio.avisar) { olhadas = 0; return vigiaDoEscritorio.zerar(); }
+    if (++olhadas === 3) Object.assign(agentes[0]!, { state: 'done', stateSince: 2, stateReason: 'turn.stop' });
+    const texto = vigiaDoEscritorio.olhar(lista);
+    if (texto) entregar({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
+  }), 3000);
   const registro: Registro = new Registro([
+    ...ferramentasDoEscritorio({
+      agentes: olharEscritorio, conversas: async () => ({ ligadas: true, provedores: ['claude-code'] }), abrir: async () => undefined,
+      perguntar: async () => { await new Promise((ok) => setTimeout(ok, 1200)); return 'Resposta de mentira, porque isto é a demonstração: terminei a página inicial e agora estou acertando as cores.'; },
+    }),
     ferramentaDeOpiniao,
     ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; } }),
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
@@ -198,6 +219,7 @@ export function ligarDemo(): void {
       emitir: entregar, vozDemora: () => false, vozPronta: () => false, faltaBaixar: () => null, baixarVoz: () => undefined, cerebros: () => [], modelos: async () => [], modelosDeVoz: async () => [],
       ditado: () => 'Na demonstração não dá para ditar. No aplicativo, no Windows, eu escrevo o que você falar em outro programa.',
       desligarSemCensura: () => false, soDono: async () => false, convidado: () => false,
+      donoDoCelular: () => celular.dono,
       aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
       temDiario: () => true,
       apertar: async () => {
@@ -221,6 +243,12 @@ export function ligarDemo(): void {
       nome: 'abrir_arquivo', titulo: 'Abrir arquivo ou pasta', grupo: 'arquivos', nivel: 'livre', descricao: 'Abre um arquivo ou uma pasta.',
       parametros: esquema({ caminho: { type: 'string', description: 'Nome ou caminho' } }, ['caminho']),
       executar: (a) => ({ texto: `Abrindo ${String(a.caminho)} (de mentira, porque isto é a demonstração).` }),
+    },
+    {
+      nome: 'mandar_para_o_celular', titulo: 'Mandar arquivo para o celular', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Manda um arquivo para o celular.',
+      parametros: esquema({ arquivo: { type: 'string', description: 'Nome do arquivo' } }, ['arquivo']),
+      detalhe: (a) => `${String(a.arquivo)}\nPara: ${celular.dono || 'nenhum celular conectado'}, pelo Telegram`,
+      executar: () => ({ texto: 'Na demonstração não há arquivo para mandar. No aplicativo, ele chega na sua conversa do Telegram.' }),
     },
     {
       nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
@@ -258,7 +286,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, celular: { ...celular }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };

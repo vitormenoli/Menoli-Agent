@@ -2,6 +2,7 @@ import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
+import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -27,6 +28,7 @@ export function configPadrao(): Config {
     guardarCopiados: false,
     diario: false,
     celular: { ligado: false, avisos: true, arquivos: false },
+    escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     jogoSozinho: true,
     qualidade: 'normal',
     voz: {
@@ -152,6 +154,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     diario: sim(m.diario, atual.diario),
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
+    escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),

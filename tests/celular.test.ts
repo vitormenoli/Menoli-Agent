@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -14,6 +15,8 @@ import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { DepositoDoCelular } from '../servidor/celular';
 import { Cofre } from '../servidor/cofre';
 import { PcDeVerdade } from '../servidor/ferramentas/computador';
+import { acharFfmpeg } from '../servidor/silencios';
+import { abrirRecado, ouvirRecado } from '../servidor/voz/recado';
 
 const BOT = `123456789:${'A'.repeat(35)}`;
 const EU = { id: 42, is_bot: false, first_name: 'Dono', last_name: 'Teste' };
@@ -65,6 +68,25 @@ describe('regras do celular', () => {
   it('a configuração só aceita sim ou não', () => {
     const c = juntarConfig(configPadrao(), { celular: { ligado: 'sim', avisos: 0, arquivos: true, dono: 7 } });
     expect(c.celular).toEqual({ ligado: false, avisos: true, arquivos: true });
+  });
+});
+
+const ffmpeg = acharFfmpeg();
+describe.skipIf(!ffmpeg)('áudio do Telegram, com o ffmpeg de verdade', () => {
+  const sinal = () => new AbortController().signal;
+  it('abre, entrega em pedaços de até 30 s e junta as falas', async () => {
+    const wav = execFileSync(ffmpeg!, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=f=300:r=48000:d=65', '-c:a', 'flac', '-f', 'ogg', 'pipe:1'], { maxBuffer: 20_000_000 });
+    const pedacos: Array<[number, boolean]> = [];
+    let fechou = 0;
+    const texto = await ouvirRecado(wav, () => ({ ouvir: async (pcm, fim) => { pedacos.push([pcm.byteLength, fim]); return [{ texto: ` parte ${pedacos.length} ` }] as never; }, fechar: () => { fechou++; } }), sinal());
+    expect(texto).toBe('parte 1 parte 2 parte 3');
+    expect(pedacos.map(([n]) => n / 32_000)).toEqual([30, 30, 5]);
+    expect(pedacos.map(([, f]) => f)).toEqual([false, false, true]);
+    expect(fechou).toBe(1);
+  });
+  it('recusa o que não é áudio, e uma lista de reprodução não abre arquivo nem endereço', async () => {
+    await expect(abrirRecado(Buffer.from('não sou um áudio'), sinal())).rejects.toThrow('Não consegui abrir');
+    await expect(abrirRecado(Buffer.from('#EXTM3U\n#EXTINF:1,\nfile:///etc/hosts\n'), sinal())).rejects.toThrow('Não consegui abrir');
   });
 });
 
@@ -297,6 +319,34 @@ describe('pelo servidor, com um Telegram simulado', () => {
     tg.diz('/ajuda');
     await ate(() => tg.textos().filter((t) => t.startsWith('Daqui do celular')).length);
     expect(tg.textos().some((t) => t.includes('de novo') || t.includes('Silencioso'))).toBe(false);
+  });
+
+  it('foto vai para a IA, que só recebe as ferramentas do celular', async () => {
+    const pedidos: any[] = [];
+    const ia = createServer((req, res) => {
+      let c = '';
+      req.on('data', (b) => { c += b; }).on('end', () => {
+        pedidos.push(JSON.parse(c));
+        // Mesmo se a IA inventar uma ferramenta que não recebeu, ela não roda.
+        const delta = pedidos.length === 1 ? { tool_calls: [{ index: 0, id: 'c1', function: { name: 'abrir_programa', arguments: '{"nome":"calculadora"}' } }] } : { content: 'É um gato.' };
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: pedidos.length === 1 ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      });
+    });
+    await new Promise<void>((ok) => ia.listen(0, '127.0.0.1', ok));
+    try {
+      mandar({ tipo: 'configurar', config: { cerebro: 'personalizado', provedores: { personalizado: { modelo: 'teste', url: `http://127.0.0.1:${(ia.address() as AddressInfo).port}/v1` } } } } as DoCliente);
+      await conectar();
+      tg.baixaveis.set('foto1', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]));
+      tg.chega({ message: { message_id: 5, date: Math.floor(Date.now() / 1000), from: EU, chat: { id: EU.id, type: 'private' }, caption: 'o que é isso na foto?', photo: [{ file_id: 'foto1', width: 90, height: 90, file_size: 204 }] } });
+      await ate(() => tg.textos().includes('É um gato.'));
+      const nomes = pedidos[0].tools.map((t: { function: { name: string } }) => t.function.name) as string[];
+      expect(nomes).toContain('criar_lembrete');
+      for (const n of ['abrir_programa', 'ajustar', 'ver_tela', 'ler_arquivo', 'mandar_para_o_celular', 'perguntar_agente']) expect(nomes).not.toContain(n);
+      expect(JSON.stringify(pedidos[0].messages)).toContain('data:image/jpeg;base64,/9j/');
+      expect(pedidos[0].messages[0].content).toContain('pelo Telegram');
+      expect(abertos).toEqual([]);
+    } finally { ia.closeAllConnections(); await new Promise((ok) => ia.close(ok)); }
   });
 
   it('mensagem velha não vira ação, encaminhada não vira ordem, e o que não entende ele diz', async () => {

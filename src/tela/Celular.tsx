@@ -40,7 +40,7 @@ function Codigo({ codigo, bot, ate }: { codigo: string; bot: string; ate: number
   const minutos = Math.max(1, Math.ceil((ate - Date.now()) / 60_000));
   return (
     <section className="fatos conectar"><h3>Conectar o celular</h3>
-      <p>No Telegram do celular, procure {bot ? <b>@{bot}</b> : 'o seu bot'}, toque em Começar e mande este código:</p>
+      <p>No Telegram do celular, procure {bot ? <a href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">@{bot}</a> : 'o seu bot'}, toque em Começar e mande este código:</p>
       <output className="codigo">{codigo}</output>
       <p className="dica">Vale por {minutos === 1 ? '1 minuto' : `${minutos} minutos`}. Depois eu mostro aqui quem mandou, e você confirma.</p>
       <span className="junto"><button onClick={() => enviar({ tipo: 'celular', fazer: 'parar' })}>Cancelar</button></span>
@@ -49,7 +49,7 @@ function Codigo({ codigo, bot, ate }: { codigo: string; bot: string; ate: number
 }
 
 export function Celular() {
-  const { celular: e, config: { celular: c } } = useEstado((s) => s.retrato)!;
+  const { celular: e, demonstracao, config: { celular: c } } = useEstado((s) => s.retrato)!;
   const mudar = (v: Partial<typeof c>) => configurar({ celular: v });
   const semBot = e.situacao === 'sem_bot';
   return (
@@ -58,7 +58,7 @@ export function Celular() {
       {e.erro && <p className="alerta" role="status">{e.erro}</p>}
       {e.pedido ? <Pedido nome={e.pedido} /> : e.codigo ? <Codigo codigo={e.codigo} bot={e.bot} ate={e.ate} /> : semBot ? <>
         <ol className="instrucoes">
-          <li>No Telegram, abra uma conversa com <b>@BotFather</b>, a conta oficial de bots, e mande <code>/newbot</code>.</li>
+          <li>No Telegram, abra a conversa com o <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>, a conta oficial de bots, e mande <code>/newbot</code>.</li>
           <li>Escolha um nome e um @ para o seu bot. Só você vai usar.</li>
           <li>Copie o código que ele devolver e cole abaixo.</li>
         </ol>
@@ -76,7 +76,7 @@ export function Celular() {
           <Chave nome="Mandar lembretes e avisos" dica="O que eu falaria em voz alta, como um render que terminou, vai também para lá." ligada={c.avisos} aoMudar={(avisos) => mudar({ avisos })} />
           <Chave nome="Pedir arquivos deste PC" dica="Procurar, ler e receber arquivos das pastas liberadas. Cada arquivo lido ou enviado ainda espera o seu toque no celular." ligada={c.arquivos} aoMudar={(arquivos) => mudar({ arquivos })} />
         </>}
-        <Bot trocar />
+        {!demonstracao && <Bot trocar />}
         <span className="junto"><button onClick={() => enviar({ tipo: 'celular', fazer: 'apagar_bot' })}>Apagar o código do bot deste PC</button></span>
       </>}
       <p className="dica">As mensagens passam pelos servidores do Telegram, e conversa com bot não tem a criptografia de ponta a ponta. Não mande senhas por lá. Pelo celular eu não abro programas, não mexo em janelas, não mostro a tela e não mudo ajustes, nem com o "Permitir tudo" ligado.</p>

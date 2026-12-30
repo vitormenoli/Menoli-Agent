@@ -154,6 +154,8 @@ export interface Config {
   diario: boolean;
   /** Conversa pelo Telegram. A chave do bot e quem está conectado ficam no cofre, não aqui. */
   celular: ConfigCelular;
+  /** O Escritório 3D deste PC. O endereço só muda com clique. */
+  escritorio: { endereco: string; avisar: boolean };
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;
