@@ -1,0 +1,43 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useEstado } from '../estado';
+import { Icone } from './Icones';
+
+const fechar = () => useEstado.setState({ janela: 'nenhuma' });
+
+export function Janela({ titulo, estreita, children }: { titulo: string; estreita?: boolean; children: ReactNode }) {
+  const caixa = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = caixa.current!; d.showModal(); return () => d.close(); }, []);
+  return (
+    <dialog ref={caixa} className={`janela${estreita ? ' estreita' : ''}`} aria-label={titulo} onCancel={(e) => { e.preventDefault(); fechar(); }} onClick={(e) => { if (e.target === caixa.current) fechar(); }}>
+      <div className="miolo">
+        <header><h2>{titulo}</h2><button aria-label="Fechar" onClick={fechar}><Icone n="fechar" /></button></header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function Campo({ nome, dica, children }: { nome: string; dica?: ReactNode; children: ReactNode }) {
+  return <label className="campo"><span>{nome}</span>{children}{dica && <small>{dica}</small>}</label>;
+}
+
+/** Campo de texto que só salva quando a pessoa termina. */
+export function Texto({ valor, aoSalvar, ...resto }: { valor: string; aoSalvar: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current && document.activeElement !== ref.current) ref.current.value = valor; }, [valor]);
+  return <input ref={ref} defaultValue={valor} {...resto} onBlur={(e) => { if (e.target.value !== valor) aoSalvar(e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+}
+
+export function Escolha<T extends string>({ valor, opcoes, aoMudar, nome }: { valor: T; opcoes: ReadonlyArray<readonly [T, string]>; aoMudar: (v: T) => void; nome: string }) {
+  return (
+    <div className="escolha" role="radiogroup" aria-label={nome}>
+      {opcoes.map(([id, texto]) => <button type="button" role="radio" aria-checked={valor === id} key={id} onClick={() => aoMudar(id)}>{texto}</button>)}
+    </div>
+  );
+}
+
+export function Chave({ ligada, aoMudar, nome, dica }: { ligada: boolean; aoMudar: (v: boolean) => void; nome: string; dica?: string }) {
+  return (
+    <label className="chave"><span>{nome}{dica && <small>{dica}</small>}</span><input type="checkbox" role="switch" checked={ligada} onChange={(e) => aoMudar(e.target.checked)} /></label>
+  );
+}

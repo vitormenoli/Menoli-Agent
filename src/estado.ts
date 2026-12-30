@@ -1,0 +1,88 @@
+import { create } from 'zustand';
+import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
+
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; erro?: boolean; por?: string; custo?: number; pronta: boolean }
+export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
+export type Janela = 'nenhuma' | 'config' | 'conversa';
+
+interface Estado {
+  ligado: 'conectando' | 'sim' | 'caiu' | 'sem-token';
+  retrato: Retrato | null;
+  pc: EstadoPc | null;
+  historicoPc: EstadoPc[];
+  servidor: EstadoNucleo;
+  falando: boolean;
+  escutando: boolean;
+  parcial: string;
+  erroAte: number;
+  falas: Fala[];
+  passo: string;
+  confirmacao: PedidoConfirmacao | null;
+  recados: Recado[];
+  modelos: Record<string, { lista: string[]; erro?: string; carregando?: boolean }>;
+  testes: Record<string, { ok?: boolean; texto: string }>;
+  gasto: number;
+  janela: Janela;
+  aba: string;
+  avisoVoz: string;
+}
+
+export const useEstado = create<Estado>(() => ({
+  ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', erroAte: 0,
+  falas: [], passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '',
+}));
+
+const { setState: mudar, getState: ler } = useEstado;
+let enviarReal: (m: DoCliente) => void = () => undefined;
+export const definirEnvio = (fn: (m: DoCliente) => void): void => { enviarReal = fn; };
+export const enviar = (m: DoCliente): void => enviarReal(m);
+export const configurar = (config: Record<string, unknown>): void => enviar({ tipo: 'configurar', config });
+export const acao = (nome: string, args: Record<string, unknown>): void => enviar({ tipo: 'acao', nome, args });
+
+let contador = 0;
+export function recado(titulo: string, texto: string, tom: Recado['tom'] = 'info'): void {
+  const id = ++contador;
+  mudar((s) => ({ recados: [...s.recados.slice(-3), { id, titulo, texto, tom }] }));
+  setTimeout(() => fecharRecado(id), 9000);
+}
+export const fecharRecado = (id: number): void => mudar((s) => ({ recados: s.recados.filter((r) => r.id !== id) }));
+
+export function dizer(texto: string): void {
+  const limpo = texto.trim();
+  if (!limpo) return;
+  const id = crypto.randomUUID();
+  mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true }], parcial: '', passo: '' }));
+  enviar({ tipo: 'falar', id, texto: limpo });
+}
+
+export function receber(m: DoServidor): void {
+  switch (m.tipo) {
+    case 'retrato': return mudar({ retrato: m.retrato, ligado: 'sim' });
+    case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
+    case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
+    case 'passo': return mudar({ passo: m.titulo });
+    case 'trecho': return mudar((s) => {
+      const i = s.falas.findIndex((f) => f.id === m.id);
+      if (i < 0) return { falas: [...s.falas, { id: m.id, de: 'assistente', texto: m.texto, pronta: false }] };
+      return { falas: s.falas.map((f, k) => (k === i ? { ...f, texto: f.texto + m.texto } : f)) };
+    });
+    case 'resposta': return mudar((s) => {
+      const f: Fala = { id: m.id, de: 'assistente', texto: m.texto, pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.por ? { por: m.por } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) };
+      return { falas: [...s.falas.filter((x) => x.id !== m.id), f], gasto: s.gasto + (m.uso?.custoUsd ?? 0), ...(m.erro ? { erroAte: Date.now() + 2500 } : {}) };
+    });
+    case 'confirmacao': return mudar({ confirmacao: m.pedido });
+    case 'confirmacao_fim': return void (ler().confirmacao?.id === m.id && mudar({ confirmacao: null }));
+    case 'aviso': return recado(m.titulo, m.texto, m.tom);
+    case 'modelos': return mudar((s) => ({ modelos: { ...s.modelos, [m.provedor]: { lista: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } } }));
+    case 'teste': return mudar((s) => ({ testes: { ...s.testes, [m.provedor]: { ok: m.ok, texto: m.texto } } }));
+  }
+}
+
+/** O que o núcleo 3D mostra: junta o que o assistente faz com o que a voz faz. */
+export function estadoVisual(s: Pick<Estado, 'ligado' | 'erroAte' | 'falando' | 'servidor' | 'escutando' | 'confirmacao'>): EstadoNucleo {
+  if (s.ligado === 'caiu' || s.erroAte > Date.now()) return 'erro';
+  if (s.falando) return 'falando';
+  if (s.servidor !== 'dormindo') return s.servidor;
+  return s.escutando ? 'ouvindo' : 'dormindo';
+}

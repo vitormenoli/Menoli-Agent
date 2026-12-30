@@ -1,0 +1,251 @@
+import { useEffect, useState } from 'react';
+import type { ResumoProvedor } from '../../nucleo/protocolo';
+import type { Nivel, Tema } from '../../nucleo/tipos';
+import { PALETAS } from '../cena/paletas';
+import { acao, configurar, enviar, useEstado } from '../estado';
+import { reconhecedor } from '../voz/controle';
+import { Icone } from './Icones';
+import { Campo, Chave, Escolha, Janela, Texto } from './Pecas';
+
+const COBRANCA = {
+  pago: 'Pago: cada conversa é cobrada na sua conta desse serviço.',
+  depende: 'Pode ser grátis ou pago, conforme o modelo e a sua conta.',
+  assinatura: 'Usa a assinatura que você já tem e gasta do limite dela.',
+  local: 'Local: roda no seu PC, sem custo por uso.',
+};
+const GRUPOS = { local: 'No seu PC', agente: 'Agentes que você já usa', roteador: 'Roteadores', nuvem: 'Na nuvem' };
+
+export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
+  const modelos = useEstado((s) => s.modelos[p.id]);
+  const teste = useEstado((s) => s.testes[p.id]);
+  const demo = useEstado((s) => s.retrato!.demonstracao);
+  const [chave, setChave] = useState('');
+  const salvar = (v: { modelo?: string; url?: string }) => configurar({ provedores: { [p.id]: v } });
+  const buscar = () => {
+    useEstado.setState((s) => ({ modelos: { ...s.modelos, [p.id]: { lista: modelos?.lista ?? [], carregando: true } } }));
+    enviar({ tipo: 'modelos', provedor: p.id });
+  };
+  const pronto = p.chave !== 'obrigatoria' || p.temChave || demo;
+  useEffect(() => { if (pronto && p.instalado && !modelos) buscar(); }, [p.id, pronto]);
+  return (
+    <div className="ajuste">
+      <p className={`cobranca ${p.cobranca}`}>{COBRANCA[p.cobranca]}</p>
+      <p className="dica">{p.dica}{p.grupo !== 'local' && p.grupo !== 'agente' && ' O que você conversar é enviado para esse serviço.'}</p>
+      {!p.instalado && <p className="alerta">Não achei este programa no PC. Instale e faça login nele antes.</p>}
+      {p.urlEditavel && <Campo nome="Endereço" dica={p.temChave ? 'Se mudar o servidor, a chave guardada é apagada.' : 'http só vale para este PC e para a rede de casa.'}><Texto valor={p.url} aoSalvar={(url) => salvar({ url })} spellCheck={false} /></Campo>}
+      {p.chave !== 'nao' && (demo ? <p className="dica">Na demonstração não dá para colocar chave. Isso só existe no app instalado.</p> : p.chaveDoAmbiente ? <p className="dica">A chave está vindo de uma variável de ambiente.</p> : (
+        <Campo nome={p.chave === 'opcional' ? 'Chave (se o servidor pedir)' : 'Chave de API'} dica={p.ondeChave ? <a href={p.ondeChave} target="_blank" rel="noreferrer">Onde pegar a chave</a> : undefined}>
+          <span className="junto">
+            <input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} placeholder={p.temChave ? 'Guardada. Cole outra para trocar' : 'Cole aqui'} />
+            <button type="button" disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: p.id, chave }); setChave(''); }}>Guardar</button>
+            {p.temChave && <button type="button" onClick={() => enviar({ tipo: 'chave', provedor: p.id, chave: '' })}>Apagar</button>}
+          </span>
+        </Campo>
+      ))}
+      <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : modelos?.lista.length ? `${modelos.lista.length === 1 ? '1 modelo disponível' : `${modelos.lista.length} modelos disponíveis`}. Clique no campo e escolha, ou escreva o nome.` : undefined}>
+        <span className="junto">
+          <Texto key={p.id} valor={p.modelo} aoSalvar={(modelo) => salvar({ modelo })} list={`m-${p.id}`} spellCheck={false} placeholder={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} />
+          <button type="button" onClick={buscar}>Atualizar</button>
+        </span>
+      </Campo>
+      <datalist id={`m-${p.id}`}>{modelos?.lista.filter(Boolean).map((m) => <option key={m} value={m} />)}</datalist>
+      <div className="testar">
+        <button type="button" disabled={!pronto} onClick={() => { useEstado.setState((s) => ({ testes: { ...s.testes, [p.id]: { texto: 'Testando…' } } })); enviar({ tipo: 'testar', provedor: p.id }); }}>Testar conexão</button>
+        {teste && <span className={teste.ok === false ? 'ruim' : teste.ok ? 'bom' : ''} role="status">{teste.texto}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function Cerebro({ simples }: { simples?: boolean }) {
+  const r = useEstado((s) => s.retrato)!;
+  const [visto, setVisto] = useState(r.config.cerebro);
+  const p = r.provedores.find((x) => x.id === visto);
+  const usando = r.config.cerebro === visto;
+  return (
+    <div className="cerebros">
+      <div className="lista-prov">
+        <button aria-current={visto === 'comandos'} onClick={() => setVisto('comandos')}><b>Só comandos</b><span>sem IA</span></button>
+        {(Object.keys(GRUPOS) as Array<keyof typeof GRUPOS>).map((g) => (
+          <div key={g}><h3>{GRUPOS[g]}</h3>
+            {r.provedores.filter((x) => x.grupo === g).map((x) => <button key={x.id} aria-current={visto === x.id} onClick={() => setVisto(x.id)}><b>{x.nome}</b>{r.config.cerebro === x.id ? <span className="bom">em uso</span> : r.config.reserva.includes(x.id) ? <span>reserva</span> : x.grupo === 'agente' && x.instalado ? <span>instalado</span> : null}</button>)}
+          </div>
+        ))}
+      </div>
+      <div className="detalhe">
+        <h3>{p?.nome ?? 'Só comandos'}</h3>
+        {p ? <AjusteProvedor key={p.id} p={p} /> : <p className="dica">Funciona sem internet e sem conta: programas, sites, tarefas, lembretes, agenda, notas, arquivos e estado do PC. Para conversar livremente, escolha uma IA.</p>}
+        <div className="usar">
+          {usando ? <p className="bom">É o cérebro em uso.</p> : <button className="principal" onClick={() => configurar({ cerebro: visto })}>Usar {p?.nome ?? 'só comandos'}</button>}
+          {p && !simples && !usando && <Chave nome="Usar como reserva" dica="Entra se o principal falhar. A conversa também vai para ele." ligada={r.config.reserva.includes(p.id)} aoMudar={(v) => configurar({ reserva: v ? [...r.config.reserva, p.id] : r.config.reserva.filter((x) => x !== p.id) })} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function useVozes(): SpeechSynthesisVoice[] {
+  const [v, setV] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const ler = () => setV(speechSynthesis.getVoices().filter((x) => /^pt/i.test(x.lang)));
+    ler();
+    speechSynthesis.addEventListener('voiceschanged', ler);
+    return () => speechSynthesis.removeEventListener('voiceschanged', ler);
+  }, []);
+  return v;
+}
+
+export function Voz({ simples }: { simples?: boolean }) {
+  const r = useEstado((s) => s.retrato)!;
+  const v = r.config.voz;
+  const vozes = useVozes();
+  const [aparelho, setAparelho] = useState('');
+  const [chave, setChave] = useState('');
+  const mudar = (x: Partial<typeof v>) => configurar({ voz: x });
+  const R = reconhecedor();
+  useEffect(() => {
+    if (v.ouvir !== 'aparelho') return;
+    if (!R?.available) return setAparelho('sem-suporte');
+    R.available({ langs: ['pt-BR'], processLocally: true }).then(setAparelho, () => setAparelho('sem-suporte'));
+  }, [v.ouvir]);
+  const local = v.ouvir === 'local' || v.falar === 'local';
+  return (
+    <div className="grade">
+      <div className="campo"><span>Como eu te ouço</span>
+        <Escolha nome="Como eu te ouço" valor={v.ouvir} aoMudar={(ouvir) => mudar({ ouvir })} opcoes={[['desligado', 'Só texto'], ['navegador', 'Navegador'], ['aparelho', 'No aparelho'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
+        <small>
+          {v.ouvir === 'desligado' && 'O microfone fica desligado.'}
+          {v.ouvir === 'navegador' && 'Fácil e bom, mas o navegador pode mandar o som da sua voz para o serviço dele (no Chrome, o Google; no Edge, a Microsoft).'}
+          {v.ouvir === 'aparelho' && (aparelho === 'available' ? 'O português está instalado. O som não sai do seu PC.' : aparelho === 'sem-suporte' || aparelho === 'unavailable' ? 'Este navegador ainda não oferece o português no aparelho.' : 'O reconhecimento roda no seu PC. Antes, o navegador precisa baixar o pacote de português.')}
+          {v.ouvir === 'local' && 'O som vai só para o servidor de voz que você configurar abaixo.'}
+        </small>
+        {v.ouvir === 'aparelho' && aparelho === 'downloadable' && <button onClick={() => { setAparelho('downloading'); void R!.install!({ langs: ['pt-BR'], processLocally: true }).then((ok) => setAparelho(ok ? 'available' : 'unavailable')); }}>Baixar o português</button>}
+        {!R && (v.ouvir === 'navegador' || v.ouvir === 'aparelho') && <small className="ruim">Este navegador não reconhece voz. Use o Chrome ou o Edge.</small>}
+      </div>
+      {v.ouvir !== 'desligado' && <Chave nome={`Ficar ouvindo o nome "${r.config.nome}"`} dica="O microfone fica aberto enquanto esta janela existir. Sem isto, use o botão do microfone." ligada={v.sempreOuvindo} aoMudar={(sempreOuvindo) => mudar({ sempreOuvindo })} />}
+      <div className="campo"><span>Como eu falo</span>
+        <Escolha nome="Como eu falo" valor={v.falar} aoMudar={(falar) => mudar({ falar })} opcoes={[['desligado', 'Só texto'], ['navegador', 'Navegador'], ...(r.demonstracao ? [] : [['local', 'Servidor local'] as const])]} />
+      </div>
+      {v.falar === 'navegador' && (
+        <Campo nome="Voz" dica={vozes.length ? 'Vozes com "Online" ou "Google" no nome são geradas na internet.' : 'Nenhuma voz em português foi encontrada neste navegador.'}>
+          <select value={v.vozNavegador} onChange={(e) => mudar({ vozNavegador: e.target.value })}><option value="">Escolher sozinho</option>{vozes.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}</select>
+        </Campo>
+      )}
+      {v.falar !== 'desligado' && !simples && <Campo nome={`Velocidade: ${v.velocidade.toFixed(2).replace('.', ',')}`}><input type="range" min={0.6} max={1.8} step={0.05} value={v.velocidade} onChange={(e) => mudar({ velocidade: Number(e.target.value) })} /></Campo>}
+      {local && (
+        <fieldset><legend>Servidor de voz local</legend>
+          <p className="dica">Serve qualquer programa no padrão da OpenAI, como whisper.cpp ou Kokoro-FastAPI. O guia de voz do projeto mostra os comandos.</p>
+          <Campo nome="Endereço"><Texto valor={v.urlLocal} aoSalvar={(urlLocal) => mudar({ urlLocal })} spellCheck={false} /></Campo>
+          <Campo nome="Modelo para ouvir"><Texto valor={v.modeloOuvir} aoSalvar={(modeloOuvir) => mudar({ modeloOuvir })} /></Campo>
+          <Campo nome="Modelo para falar"><Texto valor={v.modeloFalar} aoSalvar={(modeloFalar) => mudar({ modeloFalar })} /></Campo>
+          <Campo nome="Nome da voz"><Texto valor={v.vozLocal} aoSalvar={(vozLocal) => mudar({ vozLocal })} /></Campo>
+          <Campo nome="Chave (se o servidor pedir)"><span className="junto"><input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} /><button disabled={!chave.trim()} onClick={() => { enviar({ tipo: 'chave', provedor: 'voz', chave }); setChave(''); }}>Guardar</button></span></Campo>
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
+const TITULOS: Record<string, string> = { dia: 'Seu dia', pc: 'Computador', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+
+function Permissoes() {
+  const r = useEstado((s) => s.retrato)!;
+  return (
+    <div className="grade">
+      <p className="dica">Você decide o que eu posso fazer sozinho. Depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
+      {Object.keys(TITULOS).map((g) => {
+        const lista = r.ferramentas.filter((f) => f.grupo === g);
+        return lista.length > 0 && (
+          <section key={g} className="permissoes"><h3>{TITULOS[g]}</h3>
+            {lista.map((f) => <div key={f.nome} title={f.descricao}><span>{f.titulo}</span><Escolha nome={f.titulo} valor={f.nivel} opcoes={f.piso === 'confirmar' ? NIVEIS.slice(1) : NIVEIS} aoMudar={(n) => configurar({ niveis: { [f.nome]: n } })} /></div>)}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Pastas({ titulo, dica, valor, aoMudar }: { titulo: string; dica: string; valor: string[]; aoMudar: (v: string[]) => void }) {
+  const [nova, setNova] = useState('');
+  return (
+    <div className="campo"><span>{titulo}</span><small>{dica}</small>
+      <ul className="pastas">{valor.map((p) => <li key={p}><code>{p}</code><button aria-label={`Tirar ${p}`} onClick={() => aoMudar(valor.filter((x) => x !== p))}><Icone n="fechar" /></button></li>)}</ul>
+      <form className="junto" onSubmit={(e) => { e.preventDefault(); if (nova.trim()) { aoMudar([...valor, nova.trim().replace(/^"|"$/g, '')]); setNova(''); } }}>
+        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Cole o caminho completo da pasta" spellCheck={false} aria-label={`Nova pasta em ${titulo}`} /><button disabled={!nova.trim()}>Liberar</button>
+      </form>
+    </div>
+  );
+}
+
+function ArquivosEAgentes() {
+  const c = useEstado((s) => s.retrato!.config);
+  const t = c.trabalhador;
+  return (
+    <div className="grade">
+      <Pastas titulo="Pastas onde eu procuro arquivos" dica="Fora delas eu não enxergo nada. Só abro documentos, imagens, áudio e vídeo, nunca programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />
+      <Pastas titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Só coloque projetos em que você confia: o Claude Code usa os hooks e servidores MCP que estiverem na pasta." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
+      <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} /></div>
+      <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
+        <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
+    </div>
+  );
+}
+
+function PluginsAba() {
+  const r = useEstado((s) => s.retrato)!;
+  const ligar = (id: string, v: boolean) => configurar({ plugins: v ? [...r.config.plugins, id] : r.config.plugins.filter((x) => x !== id) });
+  return (
+    <div className="grade">
+      <p className="dica">Plugins são pequenos programas que ensinam coisas novas. Eles rodam com o mesmo acesso que este app tem ao seu PC, então só ligue os que você escreveu ou confia. Coloque os seus em <code>{r.pastaDados}/plugins</code>.</p>
+      {r.demonstracao && <p className="nada">Plugins só existem no app instalado.</p>}
+      {r.plugins.map((p) => <div key={p.id}><Chave nome={p.nome} dica={`${p.descricao}${p.origem === 'exemplo' ? ' (exemplo do projeto)' : ''}`} ligada={p.ligado} aoMudar={(v) => ligar(p.id, v)} />{p.erro && <p className="ruim">{p.erro}</p>}</div>)}
+    </div>
+  );
+}
+
+const TEMAS: ReadonlyArray<readonly [Tema, string]> = [['verde', 'Verde'], ['ambar', 'Âmbar'], ['oceano', 'Oceano'], ['violeta', 'Violeta'], ['claro', 'Claro']];
+export function Aparencia({ simples }: { simples?: boolean }) {
+  const c = useEstado((s) => s.retrato!.config);
+  return (
+    <div className="grade">
+      <Campo nome="Meu nome" dica="É por ele que você me chama. Nomes de duas ou mais sílabas são mais fáceis de ouvir."><Texto valor={c.nome} aoSalvar={(nome) => configurar({ nome })} maxLength={24} /></Campo>
+      <div className="campo"><span>Cor</span><div className="temas" role="radiogroup" aria-label="Cor">{TEMAS.map(([id, nome]) => <button key={id} role="radio" aria-checked={c.tema === id} onClick={() => configurar({ tema: id })} style={{ '--c': PALETAS[id].base, '--f': PALETAS[id].fundo } as React.CSSProperties}><i />{nome}</button>)}</div></div>
+      <div className="campo"><span>Corpo</span><Escolha nome="Corpo" valor={c.corpo} opcoes={[['nucleo', 'Núcleo de energia'], ['avatar', 'Personagem']]} aoMudar={(corpo) => configurar({ corpo })} /></div>
+      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>Se estiver gravando ou jogando, a leve quase não usa a placa de vídeo.</small></div>}
+    </div>
+  );
+}
+
+function Memoria() {
+  const r = useEstado((s) => s.retrato)!;
+  return (
+    <div className="grade">
+      <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. Com uma IA na nuvem, o que está na memória vai junto em cada conversa.</p>
+      <section className="fatos"><h3>O que eu sei sobre você</h3>
+        {!r.fatos.length && <p className="nada">Diga "lembra que eu prefiro café sem açúcar".</p>}
+        <ul>{r.fatos.map((f) => <li key={f.id}><span>{f.texto}</span><button aria-label={`Esquecer ${f.texto}`} onClick={() => acao('esquecer_fato', { texto: f.texto })}><Icone n="lixo" /></button></li>)}</ul>
+      </section>
+      <section className="fatos"><h3>Notas</h3>
+        {!r.notas.length && <p className="nada">Diga "anota que..." para guardar uma ideia.</p>}
+        <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
+      </section>
+    </div>
+  );
+}
+
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria] } as const;
+
+export function Configuracoes() {
+  const aba = useEstado((s) => s.aba) as keyof typeof ABAS;
+  const Conteudo = (ABAS[aba] ?? ABAS.cerebro)[1];
+  return (
+    <Janela titulo="Configurações">
+      <div className="config">
+        <nav>{(Object.keys(ABAS) as Array<keyof typeof ABAS>).map((id) => <button key={id} aria-current={aba === id} onClick={() => useEstado.setState({ aba: id })}>{ABAS[id][0]}</button>)}</nav>
+        <div className="rolar" key={aba}><Conteudo /></div>
+      </div>
+    </Janela>
+  );
+}

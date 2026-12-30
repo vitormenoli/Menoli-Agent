@@ -1,0 +1,87 @@
+/** Volume de agora, de 0 a 1. A cena 3D lê direto daqui a cada quadro. */
+export const nivel = { microfone: 0, fala: 0 };
+
+let contexto: AudioContext | null = null;
+export function audio(): AudioContext {
+  contexto ??= new AudioContext();
+  if (contexto.state === 'suspended') void contexto.resume();
+  return contexto;
+}
+
+/** Fala em WAV de 16 kHz, que é o que os reconhecedores esperam. */
+export function paraWav(blocos: Float32Array[], taxa: number): Blob {
+  const total = blocos.reduce((s, b) => s + b.length, 0);
+  const junto = new Float32Array(total);
+  let p = 0;
+  for (const b of blocos) { junto.set(b, p); p += b.length; }
+  const passo = taxa / 16_000;
+  const n = Math.floor(total / passo);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const texto = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  texto(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); texto(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16_000, true); v.setUint32(28, 32_000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); texto(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    // Média do trecho: simples e suficiente para tirar o chiado de alta frequência.
+    const ini = Math.floor(i * passo);
+    const fim = Math.max(ini + 1, Math.floor((i + 1) * passo));
+    let s = 0;
+    for (let k = ini; k < fim; k++) s += junto[k] ?? 0;
+    v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s / (fim - ini))) * 0x7fff, true);
+  }
+  return new Blob([v.buffer as ArrayBuffer], { type: 'audio/wav' });
+}
+
+export const volume = (bloco: Float32Array): number => {
+  let s = 0;
+  for (const x of bloco) s += x * x;
+  return Math.sqrt(s / bloco.length);
+};
+
+/** Decide quando uma fala começou e terminou, se ajustando ao barulho do ambiente. */
+export class DetectorDeFala {
+  private ruido = 0.008;
+  private falando = false;
+  private silencio = 0;
+  private forte = 0;
+  private antes: Float32Array[] = [];
+  private blocos: Float32Array[] = [];
+
+  constructor(private readonly taxa: number, private readonly aoTerminar: (blocos: Float32Array[]) => void) {}
+
+  receber(b: Float32Array): void {
+    const v = volume(b);
+    const ms = (b.length / this.taxa) * 1000;
+    const alto = v > Math.max(0.012, this.ruido * 3);
+    if (!this.falando) {
+      if (!alto) this.ruido = this.ruido * 0.95 + v * 0.05;
+      this.antes.push(b);
+      if (this.antes.length > 8) this.antes.shift();
+      this.forte = alto ? this.forte + ms : 0;
+      if (this.forte > 90) { this.falando = true; this.silencio = 0; this.blocos = this.antes; this.antes = []; }
+      return;
+    }
+    this.blocos.push(b);
+    this.silencio = alto ? 0 : this.silencio + ms;
+    const duracao = (this.blocos.length * b.length / this.taxa) * 1000;
+    if (this.silencio < 800 && duracao < 25_000) return;
+    const pronta = this.blocos;
+    this.falando = false;
+    this.forte = 0;
+    this.blocos = [];
+    if (duracao - this.silencio > 250) this.aoTerminar(pronta);
+  }
+}
+
+/** Abre o microfone para medir o volume e, no modo local, entregar os blocos de som. */
+export async function abrirMicrofone(aoBloco?: (b: Float32Array, taxa: number) => void): Promise<() => void> {
+  const fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const ctx = audio();
+  const fonte = ctx.createMediaStreamSource(fluxo);
+  const no = await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`).then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0 }));
+  no.port.onmessage = (e: MessageEvent<Float32Array>) => {
+    nivel.microfone = Math.min(1, volume(e.data) * 9);
+    aoBloco?.(e.data, ctx.sampleRate);
+  };
+  fonte.connect(no);
+  return () => { fonte.disconnect(); no.port.onmessage = null; no.disconnect(); fluxo.getTracks().forEach((t) => t.stop()); nivel.microfone = 0; };
+}

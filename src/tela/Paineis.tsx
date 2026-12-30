@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { falarQuando } from '../../nucleo/datas';
+import { acao, enviar, useEstado } from '../estado';
+import { Icone } from './Icones';
+
+const GB = 1024 ** 3;
+const curto = (iso: string) => falarQuando(new Date(iso), new Date());
+
+export function PainelDia() {
+  const r = useEstado((s) => s.retrato)!;
+  const [nova, setNova] = useState('');
+  const agora = Date.now();
+  const proximos = [
+    ...r.compromissos.filter((c) => +new Date(c.inicio) > agora - 30 * 60_000).map((c) => ({ id: c.id, texto: c.titulo, quando: c.inicio, tipo: 'agenda' as const })),
+    ...r.lembretes.filter((l) => !l.avisado).map((l) => ({ id: l.id, texto: l.texto, quando: l.quando, tipo: 'relogio' as const })),
+  ].sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, 5);
+  const tarefas = [...r.tarefas].sort((a, b) => Number(a.feita) - Number(b.feita)).slice(0, 12);
+  return (
+    <>
+      <section className="painel">
+        <h2>A seguir</h2>
+        {!proximos.length && <p className="nada">Nada marcado. Diga "marca dentista amanhã às 9".</p>}
+        <ul className="proximos">
+          {proximos.map((p) => (
+            <li key={p.id}><Icone n={p.tipo} /><div><b>{p.texto}</b><span>{curto(p.quando)}</span></div>
+              <button aria-label={`Remover ${p.texto}`} onClick={() => (p.tipo === 'agenda' ? acao('cancelar_compromisso', { titulo: p.texto }) : acao('cancelar_lembrete', { texto: p.texto }))}><Icone n="fechar" /></button></li>
+          ))}
+        </ul>
+      </section>
+      <section className="painel cresce">
+        <h2>Tarefas <em>{r.tarefas.filter((t) => !t.feita).length}</em></h2>
+        <ul className="tarefas">
+          {tarefas.map((t) => (
+            <li key={t.id} className={t.feita ? 'feita' : ''}>
+              <button className="marcar" aria-label={t.feita ? `${t.texto}, feita` : `Concluir ${t.texto}`} disabled={t.feita} onClick={() => acao('concluir_tarefa', { texto: t.texto })}>{t.feita && <Icone n="ok" />}</button>
+              <span>{t.texto}</span>
+              <button aria-label={`Apagar ${t.texto}`} onClick={() => acao('apagar_tarefa', { texto: t.texto })}><Icone n="fechar" /></button>
+            </li>
+          ))}
+        </ul>
+        <form className="nova" onSubmit={(e) => { e.preventDefault(); if (nova.trim()) { acao('criar_tarefa', { texto: nova.trim() }); setNova(''); } }}>
+          <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" maxLength={300} /><button aria-label="Adicionar tarefa" disabled={!nova.trim()}><Icone n="mais" /></button>
+        </form>
+      </section>
+    </>
+  );
+}
+
+function Medidor({ nome, valor, texto, serie }: { nome: string; valor: number; texto: string; serie: number[] }) {
+  const pontos = serie.map((v, i) => `${(i / 39) * 100},${24 - Math.min(100, v) * 0.22}`).join(' ');
+  return (
+    <div className={`medidor${valor > 90 ? ' alto' : ''}`}>
+      <div><span>{nome}</span><b>{Math.round(valor)}<small>%</small></b></div>
+      <svg viewBox="0 0 100 25" preserveAspectRatio="none" aria-hidden="true"><polyline points={pontos} /></svg>
+      <small>{texto}</small>
+    </div>
+  );
+}
+
+export function PainelPc() {
+  const pc = useEstado((s) => s.pc);
+  const h = useEstado((s) => s.historicoPc);
+  if (!pc) return null;
+  const g = pc.gpu;
+  const gb = (n: number) => (n / GB).toLocaleString('pt-BR', { maximumFractionDigits: n < 10 * GB ? 1 : 0 });
+  return (
+    <section className="painel">
+      <h2>Este PC</h2>
+      <Medidor nome="Processador" valor={pc.cpu} serie={h.map((x) => x.cpu)} texto={`ligado há ${Math.floor(pc.ligadoHa / 3600)} h`} />
+      <Medidor nome="Memória" valor={(pc.ramUsada / pc.ramTotal) * 100} serie={h.map((x) => (x.ramUsada / x.ramTotal) * 100)} texto={`${gb(pc.ramUsada)} de ${gb(pc.ramTotal)} GB`} />
+      {g && <Medidor nome="Vídeo" valor={g.uso} serie={h.map((x) => x.gpu?.uso ?? 0)} texto={`${gb(g.memoriaUsada)} de ${gb(g.memoriaTotal)} GB, ${Math.round(g.temperatura)} °C`} />}
+      <ul className="discos">{pc.discos.map((d) => <li key={d.nome} className={d.livre / d.total < 0.1 ? 'cheio' : ''}><span>{d.nome}</span><i style={{ '--v': 1 - d.livre / d.total } as React.CSSProperties} /><small>{gb(d.livre)} GB livres</small></li>)}</ul>
+    </section>
+  );
+}
+
+export function PainelRegistro() {
+  const r = useEstado((s) => s.retrato)!;
+  const [aberto, setAberto] = useState('');
+  return (
+    <>
+      {r.servicos.length > 0 && (
+        <section className="painel">
+          <h2>Serviços</h2>
+          <ul className="servicos">
+            {r.servicos.slice(0, 4).map((s) => (
+              <li key={s.id} className={s.estado}>
+                <button className="linha" aria-expanded={aberto === s.id} onClick={() => setAberto(aberto === s.id ? '' : s.id)}><b>{s.pedido}</b><span>{s.agente === 'opencode' ? 'OpenCode' : 'Claude Code'}, {s.estado === 'rodando' ? s.andamento.toLowerCase() : s.estado}</span></button>
+                {s.estado === 'rodando' && <button aria-label="Cancelar serviço" onClick={() => enviar({ tipo: 'cancelar_servico', id: s.id })}><Icone n="parar" /></button>}
+                {aberto === s.id && <pre>{s.resultado ?? s.pasta}{s.negadas ? `\n\n${s.negadas} ações negadas pelas permissões.` : ''}</pre>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="painel cresce">
+        <h2>O que eu fiz</h2>
+        {!r.atividades.length && <p className="nada">Cada ação minha fica anotada aqui, e muitas dá para desfazer.</p>}
+        <ul className="registro">
+          {r.atividades.slice(0, 20).map((a) => (
+            <li key={a.id} className={a.resultado}>
+              <time>{new Date(a.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
+              <div><b>{a.titulo}{a.resultado === 'negada' ? ', não autorizado' : a.resultado === 'erro' ? ', com erro' : a.resultado === 'desfeita' ? ', desfeito' : ''}</b><span>{a.resumo}</span></div>
+              {a.podeDesfazer && <button aria-label={`Desfazer ${a.titulo}`} title="Desfazer" onClick={() => enviar({ tipo: 'desfazer', id: a.id })}><Icone n="voltar" /></button>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}

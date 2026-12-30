@@ -1,0 +1,36 @@
+import type { DoCliente, DoServidor } from '../nucleo/protocolo';
+import { definirEnvio, receber, useEstado } from './estado';
+
+type Ouvinte = (m: DoServidor) => void;
+const ouvintes = new Set<Ouvinte>([receber]);
+/** A voz também acompanha as mensagens, sem passar pelo React. */
+export const aoReceber = (fn: Ouvinte): (() => void) => { ouvintes.add(fn); return () => void ouvintes.delete(fn); };
+export const entregar = (m: DoServidor): void => ouvintes.forEach((fn) => fn(m));
+
+/** O token chega depois do # e sai da barra de endereço na hora. */
+export function pegarToken(): string {
+  const novo = /^#t=([\w-]+)$/.exec(location.hash)?.[1];
+  if (novo) {
+    sessionStorage.setItem('menoli-token', novo);
+    history.replaceState(null, '', location.pathname);
+  }
+  return novo ?? sessionStorage.getItem('menoli-token') ?? '';
+}
+
+export function ligar(token: string): void {
+  if (!token) return useEstado.setState({ ligado: 'sem-token' });
+  let espera = 500;
+  const conectar = () => {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    definirEnvio((m: DoCliente) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); });
+    ws.onopen = () => { espera = 500; ws.send(JSON.stringify({ tipo: 'entrar', token } satisfies DoCliente)); };
+    ws.onmessage = (e) => entregar(JSON.parse(String(e.data)) as DoServidor);
+    ws.onclose = (e) => {
+      if (e.code === 4401) return useEstado.setState({ ligado: 'sem-token' });
+      useEstado.setState({ ligado: 'caiu', servidor: 'dormindo', confirmacao: null });
+      setTimeout(conectar, espera);
+      espera = Math.min(espera * 2, 8000);
+    };
+  };
+  conectar();
+}

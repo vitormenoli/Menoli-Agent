@@ -1,0 +1,122 @@
+import { Assistente } from '../../nucleo/assistente';
+import { juntarConfig } from '../../nucleo/config';
+import { Deposito } from '../../nucleo/deposito';
+import { esquema } from '../../nucleo/esquema';
+import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
+import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
+import { ferramentasDoPc } from '../../nucleo/ferramentas/pc';
+import { Registro } from '../../nucleo/ferramentas/registro';
+import type { DoCliente, Retrato } from '../../nucleo/protocolo';
+import { CATALOGO, provedorPorId } from '../../nucleo/provedores/catalogo';
+import type { Passo, PedidoPasso, Provedor } from '../../nucleo/provedores/tipos';
+import { normalizar } from '../../nucleo/texto';
+import type { EstadoPc, Servico } from '../../nucleo/tipos';
+import { definirEnvio } from '../estado';
+import { entregar } from '../ligacao';
+
+const esperar = (ms: number, sinal?: AbortSignal) => new Promise<void>((ok, falha) => {
+  const t = setTimeout(ok, ms);
+  sinal?.addEventListener('abort', () => { clearTimeout(t); falha(new Error('cancelado')); });
+});
+
+/** Respostas prontas. Não é uma IA: é o que dá para mostrar em uma página sem servidor. */
+const FALAS: Array<[RegExp, string]> = [
+  [/\b(?:oi|ola|e ai|bom dia|boa tarde|boa noite)\b/, 'Oi! Tudo certo por aqui. Esta é a demonstração, então meu cérebro é simulado. Mas tarefas, lembretes, agenda e permissões funcionam de verdade nesta aba.'],
+  [/\bpiada\b/, 'Por que o programador confunde Natal com Halloween? Porque outubro 31 é igual a dezembro 25. Em octal e decimal, claro.'],
+  [/\b(?:quem e voce|seu nome|se apresenta)\b/, 'Eu sou o Menoli, um assistente que roda no seu PC. Você escolhe meu nome, minha cor e qual IA pensa por mim: na nuvem, em um roteador ou local, com o Ollama.'],
+  [/\b(?:segur|privac|dados)\w*/, 'Eu fico só no seu computador. Suas chaves não vão para o navegador, e tudo que é sensível pede a sua confirmação antes.'],
+  [/\b(?:instala|baixa|como uso|comecar)\w*/, 'É rápido: clone o repositório do GitHub, rode npm install e depois npm start. O assistente de primeira vez cuida do resto.'],
+];
+
+class CerebroSimulado implements Provedor {
+  readonly id = 'demo';
+  listarModelos = async () => ['cerebro-simulado'];
+  async passo(p: PedidoPasso): Promise<Passo> {
+    const ultima = p.mensagens.at(-1);
+    const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
+    await esperar(1100, p.sinal);
+    const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
+    for (const palavra of texto.split(/(?<= )/)) { await esperar(38, p.sinal); p.aoTexto(palavra); }
+    return { texto, chamadas: [] };
+  }
+}
+
+export function ligarDemo(): void {
+  const agora = new Date();
+  const em = (h: number, m = 0, dias = 0) => new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + dias, h, m).toISOString();
+  const deposito = new Deposito();
+  deposito.mudar((d) => {
+    d.config = juntarConfig(d.config, { cerebro: 'ollama', primeiraVez: false, voz: { falar: 'desligado' }, trabalhador: { pastas: ['~/projetos/site'] } });
+    d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
+    d.compromissos = [{ id: 'c1', titulo: 'Reunião com a equipe', inicio: new Date(+agora + 95 * 60_000).toISOString() }, { id: 'c2', titulo: 'Dentista', inicio: em(9, 30, 1) }];
+    d.lembretes = [{ id: 'l1', texto: 'Beber água', quando: new Date(+agora + 25 * 60_000).toISOString(), avisado: false }];
+  });
+
+  const servicos: Servico[] = [];
+  const onda = (base: number, amplitude: number, periodo: number) => base + amplitude * Math.sin(Date.now() / periodo) + Math.random() * 4;
+  const GB = 1024 ** 3;
+  const pc = async (): Promise<EstadoPc> => ({
+    cpu: onda(28, 14, 5200), ramUsada: onda(14, 0.8, 9000) * GB, ramTotal: 32 * GB, ligadoHa: 12_600,
+    discos: [{ nome: 'C:', livre: 412 * GB, total: 1000 * GB }, { nome: 'D:', livre: 96 * GB, total: 1000 * GB }],
+    gpu: { nome: 'Placa simulada', uso: onda(36, 22, 7400), memoriaUsada: 5.2 * GB, memoriaTotal: 12 * GB, temperatura: onda(54, 5, 9000) },
+  });
+  const registro = new Registro([
+    ...ferramentasDoDia(), ...ferramentasDeMemoria(),
+    ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
+    {
+      nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode.',
+      parametros: esquema({ pedido: { type: 'string', description: 'Pedido' }, agente: { type: 'string', description: 'Agente' } }, ['pedido']),
+      detalhe: (a) => `${a.agente === 'opencode' ? 'OpenCode' : 'Claude Code'} em ~/projetos/site\nModo: só analisar, sem mudar arquivos\n\n${String(a.pedido)}`,
+      executar: (a) => {
+        const s: Servico = { id: crypto.randomUUID(), agente: a.agente === 'opencode' ? 'opencode' : 'claude-code', pasta: '~/projetos/site', pedido: String(a.pedido), estado: 'rodando', andamento: 'Lendo os arquivos', inicio: new Date().toISOString() };
+        servicos.unshift(s);
+        setTimeout(() => { s.andamento = 'Escrevendo o plano'; mandar(); }, 3000);
+        setTimeout(() => {
+          Object.assign(s, { estado: 'pronto', andamento: '', fim: new Date().toISOString(), resultado: 'Serviço simulado. No seu PC, aqui aparece o relatório do agente.' });
+          mandar();
+          entregar({ tipo: 'aviso', titulo: 'Agente terminou', texto: 'Terminei o serviço simulado.', falar: true, tom: 'ok' });
+        }, 7000);
+        return { texto: 'Mandei para o agente. Te aviso quando terminar.' };
+      },
+    },
+  ]);
+  const cerebro = new CerebroSimulado();
+  const assistente = new Assistente({ deposito, registro, emitir: entregar, provedor: async () => cerebro, nomeProvedor: () => 'Cérebro simulado' });
+
+  const retrato = (): Retrato => {
+    const d = structuredClone(deposito.ler());
+    return {
+      versao: 'demo', demonstracao: true, ...d, servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba',
+      provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
+      ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
+    };
+  };
+  let pendente = false;
+  const mandar = () => {
+    if (pendente) return;
+    pendente = true;
+    queueMicrotask(() => { pendente = false; entregar({ tipo: 'retrato', retrato: retrato() }); });
+  };
+  deposito.eventos.em('mudou', mandar);
+  const mandarPc = () => void pc().then((e) => entregar({ tipo: 'pc', pc: e }));
+
+  definirEnvio((m: DoCliente) => {
+    switch (m.tipo) {
+      case 'falar': return void assistente.falar(m.id, m.texto);
+      case 'confirmar': return assistente.confirmar(m.id, m.aceita);
+      case 'cancelar': return assistente.cancelar();
+      case 'nova_conversa': return assistente.novaConversa();
+      case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
+      case 'desfazer': return void assistente.desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
+      case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
+      case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
+      case 'modelos': return entregar({ tipo: 'modelos', provedor: m.provedor, modelos: ['cerebro-simulado'] });
+      case 'testar': return void setTimeout(() => entregar({ tipo: 'teste', provedor: m.provedor, ok: true, texto: `Teste simulado de ${provedorPorId(m.provedor)?.nome ?? m.provedor}.` }), 700);
+      default:
+    }
+  });
+  mandar();
+  mandarPc();
+  setInterval(mandarPc, 2500);
+  setInterval(() => assistente.tique(), 2000);
+}

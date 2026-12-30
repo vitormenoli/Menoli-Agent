@@ -1,0 +1,203 @@
+import { useEffect, useRef, useState } from 'react';
+import { Cena } from '../cena/Cena';
+import { dizer, enviar, estadoVisual, fecharRecado, useEstado } from '../estado';
+import type { ControleDeVoz } from '../voz/controle';
+import { Configuracoes } from './Configuracoes';
+import { Icone } from './Icones';
+import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
+import { PrimeiraVez } from './PrimeiraVez';
+import { Janela } from './Pecas';
+
+const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
+
+function Palco() {
+  const caixa = useRef<HTMLDivElement>(null);
+  const cena = useRef<Cena | null>(null);
+  const [semVideo, setSemVideo] = useState(false);
+  const config = useEstado((s) => s.retrato?.config);
+  const estado = useEstado(estadoVisual);
+  useEffect(() => {
+    try { cena.current = new Cena(caixa.current!); } catch { setSemVideo(true); }
+    return () => { cena.current?.fechar(); cena.current = null; };
+  }, []);
+  useEffect(() => { if (config) cena.current?.configurar(config); }, [config?.tema, config?.corpo, config?.qualidade]);
+  useEffect(() => { cena.current?.mostrar(estado); }, [estado]);
+  // O erro some sozinho depois de um instante.
+  const erroAte = useEstado((s) => s.erroAte);
+  useEffect(() => {
+    if (!erroAte) return;
+    const t = setTimeout(() => useEstado.setState({ erroAte: 0 }), Math.max(0, erroAte - Date.now()));
+    return () => clearTimeout(t);
+  }, [erroAte]);
+  return <div className="palco" ref={caixa}>{semVideo && <div className={`nucleo-simples ${estado}`} />}</div>;
+}
+
+function Relogio() {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(t); }, []);
+  return (
+    <time className="relogio">
+      <b>{agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b>
+      <span>{agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+    </time>
+  );
+}
+
+function Legenda() {
+  const falas = useEstado((s) => s.falas);
+  const parcial = useEstado((s) => s.parcial);
+  const passo = useEstado((s) => s.passo);
+  const servidor = useEstado((s) => s.servidor);
+  const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
+  const caixa = useRef<HTMLDivElement>(null);
+  const pergunta = falas.findLast((f) => f.de === 'voce');
+  const ultima = falas.at(-1);
+  const resposta = ultima?.de === 'assistente' ? ultima : undefined;
+  useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
+  return (
+    <div className="legenda">
+      {parcial ? <p className="ouvido">{parcial}…</p> : pergunta && <p className="ouvido">{pergunta.texto}</p>}
+      {resposta ? (
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 ? ' longa' : ''}`} ref={caixa} role="status">
+          {resposta.texto.replace(/\*\*/g, '')}
+        </div>
+      ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
+        : !pergunta && !parcial && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
+      {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
+    </div>
+  );
+}
+
+const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
+
+function Comando({ voz }: { voz: ControleDeVoz }) {
+  const [texto, setTexto] = useState('');
+  const estado = useEstado(estadoVisual);
+  const escutando = useEstado((s) => s.escutando);
+  const semFalas = useEstado((s) => s.falas.length === 0);
+  const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
+  const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
+  const avisoVoz = useEstado((s) => s.avisoVoz);
+  const campo = useRef<HTMLInputElement>(null);
+  const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const digitando = e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+      if (e.key === 'Escape' && useEstado.getState().janela === 'nenhuma' && !useEstado.getState().confirmacao) voz.interromper();
+      else if (e.key === '/' && !digitando) { e.preventDefault(); campo.current?.focus(); }
+      else if (e.code === 'Space' && e.ctrlKey) { e.preventDefault(); voz.alternar(); }
+    };
+    addEventListener('keydown', tecla);
+    return () => removeEventListener('keydown', tecla);
+  }, [voz]);
+  return (
+    <div className="comando">
+      {semFalas && <div className="sugestoes">{SUGESTOES.map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
+      {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
+      <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) { voz.falante.calar(); dizer(texto); setTexto(''); } }}>
+        <button type="button" className={`mic${escutando ? ' ativo' : ''}`} aria-label={escutando ? 'Parar de ouvir' : 'Falar'} aria-pressed={escutando} title="Falar (Ctrl+Espaço)" onClick={() => voz.alternar()}><Icone n="mic" /></button>
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={8000} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : sempre ? `Diga "${nome}" ou escreva` : `Peça algo para ${nome}`} />
+        {ocupado
+          ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
+          : <button className="enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone n="enviar" /></button>}
+      </form>
+    </div>
+  );
+}
+
+function Confirmacao() {
+  const p = useEstado((s) => s.confirmacao);
+  const nao = useRef<HTMLButtonElement>(null);
+  useEffect(() => { nao.current?.focus(); }, [p?.id]);
+  if (!p) return null;
+  const responder = (aceita: boolean) => enviar({ tipo: 'confirmar', id: p.id, aceita });
+  return (
+    <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); responder(false); } }}>
+      <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
+        <h2 id="conf-t">{p.titulo}?</h2>
+        {p.motivo && <p className="motivo">{p.motivo}</p>}
+        <pre id="conf-d">{p.detalhe}</pre>
+        <footer>
+          <button ref={nao} onClick={() => responder(false)}>Não</button>
+          <button className="principal" onClick={() => responder(true)}>Autorizar uma vez</button>
+        </footer>
+        <i className="prazo" key={p.id} />
+      </section>
+    </div>
+  );
+}
+
+function Conversa() {
+  const falas = useEstado((s) => s.falas);
+  const nome = useEstado((s) => s.retrato?.config.nome);
+  const fim = useRef<HTMLDivElement>(null);
+  useEffect(() => fim.current?.scrollIntoView(), [falas.length]);
+  return (
+    <Janela titulo="Conversa" estreita>
+      <div className="rolar conversa">
+        {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
+        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b><p>{f.texto}</p></article>)}
+        <div ref={fim} />
+      </div>
+      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], gasto: 0 }); }}>Começar conversa nova</button></footer>
+    </Janela>
+  );
+}
+
+function Recados() {
+  const recados = useEstado((s) => s.recados);
+  return (
+    <div className="recados" aria-live="polite">
+      {recados.map((r) => <div key={r.id} className={`recado ${r.tom}`}><b>{r.titulo}</b><p>{r.texto}</p><button aria-label="Fechar" onClick={() => fecharRecado(r.id)}><Icone n="fechar" /></button></div>)}
+    </div>
+  );
+}
+
+export function App({ voz }: { voz: ControleDeVoz }) {
+  const retrato = useEstado((s) => s.retrato);
+  const ligado = useEstado((s) => s.ligado);
+  const estado = useEstado(estadoVisual);
+  const janela = useEstado((s) => s.janela);
+  const gasto = useEstado((s) => s.gasto);
+  const [gaveta, setGaveta] = useState(false);
+  const tema = retrato?.config.tema ?? 'verde';
+  useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
+  useEffect(() => { if (retrato) document.title = retrato.config.nome; }, [retrato?.config.nome]);
+
+  if (ligado === 'sem-token') return (
+    <main className="fora"><h1>Esta janela perdeu a chave de acesso</h1><p>O assistente só atende a janela aberta por ele. No terminal, dentro da pasta do projeto, rode de novo:</p><code>npm start</code></main>
+  );
+  const cerebro = retrato && (retrato.config.cerebro === 'comandos' ? null : retrato.provedores.find((p) => p.id === retrato.config.cerebro));
+  const mudo = retrato?.config.voz.falar === 'desligado';
+  return (
+    <>
+      <Palco />
+      {retrato && (
+        <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
+          <header className="topo">
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${estado}`}>{ligado === 'caiu' ? 'Reconectando' : NOMES[estado]}</p></div>
+            <Relogio />
+            <nav>
+              <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
+                <i className={cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
+              </button>
+              <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? 'navegador' : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
+              <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
+              <button aria-label="Configurações" title="Configurações" onClick={() => useEstado.setState({ janela: 'config' })}><Icone n="ajustes" /></button>
+              <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
+            </nav>
+          </header>
+          <aside className="lado esquerdo"><PainelDia /></aside>
+          <main className="centro"><Legenda /><Comando voz={voz} /></main>
+          <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
+          {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="https://github.com/vitormenoli/menoli-assistente" rel="noreferrer">Baixe no GitHub</a> para usar de verdade.</p>}
+        </div>
+      )}
+      {janela === 'config' && <Configuracoes />}
+      {janela === 'conversa' && <Conversa />}
+      {retrato?.config.primeiraVez && <PrimeiraVez />}
+      <Confirmacao />
+      <Recados />
+    </>
+  );
+}

@@ -1,0 +1,277 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import type { Config, EstadoNucleo } from '../../nucleo/tipos';
+import { nivel } from '../voz/audio';
+import { Avatar } from './Avatar';
+import { MODOS, PALETAS } from './paletas';
+
+const RUIDO = /* glsl */ `
+vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;} vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);} vec4 raiz(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float ruido(vec3 v){const vec2 C=vec2(1./6.,1./3.);const vec4 D=vec4(0.,.5,1.,2.);
+vec3 i=floor(v+dot(v,C.yyy));vec3 x0=v-i+dot(i,C.xxx);vec3 g=step(x0.yzx,x0.xyz);vec3 l=1.-g;vec3 i1=min(g.xyz,l.zxy);vec3 i2=max(g.xyz,l.zxy);
+vec3 x1=x0-i1+C.xxx;vec3 x2=x0-i2+C.yyy;vec3 x3=x0-D.yyy;i=mod289(i);
+vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+float n_=.142857142857;vec3 ns=n_*D.wyz-D.xzx;vec4 j=p-49.*floor(p*ns.z*ns.z);vec4 x_=floor(j*ns.z);vec4 y_=floor(j-7.*x_);
+vec4 x=x_*ns.x+ns.yyyy;vec4 y=y_*ns.x+ns.yyyy;vec4 h=1.-abs(x)-abs(y);vec4 b0=vec4(x.xy,y.xy);vec4 b1=vec4(x.zw,y.zw);
+vec4 s0=floor(b0)*2.+1.;vec4 s1=floor(b1)*2.+1.;vec4 sh=-step(h,vec4(0.));vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+vec3 p0=vec3(a0.xy,h.x);vec3 p1=vec3(a0.zw,h.y);vec3 p2=vec3(a1.xy,h.z);vec3 p3=vec3(a1.zw,h.w);
+vec4 norm=raiz(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}`;
+
+const PONTOS_V = /* glsl */ `
+attribute float sorte; uniform float tempo,onda,aperto,som,caos,tamanho; varying float vLuz,vBorda; ${RUIDO}
+void main(){
+  vec3 n=normalize(position);
+  float r=ruido(n*1.7+vec3(0.,tempo*.35,tempo*.2));
+  float fino=ruido(n*5.+tempo*.8);
+  float d=1.+r*onda*(1.+som*2.2)+fino*(.015+som*.13);
+  d+=caos*.28*step(.86,sorte)*ruido(vec3(sorte*90.,tempo*2.,0.));
+  float solta=smoothstep(.93,1.,sorte)*(.25+som*.9);
+  vec3 p=n*length(position)*aperto*(d+solta*abs(fino));
+  vec4 mv=modelViewMatrix*vec4(p,1.);
+  vec3 vn=normalize(normalMatrix*n);
+  vBorda=1.-abs(vn.z);
+  vLuz=.35+.65*smoothstep(-.4,.7,r+som*.8);
+  gl_PointSize=tamanho*(.55+sorte*.9+som*.7)/-mv.z;
+  gl_Position=projectionMatrix*mv;
+}`;
+const PONTOS_F = /* glsl */ `
+uniform vec3 base,claro; uniform float brilho,opaco; varying float vLuz,vBorda;
+void main(){
+  float a=smoothstep(.5,.08,length(gl_PointCoord-.5)); if(a<.02)discard;
+  vec3 c=mix(base,claro,vLuz*vLuz*.55+vBorda*.25);
+  gl_FragColor=vec4(c*brilho*(.35+vBorda*1.05),a*(.18+vLuz*.62)*mix(.35+vBorda*.65,1.,opaco));
+  #include <colorspace_fragment>
+
+}`;
+const MIOLO_V = /* glsl */ `uniform float tempo,som,onda; varying vec3 vN,vV; varying float vR; ${RUIDO}
+void main(){vec3 n=normalize(position);vR=ruido(n*2.2+tempo*.5);vec3 p=position*(1.+vR*(onda*.7+som*.25));vec4 mv=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*n);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
+const MIOLO_F = /* glsl */ `uniform vec3 base,claro;uniform float brilho,som,opaco;varying vec3 vN,vV;varying float vR;
+void main(){float f=pow(1.-max(dot(vN,vV),0.),2.2);float veio=smoothstep(.06,0.,abs(vR))*.55;vec3 c=mix(mix(base*.16,base*1.5+.12,opaco),claro,f*.75+veio*(.5+som));gl_FragColor=vec4(c*mix(brilho,1.,opaco),mix(.32,.55,opaco)+f*.6+veio*.3);
+#include <colorspace_fragment>
+}`;
+
+interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBasicMaterial; opacidade: number }
+
+/** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
+export class Cena {
+  private readonly render: THREE.WebGLRenderer;
+  private readonly cena = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
+  private readonly conjunto = new THREE.Group();
+  private readonly nucleo = new THREE.Group();
+  private readonly avatar = new Avatar();
+  private readonly uni = {
+    tempo: { value: 0 }, onda: { value: 0.07 }, aperto: { value: 1 }, som: { value: 0 }, caos: { value: 0 }, brilho: { value: 0.6 }, opaco: { value: 0 }, tamanho: { value: 20 },
+    base: { value: new THREE.Color() }, claro: { value: new THREE.Color() },
+  };
+  private pontos: THREE.Points | null = null;
+  private aneis: Anel[] = [];
+  private poeira: THREE.Points | null = null;
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private estado: EstadoNucleo = 'dormindo';
+  private config: Pick<Config, 'tema' | 'corpo' | 'qualidade'> | null = null;
+  private readonly alvo = { base: new THREE.Color(), claro: new THREE.Color() };
+  private readonly ponteiro = new THREE.Vector2();
+  private antes = 0;
+  private quadro = 0;
+  private entrada = 0;
+  private readonly calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly observador: ResizeObserver;
+
+  constructor(private readonly caixa: HTMLElement) {
+    this.render = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
+    this.render.toneMapping = THREE.ACESFilmicToneMapping;
+    this.render.domElement.setAttribute('aria-hidden', 'true');
+    caixa.append(this.render.domElement);
+    this.camera.position.set(0, 0, 9);
+    this.conjunto.add(this.nucleo, this.avatar.grupo);
+    this.cena.add(this.conjunto, new THREE.HemisphereLight('#ffffff', '#1c2a20', 0.75));
+    const sol = new THREE.DirectionalLight('#fff4e6', 1.15);
+    sol.position.set(3, 4, 6);
+    this.cena.add(sol);
+    this.conjunto.position.y = 0.42;
+    this.nucleo.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.92, 24), new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: MIOLO_V, fragmentShader: MIOLO_F, transparent: true, depthWrite: false })));
+    this.observador = new ResizeObserver(() => this.medir());
+    this.observador.observe(caixa);
+    addEventListener('pointermove', this.mover, { passive: true });
+    document.addEventListener('visibilitychange', this.visivel);
+  }
+
+  private mover = (e: PointerEvent): void => { this.ponteiro.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
+  private visivel = (): void => {
+    cancelAnimationFrame(this.quadro);
+    if (!document.hidden) { this.antes = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
+  };
+
+  mostrar(estado: EstadoNucleo): void { this.estado = estado; }
+
+  configurar(c: Pick<Config, 'tema' | 'corpo' | 'qualidade'>): void {
+    const novaQualidade = c.qualidade !== this.config?.qualidade;
+    const novoTema = c.tema !== this.config?.tema;
+    const primeira = !this.config;
+    this.config = { tema: c.tema, corpo: c.corpo, qualidade: c.qualidade };
+    const p = PALETAS[c.tema];
+    this.alvo.base.set(p.base);
+    this.alvo.claro.set(p.brilho);
+    if (primeira) { this.uni.base.value.copy(this.alvo.base); this.uni.claro.value.copy(this.alvo.claro); }
+    if (novoTema) {
+      this.cena.background = new THREE.Color(p.fundo);
+      this.cena.fog = new THREE.Fog(p.fundo, 9, 19);
+      this.uni.opaco.value = c.tema === 'claro' ? 1 : 0;
+    }
+    if (novaQualidade || novoTema) this.montar();
+    this.medir();
+  }
+
+  private montar(): void {
+    const q = this.config!.qualidade;
+    const claro = this.config!.tema === 'claro';
+    for (const o of [this.pontos, this.poeira]) if (o) { o.removeFromParent(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+    for (const a of this.aneis) { a.grupo.removeFromParent(); a.grupo.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); a.material.dispose(); }
+
+    const n = { leve: 5000, normal: 14_000, alta: 30_000 }[q];
+    const pos = new Float32Array(n * 3);
+    const sorte = new Float32Array(n);
+    const ouro = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (2 * (i + 0.5)) / n;
+      const r = Math.sqrt(1 - y * y);
+      const raio = i % 5 === 0 ? 1.28 : 1.62;
+      pos.set([Math.cos(ouro * i) * r * raio, y * raio, Math.sin(ouro * i) * r * raio], i * 3);
+      sorte[i] = Math.random();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('sorte', new THREE.BufferAttribute(sorte, 1));
+    this.pontos = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: PONTOS_V, fragmentShader: PONTOS_F, transparent: true, depthWrite: false, blending: claro ? THREE.NormalBlending : THREE.AdditiveBlending }));
+    this.nucleo.add(this.pontos);
+
+    this.aneis = [
+      this.anel(2.18, 180, 0.05, [1.25, 0.1, 0], 0.16, 0.8, 0.78),
+      this.anel(2.42, 96, 0.12, [1.42, -0.34, 0.2], -0.1, 0.65, 0.55),
+      this.anel(2.72, 260, 0.035, [1.12, 0.42, -0.3], 0.07, 0.42, 0.9),
+    ];
+
+    const m = q === 'leve' ? 120 : 360;
+    const po = new Float32Array(m * 3);
+    for (let i = 0; i < m; i++) po.set([(Math.random() - 0.5) * 20, (Math.random() - 0.5) * 12, -Math.random() * 9 - 1], i * 3);
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(po, 3));
+    this.poeira = new THREE.Points(pg, new THREE.PointsMaterial({ color: this.alvo.base, size: 0.025, transparent: true, opacity: claro ? 0.4 : 0.3, depthWrite: false }));
+    this.cena.add(this.poeira);
+
+    this.composer?.dispose();
+    this.composer = null;
+    if (q !== 'leve' && !claro) {
+      this.composer = new EffectComposer(this.render, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 }));
+      this.composer.addPass(new RenderPass(this.cena, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.65, 0.22);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
+    }
+  }
+
+  /** Anel de tracinhos, com falhas, como o mostrador de um instrumento. */
+  private anel(raio: number, partes: number, alto: number, giro: [number, number, number], velocidade: number, opacidade: number, cheio: number): Anel {
+    const v: number[] = [];
+    for (let i = 0; i < partes; i++) {
+      if (((i / partes) * 3) % 1 > cheio) continue;
+      const a = (i / partes) * Math.PI * 2;
+      const t = alto * (i % 10 === 0 ? 2.4 : 1);
+      const l = i % 10 === 0 ? 0.011 : 0.006;
+      const ponto = (r: number, lado: number) => [Math.cos(a) * r - Math.sin(a) * lado, Math.sin(a) * r + Math.cos(a) * lado, 0];
+      const [p, q, r, s] = [ponto(raio, -l), ponto(raio + t, -l), ponto(raio + t, l), ponto(raio, l)] as [number[], number[], number[], number[]];
+      v.push(...p, ...q, ...r, ...p, ...r, ...s);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    const material = new THREE.MeshBasicMaterial({ color: this.alvo.base, transparent: true, opacity: opacidade, depthWrite: false, side: THREE.DoubleSide });
+    const dentro = new THREE.Mesh(g, material);
+    const grupo = new THREE.Group();
+    grupo.rotation.set(...giro);
+    grupo.add(dentro);
+    this.conjunto.add(grupo);
+    return { grupo, velocidade, material, opacidade };
+  }
+
+  private medir(): void {
+    const { clientWidth: w, clientHeight: h } = this.caixa;
+    if (!w || !h || !this.config) return;
+    const dpr = Math.min(devicePixelRatio, { leve: 1, normal: 1.5, alta: 2 }[this.config.qualidade]);
+    this.render.setPixelRatio(dpr);
+    this.render.setSize(w, h);
+    this.composer?.setPixelRatio(dpr);
+    this.composer?.setSize(w, h);
+    this.camera.aspect = w / h;
+    // Em tela estreita a câmera recua, para os anéis não serem cortados.
+    this.camera.position.z = w / h < 1 ? 9 + (1 / (w / h) - 1) * 6 : 9;
+    this.camera.updateProjectionMatrix();
+    this.uni.tamanho.value = 17 * dpr * (h / 900);
+    if (!this.quadro) this.visivel();
+  }
+
+  private desenhar = (agora: number): void => {
+    this.quadro = requestAnimationFrame(this.desenhar);
+    // Parado, 30 quadros bastam: sobra placa de vídeo para o resto do PC.
+    if (agora - this.antes < (this.estado === 'dormindo' || this.config?.qualidade === 'leve' ? 31 : 12)) return;
+    const dt = Math.min(0.05, (agora - this.antes) / 1000);
+    this.antes = agora;
+    const u = this.uni;
+    const m = MODOS[this.estado];
+    const k = 1 - Math.exp(-dt * 4);
+    const suave = this.calmo.matches ? 0.3 : 1;
+    const som = this.estado === 'falando' ? nivel.fala : this.estado === 'ouvindo' ? nivel.microfone : 0;
+    this.entrada = Math.min(1, this.entrada + dt * 0.9);
+    const chegada = 1 - (1 - this.entrada) ** 3;
+    u.som.value += (som * suave - u.som.value) * (1 - Math.exp(-dt * 16));
+    u.tempo.value += dt * m.ritmo * suave;
+    u.onda.value += (m.onda - u.onda.value) * k;
+    u.aperto.value += (m.aperto - u.aperto.value) * k;
+    u.caos.value += (m.caos * suave - u.caos.value) * k;
+    u.brilho.value += (m.brilho - u.brilho.value) * k;
+    const p = PALETAS[this.config!.tema];
+    this.alvo.base.set(this.estado === 'erro' ? p.erro : p.base);
+    u.base.value.lerp(this.alvo.base, k);
+    u.claro.value.lerp(this.alvo.claro, k);
+
+    const comAvatar = this.config!.corpo === 'avatar';
+    const tamanho = this.nucleo.scale.x + ((comAvatar ? 0.001 : 1) - this.nucleo.scale.x) * k;
+    this.nucleo.scale.setScalar(tamanho);
+    this.nucleo.visible = tamanho > 0.02;
+    this.nucleo.rotation.y += dt * m.giro * suave;
+    this.avatar.animar(dt, this.estado, u.som.value, this.ponteiro, comAvatar, u.base.value, suave);
+    this.aneis.forEach((a, i) => {
+      a.grupo.children[0]!.rotation.z += dt * a.velocidade * (1 + m.giro * 4) * suave;
+      a.grupo.scale.setScalar(chegada * (1 + u.som.value * 0.05 * (i + 1)));
+      a.material.color.copy(u.base.value);
+      a.material.opacity = a.opacidade * (0.55 + m.brilho * 0.5) * chegada;
+    });
+    this.conjunto.scale.setScalar(0.6 + 0.4 * chegada);
+    this.conjunto.rotation.x += (this.ponteiro.y * 0.1 * suave - this.conjunto.rotation.x) * k;
+    this.conjunto.rotation.y += (this.ponteiro.x * 0.16 * suave - this.conjunto.rotation.y) * k;
+    if (this.poeira) this.poeira.rotation.z += dt * 0.006 * suave;
+    if (this.bloom) {
+      // O personagem é um objeto iluminado: brilho forte apagaria o rosto dele.
+      this.bloom.strength = comAvatar ? 0.16 : 0.42 + u.som.value * 0.35 + m.brilho * 0.12;
+      this.bloom.threshold = comAvatar ? 0.85 : 0.22;
+    }
+    if (this.composer) this.composer.render(); else this.render.render(this.cena, this.camera);
+  };
+
+  fechar(): void {
+    cancelAnimationFrame(this.quadro);
+    this.observador.disconnect();
+    removeEventListener('pointermove', this.mover);
+    document.removeEventListener('visibilitychange', this.visivel);
+    this.composer?.dispose();
+    this.cena.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } });
+    this.render.dispose();
+    this.render.domElement.remove();
+  }
+}

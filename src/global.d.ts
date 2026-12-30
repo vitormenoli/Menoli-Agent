@@ -1,0 +1,24 @@
+/// <reference types="vite/client" />
+declare const __DEMO__: boolean;
+declare module '*.css';
+
+interface ResultadoFala { readonly isFinal: boolean; readonly 0: { readonly transcript: string } }
+interface EventoFala extends Event { readonly resultIndex: number; readonly results: ArrayLike<ResultadoFala> }
+interface Reconhecimento extends EventTarget {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  processLocally?: boolean;
+  onresult: ((e: EventoFala) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: Event & { error: string }) => void) | null;
+  start(): void;
+  abort(): void;
+}
+interface OpcoesFala { langs: string[]; processLocally: boolean }
+interface ConstrutorReconhecimento {
+  new (): Reconhecimento;
+  available?(o: OpcoesFala): Promise<'available' | 'downloadable' | 'downloading' | 'unavailable'>;
+  install?(o: OpcoesFala): Promise<boolean>;
+}
+interface Window { SpeechRecognition?: ConstrutorReconhecimento; webkitSpeechRecognition?: ConstrutorReconhecimento }
