@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -154,6 +154,11 @@ const MUDA = '(?:coloca|coloque|bota|bote|poe|ponha|muda|mude|mudar|troca|troque
 const SO_DE_TOM = new RegExp(`^(?:(?:${MUDA}|volta|volte|fala|fale|falar|falando|voce|sua|seu|a|o|as|com|uma|um|de|da|do|no|na|para|pra|pro|voz|tom|mais|menos|ainda|so|agora|pouco|pouquinho|tiquinho|bem|muito|bastante|maximo|normal|padrao|original|alto|alta|baixo|baixa|sobe|suba|aumenta|aumente|abaixa|abaixe|diminui|gross[oa]|grave|encorpad[oa]|fin[oa]|fininh[oa]|agud[oa]|engross[ae]|afina|afine)(?: |$))+$`);
 const DE_FORA = /\b(?:d[oe]|n[oa]) (?:meu |minha )?(?:pc|computador|windows|mac|sistema|youtube|spotify|video|musica|jogo|navegador|chrome|obs|tv|fone|microfone|arquivo|projeto)\b/;
 
+const OUVE = '(?:pode )?(?:me )?(?:ouve|ouca|ouvir|escuta|escute|escutar|responde|responda|responder|atende|atenda|atender)';
+const CHAMAR = '(?:te )?(?:chamar|chame|falar|fale|dizer|diga)(?: (?:o |pelo )?(?:seu |teu )?nome| voce| por voce)?';
+/** "me escuta mesmo sem eu falar seu nome", "não preciso mais te chamar", "responde tudo que eu falar". */
+const SEM_CHAMAR = new RegExp(`^(?:${OUVE}(?: sempre| direto| tudo)?(?: mesmo)?(?: sem| que eu nao| se eu nao)(?: eu| precisar| ter que| de)* ${CHAMAR}|(?:eu )?nao (?:preciso|precisar|quero|precisa)(?: mais)?(?: ter que| de)* ${CHAMAR}|${OUVE} tudo (?:o )?que eu (?:falar|disser))$`);
+
 /** Só devolve algo quando entendeu mesmo. O resto segue para a IA. `recente`: ele acabou de falar ou de mudar um ajuste. */
 export function interpretarAjuste(original: string, recente = false): PedidoAjuste | null {
   const texto = limparPontas(original.normalize('NFC')).replace(/^(?:(?:voc[eê] )?pode |d[aá] (?:pra|para) |(?:eu )?quero que voc[eê] )/i, '').replace(/[, ]+(?:por favor|pfv|por gentileza)$/i, '');
@@ -181,6 +186,10 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
     if (/^(?:(?:volta|volte) a )?(?:citar|cita|cite|recomendar|recomenda|indicar|indica)\b/.test(n)) return ajuste('citar_criador', 'sim');
   }
 
+  if (SEM_CHAMAR.test(n) && /\b(?:nome|voce|tudo|te chamar|eu chamar)\b/.test(n)) return ajuste('sem_nome', 'sim');
+  if (/^(?:so (?:me )?(?:responde|responda|atende|atenda|ouve|ouca|escuta|escute)|(?:me )?(?:responde|responda|atende|atenda|ouve|ouca|escuta|escute) (?:so|somente|apenas)) (?:quando|se) eu (?:(?:te )?chamar|(?:falar|disser) (?:o )?(?:seu |teu )?nome)(?: voce)?$/.test(n)) return ajuste('sem_nome', 'não');
+  if (/^(?:espera|espere) (?:eu )?(?:terminar|acabar)(?: de falar)?(?: (?:primeiro|antes(?: de responder)?))?$|^(?:nao me corta|nao me corte|(?:para|pare) de me cortar|voce me cortou|voce (?:ta|esta) me cortando)(?: no meio)?$|^(?:espera|espere) mais(?: tempo)?(?: (?:antes de|para|pra) responder)?$/.test(n)) return ajuste('paciencia', 'esperar mais');
+  if (/^(?:responde|responda) (?:mais rapido|na hora)$|^(?:espera|espere) menos(?: tempo)?(?: (?:antes de|para|pra) responder)?$|^(?:voce )?(?:demora|ta demorando) (?:muito )?(?:para|pra) responder$/.test(n)) return ajuste('paciencia', 'esperar menos');
   if (/^(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar)$|^(?:desliga|desligue|fecha) o (?:seu )?microfone$|^(?:so )?(?:me )?(?:ouve|ouca|escuta|escute) so quando eu (?:apertar|clicar|usar)\b/.test(n)) return ajuste('escuta', 'só no atalho');
   if (/^(?:me )?(?:ouve|ouca|escuta|escute) (?:sempre|direto|o tempo todo|o tempo inteiro)$|^(?:fica|fique)(?: me)? (?:ouvindo|escutando)(?: sempre| direto| o tempo todo)?$|^(?:tira|tire|remove) (?:o |esse )?(?:apertar|botao)(?: (?:para|pra) (?:eu )?falar)?$|^(?:volta|volte) a (?:me )?(?:ouvir|escutar)$|^nao (?:precisa|precisar|quero)(?: mais)? (?:ter que |de )?(?:apertar|clicar)(?: (?:em )?(?:nada|no botao|o botao|botao))?(?: (?:para|pra) (?:eu )?falar)?$/.test(n)) return ajuste('escuta', 'sempre');
 
@@ -229,6 +238,12 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
     if (/^(?:abre|abra|inicia|inicie|liga|ligue|comeca)(?: sozinho| junto| voce)*(?: com| quando) (?:o |eu ligar o )?(?:windows|computador|pc|sistema|mac)(?: ligar| iniciar)?$/.test(n)) return ajuste('iniciar_com_o_sistema', 'sim');
   }
 
+  const direto = /^(\p{L}+)(?: (?:o|no|do|em))? modo direto$/u.exec(n)?.[1];
+  if (direto && /^(?:liga|ligue|ativa|ative|entra|entre|usa|use|quero|coloca)$/.test(direto)) return ajuste('modo_direto', 'sim');
+  if (direto && /^(?:desliga|desligue|desativa|desative|sai|saia|tira|tire|para|pare)$/.test(direto)) return ajuste('modo_direto', 'não');
+
+  const doClaude = depois(new RegExp(`^${MUDA}\\b(?: (?:o|para|pra|pro|claude)\\b)*(?= (?:fable|opus|sonnet|haiku)$)`));
+  if (doClaude) return ajuste('modelo', doClaude);
   const modelo = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra)\\b)* modelo\\b(?: (?:para|pra|por|o|da ia)\\b)*`));
   if (modelo && !/\bvoz\b/.test(n)) return ajuste('modelo', modelo);
   const cerebro = depois(new RegExp(`^${MUDA}\\b(?: (?:o|a|de|seu|sua|para|pra|pro)\\b)*(?: (?:ia|cerebro|inteligencia(?: artificial)?)\\b(?: (?:para|pra|pro|por|o|a|do|da)\\b)*)?`));

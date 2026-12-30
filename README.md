@@ -63,9 +63,15 @@ Esses pedidos funcionam até sem IA. Com uma IA ligada, você conversa livrement
 
 ### Mudar o assistente falando
 
-Pergunte "o que você consegue mudar?". Ele troca voz, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
+Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, nome, microfone, jeito de ouvir e de ser interrompido, cor, tamanho, IA, modelo e se abre com o computador. A confirmação já sai com o ajuste novo, e "volta como estava" desfaz. "Fala mais fino" muda só o tom, sem trocar de voz. Antes de baixar uma voz, ele mostra o tamanho e pede a sua confirmação.
 
 Por voz ele nunca solta permissões, libera pastas, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
+
+### Como ele escuta
+
+- Ele espera você terminar: pausas no meio da frase não cortam o pedido. Se cortar, diga "não me corta", ou mude em **Configurações > Voz > Esperar eu terminar de falar**.
+- O nome vale mesmo quando o reconhecimento escreve diferente ("Menóli", "Menôli", "Menori"). Se um jeito escapar, clique em **Eu chamei você** ao lado do que ele ouviu e ele aprende.
+- **Atender mesmo sem eu falar o nome** vem desligado. Ligado, tudo que o microfone ouvir vira pedido e vai para a IA escolhida. Também muda por voz: "não preciso falar seu nome" e "só responde quando eu te chamar".
 
 ### Só a minha voz
 

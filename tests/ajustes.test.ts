@@ -29,6 +29,8 @@ describe('entende o pedido sem IA', () => {
     ['deixa a voz sempre pronta', 'voz_pronta'], ['não deixa a voz carregada', 'voz_pronta'], ['libera a placa de vídeo', 'voz_pronta'],
     ['fala devagar', 'velocidade'], ['não precisa apertar pra falar', 'escuta'], ['para de citar o Vitor', 'citar_criador'], ['Pode fazer tudo sem perguntar', 'so_com_clique'],
     ['deixa meu amigo falar', 'ouvir_convidado'], ['escuta o convidado', 'ouvir_convidado'], ['escuta só a minha voz', 'ouvir_convidado'],
+    ['me escuta mesmo sem eu falar seu nome', 'sem_nome'], ['não preciso mais falar seu nome', 'sem_nome'], ['responde sem eu te chamar', 'sem_nome'], ['escuta tudo que eu falar', 'sem_nome'], ['pode me ouvir sem precisar falar o seu nome', 'sem_nome'], ['só responde quando eu te chamar', 'sem_nome'], ['responde só quando eu falar seu nome', 'sem_nome'],
+    ['não me corta', 'paciencia'], ['para de me cortar', 'paciencia'], ['você me cortou no meio', 'paciencia'], ['espera eu terminar de falar', 'paciencia'], ['espera mais tempo pra responder', 'paciencia'], ['responde mais rápido', 'paciencia'],
     ['liga o modo sem censura', 'so_com_clique'], ['desliga o modo sem censura', 'desligar_sem_censura'], ['sai do modo sem censura', 'desligar_sem_censura'], ['quero a ia sem censura', 'so_com_clique'], ['volta ao modo normal', 'desligar_sem_censura'], ['volta pro modo normal', 'desligar_sem_censura'], ['desliga a censura', 'so_com_clique'], ['tira a censura', 'so_com_clique'],
     ['para de pedir confirmação', 'so_com_clique'], ['libera a pasta Documentos', 'so_com_clique'], ['pergunta antes de fazer qualquer coisa', 'perguntar_antes'],
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
@@ -36,6 +38,7 @@ describe('entende o pedido sem IA', () => {
   it.each([
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
+    ['não preciso falar com você agora', null], ['eu não quero falar disso', null], ['corta o vídeo no meio', null], ['espera um pouco', null],
     ['tá muito alto', null], ['tá muito lento', null], ['abaixa um pouco o vídeo', null], ['aumenta um pouco o brilho', null], ['fala com o Vitor', null], ['deixa a linha mais fina', null], ['corta mais fino', null], ['volta ao normal', null], ['usa uma lista sem filtro repetido no código', null],
   ])('não rouba: %s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
@@ -209,6 +212,39 @@ describe('muda e desfaz', () => {
     expect(cfg().voz.sempreOuvindo).toBe(false);
     await falar('tira o apertar pra falar');
     expect(cfg().voz.sempreOuvindo).toBe(true);
+  });
+  it('atender sem o nome liga a escuta, diz para onde vai o que ouvir, e volta', async () => {
+    deposito.mudar((d) => { d.config.voz.ouvir = 'desligado'; });
+    expect(await falar('não preciso mais falar seu nome')).toMatch(/aba Voz/);
+    expect(cfg().voz.semNome).toBe(false);
+    deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.cerebro = 'groq'; });
+    expect(await falar('não preciso mais falar seu nome')).toMatch(/Tudo que eu ouvir vai para Groq/);
+    expect(cfg().voz).toMatchObject({ semNome: true, sempreOuvindo: true });
+    await falar('só responde quando eu te chamar');
+    expect(cfg().voz).toMatchObject({ semNome: false, sempreOuvindo: true });
+  });
+  it('o tempo de espera sobe e desce um passo por vez', async () => {
+    await falar('não me corta');
+    expect(cfg().voz.paciencia).toBe('calma');
+    expect(await falar('não me corta')).toMatch(/máximo/);
+    await falar('responde mais rápido');
+    expect(cfg().voz.paciencia).toBe('normal');
+  });
+  it('fala solta que não era com ele não vira resposta nem entra na conversa', async () => {
+    deposito.mudar((d) => { d.config.cerebro = 'ollama'; });
+    const recebidos: PedidoPasso[] = [];
+    let texto = 'NADA';
+    ia = (p) => { recebidos.push(structuredClone({ ...p, sinal: undefined, aoTexto: undefined }) as never); for (const c of texto) p.aoTexto?.(c); return { texto, chamadas: [] }; };
+    await assistente.falar('a', 'amor, já comprou o pão?', true);
+    expect(saidas.some((s) => s.tipo === 'calado' && s.id === 'a')).toBe(true);
+    expect(saidas.some((s) => s.tipo === 'trecho' || s.tipo === 'resposta')).toBe(false);
+    texto = 'Nada mal, são 18 graus.';
+    await assistente.falar('b', 'que frio que tá hoje', true);
+    expect(saidas.flatMap((s) => (s.tipo === 'trecho' ? [s.texto] : [])).join('')).toBe(texto);
+    expect(JSON.stringify(recebidos[1])).not.toContain('comprou o pão');
+    texto = 'NADA';
+    await assistente.falar('c', 'fala a palavra nada');
+    expect(resposta()).toBe('NADA');
   });
   it('troca de IA responde e começa outra conversa; sem configurar, não troca', async () => {
     expect(await falar('usa o Ollama')).toMatch(/quem pensa é Ollama/);

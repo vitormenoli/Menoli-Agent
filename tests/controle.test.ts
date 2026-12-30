@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
-import type { DoCliente, DoServidor } from '../nucleo/protocolo';
+import type { DaEscuta, DoCliente, DoServidor } from '../nucleo/protocolo';
 
 const aberto = { nome: 'teste', trocado: false, temSom: true, sinalEm: Date.now(), fechar: () => undefined };
 let abrir: (id: string) => Promise<typeof aberto> = async () => aberto;
@@ -53,7 +53,7 @@ describe('conversa inteira, da resposta falada até o próximo pedido', () => {
   it('"uhum" responde uma pergunta', async () => {
     await responde('Achei o arquivo do roteiro. Quer que eu abra agora?');
     ouvir('Uhum.');
-    expect(pedidos).toEqual(['Uhum.']);
+    await vi.waitFor(() => expect(pedidos).toEqual(['Uhum.']));
   });
   it('"uhum" depois de uma afirmação não vira pedido, e "sim" vira', async () => {
     await responde('Pronto, abri o arquivo do roteiro para você.');
@@ -61,7 +61,7 @@ describe('conversa inteira, da resposta falada até o próximo pedido', () => {
     ouvir('Obrigado por assistir!');
     expect(pedidos).toEqual([]);
     ouvir('sim');
-    expect(pedidos).toEqual(['sim']);
+    await vi.waitFor(() => expect(pedidos).toEqual(['sim']));
   });
   it('tosse não responde nem uma pergunta', async () => {
     await responde('Quer que eu crie a tarefa para amanhã cedo?');
@@ -85,4 +85,73 @@ it('duas trocas seguidas de microfone: a tentativa velha não derruba a nova', a
   await respiro();
   expect(useEstado.getState()).toMatchObject({ atento: true, avisoVoz: '' });
   expect(fechou).toHaveBeenCalledOnce();
+});
+
+describe('pedido inteiro, com pausas no meio', () => {
+  type Interno = { daEscuta(m: DaEscuta): void; abrirJanela(): void; fecharJanela(): void };
+  const eu = () => controle as unknown as Interno;
+  const fala = (texto: string, extra = {}) => { eu().daEscuta({ tipo: 'comecou' }); eu().daEscuta({ tipo: 'fala', texto, volume: 0.1, ms: 1, ...extra }); };
+  const voz = (v: Record<string, unknown>) => useEstado.setState((s) => ({ servidor: 'dormindo', ouviu: '', retrato: { ...s.retrato!, config: juntarConfig(s.retrato!.config, { voz: v }) } }));
+  beforeEach(() => { vi.useFakeTimers(); eu().fecharJanela(); voz({ semNome: false, paciencia: 'normal' }); });
+  afterEach(() => { eu().fecharJanela(); vi.useRealTimers(); });
+
+  it('junta a frase quando a pessoa para para pensar', () => {
+    fala('Menoli, cria uma tarefa para.');
+    vi.advanceTimersByTime(1200);
+    expect(pedidos).toEqual([]);
+    expect(useEstado.getState()).toMatchObject({ escutando: true, parcial: 'cria uma tarefa para.' });
+    fala('Editar o vídeo de terça.');
+    vi.advanceTimersByTime(3000);
+    expect(pedidos).toEqual(['cria uma tarefa para Editar o vídeo de terça.']);
+  });
+  it('enquanto a pessoa está falando, nem a janela fecha nem o pedido sai pela metade', () => {
+    fala('Menoli');
+    vi.advanceTimersByTime(7000);
+    eu().daEscuta({ tipo: 'comecou' });
+    vi.advanceTimersByTime(15_000);
+    eu().daEscuta({ tipo: 'fala', texto: 'Me explica como funciona', volume: 0.1, ms: 1, continua: true });
+    vi.advanceTimersByTime(8000);
+    expect(pedidos).toEqual([]);
+    eu().daEscuta({ tipo: 'fala', texto: 'a memória do computador?', volume: 0.1, ms: 1 });
+    vi.advanceTimersByTime(1000);
+    expect(pedidos).toEqual(['Me explica como funciona a memória do computador?']);
+  });
+  it('comando curto responde rápido, e "cancela" no meio joga o pedido fora', () => {
+    fala('Menoli, que horas são?');
+    vi.advanceTimersByTime(300);
+    expect(pedidos).toEqual(['que horas são?']);
+    fala('Menoli, escreve um texto sobre');
+    fala('cancela');
+    vi.advanceTimersByTime(5000);
+    expect(pedidos).toHaveLength(1);
+  });
+  it('sem o nome só atende com a opção ligada, e avisa que ninguém chamou', () => {
+    const enviados: DoCliente[] = [];
+    definirEnvio((m) => { if (m.tipo === 'falar') enviados.push(m); });
+    fala('qual é a capital da França?');
+    vi.advanceTimersByTime(3000);
+    expect(enviados).toEqual([]);
+    voz({ semNome: true });
+    fala('hum');
+    fala('qual é a capital da França?');
+    vi.advanceTimersByTime(3000);
+    expect(enviados).toMatchObject([{ texto: 'qual é a capital da França?', solto: true }]);
+    // Um comentário solto não derruba o que ele já está fazendo.
+    useEstado.setState({ servidor: 'pensando' });
+    fala('nossa, que calor hoje');
+    vi.advanceTimersByTime(5000);
+    expect(enviados).toHaveLength(1);
+    useEstado.setState({ servidor: 'dormindo' });
+    vi.advanceTimersByTime(500);
+    expect(enviados).toHaveLength(2);
+    fala('Menoli, para tudo e me ouve');
+    vi.advanceTimersByTime(3000);
+    expect(enviados[2]).not.toHaveProperty('solto');
+  });
+  it('barulho não segura a janela aberta para sempre', () => {
+    fala('Menoli');
+    for (let i = 0; i < 8; i++) { vi.advanceTimersByTime(1400); eu().daEscuta({ tipo: 'comecou' }); eu().daEscuta({ tipo: 'descartada' }); }
+    vi.advanceTimersByTime(1600);
+    expect(useEstado.getState().escutando).toBe(false);
+  });
 });

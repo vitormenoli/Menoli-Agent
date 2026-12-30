@@ -209,7 +209,7 @@ function inteiro(b: AudioBuffer, ajuste: AjusteDeSom | null): Som {
   return som;
 }
 
-const RESERVA_S = 0.2;
+const RESERVA_S = 0.12;
 
 /** Toca um som que ainda pode estar chegando, com pausa e volta. */
 export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pausar(): void; retomar(): void; parar(): void } {

@@ -106,12 +106,14 @@ export class VozEstudio {
     if (!p) return false;
     if (!PACOTES.find((x) => x.id === p)!.placa) return true;
     if (this.reservada) return false;
+    // Com a voz carregada, quem olha a placa é o VozPronta, de tempos em tempos. Aqui custaria meio segundo por resposta.
+    if (this.carregado(p) && !this.visto.ocupada) return true;
     if (Date.now() - this.visto.em > 15_000) {
       const [ocupada, memoria] = await Promise.all([olharPrograma(this.pc), this.pc.memoriaLivre()]);
       this.visto = { em: Date.now(), ocupada, mb: Number.parseInt(memoria, 10) };
     }
     if (this.visto.ocupada) { this.soltar(); return false; }
-    return this.carregado(p) || !(this.visto.mb < MEMORIA_MB[p]);
+    return !(this.visto.mb < MEMORIA_MB[p]);
   }
 
   /** Solta a placa. Espera a frase que está sendo gerada, que leva poucos segundos, mas não um modelo ainda carregando. */

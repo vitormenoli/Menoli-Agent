@@ -59,12 +59,13 @@ export function recado(titulo: string, texto: string, tom: Recado['tom'] = 'info
 }
 export const fecharRecado = (id: number): void => mudar((s) => ({ recados: s.recados.filter((r) => r.id !== id) }));
 
-export function dizer(texto: string): void {
+/** `solto`: ouviu sem ninguém chamar o nome, então o assistente pode decidir que não era com ele. */
+export function dizer(texto: string, solto = false): void {
   const limpo = texto.trim();
   if (!limpo) return;
   const id = crypto.randomUUID();
   mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true }], parcial: '', passo: '' }));
-  enviar({ tipo: 'falar', id, texto: limpo });
+  enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}) });
 }
 
 export function receber(m: DoServidor): void {
@@ -88,6 +89,7 @@ export function receber(m: DoServidor): void {
       const f: Fala = { id: m.id, de: 'assistente', texto: m.texto, pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.por ? { por: m.por } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) };
       return { falas: [...s.falas.filter((x) => x.id !== m.id), f], gasto: s.gasto + (m.uso?.custoUsd ?? 0), ...(m.erro ? { erroAte: Date.now() + 2500 } : {}) };
     });
+    case 'calado': return mudar((s) => ({ falas: s.falas.filter((f) => f.id !== `${m.id}v` && f.id !== m.id) }));
     case 'confirmacao': return mudar({ confirmacao: m.pedido });
     case 'confirmacao_fim': return void (ler().confirmacao?.id === m.id && mudar({ confirmacao: null }));
     case 'aviso': return recado(m.titulo, m.texto, m.tom);

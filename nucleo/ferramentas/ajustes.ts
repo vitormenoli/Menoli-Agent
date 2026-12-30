@@ -32,8 +32,8 @@ export interface Painel {
 }
 
 type Mudanca = Record<string, unknown>;
-const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'cerebro', 'provedores', 'voz'];
-const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'interromper', 'grafias'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'citarCriador', 'direto', 'cerebro', 'provedores', 'voz'];
+const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. */
 export function soPermitido(m: Mudanca): Mudanca {
@@ -130,6 +130,23 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (v.sempreOuvindo && v.ouvir !== 'desligado') return semMudar(`Já estou sempre ouvindo. É só dizer ${c.nome}.`);
         return { m: { voz: { sempreOuvindo: true, ...(v.ouvir === 'desligado' ? { ouvir: 'embutido' } : {}) } }, texto: `Pronto, não precisa mais apertar nada. É só dizer ${c.nome}.` };
       }
+      case 'sem_nome': {
+        const quer = ligar(valor);
+        if (quer === v.semNome && (!quer || v.sempreOuvindo)) return semMudar(quer ? 'Já estou atendendo tudo que ouço.' : `Já respondo só quando você diz ${c.nome}.`);
+        if (!quer) return { m: { voz: { semNome: false } }, texto: `Certo, agora só respondo quando você disser ${c.nome}.` };
+        if (v.ouvir === 'desligado') throw new ErroFerramenta('Antes você precisa escolher como eu te ouço, em Configurações, na aba Voz.');
+        const cerebro = p.cerebros().find((x) => x.id === c.cerebro);
+        return { m: { voz: { semNome: true, sempreOuvindo: true } }, texto: `Pronto, não precisa mais dizer ${c.nome}.${cerebro?.nuvem ? ` Tudo que eu ouvir vai para ${cerebro.nome}.` : ''} Para voltar, diga "só responde quando eu te chamar".` };
+      }
+      case 'paciencia': {
+        const n = normalizar(valor);
+        const ordem = ['rapida', 'normal', 'calma'] as const;
+        const agora = ordem.indexOf(v.paciencia);
+        const novo = /\b(?:normal|padrao)\b/.test(n) ? 1 : /\b(?:menos|rapid\w*)\b/.test(n) ? agora - 1 : agora + 1;
+        if (!ordem[novo]) return semMudar(novo < 0 ? 'Já respondo o mais rápido que consigo.' : 'Já espero o máximo antes de responder.');
+        if (novo === agora) return semMudar('Já estou no tempo normal.');
+        return { m: { voz: { paciencia: ordem[novo]! } }, texto: novo > agora ? 'Certo, vou esperar mais antes de responder.' : 'Certo, vou responder mais rápido.' };
+      }
       case 'interromper': {
         const nome = /\bnome\b/.test(normalizar(valor));
         return { m: { voz: { interromper: nome ? 'nome' : 'fala' } }, texto: nome ? 'Certo, só paro de falar com o meu nome ou se você disser "para".' : 'Certo, paro de falar assim que você falar comigo.' };
@@ -172,6 +189,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const quer = ligar(valor);
         return { m: { citarCriador: quer }, texto: quer ? 'Certo, posso sugerir algo de quem me criou quando ajudar, sempre com outras opções.' : 'Certo, não sugiro mais nada do meu criador.' };
       }
+      case 'modo_direto': {
+        const quer = ligar(valor);
+        if (quer === c.direto) return semMudar(quer ? 'Já estou no modo direto.' : 'O modo direto já está desligado.');
+        return { m: { direto: quer }, texto: quer ? 'Modo direto ligado. Agora vou sem rodeio.' : 'Certo, voltei ao meu jeito normal.' };
+      }
       case 'ensinar_nome':
         p.emitir({ tipo: 'mostrar', aba: 'voz' });
         return semMudar('Abri a aba Voz. Clique no botão em Ensinar meu nome e fale o nome cinco vezes.');
@@ -186,7 +208,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma"), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), cerebro (nome da IA), modelo (nome do modelo), iniciar_com_o_sistema, citar_criador, modo_direto, ensinar_nome e perguntar_antes ("sim" ou "não"). Permissões, pastas, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         if (a.opcao !== 'voz' || soTom(String(a.valor))) return null;
@@ -219,7 +241,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
           return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
         }
-        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
+        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor e o tamanho do núcleo, a IA que pensa por mim e se eu abro com o computador. Se não gostar, diga "volta como estava". Permissões, pastas e chaves só com um clique em Configurações.` };
       },
     },
     {
