@@ -114,9 +114,9 @@ describe('uso pela tela', () => {
     expect(readFileSync(join(pasta, 'chaves'), 'utf8').includes('super-secreta')).toBe(process.platform !== 'win32');
     const outro = new Cofre(join(pasta, 'chaves'));
     await outro.abrir();
-    expect(outro.obter('litellm')).toBe('sk-super-secreta-123');
+    expect(outro.obter('litellm', 'http://localhost:4000/v1')).toBe('sk-super-secreta-123');
     c.mandar({ tipo: 'configurar', config: { provedores: { litellm: { url: 'https://outro.com/v1' } } } });
-    await vi.waitFor(() => expect(cofre.obter('litellm')).toBeUndefined(), 15_000);
+    await vi.waitFor(() => expect(cofre.guardada('litellm')).toBe(false), 15_000);
     c.ws.close();
   }, 40_000);
   it('liga plugin, usa por frase e desliga', async () => {

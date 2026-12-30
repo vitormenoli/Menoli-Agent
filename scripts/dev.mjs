@@ -1,6 +1,11 @@
 import { context } from 'esbuild';
 import { fork } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
+
+// Dados separados, para o desenvolvimento nunca mexer nos seus.
+process.env.MENOLI_DADOS ||= join(homedir(), '.menoli-dev');
 
 const vite = await createServer();
 await vite.listen();

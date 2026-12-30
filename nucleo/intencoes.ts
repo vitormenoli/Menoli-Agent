@@ -102,6 +102,22 @@ const VERBO = 'abr[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc[ae]|procur[ae]|marca|ag
  * são entendidas por regra; se sobrar alguma, a frase inteira vai para a IA.
  */
 export function interpretarVarios(entrada: string, agora: Date): Pedido[] | null {
+  const frases = entrada.split(/(?<=[.?!;])\s+/).filter((f) => f.trim());
+  if (frases.length > 1) {
+    const cada = frases.map((f) => juntas(f, agora));
+    if (cada.every((c): c is Pedido[] => c !== null)) return cada.flat();
+    // O resto só pode ser ignorado se já estiver dentro do pedido, como em uma nota de duas frases.
+    const tudo = juntas(entrada, agora);
+    const fim = normalizar(frases.at(-1)!).split(' ').at(-1)!;
+    return tudo?.some((p) => Object.values(p.args).some((v) => typeof v === 'string' && normalizar(v).endsWith(fim))) ? tudo : null;
+  }
+  const pedidos = juntas(entrada, agora);
+  // Uma consulta simples dentro de uma frase comprida quase sempre é parte de um pedido maior.
+  if (pedidos?.length === 1 && !Object.keys(pedidos[0]!.args).length && normalizar(entrada).split(' ').length > 10) return null;
+  return pedidos;
+}
+
+function juntas(entrada: string, agora: Date): Pedido[] | null {
   const n = normalizar(entrada.normalize('NFC'));
   const cortes = [...n.matchAll(new RegExp(`(?:,| e|,? depois|,? e depois) (?=(?:${VERBO})\\b)`, 'g'))];
   const partes: string[] = [];

@@ -118,3 +118,19 @@ describe('mais intenções', () => {
     expect(interpretarVarios('abre o google e diz uma piada', agora)).toBeNull();
   });
 });
+
+describe('pedidos com mais de uma frase', () => {
+  const agora = new Date(2026, 11, 30, 10, 0);
+  it('não ignora o resto quando só entende o começo', () => {
+    expect(interpretarVarios('quais tarefas eu tenho? escolha a mais urgente e marque para amanhã às 10h na agenda', agora)).toBeNull();
+    expect(interpretarVarios('olha as minhas tarefas e me diz qual delas é a mais urgente de todas', agora)).toBeNull();
+  });
+  it('junta duas frases que são dois comandos', () => {
+    expect(interpretarVarios('Cria a tarefa revisar o texto. Quais são minhas tarefas?', agora)?.map((p) => p.acao)).toEqual(['criar_tarefa', 'listar_tarefas']);
+  });
+  it('mantém a nota de duas frases inteira', () => {
+    const p = interpretarVarios('Anota que o teste passou. O cliente gostou', agora);
+    expect(p).toHaveLength(1);
+    expect(JSON.stringify(p)).toContain('gostou');
+  });
+});

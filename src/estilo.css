@@ -90,7 +90,7 @@ code, pre, .medidor b, .relogio b, .registro time { font-family: 'JetBrains Mono
 .registro span, .servicos span { color: var(--suave); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .registro .erro b, .registro .negada b { color: var(--aviso); }
 .servicos li { padding: 5px 0; display: flex; flex-wrap: wrap; align-items: center; }
-.servicos .linha { flex: 1; min-width: 0; text-align: left; padding: 0; color: inherit; }
+.servicos .linha { flex: 1 1 70%; min-width: 0; text-align: left; padding: 0; color: inherit; }
 .servicos b { font-weight: 500; font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texto); }
 .servicos .rodando span { color: var(--cor); } .servicos .erro span { color: var(--ruim); }
 .servicos pre { width: 100%; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--fundo); border-radius: 8px; padding: 10px; margin-top: 6px; }
@@ -203,8 +203,8 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
   .lado { display: none; }
   .marca .estado { white-space: nowrap; }
   .faixa-demo { position: static; grid-column: 1; padding-top: 8px; }
-  .com-gaveta { overflow: hidden auto; scrollbar-width: thin; grid-template-rows: auto; align-content: start; background: var(--fundo); pointer-events: auto; gap: 14px; }
-  .com-gaveta .lado { display: flex; overflow: visible; } .com-gaveta .centro { display: none; }
+  .com-gaveta { overflow: hidden auto; scrollbar-width: thin; display: flex; flex-direction: column; background: var(--fundo); pointer-events: auto; gap: 14px; }
+  .com-gaveta > * { flex: none; } .com-gaveta .lado { display: flex; overflow: visible; } .com-gaveta .painel.cresce { flex: none; } .com-gaveta .centro { display: none; }
 }
 @media (max-width: 720px) {
   .topo nav .cerebro { font-size: 0; gap: 0; width: 38px; padding: 0; justify-content: center; } .cerebro i { width: 11px; height: 11px; } .cerebro span { display: none; } .topo nav button { min-width: 38px; width: 38px; }

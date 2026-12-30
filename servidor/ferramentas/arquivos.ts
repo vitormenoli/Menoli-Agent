@@ -17,6 +17,8 @@ export async function dentroDasPastas(caminho: string, pastas: string[]): Promis
   if (!pastas.length) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações.');
   const tentativas = isAbsolute(caminho) ? [caminho] : pastas.map((p) => join(p, caminho));
   for (const t of tentativas) {
+    // Confere o texto antes de tocar no disco: só olhar um caminho de rede já conecta no outro computador.
+    if (!pastas.some((p) => estaDentro(p, t))) throw new ErroFerramenta('Esse arquivo está fora das pastas liberadas.');
     let real: string;
     try { real = await realpath(t); } catch { continue; }
     for (const p of pastas) {
@@ -79,10 +81,10 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>)
       },
     },
     {
-      nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true,
+      nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true,
       descricao: 'Lê um arquivo de texto. Pede confirmação, porque o conteúdo vai para a IA escolhida.',
       parametros: esquema({ caminho }, ['caminho']),
-      detalhe: (a, c) => `${String(a.caminho)}\nO conteúdo será enviado para: ${c.cerebro}`,
+      detalhe: (a) => String(a.caminho),
       executar: async (a, { deposito }) => {
         const real = await dentroDasPastas(String(a.caminho), deposito.ler().config.pastasBusca);
         if (SEGREDO.test(basename(real))) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');

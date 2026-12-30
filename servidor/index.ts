@@ -11,6 +11,13 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const versao = (JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')) as { version: string }).version;
 
 prepararPastas();
+const sessao = join(PASTA_DADOS, 'sessao.json');
+// Dois servidores nos mesmos dados apagariam as mudanças um do outro.
+try {
+  const s = JSON.parse(readFileSync(sessao, 'utf8')) as { porta: number; token: string };
+  const r = await fetch(`http://127.0.0.1:${s.porta}/api/saude`, { headers: { authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(1500) });
+  if (r.ok) { console.error('\n  O assistente já está aberto com estes dados.\n'); process.exit(1); }
+} catch { /* não tem outro rodando */ }
 const deposito = new DepositoEmArquivo(join(PASTA_DADOS, 'dados.json'));
 const cofre = new Cofre(join(PASTA_DADOS, 'chaves'));
 await cofre.abrir();
@@ -25,7 +32,6 @@ const app = new Aplicativo({
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 // O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
 const url = `${origemDev ?? `http://127.0.0.1:${porta}`}/#t=${token}`;
-const sessao = join(PASTA_DADOS, 'sessao.json');
 gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
 console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
 process.send?.({ tipo: 'pronto', url });

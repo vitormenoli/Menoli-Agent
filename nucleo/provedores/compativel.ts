@@ -58,7 +58,7 @@ export class ProvedorCompativel implements Provedor {
       if (dado === '[DONE]') break;
       let ev: { error?: { message?: string; code?: number | string }; choices?: Array<{ delta?: Delta; finish_reason?: string | null }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } | null };
       try { ev = JSON.parse(dado); } catch { continue; }
-      if (ev.error) throw erroPorStatus(Number(ev.error.code) || 500, ev.error.message ?? '');
+      if (ev.error) throw erroPorStatus(Number(ev.error.code) || 500, esconderChaves(ev.error.message ?? '', this.o.chave));
       if (ev.usage) uso = { entrada: ev.usage.prompt_tokens ?? 0, saida: ev.usage.completion_tokens ?? 0, ...(typeof ev.usage.cost === 'number' ? { custoUsd: ev.usage.cost } : {}) };
       const escolha = ev.choices?.[0];
       if (!escolha) continue;

@@ -1,3 +1,4 @@
+import { esconderChaves } from '../../nucleo/provedores/compativel';
 import type { ChildProcess } from 'node:child_process';
 import { explicarFerramentas, montarConversa, SeparadorDeAcoes } from '../../nucleo/provedores/porTexto';
 import { ErroProvedor, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
@@ -116,7 +117,7 @@ export class ProvedorAgente implements Provedor {
       recebeu = true;
       separador.receber(e.texto);
     });
-    if (fim.erro) throw new ErroProvedor(/login|auth|credential/i.test(fim.texto) ? 'chave' : /limit/i.test(fim.texto) ? 'limite' : 'servidor', fim.texto || 'O programa falhou.');
+    if (fim.erro) throw new ErroProvedor(/login|auth|credential/i.test(fim.texto) ? 'chave' : /limit/i.test(fim.texto) ? 'limite' : 'servidor', esconderChaves(fim.texto) || 'O programa falhou.');
     if (!recebeu) separador.receber(fim.texto);
     return { ...separador.terminar(), ...(fim.uso ? { uso: fim.uso } : {}) };
   }

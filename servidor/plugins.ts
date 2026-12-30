@@ -78,6 +78,8 @@ function montar(plugin: string, cru: unknown): Ferramenta {
     titulo: String(f.titulo ?? f.nome), descricao: String(f.descricao ?? ''), parametros, grupo: 'plugins',
     nivel: f.nivel === 'livre' ? 'livre' : 'confirmar',
     soLeitura: f.soLeitura === true,
+    ...(f.nivelMinimo === 'confirmar' ? { nivelMinimo: 'confirmar' as const } : {}),
+    ...(typeof f.detalhe === 'function' ? { detalhe: (a, c) => String(f.detalhe!(a, c)) } : {}),
     frases: Array.isArray(f.frases) ? f.frases.filter((x): x is string => typeof x === 'string') : [],
     executar: async (a, ctx) => {
       // O plugin recebe só o necessário; o que ele devolve conta como conteúdo de fora, salvo se disser o contrário.

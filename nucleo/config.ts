@@ -42,7 +42,9 @@ export function urlSegura(valor: string): string | null {
   try { u = new URL(valor); } catch { return null; }
   if (u.username || u.password || u.search || u.hash) return null;
   const h = u.hostname;
-  const daqui = h === 'localhost' || h === '[::1]' || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  // Só número: 10.exemplo.com é um site público qualquer.
+  const ip = /^\d+\.\d+\.\d+\.\d+$/.test(h);
+  const daqui = h === 'localhost' || h === '[::1]' || (ip && /^(?:127|10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./.test(h));
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && daqui)) return null;
   return u.toString().replace(/\/+$/, '');
 }

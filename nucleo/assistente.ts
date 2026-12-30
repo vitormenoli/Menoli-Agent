@@ -25,7 +25,7 @@ const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 30;
 
-interface Turno { id: string; controle: AbortController; origem: Origem }
+interface Turno { id: string; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[] }
 
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
 export class Assistente {
@@ -178,6 +178,7 @@ export class Assistente {
     const sistema = instrucoes(this.d.deposito.ler(), this.agora());
     const conversa: Mensagem[] = [...this.historico, { papel: 'usuario', texto }];
     const fila = [config.cerebro, ...config.reserva];
+    turno.fila = fila;
     const uso: Uso = { entrada: 0, saida: 0 };
     let fala = '';
 
@@ -257,7 +258,7 @@ export class Assistente {
     if (nivel === 'confirmar' || suspeita) {
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: f.titulo,
-        detalhe: f.detalhe?.(v.args, config) ?? Object.values(v.args).join(' · '),
+        detalhe: (f.detalhe?.(v.args, config) ?? Object.values(v.args).join(' · ')) + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
         ...(suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
       });
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
@@ -272,6 +273,7 @@ export class Assistente {
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal });
       if (r.externo) this.temExterno = true;
+      if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok');
       return { texto: r.texto, erro: false, ...(r.externo ? { externo: true } : {}) };
     } catch (e) {

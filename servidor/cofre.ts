@@ -1,4 +1,6 @@
 import { readFileSync, rmSync } from 'node:fs';
+import { configPadrao } from '../nucleo/config';
+import { provedorPorId } from '../nucleo/provedores/catalogo';
 import { gravarSeguro } from './armazenamento';
 import { powershell } from './processos';
 
@@ -28,8 +30,18 @@ export class Cofre {
     return `MENOLI_CHAVE_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
   }
 
-  doAmbiente(id: string): boolean { return Boolean(process.env[Cofre.variavel(id)]); }
-  obter(id: string): string | undefined { return process.env[Cofre.variavel(id)] || this.chaves.get(id); }
+  /**
+   * A chave do ambiente só vale para o endereço padrão do provedor, ou para o de MENOLI_URL_<ID>.
+   * Sem isto, trocar o endereço na tela mandaria a chave para outro servidor.
+   */
+  doAmbiente(id: string, url: string): boolean {
+    const nome = Cofre.variavel(id);
+    if (!process.env[nome]) return false;
+    const certo = process.env[nome.replace('_CHAVE_', '_URL_')] || (id === 'voz' ? configPadrao().voz.urlLocal : provedorPorId(id)?.url);
+    try { return new URL(certo!).origin === new URL(url).origin; } catch { return false; }
+  }
+  guardada(id: string): boolean { return this.chaves.has(id); }
+  obter(id: string, url: string): string | undefined { return this.doAmbiente(id, url) ? process.env[Cofre.variavel(id)] : this.chaves.get(id); }
 
   definir(id: string, chave: string): Promise<void> {
     const antes = this.chaves.get(id);

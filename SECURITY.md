@@ -1,0 +1,21 @@
+# Segurança
+
+## O que o projeto faz
+
+- **Só este PC.** O servidor escuta em `127.0.0.1` e confere token, `Host` e `Origin` em cada pedido e no WebSocket. O token muda a cada início.
+- **Chaves fora do navegador.** No Windows, são cifradas com DPAPI, na sua conta. No macOS e no Linux, ficam em um arquivo que só o seu usuário lê. Também dá para usar variáveis de ambiente (`MENOLI_CHAVE_OPENAI`, por exemplo), que não são gravadas nem passadas para outros programas. Elas só valem para o endereço padrão do provedor; para usar outro, defina também `MENOLI_URL_OPENAI`, por exemplo. Se o servidor de um provedor mudar, a chave dele é apagada.
+- **Permissões por ferramenta.** Ações sensíveis têm um piso: podem pedir confirmação ou ficar bloqueadas, nunca livres.
+- **Conteúdo de fora é dado.** Depois que a IA lê um arquivo ou uma resposta externa, qualquer ação dela que mude algo pede confirmação, até a conversa recomeçar.
+- **Sem terminal livre.** A IA não tem ferramenta para rodar comandos. A busca só enxerga as pastas liberadas e nunca abre programas ou scripts.
+
+## O que você precisa saber
+
+- **Agentes.** O Claude Code e o OpenCode são programas à parte, com as regras deles. O modo padrão é só analisar. No modo de edição, eles mudam arquivos da pasta escolhida sem perguntar de novo, então use git. O app desliga as configurações, os hooks e os servidores MCP da pasta e da sua conta nesses serviços.
+- **Plugins** rodam com o mesmo acesso do app. Ligue só os que você confia.
+- **IA na nuvem** recebe a conversa, a memória e o que as ferramentas devolverem.
+- **Voz do navegador** pode enviar o som do microfone para o fabricante do navegador.
+- Outro programa rodando na sua conta do Windows consegue ler os seus arquivos, inclusive os deste app.
+
+## Avisar sobre uma falha
+
+Use [Report a vulnerability](https://github.com/vitormenoli/menoli-assistente/security/advisories/new). Não coloque chaves nem dados pessoais no relato.

@@ -12,10 +12,10 @@ export function criarProvedor(id: string, config: Readonly<Config>, cofre: Cofre
   const escolha = config.provedores[id];
   const modelo = escolha?.modelo ?? '';
   if (item.grupo === 'agente') return new ProvedorAgente(id as 'claude-code' | 'opencode', modelo);
-  const chave = cofre.obter(id);
+  const url = escolha?.url || item.url;
+  const chave = cofre.obter(id, url);
   if (item.chave === 'obrigatoria' && !chave) throw new ErroProvedor('chave', `Falta a chave de ${item.nome}. Coloque nas configurações.`);
   if (item.tipo === 'anthropic') return new ProvedorAnthropic(chave!, modelo);
-  const url = escolha?.url || item.url;
   if (!url) throw new ErroProvedor('config', `Falta o endereço de ${item.nome} nas configurações.`);
   return new ProvedorCompativel({ id, url, modelo, ...(chave ? { chave } : {}) });
 }

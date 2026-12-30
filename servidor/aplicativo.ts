@@ -68,7 +68,7 @@ export class Aplicativo {
   private readonly relogios: NodeJS.Timeout[] = [];
   private agendado: NodeJS.Timeout | null = null;
   private instalados: Partial<Record<AgenteId, boolean>> = {};
-  private filaPlugins: Promise<void> = Promise.resolve();
+  private filaConfig: Promise<void> = Promise.resolve();
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -91,6 +91,8 @@ export class Aplicativo {
     deposito.eventos.em('mudou', () => this.agendarRetrato());
     this.http = createServer((req, res) => void this.atender(req, res));
     this.http.on('upgrade', (req, socket, head) => {
+      // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
+      socket.on('error', () => socket.destroy());
       const certo = req.url === '/ws' && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
@@ -113,7 +115,7 @@ export class Aplicativo {
     }
     this.porta = (this.http.address() as { port: number }).port;
     this.relogios.push(
-      setInterval(() => this.assistente.tique(), 5000),
+      setInterval(() => this.assistente.tique(), 1000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
@@ -222,7 +224,12 @@ export class Aplicativo {
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.assistente.desfazer(m.id), falar: false, tom: 'info' }); return;
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
-      case 'configurar': return this.configurar(m.config);
+      case 'configurar': {
+        // Uma mudança por vez, senão uma pode desfazer a outra.
+        const vez = this.filaConfig.then(() => this.configurar(m.config));
+        this.filaConfig = vez.catch(() => undefined);
+        return vez;
+      }
       case 'chave': {
         if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
         try {
@@ -258,11 +265,10 @@ export class Aplicativo {
     const origem = (u: string) => { try { return new URL(u).origin; } catch { return u; } };
     const trocou = Object.keys(depois.provedores).filter((id) => origem(depois.provedores[id]!.url) !== origem(antes.provedores[id]?.url ?? provedorPorId(id)!.url));
     if (origem(depois.voz.urlLocal) !== origem(antes.voz.urlLocal)) trocou.push('voz');
-    for (const id of trocou) if (cofre.obter(id)) await cofre.definir(id, '');
-    deposito.mudar((d) => { d.config = depois; });
+    for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
     if (depois.cerebro !== antes.cerebro) this.assistente.novaConversa();
-    this.filaPlugins = this.filaPlugins.then(() => this.plugins.ajustar(deposito.ler().config.plugins));
-    await this.filaPlugins;
+    await this.plugins.ajustar(deposito.ler().config.plugins);
     this.agendarRetrato();
   }
 
@@ -278,7 +284,7 @@ export class Aplicativo {
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
-        temChave: Boolean(this.o.cofre.obter(p.id)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id),
+        temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
         instalado: p.grupo !== 'agente' || Boolean(this.instalados[p.id as AgenteId]),
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),

@@ -4,10 +4,13 @@ import { delimiter, join } from 'node:path';
 
 const WINDOWS = process.platform === 'win32';
 
+/** Os outros programas não recebem as chaves nem as configurações deste app. */
+export const ambienteLimpo = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^MENOLI_/i.test(k)));
+
 /** Roda um programa fixo com argumentos separados, sem shell. O texto da pessoa só entra por `entrada`. */
 export function rodar(programa: string, args: string[], o: { entrada?: string; prazoMs?: number; sinal?: AbortSignal } = {}): Promise<string> {
   return new Promise((ok, falha) => {
-    const p = execFile(programa, args, { windowsHide: true, timeout: o.prazoMs ?? 10_000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', ...(o.sinal ? { signal: o.sinal } : {}) }, (e, saida) => (e ? falha(e) : ok(saida)));
+    const p = execFile(programa, args, { windowsHide: true, env: ambienteLimpo(), timeout: o.prazoMs ?? 10_000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', ...(o.sinal ? { signal: o.sinal } : {}) }, (e, saida) => (e ? falha(e) : ok(saida)));
     p.stdin?.on('error', () => undefined);
     p.stdin?.end(o.entrada ?? '');
   });
@@ -35,7 +38,7 @@ export function acharNoPath(nome: string): string | null {
 const ARG_SEGURO = /^[\w.,:/@#+=-]*$/;
 
 export function iniciar(programa: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): ChildProcess {
-  const opcoes = { cwd, windowsHide: true, env: { ...process.env, ...env }, stdio: 'pipe' as const, detached: !WINDOWS };
+  const opcoes = { cwd, windowsHide: true, env: { ...ambienteLimpo(), ...env }, stdio: 'pipe' as const, detached: !WINDOWS };
   if (!/\.cmd$/i.test(programa)) return spawn(programa, args, opcoes);
   if (!args.every((a) => ARG_SEGURO.test(a)) || /["%&|<>^!]/.test(programa)) throw new Error('Argumento não permitido.');
   return spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `""${programa}" ${args.map((a) => `"${a}"`).join(' ')}"`], { ...opcoes, windowsVerbatimArguments: true });

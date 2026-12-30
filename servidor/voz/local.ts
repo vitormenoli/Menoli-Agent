@@ -4,7 +4,7 @@ import type { Cofre } from '../cofre';
 export class ErroVoz extends Error {}
 
 async function chamar(c: Readonly<Config>, cofre: Cofre, caminho: string, init: RequestInit): Promise<Response> {
-  const chave = cofre.obter('voz');
+  const chave = cofre.obter('voz', c.voz.urlLocal);
   let r: Response;
   try {
     r = await fetch(`${c.voz.urlLocal}${caminho}`, { ...init, redirect: 'error', signal: AbortSignal.timeout(60_000), headers: { ...(init.headers as Record<string, string>), ...(chave ? { authorization: `Bearer ${chave}` } : {}) } });

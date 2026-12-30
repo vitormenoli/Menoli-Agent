@@ -30,6 +30,8 @@ export interface Ferramenta {
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
   grupo: 'dia' | 'pc' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
+  /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
+  sigilosa?: boolean;
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */
   frases?: string[];
   /** Frase mostrada no pedido de confirmação. */

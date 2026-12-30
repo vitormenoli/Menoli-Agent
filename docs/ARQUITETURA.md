@@ -1,0 +1,81 @@
+# Arquitetura
+
+O núcleo não conhece Node, navegador nem marca de IA. Ele recebe tudo de fora, e por isso o mesmo código roda no app instalado e na demonstração.
+
+```mermaid
+flowchart LR
+  subgraph Navegador
+    UI[Tela e cena 3D] --- Voz[Ouvir, falar, interromper]
+  end
+  subgraph PC["Servidor local, 127.0.0.1"]
+    Porta[Token, Host e Origin] --> A[Assistente]
+    A --> I[Comandos por regra]
+    A --> P[Provedores]
+    A --> R[Registro de ferramentas]
+    R --> S[Permissão e confirmação]
+    S --> F[Dia, memória, PC, arquivos, agentes, plugins]
+    A --> D[(Dados em JSON)]
+    P --> C[Cofre de chaves]
+  end
+  UI <-->|WebSocket| Porta
+  Voz -.->|opcional| Porta
+  P --> IA[Nuvem, roteador, local ou CLI]
+```
+
+## Pastas
+
+| Pasta | Papel |
+|---|---|
+| `nucleo/` | Conversa, comandos, datas, ferramentas, permissões, provedores compatíveis e protocolo |
+| `servidor/` | HTTP, WebSocket, cofre, arquivos, processos, agentes, voz local e plugins |
+| `src/` | Tela, voz no navegador, cena 3D e demonstração |
+| `plugins/` | Dois exemplos |
+| `tests/` | Testes |
+
+## Caminho de um pedido
+
+1. O texto passa primeiro pelas regras. "Me lembra de X às 9" não precisa de IA e responde na hora.
+2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com a lista de ferramentas permitidas.
+3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos.
+4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
+5. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
+
+Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que a resposta começou, não há troca, para não repetir ações.
+
+## Provedores
+
+Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tempo real e ferramentas. Há três formas de ligação:
+
+- **Compatível com a OpenAI**: a maioria das opções.
+- **Anthropic**: pelo SDK oficial.
+- **Claude Code e OpenCode**: pelo programa instalado, sem as ferramentas próprias deles. O pedido de ferramenta vem em texto e é conferido como qualquer outro.
+
+## Dados
+
+Ficam em `.menoli`, na sua pasta de usuário, ou em `MENOLI_DADOS`. A gravação usa arquivo temporário e troca de nome, para não deixar o arquivo pela metade.
+
+| Variável | Uso |
+|---|---|
+| `MENOLI_DADOS` | Pasta dos dados |
+| `MENOLI_PORTA` | Porta (padrão 4720) |
+| `MENOLI_NAO_ABRIR` | Não abrir o navegador |
+| `MENOLI_CHAVE_<PROVEDOR>` | Chave sem gravar no disco |
+
+## O que foi testado
+
+Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores simulados.
+
+| Parte | Situação |
+|---|---|
+| Claude Code como cérebro, com o Haiku | Testado de verdade, com ferramentas |
+| Claude Code como agente, em "só analisar" | Testado de verdade |
+| Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
+| Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
+| Chamar pelo nome, responder e interromper por voz | Testado com microfone e servidor de voz simulados |
+| Agente em "editar arquivos" | **Não testado** |
+| OpenCode como cérebro dentro do app | **Não testado** |
+| Ollama e LM Studio | **Não testado** |
+| 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
+| APIs na nuvem, inclusive Claude, OpenAI e Gemini | **Não testado** com chave real |
+| Voz do navegador, voz no aparelho e whisper.cpp ou Kokoro | **Não testado** |
+| Uso no macOS e no Linux | **Não testado** (o CI compila e roda os testes no Linux) |

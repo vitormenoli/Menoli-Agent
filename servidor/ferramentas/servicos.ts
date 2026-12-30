@@ -32,16 +32,18 @@ export class Servicos {
 
     const trava = travarOpenCode(modo);
     // Nunca pula permissões: o que passar do modo escolhido é negado, e o resultado avisa.
+    // Sem configurações nem MCP de fora: um hook na pasta do projeto rodaria comandos até no modo de análise.
     const args = agente === 'claude-code'
-      ? ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', modo === 'editar' ? 'acceptEdits' : 'plan']
+      ? ['-p', '--output-format', 'stream-json', '--verbose', '--strict-mcp-config', '--setting-sources=', '--permission-mode', modo === 'editar' ? 'acceptEdits' : 'plan']
       : ['run', ...trava.args, '--format', 'json'];
+    let proc: ReturnType<typeof iniciar>;
+    try { proc = iniciar(programa, args, real, agente === 'opencode' ? trava.env : {}); } catch { throw new ErroFerramenta(`Não consegui iniciar o ${NOMES_AGENTES[agente]}.`); }
     const s: Servico = { id: novoId(), agente, pasta: real, pedido, estado: 'rodando', andamento: 'Começando', inicio: new Date().toISOString() };
     const controle = new AbortController();
     this.controles.set(s.id, controle);
     this.lista.unshift(s);
     this.lista.length = Math.min(this.lista.length, 20);
     this.mudou();
-    const proc = iniciar(programa, args, real, agente === 'opencode' ? trava.env : {});
     void conversarComAgente(agente, proc, pedido, controle.signal, (e) => {
       const novo = e.ferramenta ? `Usando ${e.ferramenta}` : e.texto ? 'Escrevendo' : s.andamento;
       if (novo !== s.andamento) { s.andamento = novo; this.mudou(); }
