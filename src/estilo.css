@@ -128,6 +128,11 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .resposta { font-size: clamp(18px, 1.6vw, 23px); line-height: 1.4; font-weight: 500; letter-spacing: -.005em; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; max-height: 34vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--linha2) transparent; text-shadow: 0 0 22px var(--fundo), 0 0 8px var(--fundo); }
 .resposta.longa { font-size: 15.5px; font-weight: 400; text-align: left; background: var(--chapa); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 18px; backdrop-filter: blur(14px); }
 .resposta.com-erro { color: var(--ruim); }
+.resposta p + p, .codigo, .codigo + p { margin-top: 10px; }
+.resposta:has(.codigo) { max-height: 52vh; }
+.codigo { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--linha2); border-radius: 10px; background: var(--fundo); text-align: left; pointer-events: auto; }
+.codigo pre { flex: 1; min-width: 0; max-height: 30vh; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 14px/1.5 ui-monospace, Consolas, monospace; letter-spacing: 0; user-select: text; }
+.codigo button { flex-shrink: 0; min-height: 0; padding: 2px 0; border: 0; background: none; font-size: 13.5px; color: var(--cor); text-decoration: underline; }
 .fontes { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; text-align: left; } .legenda .fontes { justify-content: center; } .fontes li { min-width: 0; max-width: 100%; }
 .fontes a { display: flex; align-items: baseline; gap: 8px; max-width: 300px; padding: 6px 10px; border: 1px solid var(--linha); border-radius: 8px; background: var(--chapa); color: var(--texto); font-size: 13px; font-weight: 400; line-height: 1.3; text-shadow: none; text-decoration: none; pointer-events: auto; }
 .fontes a:hover { border-color: var(--cor); } .fontes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fontes small { color: var(--suave); white-space: nowrap; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }

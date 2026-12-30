@@ -57,6 +57,12 @@ $todas=$todas+(Read-Janelas)
 $l=@($todas|?{$_.r.IntersectsWith($b)}|%{@{titulo=$_.titulo;programa=$_.programa}})
 ConvertTo-Json -Compress -Depth 4 @{monitor=$i+1;monitores=$telas.Count;janelas=$l;foto=$foto}`;
 
+/** A lista vem da frente para trás. O próprio Menoli e a barra de tarefas não contam. */
+const daFrente = (janelas: Janela[]): string => {
+  const j = janelas.find((x) => !/^(?:menoli|electron|explorer|textinputhost)$/i.test(x.programa));
+  return j ? `"${j.titulo.replace(/\s+/g, ' ').slice(0, 160)}"${j.programa ? `, do programa ${j.programa}` : ''}` : '';
+};
+
 interface Cru { erro?: string; monitor: number; monitores: number; janelas: Janela[]; foto: string }
 export type Fotografar = (monitor: number) => Promise<Cru>;
 const fotografar: Fotografar = async (monitor) => JSON.parse(await powershell(SCRIPT, JSON.stringify({ monitor }))) as Cru;
@@ -84,7 +90,8 @@ export class OlhosDoPc implements Olhos {
     }
     if (r.erro) throw new ErroFerramenta(`Não existe o monitor ${monitor}. Este PC tem ${r.monitores}.`);
     if (r.janelas.some((j) => proibida(j, this.o.cfg().nuncaVer))) throw new ErroFerramenta('Não olhei: nessa tela tem uma janela de senhas ou chaves, banco, navegação privada ou da sua lista de "nunca olhar". Feche ou minimize e peça de novo.');
-    return { imagem: { tipo: 'image/jpeg', dados: r.foto }, monitor: r.monitor, monitores: r.monitores };
+    const frente = daFrente(r.janelas);
+    return { imagem: { tipo: 'image/jpeg', dados: r.foto }, monitor: r.monitor, monitores: r.monitores, ...(frente ? { frente } : {}) };
   }
 
   acompanhar(minutos: number): void {

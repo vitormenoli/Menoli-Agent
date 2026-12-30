@@ -49,7 +49,7 @@ describe('uma foto', () => {
   it('vem desligado: não pergunta nem fotografa', async () => {
     expect(configPadrao().verTela).toBe(false);
     cfg({ verTela: false }); passos = [olhar, dizer('ok')];
-    await a.falar('1', 'olha esse erro');
+    await a.falar('1', 'olha essa janela');
     expect([fotos, perguntas().length]).toEqual([0, 0]);
     expect(JSON.stringify(pedidos[1]!.p.mensagens)).toMatch(/desligado/);
   });
