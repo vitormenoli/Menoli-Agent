@@ -1,11 +1,15 @@
 import { Worker } from 'node:worker_threads';
+import type { Trecho } from '../../nucleo/midia';
 import type { DaEscuta } from '../../nucleo/protocolo';
 import { ErroVoz } from './local';
 import { MODELOS, vozesInstaladas } from './modelos';
 
 export type FalaDoTrabalhador = Extract<DaEscuta, { tipo: 'fala' }> & { /** Medida da voz, só com o modelo de quem fala ligado. */ vetor?: Float32Array; segundos?: number };
-export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
-export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
+export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'pedaco'; id: number; falas: Trecho[] } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+
+/** Um arquivo sendo transcrito, em pedaços e em ordem. */
+export interface Transcricao { ouvir(pcm: ArrayBuffer, fim: boolean): Promise<Trecho[]>; fechar(): void }
 
 const FALTAM = 'As vozes ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
@@ -42,7 +46,7 @@ export class MotorDeVoz {
 
   constructor(private readonly pasta: () => string, private readonly nome: () => string, private readonly arquivo: URL) {}
 
-  private criar(papel: 'ouvir' | 'falar'): Worker {
+  private criar(papel: 'ouvir' | 'falar' | 'transcrever'): Worker {
     const base = this.pasta();
     if (!vozesInstaladas(base)) throw new ErroVoz(FALTAM);
     return new Worker(this.arquivo, { workerData: { papel, base, nome: this.nome(), pastaOuvir: MODELOS[0]!.pasta, pastaFalar: MODELOS[1]!.pasta } });
@@ -76,6 +80,35 @@ export class MotorDeVoz {
     };
     w.on('error', (e) => { console.error('[voz]', e.message); caiu(); });
     w.on('exit', caiu);
+  }
+
+  /** Transcreve um arquivo, separado do microfone, que continua ouvindo. */
+  transcrever(): Transcricao {
+    const w = this.criar('transcrever');
+    const pedidos = new Map<number, { ok: (f: Trecho[]) => void; falha: (e: Error) => void }>();
+    let n = 0;
+    let vivo = true;
+    const caiu = () => {
+      vivo = false;
+      for (const p of pedidos.values()) p.falha(new ErroVoz('A escuta parou no meio do arquivo.'));
+      pedidos.clear();
+    };
+    w.on('message', (m: DoTrabalhador) => {
+      if (m.tipo !== 'pedaco' && m.tipo !== 'erro') return;
+      const p = pedidos.get(m.id);
+      pedidos.delete(m.id);
+      if (m.tipo === 'pedaco') p?.ok(m.falas); else p?.falha(new ErroVoz(m.texto));
+    });
+    w.on('error', (e) => { console.error('[transcrever]', e.message); caiu(); });
+    w.on('exit', caiu);
+    return {
+      ouvir: (pcm, fim) => new Promise((ok, falha) => {
+        if (!vivo) return falha(new ErroVoz('A escuta parou no meio do arquivo.'));
+        pedidos.set(++n, { ok, falha });
+        w.postMessage({ tipo: 'pedaco', id: n, pcm, fim } satisfies ParaTrabalhador, [pcm]);
+      }),
+      fechar: () => { if (vivo) void encerrar(w); },
+    };
   }
 
   /** Liga ou desliga a medida de quem fala. Vazio desliga e solta o modelo. */

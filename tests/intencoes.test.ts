@@ -57,6 +57,14 @@ describe('intenções', () => {
     ['Abre aí o Discord pra gente, por favor.', 'abrir_programa', { nome: 'Discord' }],
     ['abre pra mim o Discord', 'abrir_programa', { nome: 'Discord' }],
     ['abre o YouTube pra mim', 'abrir_site', { site: 'youtube' }],
+    ['abre o arquivo que você acabou de criar no meu desktop', 'abrir_criado', {}],
+    ['Abre o arquivo padaria.html, que foi você mesmo que criou. Ele está localizado na minha área de trabalho.', 'abrir_criado', { busca: 'padaria.html' }],
+    ['abre o site da padaria que você criou', 'abrir_criado', { busca: 'padaria' }],
+    ['abre a página que você fez', 'abrir_criado', { busca: 'html' }],
+    ['abre a pasta que você criou', 'abrir_criado', { busca: 'pasta' }],
+    ['abre o padaria.html', 'abrir_arquivo', { caminho: 'padaria.html' }],
+    ['abre o relatório final.pdf', 'abrir_arquivo', { caminho: 'relatório final.pdf' }],
+    ['abre o arquivo contrato', 'abrir_arquivo', { caminho: 'contrato' }],
     ['abre OBS', 'abrir_programa', { nome: 'OBS' }],
     ['abre agenda', 'abrir_site', { site: 'agenda' }],
     ['abre o site do YouTube aí', 'abrir_site', { site: 'youtube' }],
@@ -214,5 +222,17 @@ describe('o nome dito de vários jeitos', () => {
   it('sugere o começo da frase só quando ele lembra o nome', () => {
     expect(comecoParecido('Menote, abre o Chrome', 'Menoli')).toBe('Menote');
     expect(comecoParecido('eu vou sair agora', 'Menoli')).toBe('');
+  });
+});
+
+describe('abrir sem dizer o quê', () => {
+  it('frase comprida sobre o que ele criou ainda é um pedido só', () => {
+    const agora = new Date();
+    expect(interpretarVarios('abre o arquivo que você acabou de criar no meu desktop agora por favor', agora)).toEqual([{ acao: 'abrir_criado', args: {} }]);
+    expect(interpretarVarios('Abre o arquivo padaria.html, que foi você mesmo que criou. Ele está localizado na minha área de trabalho.', agora)).toEqual([{ acao: 'abrir_criado', args: { busca: 'padaria.html' } }]);
+    expect(interpretarVarios('Abre o arquivo que você criou. Depois muda a cor dele.', agora)).toBeNull();
+  });
+  it('é a conversa que diz, então quem responde é a IA', () => {
+    for (const t of ['abre o arquivo, sim', 'abre ele', 'abre isso aí', 'abre o arquivo', 'abre a foto do gato', 'abre o html que você fez e muda a cor pra azul']) expect(interpretar(t, new Date()), t).toBeNull();
   });
 });

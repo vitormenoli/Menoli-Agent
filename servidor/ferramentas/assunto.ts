@@ -131,7 +131,7 @@ export class ListaVista {
   }
 }
 
-export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, acesso: Acesso) => Promise<string>, lista: ListaVista): Ferramenta[] {
+export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, acesso: Acesso) => Promise<string>, lista: ListaVista, rodarDeFora: (caminho: string, externo: boolean) => Promise<string | null> = async () => null): Ferramenta[] {
   return [
     {
       nome: 'achar_por_assunto', titulo: 'Achar arquivo pelo assunto', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
@@ -159,6 +159,7 @@ export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, 
       pronta: () => lista.recente,
       parametros: esquema({ numero: { type: 'number', description: 'De 1 a 10' } }, ['numero']),
       detalhe: (a) => lista.pegar(a.numero),
+      exigeSempre: (a, _c, q) => rodarDeFora(lista.pegar(a.numero), q.externo),
       executar: async (a, { deposito }) => ({ texto: `Abrindo ${basename(await abrir(lista.pegar(a.numero), deposito.ler().config))}.` }),
     },
   ];

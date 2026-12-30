@@ -2,6 +2,7 @@ import type { DoServidor } from '../../nucleo/protocolo';
 import { ferramentasDeLeitura } from './leitura';
 import { open, opendir, stat } from 'node:fs/promises';
 import { basename, extname, join, relative, sep } from 'node:path';
+import { tudoLiberado } from '../../nucleo/autonomo';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { normalizar } from '../../nucleo/texto';
@@ -13,10 +14,21 @@ import { ferramentasDeAssunto, ListaVista } from './assunto';
 export const PULAR = new Set(['node_modules', '$recycle.bin', 'system volume information', 'appdata', 'windows', 'program files', 'program files (x86)', 'programdata', '__pycache__', 'venv']);
 /** No Mac, estes parecem arquivos, mas são pastas que rodam. */
 const PASTA_QUE_RODA = /\.(?:app|workflow|m?pkg|action|prefpane|bundle|plugin|kext|saver|scptd|service|component|qlgenerator|wdgt|xcodeproj)$/i;
-/** Abrir um destes não executa nada. Programa, script, atalho e arquivo de Office com macro ficam de fora. */
-const ABRE = new Set('.txt .md .pdf .csv .json .log .srt .png .jpg .jpeg .webp .gif .bmp .mp4 .mkv .mov .webm .avi .mp3 .wav .m4a .ogg .flac .docx .xlsx .pptx .odt .ods .odp'.split(' '));
+/** Abrir um destes não roda nada no PC: página abre presa no navegador. Programa, script, atalho e arquivo de Office com macro ficam de fora. */
+export const ABRE = new Set('.html .htm .svg .txt .md .pdf .csv .json .log .srt .png .jpg .jpeg .webp .gif .bmp .mp4 .mkv .mov .webm .avi .mp3 .wav .m4a .ogg .flac .docx .xlsx .pptx .odt .ods .odp'.split(' '));
 const LE = new Set('.txt .md .csv .json .log .srt .vtt .yml .yaml .toml .ini .xml .html .css .js .jsx .ts .tsx .mjs .py .java .c .cpp .h .cs .go .rs .rb .php .sql .sh .ps1'.split(' '));
 const MAX_LER = 60_000;
+const PAGINA = /\.(?:html?|svg)$/i;
+const MAX_PAGINA = 2_000_000;
+async function comeco(caminho: string, max: number): Promise<string> {
+  const f = await open(caminho, 'r');
+  try { const { buffer, bytesRead } = await f.read(Buffer.alloc(max), 0, max, 0); return buffer.toString('utf8', 0, bytesRead); } finally { await f.close(); }
+}
+/** Link que a pessoa clica não conta, nem as fontes do Google. O resto que sai do PC ao abrir, conta. */
+export function paginaFalaSozinha(html: string): boolean {
+  const t = html.replace(/<a\s[^>]*>/gi, '').replace(/https?:\/\/(?:fonts\.(?:googleapis|gstatic)\.com|(?:www\.)?w3\.org)(?=[/"'\s)])/gi, '');
+  return /\b(?:https?|wss?):|["'(=\s]\/\/[\w.-]+\.[a-z]{2,}|\b(?:fetch|sendBeacon|XMLHttpRequest|WebSocket|EventSource|RTCPeerConnection|importScripts|atob|fromCharCode|eval)\b|\bimport\s*\(|http-equiv\s*=\s*["']?refresh/i.test(t);
+}
 
 export async function buscar(termo: string, pastas: string[], sinal: AbortSignal, prazoMs = 5000, soPastas = false): Promise<{ achados: string[]; completo: boolean }> {
   const palavras = normalizar(termo).split(/\s+/).filter(Boolean);
@@ -47,17 +59,29 @@ export async function buscar(termo: string, pastas: string[], sinal: AbortSignal
   return { achados: achados.sort((a, b) => b.quando - a.quando).slice(0, 10).map((a) => a.caminho), completo };
 }
 
-export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined): Ferramenta[] {
+export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => []): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso);
     if (!r.existe) throw new ErroFerramenta('Não achei esse arquivo.');
     return r.caminho;
   };
-  /** "abre a pasta do projeto menoli": sem caminho, procura uma pasta com esse nome. */
+  /** O que ele mesmo criou, do mais novo para o mais antigo, se ainda estiver lá e em lugar liberado. */
+  const criado = async (busca: string, acesso: Acesso, serve: (c: string) => boolean = () => true): Promise<string | null> => {
+    for (const c of criados(busca).slice(0, 30)) {
+      const r = serve(c) ? await lugares.conferir(c, acesso).catch(() => null) : null;
+      if (r?.existe) return r.caminho;
+    }
+    return null;
+  };
+  const semFim = (c: string) => normalizar(basename(c, extname(c)));
+  /** "abre a pasta do projeto menoli" ou "abre o padaria.html": sem caminho, procura pelo nome. */
   const acharParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso).catch((e: unknown) => { if (/[\\/]/.test(pedido)) throw e; return null; });
     if (r?.existe) return r.caminho;
     if (/[\\/]/.test(pedido)) throw new ErroFerramenta('Não achei esse arquivo.');
+    const mesmoNome = (c: string) => normalizar(basename(c)) === normalizar(pedido) || semFim(c) === normalizar(pedido);
+    const meu = await criado('', acesso, mesmoNome);
+    if (meu) return meu;
     const comNome = async (nome: string): Promise<string[]> => {
       const { achados } = await buscar(nome, lugares.raizes(acesso), AbortSignal.timeout(5000), 4000, true);
       const iguais = achados.filter((c) => normalizar(basename(c)) === normalizar(nome));
@@ -67,13 +91,28 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     const semProjeto = pedido.replace(/^projeto\s+(?:d[aeo]\s+)?/i, '');
     let boas = await comNome(pedido);
     if (!boas.length && semProjeto !== pedido) boas = await comNome(semProjeto);
+    if (!boas.length) {
+      const arquivos = (await buscar(pedido, lugares.raizes(acesso), AbortSignal.timeout(5000), 4000)).achados.filter(mesmoNome);
+      if (arquivos.length > 1) {
+        vista.guardar(arquivos.slice(0, 5));
+        throw new ErroFerramenta(`Achei mais de um:\n${arquivos.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}\nDiga "abre o 1", por exemplo.`);
+      }
+      boas = arquivos;
+    }
     if (!boas.length) throw new ErroFerramenta(`Não achei "${pedido.slice(0, 80)}".`);
     if (boas.length > 1) throw new ErroFerramenta('Achei mais de uma pasta com esse nome. Peça para eu procurar por ela e me diga qual é.');
     return (await lugares.conferir(boas[0]!, acesso)).caminho;
   };
+  const podeRodar = async (real: string): Promise<boolean> => ((await stat(real)).isDirectory() ? PASTA_QUE_RODA.test(real) : !ABRE.has(extname(real).toLowerCase()));
+  /** Pergunta até com "Permitir tudo": um site ou arquivo lido pode ter pedido para a IA abrir um programa, ou uma página que manda dados embora. */
+  const rodarDeFora = async (real: string, externo: boolean): Promise<string | null> => {
+    if (!externo) return null;
+    if (await podeRodar(real)) return 'Esse arquivo pode rodar sozinho, e a conversa tem conteúdo de fora. Confira se foi você que pediu.';
+    return PAGINA.test(real) && paginaFalaSozinha(await comeco(real, MAX_PAGINA)) ? 'Esta página conversa com a internet assim que abre, e a conversa tem conteúdo de fora. Confira se foi você que pediu.' : null;
+  };
   const abrirSeguro = async (pedido: string, acesso: Acesso): Promise<string> => {
     const real = await acharParaAbrir(pedido, acesso);
-    if ((await stat(real)).isDirectory() ? PASTA_QUE_RODA.test(real) : !ABRE.has(extname(real).toLowerCase())) throw new ErroFerramenta('Esse tipo de arquivo eu não abro, por segurança.');
+    if (!tudoLiberado(acesso) && await podeRodar(real)) throw new ErroFerramenta('Esse tipo de arquivo eu só abro com o "Permitir tudo" ligado, porque ele pode rodar sozinho. Posso abrir a pasta dele.');
     await abrir(real);
     return real;
   };
@@ -97,8 +136,9 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     },
     {
       nome: 'abrir_arquivo', titulo: 'Abrir arquivo ou pasta', grupo: 'arquivos', nivel: 'confirmar', autonoma: 'sempre',
-      descricao: 'Abre uma pasta, ou um documento, imagem, áudio ou vídeo no programa padrão. Não abre programas nem scripts.',
+      descricao: 'Abre uma pasta, documento, página HTML, imagem, áudio ou vídeo no programa padrão, pelo caminho ou só pelo nome. Programas e scripts, só com "Permitir tudo" ligado.',
       parametros: esquema({ caminho }, ['caminho']), detalhe: (a, c) => acharParaAbrir(String(a.caminho), c),
+      exigeSempre: async (a, c, q) => (q.externo ? rodarDeFora(await acharParaAbrir(String(a.caminho), c), true) : null),
       executar: async (a, { deposito }) => ({ texto: `Abrindo ${basename(await abrirSeguro(String(a.caminho), deposito.ler().config))}.` }),
     },
     {
@@ -118,7 +158,20 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
         } finally { await f.close(); }
       },
     },
-    ...ferramentasDeAssunto(lugares, abrirSeguro, vista),
+    {
+      nome: 'abrir_criado', titulo: 'Abrir o que eu criei', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
+      descricao: 'Abre um arquivo ou pasta que você mesmo criou, desta ou de outra conversa. Use quando a pessoa disser "abre o arquivo que você criou" ou "abre ele" logo depois de criar.',
+      parametros: esquema({ busca: { type: 'string', description: 'Nome ou assunto. Vazio abre o último que você criou', maxLength: 200 } }),
+      exigeSempre: async (a, c, q) => { const qual = q.externo ? await criado(String(a.busca ?? '').trim(), c) : null; return qual ? rodarDeFora(qual, true) : null; },
+      executar: async (a, { deposito }) => {
+        const config = deposito.ler().config;
+        const busca = String(a.busca ?? '').trim();
+        const qual = await criado(busca, config);
+        if (!qual) throw new ErroFerramenta(busca ? `Não achei nada que eu tenha criado com "${busca.slice(0, 80)}". Diga "o que você já criou?" para ver a lista.` : 'Ainda não criei nenhum arquivo que continue no lugar.');
+        return { texto: `Abrindo ${basename(await abrirSeguro(qual, config))}.` };
+      },
+    },
+    ...ferramentasDeAssunto(lugares, abrirSeguro, vista, rodarDeFora),
     ...ferramentasDeLeitura(lugares, vista, buscar, emitir),
   ];
 }

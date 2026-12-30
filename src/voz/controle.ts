@@ -6,7 +6,7 @@ import { ehEco, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { esperarMais, juntarFala } from '../../nucleo/turno';
 import { podeAoVivo } from '../../nucleo/aoVivo';
-import { configurar, dizer, enviar, recado, useEstado } from '../estado';
+import { configurar, dizer, enviar, recado, useEstado, type Enviado } from '../estado';
 import { aoReceber } from '../ligacao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
 import { ConversaNaTela, type FimAoVivo } from './aoVivo';
@@ -163,12 +163,12 @@ export class ControleDeVoz {
   }
 
   /** Tudo que a pessoa pede passa por aqui. Ordem de leitura e texto colado se resolvem na tela, sem IA. */
-  pedir(texto: string, solto = false, anexos: string[] = []): boolean {
-    const ordem = this.leitura && !anexos.length ? ordemDeLeitura(texto) : null;
+  pedir(texto: string, solto = false, anexos: string[] = [], vistos: Enviado[] = []): boolean {
+    const ordem = this.leitura && !anexos.length && !vistos.length ? ordemDeLeitura(texto) : null;
     if (ordem) { this.mandarNaLeitura(ordem); return true; }
     const { colado } = useEstado.getState();
-    if (colado && !solto && pedeColado(texto, anexos.length > 0 || colado.aqui)) { this.lerTexto('Texto colado', colado.texto); return true; }
-    dizer(texto, solto, anexos);
+    if (colado && !solto && !vistos.length && pedeColado(texto, anexos.length > 0 || colado.aqui)) { this.lerTexto('Texto colado', colado.texto); return true; }
+    dizer(texto, solto, anexos, vistos);
     return false;
   }
 

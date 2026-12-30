@@ -1,3 +1,4 @@
+import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
 import type { EstadoDono } from './dono';
@@ -54,6 +55,7 @@ export interface Retrato {
   estudio: EstadoEstudio;
   semCensura: EstadoSemCensura;
   dono: EstadoDono;
+  tela: EstadoTela;
   /** Quem pesquisa na internet agora, e de quais serviços já existe chave guardada. */
   busca: EstadoBusca;
 }
@@ -65,9 +67,10 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
-  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[] }
+  | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
+  | { tipo: 'parar_de_ver' }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
@@ -114,6 +117,9 @@ export type DoServidor =
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
+  /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
+  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number }
+  | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
   | { tipo: 'mostrar'; aba: 'voz' }

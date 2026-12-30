@@ -33,6 +33,8 @@ export function configPadrao(): Config {
     niveis: {},
     acessoArquivos: 'pastas',
     pastasBusca: [],
+    verTela: false,
+    nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
   };
@@ -135,7 +137,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     jeito: um(m.jeito, IDS_JEITO, atual.jeito),
     jeitoMeu: typeof m.jeitoMeu === 'string' ? limparJeito(m.jeitoMeu) : atual.jeitoMeu,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
-    autonomo: m.autonomo === '' || m.autonomo === 'sempre' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
+    autonomo: m.autonomo === '' || m.autonomo === 'sempre' || m.autonomo === 'tudo' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     corpo: um(m.corpo, ['nucleo', 'avatar'], atual.corpo),
     forma: typeof m.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(m.forma) ? m.forma : atual.forma,
@@ -147,6 +149,8 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     niveis,
     acessoArquivos: um(m.acessoArquivos, ['pastas', 'pc'], atual.acessoArquivos),
     pastasBusca: lista(m.pastasBusca, atual.pastasBusca),
+    verTela: typeof m.verTela === 'boolean' ? m.verTela : atual.verTela,
+    nuncaVer: lista(m.nuncaVer, atual.nuncaVer),
     trabalhador: {
       agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),
       pastas: lista(t.pastas, atual.trabalhador.pastas),

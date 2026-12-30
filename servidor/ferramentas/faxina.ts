@@ -5,7 +5,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { esquema } from '../../nucleo/esquema';
 import { lerEscolha, type Grupo } from '../../nucleo/faxina';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
-import type { Acesso, Lugares } from '../lugares';
+import { soPastas, type Acesso, type Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
 import { PULAR } from './arquivos';
 import { tamanho } from './mexer';
@@ -254,7 +254,7 @@ export function ferramentasDeFaxina(lugares: Lugares, lixeira: Lixeira, agora = 
       descricao: 'Faxina: mostra repetidos idênticos, instaladores velhos, maiores arquivos e pastas vazias das pastas liberadas. Só olha, não apaga nada.',
       executar: async (_a, { deposito, sinal }) => {
         const acesso = deposito.ler().config;
-        if (acesso.acessoArquivos === 'pastas' && !acesso.pastasBusca.length) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações, em Arquivos e agentes.');
+        if (soPastas(acesso) && !acesso.pastasBusca.length) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações, em Arquivos e agentes.');
         const [r, daLixeira] = await Promise.all([analisar(lugares, acesso, sinal, agora()), textoDaLixeira()]);
         ultima = { itens: r.itens, ate: agora() + VALE };
         const facil = soma(r.itens.filter((i) => i.grupo === 'repetidos' || i.grupo === 'instaladores'));

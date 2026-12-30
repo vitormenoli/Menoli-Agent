@@ -52,7 +52,7 @@ export class ProvedorAnthropic implements Provedor {
   }
 
   private converter(m: Mensagem): Anthropic.MessageParam {
-    if (m.papel === 'usuario') return { role: 'user', content: m.texto };
+    if (m.papel === 'usuario') return { role: 'user', content: m.imagens?.length ? [...m.imagens.map((i) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: i.tipo, data: i.dados } })), { type: 'text' as const, text: m.texto }] : m.texto };
     if (m.papel === 'ferramentas') return { role: 'user', content: m.resultados.map((r) => ({ type: 'tool_result' as const, tool_use_id: r.id, content: r.texto, is_error: r.erro })) };
     // Dentro do mesmo turno, o conteúdo volta intacto, com os blocos de raciocínio.
     if (m.nativo?.provedor === this.id) return { role: 'assistant', content: m.nativo.dados as Anthropic.ContentBlockParam[] };
