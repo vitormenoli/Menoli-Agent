@@ -54,6 +54,10 @@ Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma 
 - O nome vale mesmo quando o reconhecimento escreve diferente ("Menóli", "Menôli", "Menori"). Se um jeito escapar, clique em **Eu chamei você** ao lado do que ele ouviu e ele aprende.
 - **Atender mesmo sem eu falar o nome** vem desligado. Ligado, tudo que o microfone ouvir vira pedido e vai para a IA escolhida. Também muda por voz: "não preciso falar seu nome" e "só responde quando eu te chamar".
 
+### Mutar o microfone
+
+O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone".
+
 ### Só a minha voz
 
 Desligado por padrão. Em **Configurações > Voz**, leia 5 frases e eu passo a ignorar outras pessoas e a TV. Precisa da escuta embutida e de um modelo de 28 MB. "Escuta o convidado" libera qualquer pessoa por 10 minutos, e "para" funciona com qualquer voz.

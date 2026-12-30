@@ -4,7 +4,7 @@ import type { Tema } from './tipos';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
+export const OPCOES = ['voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'cerebro', 'modelo', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -190,11 +190,17 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
     if (/^(?:(?:volta|volte) a )?(?:citar|cita|cite|recomendar|recomenda|indicar|indica)\b/.test(n)) return ajuste('citar_criador', 'sim');
   }
 
+  const mudo = /^(\p{L}+)(?: o| meu| seu| esse)* (?:microfone|mic|mike)(?: ai| agora| de novo)*$/u.exec(n)?.[1] ?? (/^(?:me (?:muta|mute|silencia)|(?:muta|mute) eu|(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar))$/.test(n) ? 'muta' : /^(?:me (?:desmuta|desmute)|(?:desmuta|desmute) eu)$/.test(n) ? 'desmuta' : '');
+  if (/^(?:coloca|coloque|bota|bote|poe|deixa) (?:o )?(?:seu |meu )?(?:microfone|mic|mike) no mudo$/.test(n)) return ajuste('mutar', 'sim');
+  if (/^(?:tira|tire) (?:o )?(?:seu |meu )?(?:microfone|mic|mike) do mudo$/.test(n)) return ajuste('mutar', 'não');
+  if (/^(?:mut(?:a|e|ar)|silenci(?:a|e|ar)|deslig(?:a|ue|ar)|fech(?:a|e|ar)|cort(?:a|e|ar)|paus(?:a|e|ar))$/.test(mudo)) return ajuste('mutar', 'sim');
+  if (/^(?:desmut(?:a|e|ar)|lig(?:a|ue|ar)|religa|religue|abr(?:e|a|ir)|reabre|ativ(?:a|e|ar))$/.test(mudo)) return ajuste('mutar', 'não');
+
   if (SEM_CHAMAR.test(n) && /\b(?:nome|voce|tudo|te chamar|eu chamar)\b/.test(n)) return ajuste('sem_nome', 'sim');
   if (/^(?:so (?:me )?(?:responde|responda|atende|atenda|ouve|ouca|escuta|escute)|(?:me )?(?:responde|responda|atende|atenda|ouve|ouca|escuta|escute) (?:so|somente|apenas)) (?:quando|se) eu (?:(?:te )?chamar|(?:falar|disser) (?:o )?(?:seu |teu )?nome)(?: voce)?$/.test(n)) return ajuste('sem_nome', 'não');
   if (/^(?:espera|espere) (?:eu )?(?:terminar|acabar)(?: de falar)?(?: (?:primeiro|antes(?: de responder)?))?$|^(?:nao me corta|nao me corte|(?:para|pare) de me cortar|voce me cortou|voce (?:ta|esta) me cortando)(?: no meio)?$|^(?:espera|espere) mais(?: tempo)?(?: (?:antes de|para|pra) responder)?$/.test(n)) return ajuste('paciencia', 'esperar mais');
   if (/^(?:responde|responda) (?:mais rapido|na hora)$|^(?:espera|espere) menos(?: tempo)?(?: (?:antes de|para|pra) responder)?$|^(?:voce )?(?:demora|ta demorando) (?:muito )?(?:para|pra) responder$/.test(n)) return ajuste('paciencia', 'esperar menos');
-  if (/^(?:para|pare|deixa) de (?:me )?(?:ouvir|escutar)$|^(?:desliga|desligue|fecha) o (?:seu )?microfone$|^(?:so )?(?:me )?(?:ouve|ouca|escuta|escute) so quando eu (?:apertar|clicar|usar)\b/.test(n)) return ajuste('escuta', 'só no atalho');
+  if (/^(?:so )?(?:me )?(?:ouve|ouca|escuta|escute)(?: so)? quando eu (?:apertar|clicar|usar)\b/.test(n)) return ajuste('escuta', 'só no atalho');
   if (/^(?:me )?(?:ouve|ouca|escuta|escute) (?:sempre|direto|o tempo todo|o tempo inteiro)$|^(?:fica|fique)(?: me)? (?:ouvindo|escutando)(?: sempre| direto| o tempo todo)?$|^(?:tira|tire|remove) (?:o |esse )?(?:apertar|botao)(?: (?:para|pra) (?:eu )?falar)?$|^(?:volta|volte) a (?:me )?(?:ouvir|escutar)$|^nao (?:precisa|precisar|quero)(?: mais)? (?:ter que |de )?(?:apertar|clicar)(?: (?:em )?(?:nada|no botao|o botao|botao))?(?: (?:para|pra) (?:eu )?falar)?$/.test(n)) return ajuste('escuta', 'sempre');
 
   if (/^(?:so )?(?:para|pare|parar)(?: de falar)? (?:so )?(?:quando|se) eu (?:falar|disser|chamar)(?: o)?(?: seu)? nome$|^so (?:o )?(?:seu )?nome (?:te )?interrompe$/.test(n)) return ajuste('interromper', 'só com o nome');

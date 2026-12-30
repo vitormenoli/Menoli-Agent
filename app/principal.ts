@@ -17,7 +17,7 @@ let origem = '';
 let saindo = false;
 let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
-let escuta = { ouvindo: false, pode: false };
+let escuta = { ouvindo: false, pode: false, mutado: false };
 const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
 
 app.setAppUserModelId('com.vitormenoli.assistente');
@@ -68,9 +68,9 @@ async function iniciar(): Promise<void> {
   // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
-  ipcMain.on('escuta', (e, m: { ouvindo?: unknown; pode?: unknown } | null) => {
+  ipcMain.on('escuta', (e, m: { ouvindo?: unknown; pode?: unknown; mutado?: unknown } | null) => {
     if (!e.senderFrame || !daCasa(e.senderFrame.url)) return;
-    escuta = { ouvindo: m?.ouvindo === true, pode: m?.pode === true };
+    escuta = { ouvindo: m?.ouvindo === true, pode: m?.pode === true, mutado: m?.mutado === true };
     mostrarEscuta();
   });
   ipcMain.on('iniciar-sozinho', (e, ligar: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof ligar === 'boolean') definirInicio(ligar); });
@@ -128,7 +128,7 @@ function criarJanela(url: string): void {
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
   j.webContents.on('did-finish-load', avisar);
   // Se a página cair, o microfone fechou junto.
-  j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ouvindo: false, pode: escuta.pode }; mostrarEscuta(); if (!saindo) j.webContents.reload(); });
+  j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ...escuta, ouvindo: false }; mostrarEscuta(); if (!saindo) j.webContents.reload(); });
   j.webContents.on('unresponsive', () => registro.anotar('[janela] A página parou de responder.'));
   j.webContents.on('responsive', () => registro.anotar('[janela] A página voltou a responder.'));
   // Uma página que não abre deixaria a janela vazia: tenta de novo, cada vez com mais calma.
@@ -149,7 +149,8 @@ function mostrar(): void {
   janela.focus();
 }
 
-function falarAgora(): void { janela?.webContents.send('falar-agora'); }
+/** Mutado, o atalho não abre o microfone: a janela aparece e diz por quê. */
+function falarAgora(): void { if (escuta.mutado) mostrar(); janela?.webContents.send('falar-agora'); }
 
 function criarBandeja(): void {
   // Alguns ambientes do Linux não têm bandeja: o assistente funciona sem ela.
@@ -167,7 +168,7 @@ function icone(nome: string): Electron.NativeImage {
 /** O ícone muda enquanto o microfone está aberto, mesmo com a janela escondida. */
 function mostrarEscuta(): void {
   bandeja?.setImage(icone(escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png'));
-  bandeja?.setToolTip(escuta.ouvindo ? 'Menoli: ouvindo o microfone' : 'Menoli: microfone desligado');
+  bandeja?.setToolTip(escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado');
   montarMenu();
 }
 
@@ -193,7 +194,7 @@ function montarMenu(): void {
   bandeja?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir', click: mostrar },
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
-    { label: escuta.ouvindo ? 'Parar de ouvir' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
+    { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
     { type: 'separator' },
     {
       label: MAC ? 'Abrir quando o Mac ligar' : LINUX ? 'Abrir quando o computador ligar' : 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && abreSozinho(),
