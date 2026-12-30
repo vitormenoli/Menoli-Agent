@@ -26,6 +26,7 @@ Em preparação: ainda não dá para baixar.
 - **Vê imagens.** Cole, arraste ou escolha no clipe da barra, até 8 por vez, ou peça "olha a foto que está em Downloads". Precisa de uma IA que entenda imagens.
 - **Assiste a vídeos.** "Assiste esse vídeo e resume" olha alguns quadros e transcreve as falas neste PC, com o tempo de cada uma. Também ouve áudios. Para link do YouTube ele usa a sua chave do Google Gemini; essa parte ainda não foi testada com o Google de verdade.
 - **NVIDIA na aba Cérebro.** Com uma chave gratuita da NVIDIA, dá para usar os modelos abertos que ela hospeda, como Nemotron e Kimi. Tem limite de pedidos por minuto. Ainda não testada com uma chave de verdade.
+- **O painel "Este PC" voltou a aparecer inteiro.** Processador, memória e placa de vídeo estavam escondidos desde a 0.2.3 por um erro de estilo.
 - **Brilho mais suave.** O núcleo não vira mais uma luz branca quando você fala ou ele responde. Para ajustar, diga "menos brilho" ou use Configurações, em Aparência.
 - **Modo gravação.** Diga "comecei a gravar" e ele fica mudo, segura avisos, lembretes e rotinas com horário e solta a placa de vídeo. "Marca aí, corta esse erro" anota o tempo, e no fim ele mostra a lista e pode salvar em um arquivo. Não mexe no OBS.
 - **Modo jogo.** Entra sozinho com um jogo em tela cheia no Windows, ou quando você fala "vou jogar". A animação para, a voz pesada sai da placa de vídeo, ele só atende pelo nome e os avisos esperam o fim. Lembretes continuam.
