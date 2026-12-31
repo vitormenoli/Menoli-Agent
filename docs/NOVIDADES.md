@@ -4,7 +4,7 @@
 
 Em preparação: ainda não dá para baixar.
 
-- **Pedido mais leve para a IA.** São mais de cem ferramentas, e todas iam em cada pedido. Agora vão as que combinam com o que você disse e a lista de nomes das outras, que ele abre se precisar. O pedido caiu para menos da metade, o que gasta menos do seu plano ou da sua chave.
+- **Pedido mais leve para a IA.** São mais de cem ferramentas, e todas iam em cada pedido. Agora vão as que combinam com o que você disse e a lista de nomes das outras, que ele abre se precisar. O pedido caiu para menos da metade, o que gasta menos do seu plano ou da sua chave. A hora e a memória agora vão no fim, junto da sua fala, e o começo fica igual de um pedido para o outro: a IA que sabe reaproveitar o que já leu responde mais rápido.
 - **IA local com espaço para trabalhar.** Conforme a configuração do Ollama, o pedido podia ser cortado sem aviso, e a IA perdia instruções e ferramentas. O app agora sempre pede espaço para a conversa inteira.
 - **"Me lembra às quatro" é às quatro da tarde.** De madrugada só se você disser, escrever 04:00 ou estiver falando de acordar. E quando você diz a hora, vale a sua, mesmo que a IA erre a conta.
 - **"Executa o modo live" roda a sua rotina.** Antes ele procurava um programa com esse nome. E a IA não troca mais um modo por outro.

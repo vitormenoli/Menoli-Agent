@@ -69,7 +69,8 @@ describe('como o anexo chega na IA', () => {
       provedor: async (id) => ({ id, listarModelos: async () => [], passo: async (p) => { pedidos.push(structuredClone({ ...p, sinal: undefined, aoTexto: undefined }) as unknown as PedidoPasso); return responder(); } }),
     });
   });
-  const ultima = () => (pedidos.at(-1)!.mensagens.at(-1) as Extract<Mensagem, { papel: 'usuario' }>).texto;
+  /** Sem a nota do app, que vem antes da fala. */
+  const ultima = () => (pedidos.at(-1)!.mensagens.at(-1) as Extract<Mensagem, { papel: 'usuario' }>).texto.replace(/^<nota_do_app>[\s\S]*?<\/nota_do_app>\n\n/, '');
   const resposta = () => (saidas.filter((s) => s.tipo === 'resposta').at(-1) as Extract<DoServidor, { tipo: 'resposta' }>).texto;
   /** Pede uma ferramenta na primeira ida e responde na segunda. */
   const chamando = (nome: string) => { let n = 0; responder = () => (n++ ? { texto: 'Certo.', chamadas: [] } : { texto: '', chamadas: [{ id: 'c', nome, args: {} }] }); };
