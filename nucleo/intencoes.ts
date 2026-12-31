@@ -381,6 +381,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   // Com data dentro, é um lembrete novo, e não um compromisso que já existe.
   if (doQue && !extrairQuando(doQue, agora)) return { acao: 'remarcar', args: { texto: limparPontas(doQue), avisar: antesDe.minutos } };
 
+  // "O que eu baixei hoje?", "quais arquivos mudaram ontem na pasta site?"
+  const mexidos = /^(?:o que|quais arquivos|que arquivos|os arquivos que) (?:eu )?(baixei|mudaram|mudou) (hoje|ontem|(?:n?essa|esta) semana|(?:n?esse|este) mes)(?: n[ao]s? (?:pasta )?(?:d[aeo]s? )?(.+))?$/.exec(n);
+  if (mexidos && (mexidos[3] ?? '') !== 'projeto' && (mexidos[1] === 'baixei' ? !mexidos[3] : mexidos[3] && /\b(?:arquivos|pasta)\b/.test(n))) {
+    const quando = mexidos[2]!;
+    return { acao: 'arquivos_recentes', args: { pasta: mexidos[3] ?? 'Downloads', periodo: quando.endsWith('semana') ? 'semana' : quando.endsWith('mes') ? 'mes' : quando } };
+  }
+
   // "no Google" e "no Gmail" não são deste computador.
   const maisQueAchar = E_FAZ_MAIS.test(n);
   const papel = /\b(?:google|internet|web|site|youtube|gmail|e-?mail|drive|whatsapp)\b/.test(n) ? null : depois(PELO_ASSUNTO);
@@ -533,6 +540,35 @@ function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null
 }
 
 /** "Cria uma tarefa de ligar pro contador e outra de pagar a luz" são duas. O começo do pedido vale para cada uma. */
+const COM_HORA = /\b(?:daqui (?:a |ha )?|em )(?:\d|uma?\b|dois|duas|tres|meia|cinco|dez|quinze|vinte|trinta)|\bas? \d|\bmeio[- ]dia\b|\bmeia[- ]noite\b|\b\d{1,2} ?h\b|\b\d{1,2}:\d\d\b/;
+const TEM_DIA = /\b(?:hoje|amanha|dia \d|segunda|terca|quarta|quinta|sexta|sabado|domingo|todo|toda|semana|mes|daqui|em)\b/;
+/** "Me lembra em 2 minutos de beber água e daqui a 3 horas de almoçar", "me lembra às 9 e às 18h de tomar o remédio". */
+function variosHorarios(texto: string, agora: Date, recente: boolean): Pedido[] | null {
+  const n = normalizar(texto);
+  if (!/^(?:me lembr[ae]|me avis[ae]|cri[ae] (?:um )?lembrete)\b/.test(n) || /\bentre\b|\bdas? \d/.test(n)) return null;
+  const cortes = [...n.matchAll(/(?:, e|,| e) (?=(?:daqui|em (?:\d|uma?\b|meia\b)|as? \d{1,2}(?:h|:|\b)|amanha\b|depois de amanha\b|meio[- ]dia\b))/g)];
+  if (!cortes.length || cortes.length > 5) return null;
+  const partes = [texto.slice(0, cortes[0]!.index), ...cortes.map((c, i) => `me lembra ${texto.slice(c.index + c[0].length, cortes[i + 1]?.index)}`)];
+  if (!partes.every((p) => COM_HORA.test(normalizar(p)))) return null;
+  const lidos = partes.map((p) => interpretar(p, agora, recente));
+  if (!lidos.every((p): p is Pedido => p?.acao === 'criar_lembrete' && typeof p.args.quando === 'string' && !p.args.cada)) return null;
+  const [um] = lidos as [Pedido, ...Pedido[]];
+  const base = new Date(String(um.args.quando));
+  return lidos.map((p, i) => {
+    // Quem só diz a hora continua no dia que já disse.
+    let { quando, repetir } = p.args;
+    if (i && !TEM_DIA.test(normalizar(partes[i]!))) {
+      const h = new Date(String(quando));
+      const nele = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h.getHours(), h.getMinutes());
+      if (nele > agora) quando = nele.toISOString();
+      repetir ??= um.args.repetir;
+    }
+    // Sem o assunto, vale o da parte seguinte ou, no fim, o da anterior.
+    const dono = [...lidos.slice(i), ...lidos.slice(0, i).reverse()].find((x) => x.args.texto !== 'Lembrete');
+    return { acao: p.acao, args: { ...p.args, texto: dono?.args.texto ?? 'Lembrete', quando: quando!, ...(repetir ? { repetir } : {}) } };
+  });
+}
+
 const DE_NOVO: Record<string, string> = { criar_tarefa: 'cria uma tarefa', criar_lembrete: 'me lembra', criar_compromisso: 'marca' };
 function eOutra(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
   const texto = entrada.normalize('NFC');
@@ -565,7 +601,7 @@ function juntas(cru: string, agora: Date, recente: boolean): Pedido[] | null {
   }
   partes.push(entrada.normalize('NFC').slice(inicio));
   if (partes.length === 1) {
-    const mais = eOutra(partes[0]!, agora, recente);
+    const mais = eOutra(partes[0]!, agora, recente) ?? variosHorarios(partes[0]!, agora, recente);
     if (mais) return mais;
   }
   const pedidos = partes.map((p) => interpretar(p, agora, recente));

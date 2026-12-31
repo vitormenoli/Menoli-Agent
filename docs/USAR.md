@@ -10,6 +10,8 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
 | "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
+| "me lembra às 9h e às 18h de tomar o remédio" | Dois lembretes em um pedido só |
+| "o que eu baixei hoje?", "quais arquivos mudaram essa semana na pasta site?" | Os arquivos novos ou mudados, com a hora |
 | "marca dentista terça às 14h e me avisa uma hora antes", "me avisa meia hora antes da reunião" | Compromisso com aviso. Sem dizer nada, ele avisa 10 minutos antes |
 | "que horas são em Tóquio?", "joga uma moeda", "sorteia um número de 1 a 50" | Hora em outra cidade e sorteio, sem IA |
 | "muda a reunião da Bia pra 16h", "adia o dentista para segunda" | Muda o horário de um compromisso ou lembrete |

@@ -181,6 +181,29 @@ describe('aviso de compromisso', () => {
   });
 });
 
+describe('vários horários na mesma frase', () => {
+  const as = (h: number, m = 0, dia = 30) => new Date(2026, 11, dia, h, m).toISOString();
+  it.each([
+    ['me lembra em 2 minutos de beber água e daqui a 3 horas de almoçar', [['beber água', as(10, 2)], ['almoçar', as(13)]]],
+    ['me lembra amanhã às 9h de ligar pro João e às 15h de pagar a luz', [['ligar pro João', as(9, 0, 31)], ['pagar a luz', as(15, 0, 31)]]],
+    ['me lembra de tomar remédio às 14h e às 18h', [['tomar remédio', as(14)], ['tomar remédio', as(18)]]],
+    ['me lembra às 14h, às 16h e às 18h de tomar remédio', [['tomar remédio', as(14)], ['tomar remédio', as(16)], ['tomar remédio', as(18)]]],
+  ])('%s', (t, r) => expect(interpretarVarios(t, AGORA)?.map((p) => [p.args.texto, p.args.quando])).toEqual(r));
+  it('todo dia vale para todos', () => expect(interpretarVarios('me lembra todo dia às 14h e às 18h de tomar remédio', AGORA)?.map((p) => p.args.repetir)).toEqual(['diario', 'diario']));
+  it.each(['me lembra amanhã às 9h de comprar pão e leite', 'me lembra de 2 em 2 horas entre as 8h e as 18h de beber água', 'me lembra às 14h de ligar pra Ana e pro João'])('é um só: %s', (t) => expect(interpretarVarios(t, AGORA)).toHaveLength(1));
+  it('cancela pelo assunto, mesmo dito de outro jeito', async () => {
+    const deposito = new Deposito(); deposito.mudar((d) => { d.lembretes = [{ id: 'a', texto: 'almoçar', quando: as(13) }, { id: 'b', texto: 'ligar pro contador', quando: as(15) }] as never; });
+    const f = ferramentasDoDia().find((x) => x.nome === 'cancelar_lembrete')!; const ctx = { deposito, agora: () => AGORA } as never;
+    await f.executar({ texto: 'almoço' }, ctx);
+    expect(deposito.ler().lembretes.some((l) => l.texto === 'almoçar')).toBe(false);
+  });
+});
+
+it.each([
+  ['o que eu baixei hoje?', { pasta: 'Downloads', periodo: 'hoje' }], ['o que baixei essa semana', { pasta: 'Downloads', periodo: 'semana' }], ['quais arquivos mudaram ontem na pasta site?', { pasta: 'site', periodo: 'ontem' }],
+])('%s', (t, args) => expect(interpretar(t, AGORA)).toEqual({ acao: 'arquivos_recentes', args }));
+it.each(['quais arquivos mudaram hoje no projeto?', 'o que mudou hoje', 'o que mudou hoje no mundo'])('não é regra: %s', (t) => expect(interpretar(t, AGORA)?.acao).not.toBe('arquivos_recentes') );
+
 describe('hora em outro lugar e sorteio', () => {
   const quando = new Date(Date.UTC(2026, 11, 31, 21, 13));
   it.each([['que horas são em Tóquio?', 'Tóquio: 6h13 de sexta-feira'], ['que horas são agora no Japão', 'Japão: 6h13 de sexta-feira'], ['qual a hora em Nova York?', 'Nova York: 16h13 de quinta-feira'], ['que horas são na Índia', 'Índia: 2h43 de sexta-feira'], ['que horas são em Lisboa agora', 'Lisboa: 21h13 de quinta-feira']])('%s', (t, r) => {

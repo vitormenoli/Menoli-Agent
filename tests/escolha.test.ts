@@ -96,6 +96,7 @@ const PEDIDOS: string[][] = [
   ['recorta só o rosto dessa foto', 'editar_imagem'],
   ['deixa a thumb.png em preto e branco e escreve TOP em cima', 'editar_imagem'],
   ['quais arquivos são os mais pesados do meu PC', 'arquivos_grandes'],
+  ['quais arquivos mudaram hoje no projeto?', 'arquivos_recentes'], ['no que eu mexi ontem na pasta do site', 'arquivos_recentes'],
   ['dá uma geral no que dá pra jogar fora', 'limpar_faxina'],
   ['qual a previsão do tempo pra amanhã em Curitiba', 'pesquisar_na_web'],
   ['amanhã de manhã preciso levar o carro na oficina, não deixa eu esquecer', 'criar_lembrete'],

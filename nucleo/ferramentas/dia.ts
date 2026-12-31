@@ -11,6 +11,11 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const enumerar = (itens: string[]) => (itens.length < 2 ? itens.join('') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`);
 
 const LIGACAO = new Set('o a os as um uma d de do da dos das com para pra pro no na em meu minha aquele aquela esse essa tarefa lembrete compromisso'.split(' '));
+const mesmaRaiz = (a: string, b: string): boolean => {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a === b || (i >= 4 && i >= a.length - 1 && Math.abs(a.length - b.length) <= 2);
+};
 function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oque: string): T {
   const alvo = limparPontas(normalizar(procurado));
   const exato = lista.filter((t) => limparPontas(normalizar(texto(t))) === alvo);
@@ -19,6 +24,8 @@ function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oqu
     // "A da luz" e "reunião da Bia" são "pagar a luz" e "Reunião com a Bia".
     const palavras = alvo.split(/[^a-z0-9]+/).filter((p) => p && !LIGACAO.has(p));
     if (palavras.length) achados = lista.filter((t) => { const tem = new Set(normalizar(texto(t)).split(/[^a-z0-9]+/)); return palavras.every((p) => tem.has(p)); });
+    // "O lembrete do almoço" é o "almoçar".
+    if (palavras.length && !achados.length) achados = lista.filter((t) => { const tem = normalizar(texto(t)).split(/[^a-z0-9]+/); return palavras.every((p) => tem.some((x) => mesmaRaiz(p, x))); });
   }
   if (!achados.length) throw new ErroFerramenta(`Não achei ${oque} com "${procurado}".`);
   if (achados.length > 1 && !exato.length) throw new ErroFerramenta(`Achei mais de um: ${enumerar(achados.slice(0, 4).map((a) => `"${texto(a)}"`))}. Qual deles?`);

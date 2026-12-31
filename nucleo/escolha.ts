@@ -60,6 +60,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   // Sem isto, "cria a planilha notas.csv" só levava quem lê, e a IA local usava o que tinha: marcou cinco compromissos.
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt)\b|\bplanilha\b)/, 'criar_arquivo'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
+  [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
   [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b/, 'copiar_arquivo'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],

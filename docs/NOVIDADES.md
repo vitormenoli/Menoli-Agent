@@ -26,6 +26,8 @@ Em preparação: ainda não dá para baixar.
 - **Trocar em todo lugar.** "Troca o nome da padaria" muda todas as vezes de uma vez, sem reescrever a página inteira. O cartão diz quantas são.
 - **Pasta pelo nome.** "O que tem na pasta viagem 2026?" acha a pasta nos lugares liberados, sem o caminho completo.
 - **Um arquivo só.** Quando a IA refaz o que acabou de criar, ela muda o mesmo arquivo, e a versão anterior fica guardada. Antes sobravam notas (2), notas (3) e assim por diante.
+- **O que mudou hoje.** "O que eu baixei hoje?", "quais arquivos mudaram ontem na pasta site?": ele lista o que foi criado, baixado ou mudado, do mais novo para o mais antigo.
+- **Vários lembretes de uma vez.** "Me lembra em 2 minutos de beber água e daqui a 3 horas de almoçar" são dois, e "às 9h e às 18h de tomar o remédio" também.
 - **Mais leve parado.** Com a janela aberta e ele em espera, o desenho 3D gasta menos processador e placa de vídeo. Depois de 10 minutos sem mouse nem teclado, ou com a tela bloqueada, gasta bem menos ainda, e volta ao normal quando você volta.
 - **Compromisso que avisa.** Ele fala 10 minutos antes do que está na agenda. Quer outro tempo? "Marca dentista terça às 14h e me avisa uma hora antes", ou depois: "me avisa meia hora antes do dentista". Antes, no PC, o compromisso ficava só na lista e a hora passava em silêncio.
 - **Hora em outro lugar e sorteio.** "Que horas são em Tóquio?", "joga uma moeda", "sorteia entre Ana, Bia e Caio": na hora e sem IA, e o sorteio é de verdade.
