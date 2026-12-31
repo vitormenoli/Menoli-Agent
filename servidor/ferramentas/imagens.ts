@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, parse } from 'node:path';
 import { AVISO_IMAGEM } from '../../nucleo/anexos';
-import { contarEdicao, ErroDeEdicao, FORMATOS, lerMudancas, pediuEdicao, temLugar, type Edicao, type Formato, type Mudanca } from '../../nucleo/edicao';
+import { comFolga, contarEdicao, ErroDeEdicao, escondeu, FORMATOS, LEGENDA_DA_REGUA, lerMudancas, mesmoLugar, pediuEdicao, temLugar, type Edicao, type Formato, type Mudanca } from '../../nucleo/edicao';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { IMAGENS } from '../../nucleo/midia';
@@ -70,7 +70,7 @@ export function ferramentasDeImagens({ midia, lugares, lixeira, imagens }: Opcoe
     descricao: [
       'Edita uma foto, print ou imagem e salva em um arquivo novo: a original nunca muda. Uma mudança por linha:',
       'cortar X1 Y1 X2 Y2 (o que fica) | cortar quadrado | cortar 16:9 | borrar X1 Y1 X2 Y2 | tapar X1 Y1 X2 Y2 | retangulo X1 Y1 X2 Y2 vermelho | circulo X1 Y1 X2 Y2 | marcar X1 Y1 X2 Y2 (grifa) | seta X1 Y1 X2 Y2 (a ponta fica no segundo ponto) | linha X1 Y1 X2 Y2 | texto X Y grande amarelo: o que escrever | girar direita | girar esquerda | girar 180 | espelhar | largura 1280 | altura 720 | escala 50% | brilho +20 | contraste +10 | saturacao -30 | preto e branco | sepia | inverter.',
-      'X vai de 0 (esquerda) a 1000 (direita) e Y de 0 (em cima) a 1000 (embaixo), sempre na imagem original, em porcentagem do tamanho dela e não em pixels.',
+      'X vai de 0 (esquerda) a 1000 (direita) e Y de 0 (em cima) a 1000 (embaixo), sempre na imagem original: é uma parte do tamanho dela, e não pixels.',
       'Quando a mudança tem lugar, olhe a imagem antes com ver_imagem. Para senha, documento ou dado pessoal use tapar.',
     ].join('\n'),
     parametros: esquema({
@@ -86,7 +86,7 @@ export function ferramentasDeImagens({ midia, lugares, lixeira, imagens }: Opcoe
     },
     executar: async (a, ctx) => {
       const config = ctx.deposito.ler().config;
-      const mudancas = mudancasDe(a);
+      const mudancas = ctx.origem === 'ia' ? comFolga(mudancasDe(a)) : mudancasDe(a);
       if (!mudancas.length && !a.formato) throw new ErroFerramenta('Faltou dizer o que mudar na imagem.');
       const qual = String(a.imagem ?? '').trim();
       const coladas = ctx.coladas?.() ?? { imagens: [], agora: false };
@@ -102,20 +102,21 @@ export function ferramentasDeImagens({ midia, lugares, lixeira, imagens }: Opcoe
 
       const formato = formatoDe(a, origem ?? 'x.jpg');
       const edicao: Edicao = { mudancas, formato };
-      const { pronta, visto } = await midia.editar(origem ?? colada!, edicao, ctx.sinal);
-      if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
-      const novo = await gravar(origem, formato, pronta, config);
       // A IA confere o próprio trabalho, mas só recebe de volta uma imagem que a pessoa já tinha deixado mostrar.
       const mostrada = ctx.origem === 'ia' && (colada !== null || imagens.jaViu(ctx, origem!));
+      const confere = mostrada && temLugar(mudancas) && config.cerebro !== 'opencode';
+      const regua = confere && mesmoLugar(mudancas);
+      const { pronta, visto } = await midia.editar(origem ?? colada!, edicao, ctx.sinal, regua);
+      if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
+      const novo = await gravar(origem, formato, pronta, config);
       if (mostrada) imagens.viu(ctx, novo);
       const nome = basename(novo);
       const [grande, mini] = visto.imagens;
-      const confere = mostrada && temLugar(mudancas) && config.cerebro !== 'opencode';
       return {
-        texto: `Salvei a imagem editada: ${novo} (${visto.largura}x${visto.altura}). A original continua igual.${confere ? ' Ela vem na próxima mensagem: confira se ficou no lugar certo. Se não ficou, edite de novo a partir da original.' : ''}`,
+        texto: `Salvei a imagem editada: ${novo} (${visto.largura}x${visto.altura}). A original continua igual.${confere ? ` Ela vem na próxima mensagem: confira se ficou no lugar certo.${escondeu(mudancas) ? ' Sobrou alguma letra do que era para esconder? Então não ficou.' : ''} Se não ficou, edite de novo a partir da original, com outras posições.` : ''}`,
         fala: 'Pronto, salvei a imagem editada.', resumo: nome, rastro: [{ fez: 'criou', caminho: novo }],
         ...(mini ?? grande ? { fotos: [{ nome, mini: (mini ?? grande)!.dados }] } : {}),
-        ...(confere ? { externo: true, imagens: [grande!], legenda: `Como ficou ${nome}. ${AVISO_IMAGEM}` } : {}),
+        ...(confere ? { externo: true, imagens: [grande!], legenda: `Como ficou ${nome}.${regua ? ` ${LEGENDA_DA_REGUA}` : ''} ${AVISO_IMAGEM}` } : {}),
         desfazer: async () => {
           if (!(await existe(novo))) return 'Essa imagem já não está mais lá.';
           if (!(await readFile(novo)).equals(pronta)) return 'A imagem mudou depois que eu salvei, então deixei como está.';

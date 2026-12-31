@@ -125,6 +125,21 @@ export function lerMudancas(texto: string): Mudanca[] {
   });
 }
 
+/** O que a IA lê quando a imagem vai com a régua. Sem ela, um modelo pequeno erra o lugar quase sempre. */
+export const LEGENDA_DA_REGUA = 'As linhas vermelhas com números de 100 em 100 são uma régua que o app pôs por cima só para você medir: não estão na imagem de verdade. Leia nelas o X e o Y de cada canto antes de editar.';
+
+/** Depois de cortar, girar ou espelhar, a posição na imagem pronta já não é a da original. */
+export const mesmoLugar = (l: readonly Mudanca[]): boolean => !l.some((m) => ['cortar', 'proporcao', 'girar', 'espelhar', 'virar'].includes(m.o));
+
+/** Quem mede no olho erra um pouco. No que é para esconder, sobrar beirada é pior que tapar um dedo a mais. */
+export const comFolga = (l: readonly Mudanca[]): Mudanca[] => l.map((m) => {
+  if (m.o !== 'tapar' && m.o !== 'borrar') return m;
+  const [x1, y1, x2, y2] = m.caixa;
+  return { ...m, caixa: [Math.max(0, Math.min(x1, x2) - 0.02), Math.max(0, Math.min(y1, y2) - 0.012), Math.min(1, Math.max(x1, x2) + 0.02), Math.min(1, Math.max(y1, y2) + 0.012)] };
+});
+
+export const escondeu = (l: readonly Mudanca[]): boolean => l.some((m) => m.o === 'tapar' || m.o === 'borrar');
+
 /** Só estas precisam que alguém tenha olhado a imagem para acertar o lugar. */
 export const temLugar = (l: readonly Mudanca[]): boolean => l.some((m) => 'caixa' in m || m.o === 'texto');
 

@@ -62,14 +62,14 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return r.caminho;
   }
 
-  async ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number }, sinal: AbortSignal): Promise<Visto> {
-    return (await this.pelaPagina(await this.abrir(caminho), { especie, ...(pedaco.inicio ? { inicio: pedaco.inicio } : {}), ...(pedaco.fim ? { fim: pedaco.fim } : {}) }, sinal)).visto;
+  async ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number; regua?: true }, sinal: AbortSignal): Promise<Visto> {
+    return (await this.pelaPagina(await this.abrir(caminho), { especie, ...(pedaco.regua ? { regua: true } : {}), ...(pedaco.inicio ? { inicio: pedaco.inicio } : {}), ...(pedaco.fim ? { fim: pedaco.fim } : {}) }, sinal)).visto;
   }
 
   /** A página desenha as mudanças e devolve a imagem pronta. Quem grava é a ferramenta, sempre em outro arquivo. */
-  async editar(de: string | Buffer, editar: Edicao, sinal: AbortSignal): Promise<{ pronta: Buffer; visto: Visto }> {
+  async editar(de: string | Buffer, editar: Edicao, sinal: AbortSignal, regua = false): Promise<{ pronta: Buffer; visto: Visto }> {
     const fonte = typeof de === 'string' ? await this.abrir(de) : { arquivo: daMemoria(de), tamanho: de.length, tipo: 'image/jpeg' };
-    const { pronta, visto } = await this.pelaPagina(fonte, { especie: 'imagem', editar }, sinal);
+    const { pronta, visto } = await this.pelaPagina(fonte, { especie: 'imagem', editar, ...(regua ? { regua } : {}) }, sinal);
     if (!pronta || !visto.imagens.length || tipoDaImagem(pronta) !== editar.formato) throw new ErroFerramenta('A imagem editada não chegou inteira. Tente de novo.');
     return { pronta, visto };
   }
@@ -81,7 +81,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao }, sinal: AbortSignal): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; regua?: true }, sinal: AbortSignal): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;

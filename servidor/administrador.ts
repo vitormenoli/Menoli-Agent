@@ -10,12 +10,12 @@ export interface Rodando extends EventEmitter { stdout: NodeJS.ReadableStream; s
 
 /**
  * A porta entre o Menoli e o ajudante. Roda sem administrador. A porta aceita uma conexão só, só da conta da pessoa,
- * e o segredo só sai depois de conferir que quem conectou é o programa que o Windows acabou de abrir.
+ * e o texto do ajudante só sai depois de conferir que quem conectou é o programa que o Windows acabou de abrir.
  */
 const PORTA = String.raw`using System;using System.ComponentModel;using System.Diagnostics;using System.IO;using System.IO.Pipes;using System.Runtime.InteropServices;using System.Security.AccessControl;using System.Security.Principal;using System.Text;using System.Threading;
 public static class PortaDoMenoli {
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetNamedPipeClientProcessId(IntPtr porta, out uint id);
-  public static void Abrir(string nome, string segredo, string args, string verbo) {
+  public static void Abrir(string nome, string ajudante, string args, string verbo) {
     var utf8 = new UTF8Encoding(false);
     var sai = new StreamWriter(Console.OpenStandardOutput(), utf8); sai.AutoFlush = true;
     var regras = new PipeSecurity();
@@ -34,7 +34,7 @@ public static class PortaDoMenoli {
       porta.EndWaitForConnection(espera);
       uint quem;
       if (!GetNamedPipeClientProcessId(porta.SafePipeHandle.DangerousGetHandle(), out quem) || quem != (uint)p.Id) { sai.WriteLine("falhou"); return; }
-      var para = new StreamWriter(porta, utf8); para.AutoFlush = true; para.WriteLine(segredo);
+      var para = new StreamWriter(porta, utf8); para.AutoFlush = true; para.WriteLine(ajudante);
       var ouve = new Thread(() => {
         try { var de = new StreamReader(porta, utf8); string l; while ((l = de.ReadLine()) != null) sai.WriteLine(l); } catch (Exception) { }
         Environment.Exit(0);
@@ -47,24 +47,28 @@ public static class PortaDoMenoli {
 const ABRE_PORTA = `$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
 Add-Type -TypeDefinition ([Console]::In.ReadLine()|ConvertFrom-Json)
 $o=[Console]::In.ReadLine()|ConvertFrom-Json
-[PortaDoMenoli]::Abrir($o.nome,$o.segredo,$o.args,$o.verbo)`;
+[PortaDoMenoli]::Abrir($o.nome,$o.ajudante,$o.args,$o.verbo)`;
 
 /**
- * O ajudante, que roda como administrador. O texto dele vai inteiro na linha que o Windows abre, e não em um arquivo que
- * outro programa pudesse trocar. Ele só obedece a quem souber o segredo cuja conta (SHA-256) está aqui, e fecha junto com a porta.
- * Nada dele depende de pastas nem de variáveis que a conta comum consegue mudar.
+ * O que o Windows abre como administrador. A linha é curta porque não há garantia de que uma longa passe pelo aviso.
+ * O resto do ajudante chega pela porta, e só roda se a conta (SHA-256) dele for a que está nesta linha. Assim nenhum arquivo
+ * guarda o texto, e quem ouvisse a porta no lugar do Menoli não conseguiria trocar nada.
+ * Nada aqui depende de pastas nem de variáveis que a conta comum consegue mudar.
  */
-const ajudante = (nome: string, conta: string): string => `$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
-$sis=[Environment]::SystemDirectory
-$env:PSModulePath="$sis\\WindowsPowerShell\\v1.0\\Modules;"+[Environment]::GetFolderPath('ProgramFiles')+'\\WindowsPowerShell\\Modules'
+const comeco = (nome: string, conta: string): string => `$ErrorActionPreference='Stop';$sis=[Environment]::SystemDirectory
+$env:PSModulePath="$sis\\WindowsPowerShell\\v1.0\\Modules"
+$c=New-Object IO.Pipes.NamedPipeClientStream('.','${nome}',3,1073741824,1)
+$c.Connect(15000);$r=New-Object IO.StreamReader $c
+$v=$r.ReadLineAsync();if(!$v.Wait(10000)){exit 3}
+$b=[Convert]::FromBase64String($v.Result)
+if([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -cne '${conta}'){exit 3}
+. ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b)))`;
+
+/** O ajudante em si, que recebe pedidos pela porta e fecha junto com ela. */
+const AJUDANTE = `$ProgressPreference='SilentlyContinue'
+$env:PSModulePath+=';'+[Environment]::GetFolderPath('ProgramFiles')+'\\WindowsPowerShell\\Modules'
 $u=New-Object Text.UTF8Encoding $false
-$c=New-Object IO.Pipes.NamedPipeClientStream('.','${nome}',[IO.Pipes.PipeDirection]::InOut,[IO.Pipes.PipeOptions]::Asynchronous,[Security.Principal.TokenImpersonationLevel]::Identification)
-$c.Connect(15000)
-$r=New-Object IO.StreamReader($c,$u);$w=New-Object IO.StreamWriter($c,$u);$w.AutoFlush=$true
-$vem=$r.ReadLineAsync()
-if(-not $vem.Wait(10000) -or -not $vem.Result){exit 3}
-$conta=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($u.GetBytes($vem.Result))).Replace('-','')
-if($conta -cne '${conta}'){exit 3}
+$w=New-Object IO.StreamWriter($c,$u);$w.AutoFlush=$true
 function Enviar($o){$w.WriteLine((ConvertTo-Json -Compress -InputObject $o))}
 function Matar($a){if(-not $a.p.HasExited){$k=New-Object Diagnostics.ProcessStartInfo("$sis\\taskkill.exe","/PID $($a.p.Id) /T /F");$k.UseShellExecute=$false;$k.CreateNoWindow=$true;[void][Diagnostics.Process]::Start($k).WaitForExit(5000)}}
 $adm=(New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -135,15 +139,16 @@ export class Administrador {
   }
 
   private ligar(): Promise<void> {
-    const segredo = randomBytes(32).toString('hex');
     const nome = `menoli-${randomBytes(16).toString('hex')}`;
-    const conta = createHash('sha256').update(segredo).digest('hex').toUpperCase();
-    const args = `-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ${Buffer.from(ajudante(nome, conta), 'utf16le').toString('base64')}`;
+    // O ajudante é público. Com um segredo sorteado dentro dele, só o Menoli tem o texto que bate com a conta.
+    const texto = Buffer.from(`#${randomBytes(32).toString('hex')}\n${AJUDANTE}`);
+    const conta = createHash('sha256').update(texto).digest('hex').toUpperCase().match(/../g)!.join('-');
+    const args = `-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ${Buffer.from(comeco(nome, conta), 'utf16le').toString('base64')}`;
     const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ABRE_PORTA, 'utf16le').toString('base64')], { windowsHide: true, env: ambienteLimpo(), stdio: 'pipe' });
     this.porta = p;
     p.stdin!.on('error', () => undefined);
     p.stderr!.resume();
-    p.stdin!.write(`${jsonParaPowerShell(PORTA)}\n${jsonParaPowerShell({ nome, segredo, args, verbo: this.o.verbo ?? 'runas' })}\n`);
+    p.stdin!.write(`${jsonParaPowerShell(PORTA)}\n${jsonParaPowerShell({ nome, ajudante: texto.toString('base64'), args, verbo: this.o.verbo ?? 'runas' })}\n`);
     return new Promise((ok, falha) => {
       let motivo = 'O ajudante de administrador não abriu.';
       const caiu = () => {

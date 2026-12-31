@@ -83,7 +83,8 @@ console.log(`Android ${sh('getprop ro.build.version.release')} (${sdk}), navegad
 for (const p of [APP, ALVO]) try { adb('uninstall', p); } catch { /* não estava lá */ }
 adb('install', '-r', resolve('celular/android/app/build/outputs/apk/debug/app-debug.apk'));
 adb('install', '-r', resolve('celular/android/alvo/build/outputs/apk/debug/alvo-debug.apk'));
-sh('settings put global window_animation_scale 1; settings put system screen_off_timeout 1800000; input keyevent 82; wm dismiss-keyguard');
+// O emulador do GitHub às vezes trava uns segundos, e o aviso do Android sobre isso taparia a tela do outro aplicativo.
+sh('settings put global hide_error_dialogs 1; settings put global window_animation_scale 1; settings put system screen_off_timeout 1800000; input keyevent 82; wm dismiss-keyguard');
 sh(sem3d ? 'echo "_ --disable-webgl --disable-webgl2" > /data/local/tmp/webview-command-line' : 'rm -f /data/local/tmp/webview-command-line');
 limpar();
 sh(`am start -W -n ${APP}/.MainActivity`);

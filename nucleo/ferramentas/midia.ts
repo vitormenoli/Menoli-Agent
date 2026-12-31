@@ -1,4 +1,5 @@
 import { AVISO_IMAGEM } from '../anexos';
+import { LEGENDA_DA_REGUA, pediuEdicao } from '../edicao';
 import { esquema, type Args } from '../esquema';
 import { contarVisto, emSegundos, LEGENDA_VIDEO, SONS, videoDoYoutube, VIDEOS, type Visto } from '../midia';
 import type { Config } from '../tipos';
@@ -7,7 +8,7 @@ import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 export interface OlhosDeArquivo {
   /** Caminho de verdade, já conferido. Erro se for de um tipo que não dá para ver. */
   achar(pedido: string, especie: 'imagem' | 'video', config: Readonly<Config>): Promise<string>;
-  ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number }, sinal: AbortSignal): Promise<Visto>;
+  ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number; /** Só para imagem. */ regua?: true }, sinal: AbortSignal): Promise<Visto>;
   /** Pergunta sobre um vídeo público do YouTube, sem baixar nada. */
   youtube(codigo: string, pergunta: string, pedaco: { inicio?: number; fim?: number }, sinal: AbortSignal): Promise<string>;
 }
@@ -44,16 +45,20 @@ export function ferramentasDeMidia(olhos: OlhosDeArquivo, imagens?: ImagensVista
       executar: async (a, ctx) => {
         conferirIa(ctx);
         const real = await qualImagem(a, ctx.deposito.ler().config);
-        const v = await olhos.ver(real, 'imagem', {}, ctx.sinal);
+        const regua = pediuEdicao(ctx.pedido);
+        const v = await olhos.ver(real, 'imagem', regua ? { regua } : {}, ctx.sinal);
         imagens?.viu(ctx, real);
-        return { externo: true, imagens: v.imagens, legenda: `Imagem ${nomeDe(real)}. ${AVISO_IMAGEM}`, resumo: nomeDe(real), texto: `Imagem ${nomeDe(real)}, ${v.largura}x${v.altura}. Ela vem na próxima mensagem.` };
+        return { externo: true, imagens: v.imagens, legenda: `Imagem ${nomeDe(real)}.${regua ? ` ${LEGENDA_DA_REGUA}` : ''} ${AVISO_IMAGEM}`, resumo: nomeDe(real), texto: `Imagem ${nomeDe(real)}, ${v.largura}x${v.altura}. Ela vem na próxima mensagem.` };
       },
     },
     {
       ...base, nome: 'assistir_video', titulo: 'Assistir a um vídeo',
       descricao: `Assiste a um vídeo do PC (${VIDEOS.join(' ')}) ou ouve um áudio (${SONS.join(' ')}): você recebe quadros com o tempo de cada um e a transcrição do que se fala. Para olhar melhor um momento, peça de novo com inicio e fim.`,
       parametros: esquema({ caminho, inicio, fim }, ['caminho']),
-      detalhe: async (a, c) => `${await olhos.achar(String(a.caminho), 'video', c)}\nEle é aberto neste PC. Para a IA vão alguns quadros e o texto do que se fala.`,
+      detalhe: async (a, c) => {
+        if (videoDoYoutube(String(a.caminho))) throw new ErroFerramenta('Isso é um vídeo do YouTube, não um arquivo do PC: use assistir_youtube.');
+        return `${await olhos.achar(String(a.caminho), 'video', c)}\nEle é aberto neste PC. Para a IA vão alguns quadros e o texto do que se fala.`;
+      },
       executar: async (a, ctx) => {
         conferirIa(ctx);
         const real = await olhos.achar(String(a.caminho), 'video', ctx.deposito.ler().config);
