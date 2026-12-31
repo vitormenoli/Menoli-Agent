@@ -61,6 +61,7 @@ import { escolherJanelas, ferramentasDeJanelas, nomeDaJanela, type Janelas } fro
 import type { AcaoDaMinhaJanela, RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
+import { ferramentasDeConsulta } from '../nucleo/ferramentas/consultas';
 import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
 import { MAX_IMAGEM_PRONTA } from '../nucleo/edicao';
 import { ferramentasDeMidia } from '../nucleo/ferramentas/midia';
@@ -74,14 +75,14 @@ import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor, type Provedor, type Uso } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
-import { Busca } from './busca';
+import { Busca, pedirJson } from './busca';
 import { Ditado, type Escritor } from './ditado';
 import { EscritorDoWindows } from './escritorWindows';
 import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { lerPagina } from './pagina';
-import { baixar } from './rede';
+import { baixar, QUEM_PEDE } from './rede';
 import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
@@ -458,6 +459,7 @@ export class Aplicativo {
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
+      ...ferramentasDeConsulta({ ligada: () => deposito.ler().config.internet, pegar: (url, sinal) => pedirJson(url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDaInternet({
         ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
         buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixar(url, sinal)),
