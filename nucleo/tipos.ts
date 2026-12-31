@@ -192,6 +192,8 @@ export interface Config {
   verCamera: boolean;
   /** A câmera fica aberta, com o aviso aceso, e ele olha sem perguntar. */
   cameraSempre: boolean;
+  /** Com a câmera ligada, a imagem dela aparece em um canto da tela. */
+  cameraNaTela: boolean;
   /** Pode usar o mouse e o teclado, com a mãozinha à vista. */
   usarTela: boolean;
   nuncaVer: string[];

@@ -1,7 +1,7 @@
-import { BrowserWindow, ipcMain, screen } from 'electron';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { BrowserWindow, ipcMain } from 'electron';
 import { join } from 'node:path';
-import { guardarLugar, lerEstadoMini, lerLugar, MINI_VAZIA, ondeFica, PEDIDOS_DA_MINI, quemAparece, type EstadoMini, type LugarDaMini, type ModoDaJanela, type Monitor, type PedidoDaMini } from '../nucleo/mini';
+import { lerEstadoMini, MINI_VAZIA, PEDIDOS_DA_MINI, quemAparece, type EstadoMini, type ModoDaJanela, type PedidoDaMini } from '../nucleo/mini';
+import { Canto } from './canto';
 
 const LADO = 160;
 
@@ -24,24 +24,19 @@ export class Mini {
   private antes: 'grande' | 'mini' = 'grande';
   private estado: EstadoMini = MINI_VAZIA;
   private j: BrowserWindow | null = null;
-  private lugar: LugarDaMini | null = null;
+  private readonly canto: Canto;
   private pedidaNoJogo = false;
   private grandeEstava: boolean | null = null;
-  private pega: { dx: number; dy: number } | null = null;
   private fotos = 0;
   private naTela = false;
 
   constructor(private readonly f: Fontes) {
-    try { this.lugar = lerLugar(JSON.parse(readFileSync(f.arquivo, 'utf8'))); } catch { /* primeira vez */ }
+    this.canto = new Canto({ arquivo: f.arquivo, tamanho: () => ({ width: LADO, height: LADO }), janela: () => this.j, anotar: (l) => f.anotar(`[mini] ${l}`) });
     const daMini = (e: Electron.IpcMainEvent) => this.j !== null && !this.j.isDestroyed() && e.sender === this.j.webContents && e.senderFrame !== null && e.senderFrame === this.j.webContents.mainFrame;
     ipcMain.on('mini-voltar', (e) => { if (daMini(e)) this.pedir('grande'); });
     ipcMain.on('mini-parar-ditado', (e) => { if (daMini(e)) f.grande()?.webContents.send('parar-ditado'); });
     ipcMain.on('mini-reuniao', (e, fazer: unknown) => { if (daMini(e) && (fazer === 'pausar' || fazer === 'continuar' || fazer === 'terminar')) f.grande()?.webContents.send('mandar-na-reuniao', fazer); });
-    ipcMain.on('mini-arrastar', (e, fase: unknown) => { if (daMini(e)) this.arrastar(fase); });
-    const arrumar = () => { if (this.j?.isVisible()) this.posicionar(); };
-    screen.on('display-removed', arrumar);
-    screen.on('display-added', arrumar);
-    screen.on('display-metrics-changed', arrumar);
+    ipcMain.on('mini-arrastar', (e, fase: unknown) => { if (daMini(e)) this.canto.arrastar(fase); });
   }
 
   ehDela(c: Electron.WebContents | null): boolean { return c !== null && this.j !== null && !this.j.isDestroyed() && c === this.j.webContents; }
@@ -76,6 +71,8 @@ export class Mini {
   /** O que a mãozinha precisa para aparecer como o mesmo personagem. */
   get corpo(): Pick<EstadoMini, 'forma' | 'pecas' | 'cor'> { const { forma, pecas, cor } = this.estado; return { forma, pecas, cor }; }
 
+  get jogo(): boolean { return this.estado.jogo; }
+
   contar(m: unknown): void {
     this.estado = lerEstadoMini(m);
     if (!this.estado.jogo) this.pedidaNoJogo = false;
@@ -103,7 +100,7 @@ export class Mini {
         g.showInactive();
       } else { g.setAlwaysOnTop(false); if (grande === false) g.hide(); }
     }
-    if (mini) this.abrir(); else if (this.j && !this.j.isDestroyed()) { this.pega = null; this.j.hide(); }
+    if (mini) this.abrir(); else if (this.j && !this.j.isDestroyed()) { this.canto.largar(); this.j.hide(); }
     this.mandar();
   }
 
@@ -111,7 +108,7 @@ export class Mini {
 
   private abrir(): void {
     if (this.j && !this.j.isDestroyed()) {
-      if (!this.j.isVisible() && !this.j.webContents.isLoading()) { this.posicionar(); this.j.showInactive(); }
+      if (!this.j.isVisible() && !this.j.webContents.isLoading()) { this.canto.posicionar(); this.j.showInactive(); }
       return;
     }
     const j = new BrowserWindow({
@@ -129,7 +126,7 @@ export class Mini {
     // Ela só mostra uma página, sempre a mesma.
     j.webContents.on('will-navigate', (e) => e.preventDefault());
     j.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    j.webContents.on('did-finish-load', () => { if (quemAparece(this.modo, this.estado, this.pedidaNoJogo, this.naTela).mini) { this.posicionar(); j.showInactive(); this.mandar(); } });
+    j.webContents.on('did-finish-load', () => { if (quemAparece(this.modo, this.estado, this.pedidaNoJogo, this.naTela).mini) { this.canto.posicionar(); j.showInactive(); this.mandar(); } });
     // Sem a janelinha não haveria como voltar: a grande aparece.
     const falhou = (motivo: string) => {
       if (this.j !== j) return;
@@ -143,28 +140,5 @@ export class Mini {
     // Outro programa pode fechar a janelinha pelo Windows.
     j.on('closed', () => { if (!this.f.saindo()) falhou('A janelinha foi fechada por fora.'); });
     j.loadURL(`${this.f.origem}/mini.html`).catch(() => undefined);
-  }
-
-  /** O principal vem primeiro: é para onde ela vai se o monitor dela sumir. */
-  private monitores(): Monitor[] {
-    const p = screen.getPrimaryDisplay();
-    return [p, ...screen.getAllDisplays().filter((d) => d.id !== p.id)];
-  }
-  private posicionar(): void { this.j?.setBounds({ ...ondeFica(this.lugar, this.monitores(), LADO), width: LADO, height: LADO }); }
-
-  private arrastar(fase: unknown): void {
-    const j = this.j!;
-    const c = screen.getCursorScreenPoint();
-    if (fase === 'comeca') { const b = j.getBounds(); this.pega = { dx: c.x - b.x, dy: c.y - b.y }; return; }
-    if (!this.pega) return;
-    const p = { x: c.x - this.pega.dx, y: c.y - this.pega.dy };
-    // Com o tamanho junto: só a posição faria ela crescer em monitores com escala.
-    if (fase === 'move') { j.setBounds({ ...p, width: LADO, height: LADO }); return; }
-    if (fase !== 'fim') return;
-    this.pega = null;
-    const b = j.getBounds();
-    this.lugar = guardarLugar(b, screen.getDisplayMatching(b), LADO);
-    this.posicionar();
-    try { writeFileSync(this.f.arquivo, JSON.stringify(this.lugar)); } catch { this.f.anotar('[mini] Não consegui guardar o canto.'); }
   }
 }

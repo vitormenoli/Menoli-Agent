@@ -134,15 +134,15 @@ async function iniciar(): Promise<void> {
   });
   legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   mao = new CameraDaMao({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'mao', m }), aoMudar: montarMenu, grande: () => janela });
-  webcam = new FotoDaWebcam({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }), aoMudar: () => { montarMenu(); mostrarEscuta(); } });
+  webcam = new FotoDaWebcam({ raiz, origem, arquivo: join(app.getPath('userData'), 'camera.json'), anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }), aoMudar: () => { montarMenu(); mostrarEscuta(); } });
   servidor?.postMessage({ tipo: 'webcam', m: { sempre: 'pronto' } });
-  maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); montarMenu(); } });
+  maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); webcam?.liberarATela('mao', sim); montarMenu(); } });
   ipcMain.on('maozinha-parar', (e) => { if (maozinha?.ehDela(e.sender)) maozinha.parar(); });
   ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(e.sender, m); });
   ipcMain.on('mao-quadro', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.quadro(m); });
   ipcMain.on('legenda-contar', (e, m: unknown) => { if (daPrincipal(e)) legenda?.contar(m); });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
-  ipcMain.on('mini-contar', (e, m: unknown) => { if (!daPrincipal(e) || !mini) return; mini.contar(m); maozinha?.vestir(mini.corpo); });
+  ipcMain.on('mini-contar', (e, m: unknown) => { if (!daPrincipal(e) || !mini) return; mini.contar(m); maozinha?.vestir(mini.corpo); webcam?.liberarATela('jogo', mini.jogo); });
   criarJanela(url);
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }
@@ -163,6 +163,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'foto') {
         mini?.esconderDaFoto(m.sim === true);
         maozinha?.esconderDaFoto(m.sim === true);
+        webcam?.esconderDaFoto(m.sim === true);
         // O Windows leva um instante para tirar a janelinha da imagem.
         if (m.sim) setTimeout(() => p.postMessage({ tipo: 'foto-pronta', n: m.n }), 50);
       }

@@ -194,6 +194,24 @@ describe('câmera sempre ligada', () => {
     expect(config().cameraSempre).toBe(false);
   });
   it.each(['liga a câmera', 'pode ligar a webcam por favor', 'abre a câmera', 'deixa a câmera ligada', 'deixa a câmera sempre ligada', 'câmera sempre ligada', 'quero a câmera ligada o tempo todo', 'me vê sempre', 'fica me vendo pela câmera o tempo todo', 'quero que você me veja sempre', 'acesso da câmera em tempo real', 'vê minha câmera sempre', 'sempre me vê pela câmera', 'mantém a webcam aberta'])('liga: %s', (f) => expect(interpretar(f, new Date())).toMatchObject({ acao: 'ajustar', args: { opcao: 'camera_sempre', valor: 'sim' } }));
+  it.each(['mostra a minha câmera', 'mostra a câmera no canto da tela', 'coloca a câmera no canto da tela', 'quero me ver', 'deixa eu me ver na câmera', 'quero ver a minha câmera', 'mostra a imagem da câmera', 'mostra a minha imagem', 'põe a webcam no cantinho', 'pode mostrar a minha câmera por favor', 'deixa a câmera na tela'])('mostra: %s', (f) => expect(interpretar(f, new Date())).toMatchObject({ acao: 'ajustar', args: { opcao: 'camera_na_tela', valor: 'sim' } }));
+  it.each(['esconde a câmera', 'esconde a minha imagem', 'tira a câmera da tela', 'tira a minha câmera do canto da tela', 'tira a minha imagem', 'não quero me ver', 'fecha a janelinha da câmera', 'some com a câmera da tela'])('esconde: %s', (f) => expect(interpretar(f, new Date())).toMatchObject({ acao: 'ajustar', args: { opcao: 'camera_na_tela', valor: 'não' } }));
+  it.each(['mostra a tela', 'mostra as fotos da câmera', 'deixa a câmera ligada', 'tira a câmera', 'coloca o Discord no canto da tela', 'esconde a legenda', 'mostra a prévia da voz', 'fica no canto da tela', 'quero ver a minha agenda'])('não é a imagem do canto: %s', (f) => expect(JSON.stringify(interpretar(f, new Date()) ?? '')).not.toContain('camera_na_tela'));
+  it('a imagem no canto vem ligada, e mostrar com a câmera desligada pede o mesmo clique', async () => {
+    expect(config().cameraNaTela).toBe(true);
+    await a.falar('1', 'esconde a câmera');
+    expect(config().cameraNaTela).toBe(false);
+    aceitar = false;
+    await a.falar('2', 'mostra a minha câmera');
+    expect(perguntas().at(-1)).toMatchObject({ titulo: 'Deixar a câmera ligada' });
+    expect(config()).toMatchObject({ cameraSempre: false, cameraNaTela: false });
+    aceitar = true;
+    await a.falar('3', 'mostra a minha câmera');
+    expect(config()).toMatchObject({ verCamera: true, cameraSempre: true, cameraNaTela: true });
+    const antes = perguntas().length;
+    await a.falar('4', 'esconde a minha imagem'); await a.falar('5', 'mostra a minha imagem');
+    expect([config().cameraSempre, config().cameraNaTela, perguntas().length]).toEqual([true, true, antes]);
+  });
   it.each(['desliga a câmera', 'fecha a webcam', 'desliga a minha câmera', 'para de me ver', 'para de olhar pela câmera', 'para de usar a câmera', 'não me vê mais', 'para de ver a câmera sempre', 'pode desligar a câmera por favor'])('desliga: %s', (f) => expect(interpretar(f, new Date())).toMatchObject({ acao: 'ajustar', args: { opcao: 'camera_sempre', valor: 'não' } }));
   it.each(['liga a câmera do carro', 'não desliga a câmera', 'qual a melhor câmera para gravar vídeo?', 'abre a pasta câmera', 'me vê pela câmera', 'olha pra mim', 'quanto custa uma webcam', 'liga a câmera pra eu usar a mão'])('não é com ela: %s', (f) => expect(JSON.stringify(interpretar(f, new Date()) ?? '')).not.toContain('camera_sempre'));
 });
@@ -201,10 +219,10 @@ describe('câmera sempre ligada', () => {
 describe('a câmera que fica ligada', () => {
   const obs = '"obs64.exe","1","Console","1","1 K"\r\n';
   const nova = () => {
-    const mandados: Array<{ fazer: string; camera?: number }> = [];
-    const o = { programas: '"code.exe","1"', qual: 0, livre: false, desligou: 0 };
-    const w = new WebcamDoPc({ pedir: (m) => mandados.push(m as never), qual: () => o.qual, cfg: config, semVez: () => o.livre, programas: async () => o.programas, desligou: () => { o.desligou++; }, prazoMs: 1000 });
-    return { w, o, feitos: () => mandados.splice(0).map((m) => m.fazer) };
+    const mandados: Array<{ fazer: string; camera?: number; naTela?: boolean }> = [];
+    const o = { programas: '"code.exe","1"', qual: 0, livre: false, desligou: 0, escondeu: 0 };
+    const w = new WebcamDoPc({ pedir: (m) => mandados.push(m as never), qual: () => o.qual, cfg: config, semVez: () => o.livre, programas: async () => o.programas, desligou: () => { o.desligou++; }, escondeu: () => { o.escondeu++; }, prazoMs: 1000 });
+    return { w, o, mandados, feitos: () => mandados.splice(0).map((m) => m.fazer) };
   };
   beforeEach(() => { vi.useFakeTimers(); cfg({ verCamera: true, cameraSempre: true }); });
   afterEach(() => { vi.useRealTimers(); });
@@ -221,6 +239,18 @@ describe('a câmera que fica ligada', () => {
     expect([feitos(), w.estado().etapa]).toEqual([['desligar'], 'desligada']);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(feitos()).toEqual([]);
+  });
+  it('mostra e esconde a imagem do canto sem fechar a câmera', async () => {
+    const { w, o, mandados, feitos } = nova();
+    w.receber({ sempre: 'pronto' }); await w.olhar();
+    expect(mandados).toEqual([{ fazer: 'ligar', camera: 0, naTela: true }]); feitos();
+    w.receber({ sempre: 'abriu' }); w.receber({ sempre: 'escondeu' });
+    expect(o.escondeu).toBe(1);
+    cfg({ cameraNaTela: false }); w.ajustar(); w.ajustar();
+    expect([mandados.splice(0), w.estado().etapa]).toEqual([[{ fazer: 'mostrar', naTela: false }], 'ligada']);
+    cfg({ cameraNaTela: true }); w.ajustar();
+    expect(mandados).toEqual([{ fazer: 'mostrar', naTela: true }]);
+    w.fechar();
   });
   it('cede para o OBS, volta quando ele fecha, e a pessoa pode insistir', async () => {
     const { w, o, feitos } = nova();

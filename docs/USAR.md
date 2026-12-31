@@ -14,6 +14,7 @@
 | "vê minha tela sempre" | Depois do seu clique, olha a tela na hora quando você fala dela: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "o que eu estou segurando?", "me vê pela câmera" | Tira uma foto da webcam e responde: veja [Olhar pela câmera](#olhar-pela-câmera) |
 | "liga a câmera", "desliga a câmera" | Deixa a câmera aberta, com um aviso aceso, para ele ver você na hora |
+| "mostra a minha câmera", "esconde a câmera" | A sua imagem em um canto da tela, como um espelho |
 | "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
@@ -399,8 +400,9 @@ Só no aplicativo, com uma webcam. Diga "o que eu estou segurando?", "essa camis
 - A foto vai para a IA que você estiver usando e não é gravada neste PC. OpenCode, Codex e a conversa ao vivo não recebem fotos.
 - Para desligar, diga "desliga ver pela câmera" ou use **Configurações**, na aba **Tela**. Se o OBS já estiver usando a webcam, ligue a câmera virtual dele e diga "usa a outra câmera".
 
-**Câmera sempre ligada.** Diga "liga a câmera" ou "deixa a câmera sempre ligada". Um cartão explica e pede um clique. Depois disso, ela fica aberta, com a luz acesa, e quando você fala de você ou do que está mostrando a foto já vai junto, sem janelinha e sem pergunta. A IA também pode olhar quando isso ajuda no pedido. Entre um pedido e outro, nenhuma imagem é guardada nem sai do PC.
+**Câmera sempre ligada.** Diga "liga a câmera" ou "deixa a câmera sempre ligada". Um cartão explica e pede um clique. Depois disso, ela fica aberta, com a luz acesa, e quando você fala de você ou do que está mostrando a foto já vai junto, sem pergunta. A IA também pode olhar quando isso ajuda no pedido. Entre um pedido e outro, nenhuma imagem é guardada nem sai do PC.
 
+- A sua imagem aparece em um canto da tela, como um espelho, por cima dos outros programas. Arraste para mudar de lugar. Com o mouse em cima aparecem **Esconder**, que deixa a câmera ligada, e **Desligar**. Também dá para dizer "esconde a câmera" e "mostra a minha câmera". Ela some no modo jogo, enquanto a mãozinha usa a tela e nas fotos que ele tira da tela.
 - Uma câmera acesa no alto da janela mostra que está ligada. Tracejada, ela está esperando: passe o mouse para ver o motivo.
 - "Desliga a câmera", um clique nesse aviso ou o menu do ícone perto do relógio desligam na hora.
 - Quando o OBS, o Streamlabs, o XSplit, o Camtasia, o Bandicam ou o aplicativo Câmera abre, ele solta a webcam em até 5 segundos e liga de novo quando o programa fecha. "Liga a câmera" traz ela de volta antes disso. Outros programas de chamada, como o Zoom, não são reconhecidos: se um deles não abrir a webcam, diga "desliga a câmera".

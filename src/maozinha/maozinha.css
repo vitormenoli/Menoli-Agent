@@ -14,7 +14,8 @@ body { font: 500 14px/1.25 'Space Grotesk Variable', system-ui, sans-serif; colo
 #texto { position: absolute; left: 222px; top: 58px; max-width: 236px; padding: 6px 11px; border-radius: 9px; background: rgb(7 12 9 / .92); box-shadow: 0 0 0 1px rgb(255 255 255 / .16); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #texto:empty { display: none; }
 /* Perto da beirada direita, o texto passa para o outro lado. */
-.esquerda #texto { left: auto; right: 312px; max-width: 146px; }
+.esquerda #texto { left: auto; right: 312px; max-width: 146px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; }
+.esquerda #texto:empty { display: none; }
 
 .onda { position: absolute; left: 150px; top: 40px; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 3px solid var(--cor); box-shadow: 0 0 0 1px rgb(0 0 0 / .45); opacity: 0; }
 .toque .desenho, .dois .desenho { animation: aperta .24s ease-out; }
