@@ -78,6 +78,9 @@ const NITIDEZ: Record<NivelDaCena, number> = { minima: 0.75, leve: 1, normal: 1.
 interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBasicMaterial; opacidade: number }
 
 /** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
+/** Mais o tempo até a tela virar, dá uns 30 quadros por segundo. */
+const COCHILO = 22;
+
 export class Cena {
   private readonly render: THREE.WebGLRenderer;
   private readonly cena = new THREE.Scene();
@@ -108,6 +111,8 @@ export class Cena {
   private readonly inclina = new THREE.Vector2();
   private antes = 0;
   private quadro = 0;
+  private soneca: ReturnType<typeof setTimeout> | undefined;
+  private cochilou = 0;
   private pararDeOlhar: () => void = () => undefined;
   private entrada = 0;
   private ultimoAviso = 0;
@@ -143,11 +148,23 @@ export class Cena {
   private pausada = false;
   pausar(sim: boolean): void { this.pausada = sim; this.visivel(); }
   private visivel = (): void => {
-    cancelAnimationFrame(this.quadro);
+    this.parar();
     if (telaVisivel() && !this.pausada) { this.antes = this.ultimoAviso = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
   };
 
-  mostrar(estado: EstadoNucleo): void { this.estado = estado; }
+  mostrar(estado: EstadoNucleo): void {
+    this.estado = estado;
+    // Acorda na hora, sem esperar o fim do cochilo.
+    if (this.soneca && estado !== 'dormindo') { clearTimeout(this.soneca); this.soneca = undefined; this.cochilou = 0; this.ultimoAviso = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
+  }
+  private parar(): void { cancelAnimationFrame(this.quadro); clearTimeout(this.soneca); this.soneca = undefined; this.cochilou = 0; }
+  /** Pedir um quadro a cada volta da tela, só para jogar metade fora, já custa processador e placa. Parado, ele cochila entre um e outro. */
+  private proximo(): void {
+    const parado = this.estado === 'dormindo' && !giro.segura && (this.folego.nivel === 'normal' || this.folego.nivel === 'alta');
+    this.cochilou = parado ? COCHILO : 0;
+    if (!parado) { this.quadro = requestAnimationFrame(this.desenhar); return; }
+    this.soneca = setTimeout(() => { this.soneca = undefined; this.quadro = requestAnimationFrame(this.desenhar); }, this.cochilou);
+  }
 
   configurar(c: Pick<Config, 'tema' | 'corpo' | 'forma' | 'qualidade' | 'tamanho' | 'brilho'>, desenhos: readonly Desenho[]): void {
     const novaQualidade = c.qualidade !== this.config?.qualidade;
@@ -272,8 +289,9 @@ export class Cena {
   }
 
   private desenhar = (agora: number): void => {
-    this.quadro = requestAnimationFrame(this.desenhar);
-    const mudou = this.folego.passou(agora - this.ultimoAviso);
+    // O cochilo foi de propósito: só o que passou dele é falta de fôlego.
+    const mudou = this.folego.passou(Math.max(0, agora - this.ultimoAviso - this.cochilou));
+    this.proximo();
     this.ultimoAviso = agora;
     const nivelAgora = this.folego.nivel;
     if (mudou && this.nuvemNova) { this.nuvem = this.nuvemNova(); this.montar(); this.medir(); }
@@ -341,7 +359,7 @@ export class Cena {
   };
 
   fechar(): void {
-    cancelAnimationFrame(this.quadro);
+    this.parar();
     this.observador.disconnect();
     removeEventListener('pointermove', this.mover);
     this.pararDeOlhar();
