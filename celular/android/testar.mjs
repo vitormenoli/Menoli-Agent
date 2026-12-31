@@ -173,8 +173,12 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
   verdade(/l-x/.test(guardados()), `A lista de teste sumiu antes da hora: ${guardados()}`);
-  sh(`am kill ${APP}`);
-  await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000);
+  // O "am kill" não fecha quem acabou de sair da frente, e a página viva trocaria a lista de teste pela dela.
+  for (let i = 0; i < 20 && sh(`pidof ${APP} || true`).trim(); i++) { sh(`run-as ${APP} kill -9 $(pidof ${APP}) || true`); await dormir(250); }
+  igual(sh(`pidof ${APP} || true`).trim(), '');
+  verdade(/l-x/.test(guardados()), `A lista de teste sumiu ao fechar: ${guardados()}`);
+  try { await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000); }
+  catch (e) { console.log(`      Guardado: ${guardados()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}`); throw e; }
   verdade(/r-y/.test(guardados()), 'A rotina diária sumiu depois de avisar.');
   sh(`am start -W -n ${APP}/.MainActivity`);
   await ligar();
