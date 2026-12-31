@@ -32,6 +32,12 @@ describe('a resposta diz que fez?', () => {
     ['Que tal Bolota?', 'cria um nome pro meu gato'],
   ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
+  it('contar de novo o resultado da vez passada não é rodar', () => {
+    expect(disseQueFez('`npm test` rodou de novo certo — código 0 e "tudo certo".', 'roda o npm test de novo')).toBe(true);
+    expect(disseQueFez('Rodei os testes e passaram.', 'e agora?')).toBe(true);
+    expect(disseQueFez('Não consigo rodar: o terminal está desligado.', 'roda o npm test')).toBe(false);
+    expect(disseQueFez('O teste passou porque a conta está certa.', 'por que o teste passou?')).toBe(false);
+  });
   it('com um arquivo no pedido, as aspas não escondem que nada mudou', () => {
     const p = 'no solar.pptx, muda o título do slide 2 para Como a luz vira energia';
     expect(disseQueFez('Vou trocar o título do slide 2.\n\nPronto. O título do slide 2 ficou "Como a luz vira energia".', p)).toBe(true);

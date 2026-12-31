@@ -33,6 +33,10 @@ describe('frases', () => {
     ['pesquisa a fundo sobre energia solar, e salva o relatório em um arquivo word', 'energia solar', 'word'],
     ['pesquisa a fundo sobre energia solar e coloca num markdown', 'energia solar', 'markdown'],
   ])('salva: %s', (t, assunto, salvar) => expect(interpretarAFundo(t)).toEqual({ acao: 'pesquisar_a_fundo', args: { assunto, salvar } }));
+  it('com a pasta', () => {
+    expect(interpretarAFundo('pesquisa a fundo sobre baterias de sódio e salva em PDF na pasta D:\\obra\\pesquisa')).toEqual({ acao: 'pesquisar_a_fundo', args: { assunto: 'baterias de sódio', salvar: 'pdf', pasta: 'D:\\obra\\pesquisa' } });
+    expect(interpretarAFundo('pesquisa a fundo sobre energia solar e salva em word em D:/obra')).toMatchObject({ args: { salvar: 'word', pasta: 'D:/obra' } });
+  });
   it('com a barra', () => {
     expect(interpretarAFundo('/pesquisar energia solar e salva em pdf')).toEqual({ acao: 'pesquisar_a_fundo', args: { assunto: 'energia solar', salvar: 'pdf' } });
     expect(interpretarAFundo('/pesquisar')).toBeNull();
@@ -51,6 +55,8 @@ describe('as perguntas da IA', () => {
     ]);
   });
   it('não inventa pergunta de conversa solta', () => {
+    expect(lerPerguntas('sodium battery technology 2026  \nsodium ion battery manufacturers\n\nsodium battery cost', 4).map((p) => p.busca)).toEqual(['sodium battery technology 2026', 'sodium ion battery manufacturers', 'sodium battery cost']);
+    expect(lerPerguntas('Claro, vou te ajudar com isso.\nMe diga o que você quer saber', 5)).toEqual([]);
     expect(lerPerguntas('NADA', 2)).toEqual([]);
     expect(lerPerguntas('nada.', 2)).toEqual([]);
     expect(lerPerguntas('Claro, vou te ajudar com isso.', 5)).toEqual([]);
@@ -185,6 +191,24 @@ describe('a pesquisa inteira', () => {
   it('se só a Wikipédia respondeu, avisa no relatório', async () => {
     const x = meios({ buscar: async () => ({ quem: 'wikipedia', falhou: 'Tavily chegou no limite de uso.', achados: [{ titulo: 'T', endereco: 'https://pt.wikipedia.org/wiki/T', resumo: '' }] }) });
     expect((await pesquisarAFundo('algo', x.m)).texto).toContain('> Tavily chegou no limite de uso. Procurei só na Wikipédia.');
+  });
+  it('na Wikipédia, lê a página do assunto e não as que só têm uma palavra dele', async () => {
+    const lidos: string[] = [];
+    const w = (t: string, emIngles?: string): Achado => ({ titulo: `${t} (Wikipédia)`, endereco: `https://pt.wikipedia.org/wiki/${encodeURIComponent(t)}`, resumo: '', ...(emIngles ? { emIngles: `https://en.wikipedia.org/wiki/${emIngles}` } : {}) });
+    const x = meios({ local: true, plano: 'Quanto custa? | custo baterias de sódio 2026\nQuem faz? | fabricantes baterias de sódio', notas: () => '- fato [1]',
+      buscar: async (t) => ({ quem: 'wikipedia', achados: t === 'baterias sodio' ? [w('Bateria de íon de sódio', 'Sodium-ion_battery'), w('Itaipu')] : [w('Bateria de carro'), w('BYD')] }),
+      ler: async (e) => { lidos.push(e); return { titulo: e, endereco: e, texto: comprido('sódio'), cortado: false }; } });
+    const r = await pesquisarAFundo('baterias de sódio: custo e fabricantes', x.m);
+    expect(lidos).toEqual(['https://pt.wikipedia.org/wiki/Bateria%20de%20%C3%ADon%20de%20s%C3%B3dio', 'https://en.wikipedia.org/wiki/Sodium-ion_battery']);
+    // A segunda pergunta relê o que já foi aberto, com o mesmo número.
+    expect(x.pedidos[2]!.texto).toMatch(/=== Página \[1\][\s\S]*=== Página \[2\]/);
+    expect(r.lidas).toBe(2);
+  });
+  it('se as páginas são de outro assunto, diz isso em vez de escrever um relatório', async () => {
+    const x = meios();
+    const { pensar } = x.m;
+    x.m.pensar = async (s, t) => (s.startsWith('Você escreve') ? 'NADA' : pensar(s, t));
+    await expect(pesquisarAFundo('cafeteiras', x.m)).rejects.toThrow('são de outro assunto, e não de cafeteiras');
   });
   it('se a última parte falha, entrega as anotações', async () => {
     const x = meios();
