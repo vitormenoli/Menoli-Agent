@@ -424,6 +424,13 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
  * são entendidas por regra; se sobrar alguma, a frase inteira vai para a IA.
  */
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
+  const pedidos = varios(entrada, agora, recente);
+  // "Abre o YouTube e pausa o vídeo": nenhum programa se chama assim. O pedido inteiro é para a mãozinha.
+  return pedidos?.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos;
+}
+const DEPOIS_DE_ABRIR = /(?:,| e| depois) (?:clica|clique|aperta|aperte|pausa|pause|despausa|escreve|escreva|digita|digite|rola|role|arrasta|arraste|preenche|preencha|seleciona|selecione|curte|curta|joga|jogue|da (?:um )?(?:play|clique|duplo clique)|faz|faca)\b/;
+
+function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
   // A pergunta pode ter várias frases e verbos: nada nela é outro pedido.
   const opiniao = interpretarOpiniao(entrada);
   if (opiniao) return [opiniao];

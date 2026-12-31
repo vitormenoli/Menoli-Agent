@@ -179,6 +179,7 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const MEXER = '(?:usar|mexer|controlar|use|mexa|controle)(?: (?:com|em|n?[oa]s?|minha|meu))* (?:tela|mouse|cursor|teclado|mouse e (?:o )?teclado|teclado e (?:o )?mouse|maozinha|setinha|sua mao)(?: agora| por favor)?';
   // O "pode" e o "quero que você" já saíram do começo.
   if (new RegExp(`^${MEXER}$`).test(n)) return ajuste('usar_tela', 'sim');
+  if (new RegExp(`^(?:para|pare|parar|deixa|deixe) de ${MEXER}$|^nao (?:usa|mexe|controla|${MEXER.slice(3, MEXER.indexOf(')'))})(?: mais)?(?: (?:com|em|n?[oa]s?|minha|meu))* (?:tela|mouse|cursor|teclado|mouse e (?:o )?teclado|maozinha)(?: mais)?$|^(?:desliga|desativa) o uso d[oa] (?:mouse|teclado|tela)$`).test(n)) return ajuste('usar_tela', 'não');
   const usarTela = new RegExp(`^(?:nao )?(\\p{L}+)(?: (?:a opcao de|a funcao de|o|a|que|voce|vc|pra|para|poder))*(?: ${MEXER}| (?:a )?(?:sua )?(?:maozinha|setinha))$`, 'u').exec(n);
   if (usarTela) {
     if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(usarTela[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(usarTela[1]!)) return ajuste('usar_tela', 'não');

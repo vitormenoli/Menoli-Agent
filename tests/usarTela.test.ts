@@ -8,7 +8,7 @@ import { ferramentasDeAjuste, type Painel } from '../nucleo/ferramentas/ajustes'
 import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { ferramentasDoPc, foiDito, soOSite } from '../nucleo/ferramentas/pc';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
-import { interpretar } from '../nucleo/intencoes';
+import { interpretar, interpretarVarios } from '../nucleo/intencoes';
 import { ErroDaMao, type Alvo, type JanelaVista, type Mexedor, type NoPonto, type Recusa } from '../nucleo/maozinha';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
@@ -246,7 +246,7 @@ describe('quando pode', () => {
     await a.falar('1', 'que horas começa o jogo hoje?');
     expect(perguntas()).toHaveLength(1);
   });
-  it.each([['pode usar o mouse e o teclado', 'sim'], ['deixa você mexer na minha tela', 'sim'], ['liga a maozinha', 'sim'], ['quero que você use o meu mouse', 'sim'], ['desliga a mãozinha', 'não'], ['não quero que você mexa na minha tela', 'não']])('ajuste: %s', (f, valor) => expect(interpretarAjuste(f)?.args).toEqual({ opcao: 'usar_tela', valor }));
+  it.each([['pode usar o mouse e o teclado', 'sim'], ['deixa você mexer na minha tela', 'sim'], ['liga a maozinha', 'sim'], ['quero que você use o meu mouse', 'sim'], ['desliga a mãozinha', 'não'], ['não quero que você mexa na minha tela', 'não'], ['para de usar o mouse', 'não'], ['para de mexer na tela', 'não'], ['não usa mais o meu mouse', 'não'], ['não mexe mais na tela', 'não'], ['desliga o uso do mouse', 'não']])('ajuste: %s', (f, valor) => expect(interpretarAjuste(f)?.args).toEqual({ opcao: 'usar_tela', valor }));
   it('por voz, ligar mostra o cartão, e desfazer nunca liga de novo', async () => {
     cfg({ usarTela: false }); respostas = [true];
     await a.falar('1', 'pode usar o mouse e o teclado');
@@ -261,6 +261,10 @@ describe('entender o pedido', () => {
     ['desce a página', { fazer: 'rolar', para: 'baixo', quanto: 5 }], ['rola até o fim', { fazer: 'rolar', para: 'baixo', quanto: 30 }], ['sobe um pouco a tela', { fazer: 'rolar', para: 'cima', quanto: 2 }],
     ['clica no primeiro vídeo', null], ['clica em salvar e fecha', null], ['sobe mais', null], ['desce um pouco', null], ['aperta aqui', null],
   ])('%s', (f, r) => expect(interpretarDireto(f)).toEqual(r));
+  it('abrir e mexer no mesmo pedido vai inteiro para a mãozinha; abrir e mais nada, não', () => {
+    for (const t of ['abre o YouTube e pausa o vídeo', 'abre o bloco de notas e escreve oi', 'abre o discord, clica no servidor e escreve oi']) expect(interpretarVarios(t, new Date()), t).toEqual([{ acao: 'usar_tela', args: { objetivo: t } }]);
+    for (const t of ['abre a calculadora', 'abre o OBS e aumenta o volume', 'abre o youtube e pesquisa gatos']) expect(JSON.stringify(interpretarVarios(t, new Date())), t).not.toContain('usar_tela');
+  });
   it('o que é da tela vai para a mão, e o resto segue como era', () => {
     const acao = (t: string) => interpretar(t, new Date())?.acao;
     for (const t of ['clica no primeiro vídeo e pausa', 'usa a tela para trocar a foto do perfil', 'digita bom dia no campo aberto', 'com a sua mãozinha fecha as abas repetidas']) expect(acao(t), t).toBe('usar_tela');
