@@ -189,7 +189,7 @@ public final class MaoService extends AccessibilityService {
     /** O Menoli sai de cima do que a pessoa quer que ele veja. */
     private void sairDaFrente() throws Falha {
         Menoli.TELA.post(() -> { if (Menoli.atividade != null) Menoli.atividade.moveTaskToBack(true); });
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < 120; i++) {
             esperar(50);
             if (Menoli.naFrente) continue;
             Tela.Janela j = Tela.frente(getWindows());
@@ -204,23 +204,33 @@ public final class MaoService extends AccessibilityService {
         boolean estava = Menoli.naFrente;
         if (estava) sairDaFrente();
         try {
-            Bitmap foto = estava ? fotoParada() : fotografar();
-            Tela.Janela j = frente();
-            int largura = foto.getWidth(), altura = foto.getHeight();
-            if (proibida(foto, j)) throw new Falha("tela_segura");
-            boolean mexe = comAlvos && !Tela.protegida(j.pacote) && !tela.eu(j.pacote);
-            JSONArray alvos = mexe ? tela.alvos(j) : new JSONArray();
-            // Um aplicativo que acabou de abrir demora um pouco para contar os botões dele. Um jogo não conta nunca.
-            for (int i = 0; mexe && alvos.length() == 0 && i < 3; i++) {
-                esperar(200);
-                Tela.Janela agora = frente();
-                if (!agora.pacote.equals(j.pacote)) throw new Falha("mudou");
-                alvos = tela.alvos(agora);
+            for (int vez = 1; ; vez++) {
+                try { return ver(estava, comAlvos); }
+                catch (Falha f) {
+                    // Um aplicativo ainda abrindo troca de janela entre a foto e a lista. Nada foi tocado, então é só olhar de novo.
+                    if (vez == 4 || !f.codigo.equals("mudou")) throw f;
+                    esperar(400);
+                }
             }
-            return new JSONObject().put("largura", largura).put("altura", altura).put("foto", comprimir(foto)).put("janela", tela.contar(j)).put("alvos", alvos);
         } finally {
             if (voltar && estava) Menoli.voltar(this);
         }
+    }
+    private JSONObject ver(boolean estava, boolean comAlvos) throws Falha, JSONException {
+        Bitmap foto = estava ? fotoParada() : fotografar();
+        Tela.Janela j = frente();
+        int largura = foto.getWidth(), altura = foto.getHeight();
+        if (proibida(foto, j)) throw new Falha("tela_segura");
+        boolean mexe = comAlvos && !Tela.protegida(j.pacote) && !tela.eu(j.pacote);
+        JSONArray alvos = mexe ? tela.alvos(j) : new JSONArray();
+        // Um aplicativo que acabou de abrir demora um pouco para contar os botões dele. Um jogo não conta nunca.
+        for (int i = 0; mexe && alvos.length() == 0 && i < 3; i++) {
+            esperar(200);
+            Tela.Janela agora = frente();
+            if (!agora.pacote.equals(j.pacote)) throw new Falha("mudou");
+            alvos = tela.alvos(agora);
+        }
+        return new JSONObject().put("largura", largura).put("altura", altura).put("foto", comprimir(foto)).put("janela", tela.contar(j)).put("alvos", alvos);
     }
 
     /** O Menoli acabou de sair da frente. A animação disso demora mais em um celular lento, e no meio dela a foto mostra os dois aplicativos. */

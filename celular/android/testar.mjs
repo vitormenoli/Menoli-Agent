@@ -14,7 +14,17 @@ mkdirSync(fotos, { recursive: true });
 // O Android 14 simulado cai inteiro quando uma página desenha em 3D. Lá, o teste confere o Menoli sem placa de vídeo.
 const sem3d = process.env.SEM_3D === '1';
 
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180_000 });
+const usarAdb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180_000 });
+/** O emulador às vezes some por uns segundos logo depois de ligar. */
+const adb = (...a) => {
+  for (let i = 0; ; i++) {
+    try { return usarAdb(...a); }
+    catch (e) {
+      if (i === 6 || !/device offline|device '?[^ ]*'? ?not found|no devices/.test(`${e.stderr}`)) throw e;
+      try { execFileSync('adb', ['reconnect', 'offline'], { timeout: 10_000, stdio: 'ignore' }); execFileSync('adb', ['wait-for-device'], { timeout: 20_000, stdio: 'ignore' }); } catch { /* tenta de novo */ }
+    }
+  }
+};
 const sh = (c) => adb('shell', c).trim();
 const foto = (nome) => writeFileSync(join(fotos, `${nome}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
 const naFrente = () => (/(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:].*?\s([\w.]+)\//.exec(sh('dumpsys activity activities')) ?? [])[1];
