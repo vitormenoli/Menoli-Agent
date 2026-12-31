@@ -153,6 +153,8 @@ export function horaDita(pedido: string, agora: Date): Date | null {
   return q?.comHora && !extrairQuando(q.resto, agora) ? q.quando : null;
 }
 
+export const diaDaSemana = (d: Date): string => d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
+
 /** "hoje às 15h", "amanhã às 9h30", "sexta, 02/01, às 8h" */
 export function falarQuando(quando: Date, agora: Date): string {
   const dia0 = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -161,6 +163,5 @@ export function falarQuando(quando: Date, agora: Date): string {
   const h = `${quando.getHours()}h${m ? String(m).padStart(2, '0') : ''}`;
   if (dif === 0) return `hoje às ${h}`;
   if (dif === 1) return `amanhã às ${h}`;
-  const nome = quando.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
-  return `${nome}, ${String(quando.getDate()).padStart(2, '0')}/${String(quando.getMonth() + 1).padStart(2, '0')}, às ${h}`;
+  return `${diaDaSemana(quando)}, ${String(quando.getDate()).padStart(2, '0')}/${String(quando.getMonth() + 1).padStart(2, '0')}, às ${h}`;
 }

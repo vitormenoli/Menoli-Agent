@@ -21,7 +21,7 @@ export const ARGUMENTOS_DA_BUSCA = ['-p', '--output-format', 'stream-json', '--v
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 const semTags = (t: string): string => textoDoHtml(t, true).texto;
 
-async function pedirJson(url: string, sinal: AbortSignal, init: RequestInit = {}): Promise<Record<string, any>> {
+export async function pedirJson(url: string, sinal: AbortSignal, init: RequestInit = {}): Promise<Record<string, any>> {
   const r = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.any([sinal, AbortSignal.timeout(PRAZO_SERVICO_MS)]) });
   if (!r.ok) {
     await r.body?.cancel().catch(() => undefined);
