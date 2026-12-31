@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { contar } from '../nucleo/anexos';
 import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { Foto } from '../nucleo/midia';
 import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
 import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
@@ -32,6 +33,8 @@ interface Estado {
   falas: Fala[];
   /** Links do que ele pesquisou ou leu, pelo id da resposta. */
   fontes: Record<string, Fonte[]>;
+  /** Miniaturas do que ele salvou, pelo id da resposta. */
+  fotos: Record<string, Foto[]>;
   /** O que cada IA respondeu em uma segunda opinião, pelo id da resposta. */
   opinioes: Record<string, Opiniao[]>;
   passo: string;
@@ -67,7 +70,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, semCensura: null,
+  falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -116,7 +119,7 @@ export function receber(m: DoServidor): void {
     case 'legenda': return mudar({ textoDaLegenda: { falas: m.falas, parcial: m.parcial, original: m.original } });
     case 'texto_da_reuniao': return mudar({ textoDaReuniao: m.texto });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
-    case 'conversa_limpa': return mudar({ falas: [], fontes: {}, opinioes: {}, ouviu: '', passo: '' });
+    case 'conversa_limpa': return mudar({ falas: [], fontes: {}, fotos: {}, opinioes: {}, ouviu: '', passo: '' });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'habilidade': return mudar({ habilidade: { id: m.id, texto: m.texto } });
     case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });
@@ -135,6 +138,10 @@ export function receber(m: DoServidor): void {
       const fontes = { ...s.fontes, [m.id]: todas.filter((f, i) => todas.findIndex((x) => x.endereco === f.endereco) === i) };
       // Na conversa ao vivo, a fala dele tem outro id: os links entram como uma linha própria.
       return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fontes, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'O que eu achei:', pronta: true }] } : { fontes };
+    });
+    case 'fotos': return mudar((s) => {
+      const fotos = { ...s.fotos, [m.id]: [...(s.fotos[m.id] ?? []), ...m.fotos].slice(-6) };
+      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fotos, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'Salvei:', pronta: true }] } : { fotos };
     });
     case 'opinioes': return mudar((s) => {
       const opinioes = { ...s.opinioes, [m.id]: m.opinioes };

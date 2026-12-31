@@ -15,7 +15,7 @@ import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
-import { Fontes, Janela, Medidor, Opinioes } from './Pecas';
+import { Fontes, Fotos, Janela, Medidor, Opinioes } from './Pecas';
 import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
@@ -93,6 +93,7 @@ function Legenda() {
   const ultima = falas.at(-1);
   const resposta = ultima?.de === 'assistente' ? ultima : undefined;
   const fontes = useEstado((s) => (resposta ? s.fontes[resposta.id] : undefined));
+  const fotos = useEstado((s) => (resposta ? s.fotos[resposta.id] : undefined));
   const opinioes = useEstado((s) => (resposta ? s.opinioes[resposta.id] : undefined));
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
@@ -100,6 +101,7 @@ function Legenda() {
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
         <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes ? ' longa' : ''}`} ref={caixa} role="status">
+          <Fotos lista={fotos} />
           <Texto texto={resposta.texto.replace(/\*\*/g, '')} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} />
@@ -336,6 +338,7 @@ function Confirmacao() {
 function Conversa() {
   const falas = useEstado((s) => s.falas);
   const fontes = useEstado((s) => s.fontes);
+  const fotos = useEstado((s) => s.fotos);
   const opinioes = useEstado((s) => s.opinioes);
   const nome = useEstado((s) => s.retrato?.config.nome);
   const fim = useRef<HTMLDivElement>(null);
@@ -345,10 +348,10 @@ function Conversa() {
     <Janela titulo="Conversa" estreita>
       <div className="rolar conversa">
         {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
-        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}<Opinioes lista={opinioes[f.id]} /><Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}{f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}</article>)}
+        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}<Opinioes lista={opinioes[f.id]} /><Fotos lista={fotos[f.id]} /><Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}{f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}</article>)}
         <div ref={fim} />
       </div>
-      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], fontes: {}, opinioes: {}, gasto: 0 }); }}>Começar conversa nova</button></footer>
+      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], fontes: {}, fotos: {}, opinioes: {}, gasto: 0 }); }}>Começar conversa nova</button></footer>
     </Janela>
   );
 }

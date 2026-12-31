@@ -1,49 +1,15 @@
-import { MAX_IMAGEM } from '../nucleo/anexos';
+import type { Edicao } from '../nucleo/edicao';
 import { MAX_OUVIR, MAX_SOM_BYTES, momentos, pedaco, POR_FOLHA, relogio, type Trecho, type Visto } from '../nucleo/midia';
 import { useEstado } from './estado';
+import { ErroMidia, jpeg, LADO, paraBase64, tela } from './imagem';
 import { aoReceber } from './ligacao';
-
-/** Erro que já vem escrito para a pessoa. */
-export class ErroMidia extends Error {}
+import type { DaOficina } from './oficina';
 
 /** O que a página tirou de um arquivo, pronto para ir ao servidor. */
 export type VistoCru = Omit<Visto, 'imagens'> & { imagens: string[] };
 
-const LADO = 1920;
 const TAXA = 16_000;
 const PEDACO_S = 30;
-
-export const paraBase64 = async (b: Blob): Promise<string> => {
-  const url = await new Promise<string>((ok, falha) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.onerror = () => falha(l.error); l.readAsDataURL(b); });
-  return url.slice(url.indexOf(',') + 1);
-};
-
-const jpeg = (t: HTMLCanvasElement, qualidade: number): Promise<Blob> => new Promise((ok, falha) => t.toBlob((b) => (b ? ok(b) : falha(new ErroMidia('Não consegui preparar a imagem.'))), 'image/jpeg', qualidade));
-
-function tela(largura: number, altura: number): { t: HTMLCanvasElement; c: CanvasRenderingContext2D } {
-  const t = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(largura)), height: Math.max(1, Math.round(altura)) });
-  const c = t.getContext('2d')!;
-  // Fundo branco: no JPEG, o que era transparente viraria preto.
-  c.fillStyle = '#fff';
-  c.fillRect(0, 0, t.width, t.height);
-  c.imageSmoothingQuality = 'high';
-  return { t, c };
-}
-
-/** Refaz como JPEG: tira o que vem escondido na foto, como o lugar, e deixa num tamanho que a IA aceita. */
-export async function prepararImagem(arquivo: Blob): Promise<{ dados: string; mini: string; largura: number; altura: number }> {
-  let foto: ImageBitmap;
-  try { foto = await createImageBitmap(arquivo); } catch { throw new ErroMidia('Não consegui abrir essa imagem. Tente em PNG ou JPG.'); }
-  try {
-    const { width: l, height: a } = foto;
-    const desenhar = (lado: number) => { const e = Math.min(1, lado / Math.max(l, a)); const { t, c } = tela(l * e, a * e); c.drawImage(foto, 0, 0, t.width, t.height); return t; };
-    for (const [lado, q] of [[LADO, 0.88], [LADO, 0.7], [1280, 0.7]] as const) {
-      const dados = await paraBase64(await jpeg(desenhar(lado), q));
-      if (dados.length <= MAX_IMAGEM) return { dados, mini: `data:image/jpeg;base64,${await paraBase64(await jpeg(desenhar(240), 0.75))}`, largura: l, altura: a };
-    }
-    throw new ErroMidia('Essa imagem é pesada demais.');
-  } finally { foto.close(); }
-}
 
 const esperar = (alvo: EventTarget, certo: string, sinal: AbortSignal, ms: number): Promise<void> => new Promise((ok, falha) => {
   const fim = (e?: Error) => { clearTimeout(relogio); alvo.removeEventListener(certo, foi); alvo.removeEventListener('error', erro); sinal.removeEventListener('abort', cortou); if (e) falha(e); else ok(); };
@@ -153,6 +119,18 @@ export async function assistir(fonte: string | Blob, o: OpcoesDeAssistir): Promi
   }
 }
 
+/** Mexer em uma imagem grande pararia a tela, e com a tela ocupada o navegador ainda deixa o salvamento para depois. */
+type Feita = Exclude<DaOficina, { erro: string }>;
+function naOficina(arquivo: Blob, edicao: Edicao | undefined, sinal: AbortSignal): Promise<Feita> {
+  const oficina = new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' });
+  return new Promise<Feita>((ok, falha) => {
+    oficina.onmessage = ({ data }: MessageEvent<DaOficina>) => { if ('erro' in data) falha(new ErroMidia(data.erro)); else ok(data); };
+    oficina.onerror = () => falha(new ErroMidia('Não consegui abrir essa imagem.'));
+    sinal.addEventListener('abort', () => falha(new DOMException('Cancelado', 'AbortError')), { once: true });
+    oficina.postMessage({ arquivo, edicao });
+  }).finally(() => oficina.terminate());
+}
+
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
   const abertos = new Map<string, AbortController>();
@@ -164,8 +142,14 @@ export function atenderPedidos(token: string): void {
     const onde = `/midia/${m.id}`;
     const ver = async (): Promise<VistoCru> => {
       if (m.especie === 'video') return assistir(onde, { token, bytes: m.bytes, ...(m.inicio ? { inicio: m.inicio } : {}), ...(m.fim ? { fim: m.fim } : {}), sinal: corte.signal, aoAndar: (passo) => useEstado.setState({ passo }) });
-      const f = await prepararImagem(await (await fetch(onde, { signal: corte.signal })).blob());
-      return { duracao: 0, largura: f.largura, altura: f.altura, de: 0, ate: 0, imagens: [f.dados], falas: [], semSom: '' };
+      const original = await (await fetch(onde, { signal: corte.signal })).blob();
+      const { pronta, ...p } = await naOficina(original, m.editar, corte.signal);
+      if (pronta) {
+        const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
+        if (!foi.ok) throw new ErroMidia(foi.status === 413 ? 'A imagem pronta ficou grande demais. Peça em JPG ou menor.' : 'A imagem editada não chegou inteira. Tente de novo.');
+      }
+      // A miniatura é só para a conversa: quem pediu para ver recebe uma imagem.
+      return { ...p, imagens: pronta ? p.imagens : p.imagens.slice(0, 1), duracao: 0, de: 0, ate: 0, falas: [], semSom: '' };
     };
     void ver().catch((e: unknown) => ({ erro: e instanceof ErroMidia ? e.message : 'Não consegui abrir esse arquivo.' }))
       .then((r) => (corte.signal.aborted ? undefined : fetch(`/api/midia/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(r) })))

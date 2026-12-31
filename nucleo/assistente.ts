@@ -762,6 +762,7 @@ export class Assistente {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.remoto ? { deLonge: true as const } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
         perguntar: (p) => this.pedirConfirmacao(turno, p),
+        coladas: () => this.coladas(turno),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
         contar: (titulo) => { if (this.turno === turno) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo }); } });
@@ -772,6 +773,7 @@ export class Assistente {
       if (f.grupo === 'tela' && r.imagens?.length) turno.viuTela = this.viuErro = true;
       for (const x of r.fontes ?? []) { const e = mesmoEndereco(x.endereco); if (e) this.vistos.add(e); }
       if (r.fontes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'fontes', id: turno.id, fontes: r.fontes });
+      if (r.fotos?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'fotos', id: turno.id, fotos: r.fotos });
       if (r.opinioes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'opinioes', id: turno.id, opinioes: r.opinioes });
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);
@@ -785,6 +787,12 @@ export class Assistente {
     } finally {
       if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     }
+  }
+
+  private coladas(turno: Turno): { imagens: Imagem[]; agora: boolean } {
+    if (turno.imagens.length) return { imagens: turno.imagens, agora: true };
+    const antes = turno.separado ? undefined : this.historico.findLast((m) => m.papel === 'usuario' && m.imagens?.length);
+    return { imagens: antes?.papel === 'usuario' ? antes.imagens ?? [] : [], agora: false };
   }
 
   /** Faz os passos na ordem. Um que falha não para os outros, mas aparece na resposta. */

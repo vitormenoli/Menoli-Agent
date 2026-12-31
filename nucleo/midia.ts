@@ -19,6 +19,9 @@ export interface Visto {
   semSom: string;
 }
 
+/** Uma imagem pequena que aparece na conversa. `mini` é JPEG em base64. */
+export interface Foto { nome: string; mini: string }
+
 export const IMAGENS = '.png .jpg .jpeg .webp .gif .bmp .avif'.split(' ');
 export const VIDEOS = '.mp4 .m4v .mov .mkv .webm'.split(' ');
 export const SONS = '.mp3 .wav .m4a .aac .ogg .opus .flac'.split(' ');

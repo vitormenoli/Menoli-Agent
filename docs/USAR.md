@@ -18,6 +18,7 @@
 | "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
+| "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "abre uma pesquisa de…" | Abre a pesquisa no seu navegador |
 | "abre a calculadora" | Abre o programa |
@@ -452,6 +453,17 @@ Ele precisa de uma IA que entenda imagens, como Claude, ChatGPT ou Gemini. No Ol
 **YouTube.** Com um link, quem assiste é o Google Gemini, com a sua chave da aba Cérebro. Só vídeo público. O link e a sua pergunta vão para o Google, e o limite grátis dele é por dia.
 
 As imagens ficam na conversa por três pedidos e depois saem. Nada disso é gravado, só o Codex precisa de uma cópia da imagem no disco, que é apagada quando ele termina de responder.
+
+### Editar imagens
+
+Diga o que mudar e ele salva **outro arquivo**, com "(editada)" no nome, do lado da imagem original. A original nunca muda, e "desfaz" manda a cópia para a Lixeira. O resultado aparece na conversa.
+
+- **Dá para:** cortar, girar, espelhar, mudar o tamanho, borrar ou cobrir uma parte, pôr seta, círculo, contorno, grifo, linha e texto, clarear, escurecer, mudar contraste e cores, deixar em preto e branco e converter entre PNG, JPG e WebP.
+- **Qual imagem:** a que você colou na barra, a última que ele salvou ("agora gira ela") ou uma pelo nome.
+- **"Borra o e-mail", "põe uma seta no botão":** ele precisa olhar a imagem para achar o lugar, então vale a mesma permissão de ver imagens, e a foto vai para a IA em uso. Depois de editar, ele olha de novo para conferir.
+- **Sem IA também funciona**, na última imagem: "gira a imagem", "corta a imagem em quadrado", "deixa a imagem em preto e branco", "converte a imagem para JPG", "diminui a imagem pela metade".
+
+Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para senha e documento, peça para **cobrir** em vez de borrar. Trocar o fundo, apagar um objeto e criar imagens do zero ele ainda não faz, e um GIF animado vira uma imagem parada.
 
 ### Como ele escuta
 

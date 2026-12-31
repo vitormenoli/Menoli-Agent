@@ -30,6 +30,7 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
   [/^editar_arquivo$/, ['ler_arquivo']],
+  [/^editar_imagem$/, ['ver_imagem']],
   [/^(?:concluir|apagar)_tarefa$/, ['listar_tarefas']],
   [/^cancelar_lembrete$/, ['listar_lembretes']],
   [/^cancelar_compromisso$/, ['meu_dia']],
@@ -62,6 +63,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:libera\w*|permiss\w*|acesso)\b/, 'pasta alcance acesso clique'],
   [/\b(?:so (?:eu|a mim|obedece)|obedece|minha voz|visita|convidad\w*)\b/, 'convidado voz'],
   [/\b(?:foto|fotos|figura|png|jpg)\b/, 'imagem arquivo'],
+  [/\b(?:recort\w+|borr\w+|desfoc\w+|gir[aeo]\w*|espelh\w+|redimension\w+|tarja|seta|flecha|circul[aeo]\w*|grif\w+|contorn\w+|censura (?:o|a|os|as|ess[ae])|preto e branco|(?:cort|edit)\w+ (?:(?:o|a|ess[ae]|meu|minha) )*(?:print|foto|imagem|figura))\b/, 'editar imagem'],
   [/\b(?:lixo|lixeira|limpa\w*|espaco|cheio)\b/, 'faxina lixeira espaco'],
   [/\b(?:travand\w+|lent\w+|pesad\w+|esquenta\w*|temperatura|placa|gpu|cpu|ram|memoria do pc)\b/, 'computador medico estado'],
   [/\b(?:avisa\w*|alarme|desperta\w*|timer|cronometro|lembra de|me lembra)\b/, 'lembrete avisar vigiar'],

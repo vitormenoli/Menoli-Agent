@@ -20,7 +20,7 @@ const BINARIO = new Set('.docx .xlsx .pptx .pdf .png .jpg .jpeg .webp .gif .bmp 
 const MAX_EDITAR = 2 * 1024 * 1024;
 const LOTE = 10;
 
-const existe = (c: string): Promise<boolean> => lstat(c).then(() => true, () => false);
+export const existe = (c: string): Promise<boolean> => lstat(c).then(() => true, () => false);
 export const tamanho = (b: number): string => {
   const [v, u] = b >= 1024 ** 3 ? [b / 1024 ** 3, 'GB'] : b >= 1024 ** 2 ? [b / 1024 ** 2, 'MB'] : [b / 1024, 'KB'];
   return `${v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${u}`;
