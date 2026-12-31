@@ -1,8 +1,9 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import type { Administrador, Rodando } from './administrador';
 import { acharNoPath, ambienteLimpo, encerrar } from './processos';
 
 const WINDOWS = process.platform === 'win32';
@@ -26,8 +27,9 @@ export interface Comando {
   fim?: number;
   codigo?: number;
   parado?: 'pessoa' | 'prazo';
+  administrador?: true;
 }
-interface Aberto extends Comando { processo: ChildProcess; saida: Saida; acabou: Promise<void> }
+interface Aberto extends Comando { processo: Pick<Rodando, 'encerrar'> & { pid?: number | undefined }; saida: Saida; acabou: Promise<void> }
 
 const ANSI = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g;
 const CHAVES = /\b(?:sk|gsk|nvapi|xai|pk|rk)[-_][A-Za-z0-9_-]{16,}|\bAIza[\w-]{30,}|\b(?:gh[pousr]|github_pat)_\w{20,}/g;
@@ -89,15 +91,24 @@ export class Terminal {
 
   constructor(private readonly mudou: () => void = () => undefined) {}
 
-  abrir(comando: string, qual: QualTerminal, pasta = homedir()): Comando {
-    if (this.abertos().length >= MAX_ABERTOS) throw new ErroFerramenta(`Já tem ${MAX_ABERTOS} comandos rodando. Pare algum antes.`);
+  /** Aqui mesmo, com a conta da pessoa. */
+  private naConta(qual: QualTerminal, comando: string, pasta: string): Rodando & { pid?: number | undefined } {
     const { programa, args, aoPeDaLetra, env: extra } = montar(qual, comando);
-    const env = { ...ambienteLimpo(), ...extra };
+    // Um comando que chamasse o `menoli` daqui de dentro poderia ficar se chamando sem fim.
+    const env: NodeJS.ProcessEnv = { ...ambienteLimpo(), ...extra, MENOLI_DENTRO: '1' };
     delete env.ELECTRON_RUN_AS_NODE;
-    const processo = spawn(programa, args, { cwd: pasta, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS, ...(aoPeDaLetra ? { windowsVerbatimArguments: true } : {}) });
+    const p = spawn(programa, args, { cwd: pasta, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS, ...(aoPeDaLetra ? { windowsVerbatimArguments: true } : {}) });
+    return Object.assign(p, { encerrar: () => encerrar(p) });
+  }
+
+  /** Com `administrador`, quem roda é o ajudante, que já tem que estar aberto. */
+  abrir(comando: string, qual: QualTerminal, pasta = homedir(), administrador?: Administrador): Comando {
+    if (this.abertos().length >= MAX_ABERTOS) throw new ErroFerramenta(`Já tem ${MAX_ABERTOS} comandos rodando. Pare algum antes.`);
+    if (administrador && qual !== 'powershell' && qual !== 'cmd') throw new ErroFerramenta('Como administrador, só rodo no PowerShell ou no cmd do Windows.');
+    const processo: Rodando & { pid?: number | undefined } = administrador ? administrador.rodar(qual as 'powershell' | 'cmd', montar(qual, comando), comando, pasta) : this.naConta(qual, comando, pasta);
     const saida = new Saida();
-    for (const s of [processo.stdout!, processo.stderr!]) { s.setEncoding('utf8'); s.on('data', (t: string) => saida.por(t)); }
-    const c: Aberto = { numero: this.proximo++, comando, pasta, terminal: qual, inicio: Date.now(), processo, saida, acabou: Promise.resolve() };
+    for (const s of [processo.stdout, processo.stderr]) { s.setEncoding('utf8'); s.on('data', (t: string) => saida.por(t)); }
+    const c: Aberto = { numero: this.proximo++, comando, pasta, terminal: qual, inicio: Date.now(), processo, saida, acabou: Promise.resolve(), ...(administrador ? { administrador: true as const } : {}) };
     c.acabou = new Promise((ok) => {
       const fim = (codigo: number | null) => {
         if (c.fim) return;
@@ -135,7 +146,7 @@ export class Terminal {
     const c = this.achar(numero);
     if (c.fim) return false;
     c.parado = por;
-    encerrar(c.processo);
+    c.processo.encerrar();
     const espera = () => Promise.race([c.acabou, new Promise((ok) => setTimeout(ok, 2500))]);
     await espera();
     // Fora do Windows, o primeiro pedido é educado, e o comando pode ignorar.
@@ -152,5 +163,5 @@ export class Terminal {
   saida(numero: number): string { return this.achar(numero).saida.texto(); }
   abertos(): Comando[] { return this.lista.filter((c) => !c.fim); }
   todos(): Comando[] { return this.lista; }
-  fechar(): void { for (const c of this.lista) if (!c.fim) { c.parado = 'pessoa'; encerrar(c.processo); } }
+  fechar(): void { for (const c of this.lista) if (!c.fim) { c.parado = 'pessoa'; c.processo.encerrar(); } }
 }

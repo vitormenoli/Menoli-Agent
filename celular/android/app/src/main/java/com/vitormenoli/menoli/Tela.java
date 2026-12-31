@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
+import android.graphics.Region;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -59,20 +60,26 @@ final class Tela {
     /** A primeira janela, de cima para baixo, que recebe um toque naquele ponto. */
     static Janela noPonto(List<AccessibilityWindowInfo> todas, int x, int y) {
         for (AccessibilityWindowInfo w : todas) {
-            if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
-            boolean pega;
-            if (Build.VERSION.SDK_INT >= 33) {
-                android.graphics.Region r = new android.graphics.Region();
-                w.getRegionInScreen(r);
-                pega = r.contains(x, y);
-            } else {
-                Rect r = new Rect();
-                w.getBoundsInScreen(r);
-                pega = r.contains(x, y);
-            }
-            if (pega) return deJanela(w);
+            if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && ondePega(w).contains(x, y)) return deJanela(w);
         }
         return null;
+    }
+
+    /** A parte da janela que recebe toques. */
+    private static Region ondePega(AccessibilityWindowInfo w) {
+        Region r = new Region();
+        if (Build.VERSION.SDK_INT >= 33) w.getRegionInScreen(r);
+        else { Rect b = new Rect(); w.getBoundsInScreen(b); r.set(b); }
+        return r;
+    }
+
+    /** Onde começa o teclado aberto. Sem teclado, um número que não corta nada. */
+    static int altoDoTeclado(List<AccessibilityWindowInfo> todas) {
+        for (AccessibilityWindowInfo w : todas) {
+            Region r = w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD ? ondePega(w) : null;
+            if (r != null && !r.isEmpty()) return r.getBounds().top;
+        }
+        return Integer.MAX_VALUE;
     }
 
     JSONObject contar(Janela j) throws JSONException {

@@ -348,18 +348,25 @@ public final class MaoService extends AccessibilityService {
     }
 
     private void rolar(int x, int y, int passos, boolean deLado, String id) throws Falha {
-        podeTocar(x, y, id);
+        List<AccessibilityWindowInfo> todas = janelas();
         Rect a = new Rect();
-        Tela.frente(janelas()).raiz.getBoundsInScreen(a);
+        Tela.frente(todas).raiz.getBoundsInScreen(a);
         // Longe das beiradas, onde o dedo voltaria, abriria a barra do alto ou iria para a tela inicial.
         a.inset(a.width() / 10, a.height() / 8);
         int lado = deLado ? a.width() : a.height();
+        // Um dedo que passa por cima do teclado aberto escreve palavras no campo.
+        int teclado = Tela.altoDoTeclado(todas);
+        if (teclado < a.bottom + 20) a.bottom = teclado - 20;
+        if (a.height() < 80) throw new Falha("barrado");
+        y = Math.min(y, a.bottom);
+        podeTocar(x, y, id);
+        int alcance = deLado ? a.width() : a.height();
         int[] eixo = deLado ? new int[] { a.left, a.right } : new int[] { a.top, a.bottom };
         float falta = Math.abs(passos) * lado * 0.14f;
         int fixo = deLado ? Math.max(a.top, Math.min(y, a.bottom)) : Math.max(a.left, Math.min(x, a.right));
         while (falta > 8) {
             podeMexer();
-            float d = Math.min(falta, lado * 0.8f);
+            float d = Math.min(falta, alcance * 0.8f);
             float meio = Math.max(eixo[0] + d / 2, Math.min(deLado ? x : y, eixo[1] - d / 2));
             float de = passos > 0 ? meio + d / 2 : meio - d / 2, ate = passos > 0 ? meio - d / 2 : meio + d / 2;
             passar(deLado ? de : fixo, deLado ? fixo : de, deLado ? ate : fixo, deLado ? fixo : ate, 200 + Math.round(d * 0.2f), 0);

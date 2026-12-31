@@ -185,6 +185,7 @@ export class Agentes {
 
   constructor(private readonly p: PartesDosAgentes) {}
 
+  readonly lista = (): readonly Agente[] => this.p.deposito.ler().agentes;
   private ativos(): TrabalhoDeAgente[] { return this.trabalhos.filter((t) => t.estado === 'rodando' || t.estado === 'esperando'); }
   private agora(): Date { return this.p.agora?.() ?? new Date(); }
 
