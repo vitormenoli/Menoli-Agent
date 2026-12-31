@@ -13,7 +13,9 @@ export async function ate(oQue, f, ms = 45_000) {
     if (Date.now() > fim) throw new Error(`Esperei e não aconteceu: ${oQue}. Último: ${ultimo instanceof Error ? ultimo.message : JSON.stringify(ultimo)}`);
   }
 }
-export const igual = (tem, quer, oQue = '') => { if (JSON.stringify(tem) !== JSON.stringify(quer)) throw new Error(`${oQue} Esperava ${JSON.stringify(quer)}, veio ${JSON.stringify(tem)}`); };
+/** A ordem dos campos não conta: o iPhone sorteia. */
+const emOrdem = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+export const igual = (tem, quer, oQue = '') => { if (emOrdem(tem) !== emOrdem(quer)) throw new Error(`${oQue} Esperava ${JSON.stringify(quer)}, veio ${JSON.stringify(tem)}`); };
 export const verdade = (v, oQue) => { if (!v) throw new Error(oQue); };
 
 /** Um Ollama que segue o roteiro: cada resposta recebe o pedido e diz o que a IA faria. */
