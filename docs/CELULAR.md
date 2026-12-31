@@ -56,6 +56,26 @@ O Claude Code e o ChatGPT da sua assinatura são programas de computador e não 
 
 A chave fica no cofre do sistema. Ela só é mandada para o endereço em que você a cadastrou, e nem a tela do Menoli consegue ler de volta.
 
+## Mandar no seu PC
+
+Com o Menoli aberto nos dois e no mesmo Wi-Fi, o celular manda no PC. A conversa vai cifrada direto de um para o outro: não passa por servidor nenhum, nem nosso.
+
+Para conectar, uma vez só:
+
+1. No PC, abra **Configurações**, aba **Celular**, e clique em **Conectar um celular**. Se o Windows perguntar se o Menoli pode usar a rede, permita em redes privadas.
+2. No celular, abra **Configurações**, aba **Meu PC**, e toque em **Procurar o meu PC**. Se ele não achar, digite o endereço que aparece no PC. No iPhone, permita quando ele pedir para procurar aparelhos na sua rede.
+3. Um número de seis algarismos aparece nas duas telas. Se for igual, confirme nas duas. Se for diferente, recuse.
+
+Depois disso, em cima do campo de escrever aparecem **Este celular** e o nome do seu PC. O que você fala vai para quem estiver escolhido. Também dá para mandar um pedido só: "abre o OBS no PC", "pausa a música no PC". Ou trocar por voz: "quero falar com o PC", "volta para o celular".
+
+- **O que ele faz de longe:** abre e fecha programas, arruma janelas, controla a música, procura, lê e cria arquivos nas pastas liberadas, conta como o PC está.
+- **O que pede autorização pergunta no celular**, mesmo com o "Permitir tudo" ligado no PC.
+- **Ver a tela do PC e mexer nela** é uma chave à parte, na aba **Celular** do PC. Vem desligada.
+- **Ajustes, chaves, plugins, permissões e agentes** só mudam na frente do PC.
+- **Perdeu o celular?** No PC, diga "desliga o celular" ou clique em **Desconectar** ao lado do nome dele. Cabem até cinco.
+
+Funciona na sua rede. Fora de casa, use o [Menoli pelo Telegram](USAR.md#no-celular), que faz menos coisas.
+
 ## Usar a tela, no Android
 
 "Abre o YouTube e procura receita de bolo", "manda oi pra Ana no WhatsApp", "clica em Confirmar". Uma luvinha aparece, vai até o lugar e toca.

@@ -117,7 +117,7 @@ export interface Retrato {
   busca: EstadoBusca;
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };

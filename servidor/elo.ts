@@ -29,7 +29,7 @@ interface Pareando {
   ate: number;
   relogio: NodeJS.Timeout;
   tentativas: number;
-  convite: { id: string; nome: string; par: Par; publica: Bytes; nonce: Bytes; numero: string; segredo: Bytes | null; responder: ((aceito: boolean) => void) | null; decidido: Promise<boolean> } | null;
+  convite: { id: string; nome: string; par: Par; publica: Bytes; nonce: Bytes; numero: string; desde: number; segredo: Bytes | null; responder: ((aceito: boolean) => void) | null; decidido: Promise<boolean> } | null;
 }
 
 /** As ferramentas do app que valem para quem fala de longe. */
@@ -77,7 +77,7 @@ export class Elo {
   private erros: number[] = [];
   private enderecos: string[] = [];
 
-  constructor(private readonly o: PartesDoElo) { this.agora = o.agora ?? Date.now; }
+  constructor(private readonly o: PartesDoElo) { this.agora = o.agora ?? (() => Date.now()); }
 
   abrir(): void {
     try {
@@ -208,7 +208,8 @@ export class Elo {
       case '/elo/numero': return void responder(await this.numero(await corpo(q, MAX_CONVITE)));
       case '/elo/decisao': return void responder(await this.decisao(await corpo(q, MAX_CONVITE), r));
       case '/elo/entrar': return void responder(await this.entrar(await corpo(q, MAX_CONVITE)));
-      case '/elo/mandar': { await this.receber(await corpo(q, MAX_CORPO)); return void responder({}); }
+      // Quem não tem visita aberta não ocupa a memória do PC com um pedido grande.
+      case '/elo/mandar': { this.daVisita(q.headers['x-menoli-visita']); await this.receber(await corpo(q, MAX_CORPO)); return void responder({}); }
       case '/elo/ouvir': return this.ouvir(await corpo(q, MAX_CONVITE), r);
       default: throw new Recusa(404);
     }
@@ -219,13 +220,15 @@ export class Elo {
   private async convite(m: Record<string, unknown>): Promise<unknown> {
     const p = this.pareando;
     if (!p) throw new Recusa(409);
-    if (p.convite || ++p.tentativas > 5) throw new Recusa(423);
+    // Um celular que caiu no meio do caminho, antes de haver um número na tela, não prende a vez.
+    const antes = p.convite;
+    if ((antes && (antes.numero || this.agora() - antes.desde < 8000)) || ++p.tentativas > 5) throw new Recusa(423);
     const publica = deTexto(m.publica, 65);
     const nome = (typeof m.nome === 'string' ? m.nome : '').replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e\u2060-\u2069]/g, '').trim().slice(0, 40) || 'Celular sem nome';
     let responder!: (aceito: boolean) => void;
     const decidido = new Promise<boolean>((ok) => { responder = ok; });
-    const convite = { id: paraTexto(sorteio(12)), nome, par: await Par.novo(), publica, nonce: sorteio(), numero: '', segredo: null, responder, decidido };
-    if (this.pareando !== p || p.convite) throw new Recusa(423);
+    const convite = { id: paraTexto(sorteio(12)), nome, par: await Par.novo(), publica, nonce: sorteio(), numero: '', desde: this.agora(), segredo: null, responder, decidido };
+    if (this.pareando !== p || p.convite !== antes || antes?.numero) throw new Recusa(423);
     p.convite = convite;
     return { id: convite.id, nome: this.o.nome, publica: paraTexto(convite.par.publica), compromisso: paraTexto(await compromisso(convite.nonce, convite.par.publica, publica)) };
   }

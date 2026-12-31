@@ -150,6 +150,48 @@ describe('o celular mandando no PC, pela rede', { timeout: 30_000 }, () => {
     await ate(() => cel.estado().situacao === 'ligado');
   });
 
+  it('por voz no PC: soltar pede clique, prender vale na hora', async () => {
+    await conectar();
+    deposito.mudar((d) => { d.config.autonomo = ''; });
+    const noPcDizer = (texto: string) => { noPc = noPc.filter((m) => m.tipo === 'retrato'); clicar({ tipo: 'falar', id: crypto.randomUUID(), texto }); };
+    const cartao = () => ate(() => noPc.find((m) => m.tipo === 'confirmacao')) as Promise<Extract<DoServidor, { tipo: 'confirmacao' }>>;
+    noPcDizer('deixa ver a tela do pc pelo celular');
+    let c = await cartao();
+    expect(c.pedido.titulo).toMatch(/tela deste PC/);
+    clicar({ tipo: 'confirmar', id: c.pedido.id, aceita: false });
+    await ate(() => noPc.some((m) => m.tipo === 'resposta'));
+    expect(deposito.ler().config.elo.tela).toBe(false);
+    noPcDizer('deixa ver a tela do pc pelo celular');
+    c = await cartao();
+    clicar({ tipo: 'confirmar', id: c.pedido.id, aceita: true });
+    await ate(() => deposito.ler().config.elo.tela);
+    noPcDizer('bloqueia a tela do pc pelo celular');
+    await ate(() => !deposito.ler().config.elo.tela);
+    noPcDizer('desliga o celular');
+    await ate(() => !deposito.ler().config.elo.ligado && cel.estado().situacao !== 'ligado');
+    noPcDizer('liga o celular');
+    c = await cartao();
+    expect(c.pedido.titulo).toBe('Deixar o celular mandar neste PC');
+    clicar({ tipo: 'confirmar', id: c.pedido.id, aceita: true });
+    await ate(() => cel.estado().situacao === 'ligado');
+    // Do próprio celular, nada disso muda.
+    expect((await dizer('deixa ver a tela do pc pelo celular')).texto).toMatch(/na frente do PC/);
+    expect(deposito.ler().config.elo.tela).toBe(false);
+  });
+
+  it('um celular que caiu antes do número não prende a vez de outro', async () => {
+    clicar({ tipo: 'elo', fazer: 'comecar' });
+    await ate(() => retrato().elo.situacao === 'ligado' && retrato().elo.ate);
+    const publica = Buffer.from((await crypto.subtle.exportKey('raw', (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])).publicKey))).toString('base64');
+    const pedir = () => fetch(`http://127.0.0.1:${porta}/elo/convite`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publica, nome: 'Perdido' }) }).then((r) => r.status);
+    expect([await pedir(), await pedir()]).toEqual([200, 423]);
+    const agora = Date.now();
+    const relogio = vi.spyOn(Date, 'now').mockImplementation(() => agora + 9000);
+    expect(await pedir()).toBe(200);
+    relogio.mockRestore();
+    expect(retrato().elo.pedido).toBeNull();
+  });
+
   it('quem não tem o segredo não entra, e página de site nem é respondida', async () => {
     await conectar();
     const pedir = (caminho: string, corpo: unknown, cabecalhos: Record<string, string> = {}) => fetch(`http://127.0.0.1:${porta}${caminho}`, { method: 'POST', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(corpo) }).then((r) => r.status);

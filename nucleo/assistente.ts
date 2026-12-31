@@ -279,8 +279,7 @@ export class Assistente {
   /** Por que não dá para olhar a tela agora. Só confere, sem perguntar nem fotografar. */
   private async semTela(): Promise<string | null> {
     const f = this.d.registro.obter('ver_tela');
-    if (this.d.remoto) return 'Daqui do celular eu não vejo a tela do PC.';
-    if (!f) return null;
+    if (!f) return this.d.remoto ? 'Daqui do celular eu não vejo a tela do PC.' : null;
     const { config } = this.d.deposito.ler();
     if (this.d.registro.nivelDe(f, config) === 'bloqueada') return `"${f.titulo}" está bloqueada nas configurações.`;
     try { await f.detalhe?.({}, config); return null; } catch (e) {

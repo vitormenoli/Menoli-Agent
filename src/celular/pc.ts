@@ -106,8 +106,8 @@ export class MeuPc {
     return (this.tentativa = new AbortController());
   }
 
-  private async postar<T>(endereco: string, caminho: string, corpo: unknown, sinal: AbortSignal, prazoMs: number | null = PRAZO_MS): Promise<T> {
-    const r = await this.l.buscar(`http://${endereco}/elo/${caminho}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), signal: prazoMs === null ? sinal : AbortSignal.any([sinal, AbortSignal.timeout(prazoMs)]) });
+  private async postar<T>(endereco: string, caminho: string, corpo: unknown, sinal: AbortSignal, prazoMs: number | null = PRAZO_MS, visita?: string): Promise<T> {
+    const r = await this.l.buscar(`http://${endereco}/elo/${caminho}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(visita ? { 'x-menoli-visita': visita } : {}) }, body: JSON.stringify(corpo), signal: prazoMs === null ? sinal : AbortSignal.any([sinal, AbortSignal.timeout(prazoMs)]) });
     if (r.status !== 200) { void r.body?.cancel(); throw new Resposta(r.status); }
     return await r.json() as T;
   }
@@ -255,7 +255,7 @@ export class MeuPc {
   private chegou(m: DoServidor): void {
     if (m.tipo === 'confirmacao') this.cartoes.add(m.pedido.id);
     if (m.tipo === 'confirmacao_fim') this.cartoes.delete(m.id);
-    this.l.entregar(m.tipo === 'resposta' ? { ...m, por: m.por ? `${m.por}, no PC` : 'No PC' } : m);
+    this.l.entregar(m.tipo === 'resposta' ? { ...m, por: m.por ? `${m.por}, no PC` : 'No PC' } : m.tipo === 'confirmacao' ? { ...m, pedido: { ...m.pedido, onde: this.guardado?.nome ?? 'PC' } } : m);
   }
 
   /** Uma de cada vez, para chegarem na ordem. Se a conexão caiu, espera um pouco por ela. */
@@ -265,7 +265,7 @@ export class MeuPc {
         if (!this.tubo) { this.chamar(); await this.esperarLigar(); }
         const { tubo: meu, guardado: g, vida } = this;
         if (!meu || !g || !vida) break;
-        try { await this.postar(g.endereco, 'mandar', { visita: meu.visita, linha: await meu.tubo.fechar(m) }, vida.signal, m.tipo === 'falar' ? 60_000 : PRAZO_MS); return; } catch { if (this.tubo === meu) this.recomecar(); }
+        try { await this.postar(g.endereco, 'mandar', { visita: meu.visita, linha: await meu.tubo.fechar(m) }, vida.signal, m.tipo === 'falar' ? 60_000 : PRAZO_MS, meu.visita); return; } catch { if (this.tubo === meu) this.recomecar(); }
       }
       if (m.tipo === 'falar') this.l.entregar({ tipo: 'resposta', id: m.id, erro: true, texto: 'O seu PC não respondeu. Confira se ele está ligado, com o Menoli aberto e na mesma rede.' });
       if (m.tipo === 'confirmar') { this.cartoes.delete(m.id); this.l.entregar({ tipo: 'confirmacao_fim', id: m.id }); }

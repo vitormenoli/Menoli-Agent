@@ -360,7 +360,7 @@ Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nun
 
 Fale com ele pelo Telegram, de qualquer lugar. O PC precisa estar ligado, com o aplicativo aberto, nem que seja na bandeja.
 
-Este é o Menoli do PC, conversando de longe. Para ter ele rodando no próprio celular, veja [Menoli no celular](CELULAR.md).
+Este é o Menoli do PC, conversando de longe. Para ter ele rodando no próprio celular, e mandar no PC inteiro pelo Wi-Fi, veja [Menoli no celular](CELULAR.md).
 
 Para conectar, uma vez só:
 
@@ -379,11 +379,11 @@ Para conectar, uma vez só:
 | "manda o contrato.pdf pro meu celular" | Procura nas pastas liberadas e pede o seu toque antes de mandar. Vem desligado; até 49 MB |
 | `/parar`, `/nova`, `/ajuda` | Para o que está fazendo, começa outra conversa, mostra o que dá para pedir |
 
-**De longe ele pode menos.** Pelo celular ele não abre programas, não mexe em janelas, não vê a tela, não cria nem apaga arquivos, não manda serviço para agentes e não muda ajustes, nem com o "Permitir tudo" ligado. O que pede confirmação aparece como dois botões na conversa.
+**De longe ele pode menos.** Pelo Telegram ele não abre programas, não mexe em janelas, não vê a tela, não cria nem apaga arquivos, não manda serviço para agentes e não muda ajustes, nem com o "Permitir tudo" ligado. O que pede confirmação aparece como dois botões na conversa.
 
 A conversa do celular é separada da que está na tela, mas as ações aparecem em "O que eu fiz", marcadas com "pelo celular". Mensagem com mais de 10 minutos, mandada com o PC desligado, não é executada: ele avisa quando voltar. Mensagem encaminhada é lida como texto de outra pessoa, nunca como pedido seu.
 
-Por voz, no PC: "desliga o celular", "para de me avisar no celular", "liga os arquivos no celular". Se o celular sumir, diga "desliga o celular" ou clique em **Desconectar**.
+Por voz, no PC: "desliga o celular" (fecha o Telegram e o aplicativo), "para de me avisar no celular", "liga os arquivos no celular", "deixa ver a tela do PC pelo celular". Se o celular sumir, diga "desliga o celular" ou clique em **Desconectar**.
 
 ### Ver a sua tela
 

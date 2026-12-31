@@ -510,7 +510,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       // Com "Permitir tudo", o que a própria pessoa mandou ligar liga direto. Quando foi a IA que pediu, estes seguem com o clique.
       exigeSempre: (a, c, { ia }) => {
-        const novo = { ver_camera: !c.verCamera, camera_sempre: !cameraSempre(c), camera_na_tela: !cameraSempre(c), usar_tela: !c.usarTela, gravar_tela: !c.gravarTela, gravar_som: !c.gravador.som, gravar_microfone: !c.gravador.microfone }[String(a.opcao)];
+        const novo = { ver_camera: !c.verCamera, camera_sempre: !cameraSempre(c), camera_na_tela: !cameraSempre(c), usar_tela: !c.usarTela, gravar_tela: !c.gravarTela, gravar_som: !c.gravador.som, gravar_microfone: !c.gravador.microfone, celular: !c.elo.ligado, tela_pelo_celular: !c.elo.tela }[String(a.opcao)];
         return ia && novo && ligar(String(a.valor)) ? 'Fui eu que sugeri ligar isto.' : null;
       },
       perguntar: (a) => {

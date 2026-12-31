@@ -346,6 +346,7 @@ function Confirmacao() {
     <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); responder(false); } }}>
       <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
         <h2 id="conf-t">{p.titulo}?</h2>
+        {p.onde && <p className="onde">No seu PC, {p.onde}</p>}
         {p.motivo && <p className="motivo">{p.motivo}</p>}
         <pre id="conf-d">{p.detalhe}</pre>
         <footer>

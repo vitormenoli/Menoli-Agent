@@ -361,6 +361,19 @@ export function ligarDemo(): void {
     mandar();
   };
 
+  const mexerNoElo = (m: Extract<DoCliente, { tipo: 'elo' }>) => {
+    if (m.fazer === 'esquecer') elo = { ...elo, celulares: elo.celulares.filter((c) => c.id !== m.id) };
+    else if (m.fazer === 'comecar') {
+      const este = elo = { ...elo, situacao: 'ligado', enderecos: ['192.168.0.10'], ate: Date.now() + 180_000 };
+      setTimeout(() => { if (elo === este) { elo = { ...elo, pedido: { nome: 'Celular de Exemplo', numero: '482 913' } }; mandar(); } }, 4000);
+    } else {
+      const novo = m.fazer === 'aceitar' && elo.pedido ? [{ id: crypto.randomUUID(), nome: elo.pedido.nome, aqui: true }] : [];
+      elo = { ...elo, ate: 0, pedido: null, celulares: [...elo.celulares, ...novo] };
+      if (novo.length) deposito.mudar((d) => { d.config.elo.ligado = true; });
+    }
+    mandar();
+  };
+
   // De mentira, e a lista na tela diz isso.
   const visto = Date.now();
   const limitesDeExemplo: Limite[] = [
@@ -424,6 +437,7 @@ export function ligarDemo(): void {
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
       case 'celular': return mexerNoCelular(m.fazer);
+      case 'elo': return mexerNoElo(m);
       case 'modelos': return entregar({ tipo: 'modelos', provedor: m.provedor, modelos: ['cerebro-simulado'] });
       case 'testar': return void setTimeout(() => entregar({ tipo: 'teste', provedor: m.provedor, ok: true, texto: `Teste simulado de ${provedorPorId(m.provedor)?.nome ?? m.provedor}.` }), 700);
       case 'procurar_memoria': return entregar({ tipo: 'lembrancas', busca: m.busca, itens: deposito.lembrancas.buscar(m.busca, 40) });
