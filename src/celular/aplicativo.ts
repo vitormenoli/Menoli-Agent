@@ -68,7 +68,7 @@ export function paraOCelular(c: Config): Config {
     ...c,
     cerebro: c.cerebro === 'comandos' || existe(c.cerebro) ? c.cerebro : 'comandos', reserva: c.reserva.filter(existe), opiniao: existe(c.opiniao) ? c.opiniao : '',
     voz: { ...c.voz, ouvir: c.voz.ouvir === 'desligado' ? 'desligado' : 'navegador', falar: c.voz.falar === 'desligado' ? 'desligado' : 'navegador', aoVivo: false, soMinha: false, semprePronta: false },
-    celular: { ...c.celular, ligado: false }, elo: { ligado: false, tela: false }, escritorio: { ...c.escritorio, avisar: false },
+    autonomo: c.autonomo === 'total' ? '' : c.autonomo, celular: { ...c.celular, ligado: false }, elo: { ligado: false, tela: false }, escritorio: { ...c.escritorio, avisar: false },
     jogoSozinho: false, guardarCopiados: false, diario: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: false, gravarTela: false, plugins: [],
   };
 }

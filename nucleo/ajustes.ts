@@ -216,6 +216,9 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
   if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
+  // O "Acesso total" nunca liga por voz: a frase só mostra onde fica.
+  if (/^(?:(?:eu )?quero |(?:me )?da |(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|usa|entra (?:no|em)|coloca|coloque|bota|muda para|muda pra) )?(?:o |a |no |em |ter )?(?:modo )?(?:de )?(?:acesso|controle|permissao|permissoes) (?:total|totais)$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'acesso_total' } };
+  if (/^(?:desliga|desligue|desligar|desativa|desative|desativar|sai|saia|sair|tira|tire|encerra|remove|remova) (?:(?:o|a|do|no|seu) )*(?:modo )?(?:de )?(?:acesso|controle|permissao) total$/.test(n)) return ajuste('autonomo', 'não');
   // "Permitir tudo" abre o cartão que explica. Vem antes do autônomo, que é o degrau abaixo.
   const TUDO = '(?:permitir|permite|permita|liberar|libera|libere|autorizar|autoriza|autorize|aprovar|aprova|aprove) tudo|bypass|liberar geral|libera geral|sem (?:bloqueio|bloqueios|limite|limites|trava|travas)';
   const semDar = n.replace(/^(?:voce )?pode /, '');

@@ -123,6 +123,8 @@ jobs:
 
       - name: Test on the emulator
         timeout-minutes: 12
+        env:
+          SEM_3D: ${{ matrix.api == 34 && '1' || '' }}
         run: node celular/android/testar.mjs fotos-android
 
       - name: Pictures

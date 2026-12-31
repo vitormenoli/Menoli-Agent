@@ -8,7 +8,13 @@ export const AUTONOMO_PERGUNTA = 'Continuo perguntando antes de apagar, mexer em
 /** "Permitir tudo": nenhum cartão. As recusas do código (senhas, sistema, apagar de vez) não são perguntas e continuam. */
 export const TUDO_FAZ = 'Faço tudo sem perguntar, em qualquer pasta sua: crio, edito, movo e mando para a Lixeira, abro e fecho programas, abro qualquer arquivo, olho a tela, mudo os meus ajustes, baixo vozes, uso plugins e mando serviço para os agentes. O que eu leio e vejo vai para a IA que você escolheu.';
 export const TUDO_LIMITE = 'Só pergunto antes de rodar um comando no terminal e, depois de ler algo de fora, antes de abrir um arquivo que roda sozinho ou conversa com a internet ou um endereço que não veio de você nem da pesquisa. Continuo sem mexer em senhas e em pastas do sistema, e nunca apago de vez.';
-export const tudoLiberado = (config: { autonomo?: string }): boolean => config.autonomo === 'tudo';
+export const tudoLiberado = (config: { autonomo?: string }): boolean => config.autonomo === 'tudo' || config.autonomo === 'total';
+
+/** "Acesso total": o degrau mais alto. Só um clique na tela liga. */
+export const TOTAL_FAZ = 'Nunca paro para pedir permissão. Além do que o "Permitir tudo" faz, rodo qualquer comando no terminal, uso o mouse e o teclado, gravo a tela, abro a câmera e instalo programas, mesmo que a ideia tenha sido minha.';
+export const TOTAL_RISCO = 'O risco é real: um site, um arquivo ou uma mensagem mal-intencionada pode me enganar, e ninguém confere antes. O que um comando apaga não vai para a Lixeira e não volta. Use com um backup em dia.';
+export const TOTAL_LIMITE = 'Só dois freios ficam, e perguntam: clicar em algo que gasta dinheiro, e um comando que parece apagar ou formatar um disco inteiro, a sua pasta de usuário ou o sistema. Não vale pelo celular, no modo sem censura nem em rotina que a IA montou. Senha, cartão e "não sou um robô" continuam com você, e o aviso de administrador também.';
+export const acessoTotal = (config: { autonomo?: string }): boolean => config.autonomo === 'total';
 
 /** No celular não há arquivos nem programas: o que muda é o que ele faz nos aplicativos. */
 export const NO_CELULAR = {
@@ -22,7 +28,7 @@ export const textosDoAutonomo = (noCelular: boolean): Record<keyof typeof NO_CEL
 export const MAX_HORAS = 12;
 
 export function autonomoLigado(config: Readonly<Pick<Config, 'autonomo'>>, agora: Date): boolean {
-  return config.autonomo === 'sempre' || config.autonomo === 'tudo' || (config.autonomo !== '' && new Date(config.autonomo) > agora);
+  return config.autonomo === 'sempre' || tudoLiberado(config) || (config.autonomo !== '' && new Date(config.autonomo) > agora);
 }
 
 const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };

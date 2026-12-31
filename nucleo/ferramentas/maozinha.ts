@@ -64,9 +64,10 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
       const { config } = ctx.deposito.ler();
       const objetivo = String(a.objetivo);
       conferir(config, objetivo);
-      if (!config.usarTela) f.lembrar();
+      // O "Acesso total" não vale como o primeiro clique: ao desligar, a primeira vez volta a perguntar.
+      if (!config.usarTela && !ctx.total) f.lembrar();
       const fim = await new Operador({
-        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), mexedor: f.mexedor(), mostrar: f.mostrar(), ...(f.celular ? { celular: true as const } : {}), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
+        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), total: ctx.total === true, mexedor: f.mexedor(), mostrar: f.mostrar(), ...(f.celular ? { celular: true as const } : {}), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
         ...(ctx.pensar && !semOlhos(config) ? { pensar: ctx.pensar } : {}),
         perguntar: (p) => ctx.perguntar!(p), abrir: (o) => abrir(o, ctx.chamar!), contar: (t) => ctx.contar?.(t),
         dormir: (ms) => f.dormir(ms, ctx.sinal), agora: () => ctx.agora().getTime(),

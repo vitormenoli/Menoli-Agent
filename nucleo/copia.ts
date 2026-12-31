@@ -86,7 +86,7 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     while (q <= agora) q.setDate(q.getDate() + (l.repetir === 'diario' ? 1 : 7));
     return { ...l, quando: q.toISOString() };
   });
-  const rotinas = deFora ? c.rotinas.map((r) => (r.hora ? { ...r, ligada: false } : r)) : c.rotinas;
+  const rotinas = deFora ? c.rotinas.map((r) => ({ ...r, daIa: true as const, ...(r.hora ? { ligada: false } : {}) })) : c.rotinas;
   const memoria = lerMemoria(c.memoria);
   let novos = 0;
   const entrar = <T extends { id: string }>(tem: T[], vem: T[], repetido: (a: T, b: T) => boolean = () => false): T[] => {

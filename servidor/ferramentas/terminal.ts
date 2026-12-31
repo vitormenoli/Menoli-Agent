@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
+import { comandoGrave } from '../../nucleo/perigo';
 import type { Lugares } from '../lugares';
 import { TERMINAIS, type Comando, type QualTerminal, type Terminal } from '../terminal';
 
@@ -53,6 +54,7 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
       exigeSempre: (_a, _c, q) => (q.externo
         ? 'A conversa tem conteúdo de fora, que pode ter pedido este comando. Confira se foi você que quis.'
         : 'Um comando pode mudar ou apagar qualquer coisa neste computador, e não dá para desfazer.'),
+      freio: async (a) => comandoGrave(comandoDe(a), await pastaDe(a), homedir()),
       executar: async (a, { sinal }) => {
         const comando = comandoDe(a);
         const pasta = await pastaDe(a);

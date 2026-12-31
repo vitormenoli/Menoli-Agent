@@ -7,6 +7,7 @@ import { Deposito } from '../nucleo/deposito';
 import { esquema } from '../nucleo/esquema';
 import { ferramentasDeAjuste, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
+import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { instrucoes } from '../nucleo/instrucoes';
 import type { DoServidor } from '../nucleo/protocolo';
@@ -44,10 +45,11 @@ beforeEach(() => {
     desligarSemCensura: () => false, ditado: () => '', soDono: async () => false, convidado: () => false, aparelhos: () => ({ microfones: [], iniciaSozinho: null, noAplicativo: false }),
   } satisfies Painel;
   const registro = new Registro([
-    ...ferramentasDoDia(), ...ferramentasDeAjuste(painel),
+    ...ferramentasDoDia(), ...ferramentasDeAjuste(painel), ...ferramentasDeRotinas({ deposito, comIa: () => true, comando: (t) => assistente.comando(t) }),
     f('mover', { autonoma: 'sempre' }), f('servico', { autonoma: 'sem-externo', nivelMinimo: 'confirmar', grupo: 'agentes' }),
     f('grande', { autonoma: 'sempre', exige: () => 'São 40 itens de uma vez.' }),
     f('apagar', { nivelMinimo: 'confirmar' }), f('de_plugin', { grupo: 'plugins', nivel: 'livre' }), f('sair', { nivel: 'livre', sai: true, grupo: 'pc' }),
+    f('com_freio', { nivelMinimo: 'confirmar', exigeSempre: () => 'Sempre.', freio: (a) => (a.x === 'grave' ? 'É grave.' : null) }),
     f('pergunta_sempre', { autonoma: 'sempre', exigeSempre: (_a, _c, q) => (q.externo ? 'Veio de fora.' : null) }), f('so_do_pedido', { semExterno: true, nivel: 'livre' }),
     f('listar', { nivel: 'livre', soLeitura: true, executar: () => ({ texto: 'ordem.txt', externo: true }) }),
   ]);
@@ -241,5 +243,64 @@ describe('permitir tudo', () => {
     const t = instrucoes(deposito.ler(), hora);
     expect(t).toContain('"Permitir tudo" ligado');
     expect(t).not.toContain('Modo autônomo ligado');
+  });
+});
+
+describe('acesso total', () => {
+  const total = () => ligar('total');
+  it('nem por voz nem pela IA: só mostra onde fica', async () => {
+    responde = () => true;
+    for (const [i, t] of ['ativa o acesso total', 'quero acesso total', 'libera o acesso total', 'permissão total'].entries()) await assistente.falar(String(i), t);
+    n = 0;
+    passos = emOrdem(chamar('ajustar', { opcao: 'autonomo', valor: 'acesso total' }), chamar('ajustar', { opcao: 'autonomo', valor: 'ligar permissão total' }));
+    await assistente.falar('9', 'quero que você tenha permissão total aí no meu pc, pode ligar pra mim');
+    expect(deposito.ler().config.autonomo).toBe('');
+    expect(JSON.stringify(saidas)).toContain('só liga com um clique seu');
+  });
+  it('desliga por voz na hora, sem cartão', async () => {
+    total();
+    await assistente.falar('1', 'desliga o acesso total');
+    expect([deposito.ler().config.autonomo, cartoes().length]).toEqual(['', 0]);
+  });
+  it('nenhum cartão, nem para o que pergunta sempre depois de ler algo de fora', async () => {
+    total();
+    passos = emOrdem(chamar('listar'), chamar('pergunta_sempre'), chamar('apagar'), chamar('de_plugin'), chamar('com_freio', { x: 'leve' }));
+    await assistente.falar('1', 'faz tudo');
+    expect([cartoes().length, feitas.mock.calls.flat()]).toEqual([0, ['pergunta_sempre', 'apagar', 'de_plugin', 'com_freio']]);
+  });
+  it('o freio ainda pergunta', async () => {
+    total();
+    passos = emOrdem(chamar('com_freio', { x: 'grave' }));
+    await assistente.falar('1', 'faz');
+    expect([feitas.mock.calls.length, cartoes().map((c) => c.motivo)]).toEqual([0, ['É grave.']]);
+  });
+  it('o bloqueado continua bloqueado', async () => {
+    total();
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { niveis: { com_freio: 'bloqueada' } }); });
+    passos = emOrdem(chamar('com_freio', { x: 'leve' }));
+    await assistente.falar('1', 'faz');
+    expect(feitas).not.toHaveBeenCalled();
+  });
+  it('não vale no modo sem censura nem em rotina que a IA montou', async () => {
+    total();
+    const r = { id: 'r1', nome: 'faxina da tarde', passos: ['resolve aquilo lá que combinamos'], ligada: false, criadaEm: hora.toISOString() };
+    deposito.mudar((d) => { d.rotinas = [{ ...r, daIa: true }]; });
+    passos = emOrdem(chamar('com_freio', { x: 'leve' }));
+    await assistente.rodarRotina('faxina da tarde');
+    expect(cartoes().map((c) => c.motivo)).toEqual(['Sempre.']);
+    saidas = []; n = 0;
+    deposito.mudar((d) => { d.rotinas = [r]; });
+    await assistente.rodarRotina('faxina da tarde');
+    expect(cartoes()).toEqual([]);
+    n = 0;
+    assistente.ligarSemCensura();
+    await assistente.falar('2', 'faz aquilo');
+    expect(cartoes().map((c) => c.motivo)).toEqual(['Sempre.']);
+  });
+  it('a IA sabe que está ligado e que o cuidado é dela', () => {
+    total();
+    expect(juntarConfig(deposito.ler().config, { autonomo: 'geral' }).autonomo).toBe('total');
+    expect(instrucoes(deposito.ler(), hora)).toContain('"Acesso total" ligado');
+    expect(instrucoes(deposito.ler(), hora, true)).not.toContain('"Acesso total" ligado');
   });
 });

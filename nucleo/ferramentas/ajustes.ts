@@ -8,7 +8,7 @@ import { falouDeReuniao } from '../reuniao';
 import { LETRA, RITMO, TELEPROMPTER } from '../teleprompter';
 import { acharJeito, ehDireto, JEITOS } from '../personalidades';
 import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
-import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../autonomo';
+import { acessoTotal, AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../autonomo';
 import { falouDeDitar } from '../ditado';
 import { esquema } from '../esquema';
 import { LIMITES, lerMudancaDosLimites } from '../limites';
@@ -79,6 +79,7 @@ export interface Painel {
 type Mudanca = Record<string, unknown>;
 const SEM_GRAVADOR = 'Gravar a tela funciona no aplicativo para Windows.';
 /** O degrau acima do modo autônomo. */
+const SO_COM_CLIQUE_TOTAL = 'O "Acesso total" só liga com um clique seu, em Configurações, na aba Permissões. Para desligar, basta dizer "desliga o acesso total".';
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
 const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'gravarTela', 'gravador', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
@@ -491,11 +492,12 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         return { m: { gravador: { minutos } }, texto: `Pronto, paro de gravar sozinho depois de ${tempoDito(minutos)}.` };
       }
       case 'autonomo': {
+        if (/\btotal\b/.test(normalizar(valor)) && ligar(valor)) throw new ErroFerramenta(SO_COM_CLIQUE_TOTAL);
         if (pediuTudo(valor)) {
-          if (tudoLiberado(c)) return semMudar('O "Permitir tudo" já está ligado.');
+          if (tudoLiberado(c)) return semMudar(acessoTotal(c) ? 'O "Acesso total" está ligado, e ele já inclui isso.' : 'O "Permitir tudo" já está ligado.');
           return { m: { autonomo: 'tudo' }, texto: 'Pronto, "Permitir tudo" ligado. Agora faço sem perguntar. Para desligar, diga "desliga o permitir tudo" ou clique no raio.' };
         }
-        if (!ligar(valor)) return c.autonomo ? { m: { autonomo: '' }, texto: tudoLiberado(c) ? '"Permitir tudo" desligado. Voltei a pedir a sua confirmação.' : 'Modo autônomo desligado. Voltei a pedir a sua confirmação.' } : semMudar('O modo autônomo já está desligado.');
+        if (!ligar(valor)) return c.autonomo ? { m: { autonomo: '' }, texto: tudoLiberado(c) ? `"${acessoTotal(c) ? 'Acesso total' : 'Permitir tudo'}" desligado. Voltei a pedir a sua confirmação.` : 'Modo autônomo desligado. Voltei a pedir a sua confirmação.' } : semMudar('O modo autônomo já está desligado.');
         const minutos = minutosDitos(valor);
         const ate = minutos ? new Date(agora.getTime() + minutos * 60_000) : null;
         return { m: { autonomo: ate ? ate.toISOString() : 'sempre' }, texto: `Modo autônomo ligado${ate ? ` até as ${horaDe(ate)}` : ''}. Vou fazendo sem perguntar, menos para apagar e outras coisas sérias. Para desligar, diga "desliga o modo autônomo".` };
@@ -655,9 +657,9 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
     },
     {
       nome: 'so_com_clique', titulo: 'Explicar o que só muda com clique', grupo: 'ajustes', nivel: 'livre', soLeitura: true,
-      descricao: 'Use quando a pessoa pedir para soltar a permissão de uma ação, ligar plugins, trocar chaves e endereços, ligar o modo sem censura ou ligar a conversa ao vivo.',
-      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura ou a conversa ao vivo', enum: ['sem_censura', 'ao_vivo'] } }),
-      executar: ({ assunto }) => ({ texto: assunto === 'ao_vivo' ? 'A conversa ao vivo manda a sua voz para o Google, então ela liga com um clique, em Configurações, na aba Voz. Para desligar, diga "desliga a conversa ao vivo".' : assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
+      descricao: 'Use quando a pessoa pedir para soltar a permissão de uma ação, ligar plugins, trocar chaves e endereços, ligar o modo sem censura, a conversa ao vivo ou o acesso total.',
+      parametros: esquema({ assunto: { type: 'string', description: 'Só para o modo sem censura, a conversa ao vivo ou o acesso total', enum: ['sem_censura', 'ao_vivo', 'acesso_total'] } }),
+      executar: ({ assunto }) => ({ texto: assunto === 'acesso_total' ? SO_COM_CLIQUE_TOTAL : assunto === 'ao_vivo' ? 'A conversa ao vivo manda a sua voz para o Google, então ela liga com um clique, em Configurações, na aba Voz. Para desligar, diga "desliga a conversa ao vivo".' : assunto === 'sem_censura' ? 'O modo sem censura liga com um clique, em Configurações, na aba Sem censura. Para desligar, diga "desliga o modo sem censura".' : 'Por segurança, isso eu não mudo por voz. Abra Configurações e faça com um clique.' }),
     },
   ];
 }
