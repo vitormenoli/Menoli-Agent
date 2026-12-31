@@ -426,3 +426,5 @@ describe('voz do Google', () => {
 });
 
 it('frase comprida fica para a IA', () => expect(interpretarAjuste('muda a cor para azul no arquivo de estilos do site que eu estou fazendo agora')).toBeNull());
+
+it.each(['muda a cor do fundo dessa página para azul claro', 'troca a cor do título para verde', 'muda a cor do botão no index.html para roxo'])('a cor é de um arquivo, e não minha: %s', (t) => expect(lido(t)).toBeNull());

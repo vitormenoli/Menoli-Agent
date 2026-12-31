@@ -327,7 +327,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const microfone = depois(new RegExp(`^${MUDA}\\b(?: (?:o|de|seu|para|pra|pro)\\b)* microfone\\b(?: (?:para|pra|pro|por|o|do|da)\\b)*`));
   if (microfone !== null) return microfone ? ajuste('microfone', microfone) : { acao: 'ver_ajustes', args: { assunto: 'microfones' } };
 
-  const cor = acharCor(n);
+  // "Muda a cor do fundo dessa página" é sobre um arquivo.
+  const cor = /\b(?:paginas?|sites?|html|css|slides?|documento|planilha|titulos?|texto|botao|botoes|imagem|foto|logo)\b|\w\.[a-z]{2,4}\b/.test(n) ? null : acharCor(n);
   if (cor && (new RegExp(`^${MUDA}\\b(?: (?:a|sua|para|pra|de|do|o|seu|nucleo)\\b)* cor\\b`).test(n) || new RegExp(`^(?:fica|fique|${MUDA} (?:o |seu )*(?:nucleo|tema))\\b(?: (?:para|pra|na cor|em|de))* \\p{L}+$`, 'u').test(n))) return ajuste('cor', cor);
   if (/^(?:fica|fique) (?:(?:um pouco|bem|muito) )?(?:maior|menor)$|^(?:aumenta|aumente|diminui|diminua|deixa|deixe) (?:o )?(?:seu )?(?:nucleo|tamanho)(?: do (?:seu )?nucleo)?(?: (?:maior|menor|no maximo|no minimo|normal))?$/.test(n) && novoNumero(n, 1, TAMANHO) !== null) return ajuste('tamanho', n);
 

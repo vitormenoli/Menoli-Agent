@@ -264,6 +264,7 @@ describe('com o assistente', () => {
     expect(a.temporaria).toBe(true);
     await a.falar('3', 'fala do cachorro Pingo na surpresa de sábado');
     expect(JSON.stringify(vistos.at(-1)!.mensagens)).not.toContain('se chama Pingo');
+    expect(vistos.at(-1)!.sistema).toContain('Esta conversa é temporária');
     // Ela continua sabendo o que foi dito nela mesma.
     await a.falar('4', 'e que horas começa?');
     expect(lidas()).toContain('surpresa de sábado');

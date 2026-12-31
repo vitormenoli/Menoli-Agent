@@ -26,6 +26,9 @@ Em preparação: ainda não dá para baixar.
 - **Trocar em todo lugar.** "Troca o nome da padaria" muda todas as vezes de uma vez, sem reescrever a página inteira. O cartão diz quantas são.
 - **Pasta pelo nome.** "O que tem na pasta viagem 2026?" acha a pasta nos lugares liberados, sem o caminho completo.
 - **Word, Excel, PowerPoint e PDF.** "Faz uma planilha com esses gastos", "monta 6 slides da aula", "gera um PDF da proposta": sai o documento de verdade, com contas que funcionam, sem precisar do Office. Ele também lê e muda os que você já tem, só no pedaço que você pediu, e guarda a versão anterior. Arraste um para a conversa e pergunte sobre ele.
+- **Muda o Word e os slides no lugar.** "Na proposta.docx, troca padaria por confeitaria" às vezes criava uma cópia "(2)" em vez de mudar o arquivo. Agora ele edita o que você já tem.
+- **"Muda a cor dessa página" é sobre a página.** Antes ele mudava a cor dele mesmo.
+- **IA local que pensa demais não para no meio.** Se ela gastar o espaço todo raciocinando, o app pede para continuar direto do ponto em que estava.
 - **PDF com tabela sai certo.** Ele lia cada palavra em uma linha, ou letra por letra. Agora respeita as linhas e as colunas.
 - **Um arquivo só.** Quando a IA refaz o que acabou de criar, ela muda o mesmo arquivo, e a versão anterior fica guardada. Antes sobravam notas (2), notas (3) e assim por diante.
 - **O que mudou hoje.** "O que eu baixei hoje?", "quais arquivos mudaram ontem na pasta site?": ele lista o que foi criado, baixado ou mudado, do mais novo para o mais antigo.

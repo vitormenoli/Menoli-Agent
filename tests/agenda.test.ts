@@ -169,6 +169,13 @@ describe('aviso de compromisso', () => {
     expect(x.ir(as(11, 12))).toEqual(['Aula começou há 12 minutos.']);
     expect(x.deposito.ler().compromissos.every((c) => c.avisado)).toBe(true);
   });
+  it('marcado para daqui a pouco e adiado: volta a avisar 10 minutos antes', async () => {
+    const x = montar();
+    await x.a.falar('1', 'marca café hoje às 10h05');
+    await x.a.falar('2', 'muda o café para 15h');
+    expect(x.ir(as(14, 45))).toEqual([]);
+    expect(x.ir(as(14, 50))).toEqual(['Café é daqui a 10 minutos.']);
+  });
   it('muda só o aviso, e desfaz', async () => {
     const x = montar();
     await x.a.falar('1', 'marca reunião hoje às 11h');

@@ -6,7 +6,7 @@ import { esquema } from '../nucleo/esquema';
 import { ferramentaDeEtapas } from '../nucleo/ferramentas/etapas';
 import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
-import { APROVEI, MODO_PLANO, pedidoDePlano } from '../nucleo/plano';
+import { APROVEI, MODO_PLANO, pedidoDePlano, SO_PLANEJE } from '../nucleo/plano';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 
@@ -61,6 +61,20 @@ describe('o pedido inteiro', () => {
     expect(ler).toHaveBeenCalledOnce();
     expect(criar).not.toHaveBeenCalled();
     expect(resposta()).toMatchObject({ texto: '1. Criar o arquivo.', plano: true });
+  });
+  it('se procura a ferramenta de criar, ouve que agora é só o plano', async () => {
+    roda = (n) => (n === 1 ? chamar('pegar_ferramentas', { nomes: 'criar_arquivo' }) : { texto: '1. Criar o arquivo.', chamadas: [] });
+    await assistente.falar('a', '/planejar arrumar o site');
+    expect(pedidos[1]!.mensagens.at(-1)).toMatchObject({ papel: 'ferramentas', resultados: [{ texto: SO_PLANEJE }] });
+  });
+  it('pensou até acabar o espaço: tenta de novo sem raciocinar, uma vez', async () => {
+    roda = (n) => (n === 1 ? { texto: '', chamadas: [], cortado: true } : { texto: 'Aqui está.', chamadas: [] });
+    await assistente.falar('a', 'me explica o site');
+    expect(pedidos.map((p) => p.semPensar)).toEqual([undefined, true]);
+    expect(resposta().texto).toBe('Aqui está.');
+    pedidos = []; roda = () => ({ texto: '', chamadas: [], cortado: true });
+    await assistente.falar('b', 'me explica o site');
+    expect(pedidos).toHaveLength(2);
   });
   it('depois do sim, faz, e a resposta já não é plano', async () => {
     roda = () => ({ texto: '1. Criar o arquivo.', chamadas: [] });
