@@ -124,6 +124,12 @@ export function ferramentasDeJanelas(pc: Janelas, minha?: (acao: AcaoDaMinhaJane
     return j;
   };
 
+  const abaAberta = async (a: Args): Promise<Janela> => {
+    const j = await doNavegador(a);
+    if (j.minimizada) throw new ErroFerramenta(`${nomeDaJanela(j)} está minimizado. Abra a janela para eu saber qual aba fechar.`);
+    return j;
+  };
+
   return [
     {
       nome: 'listar_janelas', titulo: 'Ver o que está aberto', grupo: 'pc', nivel: 'livre', soLeitura: true,
@@ -201,8 +207,8 @@ export function ferramentasDeJanelas(pc: Janelas, minha?: (acao: AcaoDaMinhaJane
         return `${nomeDaJanela(dele[0]!)}\n${dele.map((j) => `- ${semQuebra(j.titulo)}`).join('\n')}\nSe houver algo sem salvar, o programa deve perguntar.`;
       },
       executar: async (a) => {
-        const dele = mostradas.get(a);
-        if (!dele) throw new ErroFerramenta('Não consegui confirmar qual janela fechar.');
+        // Com "Permitir tudo" não há cartão, então a escolha e as recusas são feitas aqui.
+        const dele = mostradas.get(a) ?? podeFechar(escolherJanelas(await pc.listar(), String(a.janela)));
         const nome = nomeDaJanela(dele[0]!);
         const ficaram = await pc.fechar(dele);
         if (ficaram.length) return { texto: `Pedi para fechar ${nome}, mas ${ficaram.length === 1 ? 'uma janela continua aberta' : `${ficaram.length} janelas continuam abertas`}. Talvez esteja perguntando se você quer salvar.`, resumo: `Pedi para fechar ${nome}` };
@@ -223,13 +229,12 @@ export function ferramentasDeJanelas(pc: Janelas, minha?: (acao: AcaoDaMinhaJane
       descricao: 'Fecha a aba que está aberta no navegador. Sempre pergunta antes.',
       parametros: esquema({ navegador }),
       detalhe: async (a) => {
-        const j = await doNavegador(a);
-        if (j.minimizada) throw new ErroFerramenta(`${nomeDaJanela(j)} está minimizado. Abra a janela para eu saber qual aba fechar.`);
+        const j = await abaAberta(a);
         mostradas.set(a, [j]);
         return `${nomeDaJanela(j)}\n${semQuebra(j.titulo)}`;
       },
       executar: async (a) => {
-        const j = mostradas.get(a)?.[0];
+        const j = mostradas.has(a) ? mostradas.get(a)![0] : await abaAberta(a);
         const agora = j && (await pc.listar()).find((x) => x.id === j.id && x.pid === j.pid);
         if (!j || !agora || agora.titulo !== j.titulo) throw new ErroFerramenta('A aba mudou enquanto eu perguntava, então não fechei nada.');
         await pc.aba(agora, 'fechar');
