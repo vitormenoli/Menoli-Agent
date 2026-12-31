@@ -1,4 +1,5 @@
 import { tempoDaMarca } from './gravacao';
+import { FALA_DE_MONITOR, lerQualMonitor, monitorFalado, type QualMonitor } from './monitores';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 /** O que entra no print: o monitor em uso, só a janela da frente ou todos os monitores juntos. */
@@ -14,10 +15,8 @@ export const VIDEO: Record<QualidadeDoVideo, { nome: string; lado: number; quadr
   alta: { nome: 'alta, no tamanho do monitor e com 60 quadros', lado: 0, quadros: 60, taxa: 16_000_000 },
 };
 export const MINUTOS_DO_VIDEO = { min: 1, max: 240, normal: 30 } as const;
-/** Zero é o monitor em que a pessoa está. */
-export const MAX_MONITOR = 9;
 
-export interface ConfigGravador { som: boolean; microfone: boolean; monitor: number; qualidade: QualidadeDoVideo; minutos: number }
+export interface ConfigGravador { som: boolean; microfone: boolean; monitor: QualMonitor; qualidade: QualidadeDoVideo; minutos: number }
 export const GRAVADOR_PADRAO: ConfigGravador = { som: false, microfone: false, monitor: 0, qualidade: 'normal', minutos: MINUTOS_DO_VIDEO.normal };
 
 /** `desde` e `ate` em milissegundos. Em zero, o vídeo ainda não começou. */
@@ -40,25 +39,16 @@ export function ehACaptura(busca: string): ((nome: string) => boolean) | null {
 export const tempoGravado = (ms: number): string => tempoDaMarca(ms);
 
 const PRINT = '(?:prints?(?: ?screen)?|printscreen|screenshot|screen shot|captura de tela)';
-const NUMEROS: Record<string, number> = { um: 1, primeiro: 1, principal: 1, dois: 2, segundo: 2, tres: 3, terceiro: 3, quatro: 4, quarto: 4 };
-const MONITOR = '(?:monitor|tela) (\\d|um|dois|tres|quatro)|(?:primeiro|segundo|terceiro|quarto) monitor';
-/** O número do monitor em "monitor 2" ou "segundo monitor". */
-function monitorDito(n: string): number {
-  const m = /\b(?:monitor|tela) (\d|um|dois|tres|quatro)\b|\b(primeiro|segundo|terceiro|quarto) monitor\b/.exec(n);
-  const v = m?.[1] ?? m?.[2] ?? '';
-  return NUMEROS[v] ?? (Number(v) || 0);
-}
-
 /** A pessoa falou de print ou de guardar a tela em imagem. Vale para saber se a ideia foi dela. */
 export const pediuPrint = (texto: string): boolean => new RegExp(`\\b${PRINT}\\b|\\bprinta\\w*\\b|\\b(?:foto|imagem|captur\\w+) d[ea]s? (?:minha )?(?:tela|janela|monitor)\\b`).test(normalizar(texto));
 /** A pessoa falou de gravar a tela ou de filmar o que está nela. */
 export const pediuGravar = (texto: string): boolean => /\b(?:grav|film)\w*\b/.test(normalizar(texto));
 
-type EscolhasDoVideo = { microfone?: boolean; som?: boolean; monitor?: number; minutos?: number; qualidade?: QualidadeDoVideo };
+type EscolhasDoVideo = { microfone?: boolean; som?: boolean; monitor?: QualMonitor; minutos?: number; qualidade?: QualidadeDoVideo };
 type PedidoDeCaptura =
-  | { acao: 'tirar_print'; args: { alvo?: AlvoDoPrint; monitor?: number } }
+  | { acao: 'tirar_print'; args: { alvo?: AlvoDoPrint; monitor?: QualMonitor; programa?: string } }
   | { acao: 'gravar_tela'; args: EscolhasDoVideo }
-  | { acao: 'abrir_criado'; args: { busca: 'print' | 'gravação' } }
+  | { acao: 'abrir_criado'; args: { busca?: 'print' | 'gravação'; pasta?: true } }
   | { acao: 'parar_de_gravar'; args: Record<string, never> }
   | { acao: 'ajustar'; args: { opcao: 'gravar_microfone' | 'gravar_som' | 'gravar_monitor' | 'gravar_qualidade' | 'gravar_minutos' | 'gravar_tela'; valor: string } };
 
@@ -67,6 +57,9 @@ const SO_PRINT = new RegExp(`^(?:${TIRA}(?: (?:um|uma|o|a|outro|outra|mais um|ma
 const JANELA = /^(?:(?:so )?(?:d?(?:a|essa|esta)|n?(?:essa|esta)) (?:janela|aba|pagina)(?: da frente| aberta)?|(?:d?(?:o|esse|este)) programa(?: aberto)?)$/;
 const TUDO = /^(?:de tudo|tudo|(?:d?(?:e|as|os|e todas as|e todos os)) (?:telas|monitores|dois monitores|duas telas|tres monitores|tres telas)|todas as telas|todos os monitores)$/;
 const TELA = /^(?:(?:(?:d?a )?minha|d?a|d?essa|d?esta|nessa|nesta|de)? ?tela(?: (?:toda|inteira|agora))?|(?:da )?area de trabalho|d?isso|d?aqui)$/;
+/** "print do Discord". Se não for um programa aberto, o pedido segue para a IA. */
+const PROGRAMA = /^(?:so )?d[oa] (?:(?:janela|programa|aplicativo|app|aba) d[oa] )?(?!meu |minha |seu |sua )([a-z0-9][\w.+-]*(?: [\w.+-]+){0,3})$/;
+const SEM_NOME = /\b(?:e|que|com|sem|tela|telas|monitor|monitores|janela|janelas|aba|pagina|site|video|post|mensagem|conversa|erro|codigo|jogo|programa|outr[oa]|cliente|arquivo|pasta|imagem|foto)\b|^(?:n[oa]|em)\b/;
 
 function interpretarPrint(n: string): PedidoDeCaptura | null {
   if (/^(?:printa(?: (?:agora|ai|pra mim|para mim))?|(?:(?:tira|tire|bate|bata|faz|faca) )?(?:uma |a )?foto d(?:a|essa|esta) (?:minha )?tela(?: (?:agora|ai|pra mim|para mim))?|(?:salva|salve) (?:a |essa )?(?:minha )?tela)$/.test(n)) return { acao: 'tirar_print', args: {} };
@@ -77,8 +70,9 @@ function interpretarPrint(n: string): PedidoDeCaptura | null {
   if (JANELA.test(resto)) return { acao: 'tirar_print', args: { alvo: 'janela' } };
   if (TUDO.test(resto)) return { acao: 'tirar_print', args: { alvo: 'tudo' } };
   if (TELA.test(resto)) return { acao: 'tirar_print', args: {} };
-  if (new RegExp(`^(?:d[oa] |n[oa] |o |a )?(?:meu )?(?:${MONITOR})$`).test(resto)) return { acao: 'tirar_print', args: { monitor: monitorDito(resto) } };
-  return null;
+  if (new RegExp(`^(?:d[oa] |n[oa] |o |a )?(?:meu |minha )?${FALA_DE_MONITOR}$`).test(resto)) return { acao: 'tirar_print', args: { monitor: monitorFalado(resto) } };
+  const programa = PROGRAMA.exec(resto)?.[1];
+  return programa && !SEM_NOME.test(programa) ? { acao: 'tirar_print', args: { alvo: 'janela', programa } } : null;
 }
 
 const GRAVA = /^(?:(?:comeca|comece|comecar|inicia|inicie|iniciar) (?:a |uma |)(?:gravar|gravacao)(?: d)?|grava|grave|gravar|filma|filme|filmar|faz uma gravacao|faca uma gravacao|quero gravar) ?(?:(?:um |o )?video )?(?:a |o |da |do |d?essa |d?esse )?(?:minha |meu )?(?:tela|monitor|jogo|partida|gameplay|jogatina)$|^(?:comeca|comece|inicia|inicie) (?:a gravar|(?:a |uma )?gravacao)$/;
@@ -104,8 +98,8 @@ function interpretarGravarTela(n: string): PedidoDeCaptura | null {
   };
   tirar(new RegExp(` (?:por|durante) ${TEMPO}(?= )`), tempo);
   tirar(new RegExp(` ${TEMPO}(?= d[aeo] )`), tempo);
-  const monitor = monitorDito(t);
-  if (monitor) { args.monitor = monitor; t = t.replace(new RegExp(`(?:tela )?(?:d[oa] |n[oa] |o |a )?(?:${MONITOR})`), 'tela'); }
+  const monitor = monitorFalado(t);
+  if (monitor) { args.monitor = monitor; t = t.replace(new RegExp(`(?:tela )?(?:d[oa] |n[oa] |o |a )?${FALA_DE_MONITOR}`), 'tela'); }
   t = t.replace(/ (?:agora|ai|pra mim|para mim|toda|inteira) /g, ' ').trim();
   return GRAVA.test(t) ? { acao: 'gravar_tela', args } : null;
 }
@@ -127,7 +121,7 @@ function interpretarOpcao(n: string): PedidoDeCaptura | null {
   if (qualidade) return ajuste('gravar_qualidade', (qualidade[1] ?? qualidade[2])!);
   const limite = /^(?:(?:muda|mude|coloca|coloque|deixa|deixe) )?(?:o )?(?:limite|tempo (?:maximo|limite)) d(?:a gravacao(?: da tela)?|os videos|e gravacao) (?:(?:para|pra|em|de) )?(.+ (?:minutos?|horas?))$/.exec(n);
   if (limite) return ajuste('gravar_minutos', limite[1]!);
-  const monitor = new RegExp(`^(?:grava|grave|gravar) sempre (?:o |a )?((?:${MONITOR})|monitor em uso|tela em uso)$`).exec(n);
+  const monitor = new RegExp(`^(?:grava|grave|gravar) sempre (?:o |a )?(${FALA_DE_MONITOR}|monitor em uso|tela em uso)$`).exec(n);
   if (monitor) return ajuste('gravar_monitor', monitor[1]!);
   if (/^nao (?:grava|grave) (?:mais )?(?:a |minha |a minha )?tela(?: sem perguntar)?$|^(?:desliga|desligue|bloqueia|bloqueie) (?:o |a )?(?:gravar|gravacao d[ea]) (?:a )?tela$/.test(n)) return ajuste('gravar_tela', 'não');
   return null;
@@ -136,24 +130,55 @@ function interpretarOpcao(n: string): PedidoDeCaptura | null {
 /** "abre o print" e "mostra a gravação": o último que ele salvou. */
 const ABRE = /^(?:abre|abra|abrir|mostra|mostre|mostrar) (?:o |a |esse |essa |meu |minha )?(?:ultim[oa] )?(?:(print|screenshot|captura)|(?:gravacao|video)(?= (?:d[ae] |que |gravado)|$))(?: d[ae] (?:minha )?tela| gravado| que (?:voce|vc|eu) (?:acabou de |acabei de )?(?:tirou|tirar|tirei|salvou|salvar|gravou|gravar|gravei|fez|fazer))?$/;
 
+const LUGAR = '(?:a |essa |na |da )?(?:pasta|local|lugar)';
+const COISA_DELE = '(print|prints|screenshots?|capturas?|gravacao|gravacoes|video|videos|imagem|foto|arquivo)';
+/** "abre a pasta dos prints", "abre a pasta onde você salvou", "mostra o print na pasta": a pasta, e nunca a foto. */
+const PASTA = [
+  new RegExp(`^(?:abre|abra|abrir|mostra|mostre|mostrar|vai|va|entra|entre|quero(?: ver| abrir)?)(?: (?:pra|para|n))? ?${LUGAR} (?:onde (?:(?:voce|vc|ele) )?(?:esta|ta|fica|ficou|salvou|salva|guardou|guarda|colocou|botou|foi)(?: salv[oa])?|em que (?:voce |vc )?(?:salvou|guardou)|d(?:o|a|os|as|esse|essa|esses|essas))(?: (?:o |a |os |as |esse |essa |ultim[oa] |meus? |minhas? )*${COISA_DELE}(?: d[ae] tela)?)?(?: que (?:voce|vc|eu) (?:acabou de |acabei de )?(?:tirou|tirar|tirei|salvou|salvar|gravou|gravar|gravei|fez|fazer))?$`),
+  new RegExp(`^(?:abre|abra|abrir|mostra|mostre|mostrar) (?:o |a |esse |essa |ultim[oa] )*${COISA_DELE} na pasta(?: del[ea])?$`),
+];
+function interpretarPasta(n: string): PedidoDeCaptura | null {
+  for (const re of PASTA) {
+    const m = re.exec(n);
+    const coisa = m?.[1] ?? '';
+    // "abre a pasta do" sem dizer do quê, "abre a pasta dos vídeos" e "a pasta das fotos" são da pessoa.
+    if (!m || (!coisa && !/ onde | em que /.test(n)) || (/^(?:videos?|fotos?|imagem|arquivo)$/.test(coisa) && !/ onde | em que | que |na pasta|d[ae] tela$/.test(n))) continue;
+    const args = { pasta: true as const };
+    return { acao: 'abrir_criado', args: /^(?:print|screenshot|captura)/.test(coisa) ? { busca: 'print', ...args } : /^(?:gravac|video)/.test(coisa) ? { busca: 'gravação', ...args } : args };
+  }
+  return null;
+}
+
+const DA_PASTA = '(?:a |essa |esta |minha |a minha |a sua )?pasta';
+/** A pessoa quer ver a pasta, e não o arquivo que está nela. "abre a foto da pasta tal" continua sendo a foto. */
+export const pediuAPasta = (texto: string): boolean => {
+  const n = normalizar(texto).replace(/[.,!?;]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // "abre a pasta tal e depois abre o relatório": cada coisa é uma.
+  if ((n.match(/\b(?:abr[aei]\w*|mostr\w+)\b/g) ?? []).length > 1) return false;
+  return new RegExp(`\\b(?:abr[aei]\\w*|mostr\\w+|entr[ae]\\w*|vai|ver|quer(?:o|ia)|pedi|falei|era|nao)(?: (?:ai|la|aqui|pra mim|para mim|me|so))* (?:(?:n|pra |para )?${DA_PASTA})\\b`).test(n) || /\bna pasta(?: del[ea])?$/.test(n) && /^(?:me )?mostr/.test(n);
+};
+
+/** "abre a pasta" ou "eu pedi a pasta", sem dizer qual. Logo depois de criar algo, é a pasta dele. */
+export const soAPasta = (texto: string): boolean => new RegExp(`^(?:(?:nao |cara |mano )*(?:eu )?(?:abre|abra|abrir|mostra|mostre|quero|queria|pedi|falei|era)(?: (?:ai|me|pra (?:voce |vc )?(?:abrir|mostrar)|ver|abrir))* ${DA_PASTA}|nao(?: e isso)? ${DA_PASTA})(?: (?:del[ea]|disso|onde (?:ele |ela )?(?:esta|ta)))?(?: (?:e )?nao (?:a |o )?(?:foto|imagem|arquivo|print|video))?$`)
+  .test(normalizar(semGentileza(limparPontas(texto.normalize('NFC')), true)).replace(/[.,!?;]+/g, ' ').replace(/\s+/g, ' ').trim());
+
 /** "printa a tela", "grava a tela com microfone por 5 minutos", "para de gravar". O que tiver mais coisa na frase fica para a IA. */
 export function interpretarCaptura(texto: string): PedidoDeCaptura | null {
   const n = normalizar(semGentileza(limparPontas(texto.normalize('NFC')), true)).replace(/\s+/g, ' ').trim();
   if (!n || n.length > 120) return null;
   if (PARA.test(n)) return { acao: 'parar_de_gravar', args: {} };
+  const pasta = interpretarPasta(n);
+  if (pasta) return pasta;
   const abre = ABRE.exec(n);
   // "abre o vídeo" sozinho pode ser qualquer um.
   if (abre && (abre[1] || !/ video$/.test(n))) return { acao: 'abrir_criado', args: { busca: abre[1] ? 'print' : 'gravação' } };
   return interpretarPrint(n) ?? interpretarOpcao(n) ?? interpretarGravarTela(n);
 }
 
-/** O valor de "gravar_monitor": um número, ou zero para o monitor em uso. */
-export function lerMonitor(valor: string): number | null {
-  const n = normalizar(valor);
-  if (/em uso|qualquer|automatico|o que eu estiver/.test(n)) return 0;
-  const so = /^(\d)$/.exec(n);
-  const v = so ? Number(so[1]) : /\bprincipal\b/.test(n) ? 1 : monitorDito(n);
-  return v >= 0 && v <= MAX_MONITOR && (v > 0 || so) ? v : null;
+/** O valor de "gravar_monitor": um número, o principal do Windows, ou zero para o monitor em uso. Os outros dependem de onde a pessoa está, então não servem para sempre. */
+export function lerMonitor(valor: string): number | 'principal' | null {
+  const m = lerQualMonitor(valor);
+  return m === 'esquerda' ? 1 : typeof m === 'number' || m === 'principal' ? m : null;
 }
 
 export function lerQualidade(valor: string): QualidadeDoVideo | null {

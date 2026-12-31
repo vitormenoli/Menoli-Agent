@@ -35,8 +35,8 @@ const falso = vi.hoisted(() => {
     setBounds(b: { x: number; y: number; width: number; height: number }) { this.b = b; } getBounds() { return this.b; }
     async loadURL(u: string) { this.url = u; }
   }
-  const tela = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
-  const telas = Object.assign(new Eventos(), { mouse: { x: 0, y: 0 }, lista: [tela], getPrimaryDisplay: () => tela, getAllDisplays: () => telas.lista, getCursorScreenPoint: () => telas.mouse, getDisplayMatching: () => telas.lista.at(-1) });
+  const tela = { id: 1, bounds: { x: 0, y: 0 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+  const telas = Object.assign(new Eventos(), { mouse: { x: 0, y: 0 }, lista: [tela], getPrimaryDisplay: () => tela, getAllDisplays: () => telas.lista, getCursorScreenPoint: () => telas.mouse, getDisplayMatching: (r: { x: number }) => telas.lista.find((d) => r.x >= d.workArea.x && r.x < d.workArea.x + d.workArea.width) ?? telas.lista.at(-1) });
   return { Janela, janelas, telas, ipc: new Eventos() };
 });
 vi.mock('electron', () => ({ BrowserWindow: falso.Janela, ipcMain: falso.ipc, screen: falso.telas }));
@@ -45,7 +45,7 @@ const { Mini } = await import('../app/mini');
 const e = (m: Partial<EstadoMini> = {}): EstadoMini => ({ ...MINI_VAZIA, ...m });
 
 describe('frases', () => {
-  it.each([['modo mini', 'mini'], ['Fica pequeno.', 'mini'], ['mini Menoli', 'mini'], ['fica no cantinho', 'mini'], ['fica grande', 'grande'], ['volta ao tamanho normal', 'grande'], ['sai do modo mini', 'grande'], ['some da tela', 'sumir'], ['aparece', 'aparecer'], ['volta pra tela', 'aparecer']])('"%s" é %s', (t, valor) => expect(interpretar(t, new Date())).toEqual({ acao: 'ajustar', args: { opcao: 'janela', valor } }));
+  it.each([['modo mini', 'mini'], ['Fica pequeno.', 'mini'], ['mini Menoli', 'mini'], ['fica no cantinho', 'mini'], ['fica grande', 'grande'], ['sai do modo mini', 'grande'], ['some da tela', 'sumir'], ['aparece', 'aparecer'], ['volta pra tela', 'aparecer']])('"%s" é %s', (t, valor) => expect(interpretar(t, new Date())).toEqual({ acao: 'ajustar', args: { opcao: 'janela', valor } }));
   it.each(['fica maior', 'fica quieto', 'faz um resumo pequeno', 'some esses valores', 'aparece um erro quando eu abro o jogo', 'minimiza tudo'])('"%s" não é com a janela dele', (t) => expect(interpretar(t, new Date())?.args.opcao).not.toBe('janela'));
 });
 
@@ -164,13 +164,14 @@ describe('a janelinha no aplicativo', () => {
   const carregar = () => { dela().webContents.carregando = false; dela().webContents.soltar('did-finish-load'); };
   const vem = (canal: string, ...a: unknown[]) => falso.ipc.soltar(canal, { sender: dela().webContents, senderFrame: dela().webContents.mainFrame }, ...a);
   let saindo = false;
+  const minha = { noRoteiro: false, foraDaCheia: (depois: () => void) => { grande.cheia = false; depois(); } };
   beforeEach(() => {
     pasta = mkdtempSync(join(tmpdir(), 'menoli-mini-'));
     falso.janelas.length = 0; falso.ipc.ouvintes.clear(); falso.telas.ouvintes.clear(); mostrar.mockClear();
     grande = new falso.Janela({}); grande.visivel = true;
-    mini = new Mini({ raiz: 'raiz', arquivo: join(pasta, 'mini.json'), origem: 'http://127.0.0.1:1', grande: () => grande as never, mostrar, aoMudar: () => undefined, saindo: () => saindo, anotar: () => undefined });
+    mini = new Mini({ raiz: 'raiz', arquivo: join(pasta, 'mini.json'), origem: 'http://127.0.0.1:1', grande: () => grande as never, mostrar, aoMudar: () => undefined, saindo: () => saindo, minha, anotar: () => undefined });
   });
-  afterEach(() => { saindo = false; rmSync(pasta, { recursive: true, force: true }); });
+  afterEach(() => { saindo = false; minha.noRoteiro = false; rmSync(pasta, { recursive: true, force: true }); });
 
   it('abre sem foco, com as mesmas travas, sem token no endereço, e esconde a grande', () => {
     mini.pedir('mini'); carregar();
@@ -242,7 +243,7 @@ describe('a janelinha no aplicativo', () => {
   });
   it('um arquivo de canto estragado não atrapalha', () => {
     writeFileSync(join(pasta, 'mini.json'), '{ruim');
-    expect(() => new Mini({ raiz: 'r', arquivo: join(pasta, 'mini.json'), origem: 'x', grande: () => null, mostrar, aoMudar: () => undefined, saindo: () => saindo, anotar: () => undefined })).not.toThrow();
+    expect(() => new Mini({ raiz: 'r', arquivo: join(pasta, 'mini.json'), origem: 'x', grande: () => null, mostrar, aoMudar: () => undefined, saindo: () => saindo, minha, anotar: () => undefined })).not.toThrow();
   });
   it('fica fora só das fotos dele, com duas ao mesmo tempo', () => {
     mini.pedir('mini'); carregar();
@@ -269,9 +270,24 @@ describe('a janelinha no aplicativo', () => {
     expect(mostrar).toHaveBeenCalledOnce();
   });
   it('com o teleprompter em tela cheia, não fica pequeno', () => {
-    grande.cheia = true;
+    grande.cheia = true; minha.noRoteiro = true;
     mini.pedir('mini');
-    expect(mini.modo).toBe('grande');
+    expect([mini.modo, grande.cheia]).toEqual(['grande', true]);
+  });
+  it('na tela cheia que a pessoa pediu, sai dela antes de ficar pequeno', () => {
+    grande.cheia = true;
+    mini.pedir('mini'); carregar();
+    expect([mini.modo, grande.cheia, grande.visivel]).toEqual(['mini', false, false]);
+  });
+  it('vai para o monitor seguinte no mesmo canto, e lembra', () => {
+    expect(mini.outroMonitor()).toBe(false);
+    mini.pedir('mini'); carregar();
+    const so = falso.telas.lista;
+    falso.telas.lista = [...so, { id: 99, bounds: { x: 1920, y: 0 }, workArea: { x: 1920, y: 0, width: 1280, height: 984 } }];
+    expect(mini.outroMonitor()).toBe(true);
+    expect(dela().b).toMatchObject({ x: 1920 + 1280 - 160 - 16, y: 984 - 160 - 16 });
+    expect(JSON.parse(readFileSync(join(pasta, 'mini.json'), 'utf8'))).toMatchObject({ tela: 99, direita: true, baixo: true });
+    falso.telas.lista = so;
   });
 });
 

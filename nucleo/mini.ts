@@ -122,7 +122,7 @@ export function guardarLugar(p: { x: number; y: number }, m: Monitor, tamanho: n
 }
 
 const MINI = /^(?:(?:(?:liga|ligue|ativa|ative|entra|entre|abre|abra|coloca|coloque|bota|bote|poe|ponha)(?: (?:o|no|em|a))? )?(?:modo mini|mini menoli|janelinha|modo janelinha)|(?:fica|fique|vira|vire)(?: (?:bem|mais))? (?:pequen[oa]|pequenin[oa]|pequenininh[oa]|mini)(?: no canto)?|fi(?:ca|que) no cant(?:o|inho)(?: da tela)?)$/;
-const GRANDE = /^(?:(?:fica|fique|volta a (?:ser|ficar)|volte a (?:ser|ficar)) grande|(?:volta|volte) (?:ao|para o|pro) tamanho normal|(?:sai|saia|sair|desliga|desligue|desativa|desative|fecha|feche|tira|tire)(?: (?:o|do|a|da))? (?:modo mini|mini menoli|janelinha|modo janelinha)|(?:abre|abra|mostra|mostre)(?: a)?(?: sua)? janela (?:grande|principal))$/;
+const GRANDE = /^(?:(?:fica|fique|volta a (?:ser|ficar)|volte a (?:ser|ficar)) grande|(?:sai|saia|sair|desliga|desligue|desativa|desative|fecha|feche|tira|tire)(?: (?:o|do|a|da))? (?:modo mini|mini menoli|janelinha|modo janelinha)|(?:abre|abra|mostra|mostre)(?: a)?(?: sua)? janela (?:grande|principal))$/;
 const SOME = /^(?:some|suma|desaparece|desapareca)(?: (?:da|dessa|desta) tela)?$/;
 const APARECE = /^(?:(?:pode )?(?:aparece|apareca|aparecer)(?: (?:de novo|na tela|de novo na tela))?|(?:volta|volte) (?:pra|para a|a) tela)$/;
 

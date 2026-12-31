@@ -23,9 +23,11 @@ export function esquema(properties: Record<string, Campo> = {}, required: string
 export function validar(e: Esquema, valor: unknown): { ok: true; args: Args } | { ok: false; erro: string } {
   if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return { ok: false, erro: 'os argumentos precisam ser um objeto' };
   const args: Args = {};
-  for (const [nome, v] of Object.entries(valor)) {
+  for (const [nome, cru] of Object.entries(valor)) {
     if (!Object.hasOwn(e.properties, nome)) return { ok: false, erro: `campo desconhecido: ${nome.slice(0, 40)}` };
     const campo = e.properties[nome]!;
+    // "monitor: 2" onde também cabe "monitor: principal": o número dito serve.
+    const v = campo.type === 'string' && typeof cru === 'number' && Number.isFinite(cru) ? String(cru) : cru;
     if (v === null || v === undefined || v === '') continue;
     if (typeof v !== campo.type) return { ok: false, erro: `${nome} precisa ser ${campo.type}` };
     if (typeof v === 'number' && !Number.isFinite(v)) return { ok: false, erro: `${nome} não é um número válido` };

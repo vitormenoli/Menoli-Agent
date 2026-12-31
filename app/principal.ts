@@ -7,6 +7,7 @@ import { Gravador } from './gravador';
 import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
+import { MinhaJanela } from './minhaJanela';
 import { Registro } from './registro';
 import { FotoDaWebcam } from './webcam';
 import { Maozinha } from './maozinha';
@@ -32,6 +33,7 @@ let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
 let vendoTela = false;
+const minha = new MinhaJanela({ janela: () => janela, mostrar: () => mostrar(), guardada: () => mini !== null && mini.modo !== 'grande', miniOutroMonitor: () => mini?.outroMonitor() ?? false });
 /** O som do PC só é entregue uma vez por clique em Começar, na reunião ou na legenda. Fora disso, é negado. */
 let somDoPcAte = 0;
 const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
@@ -124,16 +126,14 @@ async function iniciar(): Promise<void> {
   ipcMain.handle('como-inicia', (e) => (e.senderFrame && daCasa(e.senderFrame.url) && app.isPackaged ? abreSozinho() : null));
   // O teleprompter pedido por voz não tem o clique que o navegador exige para abrir em tela cheia.
   ipcMain.on('tela-cheia', (e, sim: unknown) => {
-    if (!janela || !e.senderFrame || !daCasa(e.senderFrame.url) || typeof sim !== 'boolean') return;
-    if (sim) mostrar();
-    janela.setFullScreen(sim);
+    if (e.senderFrame && daCasa(e.senderFrame.url) && typeof sim === 'boolean') minha.roteiro(sim);
   });
   ipcMain.handle('som-do-pc', (e) => { if (process.platform !== 'win32' || !janela || e.sender !== janela.webContents || !e.senderFrame || !daCasa(e.senderFrame.url)) return false; liberarSomDoPc(); return true; });
   ipcMain.on('sair', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) app.quit(); });
   ipcMain.on('erro-na-tela', (e, texto: unknown) => { if (e.senderFrame && daCasa(e.senderFrame.url) && typeof texto === 'string') registro.anotar(`[janela] ${texto.slice(0, 300)}`); });
   ipcMain.on('abrir-registro', (e) => { if (e.senderFrame && daCasa(e.senderFrame.url)) abrirRegistro(); });
   mini = new Mini({
-    raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, mostrar: trazer, saindo: () => saindo, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
+    raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, minha, mostrar: trazer, saindo: () => saindo, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
   });
   legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   mao = new CameraDaMao({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'mao', m }), aoMudar: montarMenu, grande: () => janela });
@@ -166,6 +166,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'webcam') webcam?.receber(m.m);
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'gravador') gravador?.receber(m.m);
+      else if (m.tipo === 'minha-janela') void minha.mexer(m.m).catch(() => 'falhou').then((r) => p.postMessage({ tipo: 'mexi-na-janela', n: m.n, m: r }));
       else if (m.tipo === 'copiar-imagem') {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
         void readFile(String(m.m)).then((b) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(b)], { type: 'image/png' }) })])).then(() => contar(true), () => contar(false));
@@ -207,11 +208,12 @@ function criarJanela(url: string): void {
   j.on('close', (e) => {
     if (saindo) return;
     e.preventDefault();
-    j.hide();
+    minha.foraDaCheia(() => j.hide());
     if (avisouBandeja) return;
     avisouBandeja = true;
     new Notification({ title: 'Continuo por aqui', body: MAC ? 'Estou na barra de menus, no alto da tela. Para me fechar de vez, clique no ícone e em Sair.' : LINUX ? 'Estou na bandeja, se o seu sistema tiver uma. Para voltar, abra o Menoli de novo. Para me fechar de vez, use Sair na bandeja ou em Configurações.' : 'Estou na bandeja, perto do relógio. Para me fechar de vez, clique com o botão direito no ícone e em Sair.' }).show();
   });
+  j.webContents.on('before-input-event', (e, i) => { if (i.key === 'F11' && i.type === 'keyDown' && !i.isAutoRepeat) { e.preventDefault(); minha.alternar(); } });
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
   j.webContents.on('did-finish-load', () => { avisar(); contarModo(); });

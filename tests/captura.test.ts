@@ -4,15 +4,16 @@ import { basename, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
-import { GRAVADOR_PADRAO, GRAVADOR_PARADO, interpretarCaptura, lerMonitor, lerQualidade, nomeDaCaptura, pediuPrint } from '../nucleo/captura';
+import { GRAVADOR_PADRAO, GRAVADOR_PARADO, interpretarCaptura, lerMonitor, lerQualidade, nomeDaCaptura, pediuAPasta, pediuPrint, soAPasta } from '../nucleo/captura';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import { ferramentasDeAjuste, soPermitido, type Painel } from '../nucleo/ferramentas/ajustes';
 import { ferramentasDeCaptura, resultadoDoGravado, type Gravado } from '../nucleo/ferramentas/captura';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
-import { Registro } from '../nucleo/ferramentas/registro';
+import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import { lerEstadoMini } from '../nucleo/mini';
+import type { MonitorUsado } from '../nucleo/monitores';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import type { Passo } from '../nucleo/provedores/tipos';
 import { Aplicativo } from '../servidor/aplicativo';
@@ -34,12 +35,15 @@ describe('frases', () => {
     ['printa', {}], ['tira uma foto da tela', {}], ['foto da minha tela', {}], ['salva a tela', {}],
     ['tira um print dessa janela', { alvo: 'janela' }], ['print da janela', { alvo: 'janela' }], ['captura a janela da frente', { alvo: 'janela' }], ['print de todas as telas', { alvo: 'tudo' }], ['tira um print de tudo', { alvo: 'tudo' }], ['tira um print dos dois monitores', { alvo: 'tudo' }],
     ['print do monitor 2', { monitor: 2 }], ['tira um print da tela 2', { monitor: 2 }], ['tira um print do segundo monitor', { monitor: 2 }],
+    ['tira um print do outro monitor', { monitor: 'outro' }], ['print da outra tela', { monitor: 'outro' }], ['tira um print do monitor principal', { monitor: 'principal' }], ['print do monitor da direita', { monitor: 'direita' }], ['print da tela da esquerda', { monitor: 'esquerda' }], ['tira um print do monitor de cima', { monitor: 'cima' }],
+    ['tira um print do Discord', { alvo: 'janela', programa: 'discord' }], ['print da janela do OBS Studio', { alvo: 'janela', programa: 'obs studio' }], ['tira um print do navegador', { alvo: 'janela', programa: 'navegador' }],
   ])('print: %s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'tirar_print', args }));
   it.each([
     ['grava a tela', {}], ['começa a gravar a tela', {}], ['grave minha tela', {}], ['filma a tela', {}], ['inicia a gravação da tela', {}], ['quero gravar a tela', {}],
     ['começa a gravar', {}], ['inicia a gravação', {}], ['grava um vídeo da tela', {}], ['grava o jogo', {}], ['grava essa partida', {}], ['grava 5 minutos da tela', { minutos: 5 }], ['grava a tela em alta qualidade', { qualidade: 'alta' }], ['grava a tela em 4k com som', { qualidade: 'alta', som: true }],
     ['grava a tela com o microfone', { microfone: true }], ['grava a tela com a minha voz', { microfone: true }], ['grava a tela com som', { som: true }], ['grava a tela com o som do pc e o microfone', { som: true, microfone: true }], ['grava a tela sem som', { som: false }],
     ['grava a tela por 5 minutos', { minutos: 5 }], ['grava a tela por uma hora', { minutos: 60 }], ['grava o monitor 2', { monitor: 2 }], ['grava a tela do monitor 2 com som por 10 minutos', { monitor: 2, som: true, minutos: 10 }], ['grava o segundo monitor', { monitor: 2 }],
+    ['grava o outro monitor', { monitor: 'outro' }], ['grava a tela do monitor da direita com som', { monitor: 'direita', som: true }], ['grava o monitor principal', { monitor: 'principal' }],
   ])('gravar: %s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'gravar_tela', args }));
   it.each(['para de gravar', 'para de gravar a tela', 'pode parar de gravar', 'para a gravação', 'termina a gravação da tela', 'parei de gravar a tela', 'finaliza a gravação', 'termina a gravação', 'encerra a gravação', 'cancela a gravação'])('parar: %s', (frase) => {
     // As que já eram do modo gravação continuam dele: ele também para o vídeo da tela.
@@ -49,16 +53,28 @@ describe('frases', () => {
     ['liga o microfone na gravação', 'gravar_microfone', 'sim'], ['tira o som das gravações', 'gravar_som', 'não'], ['grava o som do pc nos vídeos', 'gravar_som', 'sim'], ['qualidade da gravação alta', 'gravar_qualidade', 'alta'], ['muda o limite da gravação para 1 hora', 'gravar_minutos', '1 hora'],
     ['grava sempre o monitor 2', 'gravar_monitor', 'monitor 2'], ['não grava mais a tela sem perguntar', 'gravar_tela', 'não'],
   ])('opção: %s', (frase, opcao, valor) => expect(interpretar(frase, new Date())).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
-  it.each(['vou gravar', 'liga o microfone', 'desliga o som', 'grava um áudio', 'grava isso na memória', 'para', 'tira um print e borra o e-mail', 'edita esse print', 'imprime o arquivo', 'captura o e-mail do cliente', 'salva a imagem em webp', 'quanto custa gravar um vídeo', 'tira a tela', 'como tira um print no mac'])('não é captura: %s', (frase) => expect(interpretarCaptura(frase)).toBeNull());
+  it.each(['vou gravar', 'liga o microfone', 'desliga o som', 'grava um áudio', 'grava isso na memória', 'para', 'tira um print e borra o e-mail', 'tira um print do erro', 'tira um print do e-mail do cliente', 'edita esse print', 'imprime o arquivo', 'captura o e-mail do cliente', 'salva a imagem em webp', 'quanto custa gravar um vídeo', 'tira a tela', 'como tira um print no mac'])('não é captura: %s', (frase) => expect(interpretarCaptura(frase)).toBeNull());
   it.each([
     ['abre o print', 'print'], ['abre o último print', 'print'], ['mostra o print da tela', 'print'], ['abre o print que você tirou', 'print'], ['abre a gravação', 'gravação'], ['abre a última gravação', 'gravação'], ['abre o vídeo da tela', 'gravação'], ['mostra o vídeo que você gravou', 'gravação'],
   ])('abrir: %s', (frase, busca) => expect(interpretar(frase, new Date())).toEqual({ acao: 'abrir_criado', args: { busca } }));
+  it.each([
+    ['abre a pasta dos prints', { busca: 'print', pasta: true }], ['abre a pasta do print', { busca: 'print', pasta: true }], ['abre a pasta onde está o print', { busca: 'print', pasta: true }], ['mostra o print na pasta', { busca: 'print', pasta: true }], ['abre a pasta onde você salvou', { pasta: true }],
+    ['abre a pasta das gravações', { busca: 'gravação', pasta: true }], ['abre a pasta do vídeo que você gravou', { busca: 'gravação', pasta: true }],
+  ])('a pasta: %s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'abrir_criado', args }));
+  it('as pastas da pessoa continuam delas, e "abre a pasta" sozinho depende da conversa', () => {
+    for (const [frase, caminho] of [['abre a pasta dos vídeos', 'vídeos'], ['abre a pasta das fotos', 'fotos'], ['abre a pasta Projetos', 'Projetos']]) expect(interpretar(frase!, new Date())).toEqual({ acao: 'abrir_arquivo', args: { caminho } });
+    expect(interpretar('abre a pasta', new Date())).toBeNull();
+    expect(['abre a pasta', 'eu pedi a pasta', 'não, a pasta', 'abre a pasta dele', 'eu quero a pasta, não a foto'].every(soAPasta)).toBe(true);
+    expect(['a pasta', 'abre a pasta Projetos', 'não mexe na pasta'].some(soAPasta)).toBe(false);
+    expect(['abre a pasta desse print', 'quero ver a pasta', 'me mostra na pasta'].every(pediuAPasta)).toBe(true);
+    expect(['abre a foto da pasta viagens', 'abre o arquivo que está na pasta fotos', 'abre a pasta X e depois abre o relatório', 'abre ele'].some(pediuAPasta)).toBe(false);
+  });
   it.each(['vou começar a gravar', 'tira uma foto', 'tira uma foto minha', 'salva a tela de pintura.png', 'abre o vídeo', 'abre o vídeo da praia', 'abre o vídeo da tela azul', 'grava um vídeo', 'abre o vídeo que você editou', 'grava 5 minutos de podcast', 'começa a gravar um áudio'])('também não é: %s', (frase) => expect(interpretarCaptura(frase)).toBeNull());
   it('sabe se a ideia foi da pessoa', () => {
     expect([pediuPrint('tira um print e borra o e-mail'), pediuPrint('salva uma foto da minha tela'), pediuPrint('olha a tela pra mim')]).toEqual([true, true, false]);
   });
   it('lê monitor e qualidade, e dá nome com data', () => {
-    expect([lerMonitor('2'), lerMonitor('monitor 3'), lerMonitor('em uso'), lerMonitor('0'), lerMonitor('o azul'), lerMonitor('segundo monitor')]).toEqual([2, 3, 0, 0, null, 2]);
+    expect([lerMonitor('2'), lerMonitor('monitor 3'), lerMonitor('em uso'), lerMonitor('0'), lerMonitor('o azul'), lerMonitor('segundo monitor'), lerMonitor('monitor principal'), lerMonitor('o da direita')]).toEqual([2, 3, 0, 0, null, 2, 'principal', null]);
     expect([lerQualidade('1080p'), lerQualidade('máxima'), lerQualidade('baixa'), lerQualidade('bonita')]).toEqual(['normal', 'alta', 'leve', null]);
     const d = new Date(2026, 11, 31, 2, 5, 7);
     expect([nomeDaCaptura('Print', d, 'png'), nomeDaCaptura('Gravação', d, 'mp4', 2)]).toEqual(['Print 2026-12-31 02h05m07.png', 'Gravação 2026-12-31 02h05m07 (2).mp4']);
@@ -79,6 +95,7 @@ describe('com o assistente', () => {
   let aceitar: boolean;
   let a: Assistente;
   let prints: object[];
+  let monitor: MonitorUsado | undefined;
   let gravou: object[];
   let ligado: boolean;
   let impede: string;
@@ -89,7 +106,7 @@ describe('com o assistente', () => {
   const usa = (nome: string, args = {}): Passo => ({ texto: '', chamadas: [{ id: '1', nome, args }] });
   const video: Gravado = { caminho: join('v', 'Gravação x.mp4'), nome: 'Gravação x.mp4', ms: 65_000, bytes: 12e6, foto: { nome: 'Gravação x.mp4', mini: MINI, abrir: true } };
   beforeEach(() => {
-    deposito = new Deposito(); saidas = []; passos = []; aceitar = true; prints = []; gravou = []; ligado = false; impede = '';
+    deposito = new Deposito(); saidas = []; passos = []; aceitar = true; prints = []; monitor = undefined; gravou = []; ligado = false; impede = '';
     cfg({ cerebro: 'openai' });
     const gravador = {
       existe: true, estado: () => GRAVADOR_PARADO, conferir: async () => { if (impede) throw new Error(impede); },
@@ -98,10 +115,10 @@ describe('com o assistente', () => {
     };
     const painel = { ler: config, mudar: async (m: object) => cfg(m), apertar: async () => 0, temGravador: () => true } as unknown as Painel;
     a = new Assistente({
-      deposito, nomeProvedor: (i) => i, prazoConfirmacaoMs: 40,
+      deposito, nomeProvedor: (i) => i, prazoConfirmacaoMs: 40, acabouDeTirarPrint: () => monitor !== undefined,
       registro: new Registro([
         ...ferramentasDeAjuste(painel), ...ferramentasDeGravacao(undefined, () => deposito.ler(), async () => { const g = await gravador.parar(); return g && resultadoDoGravado(g); }),
-        ...ferramentasDeCaptura({ impressora: { tirar: async (p) => { prints.push(p); return { caminho: join('p', 'Print x.png'), nome: 'Print x.png', largura: 10, altura: 10, copiou: true, foto: { nome: 'Print x.png', mini: MINI, abrir: true } }; } }, gravador, lembrar: () => cfg({ gravarTela: true }), lixeira: async () => undefined }),
+        ...ferramentasDeCaptura({ impressora: { tirar: async (p) => { prints.push(p); return { caminho: join('p', 'Print x.png'), nome: 'Print x.png', largura: 10, altura: 10, copiou: true, foto: { nome: 'Print x.png', mini: MINI, abrir: true }, ...(monitor ? { monitor } : {}) }; } }, janela: async (nome) => { if (nome !== 'discord') throw new ErroFerramenta('Não achei.'); return { id: '9', nome: 'Discord' }; }, gravador, lembrar: () => cfg({ gravarTela: true }), lixeira: async () => undefined }),
       ]),
       emitir: (m) => { saidas.push(m); if (m.tipo === 'confirmacao') setTimeout(() => a.confirmar(m.pedido.id, aceitar)); },
       provedor: async (id) => ({ id, listarModelos: async () => [], passo: async () => passos.shift() ?? { texto: 'ok', chamadas: [] } }),
@@ -114,6 +131,34 @@ describe('com o assistente', () => {
     expect(ultima().texto).toBe('Pronto, salvei Print x.png na pasta Menoli, dentro de Imagens. Também copiei: é só colar com Ctrl+V.');
     expect(saidas.find((m) => m.tipo === 'fotos')).toMatchObject({ id: '1', fotos: [{ nome: 'Print x.png', abrir: true }] });
     expect(deposito.lembrancas.criados()).toHaveLength(1);
+  });
+  it('conta qual monitor saiu, e "não, o outro" corrige sem passar pela IA', async () => {
+    monitor = { numero: 2, de: 2, lugar: 'da direita' };
+    await a.falar('1', 'tira um print do outro monitor');
+    expect(ultima().texto).toContain('É o monitor 2 de 2, o da direita. Se não era esse, diga "o outro monitor".');
+    expect(ultima().fala).toBe('Print do monitor da direita salvo e copiado.');
+    await a.falar('2', 'não, o outro!');
+    expect(prints).toEqual([{ alvo: 'tela', monitor: 'outro' }, { alvo: 'tela', monitor: 'trocar' }]);
+    monitor = undefined;
+    passos = [{ texto: 'O outro o quê?', chamadas: [] }];
+    await a.falar('3', 'não, o outro!');
+    expect(prints).toHaveLength(2);
+  });
+  it('a IA pode mandar o monitor em número ou em palavra', async () => {
+    passos = [usa('tirar_print', { monitor: 2 })];
+    await a.falar('1', 'tira um print daquele monitor ali e me conta se salvou');
+    passos = [usa('tirar_print', { monitor: 'principal' })];
+    await a.falar('2', 'tira um print do que o Windows chama de principal, por gentileza');
+    passos = [usa('tirar_print', { monitor: 'azul' })];
+    await a.falar('3', 'tira um print daquele monitor ali e me conta se salvou');
+    expect(prints).toEqual([{ alvo: 'tela', monitor: 2 }, { alvo: 'tela', monitor: 'principal' }]);
+  });
+  it('print de um programa pela janela dele. Sem achar, a IA assume', async () => {
+    await a.falar('1', 'tira um print do Discord');
+    expect(prints).toEqual([{ alvo: 'janela', monitor: 0, janela: { id: '9', nome: 'Discord' } }]);
+    passos = [{ texto: 'Não achei esse programa aberto.', chamadas: [] }];
+    await a.falar('2', 'tira um print do Fulano');
+    expect([prints.length, ultima().texto]).toEqual([1, 'Não achei esse programa aberto.']);
   });
   it('pela IA: sem cartão se a pessoa pediu, com cartão se a ideia foi dela', async () => {
     passos = [usa('tirar_print', { alvo: 'janela' })];
@@ -183,15 +228,15 @@ describe('o print no PC', () => {
   let r: CruDoPrint;
   let pediu: unknown[];
   let minis: boolean[];
-  const impressora = (m: object = {}) => new ImpressoraDoPc({ nuncaVer: () => ['WhatsApp'], pasta: async () => join(pasta, 'Menoli'), semMini: async (s) => { minis.push(s); }, tirar: async (...p) => { pediu.push(p); return r; }, sistema: 'win32', agora: () => new Date(2026, 11, 31, 2, 5, 7), copiar: async () => true, ...m });
+  const impressora = (m: object = {}) => new ImpressoraDoPc({ nuncaVer: () => ['WhatsApp'], pasta: async () => join(pasta, 'Menoli'), semMini: async (s) => { minis.push(s); }, tirar: async (p) => { pediu.push(p); return r; }, sistema: 'win32', agora: () => new Date(2026, 11, 31, 2, 5, 7), copiar: async () => true, ...m });
   beforeEach(() => { pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-print-'))); r = cru(); pediu = []; minis = []; return () => rmSync(pasta, { recursive: true, force: true }); });
   it('salva inteiro e nunca por cima de outro', async () => {
     const p = await impressora().tirar({ alvo: 'janela', monitor: 0 });
     await impressora().tirar({ alvo: 'tela', monitor: 2 });
-    expect(p).toEqual({ caminho: join(pasta, 'Menoli', 'Print 2026-12-31 02h05m07.png'), nome: 'Print 2026-12-31 02h05m07.png', largura: 1920, altura: 1080, copiou: true, foto: { nome: 'Print 2026-12-31 02h05m07.png', mini: MINI, abrir: true } });
+    expect(p).toEqual({ caminho: join(pasta, 'Menoli', 'Print 2026-12-31 02h05m07.png'), nome: 'Print 2026-12-31 02h05m07.png', largura: 1920, altura: 1080, copiou: true, foto: { nome: 'Print 2026-12-31 02h05m07.png', mini: MINI, abrir: true }, programa: 'Code' });
     expect(readFileSync(p.caminho)).toEqual(PNG);
     expect(readdirSync(join(pasta, 'Menoli'))).toHaveLength(2);
-    expect(pediu).toEqual([['janela', 0], ['tela', 2]]);
+    expect(pediu).toEqual([{ alvo: 'janela', monitor: 0, base: -1 }, { alvo: 'tela', monitor: 2, base: -1 }]);
     expect(minis).toEqual([true, false, true, false]);
   });
   it.each([[{ titulo: 'Conversa', programa: 'WhatsApp' }], [{ titulo: 'Meu cofre', programa: 'KeePassXC' }]])('com janela proibida, nada chega ao disco nem ao copiar', async (j) => {
@@ -200,9 +245,37 @@ describe('o print no PC', () => {
     await expect(impressora({ copiar }).tirar({ alvo: 'tudo', monitor: 0 })).rejects.toThrow('nunca olhar');
     expect([existsSync(join(pasta, 'Menoli')), copiar.mock.calls.length]).toEqual([false, 0]);
   });
+  const DUAS = [{ x: 0, y: 0, largura: 1920, altura: 1080, principal: true }, { x: 1920, y: 0, largura: 1920, altura: 1080, principal: false }];
+  it('diz qual monitor foi, e "o outro" logo em seguida é o que não saiu', async () => {
+    let hora = Date.UTC(2026, 11, 31, 5);
+    const i = impressora({ agora: () => new Date(hora) });
+    const tirar = async (monitor: Parameters<typeof i.tirar>[0]['monitor'], saiu: number) => { r = cru({ monitor: saiu, telas: DUAS }); const p = await i.tirar({ alvo: 'tela', monitor }); return [(pediu.at(-1) as { monitor: unknown; base: number }).monitor, (pediu.at(-1) as { base: number }).base, p.monitor?.lugar]; };
+    expect(i.acabouDeTirar()).toBe(false);
+    expect(await tirar('outro', 2)).toEqual(['outro', -1, 'da direita']);
+    // A mesma frase de novo, na hora: saiu o errado.
+    hora += 20_000; expect(await tirar('outro', 1)).toEqual(['outro', 1, 'da esquerda']);
+    expect(i.acabouDeTirar()).toBe(true);
+    // Mais tarde, é um print novo, e vale onde a pessoa está.
+    hora += 90_000; expect(await tirar('outro', 2)).toEqual(['outro', -1, 'da direita']);
+    // "não, o outro" vale por mais tempo.
+    hora += 90_000; expect(await tirar('trocar', 1)).toEqual(['outro', 1, 'da esquerda']);
+    hora += 130_000; expect(i.acabouDeTirar()).toBe(false);
+    r = cru({ telas: DUAS }); await i.tirar({ alvo: 'janela', monitor: 0 });
+    expect(i.acabouDeTirar()).toBe(false);
+  });
+  it('com um monitor só não fala de monitor, e a janela pedida leva o nome dela', async () => {
+    r = cru({ monitor: 1, telas: DUAS.slice(0, 1) });
+    expect(await impressora().tirar({ alvo: 'tela', monitor: 0 })).not.toHaveProperty('monitor');
+    expect((await impressora().tirar({ alvo: 'janela', monitor: 0, janela: { id: '77', nome: 'Google Chrome' } })).programa).toBe('Google Chrome');
+    expect(pediu.at(-1)).toEqual({ alvo: 'janela', monitor: 0, base: -1, janela: '77' });
+    r = cru({ erro: 'janela' });
+    await expect(impressora().tirar({ alvo: 'janela', monitor: 0, janela: { id: '77', nome: 'Discord' } })).rejects.toThrow('A janela de Discord não está aparecendo');
+  });
   it('conta o que deu errado sem travar', async () => {
+    r = cru({ erro: 'monitor', monitores: 2 });
+    await expect(impressora().tirar({ alvo: 'tela', monitor: 3 })).rejects.toThrow('Não existe o monitor 3. Este PC tem 2.');
     r = cru({ erro: 'monitor', monitores: 1 });
-    await expect(impressora().tirar({ alvo: 'tela', monitor: 3 })).rejects.toThrow('Não existe o monitor 3. Este PC tem 1.');
+    await expect(impressora().tirar({ alvo: 'tela', monitor: 'outro' })).rejects.toThrow('só tem um monitor');
     r = cru({ erro: 'janela' });
     await expect(impressora().tirar({ alvo: 'janela', monitor: 0 })).rejects.toThrow('nenhuma janela');
     await expect(impressora({ sistema: 'linux' }).tirar({ alvo: 'tela', monitor: 0 })).rejects.toThrow('Windows');
@@ -227,7 +300,7 @@ describe('o serviço que grava', () => {
     return () => { g.fechar(); rmSync(pasta, { recursive: true, force: true }); };
   });
   it('começa, conta o tempo e entrega o vídeo', async () => {
-    expect(await abrir({ microfone: true, minutos: 2 })).toEqual({ nome: 'Gravação 2026-12-31 02h05m07.mp4', monitor: 1, monitores: 2 });
+    expect(await abrir({ microfone: true, minutos: 2 })).toEqual({ nome: 'Gravação 2026-12-31 02h05m07.mp4', monitor: 1, monitores: 2, lugar: '' });
     expect(ordens[0]).toMatchObject({ caminho: join(pasta, 'Menoli', 'Gravação 2026-12-31 02h05m07.mp4'), microfone: true, qualMicrofone: 'fifine', som: false, lado: 1080 });
     expect(g.estado()).toEqual({ etapa: 'gravando', desde: hora, ate: hora + 120_000, som: false, microfone: true });
     await expect(g.comecar(GRAVADOR_PADRAO)).rejects.toThrow('Já estou gravando');

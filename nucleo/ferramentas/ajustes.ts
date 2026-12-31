@@ -13,6 +13,7 @@ import { falouDeDitar } from '../ditado';
 import { esquema } from '../esquema';
 import { LIMITES, lerMudancaDosLimites } from '../limites';
 import { interpretarMini } from '../mini';
+import { interpretarMinhaJanela } from '../minhaJanela';
 import type { DoServidor } from '../protocolo';
 import { normalizar } from '../texto';
 import type { Config } from '../tipos';
@@ -277,6 +278,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (!p.aparelhos().noAplicativo) throw new ErroFerramenta('O modo mini só funciona no aplicativo instalado.');
         const n = normalizar(valor).trim();
         const pedido = n === 'mini' || n === 'grande' || n === 'sumir' || n === 'aparecer' ? n : interpretarMini(valor)?.args.valor;
+        if (!pedido && interpretarMinhaJanela(valor)) throw new ErroFerramenta('Isso é com mexer_janela, na janela "Menoli".');
         if (!pedido) throw new ErroFerramenta('Diga "modo mini", "fica grande", "some da tela" ou "aparece".');
         p.emitir({ tipo: 'mini', pedido });
         return semMudar({
@@ -460,8 +462,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       }
       case 'gravar_monitor': {
         const n = lerMonitor(valor);
-        if (n === null) throw new ErroFerramenta('Diga o número do monitor, contando da esquerda para a direita, ou "monitor em uso".');
-        return { m: { gravador: { monitor: n } }, texto: n ? `Pronto, gravo sempre o monitor ${n}, contando da esquerda para a direita.` : 'Pronto, gravo o monitor em que o mouse estiver.' };
+        if (n === null) throw new ErroFerramenta('Diga o número do monitor, contando da esquerda para a direita, "principal" ou "monitor em uso".');
+        return { m: { gravador: { monitor: n } }, texto: n === 'principal' ? 'Pronto, gravo sempre o monitor principal do Windows.' : n ? `Pronto, gravo sempre o monitor ${n}, contando da esquerda para a direita.` : 'Pronto, gravo o monitor em que o mouse estiver.' };
       }
       case 'gravar_qualidade': {
         const q = lerQualidade(valor);

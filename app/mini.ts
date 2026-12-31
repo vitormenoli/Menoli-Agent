@@ -10,6 +10,8 @@ interface Fontes {
   arquivo: string;
   origem: string;
   grande(): BrowserWindow | null;
+  /** A tela cheia da janela grande. Pequeno no meio da leitura, o roteiro do teleprompter sumiria. */
+  minha: { readonly noRoteiro: boolean; foraDaCheia(depois: () => void): void };
   /** Mostra a janela principal com o teclado nela, como quem clica em Abrir. */
   mostrar(): void;
   aoMudar(): void;
@@ -46,8 +48,11 @@ export class Mini {
     const pedido = p as PedidoDaMini;
     if (pedido === 'ver' && this.modo === 'grande') return;
     if (pedido === 'aparecer' && this.modo === 'mini') { this.pedidaNoJogo = true; this.aplicar(); return; }
-    // Em tela cheia está o teleprompter: pequeno, o roteiro sumiria no meio da leitura.
-    if ((pedido === 'mini' || pedido === 'sumir') && this.f.grande()?.isFullScreen()) return;
+    if (pedido === 'mini' || pedido === 'sumir') {
+      if (!this.f.minha.noRoteiro) this.f.minha.foraDaCheia(() => this.mudar(pedido));
+    } else this.mudar(pedido);
+  }
+  private mudar(pedido: PedidoDaMini): void {
     const novo: ModoDaJanela = pedido === 'mini' ? 'mini' : pedido === 'sumir' ? 'sumida' : pedido === 'aparecer' ? this.antes : 'grande';
     if (novo === 'sumida' && this.modo !== 'sumida') this.antes = this.modo;
     this.modo = novo;
@@ -67,6 +72,9 @@ export class Mini {
     this.aplicar();
     this.f.aoMudar();
   }
+
+  /** Só com a janelinha na tela. */
+  outroMonitor(): boolean { return this.modo === 'mini' && this.j?.isVisible() === true && this.canto.outroMonitor(); }
 
   /** O que a mãozinha precisa para aparecer como o mesmo personagem. */
   get corpo(): Pick<EstadoMini, 'forma' | 'pecas' | 'cor'> { const { forma, pecas, cor } = this.estado; return { forma, pecas, cor }; }

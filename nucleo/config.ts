@@ -1,4 +1,5 @@
-import { GRAVADOR_PADRAO, MAX_MONITOR, MINUTOS_DO_VIDEO, QUALIDADES_DO_VIDEO } from './captura';
+import { GRAVADOR_PADRAO, MINUTOS_DO_VIDEO, QUALIDADES_DO_VIDEO } from './captura';
+import { MAX_MONITOR } from './monitores';
 import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
@@ -200,7 +201,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     gravarTela: sim(m.gravarTela, atual.gravarTela),
     gravador: {
       som: sim(gr.som, atual.gravador.som), microfone: sim(gr.microfone, atual.gravador.microfone), qualidade: um(gr.qualidade, QUALIDADES_DO_VIDEO, atual.gravador.qualidade),
-      monitor: Math.round(faixa(gr.monitor, 0, MAX_MONITOR, atual.gravador.monitor)), minutos: Math.round(faixa(gr.minutos, MINUTOS_DO_VIDEO.min, MINUTOS_DO_VIDEO.max, atual.gravador.minutos)),
+      monitor: gr.monitor === 'principal' ? 'principal' : typeof gr.monitor === 'number' ? Math.round(faixa(gr.monitor, 0, MAX_MONITOR, 0)) : atual.gravador.monitor, minutos: Math.round(faixa(gr.minutos, MINUTOS_DO_VIDEO.min, MINUTOS_DO_VIDEO.max, atual.gravador.minutos)),
     },
     nuncaVer: lista(m.nuncaVer, atual.nuncaVer),
     trabalhador: {

@@ -1,9 +1,9 @@
 import type { DoServidor } from '../../nucleo/protocolo';
 import { ferramentasDeLeitura } from './leitura';
 import { open, opendir, stat } from 'node:fs/promises';
-import { basename, extname, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { tudoLiberado } from '../../nucleo/autonomo';
-import { ehACaptura } from '../../nucleo/captura';
+import { ehACaptura, pediuAPasta } from '../../nucleo/captura';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { normalizar } from '../../nucleo/texto';
@@ -76,6 +76,13 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
   };
   /** "abre o print": o último, e não o que tiver a palavra no nome. */
   const criadoPor = (busca: string, acesso: Acesso) => { const captura = ehACaptura(busca); return captura ? criado('', acesso, (c) => captura(basename(c))) : criado(busca, acesso); };
+  /** "abre a pasta dos prints" depois de apagar todos: a pasta continua lá. */
+  const pastaDasCapturas = async (busca: string, acesso: Acesso): Promise<string | null> => {
+    if (!ehACaptura(busca)) return null;
+    const mae = (await lugares.deCostume()).find((l) => l.nome === (/^grava/i.test(busca) ? 'Vídeos' : 'Imagens'));
+    const r = mae && await lugares.conferir(join(mae.caminho, 'Menoli'), acesso).catch(() => null);
+    return r?.existe ? r.caminho : null;
+  };
   const semFim = (c: string) => normalizar(basename(c, extname(c)));
   /** "abre a pasta do projeto menoli" ou "abre o padaria.html": sem caminho, procura pelo nome. */
   const procurarParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
@@ -136,6 +143,12 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     await abrir(real);
     return real;
   };
+  /** A pasta em que o arquivo está. Uma pasta abre ela mesma. */
+  const abrirAPasta = async (real: string, acesso: Acesso): Promise<string> => {
+    if ((await stat(real)).isDirectory()) return `Abrindo a pasta ${basename(await abrirSeguro(real, acesso))}.`;
+    const pasta = await abrirSeguro(dirname(real), acesso);
+    return `Abrindo a pasta ${basename(pasta) || pasta}, onde está ${basename(real)}.`;
+  };
   const caminho = { type: 'string' as const, description: 'Caminho do arquivo, como veio da busca', maxLength: 1000 };
   return [
     {
@@ -159,7 +172,12 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       descricao: 'Abre uma pasta, documento, página HTML, imagem, áudio ou vídeo no programa padrão, pelo caminho ou só pelo nome. Programas e scripts, só com "Permitir tudo" ligado.',
       parametros: esquema({ caminho }, ['caminho']), detalhe: (a, c) => acharParaAbrir(String(a.caminho), c),
       exigeSempre: async (a, c, q) => (q.externo ? rodarDeFora(await acharParaAbrir(String(a.caminho), c), true) : null),
-      executar: async (a, { deposito }) => ({ texto: `Abrindo ${basename(await abrirSeguro(String(a.caminho), deposito.ler().config))}.` }),
+      executar: async (a, { deposito, origem, pedido }) => {
+        const { config } = deposito.ler();
+        // Só da IA: na regra, "abre a pasta X" já traz o nome da pasta.
+        if (origem === 'ia' && pediuAPasta(pedido)) return { texto: await abrirAPasta(await acharParaAbrir(String(a.caminho), config), config) };
+        return { texto: `Abrindo ${basename(await abrirSeguro(String(a.caminho), config))}.` };
+      },
     },
     {
       nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
@@ -180,14 +198,16 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     },
     {
       nome: 'abrir_criado', titulo: 'Abrir o que eu criei', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
-      descricao: 'Abre um arquivo ou pasta que você mesmo criou, desta ou de outra conversa. Use quando a pessoa disser "abre o arquivo que você criou" ou "abre ele" logo depois de criar.',
-      parametros: esquema({ busca: { type: 'string', description: 'Nome ou assunto. Vazio abre o último que você criou. "print" e "gravação" abrem o último da tela', maxLength: 200 } }),
-      exigeSempre: async (a, c, q) => { const qual = q.externo ? await criadoPor(String(a.busca ?? '').trim(), c) : null; return qual ? rodarDeFora(qual, true) : null; },
-      executar: async (a, { deposito }) => {
+      descricao: 'Abre um arquivo ou pasta que você mesmo criou, desta ou de outra conversa. Use quando a pessoa disser "abre o arquivo que você criou" ou "abre ele" logo depois de criar. Se ela pedir a PASTA, mande pasta: true, e nunca abra o arquivo no lugar.',
+      parametros: esquema({ busca: { type: 'string', description: 'Nome ou assunto. Vazio abre o último que você criou. "print" e "gravação" abrem o último da tela', maxLength: 200 }, pasta: { type: 'boolean', description: 'Abre a pasta em que ele está, em vez do arquivo' } }),
+      exigeSempre: async (a, c, q) => { const qual = q.externo && a.pasta !== true ? await criadoPor(String(a.busca ?? '').trim(), c) : null; return qual ? rodarDeFora(qual, true) : null; },
+      executar: async (a, { deposito, pedido }) => {
         const config = deposito.ler().config;
         const busca = String(a.busca ?? '').trim();
-        const qual = await criadoPor(busca, config);
+        const qual = await criadoPor(busca, config) ?? (a.pasta === true ? await pastaDasCapturas(busca, config) : null);
         if (!qual) throw new ErroFerramenta(busca ? `Não achei nada que eu tenha criado com "${busca.slice(0, 80)}". Diga "o que você já criou?" para ver a lista.` : 'Ainda não criei nenhum arquivo que continue no lugar.');
+        // Mesmo que a IA esqueça: quem pediu a pasta não quer a foto aberta na cara.
+        if (a.pasta === true || pediuAPasta(pedido)) return { texto: await abrirAPasta(qual, config) };
         return { texto: `Abrindo ${basename(await abrirSeguro(qual, config))}.` };
       },
     },

@@ -1,6 +1,7 @@
 import { screen, type BrowserWindow } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { guardarLugar, lerLugar, LUGAR_PADRAO, ondeFica, type LugarDaMini, type Monitor } from '../nucleo/mini';
+import { emOrdem } from '../nucleo/monitores';
 
 interface Fontes {
   /** Onde o canto escolhido fica guardado. */
@@ -44,8 +45,23 @@ export class Canto {
     const b = j.getBounds();
     this.lugar = guardarLugar(b, screen.getDisplayMatching(b), t);
     this.posicionar();
-    try { writeFileSync(this.f.arquivo, JSON.stringify(this.lugar)); } catch { this.f.anotar('Não consegui guardar o canto.'); }
+    this.guardar();
   }
+
+  /** O mesmo canto, no monitor seguinte. */
+  outroMonitor(): boolean {
+    const { j } = this;
+    const todos = screen.getAllDisplays().sort((a, b) => emOrdem(a.bounds, b.bounds));
+    if (!j || todos.length < 2) return false;
+    const aqui = screen.getDisplayMatching(j.getBounds()).id;
+    const m = todos[(todos.findIndex((d) => d.id === aqui) + 1) % todos.length]!;
+    this.lugar = { ...(this.lugar ?? this.f.padrao ?? LUGAR_PADRAO), tela: m.id, area: { ...m.workArea } };
+    this.posicionar();
+    this.guardar();
+    return true;
+  }
+
+  private guardar(): void { try { writeFileSync(this.f.arquivo, JSON.stringify(this.lugar)); } catch { this.f.anotar('Não consegui guardar o canto.'); } }
 
   /** O principal vem primeiro: é para onde ela vai se o monitor dela sumir. */
   private monitores(): Monitor[] {
