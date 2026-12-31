@@ -187,6 +187,8 @@ export interface Config {
   telaSempre: boolean;
   /** Já houve um clique que deixa abrir a webcam quando a pessoa pedir. */
   verCamera: boolean;
+  /** Pode usar o mouse e o teclado, com a mãozinha à vista. */
+  usarTela: boolean;
   nuncaVer: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];

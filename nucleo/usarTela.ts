@@ -120,7 +120,8 @@ export type Direto = { fazer: 'clicar'; nome: string; jeito: Clique } | { fazer:
 export function interpretarDireto(texto: string): Direto | null {
   const n = normalizar(texto).replace(/[\s.!?]+$/, '').replace(/^(?:por favor|menoli|ai|entao),? /, '').replace(/,? por favor$/, '');
   const rola = /^(?:rol[ae]|rolar|desc[ea]|descer|sob[ea]|subir)(?: (?:um pouco|mais|ai|so|a|essa|esta|n?essa|a tela|a pagina|pagina|tela|a lista|tudo|ate|o|fim|final|comeco|topo|pra|para|baixo|cima|um pouquinho|bastante|mais um pouco))*$/.exec(n);
-  if (rola) {
+  // "Sobe mais" pode ser o volume: sem falar da tela, só "rola" é rolar.
+  if (rola && (n.startsWith('rol') || /\b(?:tela|pagina|lista|fim|final|topo|comeco|baixo|cima)\b/.test(n))) {
     const cima = /^sob|^subir|\bcima\b|\btopo\b|\bcomeco\b/.test(n);
     return { fazer: 'rolar', para: cima ? 'cima' : 'baixo', quanto: /\b(?:tudo|fim|final|topo|comeco)\b/.test(n) ? 30 : /pouc|pouquinho/.test(n) ? 2 : /bastante/.test(n) ? 12 : 5 };
   }
@@ -130,6 +131,22 @@ export function interpretarDireto(texto: string): Direto | null {
   // "Clica no primeiro vídeo e pausa" precisa de alguém olhando.
   if (!nome || nome.split(' ').length > 6 || /^(?:aqui|ai|nele|nela|nisso|isso|esse|essa|primeir|segund|terceir|ultim|outr|proxim)|\b(?:e|depois|ate|que) \w/.test(nome)) return null;
   return { fazer: 'clicar', nome, jeito: /direito/.test(m[2] ?? '') ? 'direito' : /dup|dois|duas/.test(`${m[1]} ${m[2] ?? ''}`) ? 'dois' : 'um' };
+}
+
+/** A pessoa pediu, com as palavras dela, para alguém fazer algo na tela. */
+export const pediuMaozinha = (texto: string): boolean => {
+  const n = normalizar(texto);
+  return /\b(?:clic\w+|clique|apert[ae]r?|digit\w+|preench\w+|arrast\w+|rol[ae]r?|naveg\w+|selecion\w+|pression\w+|mex[ea]r?|maozinha|setinha|mouse|cursor|teclado|jog[ae]r?|jogue|pesquis\w+|procur\w+|busc\w+|respond\w+|envi\w+|mand[ae]r?|post[ae]r?|public\w+|coment\w+|curt[ei]r?|segue|seguir|inscrev\w+|toc[ae]r?|toque|paus\w+|assist\w+|coloc\w+|bot[ae]r?|poe|escrev\w+|edit\w+|troc\w+|mud[ae]r?|configur\w+|ajust\w+|organiz\w+|arrum\w+|baix[ae]r?|salv\w+|copi\w+|col[ae]r?|marc\w+|desmarc\w+|adicion\w+|entr[ae]r?|acess\w+|abr[aei]r?|fech\w+|continu\w+|termin\w+|faz|faca|fazer|us[ae]r?|control\w+|test\w+|navegador|cri[ae]r?|mont[ae]r?|desenh\w+|resolv\w+|complet\w+)\b/.test(n);
+};
+
+/** O pedido inteiro já é para a tela: nem precisa perguntar à IA qual ferramenta usar. */
+export function interpretarMaozinha(texto: string): { acao: 'usar_tela'; args: { objetivo: string } } | null {
+  const n = normalizar(texto).trim();
+  const paraATela = interpretarDireto(texto)
+    || /^(?:por favor,? )?(?:clica|clique|digita|digite|preenche|preencha|da (?:um )?(?:duplo clique|play))\b.{3,}/.test(n)
+    || /^(?:por favor,? )?(?:us[ae]|mex[ea]|assum[ae]|control[ae]|peg[ae])(?: com)? (?:n?a (?:minha )?tela|(?:n?o )?(?:meu )?(?:mouse|cursor|teclado)|(?:a )?sua (?:mao|maozinha|setinha)|a (?:maozinha|setinha)).{4,}/.test(n)
+    || /^(?:com )?(?:a |o )?(?:sua )?(?:maozinha|setinha)\b.{4,}|.{6,}\b(?:com|usando) (?:a |o )?(?:sua (?:mao|maozinha|setinha)|maozinha|setinha)$/.test(n);
+  return paraATela ? { acao: 'usar_tela', args: { objetivo: texto.trim().slice(0, 1500) } } : null;
 }
 
 /** O elemento com aquele nome, quando só pode ser um. */

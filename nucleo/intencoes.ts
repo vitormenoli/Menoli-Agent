@@ -16,6 +16,7 @@ import { interpretarSilencios } from './silencios';
 import { interpretarJogo } from './jogo';
 import { interpretarLegenda } from './legenda';
 import { interpretarMao } from './mao';
+import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
@@ -284,6 +285,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;
+  const naTela = interpretarMaozinha(texto);
+  if (naTela) return naTela;
 
   const agente = /^(?:pede|peca|manda|fala|diz)(?: isso)? (?:pro|para o|ao|pra o) (claude(?: code)?|open ?code)\b[ ,:]*/.exec(n);
   if (agente) {

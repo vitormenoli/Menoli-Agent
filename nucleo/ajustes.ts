@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'usar_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -221,6 +221,12 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (verCamera) {
     if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(verCamera[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(verCamera[1]!)) return ajuste('ver_camera', 'não');
     if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo)$/.test(verCamera[1]!)) return ajuste('ver_camera', 'sim');
+  }
+  // "Mexe na minha tela" é um pedido; "pode mexer na minha tela" é uma permissão.
+  const usarTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|que|voce|vc|pra|para|poder))*(?: (?:usar|mexer|controlar|use|mexa|controle)(?: (?:com|em|n?[oa]s?|minha|meu))* (?:tela|mouse|cursor|teclado|mouse e (?:o )?teclado|teclado e (?:o )?mouse|maozinha|setinha|sua mao)| (?:a )?(?:sua )?(?:maozinha|setinha))(?: agora| por favor)?$/u.exec(n);
+  if (usarTela) {
+    if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(usarTela[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(usarTela[1]!)) return ajuste('usar_tela', 'não');
+    if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo|pode)$/.test(usarTela[1]!) || !/^nao /.test(n) && /^quero que /.test(n)) return ajuste('usar_tela', 'sim');
   }
   const verTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|voce|vc|pra|para|poder))*(?: (?:ver|veja|enxergar|olhar)(?: (?:a|minha))* tela| (?:visao|acesso) (?:da|a)(?: minha)? tela)(?: agora| por favor)?$/u.exec(n);
   if (verTela) {

@@ -18,8 +18,10 @@ import { acharVozGoogle, falouDoGoogle, PROVEDOR_VOZ_GOOGLE } from '../vozGoogle
 import { PACOTES, VOZES } from '../vozes';
 import { outroModo } from '../rotinas';
 import { CAMERA_DETALHE, pediuCamera } from './camera';
+import { MAOZINHA_DETALHE } from './maozinha';
 import { ErroFerramenta, type Ferramenta } from './registro';
 import { detalheDoSempre, IA_QUE_VE, semOlhos, telaSempre } from './tela';
+import { pediuMaozinha } from '../usarTela';
 
 export interface Aparelhos { microfones: Array<{ id: string; nome: string }>; /** Nulo quando não dá para saber ou mudar, como no navegador. */ iniciaSozinho: boolean | null; noAplicativo: boolean; /** No modo mini, ou fora da tela. */ pequeno?: boolean }
 
@@ -58,12 +60,14 @@ export interface Painel {
   donoDoCelular?(): string;
   /** Só o aplicativo para Windows abre a câmera. */
   temCamera?(): boolean;
+  /** Só o aplicativo para Windows usa o mouse e o teclado. */
+  temMaozinha?(): boolean;
 }
 
 type Mudanca = Record<string, unknown>;
 /** O degrau acima do modo autônomo. */
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'celular', 'escritorio', 'reuniao', 'legenda', 'mao', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'usarTela', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'celular', 'escritorio', 'reuniao', 'legenda', 'mao', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela, o histórico do copiar e a memória do dia só ligam depois do clique na confirmação. */
@@ -380,8 +384,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const quantas = await p.apertar();
         const eraAutonomo = c.autonomo !== '';
         if (eraAutonomo) await p.mudar({ autonomo: '' });
-        const olhava = c.telaSempre || c.verCamera;
-        if (olhava) await p.mudar({ telaSempre: false, verCamera: false });
+        const olhava = c.telaSempre || c.verCamera || c.usarTela;
+        if (olhava) await p.mudar({ telaSempre: false, verCamera: false, usarTela: false });
         return semMudar(quantas || eraAutonomo || olhava ? 'Certo, agora pergunto antes de mudar qualquer coisa. Para soltar de novo, só com um clique em Configurações, na aba Permissões.' : 'Já pergunto antes de mudar qualquer coisa.');
       }
       case 'ver_tela': {
@@ -401,6 +405,12 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (quer === c.verCamera) return semMudar(quer ? 'Eu já posso olhar pela câmera quando você pedir.' : 'Olhar pela câmera já está desligado.');
         return { m: { verCamera: quer }, texto: quer ? 'Certo. Peça "o que eu estou segurando?" que eu abro a câmera, tiro uma foto e fecho.' : 'Pronto, não abro mais a câmera sem perguntar.' };
       }
+      case 'usar_tela': {
+        const quer = ligar(valor);
+        if (quer && !p.temMaozinha?.()) throw new ErroFerramenta('Usar o mouse e o teclado funciona no aplicativo para Windows.');
+        if (quer === c.usarTela) return semMudar(quer ? 'Eu já posso usar a tela quando você pedir.' : 'Usar o mouse e o teclado já está desligado.');
+        return { m: { usarTela: quer }, texto: quer ? 'Pronto. Peça "clica em Salvar" ou "abre o YouTube e pausa o vídeo" que a minha mãozinha vai lá. Para parar, aperte Esc.' : 'Pronto, não uso mais o mouse e o teclado sem perguntar.' };
+      }
       case 'autonomo': {
         if (pediuTudo(valor)) {
           if (tudoLiberado(c)) return semMudar('O "Permitir tudo" já está ligado.');
@@ -417,7 +427,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), memoria_do_dia ("sim" ou "não": anotar quais programas a pessoa usa; ligar mostra uma confirmação), celular ("sim" ou "não": responder pelo Telegram no celular já conectado; ligar mostra uma confirmação), avisos_no_celular ("sim" ou "não": mandar lembretes e avisos também para lá), arquivos_no_celular ("sim" ou "não": poder pedir arquivos por lá; ligar mostra uma confirmação), avisos_do_escritorio ("sim" ou "não": avisar quando um agente do Escritório 3D terminar ou esperar a pessoa), legenda (jeito da legenda ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), reuniao_microfone e reuniao_som_do_pc ("sim" ou "não": o que já vem ligado no cartão de anotar reunião), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação), tela_sempre ("sim" ou "não": olhar a tela sem perguntar sempre que a pessoa falar dela; ligar mostra uma confirmação), ver_camera ("sim" ou "não": poder olhar pela webcam quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), memoria_do_dia ("sim" ou "não": anotar quais programas a pessoa usa; ligar mostra uma confirmação), celular ("sim" ou "não": responder pelo Telegram no celular já conectado; ligar mostra uma confirmação), avisos_no_celular ("sim" ou "não": mandar lembretes e avisos também para lá), arquivos_no_celular ("sim" ou "não": poder pedir arquivos por lá; ligar mostra uma confirmação), avisos_do_escritorio ("sim" ou "não": avisar quando um agente do Escritório 3D terminar ou esperar a pessoa), legenda (jeito da legenda ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), reuniao_microfone e reuniao_som_do_pc ("sim" ou "não": o que já vem ligado no cartão de anotar reunião), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação), tela_sempre ("sim" ou "não": olhar a tela sem perguntar sempre que a pessoa falar dela; ligar mostra uma confirmação), ver_camera ("sim" ou "não": poder olhar pela webcam quando a pessoa pedir; ligar mostra uma confirmação), usar_tela ("sim" ou "não": poder usar o mouse e o teclado quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       perguntar: (a) => {
         // Sempre com clique, mesmo que já esteja ligado: soltar permissão nunca sai só da voz.
@@ -433,6 +443,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (a.opcao === 'ver_tela' && ligar(String(a.valor)) && !p.ler().verTela) return { titulo: 'Deixar eu ver sua tela', botao: 'Deixar', detalhe: 'Só fotografo quando você pedir, e pergunto antes de cada foto. Ela vai para a IA que você estiver usando, com tudo que aparecer na tela, e não é guardada neste PC.' };
         if (a.opcao === 'tela_sempre' && ligar(String(a.valor)) && !telaSempre(p.ler()) && !semOlhos(p.ler())) return { titulo: 'Ver a sua tela sempre', botao: 'Deixar sempre', detalhe: detalheDoSempre(p.ler()) };
         if (a.opcao === 'ver_camera' && ligar(String(a.valor)) && !p.ler().verCamera && p.temCamera?.()) return { titulo: 'Deixar eu olhar pela câmera', botao: 'Deixar', detalhe: CAMERA_DETALHE };
+        if (a.opcao === 'usar_tela' && ligar(String(a.valor)) && !p.ler().usarTela && p.temMaozinha?.()) return { titulo: 'Deixar eu usar o mouse e o teclado', botao: 'Deixar', detalhe: MAOZINHA_DETALHE };
         if (a.opcao !== 'voz' || soTom(String(a.valor)) || doGoogle(String(a.valor)) || /\b(?:pc|computador|embutida)\b/.test(normalizar(String(a.valor)))) return null;
         const voz = acharNoPainel(String(a.valor));
         const falta = voz && !p.vozPronta(voz.id) ? p.faltaBaixar(voz.id) : null;
@@ -455,6 +466,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && a.opcao === 'ver_tela' && ligar(String(a.valor)) && !/\btela\b|\bmonitor|\bolh|\bve(?:r|ja|ndo|jo)?\b|\benxerg/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu para eu ver a tela.');
         if (origem === 'ia' && a.opcao === 'tela_sempre' && ligar(String(a.valor)) && !/\btela\b|\bmonitor/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou da tela.');
         if (origem === 'ia' && a.opcao === 'ver_camera' && !pediuCamera(pedido)) throw new ErroFerramenta('A pessoa não falou da câmera.');
+        if (origem === 'ia' && a.opcao === 'usar_tela' && !pediuMaozinha(pedido)) throw new ErroFerramenta('A pessoa não pediu para eu mexer na tela.');
         // O texto livre entra nas instruções, então só vale o que a própria pessoa disse.
         if (origem === 'ia' && a.opcao === 'jeito') {
           const dito = new Set(normalizar(pedido).match(/[\p{L}\p{N}]+/gu) ?? []);
@@ -481,6 +493,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if ('verTela' in m && !m.telaSempre) return { texto, ...(m.verTela ? { desfazer: async () => { await p.mudar({ verTela: false }); return 'Pronto, não vejo mais sua tela.'; } } : {}) };
         if ('telaSempre' in m) return { texto, ...(m.telaSempre ? { desfazer: async () => { await p.mudar(antes); return 'Pronto, não olho mais a tela sozinho.'; } } : {}) };
         if ('verCamera' in m) return { texto, ...(m.verCamera ? { desfazer: async () => { await p.mudar({ verCamera: false }); return 'Pronto, desliguei a câmera.'; } } : {}) };
+        if ('usarTela' in m) return { texto, ...(m.usarTela ? { desfazer: async () => { await p.mudar({ usarTela: false }); return 'Pronto, não uso mais o mouse e o teclado sozinho.'; } } : {}) };
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };
       },
     },
@@ -498,7 +511,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           const extras = PACOTES.filter((x) => VOZES.some((v) => v.pacote === x.id && p.faltaBaixar(v.id) !== null)).map((x) => `${x.nome}: ${lista(VOZES.filter((v) => v.pacote === x.id).map((v) => v.nome))}`);
           return { texto: `${c.voz.falar === 'embutido' ? `Estou com a voz ${nomeDaVoz(c.voz.vozEmbutida)}. ` : c.voz.falar === 'google' ? `Estou com a voz ${c.voz.vozGoogle}, do Google. ` : ''}Tenho as vozes leves, de 1 a 10.${extras.length ? ` E estas, que são melhores: ${extras.join('. ')}.` : ''} Diga "coloca a voz" e o nome, "toca a prévia da voz" ou "fala mais alto".` };
         }
-        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se ele fica mutado, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor, o brilho e o tamanho do núcleo, a IA que pensa por mim, se eu aprendo sozinho, o backup automático e se eu abro com o computador. Se não gostar, diga "volta como estava". Também mudo as pastas e os agentes que eu uso, com a sua confirmação, tenho o modo autônomo, para eu fazer sem perguntar, e posso ver sua tela quando você pedir${c.verTela ? '' : ', mas isso está desligado'}. Permissões e chaves só com um clique em Configurações.` };
+        return { texto: `Posso mudar minha voz, o tom, se ela fica sempre pronta, o volume, que está em ${porCento(c.voz.volume)}, a velocidade, meu nome, o microfone, se ele fica mutado, se eu te ouço sempre, com ou sem meu nome, quanto eu espero você terminar, como você me interrompe, a cor, o brilho e o tamanho do núcleo, a IA que pensa por mim, se eu aprendo sozinho, o backup automático e se eu abro com o computador. Se não gostar, diga "volta como estava". Também mudo as pastas e os agentes que eu uso, com a sua confirmação, tenho o modo autônomo, para eu fazer sem perguntar, e posso ver sua tela${c.verTela ? '' : ', mas isso está desligado,'} e usar o mouse e o teclado quando você pedir. Permissões e chaves só com um clique em Configurações.` };
       },
     },
     {

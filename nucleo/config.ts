@@ -47,7 +47,7 @@ export function configPadrao(): Config {
     niveis: {},
     acessoArquivos: 'pastas',
     pastasBusca: [],
-    verTela: false, telaSempre: false, verCamera: false,
+    verTela: false, telaSempre: false, verCamera: false, usarTela: false,
     nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
@@ -189,6 +189,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     // Desligar ver a tela leva junto o "sempre": ligar de novo não pode trazer ele de volta calado.
     telaSempre: sim(m.verTela, atual.verTela) && sim(m.telaSempre, atual.telaSempre),
     verCamera: sim(m.verCamera, atual.verCamera),
+    usarTela: sim(m.usarTela, atual.usarTela),
     nuncaVer: lista(m.nuncaVer, atual.nuncaVer),
     trabalhador: {
       agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),

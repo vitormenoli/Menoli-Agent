@@ -26,6 +26,15 @@ export function enderecoSeguro(valor: string): URL | null {
   } catch { return null; }
 }
 
+/** "Entra no kabum" e a IA abre kabum.com.br: só o nome do site, que a pessoa falou. Um endereço assim não leva dado nenhum. */
+export function soOSite(url: string, pedido: string): boolean {
+  const u = enderecoSeguro(url);
+  if (!u || u.pathname !== '/' || u.search || u.hash || u.port) return false;
+  const [nome = '', ...resto] = u.hostname.replace(/^www\./, '').split('.');
+  const limpo = nome.replace(/-/g, '');
+  return limpo.length > 2 && resto.length > 0 && resto.length < 3 && resto.every((r) => r.length < 7) && normalizar(pedido).replace(/[^a-z0-9]/g, '').includes(limpo);
+}
+
 /** Só avisa quando falta pouco de verdade. */
 export function discoCheio(e: EstadoPc): string {
   const cheios = e.discos.filter((d) => d.total > 32 * 1024 ** 3 && d.livre < Math.min(20 * 1024 ** 3, d.total * 0.05));
@@ -63,9 +72,10 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       descricao: 'Abre qualquer endereço da internet no navegador. Pede confirmação.',
       parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
       detalhe: (a) => String(a.url),
+      liberada: (a, _config, { pedido }) => soOSite(String(a.url), pedido),
       exigeSempre: (a, _config, quando) => {
         const alvo = quando.externo ? mesmoEndereco(String(a.url)) : null;
-        return !alvo || quando.vistos.has(alvo) || enderecosNoTexto(quando.pedido).some((e) => mesmoEndereco(e) === alvo) ? null : ENDERECO_ESTRANHO;
+        return !alvo || quando.vistos.has(alvo) || soOSite(String(a.url), quando.pedido) || enderecosNoTexto(quando.pedido).some((e) => mesmoEndereco(e) === alvo) ? null : ENDERECO_ESTRANHO;
       },
       executar: async (a) => {
         const u = enderecoSeguro(String(a.url));
