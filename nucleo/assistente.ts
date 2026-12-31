@@ -99,7 +99,7 @@ const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string }
+interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'tela'].includes(f.grupo);
 
@@ -122,6 +122,8 @@ const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((o
   if (sinal.aborted) fim();
 });
 
+/** Depois de tantos nãos no mesmo pedido, a IA para de mostrar cartão. */
+const CHEGA_DE_NAO = 3;
 const MESMO_ERRO = 'É o mesmo erro de antes: repetir não adianta. Use outra ferramenta, ou diga à pessoa o que faltou.';
 
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
@@ -209,7 +211,7 @@ export class Assistente {
       // A foto só chega às IAs da conversa escrita: por aqui ela seria tirada à toa.
       ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && !f.soImagem).map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
       sinal: turno.controle.signal,
-      ouviu: (texto) => { turno.pedido = texto; turno.sozinho = 0; },
+      ouviu: (texto) => { turno.pedido = texto; turno.sozinho = 0; turno.negadas.length = 0; },
       usar: async (nome, args, sinal) => {
         const f = registro.obter(nome);
         if (f?.grupo === 'tela' || f?.soImagem) return { texto: 'Nesta conversa ao vivo eu não vejo a tela nem imagens. Peça fora dela.', erro: true };
@@ -481,7 +483,7 @@ export class Assistente {
 
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], imagens: [], completar: [], feito: [], sozinho: 0, controle: new AbortController(), origem };
+    const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], imagens: [], completar: [], feito: [], negadas: [], sozinho: 0, controle: new AbortController(), origem };
     const pasta = this.d.terminal?.pasta();
     if (pasta) turno.pasta = pasta;
     this.turno = turno;
@@ -800,6 +802,8 @@ export class Assistente {
     }
     if (nivel === 'confirmar' || suspeita || exigencia || extra) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
+      const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
+      if (turno.origem === 'ia' && (turno.negadas.includes(cartao) || turno.negadas.length >= CHEGA_DE_NAO)) return { texto: 'A pessoa já disse não neste pedido, então nem perguntei de novo. Não tente outro caminho para a mesma coisa: diga em uma frase o que ficou sem fazer.', erro: true };
       const botao = extra?.botao ?? f.botao?.(v.args, config);
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: extra?.titulo ?? f.titulo,
@@ -809,6 +813,7 @@ export class Assistente {
       });
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       if (!aceita) {
+        turno.negadas.push(cartao);
         this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada', turno.separado);
         return { texto: turno.origem === 'ia' ? 'A pessoa não autorizou essa ação. Não tente de novo.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
       }
