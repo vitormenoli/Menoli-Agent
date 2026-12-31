@@ -1,5 +1,5 @@
 import { esquema } from '../esquema';
-import { SITES } from '../intencoes';
+import { nomesSeparados, SITES } from '../intencoes';
 import { enderecosNoTexto, mesmoEndereco } from '../internet';
 import { normalizar } from '../texto';
 import type { EstadoPc } from '../tipos';
@@ -63,7 +63,17 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       descricao: 'Abre um programa instalado, pelo nome que aparece no menu Iniciar.',
       parametros: esquema({ nome: { type: 'string', description: 'Nome do programa', maxLength: 100 } }, ['nome']),
       liberada: (a, _config, { pedido }) => foiDito(String(a.nome), pedido),
-      executar: async (a) => ({ texto: `Abrindo ${await pc.abrirPrograma(String(a.nome))}.` }),
+      executar: async (a) => {
+        // O nome inteiro vem antes: "A Bela e a Fera" pode ser um programa só.
+        const primeiro = await pc.abrirPrograma(String(a.nome)).catch((e: unknown) => e as Error);
+        if (typeof primeiro === 'string') return { texto: `Abrindo ${primeiro}.` };
+        const nomes = nomesSeparados(String(a.nome));
+        if (nomes.length < 2 || !(primeiro instanceof ErroFerramenta)) throw primeiro;
+        const [abertos, erros]: [string[], string[]] = [[], []];
+        for (const n of nomes) await pc.abrirPrograma(n).then((x) => abertos.push(x), (e: unknown) => { if (!(e instanceof ErroFerramenta)) throw e; erros.push(e.message); });
+        if (!abertos.length) throw primeiro;
+        return { texto: [`Abrindo ${new Intl.ListFormat('pt-BR').format(abertos)}.`, ...erros].join(' ') };
+      },
     },
     {
       nome: 'abrir_site', titulo: 'Abrir site conhecido', sai: true, grupo: 'pc', nivel: 'livre',

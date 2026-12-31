@@ -429,7 +429,7 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
   const pedidos = varios(entrada, agora, recente);
   // "Abre o YouTube e pausa o vídeo": nenhum programa se chama assim. O pedido inteiro é para a mãozinha.
-  return pedidos?.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos;
+  return pedidos?.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos?.flatMap(comSites) ?? null;
 }
 const DEPOIS_DE_ABRIR = /(?:,| e| depois) (?:clica|clique|aperta|aperte|pausa|pause|despausa|escreve|escreva|digita|digite|rola|role|arrasta|arraste|preenche|preencha|seleciona|selecione|curte|curta|joga|jogue|da (?:um )?(?:play|clique|duplo clique)|faz|faca)\b/;
 
@@ -467,4 +467,19 @@ function juntas(entrada: string, agora: Date, recente: boolean): Pedido[] | null
   partes.push(entrada.normalize('NFC').slice(inicio));
   const pedidos = partes.map((p) => interpretar(p, agora, recente));
   return pedidos.every((p): p is Pedido => p !== null) ? pedidos : null;
+}
+
+const ENTRE_NOMES = /\s*,\s*(?:e\s+)?|\s+e\s+/i;
+const semArtigo = (nome: string): string => limparPontas(nome.replace(/^(?:depois\s+)?(?:(?:o|a|os|as)\s+)?/i, ''));
+/** "Chrome, o OBS e depois o Discord" vira três nomes. */
+export const nomesSeparados = (texto: string): string[] => texto.split(ENTRE_NOMES).map(semArtigo).filter(Boolean).slice(0, 6);
+
+/** "Abre o YouTube e o Discord": com um site conhecido no meio, são pedidos separados. Só com programas, quem separa é a ferramenta, que sabe o que está instalado. */
+function comSites(p: Pedido): Pedido[] {
+  if (p.acao !== 'abrir_programa') return [p];
+  const crus = String(p.args.nome).split(ENTRE_NOMES).filter(Boolean);
+  const ehSite = (nome: string) => Object.hasOwn(SITES, normalizar(semArtigo(nome)));
+  // "YouTube e põe música" não é uma lista: sem o artigo, só vale outro site.
+  if (crus.length < 2 || !crus.some(ehSite) || !crus.slice(1).every((n) => ehSite(n) || /^(?:depois\s+)?(?:o|a|os|as)\s/i.test(n))) return [p];
+  return crus.map(semArtigo).slice(0, 6).map((nome): Pedido => (ehSite(nome) ? { acao: 'abrir_site', args: { site: normalizar(nome) } } : { acao: 'abrir_programa', args: { nome } }));
 }
