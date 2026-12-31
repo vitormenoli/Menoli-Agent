@@ -263,6 +263,11 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const captura = interpretarCaptura(texto);
   if (captura) return captura;
 
+  // Direto, porque a IA não pode mexer nisso depois de ler algo de fora, e a resposta de um conector é de fora.
+  const conector = /^(des)?(?:liga|ligue|ligar|ativa|ative|ativar) (?:o |meu |o meu )?conector (?:d[oae] )?/.exec(n);
+  if (conector) { const nome = limparPontas(texto.slice(conector[0].length)); if (nome && nome.length <= 60) return { acao: 'mudar_conector', args: { nome, ligar: !conector[1] } }; }
+  if (/^(?:quais|que|mostra|lista) (?:sao )?(?:os |meus |os meus )?conectores(?: (?:que )?(?:eu )?(?:tenho|estao ligados))?$/.test(n)) return { acao: 'ver_conectores', args: {} };
+
   const ditado = interpretarDitado(texto);
   if (ditado) return ditado;
 
@@ -460,6 +465,8 @@ export function interpretarVarios(entrada: string, agora: Date, recente = false)
   // "Usa a tela: escreve Ana no nome, pesquisa e marca a caixa": as partes só fazem sentido juntas.
   const pedidos = varios(entrada, agora, recente) ?? [interpretarMaozinha(entrada)].filter((p) => p !== null);
   if (!pedidos.length) return null;
+  // "Liga o conector do Notion e cria uma nota": a nota é lá, e só a IA sabe chamar as ações dele.
+  if (pedidos.length > 1 && pedidos.some((p) => p.acao === 'mudar_conector')) return null;
   // "Abre o YouTube e pausa o vídeo": nenhum programa se chama assim. O pedido inteiro é para a mãozinha.
   return pedidos.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos.flatMap(comSites);
 }
