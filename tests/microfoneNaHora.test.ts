@@ -105,6 +105,38 @@ it('se quem transcreve não carregar, fecha o microfone e explica', async () => 
   expect(fechou).toBe(2);
 });
 
+it('ouvindo o nome, um servidor que demora a voltar não deixa ele surdo', async () => {
+  ajustar({ sempreOuvindo: true });
+  await respiro();
+  ultima().abre();
+  ultima().chega({ tipo: 'pronto' });
+  await respiro();
+  vi.useFakeTimers();
+  try {
+    // Cai, e as duas voltas seguintes ainda encontram o servidor fora.
+    for (let n = 1; n <= 3; n++) {
+      ultima().close();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(useEstado.getState().atento).toBe(false);
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(Tomada.todas).toHaveLength(n + 1);
+    }
+    ultima().abre();
+    ultima().chega({ tipo: 'pronto' });
+    expect(useEstado.getState()).toMatchObject({ atento: true, avisoVoz: '' });
+  } finally { vi.useRealTimers(); ajustar({ sempreOuvindo: false }); }
+});
+
+it('outro clique com o microfone ainda abrindo desiste', async () => {
+  for (let n = 0; n < 4; n++) controle.alternar();
+  await respiro();
+  expect(useEstado.getState()).toMatchObject({ escutando: false, atento: false });
+  expect(fechou).toBe(2);
+  controle.alternar(); controle.alternar(); controle.alternar();
+  await respiro();
+  expect(useEstado.getState()).toMatchObject({ escutando: true, atento: true });
+});
+
 it('clicar enquanto ele responde a um pedido escrito abre o microfone de verdade', async () => {
   entregar({ tipo: 'resposta', id: 'r1', texto: 'Uma resposta comprida.' } as DoServidor);
   await respiro();
