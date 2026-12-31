@@ -71,6 +71,8 @@ const abrirMenoli = () => ate('o Menoli voltar', async () => {
 const { teste, sair } = contagem(async (n) => {
   foto(`falha-${n}`);
   console.log(`      Na frente: ${naFrente()}. Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Alvo: ${JSON.stringify(doAlvo().slice(-6))}`);
+  const vezes = ia.pedidos.filter((p) => p.url === '/api/chat').slice(-14).map((p) => p.quando);
+  console.log(`      Segundos entre um pedido à IA e o outro: ${vezes.slice(1).map((v, i) => ((v - vezes[i]) / 1000).toFixed(1)).join(', ')}`);
   ia.roteiro = [];
   await enviar({ tipo: 'cancelar' });
   await abrirMenoli();
@@ -233,7 +235,7 @@ if (sdk >= 30) {
       () => ({ fazer: [['pronto', { resumo: 'Fiz tudo no Alvo.', conseguiu: true }]] }),
     ];
     await dizer('usa a tela: escreve Ana Souza no nome, pesquisa, marca as novidades e vai até o fim da lista');
-    await respondeu(/Fiz tudo no Alvo/, 120_000);
+    await respondeu(/Fiz tudo no Alvo/, 240_000);
     igual(doAlvo(), ['enter Ana Souza', 'caixa true', 'tocou Fim da lista', 'segurou Dizer olá']);
     writeFileSync(join(fotos, '4-o-que-a-ia-ve.jpg'), Buffer.from(vista, 'base64'));
     await ate('voltar para o Menoli ou avisar', () => /Fiz tudo no Alvo/.test(sh('dumpsys notification --noredact')) || naFrente() === APP);

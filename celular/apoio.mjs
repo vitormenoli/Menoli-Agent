@@ -17,16 +17,21 @@ export const verdade = (v, oQue) => { if (!v) throw new Error(oQue); };
 /** Um Ollama que segue o roteiro: cada resposta recebe o pedido e diz o que a IA faria. */
 export async function iaDeMentira() {
   const ia = { roteiro: [], pedidos: [], porta: 0, fechar: () => servidor.close() };
+  let anterior;
   const servidor = createServer((req, res) => {
     let corpo = '';
     req.on('data', (d) => { corpo += d; });
     req.on('end', () => {
-      ia.pedidos.push({ url: req.url, cabecalhos: req.headers, corpo });
+      ia.pedidos.push({ url: req.url, cabecalhos: req.headers, corpo, quando: Date.now() });
       if (req.url === '/desvio') { res.writeHead(302, { location: '/outro' }); res.end(); return; }
       if (req.url === '/eco') { res.setHeader('set-cookie', 'a=1'); res.end(JSON.stringify(req.headers)); return; }
       if (req.url !== '/api/chat') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'teste' }] })); return; }
       const p = JSON.parse(corpo);
-      const passo = ia.roteiro.shift();
+      // Quando a tela muda bem na hora do toque, o Menoli não toca e manda olhar de novo. Uma IA de verdade repete o passo.
+      const novas = p.messages.slice(p.messages.findLastIndex((m) => m.role === 'assistant') + 1);
+      const repete = anterior && novas.some((m) => /A tela mudou antes da ação/.test(m.content));
+      const passo = repete ? anterior : ia.roteiro.shift();
+      anterior = passo;
       let r;
       try { r = passo ? passo({ texto: p.messages.at(-1).content, p, imagem: p.messages.findLast((m) => m.images)?.images[0] }) : { texto: 'Sem roteiro.' }; } catch (e) { console.error('[ia]', e.message); r = { texto: `Falhou: ${e.message.slice(0, 200)}` }; }
       const linha = (o) => res.write(`${JSON.stringify(o)}\n`);
