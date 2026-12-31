@@ -85,7 +85,7 @@ describe('remarcar', () => {
   const MARCADO = new Date(2027, 0, 1, 14, 30);
   it.each([
     ['16h', '2027-1-1 16h'], ['às 9 da manhã', '2027-1-1 9h'], ['segunda', '2027-1-4 14h'], ['segunda às 10h', '2027-1-4 10h'], ['uma hora mais tarde', '2027-1-1 15h'], ['2 horas mais cedo', '2027-1-1 12h'],
-    ['um dia', '2027-1-2 14h'], ['2027-01-05T08:00:00', '2027-1-5 8h'], ['dia 10', '2027-1-10 14h'], ['daqui a 2 dias', '2027-1-1 14h'],
+    ['uma hora depois', '2027-1-1 15h'], ['meia hora antes', '2027-1-1 14h'], ['um dia', '2027-1-2 14h'], ['2027-01-05T08:00:00', '2027-1-5 8h'], ['dia 10', '2027-1-10 14h'], ['daqui a 2 dias', '2027-1-1 14h'],
   ])('%s', (dito, fim) => expect(dia(novoHorario(MARCADO, dito, AGORA)!)).toBe(fim));
   it('antecipar, e o que não é horário', () => {
     expect(dia(novoHorario(MARCADO, 'uma hora', AGORA, true)!)).toBe('2027-1-1 13h');
@@ -114,5 +114,15 @@ describe('remarcar', () => {
     await expect(usar('remarcar', { texto: 'luz', quando: 'hoje às 8h' })).rejects.toThrow('já passou');
     await expect(usar('remarcar', { texto: 'praia', quando: '16h' })).rejects.toThrow('Não achei');
     expect((await usar('concluir_tarefa', { texto: 'da luz' })).texto).toContain('pagar a luz');
+  });
+  it('a IA não marca de novo o que a pessoa só quis mudar', async () => {
+    const deposito = new Deposito();
+    deposito.mudar((d) => { d.compromissos = [{ id: 'a', titulo: 'Reunião com a Bia', inicio: MARCADO.toISOString() }]; });
+    const marcar = async (pedido: string, origem = 'ia') => ferramentasDoDia().find((f) => f.nome === 'criar_compromisso')!.executar({ titulo: 'reunião com a Bia', inicio: 'sexta às 17h' }, { deposito, agora: () => AGORA, origem, pedido } as never);
+    await expect(marcar('minha reunião com a Bia vai ter que ser mais tarde')).rejects.toThrow('use remarcar');
+    expect(deposito.ler().compromissos).toHaveLength(1);
+    await marcar('marca outra reunião com a Bia sexta às 17h');
+    await marcar('', 'comando');
+    expect(deposito.ler().compromissos).toHaveLength(3);
   });
 });

@@ -72,6 +72,8 @@ export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: 
   return `${nome}: ${enumerar(mostra.map((m) => `${m.texto}${umDia ? ` às ${hora(m.quando.toISOString())}` : `, ${falarQuando(m.quando, agora)}`}`))}${resto > 0 ? `, e mais ${resto}` : ''}.`;
 }
 
+const PEDE_NOVO = /\b(?:marc\w+|agend\w+|cri[ae]\w*|anot\w+|coloc\w+|poe|ponha|bota\w*|adicion\w+|outr[oa]s?|tambem|mais um\w*|todo|toda)\b/;
+
 export function ferramentasDoDia(): Ferramenta[] {
   return [
     {
@@ -165,6 +167,9 @@ export function ferramentasDoDia(): Ferramenta[] {
       }, ['titulo', 'inicio']),
       executar: (a, ctx) => {
         const inicio = lerQuando(String(a.inicio), ctx);
+        // Uma IA pequena marca de novo quando a pessoa só quis mudar a hora, e a agenda fica com vários iguais.
+        const igual = ctx.origem === 'ia' && !PEDE_NOVO.test(normalizar(ctx.pedido)) ? ctx.deposito.ler().compromissos.find((x) => normalizar(x.titulo) === normalizar(String(a.titulo)).trim() && new Date(x.inicio) > ctx.agora()) : undefined;
+        if (igual) throw new ErroFerramenta(`${igual.titulo} já está na agenda, ${falarQuando(new Date(igual.inicio), ctx.agora())}. Para mudar o horário, use remarcar.`);
         const c: Compromisso = { id: novoId(), titulo: String(a.titulo), inicio: inicio.toISOString() };
         ctx.deposito.mudar((d) => { d.compromissos.push(c); d.compromissos.sort(ordenar); });
         return { texto: `Marquei ${c.titulo}, ${falarQuando(inicio, ctx.agora())}.`, desfazer: () => { ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x.id !== c.id); }); return `Desmarquei ${c.titulo}.`; } };

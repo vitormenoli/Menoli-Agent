@@ -98,7 +98,9 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
     const d = await lugares.conferir(String(a.destino), acesso);
     const pasta = d.existe && (await stat(d.caminho)).isDirectory();
     if (d.existe && !pasta && de.length > 1) throw new ErroFerramenta('O destino precisa ser uma pasta.');
-    const dentro = pasta || de.length > 1 || /[\\/]$/.test(String(a.destino).trim());
+    // "contrato.txt" para "backup", que ainda não existe: é uma pasta nova, e não um arquivo sem extensão que ninguém abre.
+    const pastaNova = !d.existe && !extname(d.caminho) && de.length === 1 && extname(de[0]!) !== '' && (await stat(de[0]!)).isFile();
+    const dentro = pasta || pastaNova || de.length > 1 || /[\\/]$/.test(String(a.destino).trim());
     return de.map((o) => {
       const para = dentro ? join(d.caminho, basename(o)) : d.caminho;
       if (estaDentro(o, para) && o !== para) throw new ErroFerramenta('Não dá para colocar uma pasta dentro dela mesma.');

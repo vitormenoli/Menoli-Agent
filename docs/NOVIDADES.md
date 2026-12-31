@@ -20,6 +20,9 @@ Em preparação: ainda não dá para baixar.
 - **Menoli no terminal, no Windows.** Ligue nas Configurações e escreva `menoli` em qualquer pasta para conversar, ou `menoli "roda os testes"` para um pedido só. Ele trabalha na pasta em que você está, com as mesmas permissões da janela, e pergunta ali mesmo: só `s` autoriza. O aplicativo precisa estar aberto.
 - **Comandos como administrador, no Windows.** Opcional. Ligue em Configurações, na aba Permissões. O Windows pergunta uma vez a cada vez que você abre o Menoli, e o painel Terminal mostra enquanto está aberto, com um botão para encerrar. O Menoli em si continua sem administrador.
 - **Remarcar.** "Muda a reunião da Bia pra 16h", "adia o dentista para segunda", "adia a aula uma hora": muda o que já existe, na hora e sem IA, e "desfaz" volta. Antes a IA cancelava e criava de novo, às vezes mais de uma vez.
+- **Sem compromisso repetido.** "Minha reunião com a Bia vai ter que ser uma hora depois" muda a que existe, em vez de marcar outra igual.
+- **Copiar ou mover para uma pasta que ainda não existe** cria a pasta. Antes, "copia o contrato.txt para backup" criava um arquivo sem extensão chamado backup.
+- **Agente sem acesso a arquivos avisa na hora** e diz onde liberar, em vez de tentar por vários minutos.
 - **Duas tarefas na mesma frase.** "Cria uma tarefa de ligar pro contador e outra de pagar a luz" virava uma tarefa só. Agora são duas, e vale para lembretes. "Todo dia às 8h me lembra de beber água" também funciona sem IA.
 - **Previsão do tempo e cotação.** "Vai chover amanhã em Curitiba?", "quanto tá o dólar?", "quanto é 50 dólares em reais?": responde na hora, sem IA e sem chave. Diga "lembra que eu moro em Curitiba" e depois é só "vai chover amanhã?".
 - **Um "não" basta.** Se você recusa uma ação, a IA não mostra o mesmo cartão de novo naquele pedido. Com três recusas, ela para de perguntar e diz o que ficou sem fazer.
