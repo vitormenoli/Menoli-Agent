@@ -184,8 +184,14 @@ export async function indexarMp4(caminho: string): Promise<boolean> {
     // Primeiro o índice novo inteiro no disco. Trocar o nome do antigo é o que faz ele valer: caindo antes ou depois, o vídeo abre.
     // Se já caiu entre uma coisa e outra, o índice novo está lá e só falta ele valer.
     if (!pronto) {
-      if ((await f.write(novo, 0, novo.length, fim)).bytesWritten !== novo.length) throw new Error('disco cheio');
-      await f.sync();
+      try {
+        if ((await f.write(novo, 0, novo.length, fim)).bytesWritten !== novo.length) throw new Error('disco cheio');
+        await f.sync();
+      } catch (e) {
+        // Um índice pela metade fica pior que nenhum: o vídeo volta ao tamanho que tinha.
+        await f.truncate(fim).catch(() => undefined);
+        throw e;
+      }
     }
     const livre = Buffer.from('free', 'latin1');
     await f.write(livre, 0, 4, velho.em + 4);

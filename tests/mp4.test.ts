@@ -1,4 +1,5 @@
 import { closeSync, ftruncateSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -83,6 +84,19 @@ it.each([
   writeFileSync(f, b);
   expect(await indexarMp4(f)).toBe(false);
   expect(readFileSync(f).equals(b)).toBe(true);
+});
+
+it('com o disco cheio no meio do índice, o vídeo volta a ser o que era', async () => {
+  writeFileSync(f, normal());
+  const h = await open(f, 'r');
+  const jeito = Object.getPrototypeOf(h) as { write(...a: unknown[]): Promise<{ bytesWritten: number }> };
+  await h.close();
+  const escrever = jeito.write;
+  vi.spyOn(jeito, 'write').mockImplementation(function (this: object, b: unknown, de: unknown, n: unknown, em: unknown) { return escrever.call(this, b, de, Math.floor(Number(n) / 2), em); });
+  expect(await indexarMp4(f)).toBe(false);
+  vi.restoreAllMocks();
+  expect(readFileSync(f)).toEqual(normal());
+  expect(await indexarMp4(f)).toBe(true);
 });
 
 it('se caiu com o índice novo escrito e ainda sem valer, só troca o antigo', async () => {
