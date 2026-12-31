@@ -22,6 +22,7 @@ import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
 import { Memoria } from './Memoria';
 import { Celular } from './Celular';
+import { Conectores } from './Conectores';
 import { Equipe } from './Equipe';
 import { Habilidades } from './Habilidades';
 import { Icone } from './Icones';
@@ -529,7 +530,7 @@ function VozNoPc({ simples }: { simples?: boolean }) {
 }
 
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
-const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', terminal: 'Terminal', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', terminal: 'Terminal', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins', conectores: 'Conectores' };
 
 function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[number]; tem: boolean }) {
   const [chave, setChave] = useState('');
@@ -907,7 +908,7 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], conectores: ['Conectores', Conectores], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
 /** O que é do computador não aparece no celular. */
 const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], meu_pc: ['Meu PC', MeuPcAba], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
 

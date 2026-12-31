@@ -3,6 +3,7 @@ import { MAX_MONITOR } from './monitores';
 import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
+import { lerListaDeConectores } from './conectores/ligacao';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
 import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
@@ -58,6 +59,7 @@ export function configPadrao(): Config {
     nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
+    conectores: [],
   };
 }
 
@@ -217,5 +219,6 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
       modo: um(t.modo, ['analisar', 'editar'], atual.trabalhador.modo),
     },
     plugins: lista(m.plugins, atual.plugins).filter((p) => /^[a-z0-9-]{1,40}$/.test(p)),
+    conectores: lerListaDeConectores(m.conectores, atual.conectores),
   };
 }

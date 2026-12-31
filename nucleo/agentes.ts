@@ -10,7 +10,7 @@ import type { Provedor, Uso } from './provedores/tipos';
 import { limparPontas, normalizar } from './texto';
 import { novoId, type Config, type Dados } from './tipos';
 
-export const GRUPOS_DO_AGENTE = { arquivos: 'Arquivos e código', terminal: 'Terminal', internet: 'Pesquisar na internet', dia: 'Tarefas, notas e agenda', memoria: 'Memória', plugins: 'Plugins' } as const;
+export const GRUPOS_DO_AGENTE = { arquivos: 'Arquivos e código', terminal: 'Terminal', internet: 'Pesquisar na internet', dia: 'Tarefas, notas e agenda', memoria: 'Memória', plugins: 'Plugins', conectores: 'Conectores' } as const;
 export type GrupoDoAgente = keyof typeof GRUPOS_DO_AGENTE;
 
 /** Um ajudante que a pessoa criou. Vazio em `cerebro`, `modelo` e `pasta` quer dizer "o mesmo do Menoli". */
@@ -119,7 +119,7 @@ const NA_FRENTE = /^(?:abrir_|ler_em_voz_alta$|mandar_para_o_celular$|parar_cort
 /** O que um agente pode usar. Criar ou chamar agentes, ajustes, tela, câmera, mouse e rotinas nunca entram. */
 export function serveAoAgente(f: Pick<Ferramenta, 'nome' | 'grupo'>, grupos: readonly GrupoDoAgente[]): boolean {
   if (f.grupo === 'arquivos') return grupos.includes('arquivos') && !NA_FRENTE.test(f.nome);
-  if (f.grupo === 'terminal' || f.grupo === 'plugins') return grupos.includes(f.grupo);
+  if (f.grupo === 'terminal' || f.grupo === 'plugins' || f.grupo === 'conectores') return grupos.includes(f.grupo);
   return (['internet', 'dia', 'memoria'] as const).some((g) => grupos.includes(g) && DO_GRUPO[g].has(f.nome));
 }
 

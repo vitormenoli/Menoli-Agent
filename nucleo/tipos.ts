@@ -1,3 +1,4 @@
+import type { Conector } from './conectores/ligacao';
 import type { Agente } from './agentes';
 import type { ConfigGravador } from './captura';
 import type { ConfigLimites } from './limites';
@@ -217,6 +218,8 @@ export interface Config {
   nuncaVer: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];
+  /** Como chegar a cada um fica no cofre. Aqui, só o que serve para mostrar. Só os cliques da aba Conectores mudam isto. */
+  conectores: Conector[];
 }
 
 /** Uma forma que o próprio assistente desenhou. As peças são texto, conferido de novo a cada uso. */

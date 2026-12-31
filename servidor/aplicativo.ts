@@ -37,6 +37,7 @@ import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { Agentes, type TrabalhoDeAgente } from '../nucleo/agentes';
+import { ferramentasDosConectores } from '../nucleo/ferramentas/conectores';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../nucleo/ferramentas/habilidades';
 import { paraTela } from '../nucleo/habilidades';
@@ -103,6 +104,7 @@ import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { ferramentasDeCodigo } from './ferramentas/codigo';
 import { ferramentasDeTerminal } from './ferramentas/terminal';
 import { Terminal } from './terminal';
+import { Conectores, mexerNosConectores } from './conectores';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
@@ -250,6 +252,7 @@ export class Aplicativo {
   private readonly busca: Busca;
   private readonly midia: MidiaDoPc;
   private readonly plugins: Plugins;
+  private readonly conectores: Conectores;
   private readonly copias: Copias;
   private readonly assistente: Assistente;
   private readonly pc: PcDeVerdade;
@@ -470,6 +473,7 @@ export class Aplicativo {
         agentes: () => { this.verAgentes(); return this.agentes; },
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
+      ...ferramentasDosConectores({ ligar: (id, sim) => this.conectores.ligar(id, sim), estado: () => this.conectores.estado() }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
       ...ferramentasDaInternet({
         ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
@@ -484,6 +488,11 @@ export class Aplicativo {
       cfg: () => { const c = deposito.ler().config; return { ligado: c.voz.soMinha && c.voz.ouvir === 'embutido', rigor: c.voz.rigor, nome: c.nome, grafias: c.voz.grafias }; },
     });
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
+    this.conectores = new Conectores({
+      deposito, registro: this.registro, cofre, pasta: o.pastaDados, versao: o.versao, mudou: () => this.agendarRetrato(),
+      avisar: (t) => this.emitir({ tipo: 'aviso', titulo: 'Conectores', texto: t, falar: false, tom: 'info' }),
+      imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
+    });
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas,
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
@@ -568,6 +577,7 @@ export class Aplicativo {
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
+    this.conectores.abrir();
     this.celular.abrir();
     this.elo.abrir();
     for (let p = porta; ; p++) {
@@ -852,6 +862,7 @@ export class Aplicativo {
     this.terminais.fechar();
     this.servicos.cancelarTodos();
     this.terminal.fechar();
+    this.conectores.fechar();
     this.administrador.fechar();
     this.vozes.cancelar();
     this.modeloDono.cancelar();
@@ -1361,6 +1372,7 @@ export class Aplicativo {
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
       case 'parar_comando': if (this.terminal.abertos().some((c) => c.numero === m.numero)) await this.terminal.parar(m.numero); return;
       case 'configurar': return this.naFila(() => this.configurar(m.config));
+      case 'conector': return mexerNosConectores(this.conectores, m, responder);
       case 'aparelhos':
         this.aparelhos = {
           noAplicativo: m.noAplicativo === true, pequeno: m.pequeno === true, iniciaSozinho: typeof m.iniciaSozinho === 'boolean' ? m.iniciaSozinho : null,
@@ -1421,9 +1433,11 @@ export class Aplicativo {
     }
   }
 
-  private async configurar(mudanca: unknown, noPedido = false): Promise<void> {
+  private async configurar(cru: unknown, noPedido = false): Promise<void> {
     const { deposito, cofre } = this.o;
     const antes = deposito.ler().config;
+    // Conector só entra, sai e muda pela aba dele.
+    const mudanca = cru && typeof cru === 'object' ? { ...cru, conectores: undefined } : cru;
     const depois = juntarConfig(antes, mudanca);
     // Chave digitada para um servidor não pode ir parar em outro.
     const origem = (u: string) => { try { return new URL(u).origin; } catch { return u; } };
@@ -1475,7 +1489,7 @@ export class Aplicativo {
         instalado: p.grupo !== 'agente' || (p.id === 'codex' ? acharAgente('codex') !== null : this.agentes.some((a) => a.id === p.id && a.caminho !== null)),
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
-      plugins: this.plugins.resumo(d.config.plugins),
+      plugins: this.plugins.resumo(d.config.plugins), conectores: this.conectores.estado(),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
       tela: this.olhos.estado(), camera: this.webcam.estado(), gravador: { ...this.gravador.estado(), existe: this.gravador.existe },

@@ -687,6 +687,29 @@ Dê dez ideias, uma por linha, da mais fácil para a mais trabalhosa de gravar.
 
 Pela descrição ele sabe quando usar. O guia vai até 12 mil letras. Um `SKILL.md` de outro programa também abre, se for um arquivo só: scripts e anexos dele não vêm junto. Habilidade de arquivo não entra no backup.
 
+### Conectores
+
+Um conector me dá ferramentas de outros programas e serviços: usar um navegador, cuidar dos seus repositórios do GitHub, montar uma cena no Blender. Eles seguem o MCP, um padrão aberto que o Claude Desktop, o Claude Code e o Cursor também usam. O que funciona lá costuma funcionar aqui.
+
+Abra Configurações, na aba **Conectores**, e escolha um caminho:
+
+- **Uma sugestão da lista:** Playwright, Context7, DeepWiki, GitHub, Hugging Face e Blender.
+- **Colar o que a documentação mostra:** um endereço (`https://…`), um comando (`npx …` ou `uvx …`) ou o bloco de JSON com `mcpServers`.
+- **Trazer do Claude Desktop:** eu leio a lista dele só quando você clica, e você marca quais vêm.
+
+Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou falar. Depois é só pedir: "abre o site da prefeitura no navegador e acha o edital", "quais issues estão abertas no meu repositório?". "Quais conectores eu tenho?" e "desliga o conector do GitHub" também funcionam falando. Adicionar, apagar e trocar chave é só na aba.
+
+**O que pergunta.** Cada ação mostra um cartão com tudo o que vai ser mandado.
+
+- **Consultar sem perguntar**, em cada conector, libera as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele.
+- Uma ação que pelo nome paga, compra ou apaga pergunta sempre, até com o "Permitir tudo". Com o "Acesso total", só pergunta a que parece mexer com dinheiro.
+- Se a conversa leu algo de fora, a primeira ação que não é só consulta volta a perguntar.
+- Se um conector mudar por dentro uma ação que você tinha deixado livre, ela volta a perguntar, e eu aviso.
+
+**Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
+
+**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv ou do Docker instalado. Um serviço que só entra pelo login no navegador ainda não funciona: use o que aceita uma chave. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+
 ### Modo direto
 
 Desligado por padrão. Ligado, ele vai direto à resposta, dá opinião franca e não repete aviso. Vale para qualquer IA e muda só o estilo: o que cada IA aceita ou recusa continua igual. Diga "ativa o modo direto" ou use a chave em Configurações, na aba Cérebro.

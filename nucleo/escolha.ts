@@ -153,7 +153,9 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
 
   // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim, de uma vez.
   if (p.abertas?.length) {
-    const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * minimo);
+    // Com muitos conectores a conta de cada palavra sobe, e uma só, perdida na descrição de duas ferramentas, não pode bastar.
+    const umaPalavra = Math.log(1 + todas.length / 2) + 0.01;
+    const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, umaPalavra, notas[0]!.nota * minimo);
     // Se as duas que mais combinam já estão abertas, a lista fica como está: mudar uma só já faz muito modelo local reler tudo.
     const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !p.abertas!.includes(x.f.nome));
     // Perto do limite, entram só as que mais combinam: ainda é bem melhor do que recomeçar.
@@ -178,13 +180,24 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   return separar(comPares(vai));
 }
 
-const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins' };
+const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins', conectores: 'conectores' };
+
+/** Até aqui, as ações dos conectores vão pelo nome. Mais que isso pesaria em todo pedido, então vai um resumo e a IA busca por palavras. */
+const NOMES_DE_CONECTOR = 5000;
+const inteira = (f: Ferramenta): string => `${f.nome} (${f.titulo.slice(0, 60)})`;
+function listarConectores(fs: Ferramenta[]): string {
+  const nomes = fs.map(inteira).join(', ');
+  if (nomes.length <= NOMES_DE_CONECTOR) return nomes;
+  const quantas = new Map<string, { nome: string; n: number }>();
+  for (const f of fs) { const c = f.conector ?? { id: f.nome, nome: f.titulo }; quantas.set(c.id, { nome: c.nome, n: (quantas.get(c.id)?.n ?? 0) + 1 }); }
+  return `${[...quantas].map(([id, c]) => `mcp_${id}_* (${c.nome}, ${c.n} ações)`).join(', ')}. Nos que terminam em *, peça com o começo e o que quer fazer em inglês, como "mcp_${[...quantas.keys()][0]} create issue"`;
+}
 
 /** A ferramenta que abre as outras. A descrição tem o nome de todas, abertas ou não, para não mudar no meio da conversa. */
 export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {
   const lista = (Object.keys(GRUPOS) as Array<Ferramenta['grupo']>).flatMap((g) => {
     const fs = todas.filter((f) => f.grupo === g && !SEMPRE.includes(f.nome));
-    return fs.length ? [`${GRUPOS[g]}: ${fs.map((f) => (g === 'plugins' ? `${f.nome} (${f.titulo.slice(0, 60)})` : f.nome)).join(', ')}`] : [];
+    return fs.length ? [`${GRUPOS[g]}: ${g === 'conectores' ? listarConectores(fs) : fs.map((f) => (g === 'plugins' ? inteira(f) : f.nome)).join(', ')}`] : [];
   });
   return {
     nome: PEGAR,
@@ -195,7 +208,20 @@ export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {
 
 /** Quais a IA pediu. Aceita texto ou lista, porque cada modelo escreve de um jeito. */
 export function pedidas(args: unknown, todas: Ferramenta[]): Ferramenta[] {
-  const cru = args && typeof args === 'object' ? Object.values(args).flat().join(' ') : String(args ?? '');
-  const nomes = new Set(cru.toLowerCase().slice(0, 2000).split(/[^a-z0-9_]+/));
-  return todas.filter((f) => nomes.has(f.nome)).slice(0, 12);
+  const cru = (args && typeof args === 'object' ? Object.values(args).flat().join(',') : String(args ?? '')).toLowerCase().slice(0, 2000);
+  const nomes = new Set(cru.split(/[^a-z0-9_]+/));
+  return [...new Set([...todas.filter((f) => nomes.has(f.nome)), ...cru.split(/[,;\n]+/).flatMap((parte) => noConector(parte, todas))])].slice(0, 12);
+}
+
+/** "mcp_github create issue": o começo diz o conector, e o resto, o que ela quer fazer. */
+function noConector(parte: string, todas: Ferramenta[]): Ferramenta[] {
+  const comeco = /\bmcp_[a-z0-9_]+/.exec(parte)?.[0];
+  if (!comeco || todas.some((f) => f.nome === comeco)) return [];
+  const ids = [...new Set(todas.flatMap((f) => f.conector?.id ?? []))].filter((id) => `${comeco}_`.startsWith(`mcp_${id}_`));
+  const id = ids.sort((a, b) => b.length - a.length)[0];
+  if (!id) return [];
+  const dele = todas.filter((f) => f.conector?.id === id);
+  const palavras = new Set(raizes(parte.replace(`mcp_${id}`, ' ').replace(/_/g, ' ')));
+  const notas = dele.map((f) => ({ f, nota: [...ficha(f)].reduce((s, [r, peso]) => s + (palavras.has(r) ? peso : 0), 0) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
+  return (notas.length ? notas.map((x) => x.f) : dele).slice(0, 8);
 }

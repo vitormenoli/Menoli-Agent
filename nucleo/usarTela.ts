@@ -1,5 +1,5 @@
 import { cuidadoCom, CUIDADOS, ehCaptcha, vaiDireto, type Cuidado } from './cuidado';
-import { esquema, validar, type Args } from './esquema';
+import { esquema, validar, type Args, type Esquema } from './esquema';
 import { ErroFerramenta } from './ferramentas/registro';
 import { ErroDaMao, TECLAS, TECLAS_DO_CELULAR, type Alvo, type Area, type Clique, type JanelaVista, type Lugar, type Mexedor, type NoPonto, type Recusa, type Vista } from './maozinha';
 import type { DescricaoFerramenta, Imagem, Mensagem, Passo, PedidoPasso, Uso } from './provedores/tipos';
@@ -72,7 +72,8 @@ const alvo = { type: 'number' as const, description: 'Número do elemento na lis
 const x = { type: 'number' as const, description: 'Só se não estiver na lista: posição na foto, de 0 (esquerda) a 1000 (direita)' };
 const y = { type: 'number' as const, description: 'De 0 (alto) a 1000 (embaixo)' };
 const oQue = { type: 'string' as const, description: 'O que vai acontecer, em poucas palavras, com o texto do botão. Ex.: "abrir o vídeo", "enviar a mensagem"', maxLength: 160 };
-const FERRAMENTAS: DescricaoFerramenta[] = [
+type AcaoNaTela = DescricaoFerramenta & { parametros: Esquema };
+const FERRAMENTAS: AcaoNaTela[] = [
   { nome: 'clicar', descricao: 'Clica em um elemento.', parametros: esquema({ alvo, x, y, o_que: oQue, jeito: { type: 'string', description: 'Padrão: um', enum: ['um', 'dois', 'direito'] } }, ['o_que']) },
   { nome: 'escrever', descricao: 'Escreve um texto. Com alvo, ou x e y, clica no campo antes.', parametros: esquema({ texto: { type: 'string', description: 'O texto', maxLength: 4000 }, alvo, x, y, limpar: { type: 'boolean', description: 'Apaga o que já está no campo' }, enter: { type: 'boolean', description: 'Aperta Enter no fim' } }, ['texto']) },
   { nome: 'tecla', descricao: 'Aperta uma tecla. Em jogos, mande várias chamadas na mesma resposta.', parametros: esquema({ tecla: { type: 'string', description: 'A tecla', enum: [...TECLAS] }, vezes: { type: 'number', description: 'Padrão: 1' }, segurar_ms: { type: 'number', description: 'Para segurar, até 3000' } }, ['tecla']) },
@@ -86,14 +87,14 @@ const FERRAMENTAS: DescricaoFerramenta[] = [
 ];
 
 /** No celular não há janelas para trocar nem atalhos, e o toque longo faz as vezes do botão direito. */
-const FERRAMENTAS_DO_CELULAR: DescricaoFerramenta[] = FERRAMENTAS.filter((f) => f.nome !== 'trocar_janela').map((f) => ({
+const FERRAMENTAS_DO_CELULAR: AcaoNaTela[] = FERRAMENTAS.filter((f) => f.nome !== 'trocar_janela').map((f) => ({
   clicar: { ...f, nome: 'clicar', descricao: 'Toca em um elemento.', parametros: esquema({ alvo, x, y, o_que: oQue, jeito: { type: 'string', description: 'Padrão: um. "direito" é o toque longo', enum: ['um', 'dois', 'direito'] } }, ['o_que']) },
   tecla: { ...f, descricao: 'Aperta um botão do Android: enter (enviar ou buscar, no teclado), voltar, inicio, recentes, backspace.', parametros: esquema({ tecla: { type: 'string', description: 'O botão', enum: [...TECLAS_DO_CELULAR] }, vezes: { type: 'number', description: 'Padrão: 1' } }, ['tecla']) },
   escrever: { ...f, descricao: 'Escreve um texto. Com alvo, ou x e y, toca no campo antes.' },
   rolar: { ...f, descricao: 'Rola a tela ou a lista, ou passa para a próxima página.' },
   arrastar: { ...f, descricao: 'Segura em um ponto e solta em outro: barra deslizante, item de uma lista, peça de jogo.' },
   abrir: { ...f, descricao: 'Abre um aplicativo pelo nome ou um site pelo endereço.', parametros: esquema({ o_que: { type: 'string', description: 'Ex.: "WhatsApp" ou "youtube.com"', maxLength: 300 } }, ['o_que']) },
-} as Record<string, DescricaoFerramenta>)[f.nome] ?? f);
+} as Record<string, AcaoNaTela>)[f.nome] ?? f);
 
 const sistemaDoCelular = (nome: string): string => [
   `Você é a mão de ${nome} no celular Android: vê a tela e toca, escreve e rola pela pessoa, que está assistindo.`,
@@ -203,7 +204,7 @@ export class Operador {
   private caiu = 0;
   private readonly uso: Uso = { entrada: 0, saida: 0 };
 
-  private readonly ferramentas: DescricaoFerramenta[];
+  private readonly ferramentas: AcaoNaTela[];
 
   constructor(private readonly t: Trabalho) { this.ferramentas = t.celular ? FERRAMENTAS_DO_CELULAR : FERRAMENTAS; }
 

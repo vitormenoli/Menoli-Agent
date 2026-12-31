@@ -9,9 +9,8 @@ import { depoisDeConferir, disseQueFez, NADA_FEITO } from './disseQueFez';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Deposito } from './deposito';
-import { validar } from './esquema';
 import { escolherFerramentas, PEGAR, pedidas, pegarFerramentas } from './escolha';
-import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
+import { conferirArgs, descrever, ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
 import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
 import { querVoltar } from './mini';
@@ -105,9 +104,13 @@ const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
+/** Cada conversa tem um número só dela, até entre a janela, o terminal e os agentes: um "sim" dado em uma não vale em outra. */
+let conversasAteAqui = 0;
+const outraConversa = (): number => ++conversasAteAqui;
+
 interface Turno { id: string; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string }
 
-const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'tela'].includes(f.grupo);
+const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'conectores', 'tela'].includes(f.grupo);
 
 /** O programa e a chave da mesma empresa: quem fala "Claude" ou "ChatGPT" não separa os dois. */
 const MESMA_CASA: Record<string, string> = { 'claude-code': 'anthropic', anthropic: 'claude-code', codex: 'openai', openai: 'codex' };
@@ -141,7 +144,7 @@ export class Assistente {
   private erroAberto = 0;
   /** De onde vieram as fontes desta conversa. */
   private vistos = new Set<string>();
-  private conversa = 0;
+  private conversa = outraConversa();
   /** De quando é a conversa que a pessoa acabou de reabrir. A IA precisa saber que o tempo passou. */
   private retomada = '';
   /** O último pedido que entrou na conversa, para dar para tirar. Logo depois de reabrir uma guardada, o código é vazio. */
@@ -221,7 +224,7 @@ export class Assistente {
     return {
       sistema: `${instrucoes(deposito.ler(), this.agora())}\n${escreverNota(novoMomento(this.agora(), deposito.lembrancas.resumo(), [], []), deposito.lembrancas.linhas())}\n${AO_VIVO}`,
       // A foto só chega às IAs da conversa escrita: por aqui ela seria tirada à toa.
-      ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && !f.soImagem).map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros })),
+      ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && f.grupo !== 'conectores' && !f.soImagem).map(descrever),
       sinal: turno.controle.signal,
       ouviu: (texto) => { turno.pedido = texto; turno.sozinho = 0; },
       usar: async (nome, args, sinal) => {
@@ -354,7 +357,7 @@ export class Assistente {
     const f = this.d.registro.obter(nome);
     if (!f) return false;
     if (this.d.registro.nivelDe(f, this.d.deposito.ler().config) === 'bloqueada') { this.avisar(f.titulo, 'Essa ação está bloqueada nas configurações.', 'erro'); return false; }
-    const v = validar(f.parametros, args);
+    const v = conferirArgs(f, args);
     if (!v.ok) { this.avisar(f.titulo, v.erro, 'erro'); return false; }
     if (nome === 'rodar_rotina') { await this.rodarRotina(String(v.args.nome)); return true; }
     const separado = this.semCensura;
@@ -390,7 +393,7 @@ export class Assistente {
     this.viuErro = viuErro;
     this.ultimoGuardado = ultimo;
     this.erroAberto = 0;
-    this.conversa++;
+    this.conversa = outraConversa();
   }
 
   confirmar(id: string, aceita: boolean): void { this.esperando.get(id)?.(aceita); }
@@ -431,7 +434,7 @@ export class Assistente {
     this.retomada = '';
     this.jaFeito = [];
     this.ultimoGuardado = null;
-    this.conversa++;
+    this.conversa = outraConversa();
     // O modo sem censura começa do zero sem fechar a conversa normal, que espera ele acabar.
     if (!this.semCensura) this.d.conversas?.nova();
   }
@@ -672,7 +675,7 @@ export class Assistente {
     for (let n = 0; n < passos; n++) {
       const { passo, id } = await this.passoComReserva(turno, fila, {
         sistema, mensagens: conversa,
-        ferramentas: [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros }))],
+        ferramentas: [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map(descrever)],
       }, dito !== null);
       if (turno.controle.signal.aborted) return null;
       somarUso(uso, passo.uso);
@@ -796,7 +799,7 @@ export class Assistente {
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
     const semEste = f.semEste?.(cru);
     if (semEste) return { texto: semEste, erro: true };
-    const v = validar(f.parametros, cru);
+    const v = conferirArgs(f, cru);
     if (v.ok && turno.origem === 'ia' && !turno.separado) {
       const naoPode = this.travaDoErro(turno, f, v.args);
       if (naoPode) return { texto: naoPode, erro: true };
@@ -828,7 +831,7 @@ export class Assistente {
     const extra = livre ? null : f.perguntar?.(v.args) ?? null;
     const externo = turno.origem === 'ia' && this.temExterno;
     // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
-    const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
+    const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && f.grupo !== 'conectores' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
     const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
     const pedida = !turno.separado && f.liberada?.(v.args, config, quando) === true;
     // Se a pessoa mudou uma ferramenta livre para perguntar, ela quer ver o cartão sempre.

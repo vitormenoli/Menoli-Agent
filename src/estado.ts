@@ -77,11 +77,13 @@ interface Estado {
   rascunho: { texto: string; anexos: string[] } | null;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
+  /** Os conectores do Claude Desktop, depois que a pessoa pediu para procurar. */
+  achados: Extract<DoServidor, { tipo: 'conectores_achados' }>['achados'] | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
+  achados: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -186,6 +188,7 @@ export function receber(m: DoServidor): void {
     case 'conversas': return mudar({ conversas: { busca: m.busca, itens: m.itens, total: m.total, atual: m.atual } });
     case 'conversas_mudaram': return mudar((s) => ({ conversasMudaram: s.conversasMudaram + 1 }));
     case 'mostrar_conversas': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'conversa', buscaDeConversas: m.busca });
+    case 'conectores_achados': return mudar({ achados: m.achados });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'habilidade': return mudar({ habilidade: { id: m.id, texto: m.texto } });
     case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });

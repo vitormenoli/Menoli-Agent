@@ -1,6 +1,7 @@
 import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { juntarConfig } from '../../nucleo/config';
+import { idDoConector, resumir } from '../../nucleo/conectores/ligacao';
 import { Deposito } from '../../nucleo/deposito';
 import { esquema } from '../../nucleo/esquema';
 import { ferramentasDoCriador } from '../../nucleo/criador';
@@ -198,6 +199,18 @@ export function ligarDemo(): void {
   const meiaNoite = new Date().setHours(0, 0, 0, 0);
   passeio(meiaNoite - 3 * 3_600_000, 150);
   passeio(Date.now(), Math.max(3, Math.min(130, Math.floor((Date.now() - meiaNoite) / 60_000))));
+  /** Aqui nada abre: o conector entra na lista com as ações que ele costuma ter. */
+  const mexerNosConectores = (m: Extract<DoCliente, { tipo: 'conector' }>) => {
+    if (m.fazer === 'procurar') return entregar({ tipo: 'conectores_achados', achados: [] });
+    deposito.mudar((d) => {
+      const { config: c } = d;
+      if (m.fazer === 'adicionar') c.conectores = [...c.conectores, { id: idDoConector(m.nome, c.conectores.map((x) => x.id)), nome: m.nome, tipo: m.ligacao.tipo, resumo: resumir(m.ligacao), ligado: true, consultas: false }];
+      if (m.fazer === 'apagar') c.conectores = c.conectores.filter((x) => x.id !== m.id);
+      if (m.fazer === 'ligar' || m.fazer === 'desligar') c.conectores = c.conectores.map((x) => (x.id === m.id ? { ...x, ligado: m.fazer === 'ligar' } : x));
+      if (m.fazer === 'consultas') c.conectores = c.conectores.map((x) => (x.id === m.id ? { ...x, consultas: m.sim } : x));
+    });
+    mandar();
+  };
   // Um escritório de mentira: Ada termina pouco depois de os avisos serem ligados.
   const agentes = [
     { key: 'demo:1', provider: 'claude-code', kind: 'main', name: 'Ada', state: 'working', stateSince: 1, stateReason: 'tool.start', currentTool: 'Edit', projectName: 'site-da-padaria' },
@@ -402,7 +415,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, comandos: [], equipe: { agentes: d.agentes, trabalhos: equipe.trabalhos }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, comandos: [], equipe: { agentes: d.agentes, trabalhos: equipe.trabalhos }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -452,6 +465,7 @@ export function ligarDemo(): void {
       })().catch((e: unknown) => entregar({ tipo: 'aviso', titulo: 'Reunião', texto: e instanceof Error ? e.message : 'Não deu certo.', falar: false, tom: 'erro' }));
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
       case 'desfazer': return void (equipe.quemDesfaz(m.id) ?? assistente).desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
+      case 'conector': return mexerNosConectores(m);
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
       case 'celular': return mexerNoCelular(m.fazer);

@@ -25,6 +25,7 @@ import type { Opiniao } from './opinioes';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
+import type { Ligacao } from './conectores/ligacao';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
 import type { Lembranca } from './lembrancas';
@@ -110,6 +111,7 @@ export interface Retrato {
   provedores: ResumoProvedor[];
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
+  conectores: Record<string, EstadoDoConector>;
   pastaDados: string;
   /** Onde está o programa de cada agente. Nulo quando não está instalado. */
   agentes: Array<{ id: AgenteId; nome: string; caminho: string | null }>;
@@ -125,6 +127,15 @@ export interface Retrato {
   ditado: EstadoDitado;
   /** Quem pesquisa na internet agora, e de quais serviços já existe chave guardada. */
   busca: EstadoBusca;
+}
+
+export interface EstadoDoConector {
+  /** `pronto`: abre sozinho no primeiro uso. `entrar`: o conector quer que a pessoa se identifique. */
+  situacao: 'desligado' | 'abrindo' | 'pronto' | 'aberto' | 'erro' | 'entrar';
+  erro?: string;
+  acoes: Array<{ nome: string; titulo: string; descricao: string; soLe: boolean }>;
+  /** Os nomes das chaves guardadas. Os valores nunca saem do cofre. */
+  campos: string[];
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
@@ -160,6 +171,14 @@ export type DoCliente =
   | { tipo: 'legenda'; fazer: 'parar' }
   /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
+  /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'conector'; fazer: 'adicionar'; nome: string; ligacao: Ligacao }
+  | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar'; id: string }
+  | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }
+  | { tipo: 'conector'; fazer: 'valores'; id: string; valores: Record<string, string> }
+  /** Olha a configuração do Claude Desktop neste PC. */
+  | { tipo: 'conector'; fazer: 'procurar' }
+  | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
@@ -222,6 +241,7 @@ export type DoServidor =
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'fontes'; id: string; fontes: Fonte[] }
+  | { tipo: 'conectores_achados'; achados: Array<{ nome: string; resumo: string; /** Já está na lista dele aqui. */ tem: boolean }> }
   /** Miniaturas do que ele fez neste pedido, para aparecer na conversa. */
   | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }

@@ -55,6 +55,14 @@ Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tem
 - **Ollama**: pela API dele, a única que aceita o tamanho do contexto (`servidor/provedores/ollama.ts`). Se quem responde no endereço for outro servidor, o app usa o padrão da OpenAI.
 - **Claude Code e OpenCode**: pelo programa instalado, sem as ferramentas próprias deles. O pedido de ferramenta vem em texto e é conferido como qualquer outro.
 
+## Conectores (MCP)
+
+`nucleo/conectores/` fala o protocolo e não sabe de Node: `cliente.ts` (as mensagens), `http.ts` (endereços), `esquema.ts` (limpa o que o conector diz das ações), `ligacao.ts` (lê o que a pessoa colou) e `ferramenta.ts` (transforma cada ação em uma ferramenta, com as mesmas travas). `servidor/conectores.ts` abre os programas, guarda as chaves no cofre e liga tudo ao registro de ferramentas.
+
+O cliente tenta primeiro a versão de 28/07/2026, que não guarda conversa entre um pedido e outro, e cai para as anteriores, com `initialize`. Qual delas funcionou fica guardado. A lista de ações também fica: o app abre com ela, e o programa só abre quando uma ação é usada. Depois de 30 minutos parado, ele fecha.
+
+O nome que a IA vê é `mcp_<conector>_<ação>`. Os argumentos chegam como a IA mandou, conferidos por `conferirDeFora`, e aparecem inteiros no cartão.
+
 ## Dados
 
 Ficam em `.menoli`, na sua pasta de usuário, ou em `MENOLI_DADOS`. A gravação usa arquivo temporário e troca de nome, para não deixar o arquivo pela metade.
@@ -79,6 +87,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Ajustes e sugestão do criador com uma IA de verdade escolhendo a ferramenta | **Não testado**: só com IA simulada |
 | Claude Code como agente, em "só analisar" | Testado de verdade |
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
+| Conectores (MCP) | Playwright, arquivos, Context7 e o servidor de exemplo do MCP: abertos de verdade no Linux, com ações rodando. No Windows, no Mac e com a IA escolhendo as ações: testes automáticos com um conector de mentira |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
 | Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada. Vários arquivos e uma pasta de uma vez na Lixeira, e um arquivo preso em outro programa, testados de verdade no Windows |

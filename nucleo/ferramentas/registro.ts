@@ -1,9 +1,10 @@
 import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
-import type { Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
+import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
 import type { ConversaGuardada } from '../conversas';
 import type { Deposito } from '../deposito';
-import type { Args, Esquema } from '../esquema';
+import { conferirDeFora } from '../conectores/esquema';
+import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
 import type { Habilidade } from '../habilidades';
 import type { Fonte } from '../internet';
 import type { Rastro } from '../lembrancas';
@@ -95,6 +96,10 @@ export interface Ferramenta {
   /** Por que este pedido não existe neste sistema. Vem antes de conferir os argumentos, para a resposta dizer o motivo. */
   semEste?(args: unknown): string | null;
   parametros: Esquema;
+  /** Uma ação de conector: a IA vê este esquema, que tem listas e objetos. Para executar, tudo chega como um JSON em `dados`. */
+  deFora?: EsquemaDeFora;
+  /** De qual conector ela veio, e o nome que a pessoa deu a ele. */
+  conector?: { id: string; nome: string };
   nivel: Nivel;
   /** Piso de segurança: a pessoa pode deixar mais rígido que isto, nunca mais solto. */
   nivelMinimo?: 'confirmar';
@@ -112,7 +117,7 @@ export interface Ferramenta {
   botao?(args: Args, config: Readonly<Config>): string | undefined;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
-  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins';
+  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins' | 'conectores';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
   /**
@@ -138,6 +143,16 @@ export interface Ferramenta {
 }
 
 export class ErroFerramenta extends Error {}
+
+/** O que a IA fica sabendo de uma ferramenta. */
+export const descrever = (f: Ferramenta): DescricaoFerramenta => ({ nome: f.nome, descricao: f.descricao, parametros: f.deFora ?? f.parametros });
+
+/** Confere o que a IA mandou, pelo esquema que ela viu. */
+export function conferirArgs(f: Pick<Ferramenta, 'parametros' | 'deFora'>, cru: unknown): ReturnType<typeof validar> {
+  if (!f.deFora) return validar(f.parametros, cru);
+  const v = conferirDeFora(f.deFora, cru);
+  return v.ok ? { ok: true, args: { dados: JSON.stringify(v.args) } } : v;
+}
 
 export class Registro {
   private readonly mapa = new Map<string, Ferramenta>();
