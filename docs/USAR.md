@@ -525,6 +525,25 @@ O app do ChatGPT não deixa outros programas conversarem com ele, mas o Codex, q
 - Se aparecer que falta a conta, rode `codex login` uma vez e entre pelo navegador.
 - Aqui o Codex só escreve texto: comandos, internet e arquivos dele ficam desligados, e as ações passam pelas permissões do Menoli.
 
+### Limites de uso
+
+A bolinha no canto da janela mostra o limite da IA em uso: o anel de fora é a sessão de 5 horas, o de dentro é a semana, e o número é o da sessão. Se a IA em uso não tem limite, como as que rodam no seu PC, ela mostra o do Claude Code ou o do Codex, se você usa um deles. Passe o mouse ou clique para ver todas as suas IAs, quando cada limite renova e quando o número foi visto.
+
+- "Quanto falta do meu limite?" responde com a sessão e a semana. "Mostra os limites de todas as IAs" traz a lista.
+- "Esconde os limites", "mostra meus limites" e "limites no canto de cima" mudam a bolinha. Também está em Configurações, Aparência.
+- Ao passar de 80% e de 95% da sessão, da semana ou do dia, ele avisa uma vez. Com a bolinha escondida, não avisa.
+- No modo mini, a bolinha fica embaixo do núcleo.
+
+| IA | O que ela informa |
+|---|---|
+| Claude Code | Sessão de 5 horas e semana, contando o uso fora do Menoli |
+| Codex | Sessão de 5 horas e semana, contando o uso fora do Menoli |
+| Groq (não testado) | Pedidos por dia e tokens por minuto, a cada resposta |
+| API da Anthropic (não testado) | Pedidos e tokens por minuto, a cada resposta |
+| Outras APIs (não testado) | O que vier na resposta. Muitas não dizem nada, e a lista mostra isso |
+
+O Menoli pergunta ao próprio Claude Code e ao próprio Codex, a cada 5 minutos e quando você abre a lista. Isso não gasta o seu limite. Durante um jogo ou uma gravação ele não pergunta sozinho. Só os números ficam guardados, neste PC.
+
 ### Segunda opinião
 
 Duas IAs respondem à mesma pergunta, sem uma ver a resposta da outra. A sua principal compara as duas, diz onde concordam, onde discordam e com qual ficaria, e as respostas inteiras aparecem lado a lado.

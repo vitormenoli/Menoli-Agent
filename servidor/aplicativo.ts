@@ -90,6 +90,9 @@ import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
+import { textoDoAviso } from '../nucleo/limites';
+import { ferramentasDeLimites } from '../nucleo/ferramentas/limites';
+import { LimitesDoPc, type LigacoesDosLimites } from './limites';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
@@ -124,6 +127,8 @@ export interface Opcoes {
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
   /** Trocado nos testes, para os avisos não demorarem. */
   olharEscritorioMs?: number;
+  /** Só nos testes: quem responde sobre o limite, no lugar dos programas de verdade. */
+  limites?: Partial<Pick<LigacoesDosLimites, 'programa' | 'claude' | 'codex'>>;
   /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
   lugares?: Lugares;
   diario?: DiarioDoPc;
@@ -257,6 +262,8 @@ export class Aplicativo {
   private readonly maozinha: MaozinhaDoPc;
   private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
+  private readonly limites: LimitesDoPc;
+  private limitesVistos = 0;
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -290,6 +297,12 @@ export class Aplicativo {
       nome: () => { const c = deposito.ler().config; return { nome: c.nome, grafias: c.voz.grafias }; },
       aoMudar: () => this.agendarRetrato(),
       aoDesligar: (motivo) => this.emitir({ tipo: 'aviso', titulo: 'Ditado desligado', texto: motivo, falar: false, tom: 'info' }),
+    });
+    const nomeDe = (id: string) => provedorPorId(id)?.nome.replace(/ \((?:CLI|API)\)$/, '') ?? id;
+    this.limites = new LimitesDoPc({
+      arquivo: join(o.pastaDados, 'limites.json'), conhecidos: (id) => provedorPorId(id) !== undefined, programa: acharAgente, mudou: () => this.agendarRetrato(),
+      avisar: (a) => { if (deposito.ler().config.limites.mostrar) this.emitir({ tipo: 'aviso', titulo: 'Limite de uso', texto: textoDoAviso(a, nomeDe(a.limite.provedor), Date.now()), falar: true, tom: 'info' }); },
+      ...o.limites,
     });
     const lugares = o.lugares ?? new Lugares();
     this.reuniao = new ReuniaoDoPc({
@@ -352,6 +365,10 @@ export class Aplicativo {
         reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),
         semPoder: () => this.semReuniao(), terminar: () => void this.reuniao.terminar(), pausar: () => this.reuniao.pausar(), continuar: () => { if (!this.sonsDaReuniao.size) throw new ErroFerramenta('A tela que ouvia a reunião fechou. Clique em Continuar para eu voltar a ouvir.'); this.reuniao.continuar(); }, salvou: () => this.reuniao.descartar(),
       }),
+      ...ferramentasDeLimites({
+        lista: () => this.limites.lista(), olhar: async (ids) => { if (this.semCensura.estado === 'desligado') await this.limites.olhar(ids); }, cerebro: () => deposito.ler().config.cerebro,
+        prontas: () => this.cerebros().filter((c) => c.pronto && c.nuvem).map((c) => ({ id: c.id, nome: nomeDe(c.id) })),
+      }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
@@ -395,7 +412,7 @@ export class Aplicativo {
         if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
         return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
       },
-      provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre),
+      provedor: async (id) => this.criar(id),
     });
     this.celular = new Celular({
       cofre, endereco: o.enderecoTelegram, config: () => deposito.ler().config.celular, mudou: () => this.agendarRetrato(),
@@ -409,7 +426,7 @@ export class Aplicativo {
         deposito: new DepositoDoCelular(deposito), registro: new RegistroDoCelular(this.registro, () => deposito.ler().config.celular), emitir,
         remoto: { ajuda: AJUDA_NO_CELULAR, naoTem: naoTemNoCelular, instrucao: () => instrucaoDoCelular(deposito.ler().config.celular) },
         nomesPrivados: nomesDestePc(), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
-        provedor: async (id) => criarProvedor(id, deposito.ler().config, cofre), prazoConfirmacaoMs: 5 * 60_000,
+        provedor: async (id) => this.criar(id), prazoConfirmacaoMs: 5 * 60_000,
       }),
     });
     this.gravava = gravando(deposito.ler());
@@ -435,6 +452,7 @@ export class Aplicativo {
     this.verAgentes();
     void this.diario.abrir().then(() => this.diario.ligar(this.o.deposito.ler().config.diario));
     void this.reuniao.abrir();
+    void this.limites.abrir();
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
@@ -460,6 +478,7 @@ export class Aplicativo {
       setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
+      setInterval(() => this.olharLimites(), 20_000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
@@ -493,7 +512,7 @@ export class Aplicativo {
       },
       baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
       cerebros: () => this.cerebros(),
-      modelos: (id) => criarProvedor(id, ler(), this.o.cofre).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
+      modelos: (id) => this.criar(id).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
       modelosDeVoz: () => this.modelosDeVoz().catch(() => []),
       convidado: (sim) => this.dono.convidar(sim),
       soDono: async () => {
@@ -724,6 +743,7 @@ export class Aplicativo {
     this.vozEstudio.encerrar();
     this.vigiaDeJogo.fechar();
     this.vigiaDeCopia.fechar();
+    this.limites.guardar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
@@ -938,13 +958,13 @@ export class Aplicativo {
 
   /** A IA que a tela mostrou antes do clique, para ler um texto sem ferramenta nenhuma. O modo sem censura promete que nada sai deste PC. */
   private iaDoClique(para: string, oque: 'resumir' | 'traduzir'): { ia: Provedor; nuvem: boolean } {
-    const { deposito, cofre } = this.o;
+    const { deposito } = this.o;
     const separado = this.semCensura.estado === 'ligado';
     const id = separado ? SEM_CENSURA : deposito.ler().config.cerebro;
     if (id === 'comandos') throw new ErroFerramenta(`Para ${oque} eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.`);
     if (this.semCensura.estado === 'ligando') throw new ErroFerramenta('Espere o modo sem censura terminar de ligar.');
     if (id !== para) throw new ErroFerramenta('A IA mudou depois que a tela mostrou o destino. Confira e clique de novo.');
-    return { ia: separado ? this.livre.provedor(this.semCensura.modelo, false) : criarProvedor(id, deposito.ler().config, cofre), nuvem: !separado && provedorPorId(id)?.grupo !== 'local' };
+    return { ia: separado ? this.livre.provedor(this.semCensura.modelo, false) : this.criar(id), nuvem: !separado && provedorPorId(id)?.grupo !== 'local' };
   }
 
   private async resumirReuniao(para: string): Promise<void> {
@@ -1034,6 +1054,7 @@ export class Aplicativo {
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
+      case 'olhar_limites': return this.semCensura.estado === 'desligado' ? this.limites.olhar(['claude-code', 'codex']) : undefined;
       case 'aprender':
         try {
           if (m.fazer === 'comecar') await this.aprendiz.comecar();
@@ -1217,7 +1238,7 @@ export class Aplicativo {
         if (!texto(m.provedor) || !provedorPorId(m.provedor)) return;
         const { tipo, provedor } = m;
         try {
-          const p = criarProvedor(provedor, deposito.ler().config, cofre);
+          const p = this.criar(provedor);
           if (tipo === 'modelos') return responder({ tipo, provedor, modelos: await p.listarModelos(AbortSignal.timeout(20_000)) });
           const antes = Date.now();
           const r = await p.passo({ sistema: 'Responda só com a palavra: pronto', mensagens: [{ papel: 'usuario', texto: 'Teste de conexão.' }], ferramentas: [], sinal: AbortSignal.timeout(90_000), aoTexto: () => undefined });
@@ -1276,7 +1297,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
@@ -1326,6 +1347,17 @@ export class Aplicativo {
       const texto = this.vigiaDoEscritorio.olhar(lista);
       if (texto) this.emitir({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
     } catch { this.vigiaDoEscritorio.zerar(); } finally { this.olhandoEscritorio = false; }
+  }
+
+  private criar(id: string) { return criarProvedor(id, this.o.deposito.ler().config, this.o.cofre, (l) => this.limites.anotar(l)); }
+
+  /** De cinco em cinco minutos, só com a bolinha à vista, e nunca no meio de um jogo, de uma gravação ou do modo sem censura, que promete não falar com ninguém de fora. */
+  private olharLimites(): void {
+    this.limites.guardar();
+    const { limites, cerebro } = this.o.deposito.ler().config;
+    if (!limites.mostrar || this.semCensura.estado !== 'desligado' || this.gravava || this.jogo.ligado || Date.now() - this.limitesVistos < 5 * 60_000 || ![...this.clientes].some((c) => c.readyState === c.OPEN)) return;
+    this.limitesVistos = Date.now();
+    void this.limites.olhar([cerebro]);
   }
 
   private olharJogo(): void { this.jogo.olhar(this.o.deposito.ler().config.jogoSozinho ? this.jogoAberto() : null, Date.now()); }

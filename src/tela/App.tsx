@@ -4,6 +4,7 @@ import { Cena } from '../cena/Cena';
 import { comecoParecido } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
+import { daBolinha } from '../../nucleo/limites';
 import { acao, configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
@@ -20,6 +21,7 @@ import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
 import { Aprender, FaixaAprender } from './Aprender';
 import { FaixaLegenda, LegendaNaPagina, PedidoDeLegenda } from './Legenda';
+import { BolinhaDosLimites } from './Limites';
 import { FaixaMao, PedidoDaMao } from './Mao';
 import { FaixaReuniao, Reuniao } from './Reuniao';
 
@@ -384,13 +386,14 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const mudo = retrato?.config.voz.falar === 'desligado';
   const ouve = retrato !== null && retrato.config.voz.ouvir !== 'desligado';
   const parado = estado === 'dormindo';
+  const temBolinha = retrato !== null && retrato.config.limites.mostrar && daBolinha(retrato.limites, retrato.config.cerebro) !== null;
   return (
     <>
       {/* Com o teleprompter aberto, o núcleo sai para a placa de vídeo ficar livre. */}
       {!roteiro && <Palco />}
       {!retrato && <Espera />}
       {retrato && (
-        <div className={`tela${gaveta ? ' com-gaveta' : ''}`}>
+        <div className={`tela${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
           <header className="topo">
             <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
@@ -430,6 +433,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
+          <BolinhaDosLimites />
           {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="../#baixar">Baixe o aplicativo</a> para usar de verdade.</p>}
         </div>
       )}

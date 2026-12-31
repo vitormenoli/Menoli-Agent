@@ -1,3 +1,4 @@
+import type { ConfigLimites } from './limites';
 import type { Habilidades } from './habilidades';
 import type { ConfigLegenda } from './legenda';
 import type { ConfigMao } from './mao';
@@ -165,6 +166,8 @@ export interface Config {
   legenda: ConfigLegenda;
   /** Só a velocidade do cursor e qual câmera: ligar é sempre no clique. */
   mao: ConfigMao;
+  /** A bolinha com o limite de uso da IA, no canto da janela. */
+  limites: ConfigLimites;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;
