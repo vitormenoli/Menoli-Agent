@@ -40,7 +40,7 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
 
   return [
     {
-      nome: 'rodar_comando', titulo: 'Rodar um comando no terminal', grupo: 'terminal', nivel: 'confirmar', nivelMinimo: 'confirmar', sai: true, sigilosa: true,
+      nome: 'rodar_comando', naPasta: true, titulo: 'Rodar um comando no terminal', grupo: 'terminal', nivel: 'confirmar', nivelMinimo: 'confirmar', sai: true, sigilosa: true,
       descricao: `Roda um comando no terminal deste computador (${TERMINAIS.map((t) => NOMES[t]).join(', ')}) e devolve o que ele escreveu: git, npm, python, build, testes, winget. Ninguém responde perguntas por ele: use opções como -y. Para ler e editar arquivos, prefira as ferramentas de arquivo.`,
       parametros: esquema({
         comando: { type: 'string', description: 'O comando inteiro, como se escreve no terminal', maxLength: 7500 },

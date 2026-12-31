@@ -3,6 +3,7 @@ import { hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
@@ -35,6 +36,8 @@ import { ferramentasDeCaptura, resultadoDoGravado } from '../nucleo/ferramentas/
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
+import { Agentes, type TrabalhoDeAgente } from '../nucleo/agentes';
+import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../nucleo/ferramentas/habilidades';
 import { paraTela } from '../nucleo/habilidades';
 import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
@@ -70,7 +73,7 @@ import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import type { DaEscuta, DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
-import { ErroProvedor, type Provedor } from '../nucleo/provedores/tipos';
+import { ErroProvedor, type Provedor, type Uso } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Busca } from './busca';
@@ -227,6 +230,8 @@ export class Aplicativo {
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
+  private readonly equipe: Agentes;
+  private readonly pastaDoAgente: (dita: string) => Promise<string>;
   private readonly terminal = new Terminal(() => this.agendarRetrato());
   private readonly busca: Busca;
   private readonly midia: MidiaDoPc;
@@ -413,9 +418,15 @@ export class Aplicativo {
       // O que a pessoa pediu para nunca olhar perde o nome e o título aqui, antes de chegar em quem anota.
       listar: async () => (await (o.janelas ?? this.janelas).listar()).map((j): JanelaVista => (proibida({ titulo: j.titulo, programa: `${j.nome} ${j.processo}` }, deposito.ler().config.nuncaVer) ? { ...j, titulo: '', nome: '', processo: '', segredo: true } : j)),
     });
+    this.pastaDoAgente = async (dita) => {
+      const { caminho, existe } = await lugares.conferir(dita, { acessoArquivos: 'pc', pastasBusca: [] });
+      if (!existe || !(await stat(caminho)).isDirectory()) throw new ErroFerramenta(`Não achei a pasta ${caminho}.`);
+      return caminho;
+    };
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares), ...ferramentasDeCodigo(lugares), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -470,6 +481,12 @@ export class Aplicativo {
         return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
       },
       provedor: async (id) => this.criar(id),
+    });
+    this.equipe = new Agentes({
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(),
+      nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, provedor: async (id, config) => criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)),
+      impede: () => (this.semCensura.estado === 'desligado' ? null : 'No modo sem censura os agentes não trabalham, porque a IA deles pode ser de fora deste PC.'),
+      terminou: (t, { externo, uso }) => this.agenteTerminou(t, externo, uso),
     });
     this.celular = new Celular({
       cofre, endereco: o.enderecoTelegram, config: () => deposito.ler().config.celular, mudou: () => this.agendarRetrato(),
@@ -626,6 +643,7 @@ export class Aplicativo {
     if (porque) return aviso(porque);
     this.desligarSemCensura();
     this.olhos.parar();
+    this.equipe.parar();
     const corte = new AbortController();
     this.ligandoLivre = corte;
     this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
@@ -801,6 +819,7 @@ export class Aplicativo {
     this.assistente.cancelar();
     this.maozinha.fechar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
+    this.equipe.parar();
     this.servicos.cancelarTodos();
     this.terminal.fechar();
     this.vozes.cancelar();
@@ -1109,6 +1128,7 @@ export class Aplicativo {
         this.clientes.add(s);
         this.verAgentes();
         s.send(JSON.stringify({ tipo: 'retrato', retrato: this.retrato() } satisfies DoServidor));
+        for (const pedido of this.equipe.cartoes()) s.send(JSON.stringify({ tipo: 'confirmacao', pedido } satisfies DoServidor));
         void this.mandarPc();
         return;
       }
@@ -1129,7 +1149,7 @@ export class Aplicativo {
         this.maozinha.aquecer();
         return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
-      case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
+      case 'confirmar': if (texto(m.id)) { this.assistente.confirmar(m.id, m.aceita === true); this.equipe.confirmar(m.id, m.aceita === true); } return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();
@@ -1239,7 +1259,12 @@ export class Aplicativo {
         if (m.maior === true && texto(m.modelo) && m.modelo) await this.ligarSemCensura(m.modelo);
         return;
       case 'preparar_voz': return this.aquecerVoz();
-      case 'nova_conversa': return this.assistente.novaConversa();
+      case 'nova_conversa': this.equipe.recomecar(); return this.assistente.novaConversa();
+      case 'agente': {
+        const r = await mexerNosAgentes({ deposito, agentes: this.equipe, pasta: this.pastaDoAgente }, m, new Date());
+        if (r) responder(r);
+        return this.agendarRetrato();
+      }
       case 'habilidade': {
         if (m.fazer === 'soltar') this.assistente.soltarHabilidade();
         const r = mexerNasHabilidades(this.o.deposito, m, new Date());
@@ -1247,7 +1272,7 @@ export class Aplicativo {
         return this.agendarRetrato();
       }
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
-      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.elo.donoDaVolta(m.id) ?? this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.elo.donoDaVolta(m.id) ?? this.equipe.quemDesfaz(m.id) ?? this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
       case 'vozes':
         if (m.pacote !== undefined) {
           const p = PACOTES.find((x) => x.id === m.pacote)?.id;
@@ -1395,7 +1420,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
@@ -1408,6 +1433,14 @@ export class Aplicativo {
       tela: this.olhos.estado(), camera: this.webcam.estado(), gravador: { ...this.gravador.estado(), existe: this.gravador.existe },
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(), elo: this.elo.estado(),
     };
+  }
+
+  /** O relatório aparece na conversa e fica na memória dela, para a pessoa perguntar "o que ele achou?". */
+  private agenteTerminou(t: Readonly<TrabalhoDeAgente>, externo: boolean, uso?: Uso): void {
+    const erro = t.estado === 'erro';
+    this.emitir({ tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(erro ? { erro: true } : {}), ...(uso ? { uso } : {}) });
+    this.emitir({ tipo: 'aviso', titulo: `Agente ${t.nome}`, texto: erro ? `${t.nome} parou com erro.` : `${t.nome} terminou. O relatório está na conversa.`, falar: true, tom: erro ? 'erro' : 'ok' });
+    if (!erro) this.assistente.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo);
   }
 
   private backupDoDia(): void { this.copias.diaria().catch((e: unknown) => console.error('[backup] O backup do dia não saiu:', semConversa(e))); }
