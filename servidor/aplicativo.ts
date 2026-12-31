@@ -1450,7 +1450,8 @@ export class Aplicativo {
         return this.agendarRetrato();
       }
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
-      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.elo.donoDaVolta(m.id) ?? this.equipe.quemDesfaz(m.id) ?? this.terminais.quemDesfaz(m.id) ?? this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'desfazer': if (texto(m.id) && (m.caminho === undefined || texto(m.caminho, 4096))) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.quemFez(m.id).desfazer(m.id, m.caminho), falar: false, tom: 'info' }); return;
+      case 'diferencas': if (texto(m.id)) responder({ tipo: 'diferencas', id: m.id, arquivos: this.quemFez(m.id).diferencas(m.id) }); return;
       case 'vozes':
         if (m.pacote !== undefined) {
           const p = PACOTES.find((x) => x.id === m.pacote)?.id;
@@ -1664,6 +1665,11 @@ export class Aplicativo {
       const texto = this.vigiaDoEscritorio.olhar(lista);
       if (texto) this.emitir({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
     } catch { this.vigiaDoEscritorio.zerar(); } finally { this.olhandoEscritorio = false; }
+  }
+
+  /** De qual conversa é aquele pedido ou aquela ação: do Telegram, do celular pareado, de um agente, de um terminal ou da janela. */
+  private quemFez(id: string): Assistente {
+    return this.celular.conversa.temVolta(id) ? this.celular.conversa : this.elo.donoDaVolta(id) ?? this.equipe.quemDesfaz(id) ?? this.terminais.quemDesfaz(id) ?? this.assistente;
   }
 
   private criar(id: string) { return criarProvedor(id, this.o.deposito.ler().config, this.o.cofre, (l) => this.limites.anotar(l)); }

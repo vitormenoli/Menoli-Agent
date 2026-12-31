@@ -58,7 +58,7 @@ describe('criar e editar', () => {
   it('não desfaz a criação de um arquivo que a pessoa já mudou', async () => {
     const r = await fazer('criar_arquivo', { caminho: 'nota.txt', conteudo: 'um' });
     por('Documents/nota.txt', 'meu texto');
-    expect(await r.desfazer!()).toMatch(/mudou/);
+    await expect(r.desfazer!()).rejects.toThrow('mudou');
     expect(lixo).toEqual([]);
   });
   it('Word e Excel: cria, muda, desfaz e guarda a versão de antes', async () => {
@@ -75,7 +75,7 @@ describe('criar e editar', () => {
     expect(readFileSync(c).equals(antes)).toBe(true);
     await expect(fazer('editar_arquivo', { caminho: c, modo: 'trocar', trecho: 'Nada', novo: 'x' })).rejects.toThrow('Não achei isso');
     await fazer('editar_arquivo', { caminho: c, modo: 'tudo', novo: 'a;b\n1;2' });
-    expect(await r.desfazer!()).toMatch(/mudou/);
+    await expect(r.desfazer!()).rejects.toThrow('mudou');
     const w = await fazer('criar_arquivo', { caminho: 'carta.docx', conteudo: '# Oi' });
     expect(await w.desfazer!()).toContain('Lixeira');
     await expect(fazer('criar_arquivo', { caminho: 'a.pdf', conteudo: 'x' })).rejects.toThrow('pelo aplicativo');
@@ -102,6 +102,21 @@ describe('criar e editar', () => {
     expect(readFileSync(join(casa, 'versoes', readdirSync(join(casa, 'versoes'))[0]!), 'utf8')).toBe('casa azul\r\ncasa verde\r\n');
     await r.desfazer!();
     expect(ler('Documents/a.txt')).toBe('casa azul\r\ncasa verde\r\n');
+  });
+  it('conta o antes e o depois, e o cartão mostra a diferença', async () => {
+    por('Documents/a.txt', 'um\r\ndois\r\n');
+    const f = registro.obter('editar_arquivo')!, c = deposito.ler().config;
+    const args = { caminho: 'a.txt', modo: 'trocar', trecho: 'dois', novo: 'três' };
+    expect(await f.diferenca!(args, c)).toMatchObject({ caminho: join(docs, 'a.txt'), mais: 1, menos: 1 });
+    expect(ler('Documents/a.txt')).toBe('um\r\ndois\r\n');
+    expect((await fazer('editar_arquivo', args)).mudou!.ler()).toEqual({ antes: 'um\r\ndois\r\n', depois: 'um\r\ntrês\r\n' });
+    expect((await fazer('criar_arquivo', { caminho: 'b.txt', conteudo: 'oi' })).mudou).toMatchObject({ caminho: join(docs, 'b.txt') });
+    // O que roda ao abrir aparece inteiro no cartão. Documento do Office não é linha de texto, e senha não aparece.
+    por('Documents/x.bat', 'echo 1'); por('Documents/senhas.txt', 'a');
+    for (const caminho of ['x.bat', 'senhas.txt']) expect(await f.diferenca!({ caminho, modo: 'tudo', novo: 'b' }, c)).toBeNull();
+    const d = await fazer('criar_arquivo', { caminho: 'c.docx', conteudo: 'oi' });
+    expect(d.mudou).toBeUndefined();
+    expect(await f.diferenca!({ caminho: 'c.docx', modo: 'acrescentar', novo: 'b' }, c)).toBeNull();
   });
   it('troca todas as vezes, e o cartão diz quantas', async () => {
     por('Documents/a.txt', 'casa azul\r\ncasa verde\r\n');

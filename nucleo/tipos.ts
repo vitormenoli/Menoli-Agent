@@ -55,6 +55,8 @@ export interface Atividade {
   origem: Origem;
   resultado: 'ok' | 'negada' | 'erro' | 'desfeita';
   podeDesfazer: boolean;
+  /** Mudou um texto, e dá para ver o quê enquanto der para desfazer. */
+  dif?: { caminho: string; mais: number; menos: number; novo?: true };
   /** Foi pedido de longe, pelo Telegram. */
   celular?: true;
 }

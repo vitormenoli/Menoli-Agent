@@ -34,6 +34,7 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
     else if (faz.tipo === 'pronto') { if (faz.p.campos.length) setPreencher(faz.p); else pedir(escreverPronto(faz.p.barra, {})); }
     else if (faz.tipo === 'nova') conversaNova(faz.temporaria);
     else if (faz.tipo === 'conversas') useEstado.setState({ janela: 'conversa' });
+    else if (faz.tipo === 'mudancas') useEstado.setState({ vendoMudancas: faz.id });
     else if (faz.tipo === 'ajustes') useEstado.setState({ janela: 'config', aba: faz.aba });
     else if (faz.tipo === 'projeto') enviar(faz.id ? { tipo: 'projeto', fazer: 'entrar', id: faz.id } : { tipo: 'projeto', fazer: 'sair' });
   };

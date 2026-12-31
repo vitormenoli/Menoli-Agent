@@ -8,7 +8,8 @@ import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
-import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type Continua, type DoTerminal, type EmJson, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
+import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal } from '../nucleo/linhaDeComando';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDePensar } from '../nucleo/pensar';
 import { pedidoDePlano } from '../nucleo/plano';
@@ -63,6 +64,14 @@ function mostrarAgentes(agentes: AgenteNoTerminal[]): void {
   for (const a of agentes) linha(semComandos(`${a.nome}: ${ESTADOS[a.estado]}${a.andamento ? ` (${a.andamento.toLowerCase()})` : ''}${a.pedido ? `, no pedido "${a.pedido.slice(0, 100).replace(/\s+/g, ' ')}"` : `. ${a.faz}`}`));
 }
 
+/** Verde entrou, vermelho saiu, com o sinal na frente para quem não vê a cor. */
+const emCores = (d: Diferenca): string => diferencaEmTexto(d).map((l) => {
+  const t = semComandos(l);
+  return `  ${l[0] === '+' ? pinta('32', t) : l[0] === '-' ? pinta('31', t) : l[0] === ' ' ? t : fraco(t)}`;
+}).join('\n');
+const nomeEConta = (a: ArquivoMudado, nome: string): string => `${semComandos(nome)}${a.novo ? ' (novo)' : ''} ${contaDaDiferenca(a)}`;
+const soONome = (caminho: string): string => caminho.split(/[\\/]/).at(-1)!;
+
 function mostrarConversas(conversas: ResumoDeConversa[], todas: boolean): void {
   if (!conversas.length) return linha('Não achei nenhuma conversa.');
   linha(fraco(todas ? 'Conversas:' : 'Conversas desta pasta:'));
@@ -103,6 +112,7 @@ async function main(): Promise<void> {
   let etapas: string[] = [];
   let achadas: ResumoDeConversa[] = [];
   const passos: string[] = [];
+  let mudou: { id: string; arquivos: ArquivoMudado[] } | null = null;
   const negados: string[] = [];
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
@@ -110,7 +120,7 @@ async function main(): Promise<void> {
   const perguntar = async (p: PedidoConfirmacao): Promise<void> => {
     negados.push(semComandos(p.titulo));
     if (saiu && !saiu.endsWith('\n')) linha();
-    aviso(`\n${pinta('1', semComandos(`${p.titulo}?`))}${p.motivo ? `\n${pinta('33', semComandos(p.motivo))}` : ''}\n${semComandos(p.detalhe).split('\n').map((l) => `  ${l}`).join('\n')}`);
+    aviso(`\n${pinta('1', semComandos(`${p.titulo}?`))}${p.motivo ? `\n${pinta('33', semComandos(p.motivo))}` : ''}\n${p.diferenca ? `  ${semComandos(p.diferenca.caminho)}\n${emCores(p.diferenca)}` : semComandos(p.detalhe).split('\n').map((l) => `  ${l}`).join('\n')}`);
     if (!comPessoa) { negou = true; aviso('Não fiz: sem uma pessoa no terminal, a resposta é não.'); return mandar({ tipo: 'confirmar', id: p.id, aceita: false }); }
     cartao = p.id;
     const desde = Date.now();
@@ -137,6 +147,11 @@ async function main(): Promise<void> {
       case 'agentes': if (uso.json) linha(emJson(m.agentes)); else mostrarAgentes(m.agentes); return listou?.();
       case 'achadas': achadas = m.conversas; if (uso.json) linha(emJson(achadas)); else mostrarConversas(achadas, m.todas === true); return listou?.();
       case 'aberta': if (m.continua) mostrarContinua(m.continua); else linha('Não consegui abrir essa conversa.'); return listou?.();
+      case 'mudou': mudou = m; return;
+      case 'diferencas':
+        for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
+        if (!m.arquivos.length) linha('Nada mudou nos arquivos, ou eu já desfiz.');
+        return listou?.();
       case 'passo': passos.push(semComandos(m.titulo)); return aviso(fraco(`· ${semComandos(m.titulo)}`));
       case 'etapas': {
         // A primeira vez mostra a lista toda. Depois, só o que mudou.
@@ -155,13 +170,17 @@ async function main(): Promise<void> {
       case 'resposta': {
         const texto = semComandos(m.texto).trimEnd();
         if (uso.json) {
-          linha(emJson({ ok: !m.erro && !negou, resposta: texto, ...(m.por ? { por: m.por } : {}), passos, negados, ...(m.uso ? { uso: m.uso } : {}) } satisfies EmJson));
+          linha(emJson({ ok: !m.erro && !negou, resposta: texto, ...(m.por ? { por: m.por } : {}), passos, ...(mudou ? { mudou: mudou.arquivos } : {}), negados, ...(m.uso ? { uso: m.uso } : {}) } satisfies EmJson));
           return acabou?.(m.erro === true);
         }
         if (m.erro && !comPessoa) process.stderr.write(`${texto}\n`);
         else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${texto}`);
         else if (!saiu.endsWith('\n')) linha();
         saiu = '';
+        if (mudou?.id === m.id && comPessoa) {
+          const { arquivos } = mudou, resto = arquivos.length - 4;
+          linha(fraco(`\nMudei ${arquivos.slice(0, 4).map((a) => nomeEConta(a, soONome(a.caminho))).join(', ')}${resto > 0 ? ` e mais ${resto}` : ''}. Para ver: /mudancas`));
+        }
         if (m.plano && comPessoa) linha(fraco(`\nNão mexi em nada. ${m.plano === 'revisao' ? 'Para eu arrumar, escreva: corrige' : 'Para eu começar, escreva: pode fazer'}`));
         return acabou?.(m.erro === true);
       }
@@ -205,6 +224,10 @@ async function main(): Promise<void> {
       if (busca) { await listar({ tipo: 'conversas', ...busca }); await escolher(); continue; }
       if (/^\/agentes$/i.test(l)) { await listar({ tipo: 'agentes' }); continue; }
       if (/^\/projeto$/i.test(l)) { await listar({ tipo: 'projeto' }); continue; }
+      if (/^\/mudan[cç]as$/i.test(l)) {
+        if (mudou) await listar({ tipo: 'mudancas', id: mudou.id }); else linha('Ainda não mudei nenhum arquivo de texto nesta conversa.');
+        continue;
+      }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }

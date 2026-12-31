@@ -298,12 +298,15 @@ Para ver o que ele pretende antes de deixar mexer, escreva `/planejar` e o pedid
 
 Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
-### Voltar um pedido inteiro
+### Ver o que mudou, e voltar
 
+- Mudou um arquivo de texto ou de código? A resposta ganha o botão **Ver mudanças +8 −2**. Ele mostra cada arquivo linha por linha: em verde o que entrou, em vermelho o que saiu. **Desfazer neste arquivo** volta só aquele. No campo de escrever, `/mudancas` abre o último.
+- Quando ele pede para editar um arquivo, o cartão já mostra essas linhas antes de você autorizar. Se houver uma letra invisível no meio do código, ela aparece escrita, como em [U+202E].
 - Quando um pedido muda alguma coisa, a resposta ganha o botão **Desfazer tudo**. Ele volta tudo daquele pedido, da última ação para a primeira: arquivos, pastas, tarefas, lembretes e ajustes.
 - Falando ou escrevendo: "desfaz tudo", "desfaz o que você fez", "desfaz o último pedido". "Desfaz", sozinho, volta só a última ação.
 - Na janela **Conversas**, o botão aparece em cada resposta que ainda dá para voltar, e também no relatório de um agente.
-- Ele diz o que não tem volta, como um comando que já rodou no terminal ou uma mensagem que já saiu.
+- Ele diz o que não tem volta, como um comando que já rodou no terminal ou uma mensagem que já saiu. Se você mexeu no arquivo depois dele, ele não passa por cima do que é seu: avisa e deixa como está.
+- As linhas e o botão valem enquanto o Menoli está aberto. Word, Excel, PowerPoint e PDF não aparecem linha por linha.
 - Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
 - Vale enquanto o Menoli estiver aberto.
 
@@ -462,6 +465,7 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
+| `/mudancas`, dentro de uma conversa | Mostra em verde e vermelho, linha por linha, o que o último pedido mudou nos arquivos. `/desfazer` volta tudo |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |

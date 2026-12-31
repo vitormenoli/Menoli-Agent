@@ -8,6 +8,7 @@ export type FazAtalho =
   | { tipo: 'pedir'; texto: string }
   | { tipo: 'nova'; temporaria?: true }
   | { tipo: 'conversas' }
+  | { tipo: 'mudancas'; id: string }
   | { tipo: 'pronto'; p: ProntoDoConector }
   | { tipo: 'ajustes'; aba: string }
   | { tipo: 'projeto'; id: string };
@@ -21,10 +22,11 @@ const pedir = (texto: string): FazAtalho => ({ tipo: 'pedir', texto });
 const ajustes = (aba: string): FazAtalho => ({ tipo: 'ajustes', aba });
 
 /** O que aparece quando a pessoa digita uma barra no começo do campo. */
-export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'> & Partial<Pick<Retrato, 'config' | 'conectores'>>): Atalho[] {
+export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'> & Partial<Pick<Retrato, 'config' | 'conectores' | 'atividades'>>): Atalho[] {
   const pc = r.aparelho === undefined;
   // Em um projeto com pasta o pedido já está completo. Fora dele falta dizer onde.
   const noProjeto = (id: string): FazAtalho => (r.projetos.some((p) => p.id === r.projeto && p.pasta !== '') ? pedir(`/${id}`) : { tipo: 'escrever', texto: `/${id} ` });
+  const mudou = r.atividades?.find((a) => a.dif && a.podeDesfazer && a.pedido)?.pedido;
   const lista: Atalho[] = [
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
     { id: 'pensar', dica: 'Pensa com calma antes de responder', faz: { tipo: 'escrever', texto: '/pensar ' } },
@@ -32,6 +34,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
+    ...(mudou ? [{ id: 'mudancas', dica: 'O que eu mudei nos arquivos, linha por linha', faz: { tipo: 'mudancas' as const, id: mudou } }] : []),
     { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
     { id: 'modelo', dica: 'Troca a IA ou o modelo', faz: ajustes('cerebro') },

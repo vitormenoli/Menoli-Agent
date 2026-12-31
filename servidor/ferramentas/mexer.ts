@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, parse, relative } from 'n
 import { ErroDeDocumento } from '../../nucleo/documentos/erro';
 import { DOCUMENTOS } from '../../nucleo/documentos/ler';
 import { mudarDocumento, type Modo } from '../../nucleo/documentos/mudar';
+import { comparar, type MudouTexto } from '../../nucleo/diferenca';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
 import { novoId } from '../../nucleo/tipos';
@@ -62,6 +63,9 @@ function comoTexto(b: Buffer): string {
   throw new ErroFerramenta('Esse arquivo não é texto simples em UTF-8, então eu poderia estragar.');
 }
 const comDocumento = <T>(e: unknown): T => { if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message); throw e; };
+
+/** O que aparece em "Ver mudanças". Word, Excel e os outros não são texto, então ficam de fora. */
+const textoMudado = (caminho: string, antes: Buffer | null, depois: Buffer): { mudou?: MudouTexto } => (ehDocumento(caminho) ? {} : { mudou: { caminho, ler: () => ({ antes: antes && comoTexto(antes), depois: depois.toString('utf8') }) } });
 
 /** Tira a pasta e as de dentro só enquanto estiverem vazias. */
 async function tirarVazias(pasta: string): Promise<void> {
@@ -274,10 +278,10 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
           // Falha se alguém criar o mesmo nome neste instante.
           await writeFile(livre, dados, { flag: 'wx' });
           return {
-            texto: `Criei ${livre}.`, rastro: [{ fez: 'criou', caminho: livre }],
+            texto: `Criei ${livre}.`, rastro: [{ fez: 'criou', caminho: livre }], ...textoMudado(livre, null, dados),
             desfazer: async () => {
               if (!(await existe(livre))) return 'Esse arquivo já não está mais lá.';
-              if (!dados.equals(await readFile(livre))) return 'O arquivo mudou depois que eu criei, então deixei como está.';
+              if (!dados.equals(await readFile(livre))) throw new ErroFerramenta('O arquivo mudou depois que eu criei, então deixei como está.');
               await lixeira([livre]);
               return `Mandei ${basename(livre)} para a Lixeira.`;
             },
@@ -301,6 +305,13 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         const vezes = a.modo === 'trocar_todos' && !ehDocumento(alvo) ? comoTexto(await lerTudo(alvo, MAX_EDITAR)).split(String(a.trecho ?? '').replace(/\r?\n/g, '\n')).length - 1 : 0;
         return `${alvo}\n\n${a.modo === 'trocar' || a.modo === 'trocar_todos' ? `Sai${vezes > 1 ? ` (${vezes} vezes)` : ''}:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
       },
+      // O que roda ao abrir aparece inteiro no detalhe, e não só as linhas que mudam.
+      diferenca: async (a, c) => {
+        const alvo = await achar(String(a.caminho), c);
+        if (ehDocumento(alvo) || roda(alvo) || guardaSegredo(alvo)) return null;
+        const antes = comoTexto(await lerTudo(alvo, MAX_EDITAR));
+        return comparar(alvo, antes, mudarOTexto(antes, a).toString('utf8'), 300);
+      },
       executar: async (a, { deposito }) => {
         const alvo = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(alvo)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
@@ -314,9 +325,9 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
           await writeFile(copia, antes, { flag: 'wx', mode: 0o600 });
           await writeFile(alvo, depois);
           return {
-            texto: `Editei ${basename(alvo)}. ${conta ? `${conta} ` : ''}A versão anterior ficou guardada.`, resumo: alvo, rastro: [{ fez: 'editou', caminho: alvo }],
+            texto: `Editei ${basename(alvo)}. ${conta ? `${conta} ` : ''}A versão anterior ficou guardada.`, resumo: alvo, rastro: [{ fez: 'editou', caminho: alvo }], ...textoMudado(alvo, antes, depois),
             desfazer: async () => {
-              if (!(await existe(alvo)) || !depois.equals(await readFile(alvo))) return `O arquivo mudou depois da minha edição, então não mexi. A versão anterior está em ${copia}.`;
+              if (!(await existe(alvo)) || !depois.equals(await readFile(alvo))) throw new ErroFerramenta(`O arquivo mudou depois da minha edição, então não mexi. A versão anterior está em ${copia}.`);
               await writeFile(alvo, antes);
               return `Voltei ${basename(alvo)} para como estava.`;
             },

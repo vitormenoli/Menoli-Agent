@@ -11,6 +11,7 @@ import type { NaFila } from './fila';
 import { CORRIJA } from '../nucleo/noProjeto';
 import { APROVEI } from '../nucleo/plano';
 import type { Previa } from '../nucleo/previa';
+import type { Diferenca } from '../nucleo/diferenca';
 import type { Foto } from '../nucleo/midia';
 import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
@@ -60,6 +61,9 @@ interface Estado {
   testes: Record<string, { ok?: boolean; texto: string }>;
   gasto: number;
   janela: Janela;
+  /** O pedido, ou a ação, com a janela "O que mudou" aberta. */
+  vendoMudancas: string;
+  mudancas: { id: string; arquivos: Diferenca[] } | null;
   aba: string;
   avisoVoz: string;
   /** Texto longo sendo lido em voz alta. `google`: espera um clique, porque o texto iria para fora do PC. */
@@ -103,7 +107,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -211,6 +215,7 @@ export function receber(m: DoServidor): void {
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'conversa_limpa': return mudar(LIMPA);
     case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(reabrir(m.falas));
+    case 'diferencas': return mudar({ mudancas: { id: m.id, arquivos: m.arquivos } });
     case 'nomes': return mudar({ nomes: { busca: m.busca, itens: m.itens } });
     case 'conversas': return mudar({ conversas: { busca: m.busca, projeto: m.projeto, itens: m.itens, total: m.total, atual: m.atual } });
     case 'guia_da_pasta': return mudar({ guiaDaPasta: m });

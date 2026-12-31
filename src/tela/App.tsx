@@ -7,6 +7,7 @@ import { tempoDaMarca } from '../../nucleo/gravacao';
 import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { Voltar } from './Voltar';
+import { DiferencaNaTela, JanelaDeMudancas, VerMudancas } from './Mudancas';
 import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, mudarPlano, recado, useEstado, type Enviado } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
@@ -127,7 +128,7 @@ function Legenda() {
         : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
       {microfoneMudo && servidor === 'dormindo' && <div className="mic-mudo" role="status"><b>Seu microfone está no mudo</b>{microfoneMudo}. Ligue o som nele para eu te ouvir.</div>}
       {carregandoVoz && <p className="autor" role="status">Carregando a voz…</p>}
-      {resposta?.pronta && <Voltar id={resposta.id} />}
+      {resposta?.pronta && <div className="depois"><VerMudancas id={resposta.id} /><Voltar id={resposta.id} /></div>}
       {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
     </div>
   );
@@ -401,11 +402,11 @@ function Confirmacao() {
   const responder = (aceita: boolean, sempre = false) => { if (!aceita || Date.now() - desde.current > 700) enviar({ tipo: 'confirmar', id: p.id, aceita, ...(sempre ? { sempre: true as const } : {}) }); };
   return (
     <Veu aoSair={() => responder(false)}>
-      <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
+      <section className={`confirmar${p.diferenca ? ' larga' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
         <h2 id="conf-t">{p.titulo}?</h2>
         {p.onde && <p className="onde">No seu PC, {p.onde}</p>}
         {p.motivo && <p className="motivo">{p.motivo}</p>}
-        <pre id="conf-d">{p.detalhe}</pre>
+        {p.diferenca ? <div id="conf-d" className="conf-dif"><p className="onde">{p.diferenca.caminho}</p><DiferencaNaTela d={p.diferenca} /></div> : <pre id="conf-d">{p.detalhe}</pre>}
         {p.sempre && <p className="sempre"><button onClick={() => responder(true, true)}>{p.sempre.botao}</button><small>{p.sempre.dica}</small></p>}
         <footer>
           {quantos > 0 && <small className="mais">{quantos === 1 ? 'Mais 1 pedido depois deste' : `Mais ${quantos} pedidos depois deste`}</small>}
@@ -506,6 +507,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       )}
       {janela === 'config' && <Configuracoes />}
       {janela === 'conversa' && <JanelaDeConversas />}
+      <JanelaDeMudancas />
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />

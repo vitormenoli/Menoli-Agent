@@ -11,6 +11,7 @@ import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } fr
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Rastro } from './lembrancas';
+import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './diferenca';
 import type { ProntoDoConector } from './conectores/prontos';
 import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
@@ -30,7 +31,7 @@ import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Mome
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
 import { instrucaoDoProjeto, projetoDaPasta, type GuiaDaPasta, type Projeto } from './projetos';
-import type { DoServidor } from './protocolo';
+import type { DoServidor, PedidoConfirmacao } from './protocolo';
 import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
@@ -203,6 +204,8 @@ export class Assistente {
   private turno: Turno | null = null;
   private esperando = new Map<string, (aceita: boolean, sempre?: boolean) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
+  /** O antes e o depois dos textos que ele mudou. Vive junto com o desfazer. */
+  private mudados = new Map<string, MudouTexto>();
   /** Pedidos que mudaram alguma coisa, do mais antigo para o mais novo. */
   private pedidosFeitos: string[] = [];
   /** O que a pessoa desfez com um clique, e a IA ainda não sabe. */
@@ -603,22 +606,29 @@ export class Assistente {
   /** Esta conversa sabe desfazer aquela ação, ou algo daquele pedido? */
   temVolta(id: string): boolean { return this.desfazeres.has(id) || this.doPedido(id).some((a) => this.desfazeres.has(a.id)); }
 
-  /** `id` de uma ação desfaz só ela. `id` de um pedido desfaz tudo que ele mudou. */
-  async desfazer(id?: string): Promise<string> {
+  /** O que aquela ação ou aquele pedido mudou nos textos, do que veio antes para o que veio depois. */
+  diferencas(id: string): Diferenca[] {
+    const ids = this.mudados.has(id) ? [id] : this.doPedido(id).map((a) => a.id).reverse();
+    return juntarMudancas(ids.flatMap((x) => this.mudados.get(x) ?? []));
+  }
+
+  /** `id` de uma ação desfaz só ela. `id` de um pedido desfaz tudo que ele mudou, ou só o que mudou em um arquivo. */
+  async desfazer(id?: string, caminho?: string): Promise<string> {
     const atividades = this.d.deposito.ler().atividades;
     const alvo = id ? atividades.find((a) => a.id === id) : atividades.find((a) => this.desfazeres.has(a.id));
-    if (id && !alvo) return this.desfazerPedido(id);
+    if (id && !alvo) return this.desfazerPedido(id, caminho);
     if (!alvo || !this.desfazeres.has(alvo.id)) return 'Não tenho nada para desfazer.';
     // "Desfaz" é sobre a última mudança. Se ela não tem volta, desfazer outra mais antiga seria surpresa.
     const depois = id ? undefined : atividades.slice(0, atividades.indexOf(alvo)).find((a) => this.mudou(a));
     if (depois) return `A última coisa que eu fiz foi "${depois.titulo}", e essa não tem como desfazer. Para voltar uma mais antiga, clique na seta ao lado dela em "O que eu fiz".`;
-    return this.voltar(alvo);
+    // Sem ter mexido, continua dando para desfazer.
+    return this.voltar(alvo).catch((e: unknown) => { if (e instanceof ErroFerramenta) return e.message; throw e; });
   }
 
   /** Desfaz tudo que um pedido mudou, da última ação para a primeira. Sem `id`, é o último que mudou alguma coisa. */
-  async desfazerPedido(id = this.pedidosFeitos.at(-1)): Promise<string> {
+  async desfazerPedido(id = this.pedidosFeitos.at(-1), caminho?: string): Promise<string> {
     if (id && this.turno?.id === id) return 'Ainda estou trabalhando nisso. Me pare antes de desfazer.';
-    const feitas = id ? this.doPedido(id) : [];
+    const feitas = id ? this.doPedido(id).filter((a) => caminho === undefined || a.dif?.caminho === caminho) : [];
     if (!feitas.length) return 'Não tenho nada para desfazer.';
     const comVolta = feitas.filter((a) => this.desfazeres.has(a.id));
     const semVolta = [...new Set(feitas.filter((a) => !this.desfazeres.has(a.id) && this.mudou(a)).map((a) => a.titulo))].join(', ');
@@ -631,7 +641,7 @@ export class Assistente {
         return `${ditas.length ? `${contarDitas(ditas)} ` : ''}Parei em "${a.titulo}", que eu não consegui desfazer. ${motivo}`.trim();
       }
     }
-    this.pedidosFeitos = this.pedidosFeitos.filter((x) => x !== id);
+    if (caminho === undefined) this.pedidosFeitos = this.pedidosFeitos.filter((x) => x !== id);
     return `${contarDitas(ditas)}${semVolta ? ` Isto não tem como desfazer: ${semVolta}.` : ''}`;
   }
 
@@ -645,6 +655,7 @@ export class Assistente {
     this.desfazeres.delete(a.id);
     let texto: string;
     try { texto = await fn(); } catch (e) { this.desfazeres.set(a.id, fn); throw e; }
+    this.mudados.delete(a.id);
     this.d.deposito.mudar(() => { a.podeDesfazer = false; a.resultado = 'desfeita'; });
     // Pedido com palavras já entra na conversa. O clique, não.
     if (!this.turno && this.historico.length) this.desfeitas = [...this.desfeitas, `${a.titulo}: ${a.resumo}`].slice(-12);
@@ -1110,9 +1121,11 @@ export class Assistente {
       const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
       if (turno.origem === 'ia' && (turno.negadas.includes(cartao) || turno.negadas.length >= CHEGA_DE_NAO)) return { texto: 'A pessoa já disse não neste pedido, então nem perguntei de novo. Não tente outro caminho para a mesma coisa: diga em uma frase o que ficou sem fazer.', erro: true };
       const botao = extra?.botao ?? f.botao?.(v.args, config);
+      const diferenca = extra ? null : await f.diferenca?.(v.args, config).catch(() => null);
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: extra?.titulo ?? f.titulo,
         ...(botao ? { botao } : {}),
+        ...(diferenca ? { diferenca } : {}),
         detalhe: detalhe + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
         ...(exigencia ? { motivo: exigencia } : suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
         ...(oferta ? { sempre: { botao: oferta.botao, dica: oferta.dica } } : {}),
@@ -1350,7 +1363,7 @@ export class Assistente {
     return origem === 'ia' && foraDoModo(f) ? 'No modo sem censura a IA não usa nada que mande dados para fora do PC. A pessoa pode pedir isso direto.' : null;
   }
 
-  private pedirConfirmacao(turno: Turno, pedido: { titulo: string; detalhe: string; motivo?: string; botao?: string; sempre?: { botao: string; dica: string } }, liberou?: () => void): Promise<boolean> {
+  private pedirConfirmacao(turno: Turno, pedido: Omit<PedidoConfirmacao, 'id'>, liberou?: () => void): Promise<boolean> {
     const id = novoId();
     return new Promise((resolver) => {
       const fim = (aceita: boolean, sempre = false) => {
@@ -1378,9 +1391,15 @@ export class Assistente {
       ...(pedido ? { pedido } : {}), ...(this.d.remoto ? { celular: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}),
     };
     if (r.desfazer && resultado === 'ok') this.desfazeres.set(a.id, r.desfazer);
+    if (r.mudou && a.podeDesfazer && !separado) {
+      const { antes, depois } = r.mudou.ler();
+      const { caminho, mais, menos, novo } = comparar(r.mudou.caminho, antes, depois, 0);
+      this.mudados.set(a.id, r.mudou);
+      a.dif = { caminho, mais, menos, ...(novo ? { novo } : {}) };
+    }
     if (pedido && this.mudou(a)) this.pedidosFeitos = [...this.pedidosFeitos.filter((x) => x !== pedido), pedido].slice(-30);
     const velho = this.desfazeres.size > MAX_DESFAZER ? this.desfazeres.keys().next().value : undefined;
-    if (velho) this.desfazeres.delete(velho);
+    if (velho) { this.desfazeres.delete(velho); this.mudados.delete(velho); }
     this.d.deposito.mudar((d) => {
       d.atividades.unshift(a);
       d.atividades.length = Math.min(d.atividades.length, MAX_ATIVIDADES);
