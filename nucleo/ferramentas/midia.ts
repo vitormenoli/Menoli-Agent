@@ -53,7 +53,10 @@ export function ferramentasDeMidia(olhos: OlhosDeArquivo, imagens?: ImagensVista
       ...base, nome: 'assistir_video', titulo: 'Assistir a um vídeo',
       descricao: `Assiste a um vídeo do PC (${VIDEOS.join(' ')}) ou ouve um áudio (${SONS.join(' ')}): você recebe quadros com o tempo de cada um e a transcrição do que se fala. Para olhar melhor um momento, peça de novo com inicio e fim.`,
       parametros: esquema({ caminho, inicio, fim }, ['caminho']),
-      detalhe: async (a, c) => `${await olhos.achar(String(a.caminho), 'video', c)}\nEle é aberto neste PC. Para a IA vão alguns quadros e o texto do que se fala.`,
+      detalhe: async (a, c) => {
+        if (videoDoYoutube(String(a.caminho))) throw new ErroFerramenta('Isso é um vídeo do YouTube, não um arquivo do PC: use assistir_youtube.');
+        return `${await olhos.achar(String(a.caminho), 'video', c)}\nEle é aberto neste PC. Para a IA vão alguns quadros e o texto do que se fala.`;
+      },
       executar: async (a, ctx) => {
         conferirIa(ctx);
         const real = await olhos.achar(String(a.caminho), 'video', ctx.deposito.ler().config);

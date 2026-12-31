@@ -54,7 +54,8 @@ describe('o passo de cada janela', () => {
 describe('as frases', () => {
   const COMECO = { acao: 'aprender_olhando', args: { fazer: 'comecar' } };
   it('começa', () => { for (const t of ['aprende o que eu vou fazer', 'Aprende isso', 'observa o que eu faço', 'vou te ensinar uma tarefa']) expect(pedidoDeAprender(t, 'parado'), t).toEqual(COMECO); });
-  it('não pega conversa', () => { for (const t of ['aprende inglês comigo', 'aprende que eu gosto de café', 'pronto', 'terminei', 'salva como modo edição', 'cancela']) expect(pedidoDeAprender(t, 'parado'), t).toBeNull(); });
+  it('começa quando a tarefa já vem dita', () => { for (const t of ['aprende como eu exporto o vídeo', 'aprende olhando como eu organizo as fotos']) expect(pedidoDeAprender(t, 'parado'), t).toEqual(COMECO); });
+  it('não pega conversa', () => { for (const t of ['aprende como eu gosto do café', 'aprende como eu sou', 'aprende inglês comigo', 'aprende que eu gosto de café', 'pronto', 'terminei', 'salva como modo edição', 'cancela']) expect(pedidoDeAprender(t, 'parado'), t).toBeNull(); });
   it('termina, desiste e salva só na hora certa', () => {
     expect(pedidoDeAprender('pronto', 'olhando')).toEqual({ acao: 'aprender_olhando', args: { fazer: 'terminar' } });
     expect(pedidoDeAprender('descarta', 'revisar')).toEqual({ acao: 'aprender_olhando', args: { fazer: 'descartar' } });
