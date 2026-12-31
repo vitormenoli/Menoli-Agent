@@ -145,6 +145,35 @@ describe('as ferramentas de verdade', () => {
   });
   afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });
 
+  it('pedido de código e de agente leva sempre o que precisa, também em modelo local e no meio da conversa', () => {
+    const DE_CODIGO: string[][] = [
+      ['roda o node teste.js e me diz se passou', 'rodar_comando'],
+      ['o teste falhou por causa de um erro no soma.js. lê o arquivo, conserta e roda o teste de novo', 'ler_arquivo', 'editar_arquivo', 'rodar_comando'],
+      ['cria um agente chamado Testador que roda o teste do projeto. ele pode usar arquivos e terminal', 'criar_agente'],
+      ['conserta o erro do login.ts', 'editar_arquivo', 'ler_arquivo'],
+      ['arruma o css do menu, está torto', 'editar_arquivo', 'ler_arquivo'],
+      ['cria um componente de botão em React nesse projeto', 'criar_arquivo', 'editar_arquivo'],
+      ['faz uma função que valida cpf no utils.js', 'editar_arquivo', 'ler_arquivo'],
+      ['instala o express nesse projeto', 'rodar_comando'],
+      ['onde fica a função que calcula o frete?', 'procurar_texto'],
+      ['por que esse projeto não compila?', 'rodar_comando', 'ler_arquivo'],
+      ['reinicia o serviço de impressão do Windows como administrador', 'rodar_comando'],
+    ];
+    const erros: string[] = [];
+    let abertas: string[] = [];
+    for (const [texto, ...precisa] of DE_CODIGO) {
+      const jeitos = { nuvem: {}, local: { local: true }, conversa: { local: true, abertas } };
+      for (const [jeito, p] of Object.entries(jeitos)) {
+        const nomes = escolherFerramentas(todas, { texto: texto!, ...p }).abertas.map((f) => f.nome);
+        for (const x of precisa) if (!nomes.includes(x)) erros.push(`${jeito}: ${texto} (faltou ${x})`);
+        if (jeito === 'conversa') abertas = nomes;
+      }
+    }
+    expect(erros).toEqual([]);
+    // Fora de código, o conjunto não vai junto.
+    for (const texto of ['conta uma piada', 'arruma minha agenda de amanhã', 'quanto tá o dólar?']) expect(escolherFerramentas(todas, { texto, local: true }).abertas.map((f) => f.nome)).not.toContain('rodar_comando');
+  });
+
   it('o pedido leva a ferramenta certa quase sempre, e bem menos texto', () => {
     const erros: string[] = [];
     let soma = 0;

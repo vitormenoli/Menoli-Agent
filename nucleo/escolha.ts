@@ -45,6 +45,17 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^mudar_(?:pastas|agente|alcance)$/, ['ver_acessos']],
 ];
 
+/** Quem mexe em código lê, procura, edita e roda no mesmo pedido, e quase nunca diz "editar arquivo". Então vai o conjunto. */
+const CODIGO = ['rodar_comando', 'ler_arquivo', 'editar_arquivo', 'criar_arquivo', 'procurar_texto', 'achar_por_padrao'];
+const EH_CODIGO = [
+  /[\w)-]\.(?:[cm]?[jt]sx?|py|css|scss|html?|json|ya?ml|toml|sh|ps1|bat|php|rb|go|rs|java|kt|cs|cpp|c|h|sql|vue|svelte|ipynb)\b/,
+  /\b(?:codigo|codar|programar|refator\w*|compil\w*|bug|bugs|css|html|javascript|typescript|python|react|node|npm|npx|pnpm|yarn|pip|git|commit|repositorio|backend|frontend|endpoint|api|deploy|lint|sql|regex|terminal|powershell|cmd|bash)\b/,
+  /\b(?:conserta\w*|corrig\w+|arruma\w*|cria\w*|faz|implementa\w*|instala\w*|atualiza\w*|muda\w*|roda\w*|testa\w*|adiciona\w*|onde|explica\w*)\b.*\b(?:projeto|funcao|funcoes|componente|script|testes|biblioteca|dependencia\w*|pacotes?|classe|variavel|modulo)\b/,
+];
+/** Comando do sistema que se pede sem falar em terminal. */
+const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
+const DE_AGENTE = /\b(?:cri\w+|faz\w*|fac\w+|mont\w+|nov[oa]|quero|adiciona\w*)\b[^.]{0,30}\bagentes?\b/;
+
 const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
 /** Como as pessoas pedem, no lugar da palavra que está na descrição. */
 const TROCAS: Array<[RegExp, string]> = [
@@ -139,7 +150,8 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const citadas = p.citadas ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(p.citadas!)) : [];
+  const cita = [p.citadas ?? '', ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : [])].join(' ');
+  const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
   const comPares = (vai: Set<Ferramenta>) => { for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) for (const x of pelosNomes(leva)) vai.add(x); return vai; };
