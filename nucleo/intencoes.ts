@@ -46,6 +46,8 @@ const PAPEIS = 'contratos?|planilhas?|pdfs?|documentos?|apresentac(?:ao|oes)|sli
 /** "acha aquele contrato do aluguel": sabe o assunto, não o nome. "Acha o arquivo X" continua sendo pelo nome. */
 const PELO_ASSUNTO = new RegExp(`^(?:ach[ae]|encontr[ae]|procur[ae]|busca|busque|cade|onde (?:esta|ta|foi parar))(?: (?:pra|para) mim)?(?= (?:(?:o|a|os|as|meus?|minhas?|um|uma|aquel[ea]s?|ess[ea]s?) )*(?:${PAPEIS})\\b| aquel[ea]s? arquivos?\\b| (?:(?:o|um) )?arquivo (?:sobre|que fala)\\b)`);
 
+/** "Acha o contrato e me diz o valor": achar é só o começo, e a IA faz o resto. "Contrato de compra e venda" é um nome só. */
+const E_FAZ_MAIS = /(?:,| e|,? depois| pra| para) (?:depois )?(?:me (?:diz|diga|fala|fale|conta|conte|mostra|mostre|explica|explique|manda|mande|le|leia|resume|resuma|passa|passe|avisa|avise)|(?:ve|veja|olha|olhe|confere|confira|resume|resumir|resuma|le|ler|leia|abre|abrir|abra|edita|editar|edite|soma|somar|some|compara|comparar|compare|explica|explicar|explique|traduz|traduzir|traduza|corrige|corrigir|corrija|copia|copiar|copie|move|mover|mova|renomeia|renomear|renomeie|apaga|apagar|apague|troca|trocar|troque|muda|mudar|mude|coloca|colocar|coloque|poe|escreve|escrever|escreva|cria|criar|crie|faz|fazer|faca|diz|diga|fala|fale|mostra|mostre))(?= |$)/;
 /** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
 function pastaNova(texto: string): string | null {
   let t = texto;
@@ -344,11 +346,14 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   }
 
   // "no Google" e "no Gmail" não são deste computador.
+  const maisQueAchar = E_FAZ_MAIS.test(n);
   const papel = /\b(?:google|internet|web|site|youtube|gmail|e-?mail|drive|whatsapp)\b/.test(n) ? null : depois(PELO_ASSUNTO);
+  if (papel && maisQueAchar) return null;
   const assunto = papel && semGentileza(papel, true);
   if (assunto) return { acao: 'achar_por_assunto', args: { assunto } };
 
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
+  if (arquivo && maisQueAchar) return null;
   const nomeDoArquivo = arquivo && semGentileza(arquivo, true);
   if (nomeDoArquivo) return { acao: 'buscar_arquivos', args: { termo: nomeDoArquivo } };
 
