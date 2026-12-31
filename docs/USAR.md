@@ -834,16 +834,21 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Entrar com a conta.** Alguns serviços, como o Notion e o Linear, pedem que você se identifique. Clique em **Entrar com a conta**: o seu navegador abre na página do serviço, você confere o que está liberando e volta para cá. Eu nunca vejo a sua senha. O acesso fica cifrado neste PC, vai só para aquele conector e se renova sozinho. **Sair da conta** apaga o acesso daqui e avisa o serviço. Se um serviço só aceita aplicativos que ele já conhece, crie uma chave no site dele e clique em **Usar uma chave**.
 
+**Comandos prontos.** Alguns conectores trazem pedidos já escritos, como "revisar este código". Digite `/` no campo de escrever e procure pelo nome do conector. Se o comando precisa de algo, uma janela pergunta. Dá também para escrever direto: `/github-code-review 12`, ou `/github-code-review pr=12 tom="bem calmo"`. No terminal, `/ajuda` mostra os que você tem.
+
+**Arquivos e dados do conector.** Quando um conector guarda recursos, como páginas ou registros, ele ganha duas ações de consulta: listar e ler. É só pedir: "o que tem no conector da empresa?", "lê a página de férias".
+
 **O que pergunta.** Cada ação mostra um cartão com tudo o que vai ser mandado.
 
 - **Consultar sem perguntar**, em cada conector, libera as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele.
 - Uma ação que pelo nome paga, compra ou apaga pergunta sempre, até com o "Permitir tudo". Com o "Acesso total", só pergunta a que parece mexer com dinheiro.
+- O texto de um comando pronto foi escrito por quem fez o conector, então conta como algo que veio de fora.
 - Se a conversa leu algo de fora, a primeira ação que não é só consulta volta a perguntar.
 - Se um conector mudar por dentro uma ação que você tinha deixado livre, ela volta a perguntar, e eu aviso.
 
 **Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
 
-**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
 
 ### Pensar mais ou responder mais rápido
 

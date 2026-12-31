@@ -67,7 +67,7 @@ function Preencher({ p, aoFechar, aoUsar }: { p: ProntoDoConector; aoFechar: () 
   const [valores, setValores] = useState<Record<string, string>>({});
   const pronto = p.campos.every((c) => !c.precisa || valores[c.nome]?.trim());
   return (
-    <Janela titulo={`${p.conector.nome}: ${p.titulo}`} estreita aoFechar={aoFechar}>
+    <Janela titulo={`${p.conector.nome}: ${p.titulo}`} estreita curta aoFechar={aoFechar}>
       <form className="rolar ficha-agente" onSubmit={(e) => { e.preventDefault(); if (pronto) aoUsar(escreverPronto(p.barra, valores)); }}>
         {p.descricao && <p className="dica">{p.descricao}</p>}
         {p.campos.map((c, i) => (

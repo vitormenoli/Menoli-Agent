@@ -1,9 +1,10 @@
 // Abre o aplicativo já empacotado, sem mostrar janela, e confere o servidor, a tela e o motor de voz.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { crc32 } from 'node:zlib';
+import WebSocket from 'ws';
 
 const saida = resolve('instalador');
 const mac = readdirSync(saida).find((p) => /^mac/.test(p) && existsSync(join(saida, p, 'Menoli.app')));
@@ -43,8 +44,35 @@ async function testarExtensao(base, token, dados) {
   throw new Error('A extensão instalou, mas não respondeu em 20 segundos.');
 }
 
+/** Clica e escreve na janela de verdade, pela porta de testes do Chromium. Um clique que passa direto pelo campo não aparece em nenhum outro teste. */
+async function testarCliques(porta) {
+  const alvo = (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((x) => x.type === 'page' && /^http:\/\/127/.test(x.url) && !/[?&]/.test(x.url.split('#')[0]));
+  const ws = new WebSocket(alvo.webSocketDebuggerUrl);
+  await new Promise((ok, falha) => { ws.on('open', ok); ws.on('error', falha); });
+  let n = 0;
+  const mandar = (method, params = {}) => new Promise((ok, falha) => {
+    const id = ++n, prazo = setTimeout(() => falha(new Error(`${method} não respondeu`)), 10_000);
+    ws.on('message', function ler(m) { const r = JSON.parse(String(m)); if (r.id !== id) return; clearTimeout(prazo); ws.off('message', ler); if (r.error) falha(new Error(r.error.message)); else ok(r.result); });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  const valor = async (expression) => (await mandar('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+  const esperar = async (expression, oque) => { for (let i = 0; i < 60; i++) { const v = await valor(expression); if (v) return v; await new Promise((ok) => setTimeout(ok, 250)); } throw new Error(`Na tela, não aconteceu: ${oque}`); };
+  const clicar = async (seletor, oque) => {
+    const [x, y] = await esperar(`(() => { const r = document.querySelector(${JSON.stringify(seletor)})?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null })()`, oque);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await mandar('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
+  };
+  await clicar('.comando textarea', 'o campo aparecer');
+  await esperar(`document.activeElement === document.querySelector('.comando textarea')`, 'o clique levar o cursor para o campo');
+  await mandar('Input.insertText', { text: '/plane' });
+  await clicar('#lista-de-atalhos li', 'a barra abrir o menu');
+  await esperar(`document.querySelector('.comando textarea').value === '/planejar '`, 'o clique no menu escolher o comando');
+  ws.close();
+}
+
+const PORTA_DA_TELA = 4791;
 const dados = mkdtempSync(join(tmpdir(), 'menoli-pacote-'));
-const app = spawn(programa, ['--mute-audio'], { env: { ...process.env, MENOLI_TESTE: '1', MENOLI_DADOS: dados, MENOLI_PORTA: '4790' }, stdio: ['ignore', 'ignore', 'inherit'] });
+writeFileSync(join(dados, 'dados.json'), JSON.stringify({ config: { primeiraVez: false } }));
+const app = spawn(programa, ['--mute-audio', `--remote-debugging-port=${PORTA_DA_TELA}`], { env: { ...process.env, MENOLI_TESTE: '1', MENOLI_DADOS: dados, MENOLI_PORTA: '4790' }, stdio: ['ignore', 'ignore', 'inherit'] });
 let erro = 'O aplicativo não respondeu em 40 segundos.';
 for (let i = 0; i < 160 && app.exitCode === null; i++) {
   await new Promise((ok) => setTimeout(ok, 250));
@@ -59,7 +87,7 @@ for (let i = 0; i < 160 && app.exitCode === null; i++) {
     execFileSync(programa, [join(recursos, 'app.asar', 'dist-app', 'cli.cjs'), 'agentes'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', MENOLI_DADOS: dados }, encoding: 'utf8', timeout: 10_000 });
     console.log('comando menoli respondeu');
     erro = '';
-    try { await testarExtensao(base, s.token, dados); console.log('extensão .mcpb instalada e aberta'); } catch (e) { erro = e.message; }
+    try { await testarCliques(PORTA_DA_TELA); console.log('a tela responde ao mouse e ao teclado'); await testarExtensao(base, s.token, dados); console.log('extensão .mcpb instalada e aberta'); } catch (e) { erro = e.message; }
     break;
   } catch { /* ainda abrindo */ }
 }
