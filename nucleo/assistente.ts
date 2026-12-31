@@ -131,6 +131,8 @@ const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((o
   if (sinal.aborted) fim();
 });
 
+const MESMO_ERRO = 'É o mesmo erro de antes: repetir não adianta. Use outra ferramenta, ou diga à pessoa o que faltou.';
+
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
 export class Assistente {
   /** Conversa normal, guardada de lado enquanto o modo sem censura está ligado. Nulo: modo desligado. */
@@ -668,6 +670,8 @@ export class Assistente {
     };
     // Abrir ferramenta não é agir: não gasta os passos do pedido, mas também não pode virar volta sem fim.
     let aberturas = 0;
+    /** Quantas vezes cada ferramenta deu o mesmo erro neste pedido. */
+    const erros = new Map<string, number>();
     let agiu = false;
     let falhou = false;
     /** O texto da última ferramenta que deu certo, para quando a IA age e não diz nada. */
@@ -711,7 +715,9 @@ export class Assistente {
       const vistas: Array<{ imagens: Imagem[]; legenda: string }> = [];
       if (passo.chamadas.every((c) => c.nome === PEGAR) && aberturas++ < 3) n--;
       for (const c of passo.chamadas) {
-        if (c.nome === PEGAR) {
+        // Modelo pequeno às vezes procura uma ferramenta guardada entre as habilidades.
+        const comoHabilidade = c.nome === 'usar_habilidade' && ferramentas.some((f) => f.nome.includes('_') && f.nome === String((c.args as { nome?: unknown } | null)?.nome).trim());
+        if (c.nome === PEGAR || comoHabilidade) {
           const fs = pedidas(c.args, ferramentas);
           abrir(fs);
           resultados.push({ id: c.id, nome: c.nome, erro: !fs.length, texto: fs.length ? `Abertas: ${fs.map((f) => f.nome).join(', ')}. Use agora.` : 'Nenhuma ferramenta tem esse nome. Use um nome da lista, ou uma das que já estão abertas.' });
@@ -726,7 +732,11 @@ export class Assistente {
         if (!r.erro && !r.externo) feito = (r.fala ?? r.texto).trim().slice(0, 600);
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
-        resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: semNota(this.paraIa(r)) });
+        const texto = semNota(this.paraIa(r));
+        const chave = `${c.nome}|${r.texto}`;
+        const vezes = r.erro ? (erros.get(chave) ?? 0) + 1 : 0;
+        if (vezes) erros.set(chave, vezes);
+        resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: vezes > 1 ? `${texto}\n${MESMO_ERRO}` : texto });
       }
       conversa.push({ papel: 'ferramentas', resultados });
       for (const v of vistas) conversa.push({ papel: 'usuario', texto: v.legenda, imagens: v.imagens });
