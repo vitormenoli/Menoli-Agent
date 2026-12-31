@@ -1,3 +1,4 @@
+import { agentesDoDisco } from './agentes';
 import { configPadrao, juntarConfig } from './config';
 import { habilidadesDoDisco } from './habilidades';
 import { lerRotinas } from './rotinas';
@@ -12,7 +13,7 @@ export function lerDados(cru: string): Dados {
     config: juntarConfig(configPadrao(), j.config),
     desenhos: lista(j.desenhos).filter((d) => typeof d?.id === 'string' && typeof d.nome === 'string' && typeof d.pecas === 'string'),
     tarefas: lista(j.tarefas), lembretes: lista(j.lembretes), compromissos: lista(j.compromissos),
-    notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), habilidades: habilidadesDoDisco(j.habilidades), atividades: lista(j.atividades),
+    notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), habilidades: habilidadesDoDisco(j.habilidades), agentes: agentesDoDisco(j.agentes), atividades: lista(j.atividades),
     ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
     ...(typeof j.aoVivo?.dia === 'string' && Number.isFinite(j.aoVivo.segundos) ? { aoVivo: { dia: j.aoVivo.dia.slice(0, 10), segundos: Math.max(0, j.aoVivo.segundos) } } : {}),
     ...(g && !Number.isNaN(Date.parse(g.inicio)) && (g.fim === undefined || !Number.isNaN(Date.parse(g.fim))) ? { gravacao: {

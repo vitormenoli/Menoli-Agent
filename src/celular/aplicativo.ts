@@ -352,7 +352,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR,
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      servicos: [], comandos: [], plugins: [], agentes: [], pastaDados: '', vozes: semModelo, estudio: {},
+      servicos: [], comandos: [], plugins: [], agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

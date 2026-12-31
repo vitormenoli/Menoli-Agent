@@ -749,6 +749,6 @@ export class ControleDeVoz {
     else if (m.tipo === 'previas') this.previas = m.vozes;
     // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
     else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }
-    else if (m.tipo === 'confirmacao' && !this.aoVivo) this.falante.falar(`Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
+    else if (m.tipo === 'confirmacao' && !this.aoVivo) this.falante.falar(m.pedido.agente ? `O agente ${m.pedido.agente} precisa da sua permissão. Confirme na tela.` : `Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
   }
 }

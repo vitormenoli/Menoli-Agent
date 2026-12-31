@@ -22,6 +22,7 @@ import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
 import { Memoria } from './Memoria';
 import { Celular } from './Celular';
+import { Equipe } from './Equipe';
 import { Habilidades } from './Habilidades';
 import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
@@ -872,7 +873,7 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
 /** O que é do computador não aparece no celular. */
 const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
 

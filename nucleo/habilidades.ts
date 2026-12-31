@@ -24,14 +24,14 @@ export const todasAsHabilidades = (h: Readonly<Habilidades>): Habilidade[] => [
 
 /** Letra que não aparece na tela pode esconder um pedido que a pessoa não viu ao conferir. */
 const INVISIVEL = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\u115f\u1160\u3164\uffa0\u2800\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu;
-const limpar = (t: string): string => t.normalize('NFC').replace(/\r\n?/g, '\n').replace(INVISIVEL, (c) => (c === '\n' ? c : c === '\t' ? '  ' : ''));
-const umaLinha = (t: string, max: number): string => limpar(t).replace(/["“”`<>{}[\]\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+export const limparInvisiveis = (t: string): string => t.normalize('NFC').replace(/\r\n?/g, '\n').replace(INVISIVEL, (c) => (c === '\n' ? c : c === '\t' ? '  ' : ''));
+export const umaLinha = (t: string, max: number): string => limparInvisiveis(t).replace(/["“”`<>{}[\]\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 
 export type Lida = { ok: true; nome: string; descricao: string; texto: string } | { ok: false; porque: string };
 
 /** Lê um arquivo de habilidade: o cabeçalho com nome e descrição, e o texto. É o mesmo formato do SKILL.md. */
 export function lerHabilidade(cru: string): Lida {
-  const t = limpar(cru.replace(/^\ufeff/, '')).trim();
+  const t = limparInvisiveis(cru.replace(/^\ufeff/, '')).trim();
   const partes = /^---[ \t]*\n([\s\S]{0,4000}?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(t);
   if (!partes) return { ok: false, porque: 'Este arquivo não tem o cabeçalho de uma habilidade: três traços, nome, descrição e três traços.' };
   const campos = new Map<string, string>();

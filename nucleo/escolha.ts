@@ -18,7 +18,7 @@ const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
 const CRESCE = 26_500;
-const CRESCE_LOCAL = 22_200;
+const CRESCE_LOCAL = 23_000;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
@@ -41,6 +41,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mexer_janela|mudar_aba|fechar_aba|fechar_programa)$/, ['listar_janelas']],
   [/^(?:rodar|apagar|agendar)_rotina$/, ['listar_rotinas']],
   [/^(?:mudar_forma|ver_formas)$/, ['se_desenhar']],
+  [/^(?:criar|chamar|apagar|parar)_agente$/, ['ver_agentes']],
   [/^mudar_(?:pastas|agente|alcance)$/, ['ver_acessos']],
 ];
 
