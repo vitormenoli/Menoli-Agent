@@ -14,6 +14,8 @@ interface Fontes {
 
 /** Fora do Windows, sair da tela cheia leva um tempo. */
 const ANIMACAO = 1500;
+/** No Windows, a janela que muda de lugar na mesma hora em que sai da tela cheia volta para o monitor de antes. Uma volta do relógio já basta; o resto é folga. */
+const RESPIRO = 60;
 const prender = (v: number, de: number, ate: number): number => Math.round(Math.max(de, Math.min(v, Math.max(de, ate))));
 
 /** A janela grande do próprio Menoli, mexida por voz ou pelo F11. */
@@ -105,7 +107,8 @@ export class MinhaJanela {
     if (!j.isFullScreen()) return;
     const mac = process.platform === 'darwin';
     // O Linux avisa que saiu antes de quem desenha as janelas ficar sabendo, então lá é só o tempo.
-    const saiu = process.platform === 'win32' ? null : new Promise<void>((ok) => { const prazo = setTimeout(ok, mac ? ANIMACAO : 300); if (mac) j.once('leave-full-screen', () => { clearTimeout(prazo); ok(); }); });
+    const espera = mac ? ANIMACAO : process.platform === 'win32' ? RESPIRO : 300;
+    const saiu = new Promise<void>((ok) => { const prazo = setTimeout(ok, espera); if (mac) j.once('leave-full-screen', () => { clearTimeout(prazo); ok(); }); });
     j.setFullScreen(false);
     await saiu;
   }

@@ -89,6 +89,18 @@ describe('no aplicativo', () => {
     await eu.mexer('maximizar'); await eu.mexer('outro_monitor');
     expect([j.b.x, j.cheia, j.maxima]).toEqual([100, false, true]);
   });
+  it('no Windows, espera a saída da tela cheia terminar antes de trocar de monitor', async () => {
+    const de = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      // O Windows devolve a janela ao lugar antigo se ela muda na mesma hora em que sai da tela cheia.
+      let saindo = false;
+      j.setFullScreen = (s) => { if (j.cheia && !s) { saindo = true; setTimeout(() => { saindo = false; }); } j.cheia = s; };
+      j.setBounds = (r) => { if (!saindo) j.b = r; };
+      await eu.mexer('tela_cheia'); await eu.mexer('outro_monitor');
+      expect([j.b.x, j.cheia]).toEqual([2020, true]);
+    } finally { Object.defineProperty(process, 'platform', { value: de }); }
+  });
   it('fica de um lado, minimiza e volta', async () => {
     await eu.mexer('tela_cheia'); await eu.mexer('direita');
     expect([j.b, j.cheia]).toEqual([{ x: 960, y: 0, width: 960, height: 1040 }, false]);
