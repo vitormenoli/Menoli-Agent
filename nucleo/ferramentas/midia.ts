@@ -1,4 +1,5 @@
 import { AVISO_IMAGEM } from '../anexos';
+import { LEGENDA_DA_REGUA, pediuEdicao } from '../edicao';
 import { esquema, type Args } from '../esquema';
 import { contarVisto, emSegundos, LEGENDA_VIDEO, SONS, videoDoYoutube, VIDEOS, type Visto } from '../midia';
 import type { Config } from '../tipos';
@@ -7,7 +8,7 @@ import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 export interface OlhosDeArquivo {
   /** Caminho de verdade, já conferido. Erro se for de um tipo que não dá para ver. */
   achar(pedido: string, especie: 'imagem' | 'video', config: Readonly<Config>): Promise<string>;
-  ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number }, sinal: AbortSignal): Promise<Visto>;
+  ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number; /** Só para imagem. */ regua?: true }, sinal: AbortSignal): Promise<Visto>;
   /** Pergunta sobre um vídeo público do YouTube, sem baixar nada. */
   youtube(codigo: string, pergunta: string, pedaco: { inicio?: number; fim?: number }, sinal: AbortSignal): Promise<string>;
 }
@@ -44,9 +45,10 @@ export function ferramentasDeMidia(olhos: OlhosDeArquivo, imagens?: ImagensVista
       executar: async (a, ctx) => {
         conferirIa(ctx);
         const real = await qualImagem(a, ctx.deposito.ler().config);
-        const v = await olhos.ver(real, 'imagem', {}, ctx.sinal);
+        const regua = pediuEdicao(ctx.pedido);
+        const v = await olhos.ver(real, 'imagem', regua ? { regua } : {}, ctx.sinal);
         imagens?.viu(ctx, real);
-        return { externo: true, imagens: v.imagens, legenda: `Imagem ${nomeDe(real)}. ${AVISO_IMAGEM}`, resumo: nomeDe(real), texto: `Imagem ${nomeDe(real)}, ${v.largura}x${v.altura}. Ela vem na próxima mensagem.` };
+        return { externo: true, imagens: v.imagens, legenda: `Imagem ${nomeDe(real)}.${regua ? ` ${LEGENDA_DA_REGUA}` : ''} ${AVISO_IMAGEM}`, resumo: nomeDe(real), texto: `Imagem ${nomeDe(real)}, ${v.largura}x${v.altura}. Ela vem na próxima mensagem.` };
       },
     },
     {

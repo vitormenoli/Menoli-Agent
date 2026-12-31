@@ -210,7 +210,7 @@ export type DoServidor =
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
-  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao }
+  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
   | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
