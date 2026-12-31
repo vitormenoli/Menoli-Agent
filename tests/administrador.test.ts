@@ -45,7 +45,11 @@ describe.runIf(process.platform === 'win32')('o ajudante de administrador', () =
     const linhas = [...lista.matchAll(/-EncodedCommand ([A-Za-z0-9+/=]+)/g)].map((m) => Buffer.from(m[1]!, 'base64').toString('utf16le'));
     const nome = /NamedPipeClientStream\('\.','(menoli-[0-9a-f]{32})'/.exec(linhas.find((l) => l.includes('NamedPipeClientStream')) ?? '')?.[1];
     expect(nome).toBeTruthy();
-    expect(lista + linhas.join('\n')).not.toMatch(/"?segredo"?\s*[:=]\s*"?[0-9a-f]{64}/);
+    const doAjudante = linhas.find((l) => l.includes('NamedPipeClientStream'))!;
+    // Só o nome da porta e a conta do texto aparecem. O segredo teria 64 letras seguidas.
+    expect(lista + linhas.join('\n')).not.toMatch(/\b[0-9a-f]{64}\b/);
+    // Passa pelo limite antigo do Windows para abrir programas.
+    expect(lista.split(/\r?\n/).find((l) => l.includes(Buffer.from(doAjudante, 'utf16le').toString('base64').slice(0, 200)))!.length).toBeLessThan(2040);
     const entrar = (dir: string) => execFileSync('powershell.exe', ['-NoProfile', '-Command', `try{$c=New-Object IO.Pipes.NamedPipeClientStream('.','${nome}',[IO.Pipes.PipeDirection]::${dir});$c.Connect(300);'entrou'}catch{'fora'};try{New-Object IO.Pipes.NamedPipeServerStream('${nome}');'criou'}catch{'nao criou'}`], { encoding: 'utf8' });
     expect(entrar('InOut')).toMatch(/fora\s+nao criou/);
   }, 30_000);
