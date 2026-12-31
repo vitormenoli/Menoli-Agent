@@ -1,6 +1,7 @@
 import '@fontsource-variable/space-grotesk';
 import './mini.css';
 import { MINI_VAZIA, type EstadoMini } from '../../nucleo/mini';
+import { nivelDoLimite, porCento } from '../../nucleo/limites';
 import { tempoDaMarca } from '../../nucleo/gravacao';
 import { desenhar, parado } from './desenho';
 
@@ -40,6 +41,24 @@ function textoDaFaixa(): string {
 }
 const escrever = (texto: string) => { if (frase.textContent !== texto) frase.textContent = texto; };
 
+/** Sessão no anel de fora e semana no de dentro. O número é o da sessão. */
+function mostrarLimites(): void {
+  const l = e.limites;
+  const caixa = pegar('limites');
+  caixa.hidden = !l || (l.sessao ?? l.semana) === null;
+  if (!l || caixa.hidden) return;
+  for (const [id, raio, v] of [['sessao', 16, l.sessao], ['semana', 12, l.semana]] as const) {
+    const anel = pegar(id);
+    const volta = 2 * Math.PI * raio;
+    anel.setAttribute('stroke-dasharray', `${(v ?? 0) * volta} ${volta}`);
+    anel.setAttribute('class', `cheio ${nivelDoLimite(v ?? 0)}`);
+  }
+  pegar('porcento').textContent = porCento(l.sessao ?? l.semana!);
+  const texto = `Limites do ${l.nome}: ${[l.sessao === null ? '' : `sessão ${porCento(l.sessao)} usado`, l.semana === null ? '' : `semana ${porCento(l.semana)} usado`].filter(Boolean).join(', ')}`;
+  caixa.title = texto;
+  caixa.setAttribute('aria-label', texto);
+}
+
 function mostrar(novo: EstadoMini): void {
   const antes = e;
   e = novo;
@@ -47,6 +66,7 @@ function mostrar(novo: EstadoMini): void {
   mic.hidden = e.microfone === 'fechado';
   mic.classList.toggle('mutado', e.microfone === 'mutado');
   mic.title = e.microfone === 'mutado' ? 'Microfone mutado' : 'Microfone aberto';
+  mostrarLimites();
   const texto = textoDaFaixa();
   escrever(texto);
   clearInterval(relogio);

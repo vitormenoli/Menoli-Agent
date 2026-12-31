@@ -8,6 +8,8 @@ export interface OpcoesCompativel {
   chave?: string;
   modelo: string;
   buscar?: typeof fetch;
+  /** Os cabeçalhos de cada resposta, certa ou errada: alguns contam o limite de uso. */
+  aoResponder?: (ler: (nome: string) => string | null) => void;
 }
 
 interface ChamadaCrua { id?: string; type?: string; index?: number; function?: { name?: string; arguments?: string }; [extra: string]: unknown }
@@ -123,6 +125,7 @@ export class ProvedorCompativel implements Provedor {
       if (init.signal?.aborted) throw e;
       throw new ErroProvedor('rede', `Não consegui falar com ${new URL(this.o.url).host}. O serviço está ligado?`);
     }
+    this.o.aoResponder?.((nome) => r.headers.get(nome));
     if (!r.ok) throw erroPorStatus(r.status, await mensagemDeErro(r, this.o.chave));
     return r;
   }

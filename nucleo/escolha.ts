@@ -66,6 +66,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:avisa\w*|alarme|desperta\w*|timer|cronometro|lembra de|me lembra)\b/, 'lembrete avisar vigiar'],
   [/\b(?:reuniao|consulta|marca\w*|agenda\w*)\b/, 'compromisso agenda'],
   [/\b(?:traduz\w*|traducao|subtitul\w*|caption\w*)\b/, 'legenda'],
+  [/\b(?:limites?|cota|franquia|plano)\b/, 'limites limite sessao semana'],
   [/\b(?:maos?|webcam|cameras?|gestos?)\b/, 'mao camera'],
   [/\b(?:me ve|me vendo|me olha|me enxerga|olha (?:pra|para) mim|segurando|mostrando|minha (?:cara|roupa|camisa|camiseta|aparencia|mesa)|meu (?:rosto|cabelo|look|quarto|cenario|setup))\b/, 'camera webcam olhar'],
   [/\b(?:reuniao|reunioes|call|chamada|ligacao|aula|palestra|entrevista)\b/, 'reuniao anotar escrito'],

@@ -743,6 +743,8 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo.</small></div>}
       {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}
+      {!simples && <Chave nome="Mostrar os limites de uso" dica="Uma bolinha no canto com quanto você já usou da sessão e da semana da IA. Aparece quando uma das suas IAs informar o limite." ligada={c.limites.mostrar} aoMudar={(mostrar) => configurar({ limites: { mostrar } })} />}
+      {!simples && c.limites.mostrar && <div className="campo"><span>Canto dos limites</span><Escolha nome="Canto dos limites" valor={c.limites.canto} opcoes={[['cima-esquerda', 'Em cima, à esquerda'], ['cima-direita', 'Em cima, à direita'], ['baixo-esquerda', 'Embaixo, à esquerda'], ['baixo-direita', 'Embaixo, à direita']]} aoMudar={(canto) => configurar({ limites: { canto } })} /></div>}
     </div>
   );
 }

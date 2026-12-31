@@ -7,7 +7,7 @@ export class ProvedorAnthropic implements Provedor {
   readonly id = 'anthropic';
   private readonly cliente: Anthropic;
 
-  constructor(private readonly chave: string, private readonly modelo: string, baseURL = 'https://api.anthropic.com') {
+  constructor(private readonly chave: string, private readonly modelo: string, baseURL = 'https://api.anthropic.com', private readonly aoResponder?: (ler: (nome: string) => string | null) => void) {
     // authToken nulo impede o SDK de pegar outro login do ambiente sem a pessoa saber.
     this.cliente = new Anthropic({ apiKey: chave, authToken: null, baseURL, maxRetries: 1 });
   }
@@ -37,6 +37,8 @@ export class ProvedorAnthropic implements Provedor {
       }, { signal: p.sinal });
       fluxo.on('text', (t) => p.aoTexto(t));
       m = await fluxo.finalMessage();
+      const { response } = fluxo;
+      if (response) this.aoResponder?.((nome) => response.headers.get(nome));
     } catch (e) {
       if (p.sinal.aborted) throw e;
       throw this.traduzir(e);
@@ -63,6 +65,7 @@ export class ProvedorAnthropic implements Provedor {
 
   private traduzir(e: unknown): Error {
     if (e instanceof Anthropic.APIConnectionError) return new ErroProvedor('rede', 'Não consegui falar com a API do Claude. A internet está funcionando?');
+    if (e instanceof Anthropic.APIError && e.headers) { const { headers } = e; this.aoResponder?.((nome) => headers.get(nome)); }
     if (e instanceof Anthropic.APIError && e.status) return erroPorStatus(e.status, esconderChaves(e.message, this.chave));
     return new ErroProvedor('servidor', 'A API do Claude respondeu de um jeito inesperado.');
   }

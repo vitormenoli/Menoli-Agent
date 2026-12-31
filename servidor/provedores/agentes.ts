@@ -1,3 +1,4 @@
+import { doEventoDoClaude, type Limite } from '../../nucleo/limites';
 import { APELIDOS_DO_CLAUDE } from '../../nucleo/modelos';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
 import { randomUUID } from 'node:crypto';
@@ -62,7 +63,7 @@ export function travarCodex(recursos: string, ajuda: string, semEstes: readonly 
   return ['--sandbox', 'read-only', ...OPCOES_DO_CODEX.filter((o) => tem(o[0]!)).flat(), ...[...nomes.filter((n) => MAOS_DO_CODEX.test(n)).map((n) => `features.${n}=false`), ...extras.filter((x) => !semEstes.includes(x.split('=')[0]!))].flatMap((x) => ['-c', x])];
 }
 
-export interface EventoAgente { texto?: string; ferramenta?: string; final?: { texto: string; erro: boolean; negadas: number }; uso?: Uso }
+export interface EventoAgente { texto?: string; ferramenta?: string; final?: { texto: string; erro: boolean; negadas: number }; uso?: Uso; limites?: Limite[] }
 
 /** Traduz uma linha JSON do Claude Code ou do OpenCode. Formato conferido com as versões 2.1 e 2.6. */
 export function lerEvento(id: CerebroAgente, linha: string): EventoAgente | null {
@@ -88,6 +89,7 @@ export function lerEvento(id: CerebroAgente, linha: string): EventoAgente | null
     const uso = (e.message?.content as Array<{ type: string; name?: string }> | undefined)?.find((b) => b.type === 'tool_use');
     return uso ? { ferramenta: uso.name ?? 'ferramenta' } : null;
   }
+  if (e.type === 'rate_limit_event') { const limites = doEventoDoClaude(e, Date.now()); return limites.length ? { limites } : null; }
   if (e.type === 'result') return {
     final: { texto: String(e.result ?? e.errors?.[0] ?? ''), erro: Boolean(e.is_error), negadas: Array.isArray(e.permission_denials) ? e.permission_denials.length : 0 },
     uso: { entrada: (e.usage?.input_tokens ?? 0) + (e.usage?.cache_read_input_tokens ?? 0) + (e.usage?.cache_creation_input_tokens ?? 0), saida: e.usage?.output_tokens ?? 0 },
@@ -160,7 +162,7 @@ async function correr(programa: string, args: string[], sinal: AbortSignal): Pro
 }
 
 export class ProvedorAgente implements Provedor {
-  constructor(readonly id: CerebroAgente, private readonly modelo: string) {}
+  constructor(readonly id: CerebroAgente, private readonly modelo: string, private readonly aoLimite?: (l: Limite[]) => void) {}
 
   async listarModelos(sinal: AbortSignal): Promise<string[]> {
     const programa = this.programa();
@@ -236,6 +238,7 @@ export class ProvedorAgente implements Provedor {
     const separador = new SeparadorDeAcoes((t) => p.aoTexto(t), p.ferramentas.map((f) => f.nome));
     let recebeu = false;
     const fim = await conversarComAgente(this.id, proc, entrada, p.sinal, (e) => {
+      if (e.limites) this.aoLimite?.(e.limites);
       if (!e.texto) return;
       recebeu = true;
       separador.receber(e.texto);

@@ -6,6 +6,7 @@ import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
 import type { EstadoJogo } from './jogo';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
+import type { Limite } from './limites';
 import type { EstadoMao } from './mao';
 import type { EstadoReuniao } from './reuniao';
 import type { EstadoTela } from './ferramentas/tela';
@@ -58,6 +59,8 @@ export interface Retrato {
   legenda: EstadoLegenda;
   /** `tem`: só o aplicativo para Windows sabe abrir a câmera e levar janelas. O modelo que enxerga a mão é baixado uma vez. */
   mao: EstadoMao & { tem: boolean; modelo: EstadoVozes };
+  /** O último número de cada limite de uso que uma IA informou. */
+  limites: Limite[];
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
@@ -97,6 +100,8 @@ export type DoCliente =
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
+  /** Abriram a lista de limites: pergunta de novo a quem responde sem gastar uso. */
+  | { tipo: 'olhar_limites' }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
   | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }

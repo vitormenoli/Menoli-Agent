@@ -1,4 +1,5 @@
 import { cortarFrase, type EstadoMini } from '../nucleo/mini';
+import { daBolinha, venceu, type Limite } from '../nucleo/limites';
 import { estadoVisual, useEstado } from './estado';
 
 type Estado = ReturnType<typeof useEstado.getState>;
@@ -9,6 +10,8 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
   const ultima = s.falas.at(-1);
   const d = s.retrato?.ditado;
   const r = s.retrato?.reuniao;
+  const b = c?.limites?.mostrar ? daBolinha(s.retrato?.limites ?? [], c.cerebro) : null;
+  const usado = (l: Limite | null) => l && (venceu(l, Date.now()) ? 0 : l.usado);
   return {
     estado: estadoVisual(s),
     frase: cortarFrase((s.escutando && s.parcial) || (s.servidor !== 'dormindo' && s.passo) || ultima?.texto || ''),
@@ -17,6 +20,7 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
     cartao: s.confirmacao !== null || r?.etapa === 'pedido' || s.retrato?.legenda?.etapa === 'pedido' || s.retrato?.mao?.etapa === 'pedido', jogo: s.retrato?.jogo?.ligado === true,
     ditado: d?.ligado ? { programa: d.programa, aviso: d.aviso } : null,
     reuniao: r?.etapa === 'anotando' || r?.etapa === 'pausada' ? { tempo: r.tempo, desde: r.desde } : null,
+    limites: b && { nome: s.retrato?.provedores.find((p) => p.id === b.provedor)?.nome.replace(/ \((?:CLI|API)\)$/, '') ?? '', sessao: usado(b.sessao), semana: usado(b.semana) },
   };
 }
 
