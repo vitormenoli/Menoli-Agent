@@ -82,7 +82,9 @@ export interface Retrato {
   /** O comando `menoli` no terminal da pessoa. */
   comandoMenoli: { existe: boolean; ligado: boolean };
   /** Os comandos que ele deixou rodando no terminal. */
-  comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number }>;
+  comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number; administrador?: true }>;
+  /** O ajudante que roda comandos como administrador. */
+  administrador: { existe: boolean; aberto: boolean };
   provedores: ResumoProvedor[];
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
@@ -161,6 +163,7 @@ export type DoCliente =
   | { tipo: 'parar_comando'; numero: number }
   /** Todos vêm de um clique. Com `id` em `salvar`, muda o que já existe. */
   | { tipo: 'comando_menoli'; ligar: boolean }
+  | { tipo: 'fechar_administrador' }
   | { tipo: 'agente'; fazer: 'salvar'; id?: string; agente: unknown }
   | { tipo: 'agente'; fazer: 'apagar' | 'parar'; id: string }
   | { tipo: 'agente'; fazer: 'mandar'; id: string; pedido: string }

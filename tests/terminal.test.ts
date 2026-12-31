@@ -11,7 +11,9 @@ import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo } from '../nucleo/provedores/tipos';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentasDeCodigo, padraoParaRegex } from '../servidor/ferramentas/codigo';
+import type { Administrador } from '../servidor/administrador';
 import { ferramentasDeTerminal } from '../servidor/ferramentas/terminal';
+import { soPermitido } from '../nucleo/ferramentas/ajustes';
 import { Lugares } from '../servidor/lugares';
 import { limparSaida, montar, Saida, Terminal } from '../servidor/terminal';
 
@@ -125,6 +127,45 @@ describe('rodar comando', () => {
     await expect(detalhe({ comando: 'ls', pasta: join(casa, 'nada') })).rejects.toThrow('Não achei');
     const longo = `echo ${'x'.repeat(5000)}FIM`;
     expect(await detalhe({ comando: longo, pasta: site() })).toContain('FIM');
+  });
+});
+
+describe('o comando como administrador', () => {
+  const montarCom = (ligado: boolean, abrir: () => Promise<void> = async () => undefined, existe = true) => {
+    let vezes = 0;
+    const ajudante = { existe, aberto: false, abrir: async () => { vezes++; await abrir(); } } as unknown as Administrador;
+    const f = ferramentasDeTerminal(terminal, new Lugares(casa, [join(casa, 'fechada')], false), { ligado: () => ligado, ajudante })[0]!;
+    const rodar = (pedido: string, args: Record<string, unknown> = {}) => f.executar({ comando: 'echo oi', administrador: true, pasta: site(), ...args }, { deposito, agora: () => new Date(), sinal: corte.signal, origem: 'ia', pedido, conversa: 0 } as never);
+    return { f, rodar, vezes: () => vezes };
+  };
+
+  it('desligado, recusa antes do cartão e não chama o Windows', async () => {
+    const m = montarCom(false);
+    await expect((async () => m.f.detalhe!({ comando: 'echo oi', administrador: true, pasta: site() }, deposito.ler().config))()).rejects.toThrow('Permissões');
+    await expect(m.rodar('x')).rejects.toThrow('desligados');
+    await expect(montarCom(true, undefined, false).rodar('x')).rejects.toThrow('só existe no Windows');
+    expect(m.vezes()).toBe(0);
+    expect(terminal.todos()).toHaveLength(0);
+  });
+
+  it.runIf(WINDOWS)('o cartão diz que é administrador, e recusar o aviso não faz ele voltar no mesmo pedido', async () => {
+    const m = montarCom(true, async () => { throw new Error('A pessoa não aceitou'); });
+    expect(await m.f.detalhe!({ comando: 'echo oi', administrador: true, pasta: site() }, deposito.ler().config)).toContain('COMO ADMINISTRADOR. O Windows vai perguntar');
+    expect(await m.f.detalhe!({ comando: 'echo oi', pasta: site() }, deposito.ler().config)).not.toContain('ADMINISTRADOR');
+    await expect(m.rodar('faz isso')).rejects.toThrow('não aceitou');
+    await expect(m.rodar('faz isso')).rejects.toThrow('já recusou');
+    expect(m.vezes()).toBe(1);
+    await expect(m.rodar('tenta de novo')).rejects.toThrow('não aceitou');
+    expect(m.vezes()).toBe(2);
+    await expect(m.rodar('outro', { terminal: 'bash' })).rejects.toThrow('PowerShell ou no cmd');
+    expect(terminal.todos()).toHaveLength(0);
+  });
+
+  it('vem desligado, e falando só dá para desligar', () => {
+    expect(new Deposito().ler().config.administrador).toBe(false);
+    expect(juntarConfig(deposito.ler().config, { administrador: 'sim' }).administrador).toBe(false);
+    expect(() => soPermitido({ administrador: true })).toThrow();
+    expect(() => soPermitido({ administrador: false })).not.toThrow();
   });
 });
 

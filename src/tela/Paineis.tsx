@@ -136,11 +136,12 @@ export function PainelRegistro() {
           </ul>
         </section>
       )}
-      {r.comandos.length > 0 && (
+      {(r.comandos.length > 0 || r.administrador.aberto) && (
         <section className="painel">
           <h2>Terminal</h2>
           <ul className="servicos">
-            {r.comandos.map((c) => <li key={c.numero} className="rodando"><div className="linha" title={c.comando}><b>{c.comando}</b><span>Comando {c.numero}, em {c.pasta}</span></div><button aria-label={`Parar o comando ${c.numero}`} title="Parar" onClick={() => enviar({ tipo: 'parar_comando', numero: c.numero })}><Icone n="parar" /></button></li>)}
+            {r.administrador.aberto && <li className="administrador"><div className="linha"><b>Administrador aberto</b><span>Comandos podem mudar o Windows inteiro</span></div><button onClick={() => enviar({ tipo: 'fechar_administrador' })}>Encerrar</button></li>}
+            {r.comandos.map((c) => <li key={c.numero} className="rodando"><div className="linha" title={c.comando}><b>{c.comando}</b><span>Comando {c.numero}{c.administrador && ', como administrador'}, em {c.pasta}</span></div><button aria-label={`Parar o comando ${c.numero}`} title="Parar" onClick={() => enviar({ tipo: 'parar_comando', numero: c.numero })}><Icone n="parar" /></button></li>)}
           </ul>
         </section>
       )}
