@@ -16,6 +16,34 @@ function claridade(video: HTMLVideoElement, c: CanvasRenderingContext2D): number
   return s / (data.length / 4) / 3;
 }
 
+/** A prévia é espelhada, como em um espelho. A foto não: senão a IA leria tudo ao contrário. */
+function fotografar(imagem: CanvasImageSource, largura: number, altura: number): string {
+  const e = Math.min(1, LADO / Math.max(largura, altura));
+  const foto = document.createElement('canvas');
+  [foto.width, foto.height] = [Math.round(largura * e), Math.round(altura * e)];
+  foto.getContext('2d')!.drawImage(imagem, 0, 0, foto.width, foto.height);
+  return foto.toDataURL('image/jpeg', 0.85).split(',')[1]!;
+}
+
+/** Segura a câmera aberta, sem mostrar nem guardar nada, e entrega uma foto de agora quando pedem. */
+export function ficarLigada(app: NonNullable<Window['menoliMao']>): void {
+  let faixa: MediaStreamTrack | null = null;
+  const parou = 'A câmera parou de mandar imagem.';
+  app.aoMudar((m) => {
+    if (m.tipo === 'ligar') void abrirCamera(m.camera, { width: 1280, height: 720 }, 15).then((fluxo) => {
+      faixa = fluxo.getVideoTracks()[0]!;
+      faixa.addEventListener('ended', () => app.falhou('A câmera foi desconectada.'));
+      app.abriu();
+    }).catch((e: unknown) => app.falhou(motivo(e)));
+    if (m.tipo === 'foto') {
+      if (!faixa || faixa.readyState !== 'live' || faixa.muted) return app.falhou(parou);
+      // O quadro vem direto da câmera: esta página fica escondida, e um vídeo nela pode parar no tempo.
+      void Promise.race([new ImageCapture(faixa).grabFrame(), espera(3000)]).then((q) => { if (q instanceof ImageBitmap) app.foto(fotografar(q, q.width, q.height)); else app.falhou(parou); }).catch(() => app.falhou(parou));
+    }
+  });
+  app.pronta();
+}
+
 export function tirarFoto(app: NonNullable<Window['menoliMao']>): void {
   const caixa = document.getElementById('foto')!;
   const video = document.getElementById('ao-vivo') as HTMLVideoElement;
@@ -44,12 +72,7 @@ export function tirarFoto(app: NonNullable<Window['menoliMao']>): void {
           antes = luz;
           if (parada >= 2 && luz > 6 && performance.now() - inicio >= ESPERA.minima) break;
         }
-        const e = Math.min(1, LADO / Math.max(video.videoWidth, video.videoHeight));
-        const foto = document.createElement('canvas');
-        [foto.width, foto.height] = [Math.round(video.videoWidth * e), Math.round(video.videoHeight * e)];
-        // A prévia é espelhada, como em um espelho. A foto não: senão a IA leria tudo ao contrário.
-        foto.getContext('2d')!.drawImage(video, 0, 0, foto.width, foto.height);
-        const dados = foto.toDataURL('image/jpeg', 0.85).split(',')[1]!;
+        const dados = fotografar(video, video.videoWidth, video.videoHeight);
         caixa.classList.add('clique');
         texto.textContent = 'Pronto';
         await espera(260);

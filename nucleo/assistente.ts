@@ -22,14 +22,17 @@ import type { DoServidor } from './protocolo';
 import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
+import { AVISO_CAMERA } from './ferramentas/camera';
 import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
 import { SEM_CENSURA } from './semCensura';
-import { separarAtivacao } from './texto';
+import { normalizar, separarAtivacao } from './texto';
 import { novoId, type Atividade, type Origem, type Rotina } from './tipos';
 
 export interface Dependencias {
   /** Foto da tela para este pedido, só quando a pessoa deixou acompanhar. Sem foto, `nao` conta o motivo só para a IA. */
   telaAgora?(texto: string): Promise<{ imagem: Imagem } | { nao: string } | null>;
+  /** O mesmo com a câmera, só quando a pessoa deixou ela ligada e falou de si ou do que está mostrando. */
+  cameraAgora?(texto: string, sinal: AbortSignal): Promise<{ imagem: Imagem } | { nao: string } | null>;
   /** No modo jogo, as rotinas com horário esperam. */
   jogando?(): boolean;
   /** A janela dele está no modo mini, ou sumiu da tela. */
@@ -519,7 +522,18 @@ export class Assistente {
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
     turno.fila = fila;
     // Só um pedido de verdade leva foto: rotina e fala que talvez nem fosse com ele, não.
-    if (!turno.separado && !turno.rotina && !turno.solto && this.d.telaAgora) {
+    const levaFoto = !turno.separado && !turno.rotina && !turno.solto;
+    const daCamera = levaFoto && this.d.cameraAgora ? await this.d.cameraAgora(turno.pedido, turno.controle.signal).catch((e: unknown) => ({ nao: e instanceof ErroFerramenta ? e.message : 'A foto falhou.' })) : null;
+    if (turno.controle.signal.aborted) return null;
+    if (daCamera && 'nao' in daCamera) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a câmera da pessoa e não deu: ${daCamera.nao})`;
+    else if (daCamera) {
+      atual.imagens = [...(atual.imagens ?? []), daCamera.imagem];
+      atual.texto = `${atual.texto}\n\n(${AVISO_CAMERA})`;
+      this.temExterno = true;
+      fila.length = 1;
+    }
+    // "O que é isso aqui na minha mão?" é da câmera: a tela só vai junto se a pessoa falar dela.
+    if (levaFoto && this.d.telaAgora && (!daCamera || /\b(?:telas?|monitor)\b/.test(normalizar(turno.pedido)))) {
       const veio = await this.d.telaAgora(turno.pedido).catch((e: unknown) => { this.avisar('Não vi a tela', e instanceof ErroFerramenta ? e.message : 'A foto falhou.', 'info'); return null; });
       if (turno.controle.signal.aborted) return null;
       if (veio && 'nao' in veio) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a tela da pessoa e não deu: ${veio.nao})`;

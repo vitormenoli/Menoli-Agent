@@ -8,6 +8,7 @@ import type { EstadoJogo } from './jogo';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
 import type { EstadoMao } from './mao';
 import type { EstadoReuniao } from './reuniao';
+import type { EstadoDaCamera } from './ferramentas/camera';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
@@ -81,6 +82,7 @@ export interface Retrato {
   semCensura: EstadoSemCensura;
   dono: EstadoDono;
   tela: EstadoTela;
+  camera: EstadoDaCamera;
   ditado: EstadoDitado;
   /** Quem pesquisa na internet agora, e de quais serviços já existe chave guardada. */
   busca: EstadoBusca;

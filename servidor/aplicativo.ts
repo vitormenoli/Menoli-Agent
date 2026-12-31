@@ -131,6 +131,8 @@ export interface Opcoes {
   semMini?: (sim: boolean) => Promise<void>;
   /** A parte do aplicativo que abre a câmera para o controle com a mão. Fora do aplicativo para Windows, não existe. */
   camera?: { mandar(m: unknown): void; /** Pede uma foto da webcam à janelinha do aplicativo. */ foto(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
+  /** Trocado nos testes: os programas abertos, no formato do tasklist. */
+  programas?: () => Promise<string>;
   /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
   maozinha?: (m: unknown) => void;
   pastaWeb: string;
@@ -314,7 +316,7 @@ export class Aplicativo {
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
     });
     this.olhos = new OlhosDoPc({ ...(o.maozinha ? { rapida: this.maozinha.fotografar } : {}), cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });
-    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera });
+    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera, cfg: () => deposito.ler().config, semVez: () => this.semCensura.estado !== 'desligado', programas: o.programas ?? pcDeVerdade.programas, mudou: () => this.agendarRetrato(), desligou: () => void this.naFila(() => this.configurar({ cameraSempre: false })) });
     this.midia = new MidiaDoPc({
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
@@ -388,7 +390,7 @@ export class Aplicativo {
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       cerebros: () => this.cerebros(),
-      telaAgora: (texto) => this.olhos.junto(texto),
+      telaAgora: (texto) => this.olhos.junto(texto), cameraAgora: (texto, sinal) => this.webcam.junto(texto, sinal),
       semCensura: () => {
         if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
         return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
@@ -512,7 +514,7 @@ export class Aplicativo {
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
       donoDoCelular: () => this.celular.estado().dono,
-      temCamera: () => this.webcam.existe, temMaozinha: () => this.maozinha.existe,
+      temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -539,6 +541,7 @@ export class Aplicativo {
     const corte = new AbortController();
     this.ligandoLivre = corte;
     this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
+    this.webcam.ajustar();
     this.agendarRetrato();
     // O modelo carrega primeiro: a voz da placa só volta se ainda couber, senão fica a leve.
     this.vozEstudio.fechar();
@@ -555,6 +558,7 @@ export class Aplicativo {
     } catch (e) {
       if (corte.signal.aborted) return;
       this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
+      this.webcam.ajustar();
       this.vozEstudio.reservar(false);
       aviso(e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'O modelo demorou demais para carregar.' : 'Não consegui ligar.');
     } finally {
@@ -569,6 +573,7 @@ export class Aplicativo {
     this.ligandoLivre?.abort();
     this.ligandoLivre = null;
     this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
+    this.webcam.ajustar();
     this.vozEstudio.reservar(false);
     this.assistente.desligarSemCensura();
     this.emitir({ tipo: 'conversa_limpa' });
@@ -699,6 +704,7 @@ export class Aplicativo {
     this.resumindo?.abort();
     this.legenda.parar();
     this.mao.parar();
+    this.webcam.fechar();
     const reuniao = this.reuniao.fechar();
     this.celular.fechar();
     if (this.agendado) clearTimeout(this.agendado);
@@ -1255,6 +1261,7 @@ export class Aplicativo {
     if (JSON.stringify(depois.mao) !== JSON.stringify(antes.mao)) this.mao.ajustar();
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
+    this.webcam.ajustar();
     this.ajustarDono();
     this.ajustarVoz();
     await this.plugins.ajustar(deposito.ler().config.plugins);
@@ -1280,7 +1287,7 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
-      tela: this.olhos.estado(),
+      tela: this.olhos.estado(), camera: this.webcam.estado(),
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(),
     };
   }

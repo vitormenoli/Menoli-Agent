@@ -26,6 +26,6 @@ interface Window { menoliApp?: { aoFalarAgora(f: () => void): void; aoMudarJanel
 interface Window { menoliMaozinha?: { aoMudar(f: (m: import('./maozinha/maozinha').ParaAMaozinha) => void): void; parar(): void } }
 /** A ponte da câmera e do cursor da mão. */
 interface Window { menoliMao?: {
-  aoMudar(f: (m: { tipo: 'config'; config: import('../nucleo/mao').ConfigMao } | { tipo: 'alvo'; alvo: string } | { tipo: 'cursor'; jeito: string } | { tipo: 'foto'; camera: number }) => void): void;
+  aoMudar(f: (m: { tipo: 'config'; config: import('../nucleo/mao').ConfigMao } | { tipo: 'alvo'; alvo: string } | { tipo: 'cursor'; jeito: string } | { tipo: 'foto' | 'ligar'; camera: number }) => void): void;
   foto(dados: string): void; pronta(): void; abriu(): void; falhou(texto: string): void; desligar(): void; quadro(q: import('../nucleo/mao').Quadro): void;
 } }
