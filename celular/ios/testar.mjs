@@ -38,9 +38,10 @@ const posto = createServer((req, res) => {
   req.on('end', () => { res.end(); const r = JSON.parse(corpo); esperando.get(r.id)?.(r); esperando.delete(r.id); });
 });
 await new Promise((ok) => posto.listen(0, '127.0.0.1', ok));
+/** Na primeira vez que abre, o iPhone simulado passa minutos montando o desenho 3D sem placa de vídeo. */
 const js = (expressao) => new Promise((ok, nao) => {
   const id = ++numero;
-  const prazo = setTimeout(() => { esperando.delete(id); const i = fila.findIndex((p) => p.id === id); if (i >= 0) fila.splice(i, 1); nao(new Error('A página não respondeu.')); }, 90_000);
+  const prazo = setTimeout(() => { esperando.delete(id); const i = fila.findIndex((p) => p.id === id); if (i >= 0) fila.splice(i, 1); nao(new Error('A página não respondeu.')); }, 300_000);
   esperando.set(id, (r) => { clearTimeout(prazo); if ('erro' in r) nao(new Error(r.erro)); else ok(JSON.parse(r.valor)); });
   fila.push({ id, js: expressao });
   mandar();
