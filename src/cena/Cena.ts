@@ -10,7 +10,7 @@ import { Avatar } from './Avatar';
 import { Embalo, giro } from './giro';
 import { Folego, semPlaca, type NivelDaCena } from './folego';
 import { MODOS, PALETAS } from './paletas';
-import { aoMudarTela, telaVisivel } from '../visivel';
+import { aoMudarTela, ninguemPorPerto, telaVisivel } from '../visivel';
 
 const RUIDO = /* glsl */ `
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;} vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
@@ -80,6 +80,8 @@ interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBas
 /** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
 /** Mais o tempo até a tela virar, dá uns 30 quadros por segundo. */
 const COCHILO = 22;
+/** Sem ninguém por perto, uns 12. */
+const COCHILO_LONGO = 70;
 
 export class Cena {
   private readonly render: THREE.WebGLRenderer;
@@ -161,7 +163,7 @@ export class Cena {
   /** Pedir um quadro a cada volta da tela, só para jogar metade fora, já custa processador e placa. Parado, ele cochila entre um e outro. */
   private proximo(): void {
     const parado = this.estado === 'dormindo' && !giro.segura && (this.folego.nivel === 'normal' || this.folego.nivel === 'alta');
-    this.cochilou = parado ? COCHILO : 0;
+    this.cochilou = !parado ? 0 : ninguemPorPerto() ? COCHILO_LONGO : COCHILO;
     if (!parado) { this.quadro = requestAnimationFrame(this.desenhar); return; }
     this.soneca = setTimeout(() => { this.soneca = undefined; this.quadro = requestAnimationFrame(this.desenhar); }, this.cochilou);
   }
@@ -297,7 +299,7 @@ export class Cena {
     if (mudou && this.nuvemNova) { this.nuvem = this.nuvemNova(); this.montar(); this.medir(); }
     // Parado, 30 quadros bastam: sobra placa de vídeo para o resto do PC.
     if (agora - this.antes < (nivelAgora === 'minima' ? 95 : (this.estado === 'dormindo' && !giro.segura) || nivelAgora === 'leve' ? 31 : 12)) return;
-    const dt = Math.min(nivelAgora === 'minima' ? 0.12 : 0.05, (agora - this.antes) / 1000);
+    const dt = Math.min(nivelAgora === 'minima' || this.cochilou === COCHILO_LONGO ? 0.12 : 0.05, (agora - this.antes) / 1000);
     this.antes = agora;
     const u = this.uni;
     const m = MODOS[this.estado];

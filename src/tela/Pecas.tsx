@@ -16,12 +16,14 @@ const fechar = () => useEstado.setState({ janela: 'nenhuma' });
 export function Medidor() {
   const barra = useRef<HTMLElement>(null);
   useEffect(() => {
-    let quadro = 0;
-    const passo = () => { if (!telaVisivel()) return; if (barra.current) barra.current.style.transform = `scaleX(${nivel.microfone.toFixed(2)})`; quadro = requestAnimationFrame(passo); };
-    const ligar = () => { cancelAnimationFrame(quadro); passo(); };
+    // Em silêncio não há o que redesenhar: pedir um quadro a cada volta da tela mantinha a placa acordada à toa.
+    let relogio: ReturnType<typeof setInterval> | undefined;
+    let ultimo = '';
+    const passo = () => { const v = `scaleX(${nivel.microfone.toFixed(2)})`; if (barra.current && v !== ultimo) barra.current.style.transform = ultimo = v; };
+    const ligar = () => { clearInterval(relogio); if (telaVisivel()) { passo(); relogio = setInterval(passo, 33); } };
     ligar();
     const parar = aoMudarTela(ligar);
-    return () => { parar(); cancelAnimationFrame(quadro); };
+    return () => { parar(); clearInterval(relogio); };
   }, []);
   return <span className="som" aria-hidden="true"><i ref={barra} /></span>;
 }

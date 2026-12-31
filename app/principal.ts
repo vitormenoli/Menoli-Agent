@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -149,6 +149,7 @@ async function iniciar(): Promise<void> {
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
   ipcMain.on('mini-contar', (e, m: unknown) => { if (!daPrincipal(e) || !mini) return; mini.contar(m); maozinha?.vestir(mini.corpo); webcam?.liberarATela('jogo', mini.jogo); });
   criarJanela(url);
+  notarSeSaiu();
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }
 
@@ -237,6 +238,18 @@ function criarJanela(url: string): void {
 function mostrar(): void {
   trazer();
   mini?.abriramGrande();
+}
+
+const LONGE_S = 10 * 60;
+/** Depois de 10 minutos sem mouse nem teclado, ou com a tela bloqueada, o desenho parado gasta menos. Na volta ele nota em dois segundos. */
+function notarSeSaiu(): void {
+  let longe = false;
+  const olhar = (): void => {
+    const agora = powerMonitor.getSystemIdleState(LONGE_S) !== 'active';
+    if (agora !== longe) { longe = agora; if (janela && !janela.isDestroyed()) janela.webContents.send('longe', longe); }
+    setTimeout(olhar, longe ? 2000 : 30_000).unref?.();
+  };
+  setTimeout(olhar, 15_000);
 }
 
 function trazer(): void {
