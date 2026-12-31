@@ -104,8 +104,15 @@ export interface Quando {
   conversas?: Conversas;
 }
 
-/** O que vai ser lido, e a pasta que a pessoa pode liberar inteira. Sem `pasta`, só dá para autorizar uma vez. */
-export interface Leitura { pasta: string | null; dentro(pasta: string): boolean }
+/** Um segundo sim, que vale também para os próximos pedidos parecidos, nesta conversa e para a mesma IA. */
+export interface DeUmaVez {
+  /** Sem oferta, só dá para autorizar uma vez. */
+  oferta: { chave: string; botao: string; dica: string } | null;
+  /** Este pedido está dentro do que uma oferta aceita antes liberou. */
+  cabe(chave: string): boolean;
+  /** O aviso desta ferramenta aparece em todo pedido, então ele não tira a oferta. */
+  comAviso?: true;
+}
 
 export interface Ferramenta {
   nome: string;
@@ -135,8 +142,8 @@ export interface Ferramenta {
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Texto do botão de aceitar quando o clique vale também para as próximas vezes. Sem isto, "Autorizar uma vez". */
   botao?(args: Args, config: Readonly<Config>): string | undefined;
-  /** Só para quem lê arquivos: de onde vem. Com isto, um clique libera as próximas leituras da mesma pasta, nesta conversa e para a mesma IA. */
-  leitura?(args: Args, config: Readonly<Config>, trabalho?: string): Promise<Leitura>;
+  /** O que um clique só pode liberar daqui para a frente. O que a pessoa bloqueou e o que tem um motivo próprio para perguntar ficam de fora. */
+  deUmaVez?(args: Args, config: Readonly<Config>, trabalho?: string): Promise<DeUmaVez>;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins' | 'conectores';

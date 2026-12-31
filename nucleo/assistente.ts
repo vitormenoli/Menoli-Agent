@@ -468,7 +468,7 @@ export class Assistente {
     this.esquecerConversa(temporaria);
   }
   /** As pastas que a pessoa liberou para ler, para qual IA e em qual conversa. Só na memória. */
-  private leituras: Array<{ pasta: string; ia: string; conversa: number }> = [];
+  private liberadas: Array<{ chave: string; ia: string; conversa: number }> = [];
 
   get temporaria(): boolean { return !this.semCensura && this.d.conversas?.temporaria === true; }
 
@@ -502,7 +502,7 @@ export class Assistente {
     this.jaFeito = [];
     this.ultimoGuardado = null;
     this.conversa = outraConversa();
-    this.leituras = [];
+    this.liberadas = [];
     this.guia = null;
     // O modo sem censura começa do zero sem fechar a conversa normal, que espera ele acabar.
     if (!this.semCensura) this.d.conversas?.nova(temporaria);
@@ -1081,9 +1081,10 @@ export class Assistente {
     }
     // De longe não há tela para ler o que está sendo liberado, e no modo sem censura tudo pergunta.
     const ia = turno.origem === 'ia' && !turno.separado && !this.d.remoto ? turno.fila?.[0] : undefined;
-    const leitura = ia && nivel === 'confirmar' && !exigencia && !extra && !suspeita ? await f.leitura?.(v.args, config, turno.pasta).catch(() => null) : null;
-    if (leitura && this.leituras.some((x) => x.ia === ia && x.conversa === this.conversa && leitura.dentro(x.pasta))) nivel = 'livre';
-    if (nivel === 'confirmar' || suspeita || exigencia || extra) {
+    const umaVez = ia && !extra && (nivel === 'confirmar' || suspeita || exigencia) ? await f.deUmaVez?.(v.args, config, turno.pasta).catch(() => null) : null;
+    const oferta = umaVez && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
+    const jaPode = umaVez && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
+    if (!jaPode && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
       if (turno.origem === 'ia' && (turno.negadas.includes(cartao) || turno.negadas.length >= CHEGA_DE_NAO)) return { texto: 'A pessoa já disse não neste pedido, então nem perguntei de novo. Não tente outro caminho para a mesma coisa: diga em uma frase o que ficou sem fazer.', erro: true };
@@ -1093,8 +1094,8 @@ export class Assistente {
         ...(botao ? { botao } : {}),
         detalhe: detalhe + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
         ...(exigencia ? { motivo: exigencia } : suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
-        ...(leitura?.pasta ? { sempre: { botao: 'Ler o que precisar desta pasta', dica: `Vale para ${leitura.pasta}, até o fim desta conversa. Senhas e chaves continuam de fora.` } } : {}),
-      }, () => { if (leitura?.pasta) this.leituras.push({ pasta: leitura.pasta, ia: ia!, conversa: this.conversa }); });
+        ...(oferta ? { sempre: { botao: oferta.botao, dica: oferta.dica } } : {}),
+      }, () => { if (oferta) this.liberadas.push({ chave: oferta.chave, ia: ia!, conversa: this.conversa }); });
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       if (!aceita) {
         turno.negadas.push(cartao);

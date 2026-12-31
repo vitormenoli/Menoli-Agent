@@ -2,8 +2,8 @@ import { lstat, open, opendir, stat } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
+import { lerDeUmaVez } from '../deUmaVez';
 import type { Acesso, Lugares } from '../lugares';
-import { leituraDe } from '../leituras';
 import { Mudancas, type QualMudanca } from '../mudancas';
 import { guardaSegredo } from '../segredo';
 import { PULAR } from './arquivos';
@@ -144,7 +144,7 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
         pasta, qual: { type: 'string', description: 'agora: sem commit ainda (padrão). commit: o último commit. branch: tudo que a branch mudou', enum: ['agora', 'commit', 'branch'] },
         arquivo: { type: 'string', description: 'Só este arquivo, como veio na lista', maxLength: 1000 },
       }),
-      leitura: async (a, c, trabalho) => leituraDe(await pastaDe(a, c), trabalho),
+      deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await pastaDe(a, c), trabalho),
       detalhe: async (a, c) => `${a.arquivo ? `${String(a.arquivo)}\nem ` : ''}${await pastaDe(a, c)}`,
       executar: async (a, { deposito, sinal }) => {
         const raiz = await pastaDe(a, deposito.ler().config);
@@ -160,7 +160,7 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
         texto: { type: 'string', description: 'O texto exato, sem diferença entre maiúscula e minúscula', maxLength: 300 }, pasta,
         arquivos: { type: 'string', description: 'Só nos que combinam com este padrão, como *.ts', maxLength: 200 },
       }, ['texto', 'pasta']),
-      leitura: async (a, c, trabalho) => leituraDe(await pastaDe(a, c), trabalho),
+      deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await pastaDe(a, c), trabalho),
       detalhe: async (a, c) => `"${String(a.texto)}"\nnos arquivos ${a.arquivos ? `${String(a.arquivos)} ` : ''}de ${await pastaDe(a, c)}`,
       executar: async (a, { deposito, sinal }) => {
         const raiz = await pastaDe(a, deposito.ler().config);

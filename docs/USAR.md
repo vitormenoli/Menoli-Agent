@@ -443,9 +443,9 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 **Conhecer um projeto.** `/iniciar`, ou "cria o AGENTS.md deste projeto": ele olha as pastas, os comandos e o código, e escreve o arquivo que ensina qualquer IA a trabalhar ali. Se já existe um, melhora sem tirar o que você escreveu. Fora de um projeto, diga a pasta: `/iniciar Documentos/site`.
 
-**Ler uma pasta inteira com um clique.** Para abrir um arquivo ou procurar no código, ele pergunta. Se for precisar de vários, clique em **Ler o que precisar desta pasta**: vale para ela e as de dentro, até o fim da conversa e só para a IA que está em uso. Arquivos de senha e chave continuam recusados, e mudar, criar ou apagar continua perguntando. O botão não aparece para o disco inteiro, a sua pasta de usuário ou pastas como Documentos e Downloads. No terminal, responda `t`.
+**Uma pasta inteira com um clique.** Para abrir um arquivo, procurar no código ou mudar algo, ele pergunta. Se for precisar de vários, clique em **Ler o que precisar desta pasta** ou em **Mudar o que precisar desta pasta**, que já inclui ler. Vale para ela e as de dentro, até o fim da conversa e só para a IA que está em uso. O que roda sozinho, como um `.bat`, continua perguntando. Arquivos de senha e chave continuam recusados, e mover ou apagar continua perguntando. O botão não aparece para o disco inteiro, a sua pasta de usuário ou pastas como Documentos e Downloads. No terminal, responda `t`.
 
-**Pergunta sempre.** Para comandos, o cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Só o **Acesso total** dispensa. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
+**Pergunta sempre.** Para comandos, o cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". O botão **Não perguntar mais por este comando** vale só para aquele comando, igual, na mesma pasta, até o fim da conversa: bom para rodar os testes depois de cada conserto. Ele não aparece para comando de administrador nem para o que pode apagar uma pasta principal. Só o **Acesso total** dispensa todos. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
 
 **Como administrador, no Windows.** Vem desligado. Ligue em **Configurações > Permissões > Comandos como administrador**. Quando um comando exigir, o cartão diz "COMO ADMINISTRADOR" e o Windows mostra o aviso dele, com o nome Windows PowerShell: quem aceita é você. Vale até você clicar em **Encerrar**, no painel **Terminal**, ou fechar o Menoli, e no dia seguinte o Windows pergunta de novo. Com o "Acesso total", o aviso do Windows é a única pergunta. Se você recusar, ele não insiste no mesmo pedido. Precisa que a sua conta do Windows seja administradora, e só funciona no PowerShell e no cmd. O aviso pode aparecer só como um ícone piscando na barra de tarefas.
 
@@ -479,7 +479,7 @@ if ($r.ok) { $r.resposta } else { $r.erro; $r.negados }
 
 O pedido usa a IA que está em uso no aplicativo, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
 
-**Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` libera a leitura da pasta inteira quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
+**Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` vale também para as próximas vezes quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
 **Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Mac e Linux ainda não têm o comando. Desligar a chave tira o comando do PATH da sua conta.
 

@@ -115,10 +115,11 @@ async function main(): Promise<void> {
     cartao = p.id;
     const desde = Date.now();
     if (p.sempre) linha(fraco(semComandos(`${p.sempre.botao}: responda t. ${p.sempre.dica}`)));
-    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? ${p.sempre ? '(s/t/N)' : '(s/N)'} `);
+    const opcoes = p.sempre ? '(s/t/N) ' : '(s/N) ';
+    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? ${opcoes}`);
     let resposta = await proximaLinha();
     // O que já estava sendo digitado quando a pergunta apareceu não é resposta para ela.
-    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) { escrever('(s/N) '); resposta = await proximaLinha(); }
+    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) { escrever(opcoes); resposta = await proximaLinha(); }
     if (cartao !== p.id) return;
     cartao = '';
     const sempre = p.sempre !== undefined && /^\s*t(?:udo)?\s*$/i.test(resposta ?? '');

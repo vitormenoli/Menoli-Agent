@@ -11,8 +11,8 @@ import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
+import { lerDeUmaVez } from '../deUmaVez';
 import { descomprimir } from '../documentos';
-import { leituraDe } from '../leituras';
 import { soPastas, type Acesso, type Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
 import { ferramentasDeAssunto, ListaVista } from './assunto';
@@ -227,7 +227,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       descricao: 'Lê um arquivo de texto, de código, Word, Excel, PowerPoint ou PDF. Pede confirmação, porque o conteúdo vai para a IA escolhida. Para um arquivo grande, diga a linha em que começa: aí as linhas vêm numeradas.',
       parametros: esquema({ caminho, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),
-      leitura: async (a, c, trabalho) => leituraDe(await achar(String(a.caminho), c), trabalho),
+      deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await achar(String(a.caminho), c), trabalho),
       executar: async (a, { deposito }) => {
         const real = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(real)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
