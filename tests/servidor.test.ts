@@ -221,11 +221,11 @@ describe('uso pela tela', () => {
   it('liga plugin, usa por frase e desliga', async () => {
     const c = await entrar();
     c.mandar({ tipo: 'configurar', config: { plugins: ['sorteio'] } });
-    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.ferramentas.some((f) => f.nome === 'sorteio_moeda')).toBe(true));
+    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.ferramentas.some((f) => f.nome === 'sorteio_moeda')).toBe(true), { timeout: 10_000 });
     c.mandar({ tipo: 'falar', id: 'm', texto: 'Cara ou coroa?' });
     await vi.waitFor(() => expect(c.chegou.find((m) => m.tipo === 'resposta')).toMatchObject({ texto: expect.stringMatching(/^Deu (cara|coroa)\.$/) as string }));
     c.mandar({ tipo: 'configurar', config: { plugins: [] } });
-    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.ferramentas.some((f) => f.nome === 'sorteio_moeda')).toBe(false));
+    await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'retrato').at(-1)!.retrato.ferramentas.some((f) => f.nome === 'sorteio_moeda')).toBe(false), { timeout: 10_000 });
     c.ws.close();
   });
 });

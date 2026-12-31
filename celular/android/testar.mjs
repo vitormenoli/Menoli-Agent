@@ -1,9 +1,9 @@
 // Abre o aplicativo em um Android ligado no adb e confere pedidos inteiros: da frase escrita até o toque na tela.
 // Uso: node celular/android/testar.mjs <pasta das fotos>. A IA é de mentira e roda neste computador.
 import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ate, contagem, conversa, dormir, iaDeMentira, igual, verdade } from '../apoio.mjs';
 
 const APP = 'com.vitormenoli.menoli';
 const ALVO = 'com.vitormenoli.alvo';
@@ -13,14 +13,6 @@ mkdirSync(fotos, { recursive: true });
 
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 60_000 });
 const sh = (c) => adb('shell', c).trim();
-const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
-async function ate(oQue, f, ms = 15_000) {
-  const fim = Date.now() + ms;
-  for (let ultimo; ; await dormir(250)) {
-    try { const r = await f(); if (r) return r; ultimo = r; } catch (e) { ultimo = e; }
-    if (Date.now() > fim) throw new Error(`Esperei e não aconteceu: ${oQue}. Último: ${ultimo instanceof Error ? ultimo.message : JSON.stringify(ultimo)}`);
-  }
-}
 const foto = (nome) => writeFileSync(join(fotos, `${nome}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
 const naFrente = () => (/(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:].*?\s([\w.]+)\//.exec(sh('dumpsys activity activities')) ?? [])[1];
 const doAlvo = () => adb('logcat', '-d', '-s', 'Alvo:I').split('\n').map((l) => l.split(/Alvo\s*:\s/)[1]?.trim()).filter(Boolean);
@@ -28,34 +20,10 @@ const limpar = () => adb('logcat', '-c');
 
 // ------------------------------------------------------------ a IA de mentira
 
-/** Cada resposta recebe o pedido e diz o que a IA faria. */
-let roteiro = [];
-const pedidos = [];
 const numeroDe = (texto, nome) => { const m = new RegExp(`^(\\d+) [^"\\n]+"${nome}"`, 'm').exec(texto); if (!m) throw new Error(`A lista não tem "${nome}":\n${texto}`); return Number(m[1]); };
-const ia = createServer((req, res) => {
-  let corpo = '';
-  req.on('data', (d) => { corpo += d; });
-  req.on('end', () => {
-    pedidos.push({ url: req.url, cabecalhos: req.headers, corpo });
-    if (req.url === '/desvio') { res.writeHead(302, { location: '/outro' }); res.end(); return; }
-    if (req.url === '/eco') { res.end(JSON.stringify(req.headers)); return; }
-    if (req.url !== '/api/chat') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'teste' }] })); return; }
-    const p = JSON.parse(corpo);
-    const texto = p.messages.at(-1).content;
-    const passo = roteiro.shift();
-    let r;
-    try { r = passo ? passo({ texto, p, imagem: p.messages.findLast((m) => m.images)?.images[0] }) : { texto: 'Sem roteiro.' }; } catch (e) { console.error('[ia]', e.message); r = { texto: `Falhou: ${e.message.slice(0, 200)}` }; }
-    const linha = (o) => res.write(`${JSON.stringify(o)}\n`);
-    for (const pedaco of (r.texto ?? '').match(/.{1,12}/gs) ?? []) linha({ message: { content: pedaco } });
-    if (r.fazer) linha({ message: { content: '', tool_calls: r.fazer.map(([name, args]) => ({ function: { name, arguments: args } })) } });
-    linha({ done: true, prompt_eval_count: 10, eval_count: 5 });
-    res.end();
-  });
-});
-await new Promise((ok) => ia.listen(0, '127.0.0.1', ok));
-const porta = ia.address().port;
+const ia = await iaDeMentira();
 /** O celular simulado enxerga este computador por este número. */
-const IA = `http://10.0.2.2:${porta}`;
+const IA = `http://10.0.2.2:${ia.porta}`;
 
 // ------------------------------------------------------------ a página por dentro
 
@@ -85,35 +53,18 @@ async function js(expressao) {
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   return r.result.value;
 }
-const pedir = (f, a = {}) => js(`menoliTeste.ponte.pedir(${JSON.stringify(f)}, ${JSON.stringify(a)}).then((r) => ({ ok: r }), (e) => ({ erro: e.motivo ?? String(e) }))`);
-const enviar = (m) => js(`void menoliTeste.enviar(${JSON.stringify(m)})`);
-/** Pelo campo de texto da tela, como uma pessoa faria. */
-async function dizer(texto) {
-  antes = (await respostas()).length;
-  await js(`(() => { const c = document.querySelector('.comando textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(c, ${JSON.stringify(texto)}); c.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  await ate('o botão de enviar', () => js(`(() => { const b = document.querySelector('.comando .enviar'); if (!b || b.disabled || b.type === 'button') return false; b.click(); return true; })()`));
-}
-let antes = 0;
-const respostas = () => js(`menoliTeste.estado().falas.filter((f) => f.de === 'assistente' && f.pronta).map((f) => f.texto)`);
-async function respondeu(o, ms) { return ate(`a resposta com ${o}`, async () => (await respostas()).slice(antes).findLast((t) => o.test(t)), ms); }
+const { pedir, enviar, dizer, respostas, respondeu, cartao, pronta, abrirConfiguracoes } = conversa(js);
 const abrirMenoli = async () => { sh(`am start -n ${APP}/.MainActivity`); await ate('o Menoli voltar', () => naFrente() === APP); };
-const cartao = (sim) => ate('o cartão de confirmação', () => js(`(() => { const p = menoliTeste.estado().confirmacao; if (!p) return null; menoliTeste.enviar({ tipo: 'confirmar', id: p.id, aceita: ${sim} }); return p; })()`));
 
 // ------------------------------------------------------------ os testes
 
-const feitos = [];
-async function teste(nome, f) {
-  const comecou = Date.now();
-  try { await f(); feitos.push([nome, '']); console.log(`ok    ${nome} (${((Date.now() - comecou) / 1000).toFixed(1)} s)`); } catch (e) {
-    feitos.push([nome, e.message]);
-    console.log(`FALHA ${nome}\n      ${e.message}`);
-    try { foto(`falha-${feitos.length}`); console.log(`      Na frente: ${naFrente()}. Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Alvo: ${JSON.stringify(doAlvo().slice(-6))}`); } catch { /* o que der para contar */ }
-    roteiro = [];
-    try { await enviar({ tipo: 'cancelar' }); await abrirMenoli(); } catch { /* o próximo teste mostra */ }
-  }
-}
-const igual = (tem, quer, oQue = '') => { if (JSON.stringify(tem) !== JSON.stringify(quer)) throw new Error(`${oQue} Esperava ${JSON.stringify(quer)}, veio ${JSON.stringify(tem)}`); };
-const verdade = (v, oQue) => { if (!v) throw new Error(oQue); };
+const { teste, sair } = contagem(async (n) => {
+  foto(`falha-${n}`);
+  console.log(`      Na frente: ${naFrente()}. Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Alvo: ${JSON.stringify(doAlvo().slice(-6))}`);
+  ia.roteiro = [];
+  await enviar({ tipo: 'cancelar' });
+  await abrirMenoli();
+});
 
 const sdk = Number(sh('getprop ro.build.version.sdk'));
 console.log(`Android ${sh('getprop ro.build.version.release')} (${sdk}), navegador interno ${(/versionName=(\S+)/.exec(sh('dumpsys package com.google.android.webview')) ?? [])[1]}`);
@@ -136,7 +87,7 @@ await teste('abre, mostra as boas-vindas e não tem erro na página', async () =
 await enviar({ tipo: 'configurar', config: { primeiraVez: false, cerebro: 'ollama', provedores: { ollama: { url: `${IA}/v1`, modelo: 'teste' } }, voz: { falar: 'desligado' }, usarTela: true, verTela: true } });
 
 await teste('conversa com a IA da rede de casa', async () => {
-  roteiro = [() => ({ texto: 'Oi! Aqui é o Menoli do celular.' })];
+  ia.roteiro = [() => ({ texto: 'Oi! Aqui é o Menoli do celular.' })];
   await dizer('oi, tudo bem com você?');
   await respondeu(/Menoli do celular/);
   await dormir(600);
@@ -150,7 +101,7 @@ await teste('guarda tudo e abre de novo com a conversa e as escolhas', async () 
   sh(`am force-stop ${APP}`);
   sh(`am start -W -n ${APP}/.MainActivity`);
   await ligar();
-  await ate('a página voltar', () => js('Boolean(window.menoliTeste && menoliTeste.estado().retrato)'), 40_000);
+  await pronta();
   igual(await js('[menoliTeste.estado().retrato.notas.length, menoliTeste.estado().retrato.config.cerebro]'), [1, 'ollama']);
 });
 
@@ -160,7 +111,7 @@ await teste('a chave só vai para o endereço dela, e a página não a recebe', 
   verdade(!sh(`run-as ${APP} cat shared_prefs/chaves.xml`).includes('segredo-123'), 'A chave está legível no disco.');
   const r = await pedir('buscar', { n: 9001, url: `${IA}/eco`, metodo: 'GET', cabecalhos: { authorization: 'Bearer {{chave teste}}' } });
   igual(r.ok?.status, 200);
-  const eco = pedidos.findLast((p) => p.url === '/eco');
+  const eco = ia.pedidos.findLast((p) => p.url === '/eco');
   igual([eco.cabecalhos.authorization, eco.cabecalhos['user-agent'].startsWith('Menoli/'), eco.cabecalhos.cookie], ['Bearer segredo-123', true, undefined]);
   igual((await pedir('buscar', { n: 9002, url: 'https://example.com/', metodo: 'GET', cabecalhos: { authorization: 'Bearer {{chave teste}}' } })).erro, 'chave');
   igual((await pedir('buscar', { n: 9003, url: `${IA}/desvio`, metodo: 'GET', cabecalhos: {} })).ok.status, 302);
@@ -188,9 +139,7 @@ await teste('abre um aplicativo pelo nome e conta o estado do celular', async ()
 });
 
 await teste('o botão de voltar fecha a janela aberta e depois sai', async () => {
-  await js(`[...document.querySelectorAll('button')].find((b) => /configura/i.test(b.getAttribute('aria-label') ?? b.textContent)).click()`);
-  await ate('as configurações', () => js('Boolean(document.querySelector("dialog[open]"))'));
-  await dormir(500);
+  await abrirConfiguracoes();
   foto('3-configuracoes');
   sh('input keyevent 4');
   await ate('a janela fechar', () => js('!document.querySelector("dialog[open]")'));
@@ -211,7 +160,7 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   verdade(/r-y/.test(sh(`run-as ${APP} cat shared_prefs/avisos.xml`)), 'A rotina diária sumiu depois de avisar.');
   sh(`am start -W -n ${APP}/.MainActivity`);
   await ligar();
-  await ate('a página voltar', () => js('Boolean(window.menoliTeste && menoliTeste.estado().retrato)'), 40_000);
+  await pronta();
   sh('service call notification 1');
 });
 
@@ -260,7 +209,7 @@ if (sdk >= 30) {
   await teste('com a IA: vê a tela, escreve, aperta a busca, marca, arrasta e rola', async () => {
     await arrumar();
     let vista;
-    roteiro = [
+    ia.roteiro = [
       ({ texto, imagem }) => { vista = imagem; return { fazer: [['escrever', { ...doTexto(texto, 'Seu nome'), texto: 'Ana Souza' }]] }; },
       () => { foto('5-escrevendo'); return { fazer: [['tecla', { tecla: 'enter' }]] }; },
       ({ texto }) => ({ fazer: [['clicar', { ...doTexto(texto, 'Receber novidades'), o_que: 'a caixa de novidades' }]] }),
@@ -281,14 +230,14 @@ if (sdk >= 30) {
   await teste('enviar pergunta antes, e sem o sim nada acontece', async () => {
     await arrumar();
     const passos = () => [({ texto }) => ({ fazer: [['clicar', { ...doTexto(texto, 'Enviar'), o_que: 'enviar o formulário' }]] }), () => ({ fazer: [['pronto', { resumo: 'Acabei aqui.', conseguiu: true }]] })];
-    roteiro = passos();
+    ia.roteiro = passos();
     await dizer('usa a tela e preenche esse formulário pra mim');
     const p = await cartao(false);
     verdade(/Enviar/.test(p.detalhe), `O cartão não diz o que vai tocar: ${p.detalhe}`);
     await respondeu(/Acabei aqui/);
     igual(doAlvo().filter((l) => l.startsWith('enviou')), []);
     await arrumar();
-    roteiro = passos();
+    ia.roteiro = passos();
     await dizer('usa a tela e preenche esse formulário pra mim de novo');
     await ate('o Menoli voltar com o cartão', async () => naFrente() === APP && await js('Boolean(menoliTeste.estado().confirmacao)'));
     await dormir(500);
@@ -300,7 +249,7 @@ if (sdk >= 30) {
   await teste('nunca escreve em um campo de senha', async () => {
     await arrumar();
     const ditos = [];
-    roteiro = [
+    ia.roteiro = [
       ({ texto }) => ({ fazer: [['escrever', { ...doTexto(texto, 'Sua senha'), texto: 'abc123' }]] }),
       ({ p }) => { ditos.push(JSON.stringify(p.messages.slice(-3))); return { fazer: [['pronto', { resumo: 'Não deu.', conseguiu: false }]] }; },
     ];
@@ -310,18 +259,18 @@ if (sdk >= 30) {
   });
 
   await teste('não fotografa um aplicativo que proíbe', async () => {
-    const ja = pedidos.length;
+    const ja = ia.pedidos.length;
     sh(`am start -W -n ${ALVO}/.Secreto`);
     await dormir(700);
     await abrirMenoli();
     await dizer('usa a tela e me diz o saldo');
     await respondeu(/não deixa ninguém ver a tela/);
-    igual(pedidos.slice(ja).filter((p) => p.corpo.includes('images')).length, 0, 'Uma foto saiu do celular.');
+    igual(ia.pedidos.slice(ja).filter((p) => p.corpo.includes('images')).length, 0, 'Uma foto saiu do celular.');
   });
 
   const trabalhando = async () => {
     await arrumar();
-    roteiro = Array.from({ length: 12 }, (_, i) => () => ({ fazer: [['rolar', { para: i % 2 ? 'cima' : 'baixo', quanto: 3 }]] }));
+    ia.roteiro = Array.from({ length: 12 }, (_, i) => () => ({ fazer: [['rolar', { para: i % 2 ? 'cima' : 'baixo', quanto: 3 }]] }));
     await dizer('usa a tela e fica rolando essa lista sem parar');
     await ate('a faixa de parar', () => /Parar o Menoli/.test(sh('dumpsys window windows')));
     await dormir(2500);
@@ -330,10 +279,10 @@ if (sdk >= 30) {
     await respondeu(/Parei/);
     await dormir(400);
     verdade(!/Parar o Menoli/.test(sh('dumpsys window windows')), 'A faixa ficou na tela.');
-    const restam = roteiro.length;
+    const restam = ia.roteiro.length;
     await dormir(2500);
-    igual(roteiro.length, restam, 'Ele continuou pedindo ações.');
-    roteiro = [];
+    igual(ia.roteiro.length, restam, 'Ele continuou pedindo ações.');
+    ia.roteiro = [];
   };
   await teste('o botão Parar para na hora', async () => {
     await trabalhando();
@@ -359,7 +308,5 @@ await teste('nenhum erro na página até aqui', async () => { igual(erros, []); 
 await teste('nenhuma queda do aplicativo', async () => { const q = adb('logcat', '-d', '-b', 'crash'); verdade(!q.includes(APP), q.slice(0, 1500)); });
 
 ws.close();
-ia.close();
-const falhas = feitos.filter(([, e]) => e);
-console.log(`\n${feitos.length - falhas.length} de ${feitos.length} passaram.`);
-process.exit(falhas.length ? 1 : 0);
+ia.fechar();
+sair();

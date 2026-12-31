@@ -117,7 +117,9 @@ jobs:
           ./gradlew --no-daemon :app:assembleDebug :alvo:assembleDebug
 
       - name: Start the emulator
-        run: bash celular/android/emulador.sh ${{ matrix.api }}
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          bash celular/android/emulador.sh ${{ matrix.api }}
 
       - name: Test on the emulator
         run: node celular/android/testar.mjs fotos-android
@@ -140,6 +142,50 @@ jobs:
           path: |
             fotos-android
             celular/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # O .ipa sai sem assinatura: quem instala assina com a própria conta. O teste roda em um iPhone simulado.
+  iphone:
+    name: iphone
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the page
+        run: npm run build:celular
+
+      - name: Build for the simulator
+        run: xcodebuild -version && bash celular/ios/montar.sh simulador
+
+      - name: Build the unsigned package
+        run: bash celular/ios/montar.sh aparelho
+
+      - name: Test on the simulator
+        run: node celular/ios/testar.mjs fotos-iphone
+
+      - name: Device log
+        if: failure()
+        run: |
+          xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "Menoli"' | tail -200 || true
+          cat ~/Library/Logs/DiagnosticReports/Menoli*.ips 2>/dev/null | head -150 || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone
+          path: |
+            fotos-iphone
+            celular/ios/saida/*.ipa
           if-no-files-found: ignore
           retention-days: 7
 
