@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ const sinal = () => new AbortController().signal;
 
 /** O aviso do Windows nunca aparece aqui: o ajudante abre com a conta comum, e o resto do caminho é o mesmo. */
 describe.runIf(process.platform === 'win32')('o ajudante de administrador', () => {
-  const pasta = join(mkdtempSync(join(tmpdir(), 'menoli-adm-')), 'pasta ação');
+  const pasta = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-adm-'))), 'pasta ação');
   mkdirSync(pasta);
   const adm = new Administrador({ verbo: '' });
   const terminal = new Terminal();
@@ -77,6 +77,16 @@ describe.runIf(process.platform === 'win32')('o ajudante de administrador', () =
     const c = terminal.abrir('echo pelo-windows', 'cmd', pasta, outro);
     await terminal.esperar(c.numero, 15_000);
     expect(terminal.saida(c.numero)).toBe('pelo-windows');
+    outro.fechar();
+  }, 40_000);
+
+  // O Windows do GitHub aceita sem mostrar o aviso: é o único lugar em que o caminho inteiro roda sozinho.
+  it.runIf(process.env.GITHUB_ACTIONS)('com administrador de verdade, o comando mexe onde a conta comum não alcança', async () => {
+    const outro = new Administrador();
+    await outro.abrir(sinal());
+    const c = terminal.abrir('fltmc.exe filters; exit $LASTEXITCODE', 'powershell', pasta, outro);
+    await terminal.esperar(c.numero, 20_000);
+    expect(c.codigo).toBe(0);
     outro.fechar();
   }, 40_000);
 

@@ -20,6 +20,9 @@ class PcFalso extends PcDeVerdade {
   override async estado() { return { cpu: 1, ramUsada: 1, ramTotal: 2, discos: [], gpu: null, ligadoHa: 1 }; }
 }
 
+/** No Windows, a primeira conferida de pasta abre um PowerShell, que na máquina de teste passa de um segundo. */
+const esperar = (f: () => void) => vi.waitFor(f, 18_000);
+
 describe('o que a pessoa escreveu depois de menoli', () => {
   it('separa a conversa, o pedido e as opções', () => {
     expect(lerArgumentos([])).toEqual({ fazer: 'conversa' });
@@ -74,7 +77,7 @@ describe('a conversa pelo terminal', () => {
     const c = ligar();
     await c.abriu;
     c.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho });
-    await vi.waitFor(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
+    await esperar(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
     return c;
   };
 
@@ -98,11 +101,11 @@ describe('a conversa pelo terminal', () => {
   it('faz um pedido, e cada terminal só recebe o que é dele', async () => {
     const [a, b] = [await entrar(), await entrar()];
     a.mandar({ tipo: 'falar', id: 'p1', texto: 'cria uma tarefa comprar pão' });
-    await vi.waitFor(() => expect(a.chegou.some((m) => m.tipo === 'resposta' && m.id === 'p1')).toBe(true));
+    await esperar(() => expect(a.chegou.some((m) => m.tipo === 'resposta' && m.id === 'p1')).toBe(true));
     expect(deposito.ler().tarefas.map((t) => t.texto)).toEqual(['comprar pão']);
     expect(b.chegou.some((m) => m.tipo === 'resposta')).toBe(false);
     b.mandar({ tipo: 'agentes' });
-    await vi.waitFor(() => expect(b.chegou.at(-1)).toEqual({ tipo: 'agentes', agentes: [] }));
+    await esperar(() => expect(b.chegou.at(-1)).toEqual({ tipo: 'agentes', agentes: [] }));
     a.ws.close(); b.ws.close();
   });
 
@@ -123,20 +126,20 @@ describe('a conversa pelo terminal', () => {
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', provedores: { ollama: { modelo: 'falso', url: `http://127.0.0.1:${(ia.address() as AddressInfo).port}` } } }); });
     const c = await entrar();
     c.mandar({ tipo: 'falar', id: 'n', texto: 'roda o comando echo oi' });
-    const cartao = async (n: number) => { await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'confirmacao')).toHaveLength(n)); const m = c.chegou.findLast((x) => x.tipo === 'confirmacao'); return m!.tipo === 'confirmacao' ? m!.pedido : null!; };
+    const cartao = async (n: number) => { await esperar(() => expect(c.chegou.filter((m) => m.tipo === 'confirmacao')).toHaveLength(n)); const m = c.chegou.findLast((x) => x.tipo === 'confirmacao'); return m!.tipo === 'confirmacao' ? m!.pedido : null!; };
     const um = await cartao(1);
     expect(um.detalhe).toContain(trabalho);
     c.mandar({ tipo: 'confirmar', id: um.id, aceita: false });
-    await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'n')).toBe(true));
+    await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'n')).toBe(true));
     c.mandar({ tipo: 'falar', id: 's', texto: 'roda o comando echo oi' });
     const dois = await cartao(2);
     const outro = await entrar();
     outro.mandar({ tipo: 'confirmar', id: dois.id, aceita: true });
     outro.mandar({ tipo: 'agentes' });
-    await vi.waitFor(() => expect(outro.chegou.at(-1)!.tipo).toBe('agentes'));
+    await esperar(() => expect(outro.chegou.at(-1)!.tipo).toBe('agentes'));
     expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 's')).toBe(false);
     c.mandar({ tipo: 'confirmar', id: dois.id, aceita: true });
-    await vi.waitFor(() => { const r = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 's'); expect(r?.tipo === 'resposta' && r.texto).toMatch(/código 0[^]*oi/); }, 20_000);
+    await esperar(() => { const r = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 's'); expect(r?.tipo === 'resposta' && r.texto).toMatch(/código 0[^]*oi/); });
     expect(instrucoes[0]).toContain(`Ela está na pasta ${trabalho}`);
     c.ws.close(); outro.ws.close();
   }, 30_000);
@@ -145,7 +148,7 @@ describe('a conversa pelo terminal', () => {
     const c = ligar();
     await c.abriu;
     c.mandar({ tipo: 'entrar', token: TOKEN, pasta: join(trabalho, 'nao-existe') });
-    await vi.waitFor(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
+    await esperar(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
     c.ws.close();
     await c.fechou;
     const seis = await Promise.all(Array.from({ length: 6 }, entrar));
