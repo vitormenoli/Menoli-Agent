@@ -77,12 +77,12 @@ const NITIDEZ: Record<NivelDaCena, number> = { minima: 0.75, leve: 1, normal: 1.
 
 interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBasicMaterial; opacidade: number }
 
-/** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
 /** Mais o tempo até a tela virar, dá uns 30 quadros por segundo. */
 const COCHILO = 26;
 /** Sem ninguém por perto, uns 12. */
 const COCHILO_LONGO = 70;
 
+/** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
 export class Cena {
   private readonly render: THREE.WebGLRenderer;
   private readonly cena = new THREE.Scene();
