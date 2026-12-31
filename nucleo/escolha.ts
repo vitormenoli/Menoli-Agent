@@ -57,6 +57,9 @@ const EH_CODIGO = [
 /** O nome do arquivo veio no pedido: vai junto quem abre aquele tipo, mesmo que a frase não diga "lê". */
 const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
+  // Sem isto, "cria a planilha notas.csv" só levava quem lê, e a IA local usava o que tinha: marcou cinco compromissos.
+  [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt)\b|\bplanilha\b)/, 'criar_arquivo'],
+  [/\bpasta nova\b|\bnova pasta\b/, 'criar_pasta'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];

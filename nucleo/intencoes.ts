@@ -1,4 +1,5 @@
-import { extrairQuando, novoHorario, PERIODO_DITO } from './datas';
+import { interpretarCalendario } from './calendario';
+import { extrairQuando, lerCada, novoHorario, PERIODO_DITO, proximaVez } from './datas';
 import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
@@ -255,6 +256,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (habilidades) return habilidades;
   const celular = interpretarCelular(texto);
   if (celular) return celular;
+  const calendario = interpretarCalendario(texto, agora);
+  if (calendario) return calendario;
   const outroDia = AGENDA_DE.exec(n)?.[1];
   if (outroDia) return { acao: 'meu_dia', args: /\bhoje$/.test(outroDia) ? {} : { quando: outroDia } };
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
@@ -420,11 +423,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);
   if (lembrar !== null) {
-    const q = extrairQuando(lembrar, agora);
+    const vezes = lerCada(lembrar);
+    const dito = extrairQuando(vezes?.resto ?? lembrar, agora);
+    const q = vezes && !(dito?.comHora && !dito.repetir) ? { quando: proximaVez({ quando: agora.toISOString(), ...vezes }, agora)!, resto: vezes.resto, repetir: undefined } : dito;
     const cru = q?.resto ?? lembrar;
     const o = limparPontas(cru.replace(/^(?:(?:de|para|pra|que|do|da)\s+)+/i, '').replace(/\s+(?:de|para|pra|às|as|no|na)$/i, ''));
     // Sem horário a ferramenta pergunta quando: não adianta chutar.
-    return { acao: 'criar_lembrete', args: { texto: o || 'Lembrete', ...(q ? { quando: q.quando.toISOString() } : {}), ...(q?.repetir ? { repetir: q.repetir } : {}) } };
+    return { acao: 'criar_lembrete', args: { texto: o || 'Lembrete', ...(q ? { quando: q.quando.toISOString() } : {}), ...(q?.repetir ? { repetir: q.repetir } : {}), ...(vezes ? { cada: vezes.cada } : {}), ...(vezes?.entre ? { entre: vezes.entre.join('-') } : {}) } };
   }
   if (/\b(?:meus|quais|listar?|mostra)\b.*\blembretes\b/.test(n)) return { acao: 'listar_lembretes', args: {} };
 
@@ -525,7 +530,7 @@ function eOutra(entrada: string, agora: Date, recente: boolean): Pedido[] | null
 function lembreteNaOrdem(entrada: string, agora: Date): string {
   const texto = entrada.normalize('NFC');
   const m = /^(.{3,50}?),? (me lembr[ae]|me avis[ae])(?= (?:de|que|pra|para)\b)/.exec(normalizar(texto));
-  const q = m && extrairQuando(texto.slice(0, m[1]!.length), agora);
+  const q = m && (lerCada(texto.slice(0, m[1]!.length)) ?? extrairQuando(texto.slice(0, m[1]!.length), agora));
   return q && !limparPontas(q.resto.replace(/^(?:para|pra|em|n[ao])\b/i, '')) ? `${m[2]!} ${texto.slice(0, m[1]!.length)}${texto.slice(m[0].length)}` : entrada;
 }
 
