@@ -14,7 +14,17 @@ mkdirSync(fotos, { recursive: true });
 // O Android 14 simulado cai inteiro quando uma página desenha em 3D. Lá, o teste confere o Menoli sem placa de vídeo.
 const sem3d = process.env.SEM_3D === '1';
 
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180_000 });
+const usarAdb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180_000 });
+/** O emulador às vezes some por uns segundos logo depois de ligar. */
+const adb = (...a) => {
+  for (let i = 0; ; i++) {
+    try { return usarAdb(...a); }
+    catch (e) {
+      if (i === 6 || !/device offline|device '?[^ ]*'? ?not found|no devices/.test(`${e.stderr}`)) throw e;
+      try { execFileSync('adb', ['reconnect', 'offline'], { timeout: 10_000, stdio: 'ignore' }); execFileSync('adb', ['wait-for-device'], { timeout: 20_000, stdio: 'ignore' }); } catch { /* tenta de novo */ }
+    }
+  }
+};
 const sh = (c) => adb('shell', c).trim();
 const foto = (nome) => writeFileSync(join(fotos, `${nome}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
 const naFrente = () => (/(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:].*?\s([\w.]+)\//.exec(sh('dumpsys activity activities')) ?? [])[1];
@@ -173,8 +183,12 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
   verdade(/l-x/.test(guardados()), `A lista de teste sumiu antes da hora: ${guardados()}`);
-  sh(`am kill ${APP}`);
-  await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000);
+  // O "am kill" não fecha quem acabou de sair da frente, e a página viva trocaria a lista de teste pela dela.
+  for (let i = 0; i < 20 && sh(`pidof ${APP} || true`).trim(); i++) { sh(`run-as ${APP} kill -9 $(pidof ${APP}) || true`); await dormir(250); }
+  igual(sh(`pidof ${APP} || true`).trim(), '');
+  verdade(/l-x/.test(guardados()), `A lista de teste sumiu ao fechar: ${guardados()}`);
+  try { await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000); }
+  catch (e) { console.log(`      Guardado: ${guardados()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}`); throw e; }
   verdade(/r-y/.test(guardados()), 'A rotina diária sumiu depois de avisar.');
   sh(`am start -W -n ${APP}/.MainActivity`);
   await ligar();
