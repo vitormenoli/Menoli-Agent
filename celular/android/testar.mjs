@@ -222,10 +222,10 @@ if (sdk >= 30) {
     await arrumar();
     let vista;
     ia.roteiro = [
-      ({ texto, imagem }) => { vista = imagem; return { fazer: [['escrever', { ...doTexto(texto, 'Seu nome'), texto: 'Ana Souza' }]] }; },
+      ({ texto, imagem }) => { vista = imagem; return { fazer: [['escrever', { ...doTexto(texto, 'Pesquisar nome'), texto: 'Ana Souza' }]] }; },
       () => { foto('5-escrevendo'); return { fazer: [['tecla', { tecla: 'enter' }]] }; },
       ({ texto }) => ({ fazer: [['clicar', { ...doTexto(texto, 'Receber novidades'), o_que: 'a caixa de novidades' }]] }),
-      ({ texto }) => ({ fazer: [['escrever', { ...doTexto(texto, 'Seu nome'), texto: 'Bia', limpar: true }]] }),
+      ({ texto }) => ({ fazer: [['escrever', { ...doTexto(texto, 'Pesquisar nome'), texto: 'Bia', limpar: true }]] }),
       () => ({ fazer: [['rolar', { para: 'baixo', quanto: 10 }], ['rolar', { para: 'baixo', quanto: 10 }], ['rolar', { para: 'baixo', quanto: 10 }]] }),
       ({ texto }) => { foto('6-rolou'); return { fazer: [['clicar', { ...doTexto(texto, 'Fim da lista'), o_que: 'o fim da lista' }]] }; },
       () => ({ fazer: [['rolar', { para: 'cima', quanto: 10 }], ['rolar', { para: 'cima', quanto: 10 }], ['rolar', { para: 'cima', quanto: 10 }], ['rolar', { para: 'cima', quanto: 10 }]] }),
@@ -298,6 +298,14 @@ if (sdk >= 30) {
     igual(ia.roteiro.length, restam, 'Ele continuou pedindo ações.');
     ia.roteiro = [];
   };
+  /** Pela entrada de verdade: o que vem de `input keyevent` não passa pelos serviços de acessibilidade. */
+  const apertarVolume = () => {
+    const [, ...partes] = sh('getevent -pl 2>/dev/null').split(/^add device \d+: /m);
+    const teclados = partes.filter((d) => d.includes('KEY_VOLUMEDOWN')).map((d) => d.split('\n')[0].trim());
+    verdade(teclados.length > 0, 'Este celular simulado não tem tecla de volume.');
+    console.log(`      Volume em ${teclados.join(', ')}`);
+    for (const d of teclados) for (const v of [1, 0]) sh(`sendevent ${d} 1 114 ${v}; sendevent ${d} 0 0 0`);
+  };
   await teste('o botão Parar para na hora', async () => {
     await trabalhando();
     foto('8-faixa');
@@ -308,7 +316,7 @@ if (sdk >= 30) {
   });
   await teste('a tecla de volume também para', async () => {
     await trabalhando();
-    adb('emu', 'event', 'send', 'EV_KEY:KEY_VOLUMEDOWN:1', 'EV_KEY:KEY_VOLUMEDOWN:0');
+    apertarVolume();
     await parou();
   });
   await teste('desligar a Acessibilidade no meio também para', async () => {

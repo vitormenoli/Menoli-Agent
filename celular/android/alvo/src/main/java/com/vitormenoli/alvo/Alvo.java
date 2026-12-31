@@ -28,7 +28,7 @@ public final class Alvo extends Activity {
         ola.setOnLongClickListener((v) -> { contar("segurou Dizer olá"); return true; });
 
         EditText nome = new EditText(this);
-        nome.setHint("Seu nome");
+        nome.setHint("Pesquisar nome");
         nome.setSingleLine(true);
         nome.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         nome.setOnEditorActionListener((v, acao, e) -> { contar("enter " + nome.getText()); return true; });
