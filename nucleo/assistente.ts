@@ -28,8 +28,8 @@ import { separarAtivacao } from './texto';
 import { novoId, type Atividade, type Origem, type Rotina } from './tipos';
 
 export interface Dependencias {
-  /** Foto da tela para este pedido, só enquanto a pessoa deixou acompanhar. */
-  telaAgora?(): Promise<Imagem | null>;
+  /** Foto da tela para este pedido, só quando a pessoa deixou acompanhar. Sem foto, `nao` conta o motivo só para a IA. */
+  telaAgora?(texto: string): Promise<{ imagem: Imagem } | { nao: string } | null>;
   /** No modo jogo, as rotinas com horário esperam. */
   jogando?(): boolean;
   /** A janela dele está no modo mini, ou sumiu da tela. */
@@ -520,10 +520,11 @@ export class Assistente {
     turno.fila = fila;
     // Só um pedido de verdade leva foto: rotina e fala que talvez nem fosse com ele, não.
     if (!turno.separado && !turno.rotina && !turno.solto && this.d.telaAgora) {
-      const imagem = await this.d.telaAgora().catch((e: unknown) => { this.avisar('Não vi a tela', e instanceof ErroFerramenta ? e.message : 'A foto falhou.', 'info'); return null; });
+      const veio = await this.d.telaAgora(turno.pedido).catch((e: unknown) => { this.avisar('Não vi a tela', e instanceof ErroFerramenta ? e.message : 'A foto falhou.', 'info'); return null; });
       if (turno.controle.signal.aborted) return null;
-      if (imagem) {
-        atual.imagens = [...(atual.imagens ?? []), imagem];
+      if (veio && 'nao' in veio) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a tela da pessoa e não deu: ${veio.nao})`;
+      else if (veio) {
+        atual.imagens = [...(atual.imagens ?? []), veio.imagem];
         atual.texto = `${atual.texto}\n\n(${AVISO_TELA})`;
         this.temExterno = true;
         turno.viuTela = this.viuErro = true;
@@ -689,14 +690,14 @@ export class Assistente {
     const externo = turno.origem === 'ia' && this.temExterno;
     // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
     const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
-    if (solta && nivel === 'confirmar') nivel = 'livre';
+    const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
+    if (nivel === 'confirmar' && (solta || (!turno.separado && f.liberada?.(v.args, config, quando)))) nivel = 'livre';
     const suspeita = externo && !f.soLeitura && !solta;
     const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
     let exigencia: string | null;
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
-      const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
       exigencia = (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
     } catch (e) {

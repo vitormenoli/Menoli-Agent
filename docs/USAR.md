@@ -11,6 +11,8 @@
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
 | "que erro é esse?", "resolve esse erro" | Pergunta, tira uma foto da tela e explica o que fazer: veja [Resolver um erro](#resolver-um-erro) |
+| "vê minha tela sempre" | Depois do seu clique, olha a tela na hora quando você fala dela: veja [Ver a sua tela](#ver-a-sua-tela) |
+| "o que eu estou segurando?", "me vê pela câmera" | Tira uma foto da webcam e responde: veja [Olhar pela câmera](#olhar-pela-câmera) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
@@ -380,10 +382,20 @@ Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configuraçõ
 
 - **Uma foto por vez.** "Olha esse erro na minha tela" pergunta antes e diz para qual IA a foto vai.
 - **Acompanhar.** "Acompanha minha tela" vale por 10 minutos: cada pedido seu leva uma foto do monitor em uso. Entre um pedido e outro, ele não fotografa nada. Uma faixa fica no alto enquanto isso.
-- **Parar.** "Para de ver a tela", o botão da faixa ou o ícone da bandeja. Trocar de IA também encerra.
+- **Sempre.** "Vê minha tela sempre" mostra um cartão, e só vale depois do seu clique. Aí, quando você fala do que está na tela ("o que é isso aqui?", "traduz isso", "onde eu clico?"), ele olha na hora, sem perguntar. A IA também pode olhar quando isso ajuda no seu pedido. Parado, ele não fotografa nada. Um olho aceso no alto da tela mostra que está ligado, e um clique nele desliga.
+- **Parar.** "Para de ver a tela", o botão da faixa, o olho no alto da tela ou o ícone da bandeja. Trocar de IA encerra o acompanhar, mas não o sempre: a foto passa a ir para a IA nova.
 - **Nunca olhar.** Se uma janela de senhas, banco, navegação privada, um arquivo de chave como o `.env` ou algo da sua lista estiver aberto na tela, a foto é jogada fora. O reconhecimento é pelo título e pelo programa, então pode falhar: minimize antes o que for sigiloso.
 
 A foto não é gravada neste PC. Com uma IA na nuvem, tudo que aparece na tela vai para ela. OpenCode, Codex e a conversa ao vivo não recebem a foto, e um modelo que não entende imagem vai dar erro.
+
+### Olhar pela câmera
+
+Só no aplicativo, com uma webcam. Diga "o que eu estou segurando?", "essa camisa combina?" ou "me vê pela câmera". Na primeira vez aparece um cartão, e a câmera só abre depois do seu clique.
+
+- Uma janelinha no canto mostra a imagem, ele tira **uma foto** e a câmera fecha. Fechar a janelinha cancela.
+- Depois da primeira vez, ele olha direto quando você fala da câmera ou de você. Se a ideia de olhar for da IA, ele pergunta.
+- A foto vai para a IA que você estiver usando e não é gravada neste PC. OpenCode, Codex e a conversa ao vivo não recebem fotos.
+- Para desligar, diga "desliga ver pela câmera" ou use **Configurações**, na aba **Tela**. Se o OBS já estiver usando a webcam, ligue a câmera virtual dele e diga "usa a outra câmera".
 
 ### Resolver um erro
 

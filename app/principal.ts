@@ -6,6 +6,7 @@ import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
 import { Registro } from './registro';
+import { FotoDaWebcam } from './webcam';
 
 const ATALHO = 'Control+Alt+M';
 const raiz = app.getAppPath();
@@ -18,6 +19,7 @@ let janela: BrowserWindow | null = null;
 let mini: Mini | null = null;
 let legenda: FaixaDaLegenda | null = null;
 let mao: CameraDaMao | null = null;
+let webcam: FotoDaWebcam | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -66,7 +68,9 @@ function daCasa(url: string): boolean {
 const contarModo = (): void => { janela?.webContents.send('mini-modo', mini !== null && mini.modo !== 'grande'); };
 const daPrincipal = (e: Electron.IpcMainEvent): boolean => janela !== null && e.sender === janela.webContents && e.senderFrame !== null && daCasa(e.senderFrame.url);
 
-const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || legenda?.ehDela(c) === true || mao?.ehDela(c) === true;
+const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || legenda?.ehDela(c) === true || mao?.ehDela(c) === true || webcam?.ehDela(c) === true;
+/** As duas janelinhas que podem pedir a câmera. As duas só existem por pedido da pessoa. */
+const daCamera = (c: Electron.WebContents | null): boolean => mao?.ehDaCamera(c) === true || webcam?.ehDela(c) === true;
 const podeOuvirOPc = (c: Electron.WebContents | null): boolean => Date.now() < somDoPcAte && janela !== null && c === janela.webContents && daCasa(c.getURL());
 
 /** Vale para um pedido só, por 10 segundos. A imagem é a da própria janela e a página a descarta. */
@@ -93,13 +97,13 @@ async function iniciar(): Promise<void> {
     // A janelinha do canto e a faixa da legenda não usam o microfone.
     const pode = permissao === 'media' && !pequena(c) && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
     if (permissao === 'display-capture') return responder(podeOuvirOPc(c));
-    // A câmera é só da página que lê a mão, e ela só existe depois do clique da pessoa.
-    if (permissao === 'media' && mao?.ehDaCamera(c)) return responder(daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'video'));
+    // A câmera é só da página que lê a mão e da que tira a foto pedida.
+    if (permissao === 'media' && daCamera(c)) return responder(daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'video'));
     // O Mac pergunta uma vez, na janela dele, se o app pode usar o microfone.
     if (pode && MAC) void systemPreferences.askForMediaAccess('microphone').then(responder, () => responder(false));
     else responder(pode);
   });
-  s.setPermissionCheckHandler((c, permissao, de, d) => (permissao === 'display-capture' ? podeOuvirOPc(c) : permissao === 'media' && mao?.ehDaCamera(c) ? daCasa(de) && d.mediaType === 'video' : !pequena(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video'));
+  s.setPermissionCheckHandler((c, permissao, de, d) => (permissao === 'display-capture' ? podeOuvirOPc(c) : permissao === 'media' && daCamera(c) ? daCasa(de) && d.mediaType === 'video' : !pequena(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video'));
   // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
@@ -127,7 +131,8 @@ async function iniciar(): Promise<void> {
   });
   legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   mao = new CameraDaMao({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'mao', m }), aoMudar: montarMenu, grande: () => janela });
-  ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); });
+  webcam = new FotoDaWebcam({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }) });
+  ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(m); });
   ipcMain.on('mao-quadro', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.quadro(m); });
   ipcMain.on('legenda-contar', (e, m: unknown) => { if (daPrincipal(e)) legenda?.contar(m); });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
@@ -147,6 +152,7 @@ function ligarServidor(): Promise<string> {
       if (m.tipo === 'pronto' && m.url) { pronto = true; ok(m.url); }
       else if (m.tipo === 'erro') falha(new Error(m.texto));
       else if (m.tipo === 'mao') mao?.receber(m.m);
+      else if (m.tipo === 'webcam') webcam?.receber(m.m);
       else if (m.tipo === 'foto') {
         mini?.esconderDaFoto(m.sim === true);
         // O Windows leva um instante para tirar a janelinha da imagem.
@@ -156,6 +162,7 @@ function ligarServidor(): Promise<string> {
     p.on('exit', (codigo) => {
       servidor = null;
       mao?.fechar();
+      webcam?.fechar();
       if (codigo !== 0 && !saindo) registro.anotar(`[queda] O servidor saiu com o código ${codigo}.`);
       if (!pronto) falha(new Error('O assistente não conseguiu iniciar.'));
       else if (!saindo) falhar(`O assistente parou de repente (código ${codigo}). Abra de novo.`);
@@ -291,6 +298,7 @@ async function encerrar(): Promise<void> {
   });
   legenda?.fechar();
   mao?.fechar();
+  webcam?.fechar();
   bandeja?.destroy();
   app.exit(0);
 }

@@ -40,7 +40,7 @@ function novo(registro: Registro): Assistente {
   return new Assistente({
     deposito, registro, nomeProvedor: (i) => i, prazoConfirmacaoMs: 40,
     emitir: (m) => { saidas.push(m); if (m.tipo === 'confirmacao') setTimeout(() => a.confirmar(m.pedido.id, aceitar)); },
-    telaAgora: async () => { olhos.conferir(); return olhos.estado().ate ? (await olhos.ver()).imagem : null; },
+    telaAgora: (texto) => olhos.junto(texto),
     provedor: async (id) => ({ id, listarModelos: async () => [], passo: async (p) => { pedidos.push({ id, p: structuredClone({ ...p, sinal: undefined, aoTexto: undefined }) as never }); return passos.shift()!; } }),
   });
 }

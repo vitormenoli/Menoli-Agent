@@ -37,7 +37,8 @@ if (window.menoliApp) {
   });
   window.menoliApp.aoPararDeVer(() => enviar({ tipo: 'parar_de_ver' }));
   useEstado.subscribe((s) => {
-    const ve = (s.retrato?.tela.ate ?? 0) > 0;
+    const c = s.retrato?.config;
+    const ve = (s.retrato?.tela.ate ?? 0) > 0 || Boolean(c?.verTela && c.telaSempre);
     if (ve !== via) window.menoliApp!.contarTela(via = ve);
     const agora = { ouvindo: s.atento, pode: (s.retrato?.config.voz.ouvir ?? 'desligado') !== 'desligado', mutado: s.retrato?.config.voz.mutado === true };
     if (JSON.stringify(agora) === antes) return;
