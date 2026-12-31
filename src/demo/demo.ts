@@ -30,6 +30,8 @@ import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeLegenda } from '../../nucleo/ferramentas/legenda';
 import { Legenda } from '../../nucleo/legenda';
 import { ferramentasDaMao } from '../../nucleo/ferramentas/mao';
+import { ferramentasDeLimites } from '../../nucleo/ferramentas/limites';
+import type { Limite } from '../../nucleo/limites';
 import { Mao } from '../../nucleo/mao';
 import { ferramentasDeReuniao } from '../../nucleo/ferramentas/reuniao';
 import { acharReuniao, destinoDaTarefa, lerNomeDeReuniao, Reuniao, resumirReuniao, type Canal } from '../../nucleo/reuniao';
@@ -251,6 +253,7 @@ export function ligarDemo(): void {
   });
   const salvos = new Map<string, string>();
   const registro: Registro = new Registro([
+    ...ferramentasDeLimites({ lista: () => limitesDeExemplo, olhar: async () => undefined, cerebro: () => 'claude-code', prontas: () => [{ id: 'claude-code', nome: 'Claude Code (exemplo)' }, { id: 'codex', nome: 'ChatGPT (exemplo)' }] }),
     ...ferramentasDaMao({ mao, semPoder: () => 'Controlar com a mão funciona no aplicativo para Windows, com uma webcam.', parar: () => mao.parar() }),
     ...ferramentasDeLegenda({ legenda, semPoder: () => (reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : ''), parar: () => legenda.parar() }),
     ...ferramentasDeReuniao({
@@ -355,10 +358,19 @@ export function ligarDemo(): void {
     mandar();
   };
 
+  // De mentira, e a lista na tela diz isso.
+  const visto = Date.now();
+  const limitesDeExemplo: Limite[] = [
+    { provedor: 'claude-code', janela: 'sessao', usado: 0.42, renovaEm: visto + 2.5 * 3_600_000, vistoEm: visto },
+    { provedor: 'claude-code', janela: 'semana', usado: 0.83, renovaEm: visto + 52 * 3_600_000, vistoEm: visto },
+    { provedor: 'codex', janela: 'sessao', usado: 0.07, renovaEm: visto + 4 * 3_600_000, vistoEm: visto - 6 * 60_000 },
+    { provedor: 'codex', janela: 'semana', usado: 0.31, renovaEm: visto + 90 * 3_600_000, vistoEm: visto - 6 * 60_000 },
+  ];
+
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
