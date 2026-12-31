@@ -62,9 +62,10 @@ export function Veu({ aoSair, children }: { aoSair: () => void; children: ReactN
   );
 }
 
+/** O foco começa no botão de fechar, ou no que tiver `data-foco` (o `autoFocus` do React chega antes de a janela abrir). */
 export function Janela({ titulo, estreita, aoFechar = fechar, children }: { titulo: string; estreita?: boolean; aoFechar?: () => void; children: ReactNode }) {
   const caixa = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = caixa.current!; d.showModal(); return () => d.close(); }, []);
+  useEffect(() => { const d = caixa.current!; d.showModal(); d.querySelector<HTMLElement>('[data-foco]')?.focus(); return () => d.close(); }, []);
   return (
     <dialog ref={caixa} className={`janela${estreita ? ' estreita' : ''}`} aria-label={titulo} onCancel={(e) => { e.preventDefault(); aoFechar(); }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }} onClick={(e) => { if (e.target === caixa.current) aoFechar(); }}>
       <div className="miolo">

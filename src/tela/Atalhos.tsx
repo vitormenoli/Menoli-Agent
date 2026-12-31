@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { atalhosDaBarra, citados, digitando, filtrar, type FazAtalho } from '../../nucleo/atalhos';
 import { escreverPronto, type ProntoDoConector } from '../../nucleo/conectores/prontos';
 import { conversaNova, enviar, useEstado } from '../estado';
@@ -44,8 +45,8 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   const aberto = itens.length > 0;
   return {
     itens, atual, setOnde,
-    /** A janela de um comando que pede algo antes. */
-    janela: preencher && <Preencher p={preencher} aoFechar={() => setPreencher(null)} aoUsar={(t) => { setPreencher(null); pedir(t); }} />,
+    /** A janela de um comando que pede algo antes. Sai do campo de pedido para não pegar o estilo dele. */
+    janela: preencher && createPortal(<Preencher p={preencher} aoFechar={() => setPreencher(null)} aoUsar={(t) => { setPreencher(null); pedir(t); }} />, document.body),
     campo: aberto ? { 'aria-expanded': true, 'aria-controls': LISTA, 'aria-activedescendant': `${LISTA}-${atual}` } as const : {},
     /** Devolve verdadeiro quando a tecla era do menu. */
     tecla(e: React.KeyboardEvent): boolean {
@@ -71,7 +72,7 @@ function Preencher({ p, aoFechar, aoUsar }: { p: ProntoDoConector; aoFechar: () 
         {p.descricao && <p className="dica">{p.descricao}</p>}
         {p.campos.map((c, i) => (
           <Campo key={c.nome} nome={c.titulo} dica={[c.descricao, c.precisa ? '' : 'Pode ficar vazio.'].filter(Boolean).join(' ')}>
-            <input autoFocus={i === 0} autoComplete="off" maxLength={4000} value={valores[c.nome] ?? ''} onChange={(e) => setValores({ ...valores, [c.nome]: e.target.value })} />
+            <textarea rows={1} data-foco={i === 0 || undefined} maxLength={4000} value={valores[c.nome] ?? ''} onChange={(e) => setValores({ ...valores, [c.nome]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
           </Campo>
         ))}
         <p className="botoes"><button type="button" onClick={aoFechar}>Cancelar</button><button className="principal" disabled={!pronto}>Usar</button></p>

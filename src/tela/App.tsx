@@ -373,7 +373,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
         aoMandar={(x) => { tirarDaFila(x.id); useEstado.setState({ filaParada: '' }); pedir(x.texto, x.anexos, x.vistos); }} />
       {soltando && <div className="soltar"><b>Solte aqui</b><span>Imagem, vídeo, áudio ou texto</span></div>}
       {menu.janela}
-      <form onSubmit={(e) => { e.preventDefault(); mandar(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); mandar(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); campo.current?.focus(); } }}>
         <MenuDoCampo m={menu} />
         <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
