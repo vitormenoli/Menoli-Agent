@@ -4,6 +4,7 @@ import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
+import { depoisDeConferir, disseQueFez, NADA_FEITO } from './disseQueFez';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Deposito } from './deposito';
@@ -548,17 +549,33 @@ export class Assistente {
     };
     // Abrir ferramenta não é agir: não gasta os passos do pedido, mas também não pode virar volta sem fim.
     let aberturas = 0;
+    let agiu = false;
+    let falhou = false;
+    /** O que ela disse antes da conferência. Já foi para a tela e para a voz. */
+    let dito: string | null = null;
     for (let n = 0; n < passos; n++) {
       const { passo, id } = await this.passoComReserva(turno, fila, {
         sistema, mensagens: conversa,
         ferramentas: [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map((f) => ({ nome: f.nome, descricao: f.descricao, parametros: f.parametros }))],
-      });
+      }, dito !== null);
       if (turno.controle.signal.aborted) return null;
       somarUso(uso, passo.uso);
       if (passo.texto.trim()) fala = [fala, passo.texto.trim()].filter(Boolean).join('\n\n');
       if (!passo.chamadas.length) {
         if (turno.solto && n === 0 && NAO_ERA_COMIGO.test(fala)) return { texto: '', calado: true };
+        // Os modelos pequenos às vezes dizem "pronto, mudei" sem mudar nada. O app sabe, e dá mais uma chance.
+        if (dito === null && !agiu && !turno.solto && !turno.erro && disseQueFez(fala, texto)) {
+          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: NADA_FEITO });
+          dito = fala;
+          fala = '';
+          continue;
+        }
         let final = fala || 'Fiquei sem resposta para isso.';
+        if (dito !== null) {
+          const falta = depoisDeConferir(fala, texto, agiu, falhou);
+          final = falta ? `${dito}\n\n${falta}` : dito;
+          if (falta && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
+        }
         for (const f of turno.completar.splice(0)) {
           const falta = f(final);
           if (!falta) continue;
@@ -582,6 +599,8 @@ export class Assistente {
         if (pedida) abrir([pedida]);
         const r = await this.usar(turno, c.nome, c.args);
         if (turno.controle.signal.aborted) return null;
+        agiu = true;
+        falhou ||= r.erro;
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
         resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: semNota(this.paraIa(r)) });
@@ -589,11 +608,11 @@ export class Assistente {
       conversa.push({ papel: 'ferramentas', resultados });
       for (const v of vistas) conversa.push({ papel: 'usuario', texto: v.legenda, imagens: v.imagens });
     }
-    return { texto: `${fala ? `${fala}\n\n` : ''}Parei aqui para não ficar dando voltas. Quer que eu continue?`, uso };
+    return { texto: `${dito || fala ? `${[dito, fala].filter(Boolean).join('\n\n')}\n\n` : ''}Parei aqui para não ficar dando voltas. Quer que eu continue?`, uso };
   }
 
   /** Tenta o cérebro principal e, se falhar antes de falar algo, passa para o próximo da reserva. */
-  private async passoComReserva(turno: Turno, fila: string[], pedido: { sistema: string; mensagens: Mensagem[]; ferramentas: Parameters<Provedor['passo']>[0]['ferramentas'] }): Promise<{ passo: Passo; id: string }> {
+  private async passoComReserva(turno: Turno, fila: string[], pedido: { sistema: string; mensagens: Mensagem[]; ferramentas: Parameters<Provedor['passo']>[0]['ferramentas'] }, mudo = false): Promise<{ passo: Passo; id: string }> {
     for (;;) {
       const id = fila[0]!;
       let falou = false;
@@ -603,7 +622,7 @@ export class Assistente {
           ...pedido,
           sinal: turno.controle.signal,
           aoTexto: (t) => {
-            if (turno.controle.signal.aborted || turno.rotina) return;
+            if (turno.controle.signal.aborted || turno.rotina || mudo) return;
             let texto = t;
             if (turno.solto && turno.solto.preso !== null) {
               texto = turno.solto.preso + t;

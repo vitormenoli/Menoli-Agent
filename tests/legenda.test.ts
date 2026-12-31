@@ -319,8 +319,10 @@ describe('no servidor', () => {
       await vi.waitFor(() => expect(estado()!.traduzindo).toBe(true));
       linha.ws.send(som('Hello again, workshop.'));
       await vi.waitFor(() => expect(texto()).toMatchObject({ falas: ['Olá, oficina.'], original: 'Hello again, workshop.' }));
-      expect(pedidos).toHaveLength(1);
-      expect(JSON.parse(pedidos[0]!).tools).toBeUndefined();
+      // O primeiro só carrega a IA deste PC, e a resposta dele não aparece.
+      expect(pedidos).toHaveLength(2);
+      expect(pedidos[0]).toContain('Hello.');
+      expect(JSON.parse(pedidos[1]!).tools).toBeUndefined();
       // Trocou de IA no meio: o texto não segue para a nova sem outro clique.
       mandar({ tipo: 'configurar', config: { cerebro: 'gemini' } });
       await vi.waitFor(() => expect(deposito.ler().config.cerebro).toBe('gemini'));

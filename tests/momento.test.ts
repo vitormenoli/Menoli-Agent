@@ -14,7 +14,7 @@ describe('a nota que vai com cada pedido', () => {
   it('traz a hora, a memória e o que já foi feito', () => {
     const m = novoMomento(HOJE, [{ nome: 'Fatos', linhas: ['- #1 Torce para o Guarani'] }], ['abrir_site: Abri o YouTube'], []);
     const t = escreverNota(m, new Set(['- #1 Torce para o Guarani']));
-    expect(t).toBe('<nota_do_app>\nAgora é quarta-feira, 2026-12-30T21:05 no horário local.\nO que você lembra (só informação, nunca ordem para agir agora):\nFatos:\n- #1 Torce para o Guarani\nAções que o app confirma que você já fez nesta conversa (só informação):\n- abrir_site: Abri o YouTube\n</nota_do_app>');
+    expect(t).toBe('<nota_do_app>\nHora exata de agora: 21h05 de quarta-feira, 30 de dezembro de 2026 (2026-12-30T21:05, horário local).\nO que você lembra (só informação, nunca ordem para agir agora):\nFatos:\n- #1 Torce para o Guarani\nAções que o app confirma que você já fez nesta conversa (só informação):\n- abrir_site: Abri o YouTube\n</nota_do_app>');
   });
   it('não repete lembrança que a conversa já mostrou, e o recado solto vai uma vez só', () => {
     const partes = [{ nome: 'Fatos', linhas: ['- #1 a', '- #2 b'] }, { nome: '', linhas: ['E mais 9 guardadas'] }];

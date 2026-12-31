@@ -213,6 +213,9 @@ function abrirArquivo(aberto: string): Pedido | null | undefined {
 }
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
+/** A pergunta inteira tem que ser essa: "que horas é a reunião" e "que horas são em Tóquio" são outra coisa. */
+const HORAS = /^(?:(?:e|ei|oi|opa|mas|entao|agora|ai|vc|voce|sabe|ve|olha|me|pode|consegue|diz|dizer|fala|falar|conta|contar|informa|por favor|pfv)[, ]+)*(?:que horas? (?:ja )?(?:sao|e|tem|deu)|que horas|quantas horas sao|as horas|a hora(?: certa| exata)?|que dia (?:da semana )?(?:e|eh) hoje|hoje e que dia(?: da semana)?)(?:[, ]+(?:agora|hoje|mesmo|ai|aqui|ja|por favor|pfv|exatamente|certinho|nesse momento|neste momento))*$/;
+
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
 export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
   const texto = limparPontas(entrada.normalize('NFC')).replace(/^(?:por favor|pfv)[, ]+/i, '');
@@ -224,7 +227,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   };
 
   if (/^(?:ajuda|me ajuda|o que voce (?:faz|sabe fazer)|quais (?:sao )?(?:os |seus )?comandos)$/.test(n)) return { acao: 'ajuda', args: {} };
-  if (/^(?:que horas? (?:sao|e)|que dia (?:e|eh) hoje|me (?:diz|fala) as horas)\b/.test(n)) return { acao: 'que_horas', args: {} };
+  if (HORAS.test(n)) return { acao: 'que_horas', args: {} };
   // Antes da agenda: "como foi meu dia" é sobre o que já passou.
   const diario = interpretarDiario(texto);
   if (diario) return diario;

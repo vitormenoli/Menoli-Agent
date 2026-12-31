@@ -56,7 +56,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       executar: (_a, ctx) => {
         const d = ctx.agora();
         const m = d.getMinutes();
-        return { texto: `São ${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}, ${d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}.` };
+        return { texto: `${d.getHours() === 1 ? 'É' : 'São'} ${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}, ${d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}.` };
       },
     },
     {

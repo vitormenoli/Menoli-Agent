@@ -1,5 +1,5 @@
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { FilaDeTraducao, Legenda, type FonteDaLegenda, type TextoDaLegenda } from '../nucleo/legenda';
+import { FilaDeTraducao, pedidoDeTraducao, Legenda, type FonteDaLegenda, type TextoDaLegenda } from '../nucleo/legenda';
 import { ErroVoz } from './voz/local';
 
 /** Meio segundo de som por vez, em 16 bits. */
@@ -21,6 +21,8 @@ interface Fontes {
   aviso(texto: string, tom: 'info' | 'erro'): void;
   /** Uma tradução na IA que a pessoa viu antes do clique. Se ela mudou, falha com ErroFerramenta. */
   traduzir(pedido: string, para: string, sinal: AbortSignal): Promise<string>;
+  /** Uma IA deste PC, que demora alguns segundos para carregar na primeira vez. */
+  local?(para: string): boolean;
 }
 
 /** O som entra, vira frase na tela e some. Nada vai para o disco nem para a conversa. */
@@ -105,6 +107,8 @@ export class LegendaDoPc {
       desistiu: (motivo) => { if (this.traducao?.fila !== fila) return; this.fecharTraducao(); this.legenda.traduzir(false); this.legenda.avisar(`Parei de traduzir. ${motivo}`); },
     });
     this.traducao = { fila, corte };
+    // Carrega já no clique. Sem isto, as primeiras frases chegam uns 5 segundos depois da fala.
+    if (this.f.local?.(para)) void this.f.traduzir(pedidoDeTraducao('Hello.', []), para, corte.signal).catch(() => undefined);
   }
 
   private fecharTraducao(): void { this.traducao?.fila.parar(); this.traducao?.corte.abort(); this.traducao = null; }
