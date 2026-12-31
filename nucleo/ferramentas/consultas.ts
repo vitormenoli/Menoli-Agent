@@ -73,7 +73,7 @@ export function ferramentasDeConsulta(d: { ligada(): boolean; pegar: Pegar }): F
         }
         const ehHoje = periodo.de.getTime() === hoje.getTime();
         const ja = ehHoje && typeof t.current?.temperature_2m === 'number' ? `${g(t.current.temperature_2m)} graus agora, ${ceu(t.current.weather_code)}. ` : '';
-        return { texto: `${lugar}: ${ja}${periodo.nome}: ${um(quais[0]!)}.`, resumo, fontes };
+        return { texto: `${ja ? `${lugar}: ${ja}Hoje` : resumo}: ${um(quais[0]!)}.`, resumo, fontes };
       },
     },
     {
@@ -105,7 +105,7 @@ export function ferramentasDeConsulta(d: { ligada(): boolean; pegar: Pegar }): F
         const de_quando = Number.isNaN(quando.getTime()) ? '' : `, cotação de ${dois(quando.getDate())}/${dois(quando.getMonth() + 1)} às ${dois(quando.getHours())}:${dois(quando.getMinutes())}`;
         const mudou = valor === 1 && para.codigo === 'BRL' && Number.isFinite(Number(par?.pctChange)) && Number(par.pctChange) !== 0
           ? ` ${Number(par.pctChange) > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(Number(par.pctChange)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% no dia.` : '';
-        return { texto: `${emMoeda(valor, de)} = ${emMoeda(total, para)}${de_quando}.${mudou}`, fala: `${emMoeda(valor, de)} dá ${emMoeda(total, para)}.${mudou}`, resumo: `${de.codigo} em ${para.codigo}`, fontes: [{ titulo: 'AwesomeAPI', endereco: 'https://docs.awesomeapi.com.br/' }] };
+        return { texto: `${emMoeda(valor, de)} = ${emMoeda(total, para)}${de_quando}.${mudou}`, fala: `${emMoeda(valor, de)} ${valor === 1 ? 'está em' : 'dão'} ${emMoeda(total, para)}.${mudou}`, resumo: `${de.codigo} em ${para.codigo}`, fontes: [{ titulo: 'AwesomeAPI', endereco: 'https://docs.awesomeapi.com.br/' }] };
       },
     },
   ];

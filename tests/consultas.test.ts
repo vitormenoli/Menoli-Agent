@@ -62,7 +62,7 @@ describe('as ferramentas', () => {
   it('hoje, amanhã e vários dias', async () => {
     const { usar, pedidos } = montar(tempo);
     expect(await usar('previsao_do_tempo', { cidade: 'Curitiba' })).toBe('Curitiba, Paraná: 24 graus agora, nublado. Hoje: céu limpo, de 16 a 29 graus, 5% de chance de chuva.');
-    expect(await usar('previsao_do_tempo', { cidade: 'Curitiba', quando: 'amanhã' })).toBe('Curitiba, Paraná: Amanhã: chuva, de 16 a 29 graus, 70% de chance de chuva.');
+    expect(await usar('previsao_do_tempo', { cidade: 'Curitiba', quando: 'amanhã' })).toBe('Curitiba, Paraná, amanhã: chuva, de 16 a 29 graus, 70% de chance de chuva.');
     expect((await usar('previsao_do_tempo', { cidade: 'Curitiba', quando: 'fim de semana' })).split('\n')).toEqual(['Curitiba, Paraná, no fim de semana:', 'sábado, 02/01: céu limpo, de 16 a 29 graus, 5% de chance de chuva', 'domingo, 03/01: céu limpo, de 16 a 29 graus, 5% de chance de chuva']);
     expect(pedidos.every((u) => /^https:\/\/(?:geocoding-)?api\.open-meteo\.com\//.test(u))).toBe(true);
   });
