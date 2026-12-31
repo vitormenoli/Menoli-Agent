@@ -3,7 +3,7 @@ import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, 
 import { LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from '../../nucleo/legenda';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
-import { tudoLiberado } from '../../nucleo/autonomo';
+import { acessoTotal, tudoLiberado } from '../../nucleo/autonomo';
 import { minutosDitos } from '../../nucleo/captura';
 import { EscolherAutonomo } from './Autonomo';
 import { ehModeloDeVoz, PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../../nucleo/vozGoogle';
@@ -527,7 +527,7 @@ function VozNoPc({ simples }: { simples?: boolean }) {
 }
 
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
-const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', terminal: 'Terminal', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
 
 function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[number]; tem: boolean }) {
   const [chave, setChave] = useState('');
@@ -564,7 +564,7 @@ function Permissoes() {
     <div className="grade">
       <EscolherAutonomo />
       <Internet />
-      <p className="dica">{tudoLiberado(r.config) ? 'Com o "Permitir tudo" ligado, só vale aqui o que você marcar como bloqueado.' : 'Aqui você decide ação por ação.'} Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
+      <p className="dica">{tudoLiberado(r.config) ? `Com o "${acessoTotal(r.config) ? 'Acesso total' : 'Permitir tudo'}" ligado, só vale aqui o que você marcar como bloqueado.` : 'Aqui você decide ação por ação.'} Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
         const lista = r.ferramentas.filter((f) => f.grupo === g);
         return lista.length > 0 && (
@@ -613,7 +613,7 @@ function ArquivosEAgentes() {
     <div className="grade">
       <p className="dica">Também dá para mudar falando: "libera a pasta Downloads", "usa o OpenCode como agente padrão". Eu sempre mostro o caminho e espero o seu clique.</p>
       <div className="campo"><span>Onde eu mexo em arquivos</span><Escolha nome="Onde eu mexo em arquivos" valor={c.acessoArquivos} opcoes={[['pastas', 'Só nas pastas escolhidas'], ['pc', 'PC inteiro']]} aoMudar={(acessoArquivos) => configurar({ acessoArquivos })} />
-        {tudoLiberado(c) && <small>O "Permitir tudo" está ligado: até você desligar, vale o PC inteiro.</small>}
+        {tudoLiberado(c) && <small>O "{acessoTotal(c) ? 'Acesso total' : 'Permitir tudo'}" está ligado: até você desligar, vale o PC inteiro.</small>}
         <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar vai sempre para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
       {c.acessoArquivos === 'pastas' && <Lista titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
       <Lista titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />

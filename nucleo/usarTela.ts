@@ -31,6 +31,8 @@ export interface Trabalho {
   tudo: boolean;
   /** A tela é a de um celular: um aplicativo por vez, com o dedo no lugar do mouse. */
   celular?: true;
+  /** "Acesso total" valendo neste pedido. */
+  total?: boolean;
   mexedor: Mexedor;
   mostrar: Mostrador;
   sinal: AbortSignal;
@@ -304,7 +306,7 @@ export class Operador {
     let cutucou = false;
     for (let n = 1; ; n++) {
       if (n > MAX_PASSOS || t.agora() - inicio > MAX_MS) {
-        if (!await t.perguntar({ titulo: 'Continuar usando a tela', detalhe: `Já fiz ${this.acoes} ações e ainda não terminei: ${curto(t.objetivo, 200)}`, botao: 'Continuar' })) return this.acabar(`Parei depois de ${this.acoes} ações, sem terminar.`, false);
+        if (!t.total && !await t.perguntar({ titulo: 'Continuar usando a tela', detalhe: `Já fiz ${this.acoes} ações e ainda não terminei: ${curto(t.objetivo, 200)}`, botao: 'Continuar' })) return this.acabar(`Parei depois de ${this.acoes} ações, sem terminar.`, false);
         this.vivo();
         [n, inicio] = [1, t.agora()];
         const f = this.frente();
@@ -451,7 +453,7 @@ export class Operador {
 
   /** Verdadeiro: a pessoa clicou no cartão, então a janela saiu da frente e tudo precisa ser conferido de novo. */
   private async autorizar(c: Cuidado | null, detalhe: string, janela: JanelaVista): Promise<boolean> {
-    if (!c || vaiDireto(c, this.t.pedido, this.t.tudo)) return false;
+    if (!c || vaiDireto(c, this.t.pedido, this.t.tudo, this.t.total)) return false;
     this.t.mostrar.jeito('espera', 'Esperando você');
     const ok = await this.t.perguntar({ ...CUIDADOS[c], detalhe: `${detalhe}\nEm: ${curto(janela.titulo, 90) || janela.programa}` });
     this.vivo();

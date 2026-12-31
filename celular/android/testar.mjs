@@ -77,6 +77,9 @@ for (const p of [APP, ALVO]) try { adb('uninstall', p); } catch { /* não estava
 adb('install', '-r', resolve('celular/android/app/build/outputs/apk/debug/app-debug.apk'));
 adb('install', '-r', resolve('celular/android/alvo/build/outputs/apk/debug/alvo-debug.apk'));
 sh('settings put global window_animation_scale 1; settings put system screen_off_timeout 1800000; input keyevent 82; wm dismiss-keyguard');
+// O Android 14 simulado cai inteiro quando uma página desenha em 3D. Lá, o teste confere o Menoli sem placa de vídeo.
+const sem3d = process.env.SEM_3D === '1';
+sh(sem3d ? 'echo "_ --disable-webgl --disable-webgl2" > /data/local/tmp/webview-command-line' : 'rm -f /data/local/tmp/webview-command-line');
 limpar();
 sh(`am start -W -n ${APP}/.MainActivity`);
 await ligar();
@@ -86,6 +89,7 @@ await teste('abre, mostra as boas-vindas e não tem erro na página', async () =
   await dormir(1500);
   foto('1-boas-vindas');
   const s = await pedir('sobre');
+  igual(await js('Boolean(document.querySelector(".nucleo-simples"))'), sem3d, 'O desenho simples só entra no lugar do 3D.');
   igual([s.ok.sistema, s.ok.mao, s.ok.app], ['android', sdk < 30 ? 'antigo' : 'desligada', JSON.parse(readFileSync('package.json', 'utf8')).version]);
   igual(erros, []);
 });

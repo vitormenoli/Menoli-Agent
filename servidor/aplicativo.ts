@@ -93,7 +93,11 @@ import { JanelasDoPc } from './ferramentas/janelas';
 import { OlheiroDoPc } from './ferramentas/vigia';
 import { MedicoDoPc } from './ferramentas/medico';
 import { EscritorioDoPc } from './escritorio';
+import { esconderChaves } from '../nucleo/provedores/compativel';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
+import { ferramentasDeCodigo } from './ferramentas/codigo';
+import { ferramentasDeTerminal } from './ferramentas/terminal';
+import { Terminal } from './terminal';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
@@ -218,6 +222,7 @@ export class Aplicativo {
   private readonly clientes = new Set<WebSocket>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
+  private readonly terminal = new Terminal(() => this.agendarRetrato());
   private readonly busca: Busca;
   private readonly midia: MidiaDoPc;
   private readonly plugins: Plugins;
@@ -404,7 +409,7 @@ export class Aplicativo {
     });
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares), ...ferramentasDeCodigo(lugares), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -779,6 +784,7 @@ export class Aplicativo {
     this.maozinha.fechar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.servicos.cancelarTodos();
+    this.terminal.fechar();
     this.vozes.cancelar();
     this.modeloDono.cancelar();
     this.modeloMao.cancelar();
@@ -1263,6 +1269,7 @@ export class Aplicativo {
         }
         return;
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
+      case 'parar_comando': if (this.terminal.abertos().some((c) => c.numero === m.numero)) await this.terminal.parar(m.numero); return;
       case 'configurar': return this.naFila(() => this.configurar(m.config));
       case 'aparelhos':
         this.aparelhos = {
@@ -1358,7 +1365,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),

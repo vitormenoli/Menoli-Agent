@@ -316,6 +316,18 @@ Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, 
 
 Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
 
+### Terminal e código
+
+Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell, cmd e bash no Windows, e o terminal do Mac e do Linux.
+
+- "Roda os testes do projeto em D:\projetos\site", "faz o commit do que mudou", "instala o 7-Zip pelo winget".
+- "Liga o servidor de desenvolvimento": ele deixa rodando e diz o número. "O que o comando 2 escreveu?", "para o comando 2" ou o botão Parar no painel **Terminal**.
+- "Onde essa função é usada?", "acha todos os .css do projeto", "lê o arquivo a partir da linha 200", "troca essa cor no css e roda o build".
+
+**Pergunta sempre.** O cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Só o **Acesso total** dispensa. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
+
+Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
+
 ### Escritório 3D
 
 O [Escritório 3D](https://github.com/vitormenoli/agent-office-3d) é outro programa, que mostra os seus agentes de programação como pessoas em um escritório. Se ele estiver aberto neste PC, o Menoli conversa com ele. Não precisa configurar nada se o endereço for o de costume, `http://127.0.0.1:4317`.
@@ -324,7 +336,7 @@ O [Escritório 3D](https://github.com/vitormenoli/agent-office-3d) é outro prog
 - "O que a Ada está fazendo?" ou "a Ada já terminou?", com o nome que aparece no escritório.
 - "Alguém está esperando por mim?" mostra quem parou em uma pergunta ou permissão.
 - "Abre o escritório 3D" abre a página no navegador. Ele não liga o escritório: se estiver fechado, avisa.
-- "Pergunta pra Ada por que o teste falhou" mostra um cartão com o agente e o texto exato, e só envia com o seu clique, mesmo com o "Permitir tudo".
+- "Pergunta pra Ada por que o teste falhou" mostra um cartão com o agente e o texto exato, e só envia com o seu clique, mesmo com o "Permitir tudo". Só o "Acesso total" envia direto.
 
 **Quem responde não é o agente do terminal.** O escritório faz uma cópia da conversa dele, que lembra do trabalho, só lê os arquivos do projeto e some depois. O agente de verdade não recebe a sua mensagem e não muda de rumo. Cada pergunta usa a cota da sua conta do Claude. Por enquanto só funciona com agentes do Claude Code e com as conversas ligadas na configuração do escritório. O Menoli não liga isso por você.
 
@@ -437,7 +449,7 @@ Experimental, e só no aplicativo para Windows. Diga o que quer: "clica em Salva
 
 - **Parar.** Esc, o botão **Parar** da faixa, mexer no mouse ou dizer "para".
 - **Ele vê fotos da tela** a cada passo, e elas vão para a IA que você estiver usando. Vale a sua lista de "nunca olhar", e janelas de senha e de banco ficam fora.
-- **Pergunta sempre** antes de comprar, dar permissão, instalar ou baixar, desligar uma proteção e mexer com uma conta, até com o "Permitir tudo". Também pergunta antes de apagar, enviar, publicar ou curtir, a não ser que você tenha pedido exatamente isso com o "Permitir tudo" ligado.
+- **Pergunta sempre** antes de comprar, dar permissão, instalar ou baixar, desligar uma proteção e mexer com uma conta, até com o "Permitir tudo". Com o "Acesso total", só pergunta antes de gastar dinheiro. Também pergunta antes de apagar, enviar, publicar ou curtir, a não ser que você tenha pedido exatamente isso com o "Permitir tudo" ligado.
 - **Nunca** escreve senha, número de cartão ou código, não resolve captcha, não escreve em terminal e não mexe em janela de administrador nem na dele mesmo.
 - **Ritmo.** Cada passo com IA leva alguns segundos, conforme a IA. Pedidos diretos, como "clica em Salvar", não precisam dela. Jogo de reflexo não dá; jogo de turno, sim. Jogo online com proteção contra trapaça pode punir a sua conta por mouse automático: não use nele.
 - Para desligar, diga "para de usar o mouse" ou use **Configurações**, na aba **Tela**.
@@ -530,7 +542,7 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 
 ### Permitir tudo
 
-É o degrau acima: eu não pergunto nada. Vem desligado.
+É o degrau acima: eu não pergunto nada, fora comando de terminal. Vem desligado.
 
 - **Ligar:** em **Configurações > Permissões**, ou diga "ativa o permitir tudo" ou "libera tudo". Aparece um cartão que explica, e só vale depois do seu clique.
 - **Desligar:** clique em **Permitir tudo**, no alto da tela, ou diga "desliga o permitir tudo".
@@ -538,6 +550,18 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 - **Só dois cuidados ficam, e só depois que eu leio algo de fora**, como um site ou um arquivo: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Um site mal-intencionado poderia pedir isso para a IA no seu lugar.
 - **O que eu não faço em modo nenhum:** ler senhas e chaves, mexer nas pastas do sistema, substituir um arquivo e apagar de vez.
 - Use com um backup em dia. A IA pode entender errado, e aqui ninguém confere antes.
+
+### Acesso total
+
+É o último degrau: eu nunca paro para pedir permissão, nem para rodar um comando no terminal. Vem desligado.
+
+- **Ligar:** só com o seu clique, em **Configurações > Permissões > Acesso total**. Por voz eu mostro onde fica, mas não ligo.
+- **Desligar:** clique no botão vermelho **Acesso total**, no alto da tela, ou diga "desliga o acesso total".
+- **O que muda:** além do "Permitir tudo", rodo qualquer comando, uso o mouse e o teclado, gravo a tela, abro a câmera e instalo programas, mesmo que a ideia tenha sido minha.
+- **Ainda pergunto em dois casos:** clicar em algo que gasta dinheiro, e um comando que parece apagar ou formatar um disco, a sua pasta de usuário ou o sistema. Eu reconheço pelo texto do comando, então isso pode falhar.
+- **Continua com você:** senha, cartão, "não sou um robô" e o aviso de administrador do Windows.
+- **Não vale** pelo celular, no modo sem censura nem em rotina que a IA montou.
+- **O risco:** um site ou arquivo mal-intencionado pode me enganar, e o que um comando apaga não vai para a Lixeira. Tenha um backup.
 
 ## Escolher a IA
 

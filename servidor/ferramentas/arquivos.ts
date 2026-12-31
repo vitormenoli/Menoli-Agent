@@ -25,6 +25,37 @@ async function comeco(caminho: string, max: number): Promise<string> {
   const f = await open(caminho, 'r');
   try { const { buffer, bytesRead } = await f.read(Buffer.alloc(max), 0, max, 0); return buffer.toString('utf8', 0, bytesRead); } finally { await f.close(); }
 }
+/** Dockerfile, .vue, .gradle: texto é o que não tem byte zero e é UTF-8 de verdade. */
+async function pareceTexto(caminho: string): Promise<boolean> {
+  const f = await open(caminho, 'r');
+  try {
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(8000), 0, 8000, 0);
+    const b = buffer.subarray(0, bytesRead);
+    // A última letra pode ter ficado pela metade.
+    return bytesRead > 0 && !b.includes(0) && !b.toString('utf8').slice(0, -2).includes('\ufffd');
+  } finally { await f.close(); }
+}
+/** Um pedaço com as linhas numeradas, sem carregar um arquivo enorme na memória. */
+async function linhasDe(caminho: string, comeca: number, quantas: number): Promise<string> {
+  const de = Math.max(1, Math.floor(comeca));
+  const ate = de + Math.min(400, Math.max(1, Math.floor(quantas))) - 1;
+  const f = await open(caminho, 'r');
+  const saida: string[] = [];
+  let n = 0;
+  let letras = 0;
+  let mais = false;
+  try {
+    for await (const l of f.readLines({ encoding: 'utf8' })) {
+      if (++n < de) continue;
+      if (n > ate || letras > 11_000) { mais = true; break; }
+      const t = `${n}: ${l.length > 1000 ? `${l.slice(0, 1000)}…` : l}`;
+      letras += t.length + 1;
+      saida.push(t);
+    }
+  } finally { await f.close(); }
+  if (!saida.length) throw new ErroFerramenta(`Esse arquivo só tem ${n} ${n === 1 ? 'linha' : 'linhas'}.`);
+  return `${saida.join('\n')}${mais ? `\n(continua na linha ${de + saida.length})` : ''}`;
+}
 /** Link que a pessoa clica não conta, nem as fontes do Google. O resto que sai do PC ao abrir, conta. */
 export function paginaFalaSozinha(html: string): boolean {
   const t = html.replace(/<a\s[^>]*>/gi, '').replace(/https?:\/\/(?:fonts\.(?:googleapis|gstatic)\.com|(?:www\.)?w3\.org)(?=[/"'\s)])/gi, '');
@@ -181,13 +212,14 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     },
     {
       nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
-      descricao: 'Lê um arquivo de texto. Pede confirmação, porque o conteúdo vai para a IA escolhida.',
-      parametros: esquema({ caminho }, ['caminho']),
+      descricao: 'Lê um arquivo de texto ou de código. Pede confirmação, porque o conteúdo vai para a IA escolhida. Para um arquivo grande, diga a linha em que começa: aí as linhas vêm numeradas.',
+      parametros: esquema({ caminho, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),
       executar: async (a, { deposito }) => {
         const real = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(real)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
-        if (!LE.has(extname(real).toLowerCase())) throw new ErroFerramenta('Só leio arquivos de texto.');
+        if (!LE.has(extname(real).toLowerCase()) && !await pareceTexto(real)) throw new ErroFerramenta('Só leio arquivos de texto.');
+        if (a.linha !== undefined || a.quantas !== undefined) return { externo: true, resumo: basename(real), texto: await linhasDe(real, Number(a.linha ?? 1), Number(a.quantas ?? 200)) };
         const f = await open(real, 'r');
         try {
           const { size } = await f.stat();

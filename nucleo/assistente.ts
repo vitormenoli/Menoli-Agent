@@ -1,4 +1,4 @@
-import { autonomoLigado, tudoLiberado } from './autonomo';
+import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco } from './internet';
 import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
@@ -83,6 +83,7 @@ export interface AoVivoNoAssistente {
 const AO_VIVO = 'Esta conversa é por voz, ao vivo, e a pessoa ouve você na hora. Quando uma ação precisa de confirmação, o app mostra um cartão e a pessoa responde com um clique: dizer "sim" em voz alta não vale, então peça para ela clicar. Nesta conversa você não consegue ver a tela dela. Quando ela se despedir ou mandar parar, use encerrar_conversa.';
 const MAX_PASSOS = 8;
 const MAX_PASSOS_AUTONOMO = 24;
+const MAX_PASSOS_TOTAL = 60;
 /** No modo autônomo, depois de tantas mudanças no mesmo pedido ele para e pergunta uma vez. */
 const FOLEGO = 30;
 const MAX_TURNOS = 12;
@@ -95,7 +96,7 @@ const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true }
+interface Turno { id: string; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'tela'].includes(f.grupo);
 
@@ -569,7 +570,7 @@ export class Assistente {
     const uso: Uso = { entrada: 0, saida: 0 };
     let fala = '';
 
-    const passos = !turno.separado && autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
+    const passos = turno.separado ? MAX_PASSOS : acessoTotal(config) ? MAX_PASSOS_TOTAL : autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
     const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
     const local = fila[0] === SEM_CENSURA || provedorPorId(fila[0]!)?.grupo === 'local';
     const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras, local });
@@ -737,6 +738,7 @@ export class Assistente {
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
     }
     const tudo = tudoLiberado(config);
+    const total = acessoTotal(config) && !turno.separado && !turno.semTotal;
     if (f.semExterno && turno.origem === 'ia' && this.temExterno && !tudo) {
       this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada', turno.separado);
       return { texto: 'Esta conversa tem conteúdo de fora, então a IA não muda ajustes. Peça para a pessoa dizer o ajuste direto, como "volume 40%", ou começar uma conversa nova.', erro: true };
@@ -757,7 +759,7 @@ export class Assistente {
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
-      exigencia = (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
+      exigencia = total ? (await f.freio?.(v.args, config)) ?? null : (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -782,7 +784,7 @@ export class Assistente {
     this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.remoto ? { deLonge: true as const } : {}), opinar: (p) => this.opinar(turno, p),
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
         perguntar: (p) => this.pedirConfirmacao(turno, p),
         coladas: () => this.coladas(turno),
@@ -829,6 +831,7 @@ export class Assistente {
     let falhas = 0;
     const falhou = (texto: string) => { falhas++; linhas.push(texto); emVoz.push(texto); };
     turno.rotina = true;
+    if (r.daIa) turno.semTotal = true;
     try {
       for (const passo of r.passos) {
         if (sinal.aborted) break;

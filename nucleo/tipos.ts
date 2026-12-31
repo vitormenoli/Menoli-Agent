@@ -32,6 +32,8 @@ export interface Rotina {
   ligada: boolean;
   /** Último dia em que o horário foi tratado, como "2026-12-30". */
   ultima?: string;
+  /** Quem montou foi a IA, ou veio de um arquivo: o "Acesso total" não vale nos passos dela. */
+  daIa?: true;
   criadaEm: string;
 }
 
@@ -148,7 +150,7 @@ export interface Config {
   /** Só o tom das palavras. `jeitoMeu` é a descrição da pessoa, usada quando o jeito é 'meu'. */
   jeito: Jeito;
   jeitoMeu: string;
-  /** Modo autônomo: vazio é desligado, "sempre" vale até a pessoa desligar, e uma data ISO é até quando vale. */
+  /** Modo autônomo: vazio é desligado, "sempre" vale até a pessoa desligar, uma data ISO é até quando vale, "tudo" é o "Permitir tudo" e "total" é o "Acesso total". */
   autonomo: string;
   /** Pode pesquisar na web e ler páginas. No modo sem censura, a IA não usa mesmo com isto ligado. */
   internet: boolean;
