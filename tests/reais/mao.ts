@@ -3,9 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CSHARP } from '../servidor/ferramentas/janelasWindows';
-import { CarregadorDoWindows, MAO_CSHARP } from '../servidor/maoWindows';
-import { powershell } from '../servidor/processos';
+import { CSHARP } from '../../servidor/ferramentas/janelasWindows';
+import { CarregadorDoWindows, MAO_CSHARP } from '../../servidor/maoWindows';
+import { powershell } from '../../servidor/processos';
 
 /** Uma janela comum com um vidro por cima, que deixa o clique passar, como a legenda e o cursor da mão. O teste manda por um arquivo. */
 const JANELA = String.raw`
