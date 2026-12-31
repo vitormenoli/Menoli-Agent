@@ -254,3 +254,23 @@ export function falarQuando(quando: Date, agora: Date): string {
   if (dif === 1) return `amanhã às ${h}`;
   return `${diaDaSemana(quando)}, ${String(quando.getDate()).padStart(2, '0')}/${String(quando.getMonth() + 1).padStart(2, '0')}, às ${h}`;
 }
+
+/** Quantos minutos antes de um compromisso ele avisa, se a pessoa não disser. */
+export const AVISA_ANTES = 10;
+export const MAIOR_ANTES = 7 * 1440;
+/** Em cima da hora, o aviso fica para o começo: "daqui a 10 minutos" logo depois de marcar não ajuda. */
+export const avisarQue = (inicio: Date, minutos: number, agora: Date): number => (inicio.getTime() - minutos * 60_000 > agora.getTime() ? minutos : 0);
+
+const TEMPO_ANTES = new RegExp(`^(?:(?:com )?(?:uns |umas )?)?(?:(meia hora)|(?:n?a )?(vespera)|${NUM} ?(minutos?|min|horas?|h|dias?)) antes\\b|^(?:n?a )?(vespera)\\b`);
+/** "uma hora antes" no começo do texto. */
+export function lerAntes(texto: string): { minutos: number; resto: string } | null {
+  const m = TEMPO_ANTES.exec(normalizar(texto));
+  if (!m) return null;
+  const minutos = m[1] ? 30 : m[2] || m[5] ? 1440 : paraNumero(m[3]!) * (m[4]!.startsWith('d') ? 1440 : m[4]!.startsWith('h') ? 60 : 1);
+  return minutos > 0 && minutos <= MAIOR_ANTES ? { minutos, resto: texto.slice(m[0].length).trim() } : null;
+}
+
+export function falarAntes(minutos: number): string {
+  const [n, um] = minutos % 1440 === 0 ? [minutos / 1440, 'dia'] : minutos % 60 === 0 ? [minutos / 60, 'hora'] : [minutos, 'minuto'];
+  return minutos === 0 ? 'na hora' : `${n === 1 ? (um === 'hora' ? 'uma' : 'um') : n} ${um}${n === 1 ? '' : 's'} antes`;
+}

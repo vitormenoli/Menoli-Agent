@@ -1,4 +1,4 @@
-import { proximaVez } from './datas';
+import { AVISA_ANTES, falarQuando, proximaVez } from './datas';
 import { interpretarAgentes } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco, type Fonte } from './internet';
@@ -630,6 +630,7 @@ export class Assistente {
       this.avisar('Modo gravação desligado', ['Ele estava ligado há 12 horas. As marcas continuam guardadas.', ...gravacao.avisos].join('\n'), 'info');
     }
     if (!this.d.jogando?.()) this.rotinasDoHorario(agora);
+    this.avisarCompromissos(agora);
     const vencidos = this.d.deposito.ler().lembretes.filter((l) => !l.avisado && new Date(l.quando) <= agora);
     if (!vencidos.length) return;
     for (const l of vencidos) {
@@ -645,6 +646,19 @@ export class Assistente {
       }
       d.lembretes = d.lembretes.filter((l) => !l.avisado || agora.getTime() - new Date(l.quando).getTime() < 7 * 86_400_000);
     });
+  }
+
+  /** Um compromisso marcado e nunca avisado não serve. Quem abre o computador atrasado ainda fica sabendo. */
+  private avisarCompromissos(agora: Date): void {
+    const chegou = this.d.deposito.ler().compromissos.filter((c) => !c.avisado && new Date(c.inicio).getTime() - (c.avisar ?? AVISA_ANTES) * 60_000 <= agora.getTime());
+    if (!chegou.length) return;
+    for (const c of chegou) {
+      const falta = Math.round((new Date(c.inicio).getTime() - agora.getTime()) / 60_000);
+      if (falta < -30) continue;
+      const quanto = falta < -1 ? `começou há ${-falta} minutos` : falta < 1 ? 'é agora' : falta === 1 ? 'é daqui a 1 minuto' : falta < 60 ? `é daqui a ${falta} minutos` : `é ${falarQuando(new Date(c.inicio), agora)}`;
+      this.avisar('Compromisso', `${c.titulo} ${quanto}.`, 'info', true);
+    }
+    this.d.deposito.mudar((d) => { d.compromissos = d.compromissos.map((c) => (chegou.some((x) => x.id === c.id) ? { ...c, avisado: true as const } : c)); });
   }
 
   private rotinasDoHorario(agora: Date): void {

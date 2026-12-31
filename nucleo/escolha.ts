@@ -60,7 +60,8 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   // Sem isto, "cria a planilha notas.csv" só levava quem lê, e a IA local usava o que tinha: marcou cinco compromissos.
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt|pdf|docx?|xlsx?|pptx?)\b|\b(?:planilhas?|pdf|word|excel|power ?point|slides?|apresentac(?:ao|oes)|documento|curriculo|contrato|orcamento|proposta|recibo|relatorio)\b)/, 'criar_arquivo'],
   [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula)\b)/, 'editar_arquivo ler_arquivo'],
-  [/\bpasta nova\b|\bnova pasta\b/, 'criar_pasta'],
+  [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
+  [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b/, 'copiar_arquivo'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];

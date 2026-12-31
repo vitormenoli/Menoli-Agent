@@ -1,4 +1,4 @@
-import { proximaVez } from './datas';
+import { MAIOR_ANTES, proximaVez } from './datas';
 import { configPadrao, juntarConfig } from './config';
 import type { Deposito } from './deposito';
 import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
@@ -70,7 +70,7 @@ export function lerCopia(texto: string): Copia {
   const partes = {
     tarefas: lista<Tarefa>(j.tarefas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm, feita: x.feita === true, ...(data(x.feitaEm) ? { feitaEm: x.feitaEm } : {}) } : null)),
     lembretes: lista<Lembrete>(j.lembretes, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.quando) ? { id: x.id, texto: x.texto, quando: x.quando, avisado: x.avisado === true, ...repeticao(x) } : null)),
-    compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio } : null)),
+    compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio, ...(Number.isInteger(x.avisar) && Number(x.avisar) >= 0 && Number(x.avisar) <= MAIOR_ANTES ? { avisar: Number(x.avisar) } : {}), ...(x.avisado === true ? { avisado: true as const } : {}) } : null)),
     notas: lista<Nota>(j.notas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm } : null)),
     rotinas: lerRotinas(j.rotinas),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),

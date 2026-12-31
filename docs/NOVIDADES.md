@@ -28,6 +28,8 @@ Em preparação: ainda não dá para baixar.
 - **Word, Excel, PowerPoint e PDF.** "Faz uma planilha com esses gastos", "monta 6 slides da aula", "gera um PDF da proposta": sai o documento de verdade, com contas que funcionam, sem precisar do Office. Ele também lê e muda os que você já tem, só no pedaço que você pediu, e guarda a versão anterior. Arraste um para a conversa e pergunte sobre ele.
 - **PDF com tabela sai certo.** Ele lia cada palavra em uma linha, ou letra por letra. Agora respeita as linhas e as colunas.
 - **Um arquivo só.** Quando a IA refaz o que acabou de criar, ela muda o mesmo arquivo, e a versão anterior fica guardada. Antes sobravam notas (2), notas (3) e assim por diante.
+- **Compromisso que avisa.** Ele fala 10 minutos antes do que está na agenda. Quer outro tempo? "Marca dentista terça às 14h e me avisa uma hora antes", ou depois: "me avisa meia hora antes do dentista". Antes, no PC, o compromisso ficava só na lista e a hora passava em silêncio.
+- **Hora em outro lugar e sorteio.** "Que horas são em Tóquio?", "joga uma moeda", "sorteia entre Ana, Bia e Caio": na hora e sem IA, e o sorteio é de verdade.
 - **Lembrete de hora em hora e todo mês.** "Me lembra de beber água de hora em hora das 8h às 18h", "a cada 45 minutos me lembra de levantar", "me lembra todo dia 10 de pagar o aluguel". Antes, "todo dia 10" virava lembrete de todo dia.
 - **Calendário.** "Que dia da semana cai 7 de setembro de 2027?", "quantos dias faltam pro Natal?", "quando é a Páscoa?": resposta na hora, sem IA.
 - **Sem compromisso repetido.** "Minha reunião com a Bia vai ter que ser uma hora depois" muda a que existe, em vez de marcar outra igual.
