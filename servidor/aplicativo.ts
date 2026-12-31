@@ -1309,6 +1309,7 @@ export class Aplicativo {
     this.agendarRetrato();
     if (entrou) {
       void this.vozEstudio.olhar().catch(() => undefined);
+      this.motor.soltarAMao();
       // A IA local ocupa quase a placa toda. Se a pessoa falar com ela, carrega de novo.
       if (this.semCensura.estado === 'ligado') void this.livre.soltar(this.semCensura.modelo);
     }

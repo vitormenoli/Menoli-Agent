@@ -105,6 +105,10 @@ export async function gravarFluxo(fluxo: MediaStream, ctx: AudioContext, aoBloco
 export async function abrirMicrofone(microfone: string, nome = '', aoBloco?: (b: Float32Array, taxa: number) => void, proprio?: AudioContext): Promise<MicrofoneAberto> {
   const som = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   let trocado = false;
+  const ctx = proprio ?? audio();
+  // Os dois demoram: juntos, a pessoa espera só o mais lento.
+  const gravador = ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`);
+  gravador.catch(() => undefined);
   const fluxo = await navigator.mediaDevices.getUserMedia({ audio: microfone ? { ...som, deviceId: { exact: microfone } } : som }).catch(async (e: unknown) => {
     // O microfone escolhido foi desconectado: melhor usar o padrão do que ficar surdo.
     if (!microfone || !(e instanceof DOMException) || !/^(?:OverconstrainedError|NotFoundError)$/.test(e.name)) throw e;
@@ -116,9 +120,8 @@ export async function abrirMicrofone(microfone: string, nome = '', aoBloco?: (b:
     padrao.getTracks().forEach((t) => t.stop());
     return achado;
   });
-  const ctx = proprio ?? audio();
   const fonte = ctx.createMediaStreamSource(fluxo);
-  const no = await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}gravador.js`).then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0, processorOptions: { tamanho: proprio ? 512 : 2048 } }));
+  const no = await gravador.then(() => new AudioWorkletNode(ctx, 'gravador', { numberOfOutputs: 0, processorOptions: { tamanho: proprio ? 512 : 2048 } }));
   no.port.onmessage = (e: MessageEvent<Float32Array>) => {
     const v = volume(e.data);
     if (v > 0.0003) aberto.temSom = true;

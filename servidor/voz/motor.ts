@@ -1,3 +1,4 @@
+import { freemem } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import type { Trecho } from '../../nucleo/midia';
 import type { DaEscuta } from '../../nucleo/protocolo';
@@ -5,11 +6,14 @@ import { ErroVoz } from './local';
 import { MODELOS, vozesInstaladas } from './modelos';
 
 export type FalaDoTrabalhador = Extract<DaEscuta, { tipo: 'fala' }> & { /** Medida da voz, só com o modelo de quem fala ligado. */ vetor?: Float32Array; segundos?: number };
-export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean; /** Quer também a frase que ainda está sendo dita. */ espiar?: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
-export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'pedaco'; id: number; falas: Trecho[]; parcial?: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean; /** Quer também a frase que ainda está sendo dita. */ espiar?: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar'; vez: number } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
+export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'zerado'; vez: number } | { tipo: 'pedaco'; id: number; falas: Trecho[]; parcial?: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
 
 /** Um arquivo sendo transcrito, em pedaços e em ordem. */
 export interface Transcricao { ouvir(pcm: ArrayBuffer, fim: boolean): Promise<Trecho[]>; fechar(): void }
+
+/** Carregar quem escuta demora. Ele fica à mão por um tempo, para o próximo clique no microfone não esperar de novo. Ocupa uns 800 MB, então com pouca memória sobrando ele sai logo. */
+const quantoAMao = (): number => (freemem() > 4 * 1024 ** 3 ? 15 * 60_000 : 60_000);
 
 const FALTAM = 'As vozes ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
@@ -34,17 +38,30 @@ export function encerrar(w: Pick<Worker, 'once' | 'postMessage'>): Promise<void>
   });
 }
 
+/** Um trabalhador que escuta. Sem dono, espera o próximo clique com o modelo já carregado. */
+interface Ouvinte {
+  w: Worker;
+  /** Pasta e nome com que ele nasceu. Mudou um deles, ele não serve mais. */
+  chave: string;
+  quem: string;
+  vez: number;
+  vale: boolean;
+  dono: { ouviu(m: DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string }): void; caiu(): void } | null;
+  relogio: ReturnType<typeof setTimeout> | undefined;
+}
+
 /** Ouve e fala sem depender de nenhum outro programa. Só carrega o que está em uso. */
 export class MotorDeVoz {
   private boca: Worker | null = null;
   private escuta: { fim: () => void; quem: () => void } | null = null;
   private modeloDeQuem = '';
+  private aMao: Ouvinte | null = null;
   /** Termina quando a última escuta saiu de verdade. */
   private saida: Promise<void> = Promise.resolve();
   private pedidos = new Map<number, { ok: (a: Buffer) => void; falha: (e: Error) => void }>();
   private n = 0;
 
-  constructor(private readonly pasta: () => string, private readonly nome: () => string, private readonly arquivo: URL) {}
+  constructor(private readonly pasta: () => string, private readonly nome: () => string, private readonly arquivo: URL, private readonly aMaoMs: () => number = quantoAMao) {}
 
   private criar(papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar'): Worker {
     const base = this.pasta();
@@ -132,13 +149,16 @@ export class MotorDeVoz {
   /** Uma escuta por vez: a janela mais nova fica com o microfone. */
   ouvir(aoOuvir: (m: DaEscuta | FalaDoTrabalhador) => void, aoFim: () => void, espia?: { quer(): boolean; ouviu(texto: string): void }): { som(pcm: ArrayBuffer): void; fechar(): void } {
     if (!vozesInstaladas(this.pasta())) throw new ErroVoz(FALTAM);
-    let w: Worker | null = null;
+    let q: Ouvinte | null = null;
     let vivo = true;
-    const eu = { quem: () => w?.postMessage({ tipo: 'quem', modelo: this.modeloDeQuem } satisfies ParaTrabalhador), fim: () => {
+    /** O que a pessoa disse antes de haver quem escute. */
+    let antes: ArrayBuffer[] = [];
+    const eu = { quem: () => { if (q) this.contarQuem(q); }, fim: () => {
       if (!vivo) return;
       vivo = false;
+      antes = [];
       if (this.escuta === eu) this.escuta = null;
-      if (w) this.saida = encerrar(w);
+      if (q) this.deixarAMao(q);
       aoFim();
     } };
     const antiga = this.escuta;
@@ -147,24 +167,78 @@ export class MotorDeVoz {
     // Espera a anterior sair, para trocas seguidas de microfone não carregarem vários modelos juntos.
     void this.saida.then(() => {
       if (!vivo) return;
-      const novo = this.criar('ouvir');
-      w = novo;
-      if (this.modeloDeQuem) eu.quem();
-      novo.on('message', (m: DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string }) => {
-        if (!vivo) return;
-        if (m.tipo === 'espiada') return espia?.ouviu(m.texto);
-        if (m.tipo === 'comecou' && espia?.quer()) novo.postMessage({ tipo: 'espiar' } satisfies ParaTrabalhador);
-        aoOuvir(m);
-      });
-      novo.on('error', (e) => { console.error('[escuta]', e.message); eu.fim(); });
-      // Já saiu: esperar a saída dele de novo travaria a próxima escuta para sempre.
-      novo.on('exit', () => { w = null; eu.fim(); });
+      const novo = q = this.pegar();
+      this.contarQuem(novo);
+      novo.dono = {
+        ouviu: (m) => {
+          if (m.tipo === 'espiada') return espia?.ouviu(m.texto);
+          if (m.tipo === 'comecou' && espia?.quer()) novo.w.postMessage({ tipo: 'espiar' } satisfies ParaTrabalhador);
+          aoOuvir(m);
+        },
+        caiu: () => { q = null; eu.fim(); },
+      };
+      for (const pcm of antes) novo.w.postMessage({ tipo: 'som', pcm } satisfies ParaTrabalhador, [pcm]);
+      antes = [];
     }).catch((e: unknown) => { console.error('[escuta]', e instanceof Error ? e.message : e); eu.fim(); });
-    return { som: (pcm) => { if (vivo) w?.postMessage({ tipo: 'som', pcm } satisfies ParaTrabalhador, [pcm]); }, fechar: eu.fim };
+    return { som: (pcm) => { if (!vivo) return; if (q) q.w.postMessage({ tipo: 'som', pcm } satisfies ParaTrabalhador, [pcm]); else antes.push(pcm); }, fechar: eu.fim };
+  }
+
+  private contarQuem(q: Ouvinte): void {
+    if (q.quem === this.modeloDeQuem) return;
+    q.quem = this.modeloDeQuem;
+    q.w.postMessage({ tipo: 'quem', modelo: q.quem } satisfies ParaTrabalhador);
+  }
+
+  /** Quem escutava por último, se ainda serve. Senão, um novo. */
+  private pegar(): Ouvinte {
+    const chave = `${this.pasta()}\n${this.nome()}`;
+    const q = this.aMao;
+    if (q && q.chave === chave) {
+      this.aMao = null;
+      clearTimeout(q.relogio);
+      this.zerar(q);
+      return q;
+    }
+    this.soltarAMao();
+    const w = this.criar('ouvir');
+    const novo: Ouvinte = { w, chave, quem: '', vez: 0, vale: true, dono: null, relogio: undefined };
+    w.on('message', (m: DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'zerado'; vez: number }) => {
+      if (m.tipo === 'zerado') { if (m.vez !== novo.vez) return; novo.vale = true; return novo.dono?.ouviu({ tipo: 'pronto' }); }
+      if (novo.vale) novo.dono?.ouviu(m);
+    });
+    const caiu = () => { if (this.aMao === novo) this.aMao = null; clearTimeout(novo.relogio); const d = novo.dono; novo.dono = null; d?.caiu(); };
+    w.on('error', (e) => { console.error('[escuta]', e.message); caiu(); });
+    w.on('exit', caiu);
+    return novo;
+  }
+
+  /** Apaga o som guardado. O que sobrou da conversa anterior ainda pode chegar, e só vale o que vier depois da resposta. */
+  private zerar(q: Ouvinte): void {
+    q.vale = false;
+    q.w.postMessage({ tipo: 'zerar', vez: ++q.vez } satisfies ParaTrabalhador);
+  }
+
+  private deixarAMao(q: Ouvinte): void {
+    q.dono = null;
+    this.zerar(q);
+    this.soltarAMao();
+    this.aMao = q;
+    q.relogio = setTimeout(() => this.soltarAMao(), this.aMaoMs());
+    q.relogio.unref();
+  }
+
+  /** Solta a memória de quem escuta, se ninguém estiver usando. */
+  soltarAMao(): void {
+    const q = this.aMao;
+    if (!q) return;
+    this.aMao = null;
+    clearTimeout(q.relogio);
+    this.saida = Promise.all([this.saida, encerrar(q.w)]).then(() => undefined);
   }
 
   fechar(): void {
     this.escuta?.fim();
+    this.soltarAMao();
     const b = this.boca;
     this.boca = null;
     if (b) void encerrar(b);

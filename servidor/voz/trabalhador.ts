@@ -66,7 +66,7 @@ if (papel === 'ouvir') {
   };
   porta.on('message', (m: ParaTrabalhador) => {
     if (m.tipo === 'sair') process.exit(0);
-    if (m.tipo === 'zerar') { vad.reset(); falando = false; total = 0; espiarDe = -1; return; }
+    if (m.tipo === 'zerar') { vad.reset(); guarda.fill(0); falando = false; total = 0; espiarDe = -1; return dizer({ tipo: 'zerado', vez: m.vez }); }
     if (m.tipo === 'quem') {
       quem = null;
       if (m.modelo) try { quem = new sherpa.SpeakerEmbeddingExtractor({ model: m.modelo, numThreads: 1, provider: 'cpu' }); } catch (e) { console.error('[quem fala]', e instanceof Error ? e.message : 'não carregou'); }
