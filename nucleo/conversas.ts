@@ -223,6 +223,15 @@ export class Conversas {
     return achadas.filter((x) => doDia(x.r)).sort((a, b) => b.pontos - a.pontos || maisNovas(a.r, b.r)).slice(0, max).map((x) => x.r);
   }
 
+  /** Onde a pessoa parou, para o programa abrir de volta nela. Nula quando ela não quer guardar as conversas. */
+  async ultima(): Promise<string | null> {
+    if (!this.ligado()) return null;
+    let id: string | null = null;
+    let quando = '';
+    for (const r of (await this.indice()).values()) if (r.mudadaEm > quando) { id = r.id; quando = r.mudadaEm; }
+    return id;
+  }
+
   /** Só lê, sem mudar qual está aberta. */
   async ver(id: string): Promise<Readonly<ConversaGuardada> | null> { return this.ler(id); }
 

@@ -606,6 +606,14 @@ export class Aplicativo {
     });
   }
 
+  /** Antes de a porta abrir, para a primeira tela já receber a conversa. */
+  private async voltarAUltima(): Promise<void> {
+    try {
+      const id = await this.conversas.ultima();
+      if (id) await this.assistente.retomar(id);
+    } catch (e) { console.error('[conversas] Não consegui voltar para a última:', semConversa(e)); }
+  }
+
   async iniciar(porta: number): Promise<number> {
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
@@ -620,6 +628,7 @@ export class Aplicativo {
     this.conectores.abrir();
     this.celular.abrir();
     this.elo.abrir();
+    await this.voltarAUltima();
     for (let p = porta; ; p++) {
       try {
         await new Promise<void>((ok, falha) => {

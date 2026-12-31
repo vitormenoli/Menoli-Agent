@@ -137,6 +137,21 @@ describe('na pasta do PC', () => {
     expect(readFileSync(join(onde, 'anotacao.json'), 'utf8')).toBe('{}');
   });
 
+  it('sabe onde a pessoa parou, mesmo com outra fixa no topo', async () => {
+    const onde = join(pasta, 'conversas');
+    const c = new Conversas(new ConversasNaPasta(onde), () => true);
+    c.anotar({ ...par('a primeira'), quando: new Date(2026, 11, 30, 9) });
+    const primeira = c.aberta!.id;
+    c.nova();
+    c.anotar({ ...par('a segunda'), quando: new Date(2026, 11, 30, 10) });
+    const segunda = c.aberta!.id;
+    await c.fixar(primeira, true);
+    await c.assentar();
+    expect(await new Conversas(new ConversasNaPasta(onde), () => true).ultima()).toBe(segunda);
+    expect(await new Conversas(new ConversasNaPasta(onde), () => false).ultima()).toBeNull();
+    expect(await new Conversas(new ConversasNaPasta(join(pasta, 'vazia')), () => true).ultima()).toBeNull();
+  });
+
   it('não sai da pasta', async () => {
     const p = new ConversasNaPasta(pasta);
     await expect(p.ler('../../segredo')).rejects.toThrow();
