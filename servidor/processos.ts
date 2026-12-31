@@ -8,9 +8,9 @@ const WINDOWS = process.platform === 'win32';
 export const ambienteLimpo = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^MENOLI_/i.test(k)));
 
 /** Roda um programa fixo com argumentos separados, sem shell. O texto da pessoa só entra por `entrada`. */
-export function rodar(programa: string, args: string[], o: { entrada?: string; prazoMs?: number; sinal?: AbortSignal } = {}): Promise<string> {
+export function rodar(programa: string, args: string[], o: { entrada?: string; prazoMs?: number; sinal?: AbortSignal; /** Em bytes. */ maximo?: number } = {}): Promise<string> {
   return new Promise((ok, falha) => {
-    const p = execFile(programa, args, { windowsHide: true, env: ambienteLimpo(), timeout: o.prazoMs ?? 10_000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', ...(o.sinal ? { signal: o.sinal } : {}) }, (e, saida) => (e ? falha(e) : ok(saida)));
+    const p = execFile(programa, args, { windowsHide: true, env: ambienteLimpo(), timeout: o.prazoMs ?? 10_000, maxBuffer: o.maximo ?? 8 * 1024 * 1024, encoding: 'utf8', ...(o.sinal ? { signal: o.sinal } : {}) }, (e, saida) => (e ? falha(e) : ok(saida)));
     p.stdin?.on('error', () => undefined);
     p.stdin?.end(o.entrada ?? '');
   });
@@ -19,9 +19,9 @@ export function rodar(programa: string, args: string[], o: { entrada?: string; p
 /** Um JSON só com ASCII: o PowerShell 5 lê a entrada na página de código antiga, e um "ã" viraria duas letras. */
 export const jsonParaPowerShell = (v: unknown): string => JSON.stringify(v).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-export function powershell(script: string, entrada?: string, prazoMs = 20_000): Promise<string> {
+export function powershell(script: string, entrada?: string, prazoMs = 20_000, maximo?: number): Promise<string> {
   const cabeca = "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);";
-  return rodar('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(cabeca + script, 'utf16le').toString('base64')], { ...(entrada === undefined ? {} : { entrada }), prazoMs });
+  return rodar('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(cabeca + script, 'utf16le').toString('base64')], { ...(entrada === undefined ? {} : { entrada }), prazoMs, ...(maximo ? { maximo } : {}) });
 }
 
 /** Procura no PATH só em pastas absolutas, para um programa plantado na pasta do projeto não ser usado. */

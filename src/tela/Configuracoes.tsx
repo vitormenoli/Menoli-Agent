@@ -4,6 +4,7 @@ import { LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from '../../nucleo/legenda';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { tudoLiberado } from '../../nucleo/autonomo';
+import { minutosDitos } from '../../nucleo/captura';
 import { EscolherAutonomo } from './Autonomo';
 import { ehModeloDeVoz, PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../../nucleo/vozGoogle';
 import { MINUTOS_POR_CONVERSA, PROVEDOR_AO_VIVO } from '../../nucleo/aoVivo';
@@ -652,6 +653,38 @@ function OpcoesDaLegenda() {
   );
 }
 
+/** O print não tem opção nenhuma: fica no PC e só sai quando a pessoa pede. */
+function OpcoesDoGravador() {
+  const c = useEstado((s) => s.retrato!.config);
+  const existe = useEstado((s) => s.retrato!.gravador.existe);
+  if (!existe) return null;
+  const { gravador: g } = c;
+  const mudar = (gravador: Partial<typeof g>) => configurar({ gravador });
+  return (
+    <>
+      <h3>Prints e gravação da tela</h3>
+      <p className="dica">Diga "tira um print", "print da janela" ou "grava a tela". Os prints ficam em Imagens, na pasta Menoli, e os vídeos em Vídeos, na pasta Menoli. Nada disso vai para a IA sozinho.</p>
+      <Chave nome="Gravar a tela sem perguntar" dica='Só quando você pedir. Tudo que aparecer entra no vídeo, inclusive mensagens e senhas. Um aviso fica aceso no alto da janela, e "para de gravar" encerra.' ligada={c.gravarTela} aoMudar={(gravarTela) => configurar({ gravarTela })} />
+      <Chave nome="Gravar o som do PC" dica="Entra tudo que tocar no computador, inclusive chamadas." ligada={g.som} aoMudar={(som) => mudar({ som })} />
+      <Chave nome="Gravar o microfone" dica="Entra a sua voz, mesmo com a minha escuta no mudo." ligada={g.microfone} aoMudar={(microfone) => mudar({ microfone })} />
+      <Campo nome="Monitor" dica="Contando da esquerda para a direita.">
+        <select value={g.monitor} onChange={(e) => mudar({ monitor: Number(e.target.value) })}>
+          <option value={0}>O que eu estiver usando</option>
+          {Array.from({ length: Math.max(4, g.monitor) }, (_, i) => <option key={i} value={i + 1}>Monitor {i + 1}</option>)}
+        </select>
+      </Campo>
+      <Campo nome="Qualidade do vídeo" dica="A alta pesa mais no PC e deixa o arquivo maior.">
+        <Escolha nome="Qualidade do vídeo" valor={g.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => mudar({ qualidade })} />
+      </Campo>
+      <Campo nome="Parar sozinho depois de">
+        <select value={g.minutos} onChange={(e) => mudar({ minutos: Number(e.target.value) })}>
+          {[...new Set([5, 10, 15, 30, 60, 120, 240, g.minutos])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{minutosDitos(m)}</option>)}
+        </select>
+      </Campo>
+    </>
+  );
+}
+
 function TelaAba() {
   const c = useEstado((s) => s.retrato!.config);
   const ia = useEstado((s) => s.retrato!.provedores.find((p) => p.id === s.retrato!.config.cerebro));
@@ -667,6 +700,7 @@ function TelaAba() {
       {temCamera && c.verCamera && <Chave nome="Deixar a câmera sempre ligada" dica={camera.etapa === 'esperando' ? camera.motivo : 'Fale de você ou do que está mostrando, e eu já vejo. Um aviso fica aceso no alto da janela. Nada é gravado, e entre um pedido e outro nenhuma imagem sai deste PC. Quando o OBS abrir, deixo a câmera para ele.'} ligada={c.cameraSempre} aoMudar={(cameraSempre) => configurar({ cameraSempre })} />}
       {temCamera && c.verCamera && c.cameraSempre && <Chave nome="Mostrar a minha imagem no canto da tela" dica="Como um espelho, por cima dos outros programas. Arraste para mudar de lugar. Ela some no modo jogo e enquanto a mãozinha usa a tela." ligada={c.cameraNaTela} aoMudar={(cameraNaTela) => configurar({ cameraNaTela })} />}
       {temCamera && <Chave nome="Deixar eu usar o mouse e o teclado" dica='Peça "clica em Salvar" ou "abre o YouTube e pausa o vídeo". Minha mãozinha aparece na tela e você vê tudo. Esc para na hora. Antes de enviar, apagar, instalar, comprar ou dar permissão, eu pergunto. Senha, cartão e captcha são sempre com você.' ligada={c.usarTela} aoMudar={(usarTela) => configurar({ usarTela })} />}
+      <OpcoesDoGravador />
       <OpcoesDaLegenda />
       <OpcoesDaMao />
       <Pastas titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />

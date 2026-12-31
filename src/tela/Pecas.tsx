@@ -3,7 +3,7 @@ import type { Fonte } from '../../nucleo/internet';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { SEM_CENSURA } from '../../nucleo/semCensura';
-import { useEstado } from '../estado';
+import { enviar, useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
 import { nivel } from '../voz/audio';
 import { Icone } from './Icones';
@@ -66,7 +66,17 @@ export function Fontes({ lista }: { lista: Fonte[] | undefined }) {
 /** O que ele acabou de salvar, para conferir sem abrir o arquivo. */
 export function Fotos({ lista }: { lista: Foto[] | undefined }) {
   if (!lista?.length) return null;
-  return <div className="fotos">{lista.map((f, i) => <img key={i} src={`data:image/jpeg;base64,${f.mini}`} alt={f.nome} title={f.nome} />)}</div>;
+  const abrir = (nome: string, pasta: boolean) => enviar({ tipo: 'abrir_captura', nome, pasta });
+  return (
+    <div className="fotos">
+      {lista.map((f, i) => (
+        <figure key={i}>
+          {f.mini && <img src={`data:image/jpeg;base64,${f.mini}`} alt={f.nome} title={f.nome} />}
+          {f.abrir && <figcaption><button type="button" onClick={() => abrir(f.nome, false)}>Abrir</button><button type="button" onClick={() => abrir(f.nome, true)}>Abrir a pasta</button></figcaption>}
+        </figure>
+      ))}
+    </div>
+  );
 }
 
 /** As respostas inteiras, lado a lado, embaixo da comparação. */

@@ -14,6 +14,12 @@ const TENTAR = { primeira: 10_000, maxima: 60_000 };
 const GRAVADOR = /^(?:(obs)(?:64|32)?|(streamlabs).*|(xsplit).*|(camtasia).*|(bandicam)|(windowscamera))\.exe$/i;
 const NOMES: Record<string, string> = { obs: 'OBS', streamlabs: 'Streamlabs', xsplit: 'XSplit', camtasia: 'Camtasia', bandicam: 'Bandicam', windowscamera: 'aplicativo Câmera' };
 
+/** O gravador que está aberto, se houver, a partir da lista do tasklist. */
+export function gravadorAberto(lista: string): string | null {
+  const achado = lista.split('\n').map((l) => GRAVADOR.exec(l.slice(1, l.indexOf('"', 1)))).find(Boolean);
+  return achado ? NOMES[achado.slice(1).find(Boolean)!.toLowerCase()]! : null;
+}
+
 interface Fontes {
   /** Fala com a parte do aplicativo que abre a câmera. Sem ela, não há câmera aqui. */
   pedir?(m: unknown): void;
@@ -124,12 +130,12 @@ export class WebcamDoPc implements Webcam {
     const lista = await this.o.programas?.().catch(() => '') ?? '';
     if (!this.quer()) return;
     if (semOlhos(this.o.cfg!())) { this.largar(); return this.mudar({ etapa: 'esperando', motivo: `A IA em uso não entende imagens. Escolha outra em Configurações, na aba Cérebro, como ${IA_QUE_VE}.` }); }
-    const achado = lista.split('\n').map((l) => GRAVADOR.exec(l.slice(1, l.indexOf('"', 1)))).find(Boolean);
+    const achado = gravadorAberto(lista);
     if (!achado) this.insiste = false;
     else if (!this.insiste) {
       this.largar();
       this.falhas = this.tentarEm = 0;
-      return this.mudar({ etapa: 'esperando', motivo: `Deixei a câmera livre para o ${NOMES[achado.slice(1).find(Boolean)!.toLowerCase()]}. Ligo de novo quando ele fechar, ou se você disser "liga a câmera".` });
+      return this.mudar({ etapa: 'esperando', motivo: `Deixei a câmera livre para o ${achado}. Ligo de novo quando ele fechar, ou se você disser "liga a câmera".` });
     }
     if (this.aberta) {
       if (this.agora.etapa === 'abrindo' && Date.now() - this.aberta.em > (this.o.prazoMs ?? PRAZO)) this.falhou('A câmera demorou demais para abrir.');

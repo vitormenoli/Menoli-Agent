@@ -1,7 +1,9 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { InicioLinux } from './inicio';
+import { Gravador } from './gravador';
 import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
@@ -22,6 +24,7 @@ let legenda: FaixaDaLegenda | null = null;
 let mao: CameraDaMao | null = null;
 let webcam: FotoDaWebcam | null = null;
 let maozinha: Maozinha | null = null;
+let gravador: Gravador | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -137,6 +140,8 @@ async function iniciar(): Promise<void> {
   webcam = new FotoDaWebcam({ raiz, origem, arquivo: join(app.getPath('userData'), 'camera.json'), anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }), aoMudar: () => { montarMenu(); mostrarEscuta(); } });
   servidor?.postMessage({ tipo: 'webcam', m: { sempre: 'pronto' } });
   maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); webcam?.liberarATela('mao', sim); montarMenu(); } });
+  gravador = new Gravador({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'gravador', m }), aoMudar: mostrarEscuta });
+  ipcMain.on('mini-parar-gravacao', (e) => { if (mini?.ehDela(e.sender)) gravador?.pedirParaParar(); });
   ipcMain.on('maozinha-parar', (e) => { if (maozinha?.ehDela(e.sender)) maozinha.parar(); });
   ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(e.sender, m); });
   ipcMain.on('mao-quadro', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.quadro(m); });
@@ -160,6 +165,11 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'mao') mao?.receber(m.m);
       else if (m.tipo === 'webcam') webcam?.receber(m.m);
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
+      else if (m.tipo === 'gravador') gravador?.receber(m.m);
+      else if (m.tipo === 'copiar-imagem') {
+        const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
+        void readFile(String(m.m)).then((b) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(b)], { type: 'image/png' }) })])).then(() => contar(true), () => contar(false));
+      }
       else if (m.tipo === 'foto') {
         mini?.esconderDaFoto(m.sim === true);
         maozinha?.esconderDaFoto(m.sim === true);
@@ -173,6 +183,7 @@ function ligarServidor(): Promise<string> {
       mao?.fechar();
       webcam?.fechar();
       maozinha?.fechar();
+      void gravador?.fechar();
       if (codigo !== 0 && !saindo) registro.anotar(`[queda] O servidor saiu com o código ${codigo}.`);
       if (!pronto) falha(new Error('O assistente não conseguiu iniciar.'));
       else if (!saindo) falhar(`O assistente parou de repente (código ${codigo}). Abra de novo.`);
@@ -252,7 +263,7 @@ function icone(nome: string): Electron.NativeImage {
 /** O ícone muda enquanto o microfone está aberto, mesmo com a janela escondida. */
 function mostrarEscuta(): void {
   bandeja?.setImage(icone(escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png'));
-  bandeja?.setToolTip(`${escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado'}${vendoTela ? ', vendo a tela' : ''}${webcam?.ligada ? ', com a câmera ligada' : ''}`);
+  bandeja?.setToolTip(`${escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado'}${vendoTela ? ', vendo a tela' : ''}${webcam?.ligada ? ', com a câmera ligada' : ''}${gravador?.ligado ? ', gravando a tela' : ''}`);
   montarMenu();
 }
 
@@ -286,6 +297,7 @@ function montarMenu(): void {
     ...(mao?.ligada ? [{ label: 'Desligar a câmera', click: () => mao?.sair('Câmera desligada.') }] : []),
     ...(maozinha?.ligada ? [{ label: 'Parar de usar a tela', click: () => maozinha?.parar() }] : []),
     ...(webcam?.ligada ? [{ label: 'Desligar a câmera', click: () => webcam?.desligar() }] : []),
+    ...(gravador?.ligado ? [{ label: 'Parar de gravar a tela', click: () => gravador?.pedirParaParar() }] : []),
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
     { type: 'separator' },
     {
@@ -302,6 +314,7 @@ function montarMenu(): void {
 async function encerrar(): Promise<void> {
   saindo = true;
   globalShortcut.unregisterAll();
+  await gravador?.fechar();
   const p = servidor;
   if (p) await new Promise<void>((ok) => {
     const prazo = setTimeout(() => { p.kill(); ok(); }, 4000);

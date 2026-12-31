@@ -18,6 +18,7 @@
 | "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
+| "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "abre uma pesquisa de…" | Abre a pesquisa no seu navegador |
@@ -408,6 +409,22 @@ Só no aplicativo, com uma webcam. Diga "o que eu estou segurando?", "essa camis
 - "Desliga a câmera", um clique nesse aviso ou o menu do ícone perto do relógio desligam na hora.
 - Quando o OBS, o Streamlabs, o XSplit, o Camtasia, o Bandicam ou o aplicativo Câmera abre, ele solta a webcam em até 5 segundos e liga de novo quando o programa fecha. "Liga a câmera" traz ela de volta antes disso. Outros programas de chamada, como o Zoom, não são reconhecidos: se um deles não abrir a webcam, diga "desliga a câmera".
 - No modo sem censura, e com uma IA que não vê imagens, a câmera fecha.
+
+### Tirar print e gravar a tela
+
+Funciona no aplicativo para Windows.
+
+- **Print:** "tira um print", "print dessa janela", "print de todas as telas" ou "print do monitor 2". Ele salva em Imagens, na pasta Menoli, com a data no nome, e copia: é só colar com Ctrl+V. Nunca substitui um print antigo. "Desfaz" manda para a Lixeira.
+- **Vídeo:** "grava a tela", "grava a tela com o som do PC", "grava a tela com o microfone por 5 minutos" ou "grava o monitor 2". "Para de gravar" encerra e salva em Vídeos, na pasta Menoli, em MP4.
+- **Depois:** a miniatura aparece na conversa, com botões para abrir o arquivo ou a pasta. Dá para emendar: "edita esse print", "deixa a imagem em preto e branco".
+
+O print sai sem perguntar, porque foi você quem pediu e ele fica no PC. A IA só vê a imagem se você pedir para ela olhar. Se uma janela de senhas, banco, navegação privada ou da lista "Nunca olhar" estiver no print, ele não é salvo.
+
+Na primeira gravação aparece um cartão. Depois do seu clique, ele grava quando você pedir. **Tudo que aparecer na tela entra no vídeo**, inclusive mensagens, senhas, janelas da lista "Nunca olhar" e as janelinhas do próprio Menoli. Enquanto grava, um aviso com o tempo fica aceso no alto da janela e no modo mini, e o menu perto do relógio ganha "Parar de gravar a tela". Clicar no aviso para e salva.
+
+O vídeo começa sem som e sem microfone. Para mudar, use Configurações, na aba Tela, ou diga "liga o microfone na gravação", "grava o som do PC nos vídeos", "qualidade da gravação alta", "grava sempre o monitor 2" ou "muda o limite da gravação para 1 hora". Ligar som ou microfone pede um clique.
+
+Ele para sozinho no tempo limite (30 minutos, se você não mudar), quando sobra menos de 1 GB no disco e quando o OBS ou outro gravador abre. Com o OBS já aberto, ele não começa: grave por ele.
 
 ### Usar a tela por você
 

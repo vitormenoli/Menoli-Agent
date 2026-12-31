@@ -38,7 +38,9 @@ function animar(): void { if (volta) clearTimeout(volta); quadro(); }
 
 /** O tempo anda sozinho aqui: a página só conta quando algo muda. */
 function textoDaFaixa(): string {
-  if (e.reuniao) return `${e.reuniao.desde ? 'Anotando' : 'Pausada'} ${tempoDaMarca(e.reuniao.tempo + (e.reuniao.desde ? Math.max(0, Date.now() - e.reuniao.desde) : 0))}`;
+  const video = e.gravando ? `Gravando a tela ${tempoDaMarca(Date.now() - e.gravando)}` : '';
+  if (e.reuniao) return `${video && `${video}. `}${e.reuniao.desde ? 'Anotando' : 'Pausada'} ${tempoDaMarca(e.reuniao.tempo + (e.reuniao.desde ? Math.max(0, Date.now() - e.reuniao.desde) : 0))}`;
+  if (video) return e.ditado ? `${video}. Ditando` : video;
   return e.ditado ? e.ditado.aviso || (e.ditado.programa ? `Ditando em ${e.ditado.programa}` : 'Ditando: clique onde quer escrever') : e.frase;
 }
 const escrever = (texto: string) => { if (frase.textContent !== texto) frase.textContent = texto; };
@@ -72,11 +74,12 @@ function mostrar(novo: EstadoMini): void {
   const texto = textoDaFaixa();
   escrever(texto);
   clearInterval(relogio);
-  if (e.reuniao?.desde) relogio = setInterval(() => escrever(textoDaFaixa()), 1000);
+  if (e.reuniao?.desde || e.gravando) relogio = setInterval(() => escrever(textoDaFaixa()), 1000);
   faixa.classList.toggle('tem', texto !== '');
-  faixa.classList.toggle('ditando', e.ditado !== null || e.reuniao !== null);
+  faixa.classList.toggle('ditando', e.ditado !== null || e.reuniao !== null || e.gravando > 0);
   faixa.classList.toggle('reuniao', e.reuniao !== null);
-  parar.hidden = e.ditado === null || e.reuniao !== null;
+  parar.hidden = (e.ditado === null || e.reuniao !== null) && !e.gravando;
+  parar.textContent = e.gravando ? 'Parar vídeo' : 'Parar';
   pausar.hidden = terminar.hidden = e.reuniao === null;
   pausar.textContent = e.reuniao?.desde ? 'Pausar' : 'Continuar';
   if (e.frase !== antes.frase && e.frase) {
@@ -95,7 +98,7 @@ calmo.addEventListener('change', animar);
 animar();
 
 const botao = (alvo: EventTarget | null) => alvo instanceof HTMLButtonElement;
-parar.addEventListener('click', () => ponte?.pararDitado());
+parar.addEventListener('click', () => (e.gravando ? ponte?.pararGravacao() : ponte?.pararDitado()));
 pausar.addEventListener('click', () => ponte?.reuniao(e.reuniao?.desde ? 'pausar' : 'continuar'));
 terminar.addEventListener('click', () => ponte?.reuniao('terminar'));
 mini.addEventListener('dblclick', (ev) => { if (!botao(ev.target)) ponte?.voltar(); });

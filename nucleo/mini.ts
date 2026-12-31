@@ -25,10 +25,12 @@ export interface EstadoMini {
   ditado: { programa: string; aviso: string } | null;
   /** Nulo sem reunião. `desde` em 0: pausada. */
   reuniao: { tempo: number; desde: number } | null;
+  /** Quando o vídeo da tela começou. Zero sem gravação. */
+  gravando: number;
   /** Quanto já foi usado, de 0 a 1. Nulo com a bolinha escondida ou sem número nenhum. */
   limites: { nome: string; sessao: number | null; semana: number | null } | null;
 }
-export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', forma: 'esfera', pecas: '', cartao: false, jogo: false, ditado: null, reuniao: null, limites: null };
+export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', forma: 'esfera', pecas: '', cartao: false, jogo: false, ditado: null, reuniao: null, gravando: 0, limites: null };
 
 const MAX_FRASE = 90;
 const ESTADOS: ReadonlySet<string> = new Set<EstadoNucleo>(['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro']);
@@ -64,6 +66,7 @@ export function lerEstadoMini(m: unknown): EstadoMini {
     cartao: o.cartao === true, jogo: o.jogo === true,
     ditado: d && { programa: texto(d.programa, 40), aviso: texto(d.aviso, MAX_FRASE) },
     reuniao: r && { tempo: numero(r.tempo), desde: numero(r.desde) },
+    gravando: numero(o.gravando),
     limites: l && { nome: texto(l.nome, 40), sessao: usado(l.sessao), semana: usado(l.semana) },
   };
 }

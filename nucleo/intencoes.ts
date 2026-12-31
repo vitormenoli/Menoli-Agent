@@ -18,6 +18,7 @@ import { interpretarJogo } from './jogo';
 import { interpretarLegenda } from './legenda';
 import { interpretarLimites } from './limites';
 import { interpretarMao } from './mao';
+import { interpretarCaptura } from './captura';
 import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
@@ -245,6 +246,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const gravacao = interpretarGravacao(texto);
   if (gravacao) return gravacao;
+
+  const captura = interpretarCaptura(texto);
+  if (captura) return captura;
 
   const ditado = interpretarDitado(texto);
   if (ditado) return ditado;

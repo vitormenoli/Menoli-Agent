@@ -48,13 +48,23 @@ const semMini = (sim: boolean): Promise<void> => {
     aoPai({ tipo: 'foto', sim, n });
   });
 };
+const copias = new Map<number, (sim: boolean) => void>();
+let copia = 0;
+/** Quem fala com a área de transferência é o aplicativo. */
+const copiarImagem = (caminho: string): Promise<boolean> => new Promise((ok) => {
+  const n = ++copia;
+  const pronto = (sim: boolean) => { clearTimeout(prazo); copias.delete(n); ok(sim); };
+  const prazo = setTimeout(() => pronto(false), 5000);
+  copias.set(n, pronto);
+  aoPai({ tipo: 'copiar-imagem', n, m: caminho });
+});
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
 const token = novoToken();
 const app = new Aplicativo({
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini } : {}),
-  ...(janela && process.platform === 'win32' ? { maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem } : {}),
+  ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 // O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
@@ -74,10 +84,12 @@ process.on('SIGINT', sair);
 process.on('SIGTERM', sair);
 process.on('disconnect', sair);
 janela?.on('message', (m) => {
-  const d = m.data as { tipo?: string; n?: number; m?: unknown } | null;
+  const d = m.data as { tipo?: string; n?: number; m?: unknown; sim?: boolean } | null;
   if (d?.tipo === 'sair') sair();
   else if (d?.tipo === 'mao') app.daCamera(d.m);
   else if (d?.tipo === 'webcam') app.daWebcam(d.m);
   else if (d?.tipo === 'maozinha') app.daMaozinha(d.m);
+  else if (d?.tipo === 'gravador') app.doGravador(d.m);
+  else if (d?.tipo === 'imagem-copiada') copias.get(d.n ?? 0)?.(d.sim === true);
   else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();
 });

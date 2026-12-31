@@ -1,3 +1,4 @@
+import type { EstadoGravador } from './captura';
 import type { Edicao } from './edicao';
 import type { Foto } from './midia';
 import type { PedidoDaMini } from './mini';
@@ -88,6 +89,8 @@ export interface Retrato {
   dono: EstadoDono;
   tela: EstadoTela;
   camera: EstadoDaCamera;
+  /** `existe`: só o aplicativo para Windows grava a tela. */
+  gravador: EstadoGravador & { existe: boolean };
   ditado: EstadoDitado;
   /** Quem pesquisa na internet agora, e de quais serviços já existe chave guardada. */
   busca: EstadoBusca;
@@ -104,6 +107,9 @@ export type DoCliente =
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
+  | { tipo: 'parar_de_gravar' }
+  /** Só abre print e vídeo que ele mesmo salvou desde que foi aberto. Com `pasta`, a pasta onde está. */
+  | { tipo: 'abrir_captura'; nome: string; pasta: boolean }
   /** Abriram a lista de limites: pergunta de novo a quem responde sem gastar uso. */
   | { tipo: 'olhar_limites' }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */

@@ -121,6 +121,23 @@ const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado =
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
 /** Fica na tela enquanto o modo gravação está ligado, com o tempo que vai para as marcas. */
+/** Aceso enquanto a tela é gravada, com o tempo. Um clique para e salva. */
+function AvisoDoVideo() {
+  const g = useEstado((s) => s.retrato!.gravador);
+  const [agora, setAgora] = useState(Date.now);
+  const gravando = g.etapa === 'gravando';
+  useEffect(() => {
+    if (!gravando) return;
+    setAgora(Date.now());
+    const r = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(r);
+  }, [gravando]);
+  if (g.etapa === 'parado') return null;
+  const ouve = [g.som ? 'o som do PC' : '', g.microfone ? 'o microfone' : ''].filter(Boolean).join(' e ');
+  const texto = `Gravando a sua tela${ouve ? `, com ${ouve}` : ', sem som'}. Clique para parar e salvar`;
+  return <button className={`olhando filmando${gravando ? '' : ' esperando'}`} disabled={g.etapa === 'salvando'} aria-label={texto} title={texto} onClick={() => enviar({ tipo: 'parar_de_gravar' })}><i />{gravando ? <time>{tempoDaMarca(agora - g.desde)}</time> : g.etapa === 'abrindo' ? 'Abrindo' : 'Salvando'}</button>;
+}
+
 function FaixaGravacao() {
   const g = useEstado((s) => s.retrato?.gravacao);
   const ligada = g && !g.fim;
@@ -411,6 +428,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               {retrato.camera.etapa !== 'desligada' && (
                 <button className={`olhando${retrato.camera.etapa === 'ligada' ? '' : ' esperando'}`} aria-label={`${NA_CAMERA(retrato.camera)} Clique para desligar`} title={`${NA_CAMERA(retrato.camera)} Clique para desligar`} onClick={() => configurar({ cameraSempre: false })}><Icone n="camera" /></button>
               )}
+              <AvisoDoVideo />
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>

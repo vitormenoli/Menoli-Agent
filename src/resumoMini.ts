@@ -22,6 +22,7 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
     cartao: s.confirmacao !== null || r?.etapa === 'pedido' || s.retrato?.legenda?.etapa === 'pedido' || s.retrato?.mao?.etapa === 'pedido', jogo: s.retrato?.jogo?.ligado === true,
     ditado: d?.ligado ? { programa: d.programa, aviso: d.aviso } : null,
     reuniao: r?.etapa === 'anotando' || r?.etapa === 'pausada' ? { tempo: r.tempo, desde: r.desde } : null,
+    gravando: s.retrato?.gravador?.etapa === 'gravando' ? s.retrato.gravador.desde : 0,
     limites: b && { nome: s.retrato?.provedores.find((p) => p.id === b.provedor)?.nome.replace(/ \((?:CLI|API)\)$/, '') ?? '', sessao: usado(b.sessao), semana: usado(b.semana) },
   };
 }
