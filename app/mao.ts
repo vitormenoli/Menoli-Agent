@@ -11,9 +11,10 @@ interface Fontes {
   grande(): BrowserWindow | null;
 }
 
-const PASSO = 16;
-/** Quanto do caminho o cursor anda por passo. A câmera manda 30 quadros por segundo e a tela mostra 60. */
-const PUXA = 0.38;
+/** O relógio do Windows anda de 15,6 em 15,6 ms: pedir 16 faz ele bater só a cada 31. */
+const PASSO = 15;
+/** Em quantos milissegundos o cursor anda dois terços do caminho. A câmera manda 30 quadros por segundo e a tela mostra 60. */
+const PUXA = 33;
 const CURSOR = 72;
 const [LARGURA, ALTURA] = [430, 80];
 /** Pegar o Menoli por esta faixa, no alto, leva a janela dele. No resto, a mão gira o núcleo. */
@@ -32,6 +33,7 @@ export class CameraDaMao {
   private relogio: NodeJS.Timeout | null = null;
   private maos: Quadro['maos'] = [];
   private viuEm = 0;
+  private andouEm = 0;
   private alvo = '';
   private quer: { x: number; y: number; f: number } | null = null;
   private vai: { x: number; y: number; f: number } | null = null;
@@ -115,9 +117,13 @@ export class CameraDaMao {
 
   private andar(): void {
     if (Date.now() - this.viuEm > MAO_ESQUECIDA) return this.sair('Faz 10 minutos que não vejo a sua mão, então desliguei a câmera.');
+    // Pelo tempo, e não por batida: com o PC ocupado, o relógio atrasa e a mão não pode ficar pesada.
+    const agora = performance.now();
+    const puxa = 1 - Math.exp(-Math.min(100, agora - this.andouEm) / PUXA);
+    this.andouEm = agora;
     const { quer, vai } = this;
     if (quer && vai) {
-      const novo = { x: vai.x + (quer.x - vai.x) * PUXA, y: vai.y + (quer.y - vai.y) * PUXA, f: vai.f + (quer.f - vai.f) * PUXA };
+      const novo = { x: vai.x + (quer.x - vai.x) * puxa, y: vai.y + (quer.y - vai.y) * puxa, f: vai.f + (quer.f - vai.f) * puxa };
       const mexeu = Math.abs(novo.x - vai.x) + Math.abs(novo.y - vai.y) > 0.3 || Math.abs(novo.f - vai.f) > 0.002;
       if (mexeu) {
         this.vai = novo;
@@ -131,7 +137,7 @@ export class CameraDaMao {
       if (!m) { if (c.j.isVisible()) c.j.hide(); return; }
       const p = nosMonitores(m, monitores);
       const estava = c.j.isVisible();
-      const [x, y] = estava ? [c.x + (p.x - c.x) * PUXA, c.y + (p.y - c.y) * PUXA] : [p.x, p.y];
+      const [x, y] = estava ? [c.x + (p.x - c.x) * puxa, c.y + (p.y - c.y) * puxa] : [p.x, p.y];
       if (!estava || Math.abs(x - c.x) + Math.abs(y - c.y) > 0.3) { c.x = x; c.y = y; c.j.setBounds({ x: Math.round(x - CURSOR / 2), y: Math.round(y - CURSOR / 2), width: CURSOR, height: CURSOR }); }
       if (!estava) { c.j.showInactive(); c.j.setAlwaysOnTop(true, 'screen-saver'); }
       const jeito = !m.fechada ? '' : this.alvo === 'janela' || this.alvo === 'eu' ? 'levando' : ['protegida', 'tela_cheia', 'travada'].includes(this.alvo) ? 'recusou' : 'fechada';
