@@ -46,7 +46,12 @@ async function testarExtensao(base, token, dados) {
 
 /** Clica e escreve na janela de verdade, pela porta de testes do Chromium. Um clique que passa direto pelo campo não aparece em nenhum outro teste. */
 async function testarCliques(porta) {
-  const alvo = (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((x) => x.type === 'page' && /^http:\/\/127/.test(x.url) && !/[?&]/.test(x.url.split('#')[0]));
+  let alvo;
+  for (let i = 0; i < 60 && !alvo; i++) {
+    alvo = (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((x) => x.type === 'page' && /^http:\/\/127/.test(x.url) && !/[?&]/.test(x.url.split('#')[0]));
+    if (!alvo) await new Promise((ok) => setTimeout(ok, 250));
+  }
+  if (!alvo) throw new Error('A janela principal não abriu.');
   const ws = new WebSocket(alvo.webSocketDebuggerUrl);
   await new Promise((ok, falha) => { ws.on('open', ok); ws.on('error', falha); });
   let n = 0;
@@ -55,7 +60,8 @@ async function testarCliques(porta) {
     ws.on('message', function ler(m) { const r = JSON.parse(String(m)); if (r.id !== id) return; clearTimeout(prazo); ws.off('message', ler); if (r.error) falha(new Error(r.error.message)); else ok(r.result); });
     ws.send(JSON.stringify({ id, method, params }));
   });
-  const valor = async (expression) => (await mandar('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+  // Enquanto a página ainda carrega, não há onde rodar o código: conta como "ainda não".
+  const valor = async (expression) => (await mandar('Runtime.evaluate', { expression, returnByValue: true }).catch((e) => { if (/context/i.test(e.message)) return null; throw e; }))?.result.value;
   const esperar = async (expression, oque) => { for (let i = 0; i < 60; i++) { const v = await valor(expression); if (v) return v; await new Promise((ok) => setTimeout(ok, 250)); } throw new Error(`Na tela, não aconteceu: ${oque}`); };
   const clicar = async (seletor, oque) => {
     const [x, y] = await esperar(`(() => { const r = document.querySelector(${JSON.stringify(seletor)})?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null })()`, oque);
