@@ -14,6 +14,7 @@ import { normalizar } from '../texto';
 import type { Config } from '../tipos';
 import { acharVozGoogle, falouDoGoogle, PROVEDOR_VOZ_GOOGLE } from '../vozGoogle';
 import { PACOTES, VOZES } from '../vozes';
+import { outroModo } from '../rotinas';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 export interface Aparelhos { microfones: Array<{ id: string; nome: string }>; /** Nulo quando não dá para saber ou mudar, como no navegador. */ iniciaSozinho: boolean | null; noAplicativo: boolean; /** No modo mini, ou fora da tela. */ pequeno?: boolean }
@@ -408,6 +409,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && a.opcao === 'voz' && !pediuVoz(pedido)) throw new ErroFerramenta('A pessoa não pediu outra voz. Para falar mais fino ou mais grosso, use a opção tom.');
         if (origem === 'ia' && a.opcao === 'autonomo' && (ligar(String(a.valor)) || pediuTudo(String(a.valor))) && !/\bpermit|\bliber|\bbypass|\bbloque|\bautonom|\bautomatic|\bsozinh|\bpergunt|\bpedi|\bpede|\bpeca|\bconfirm|\bautoriz|\bpermiss/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não pediu o modo autônomo.');
         if (origem === 'ia' && a.opcao === 'historico_do_copiar' && ligar(String(a.valor)) && !falouDoCopiado(pedido)) throw new ErroFerramenta('A pessoa não pediu para guardar o que ela copia.');
+        const outro = origem === 'ia' && a.opcao === 'jogo_sozinho' && outroModo(pedido, /^(?:jog|gam)/);
+        if (outro) throw new ErroFerramenta(outro);
         if (origem === 'ia' && String(a.opcao).startsWith('reuniao_') && !falouDeReuniao(pedido)) throw new ErroFerramenta('A pessoa não falou de anotar reunião.');
         if (origem === 'ia' && a.opcao === 'avisos_do_escritorio' && !falouDoEscritorio(pedido)) throw new ErroFerramenta('A pessoa não falou dos agentes do escritório.');
         if (origem === 'ia' && a.opcao === 'memoria_do_dia' && !falouDoDiario(pedido)) throw new ErroFerramenta('A pessoa não falou da memória do dia.');

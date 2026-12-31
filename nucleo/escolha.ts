@@ -1,0 +1,178 @@
+import type { Ferramenta } from './ferramentas/registro';
+import type { DescricaoFerramenta } from './provedores/tipos';
+import { normalizar } from './texto';
+
+/**
+ * São mais de cem ferramentas. Mandar todas em cada pedido gasta uns 15 mil tokens, deixa a resposta mais lenta e não cabe em modelo local.
+ * Então a IA recebe as que combinam com o pedido e a lista de nomes das outras, que ela abre com `pegar_ferramentas`.
+ */
+export const PEGAR = 'pegar_ferramentas';
+
+/** Até este tamanho a lista inteira vai junto: escolher não compensa. */
+const LISTA_CURTA = 14_000;
+/** Quanto texto de ferramenta escolhida cabe em um pedido, fora as de sempre. */
+const CABE = 12_000;
+const MAX_ESCOLHIDAS = 24;
+/** Modelo local lê devagar e tem pouco contexto. */
+const CABE_LOCAL = 6_000;
+const MAX_LOCAL = 14;
+/** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
+const CRESCE = 26_000;
+const CRESCE_LOCAL = 22_000;
+/** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
+const FORTES = 12;
+/** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
+const NOTA_MINIMA = 4.2;
+/** Um pedido qualquer pode precisar destas, e nem sempre com uma palavra que as denuncie. */
+const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memoria', 'ver_tela', 'abrir_programa', 'criar_lembrete', 'criar_compromisso', 'criar_tarefa', 'usar_habilidade'];
+
+/** Quem precisa de quem para dar conta do pedido. */
+const JUNTO: Array<[RegExp, string[]]> = [
+  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
+  [/^editar_arquivo$/, ['ler_arquivo']],
+  [/^(?:concluir|apagar)_tarefa$/, ['listar_tarefas']],
+  [/^cancelar_lembrete$/, ['listar_lembretes']],
+  [/^cancelar_compromisso$/, ['meu_dia']],
+  [/^(?:mexer_janela|mudar_aba|fechar_aba|fechar_programa)$/, ['listar_janelas']],
+  [/^(?:rodar|apagar|agendar)_rotina$/, ['listar_rotinas']],
+  [/^(?:mudar_forma|ver_formas)$/, ['se_desenhar']],
+  [/^mudar_(?:pastas|agente|alcance)$/, ['ver_acessos']],
+];
+
+const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
+/** Como as pessoas pedem, no lugar da palavra que está na descrição. */
+const TROCAS: Array<[RegExp, string]> = [
+  [/\b(?:musica|som|audio|baix\w+|alt\w+|mudo|muta\w*|calad\w+|quiet\w+)\b/, 'volume mutar microfone'],
+  [/\b(?:fala|falar|falando|voz|sotaque)\b/, 'voz velocidade jeito'],
+  [/\b(?:print|monitor|olha|olhe|enxerga\w*)\b/, 'tela imagem'],
+  [/\b(?:cor|cores|colorid[oa]|azul|azuis|verdes?|rox[oa]s?|lilas|violeta|ambar|amarel[oa]s?|laranja|dourad[oa]s?|vermelh[oa]s?|rosa|branc[oa]s?|pret[oa]s?|clar[oa]|escur[oa]|brilho|cham\w+|nome|modelo|opus|sonnet|haiku|gpt|ouve|ouvir|escuta\w*|janelinha|cantinho|canto|pequeno|grande|windows ligar|junto com o windows|abrir com o windows|libera\w*|aumenta\w*|diminui\w*|config\w*|ajust\w*)\b/, 'ajuste ajustar valor'],
+  [/\b(?:esquerda|direita|lado|metade|maximiz\w*|minimiz\w*|restaura\w*|tela cheia|segundo monitor|outro monitor)\b/, 'janela mexer lado'],
+  [/\b(?:abre|abrir|abra|inicia|roda|executa|entra no)\b/, 'abrir programa'],
+  [/\b(?:le|leia|ler|narra)\b/, 'ler arquivo voz'],
+  [/\b(?:pc|computador|maquina|notebook)\b/, 'computador estado medico'],
+  [/\b(?:outra ia|gemini|claude|chat ?gpt|gpt|as duas|segunda opiniao|acha disso|diria)\b/, 'segunda opiniao cerebro'],
+  [/\b(?:agentes?|escritorio|ada|terminou|esperando)\b/, 'escritorio agente'],
+  [/\b(?:jog(?:o|os|ar|ando))\b/, 'modo jogo'],
+  [/\b(?:grav(?:a|ar|ando|acao)|video|teleprompter|obs)\b/, 'gravacao video'],
+  [/\b(?:fez|criou|criar|salvou|fizemos)\b/, 'criado criados arquivo'],
+  [/\b(?:cade|acha|achar|encontra|procura|onde)\b/, 'buscar achar arquivo'],
+  [/\b(?:terminei|ja fiz|conclui|feito)\b/, 'concluir tarefa'],
+  [/\b(?:google|site|internet|noticia)\b/, 'pesquisar site'],
+  [/\b(?:libera\w*|permiss\w*|acesso)\b/, 'pasta alcance acesso clique'],
+  [/\b(?:so (?:eu|a mim|obedece)|obedece|minha voz|visita|convidad\w*)\b/, 'convidado voz'],
+  [/\b(?:foto|fotos|figura|png|jpg)\b/, 'imagem arquivo'],
+  [/\b(?:lixo|lixeira|limpa\w*|espaco|cheio)\b/, 'faxina lixeira espaco'],
+  [/\b(?:travand\w+|lent\w+|pesad\w+|esquenta\w*|temperatura|placa|gpu|cpu|ram|memoria do pc)\b/, 'computador medico estado'],
+  [/\b(?:avisa\w*|alarme|desperta\w*|timer|cronometro|lembra de|me lembra)\b/, 'lembrete avisar vigiar'],
+  [/\b(?:reuniao|consulta|marca\w*|agenda\w*)\b/, 'compromisso agenda'],
+  [/\b(?:reuniao|reunioes|call|chamada|ligacao|aula|palestra|entrevista)\b/, 'reuniao anotar escrito'],
+  [/\b(?:afazer\w*|pendencia\w*|lista de compras|comprar)\b/, 'tarefa'],
+  [/\b(?:modo|atalhos?|rotinas?)\b/, 'rotina rodar apagar listar'],
+  [/\b(?:jogar fora|joga fora|sujeira|limpeza|geral|ench\w+|ocupa\w*|vazias)\b/, 'faxina espaco apagar'],
+  [/\b(?:escrev\w+|redig\w+|salv\w+|anota\w*)\b/, 'criar arquivo anotar'],
+  [/\b(?:cancela|para de|nao precisa mais)\b/, 'cancelar parar'],
+  [/\b(?:marquei|marcas|errei|erros)\b/, 'marcas gravacao'],
+  [/\b(?:inteiro|completo|computador todo|pc todo|qualquer pasta)\b/, 'alcance acesso'],
+  [/\b(?:muda|troca|altera|renomeia)\b.*\bnome\b/, 'renomear arquivo'],
+  [/\b(?:quando eu (?:disser|falar|pedir)|todo dia|toda (?:segunda|terca|quarta|quinta|sexta|semana|manha|noite)|sempre que)\b/, 'rotina salvar'],
+  [/\b(?:poe|bota|coloca|joga|separa|organiza\w*|arruma\w*|junta)\b.*\b(?:pasta|downloads|arquivos?|fotos|pdfs?)\b/, 'organizar mover pasta arquivos'],
+  [/\b(?:duplica\w*|copia\w*|cola\w*)\b/, 'copiar copiados'],
+  [/\b(?:engracad\w+|seri[oa]|formal|giria\w*|simpatic\w+|direto|grosseir\w+|educad\w+)\b/, 'jeito ajustar tom'],
+  [/\b(?:documento|planilha|pdf|txt|word|html|codigo|script|site novo|pagina nova)\b/, 'arquivo'],
+  [/\b(?:baixados|desktop|area de trabalho|documentos)\b/, 'pasta arquivo downloads'],
+  [/\b(?:bug|projeto|repositorio|programar|programa um|refator\w*)\b/, 'agente servico'],
+  [/\b(?:youtube|yt|clipe)\b/, 'video youtube'],
+];
+
+/** O começo da palavra basta: "abre", "abrir" e "aberto" querem dizer a mesma coisa aqui. */
+const raiz = (p: string): string => (p.length <= 4 ? p.replace(/s$/, '') : p.slice(0, p.length <= 6 ? 4 : 5));
+const raizes = (t: string): string[] => normalizar(t).split(/[^a-z0-9]+/).filter((p) => (p.length > 2 || p === 'pc' || p === 'ia') && !VAZIAS.has(p)).map(raiz);
+
+const fichas = new WeakMap<Ferramenta, Map<string, number>>();
+/** O peso de cada palavra de uma ferramenta: o nome diz mais que o título, que diz mais que a descrição. */
+function ficha(f: Ferramenta): Map<string, number> {
+  let m = fichas.get(f);
+  if (!m) {
+    m = new Map();
+    const por = (t: string, peso: number) => { for (const r of raizes(t)) m!.set(r, Math.max(m!.get(r) ?? 0, peso)); };
+    por(f.descricao, 1);
+    por((f.frases ?? []).join(' '), 1.5);
+    por(f.titulo, 2);
+    por(f.nome, 3);
+    fichas.set(f, m);
+  }
+  return m;
+}
+
+const tamanho = (f: DescricaoFerramenta): number => JSON.stringify({ n: f.nome, d: f.descricao, p: f.parametros }).length;
+
+/** As ferramentas de um pedido e as que ficaram guardadas. `abertas` é a lista do pedido anterior da mesma conversa; `usadas`, as que a IA chamou, da mais nova para a mais antiga; `citadas`, um texto que manda usar alguma pelo nome. */
+export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; antes?: string; abertas?: readonly string[]; usadas?: readonly string[]; citadas?: string; local?: boolean }): { abertas: Ferramenta[]; guardadas: Ferramenta[] } {
+  if (todas.reduce((s, f) => s + tamanho(f), 0) <= LISTA_CURTA) return { abertas: todas, guardadas: [] };
+  const quantas = new Map<string, number>();
+  for (const f of todas) for (const r of ficha(f).keys()) quantas.set(r, (quantas.get(r) ?? 0) + 1);
+  const busca = new Map<string, number>();
+  const por = (t: string, peso: number) => { for (const r of new Set(raizes(t))) busca.set(r, Math.max(busca.get(r) ?? 0, peso)); };
+  // Em um texto colado, o pedido costuma estar no começo ou no fim.
+  const inteiro = normalizar(p.texto);
+  const pedido = inteiro.length > 2000 ? `${inteiro.slice(0, 1200)} ${inteiro.slice(-800)}` : inteiro;
+  por(p.antes?.slice(-600) ?? '', 0.35);
+  for (const [de, para] of TROCAS) if (de.test(pedido)) por(para, 0.7);
+  por(pedido, 1);
+  const nota = (f: Ferramenta): number => {
+    let n = 0;
+    for (const [r, peso] of ficha(f)) if (busca.has(r)) n += peso * busca.get(r)! * Math.log(1 + todas.length / quantas.get(r)!);
+    return n;
+  };
+  const porNome = new Map(todas.map((f) => [f.nome, f]));
+  const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
+  const citadas = p.citadas ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(p.citadas!)) : [];
+  const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
+  const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
+  const comPares = (vai: Set<Ferramenta>) => { for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) for (const x of pelosNomes(leva)) vai.add(x); return vai; };
+
+  // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim, de uma vez.
+  if (p.abertas?.length) {
+    const vai = new Set(pelosNomes(p.abertas));
+    const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * minimo);
+    // Se as duas que mais combinam já estão abertas, a lista fica como está: mudar uma só já faz muito modelo local reler tudo.
+    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !vai.has(x.f));
+    const fortes = falta ? notas.slice(0, FORTES).filter(forte(0.35)).map((x) => x.f) : [];
+    for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
+    if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
+  }
+
+  const vai = new Set([...pelosNomes(SEMPRE), ...pelosNomes(p.usadas?.slice(0, 8) ?? []), ...citadas]);
+  let sobra = p.local ? CABE_LOCAL : CABE;
+  let n = 0;
+  for (const { f } of notas) {
+    if (n >= (p.local ? MAX_LOCAL : MAX_ESCOLHIDAS) || sobra <= 0) break;
+    if (vai.has(f)) continue;
+    vai.add(f);
+    n++;
+    sobra -= tamanho(f);
+  }
+  return separar(comPares(vai));
+}
+
+const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins' };
+
+/** A ferramenta que abre as outras. A descrição tem o nome de todas, abertas ou não, para não mudar no meio da conversa. */
+export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {
+  const lista = (Object.keys(GRUPOS) as Array<Ferramenta['grupo']>).flatMap((g) => {
+    const fs = todas.filter((f) => f.grupo === g && !SEMPRE.includes(f.nome));
+    return fs.length ? [`${GRUPOS[g]}: ${fs.map((f) => (g === 'plugins' ? `${f.nome} (${f.titulo.slice(0, 60)})` : f.nome)).join(', ')}`] : [];
+  });
+  return {
+    nome: PEGAR,
+    descricao: `Abre mais ferramentas suas. Só as que combinam com a conversa já vêm abertas, e estas também são suas: ${lista.join('; ')}. Se precisar de uma que não está aberta, abra pelo nome e use em seguida. Nunca diga que não consegue fazer algo que está nesta lista.`,
+    parametros: { type: 'object', properties: { nomes: { type: 'string', description: 'Um ou mais nomes da lista, separados por vírgula', maxLength: 400 } }, required: ['nomes'], additionalProperties: false },
+  };
+}
+
+/** Quais a IA pediu. Aceita texto ou lista, porque cada modelo escreve de um jeito. */
+export function pedidas(args: unknown, todas: Ferramenta[]): Ferramenta[] {
+  const cru = args && typeof args === 'object' ? Object.values(args).flat().join(' ') : String(args ?? '');
+  const nomes = new Set(cru.toLowerCase().slice(0, 2000).split(/[^a-z0-9_]+/));
+  return todas.filter((f) => nomes.has(f.nome)).slice(0, 12);
+}

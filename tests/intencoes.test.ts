@@ -31,6 +31,12 @@ describe('datas', () => {
     ['dentista sexta às três da tarde', em(1, 1, 15, 0, 2027), 'dentista'],
     ['almoço ao meio-dia', em(30, 12, 12), 'almoço'],
     ['live às 7 e meia da noite', em(30, 12, 19, 30), 'live'],
+    ['ligar pro contador às quatro', em(30, 12, 16), 'ligar pro contador'],
+    ['reunião amanhã às 3', em(31, 12, 15), 'reunião'],
+    ['me acorda amanhã às 5', em(31, 12, 5), 'me acorda'],
+    ['voo às quatro da manhã', em(31, 12, 4), 'voo'],
+    ['voo amanhã às 04:00', em(31, 12, 4), 'voo'],
+    ['voo às três da madrugada', em(31, 12, 3), 'voo'],
   ];
   it.each(casos)('%s', (t, quando, resto) => {
     const q = extrairQuando(t, agora);

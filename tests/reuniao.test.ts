@@ -233,6 +233,7 @@ describe('no servidor', () => {
   it('do cartão ao arquivo: só o clique começa, a conversa não vira pedido e nada fica aberto no disco', async () => {
     const pedidosDaIa: string[] = [];
     const ia = createServer((q, r) => {
+      if (!q.url!.startsWith('/v1/')) return void r.writeHead(404).end();
       let corpo = '';
       q.on('data', (c) => { corpo += String(c); });
       q.on('end', () => { pedidosDaIa.push(corpo); r.setHeader('content-type', 'text/event-stream'); r.end(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify({ frase: 'Sobre a festa secreta.', decisoes: [], tarefas: [{ texto: 'Comprar o bolo secreto', quem: 'Napoleão', prazo: '' }], duvidas: [] }) }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`); });

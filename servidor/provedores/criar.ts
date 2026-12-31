@@ -5,6 +5,7 @@ import type { CerebroAgente, Config } from '../../nucleo/tipos';
 import type { Cofre } from '../cofre';
 import { ProvedorAgente } from './agentes';
 import { ProvedorAnthropic } from './anthropic';
+import { ProvedorOllama } from './ollama';
 
 export function criarProvedor(id: string, config: Readonly<Config>, cofre: Cofre): Provedor {
   const item = provedorPorId(id);
@@ -17,5 +18,6 @@ export function criarProvedor(id: string, config: Readonly<Config>, cofre: Cofre
   if (item.chave === 'obrigatoria' && !chave) throw new ErroProvedor('chave', `Falta a chave de ${item.nome}. Coloque nas configurações.`);
   if (item.tipo === 'anthropic') return new ProvedorAnthropic(chave!, modelo);
   if (!url) throw new ErroProvedor('config', `Falta o endereço de ${item.nome} nas configurações.`);
+  if (id === 'ollama') return new ProvedorOllama({ url, modelo, ...(chave ? { chave } : {}) });
   return new ProvedorCompativel({ id, url, modelo, ...(chave ? { chave } : {}) });
 }

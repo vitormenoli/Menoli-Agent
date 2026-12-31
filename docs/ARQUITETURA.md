@@ -36,7 +36,7 @@ flowchart LR
 ## Caminho de um pedido
 
 1. O texto passa primeiro pelas regras. "Me lembra de X às 9" não precisa de IA e responde na hora.
-2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com a lista de ferramentas permitidas.
+2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Durante a conversa a lista só muda quando falta o que o pedido precisa, e cresce no fim: a maioria das IAs reaproveita o que já leu até ali, mas alguns modelos locais (como o `qwen3.5`) releem tudo a cada mudança. Comprida demais, ela recomeça. Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
 5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista.
@@ -47,10 +47,11 @@ Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que
 
 ## Provedores
 
-Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tempo real e ferramentas. Há três formas de ligação:
+Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tempo real e ferramentas. Há quatro formas de ligação:
 
 - **Compatível com a OpenAI**: a maioria das opções.
 - **Anthropic**: pelo SDK oficial.
+- **Ollama**: pela API dele, a única que aceita o tamanho do contexto (`servidor/provedores/ollama.ts`). Se quem responde no endereço for outro servidor, o app usa o padrão da OpenAI.
 - **Claude Code e OpenCode**: pelo programa instalado, sem as ferramentas próprias deles. O pedido de ferramenta vem em texto e é conferido como qualquer outro.
 
 ## Dados
@@ -94,7 +95,9 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Interromper falando | Testado com microfone e servidor de voz simulados |
 | Agente em "editar arquivos" | **Não testado** |
 | OpenCode como cérebro dentro do app | **Não testado** |
-| Ollama com o qwen3.5:4b, conversando e criando tarefa | Testado de verdade |
+| Ollama com o qwen3.5:4b, conversando e criando tarefa | Testado de verdade na 0.1 |
+| Ollama pela API dele, com 16 mil de contexto | Testado de verdade com o qwen3.5:4b em uma RTX 3060: oito pedidos. Modelo desse tamanho ainda erra a ferramenta às vezes |
+| Escolher as ferramentas de cada pedido | Testado com cem pedidos escritos e uma IA simulada. **Não testado** com uma IA de verdade |
 | LM Studio | **Não testado** |
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
 | ChatGPT pelo Codex, com a conta do plano | Testado de verdade no Windows |

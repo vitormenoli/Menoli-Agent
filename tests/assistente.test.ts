@@ -180,3 +180,28 @@ describe('com IA', () => {
     expect(assistente.ocupado).toBe(false);
   });
 });
+
+describe('o que uma IA pequena erra', () => {
+  const responder = (passo: Passo) => { usar('openai'); provedores.openai = (_p, n) => (n % 2 ? passo : dizer('Pronto.')); };
+  it.each([
+    ['põe pra eu ligar pro contador às quatro', '2026-12-30T20:36:00', new Date(2026, 11, 30, 16)],
+    ['não deixa eu esquecer do bolo daqui a 10 minutos', '2026-12-30T20:36:00', new Date(2026, 11, 30, 10, 10)],
+    // Aqui a conta é da IA.
+    ['não deixa eu esquecer, uma hora antes do jogo das 21h', '2026-12-30T20:00:00', new Date(2026, 11, 30, 20)],
+    ['não deixa eu esquecer do jogo das 21h', '2026-12-30T20:45:00', new Date(2026, 11, 30, 20, 45)],
+    ['preciso levar o carro na oficina amanhã, não deixa eu esquecer', '2026-12-31T08:00:00', new Date(2026, 11, 31, 8)],
+  ])('hora: "%s"', async (pedido, quando, certo) => {
+    responder(chamar('criar_lembrete', { texto: 'x', quando }));
+    await assistente.falar('1', pedido);
+    expect(deposito.ler().lembretes.map((l) => l.quando)).toEqual([certo.toISOString()]);
+  });
+  it('só guarda na memória o que a pessoa contou', async () => {
+    const guardados = () => deposito.lembrancas.todas().map((l) => l.texto);
+    responder(chamar('lembrar_fato', { texto: 'Polvos têm três corações' }));
+    await assistente.falar('1', 'conta uma curiosidade');
+    expect(guardados()).toEqual([]);
+    responder(chamar('lembrar_fato', { texto: 'A filha da pessoa se chama Clara' }));
+    await assistente.falar('2', 'hoje é aniversário da Clara, minha filha');
+    expect(guardados()).toEqual(['A filha da pessoa se chama Clara']);
+  });
+});

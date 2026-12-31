@@ -8,7 +8,7 @@ import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
-import { acharRotinas, atrasoDeHoje, extrairAgenda, falarAgenda, lerRotinas, pedidoDeRotina, rotinaPeloNome, separarPassos } from '../nucleo/rotinas';
+import { acharRotinas, atrasoDeHoje, extrairAgenda, falarAgenda, lerRotinas, outroModo, pedidoDeRotina, rotinaPeloNome, separarPassos } from '../nucleo/rotinas';
 import type { Rotina } from '../nucleo/tipos';
 
 /** Quarta-feira, 30 de dezembro, 10h no horário deste computador. */
@@ -81,8 +81,10 @@ describe('achar', () => {
   });
   it('pela fala inteira, e não por um pedaço dela', () => {
     expect(rotinaPeloNome(lista, 'Modo live!')?.nome).toBe('modo live');
-    expect(rotinaPeloNome(lista, 'ativa o modo live')?.nome).toBe('modo live');
+    for (const t of ['ativa o modo live', 'executa o modo live', 'abre o modo live', 'entra no modo live', 'bota no modo live']) expect(rotinaPeloNome(lista, t)?.nome, t).toBe('modo live');
     expect(rotinaPeloNome(lista, 'o que é modo live')).toBeNull();
+    expect(outroModo('executa o modo live', /^(?:jog|gam)/)).toMatch(/modo live/);
+    for (const t of ['liga o modo jogo', 'vou jogar', 'modo de jogo']) expect(outroModo(t, /^(?:jog|gam)/), t).toBe('');
   });
   it('ignora arquivo mexido à mão', () => {
     expect(lerRotinas([{ nome: 'x' }, null, 3, { id: 'a', nome: 'ok', passos: ['abre o OBS', 7], hora: '25:00', dias: [1], ligada: true }])).toEqual([{ id: 'a', nome: 'ok', passos: ['abre o OBS'], criadaEm: '', ligada: false }]);

@@ -194,10 +194,16 @@ export function acharRotinas(lista: Rotina[], pedido: string): Rotina[] {
   return iguais.length || alvo.length < 2 ? iguais : lista.filter((r) => ` ${chave(r.nome)} `.includes(` ${alvo} `));
 }
 
+/** "Modo live" não é o modo jogo nem o modo gravação: a IA pequena troca um pelo outro. Vazio quando pode seguir. */
+export function outroModo(pedido: string, este: RegExp): string {
+  const m = /\bmodo (?:de )?([a-z0-9]+)/.exec(normalizar(pedido));
+  return m && !este.test(m[1]!) ? `A pessoa disse "modo ${m[1]}", que não é este. Veja em listar_rotinas se há uma rotina com esse nome e, se não houver, diga que ainda não existe e como criar.` : '';
+}
+
 /** "modo live" ou "ativa o modo live", sem precisar dizer a palavra rotina. */
 export function rotinaPeloNome(lista: Rotina[], fala: string): Rotina | null {
   const n = normalizar(semGentileza(fala, true));
-  const sem = n.replace(/^(?:(?:ativ|rod|lig|inici|comec|dispar)\w*|entra n[oa]) (?:(?:o|a) )?/, '');
+  const sem = n.replace(/^(?:(?:ativ|rod|lig|inici|comec|dispar|execut|coloc)\w*|entra n[oa]|bota|poe|faz|abre(?= (?:o )?modo )) (?:(?:o|a|no|na|em) )?/, '');
   return lista.find((r) => { const nome = limparPontas(normalizar(r.nome)); return nome === n || nome === sem; }) ?? null;
 }
 
