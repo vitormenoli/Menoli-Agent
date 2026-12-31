@@ -243,17 +243,18 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
     },
     {
       ...base, autonoma: 'sempre', nome: 'editar_arquivo', titulo: 'Editar arquivo',
-      descricao: 'Muda um arquivo de texto que já existe. "trocar" substitui um trecho que aparece uma única vez; "acrescentar" põe no fim; "tudo" troca o arquivo inteiro. A versão anterior fica guardada.',
+      descricao: 'Muda um arquivo de texto que já existe. "trocar" substitui um trecho que aparece uma única vez; "trocar_todos" muda todas as vezes que ele aparece; "acrescentar" põe no fim; "tudo" troca o arquivo inteiro. A versão anterior fica guardada.',
       parametros: esquema({
-        caminho, modo: { type: 'string', description: 'O tipo de mudança', enum: ['trocar', 'acrescentar', 'tudo'] },
-        trecho: { type: 'string', description: 'Só em "trocar": o texto exato que sai', maxLength: 50_000 },
+        caminho, modo: { type: 'string', description: 'O tipo de mudança', enum: ['trocar', 'trocar_todos', 'acrescentar', 'tudo'] },
+        trecho: { type: 'string', description: 'Só para trocar: o texto exato que sai', maxLength: 50_000 },
         novo: { type: 'string', description: 'O texto que entra', maxLength: 200_000 },
       }, ['caminho', 'modo']),
       exige: executavel('caminho'),
       detalhe: async (a, c) => {
         const alvo = await achar(String(a.caminho), c);
         const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 && !roda(alvo) ? `${t.slice(0, 400)}…` : t; };
-        return `${alvo}\n\n${a.modo === 'trocar' ? `Sai:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
+        const vezes = a.modo === 'trocar_todos' ? (await lerTexto(alvo)).split(String(a.trecho ?? '').replace(/\r?\n/g, '\n')).length - 1 : 0;
+        return `${alvo}\n\n${a.modo === 'trocar' || a.modo === 'trocar_todos' ? `Sai${vezes > 1 ? ` (${vezes} vezes)` : ''}:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
       },
       executar: async (a, { deposito }) => {
         const alvo = await achar(String(a.caminho), deposito.ler().config);
@@ -264,10 +265,15 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         const novo = ajustar(a.novo);
         let depois = novo;
         if (a.modo === 'acrescentar') depois = antes + (antes && !antes.endsWith('\n') ? quebra : '') + novo;
+        if (a.modo === 'trocar_todos') {
+          const trecho = ajustar(a.trecho);
+          if (!trecho || !antes.includes(trecho)) throw new ErroFerramenta('Não achei esse trecho no arquivo.');
+          depois = antes.split(trecho).join(novo);
+        }
         if (a.modo === 'trocar') {
           const trecho = ajustar(a.trecho);
           const n = trecho ? antes.split(trecho).length - 1 : 0;
-          if (n !== 1) throw new ErroFerramenta(n ? `Esse trecho aparece ${n} vezes. Preciso de um pedaço maior para saber qual é.` : 'Não achei esse trecho no arquivo.');
+          if (n !== 1) throw new ErroFerramenta(n ? `Esse trecho aparece ${n} vezes. Preciso de um pedaço maior para saber qual é. Para mudar todas, use "trocar_todos".` : 'Não achei esse trecho no arquivo.');
           const i = antes.indexOf(trecho);
           depois = antes.slice(0, i) + novo + antes.slice(i + trecho.length);
         }
@@ -304,7 +310,13 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       descricao: 'Lista o que tem em uma pasta, com tamanhos.',
       parametros: esquema({ caminho, ordem: { type: 'string', description: 'Padrão: nome', enum: ['nome', 'tamanho', 'recentes'] } }, ['caminho']),
       executar: async (a, { deposito, sinal }) => {
-        const alvo = await achar(String(a.caminho), deposito.ler().config);
+        const acesso = deposito.ler().config;
+        const alvo = await achar(String(a.caminho), acesso).catch(async (e: unknown) => {
+          // "o que tem na pasta fotos da viagem": a pessoa diz o nome, e não onde ela fica.
+          const achada = await lugares.pastaPeloNome(String(a.caminho), acesso);
+          if (achada) return achada;
+          throw e;
+        });
         const itens: Array<{ nome: string; pasta: boolean; bytes: number; quando: number }> = [];
         let mais = false;
         try {

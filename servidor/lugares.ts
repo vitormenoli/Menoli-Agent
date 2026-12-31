@@ -158,15 +158,23 @@ export class Lugares {
   }
 
   /** "projetos" ou "clube menoli", sem caminho: procura nas pastas de costume, na casa e no começo de cada disco. */
-  private async peloNome(nome: string): Promise<string[]> {
+  private async peloNome(nome: string, acesso: Acesso = { acessoArquivos: 'pc', pastasBusca: [] }): Promise<string[]> {
     const junto = (t: string) => normalizar(t).replace(/[^a-z0-9]/g, '');
     const quer = junto(nome);
     if (!quer) return [];
-    const achadas = await Promise.all(this.raizes({ acessoArquivos: 'pc', pastasBusca: [] }).map(async (r) => {
+    const achadas = await Promise.all(this.raizes(acesso).map(async (r) => {
       const itens = await readdir(r, { withFileTypes: true }).catch(() => []);
       return itens.filter((e) => e.isDirectory() && junto(e.name) === quer).map((e) => join(r, e.name));
     }));
     return [...new Set(achadas.flat())].filter((p) => !this.fechado(p));
+  }
+
+  /** Uma pasta que já está liberada, só pelo nome. Com duas iguais, a pessoa escolhe. */
+  async pastaPeloNome(nome: string, acesso: Acesso): Promise<string | null> {
+    if (/[\\/]/.test(nome)) return null;
+    const achadas = (await Promise.all((await this.peloNome(nome, acesso)).map((p) => this.conferir(p, acesso).then((r) => r.caminho, () => null)))).filter((p) => p !== null);
+    if (achadas.length > 1) throw new ErroFerramenta(`Achei mais de uma pasta com esse nome: ${achadas.slice(0, 5).join(' e ')}. Diga o caminho completo.`);
+    return achadas[0] ?? null;
   }
 
   /** Uma pasta que a pessoa quer liberar falando. Pelo clique dá para escolher mais; por voz, o disco inteiro não entra. */
