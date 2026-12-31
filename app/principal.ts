@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { InicioLinux } from './inicio';
 import { Gravador } from './gravador';
+import { imprimir } from './impressora';
 import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
@@ -168,6 +169,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'gravador') gravador?.receber(m.m);
       else if (m.tipo === 'minha-janela') void minha.mexer(m.m).catch(() => 'falhou').then((r) => p.postMessage({ tipo: 'mexi-na-janela', n: m.n, m: r }));
+      else if (m.tipo === 'pdf') void imprimir(String(m.m)).then((pdf) => p.postMessage({ tipo: 'pdf-pronto', n: m.n, m: pdf }));
       else if (m.tipo === 'copiar-imagem') {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
         void readFile(String(m.m)).then((b) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(b)], { type: 'image/png' }) })])).then(() => contar(true), () => contar(false));

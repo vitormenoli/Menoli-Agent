@@ -17,7 +17,7 @@ export class CanalHttp implements Canal {
   private fechado = false;
 
   /** `cabecalhos` pergunta de novo a cada pedido, porque o acesso de quem entrou com a conta vence e é renovado. */
-  constructor(private readonly o: { url: string; cabecalhos: () => Promise<Record<string, string>>; buscar?: typeof fetch; /** O servidor recusou o acesso: guarda o que ele disse sobre como entrar. */ aoRecusar?: (cabecalho: string) => void }) {}
+  constructor(private readonly o: { url: string; cabecalhos: () => Promise<Record<string, string>>; buscar?: typeof fetch; /** O servidor recusou o acesso, e aqui vai o que ele disse sobre como entrar. Verdadeiro: o acesso foi renovado, e vale tentar de novo. */ aoRecusar?: (cabecalho: string, status: number) => Promise<boolean> }) {}
 
   private async mandar(m: Pedido | Aviso | { jsonrpc: '2.0'; id: unknown; result?: object; error?: object }, sinal: AbortSignal, extras: Record<string, string> = {}): Promise<Response> {
     const metodo = 'method' in m ? m.method : '';
@@ -47,7 +47,7 @@ export class CanalHttp implements Canal {
     }
   }
 
-  async pedir(p: Pedido, sinal: AbortSignal, extras?: Record<string, string>): Promise<Resposta> {
+  async pedir(p: Pedido, sinal: AbortSignal, extras?: Record<string, string>, deNovo = false): Promise<Resposta> {
     const r = await this.mandar(p, sinal, extras);
     const tipo = r.headers.get('content-type') ?? '';
     if (r.ok) {
@@ -59,8 +59,12 @@ export class CanalHttp implements Canal {
       return achada;
     }
     if (PORQUE[r.status]) {
-      if (r.status === 401) this.o.aoRecusar?.(r.headers.get('www-authenticate') ?? '');
+      const desafio = r.headers.get('www-authenticate') ?? '';
+      const maisPermissao = r.status === 403 && /\binsufficient_scope\b/.test(desafio);
       await r.body?.cancel().catch(() => undefined);
+      // Recusado é o mesmo que não ter feito, então repetir com o acesso novo não faz duas vezes.
+      if ((r.status === 401 || maisPermissao) && await this.o.aoRecusar?.(desafio, r.status) && !deNovo) return this.pedir(p, sinal, extras, true);
+      if (maisPermissao) throw new ErroDoConector('entrar', 'O conector precisa de mais uma permissão sua para fazer isso. Entre de novo para autorizar.', 403);
       throw new ErroDoConector(PORQUE[r.status]![0], PORQUE[r.status]![1], r.status);
     }
     const v = /json/i.test(tipo) ? await corpo(r).catch(() => null) : (await r.body?.cancel().catch(() => undefined), null);

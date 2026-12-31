@@ -6,7 +6,7 @@ export type DoTerminal =
   | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true }
   | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
-  | { tipo: 'nova' }
+  | { tipo: 'nova'; temporaria?: true }
   /** A pasta em que o terminal está vira um projeto. */
   | { tipo: 'projeto' }
   | { tipo: 'agentes' };
@@ -27,8 +27,9 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /planejar, /desfazer, /projeto, /agentes, /ajuda e /sair.
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /temporaria, /planejar, /desfazer, /projeto, /agentes, /ajuda e /sair.
 /planejar e o pedido mostram o plano sem mexer em nada.
+/temporaria começa uma conversa que não entra no histórico nem usa a memória.
 /desfazer volta tudo que o último pedido mudou.
 /projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
 

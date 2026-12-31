@@ -27,7 +27,7 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   const fazer = (faz: FazAtalho): void => {
     trocar(faz.tipo === 'escrever' ? faz.texto : '', faz.tipo === 'escrever' ? faz.texto.length : 0);
     if (faz.tipo === 'pedir') pedir(faz.texto);
-    else if (faz.tipo === 'nova') conversaNova();
+    else if (faz.tipo === 'nova') conversaNova(faz.temporaria);
     else if (faz.tipo === 'conversas') useEstado.setState({ janela: 'conversa' });
     else if (faz.tipo === 'ajustes') useEstado.setState({ janela: 'config', aba: faz.aba });
     else if (faz.tipo === 'projeto') enviar(faz.id ? { tipo: 'projeto', fazer: 'entrar', id: faz.id } : { tipo: 'projeto', fazer: 'sair' });

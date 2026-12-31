@@ -22,6 +22,8 @@ export interface ConversaGuardada {
   projeto?: string;
   /** Começou em um terminal, nesta pasta. */
   pasta?: string;
+  /** Só existe na memória, e nunca chega ao disco. */
+  temporaria?: true;
   criadaEm: string;
   mudadaEm: string;
   falas: FalaGuardada[];
@@ -113,6 +115,7 @@ interface Comum { eventos: Eventos<{ mudou: null }>; resumos: Map<string, Resumo
 /** O histórico: cada conversa em um arquivo, só neste aparelho. A que está aberta também fica na memória. */
 export class Conversas {
   private atual: ConversaGuardada | null = null;
+  private semRasto = false;
 
   /** `ligado`: a pessoa quer que as conversas fiquem guardadas. */
   constructor(private readonly onde: Prateleira, private readonly ligado: () => boolean, private readonly comum: Comum = { eventos: new Eventos(), resumos: null, lendo: null, fila: Promise.resolve(), todas: new Set() }) { comum.todas.add(this); }
@@ -121,7 +124,7 @@ export class Conversas {
   /** Outra conversa aberta ao mesmo tempo, como a de um terminal, no mesmo histórico. */
   irma(): Conversas { return new Conversas(this.onde, this.ligado, this.comum); }
   /** O terminal fechou: a conversa dele continua no disco. */
-  soltar(): void { this.comum.todas.delete(this); this.atual = null; }
+  soltar(): void { this.comum.todas.delete(this); this.atual = null; this.semRasto = false; }
 
   /** A conversa de agora, com o que já foi dito. Nula quando ela ainda não começou. */
   get aberta(): Readonly<ConversaGuardada> | null { return this.atual; }
@@ -130,14 +133,21 @@ export class Conversas {
   /** Espera o que ainda está indo para o disco. */
   async assentar(): Promise<void> { await this.comum.fila; }
 
-  nova(): void { if (this.atual) { this.atual = null; this.eventos.emitir('mudou', null); } }
+  /** A conversa de agora, mesmo antes de começar, não entra no histórico. */
+  get temporaria(): boolean { return this.semRasto; }
+  nova(temporaria = false): void {
+    if (!this.atual && this.semRasto === temporaria) return;
+    this.atual = null;
+    this.semRasto = temporaria;
+    this.eventos.emitir('mudou', null);
+  }
 
   /** Um pedido e a resposta dele. Só existe depois dos dois: um pedido cancelado não entra. */
   anotar(p: Par): void {
     const quando = p.quando.toISOString();
     const antes = this.atual;
     if (!antes || antes.falas.length >= MAX_FALAS) {
-      this.atual = { id: novoIdDeConversa(p.quando), titulo: '', criadaEm: quando, mudadaEm: quando, falas: [], ...(p.projeto ? { projeto: p.projeto } : {}), ...(p.pasta ? { pasta: p.pasta } : {}), ...(antes ? { titulo: `${antes.titulo.slice(0, 100)} (continuação)`, renomeada: true as const, ...(antes.externo ? { externo: true as const } : {}) } : {}) };
+      this.atual = { id: novoIdDeConversa(p.quando), titulo: '', criadaEm: quando, mudadaEm: quando, falas: [], ...(this.semRasto ? { temporaria: true as const } : {}), ...(p.projeto ? { projeto: p.projeto } : {}), ...(p.pasta ? { pasta: p.pasta } : {}), ...(antes ? { titulo: `${antes.titulo.slice(0, 100)} (continuação)`, renomeada: true as const, ...(antes.externo ? { externo: true as const } : {}) } : {}) };
     }
     const c = this.atual!;
     c.falas.push(
@@ -164,6 +174,7 @@ export class Conversas {
   }
 
   private gravar(c: ConversaGuardada): void {
+    if (c.temporaria) return;
     const texto = JSON.stringify(c, null, 1);
     this.comum.resumos?.set(c.id, resumir(c));
     void this.naVez(() => this.onde.guardar(c.id, texto)).catch((e: unknown) => console.error('[conversas] Não consegui guardar:', e instanceof Error ? e.name : 'erro'));
@@ -202,7 +213,7 @@ export class Conversas {
     this.comum.lendo ??= (async () => {
       const m = new Map<string, ResumoDeConversa>();
       await this.cada((c) => m.set(c.id, resumir(c)));
-      if (this.ligado()) for (const { atual } of this.comum.todas) if (atual) m.set(atual.id, resumir(atual));
+      if (this.ligado()) for (const { atual } of this.comum.todas) if (atual && !atual.temporaria) m.set(atual.id, resumir(atual));
       this.comum.resumos = m;
       return m;
     })().finally(() => { this.comum.lendo = null; });
@@ -240,6 +251,7 @@ export class Conversas {
     const c = await this.ler(id);
     if (!c) return null;
     this.atual = c;
+    this.semRasto = c.temporaria === true;
     this.eventos.emitir('mudou', null);
     return c;
   }

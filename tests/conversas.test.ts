@@ -254,6 +254,50 @@ describe('com o assistente', () => {
     expect(await conversas.quantas()).toBe(0);
   });
 
+  it('a conversa temporária não chega ao disco e não toca na memória', async () => {
+    deposito.lembrancas.guardar({ tipo: 'fato', titulo: 'cachorro', texto: 'o cachorro da pessoa se chama Pingo' });
+    await a.falar('1', 'fala do cachorro Pingo');
+    expect(JSON.stringify(vistos.at(-1)!.mensagens)).toContain('se chama Pingo');
+    await a.falar('2', 'não guarda essa conversa');
+    expect(resposta().texto).toMatch(/temporária.*A de antes continua no histórico/);
+    expect(saidas).toContainEqual({ tipo: 'conversa_limpa' });
+    expect(a.temporaria).toBe(true);
+    await a.falar('3', 'fala do cachorro Pingo na surpresa de sábado');
+    expect(JSON.stringify(vistos.at(-1)!.mensagens)).not.toContain('se chama Pingo');
+    // Ela continua sabendo o que foi dito nela mesma.
+    await a.falar('4', 'e que horas começa?');
+    expect(lidas()).toContain('surpresa de sábado');
+    a.contarRelatorio('Pesquisador', 'ver os preços', 'Custa R$ 10.', false);
+    await conversas.assentar();
+    expect([...lugar.tudo.values()].join()).not.toMatch(/surpresa|preços/);
+    expect((await conversas.listar({ busca: 'surpresa' })).length + (await conversas.quantas())).toBe(1);
+    await a.falar('5', 'chama essa conversa de festa');
+    expect(resposta().texto).toMatch(/é temporária/);
+    await a.falar('6', 'apaga essa conversa');
+    expect(resposta().texto).toMatch(/é temporária/);
+    // Trocar de IA no meio não a transforma em uma conversa comum.
+    a.esquecerConversa();
+    expect(a.temporaria).toBe(true);
+    await a.falar('7', 'conversa nova');
+    expect(a.temporaria).toBe(false);
+    await a.falar('8', 'agora pode guardar');
+    await conversas.assentar();
+    expect(await conversas.quantas()).toBe(2);
+    a.novaConversa(true);
+    await a.falar('9', 'volta para a conversa sobre pingo');
+    expect(a.temporaria).toBe(false);
+  });
+
+  it('na conversa temporária a IA nem recebe as ferramentas da memória', async () => {
+    const usou = vi.fn(() => ({ texto: 'Guardei.' }));
+    const registro = new Registro([{ nome: 'lembrar_fato', titulo: 'Guardar na memória', grupo: 'memoria', nivel: 'livre', descricao: '', parametros: esquema(), executar: usou }]);
+    const b = new Assistente({ deposito, registro, conversas, nomeProvedor: () => 'IA', emitir: (m: DoServidor) => saidas.push(m), provedor: async () => ({ id: 'ia', listarModelos: async () => [], passo: async (p: PedidoPasso) => { vistos.push(p); return vistos.length === 1 ? { texto: '', chamadas: [{ id: 'c', nome: 'lembrar_fato', args: {} }] } : texto('Ok.'); } }) } as unknown as ConstructorParameters<typeof Assistente>[0]);
+    b.novaConversa(true);
+    await b.falar('1', 'sabia que eu adoro jazz?');
+    expect(vistos[0]!.ferramentas.map((f) => f.nome)).not.toContain('lembrar_fato');
+    expect(usou).not.toHaveBeenCalled();
+  });
+
   it('pela tela: lista, apaga com volta, salva e limpa', async () => {
     await a.falar('1', 'uma conversa para apagar');
     const { id } = conversas.aberta!;

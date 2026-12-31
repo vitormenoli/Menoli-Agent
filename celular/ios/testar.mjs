@@ -183,7 +183,8 @@ await teste('fala com a voz do iPhone', async () => {
   verdade(vozes.length && vozes[0].lang === 'pt-BR', 'Nenhuma voz do Brasil.');
   await js(`void (window.ditas = [], menoliTeste.ponte.em('fala', (e) => ditas.push(e.ev)))`);
   igual((await pedir('falar', { id: 500, texto: 'Oi, eu sou o Menoli.', voz: vozes[0].id, lang: 'pt-BR', ritmo: 1, tom: 1, volume: 1 })).erro, undefined);
-  await ate('a fala acabar', () => js('ditas.includes("acabou") || ditas.includes("erro")'), 40_000);
+  // Na primeira vez, o simulador de uma máquina ocupada leva mais de 40 segundos só para carregar a voz.
+  try { await ate('a fala acabar', () => js('ditas.includes("acabou") || ditas.includes("erro")'), 120_000); } catch (e) { throw new Error(`${e.message} Chegou: ${await js('ditas.join(", ") || "nada"')}`, { cause: e }); }
   igual(await js('[ditas[0], ditas.at(-1)]'), ['comecou', 'acabou']);
 });
 

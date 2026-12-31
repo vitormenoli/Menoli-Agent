@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { ClienteMcp, ErroDoConector, VERSAO_NOVA, type AcaoDoConector, type Aviso, type Canal, type Epoca, type Pedido, type Resposta } from '../nucleo/conectores/cliente';
+import { cadastrar, cadastroServe, descobrir, DOCUMENTO, encerrarAcesso, enderecoDaVolta, lerConta, lerDesafio, lerVolta, montarIda, renovarAcesso, trocarCodigo, type Conta, type Servico } from '../nucleo/conectores/conta';
 import { nomeParaIa, semControle } from '../nucleo/conectores/esquema';
 import { montarFerramenta } from '../nucleo/conectores/ferramenta';
 import { CanalHttp, responderAo, resposta } from '../nucleo/conectores/http';
@@ -25,6 +26,8 @@ const PRAZO_DA_ACAO = 10 * 60_000;
 const PARADO_MS = 30 * 60_000;
 const MAX_LINHA = 32 * 1024 * 1024;
 const MAX_TEXTO = 200_000;
+/** Para a pessoa achar a senha, confirmar no celular e voltar. */
+const PRAZO_DO_LOGIN = 15 * 60_000;
 
 // ------------------------------------------------------------------ o programa
 
@@ -198,6 +201,8 @@ export function juntarArquivosDele(texto: string, pasta: string): string {
 
 interface Lembrado { epoca?: Epoca; acoes: AcaoDoConector[] }
 interface Vivo { cliente: ClienteMcp; canal: Canal; usadoEm: number; rodando: number }
+/** A pessoa está no navegador. */
+interface Entrando { estado: string; prova: string; servico: Servico; conta: Conta; quando: number }
 
 export interface OpcoesDosConectores {
   deposito: Deposito;
@@ -211,9 +216,13 @@ export interface OpcoesDosConectores {
   /** Deixa a imagem que o conector mandou no formato que toda IA recebe. */
   imagem(dados: Buffer): Promise<Imagem>;
   buscar?: typeof fetch;
+  abrirNavegador?(url: string): Promise<void>;
+  /** Onde a volta do navegador chega. */
+  porta?(): number;
 }
 
 const doCofre = (id: string): string => `conector:${id}`;
+const daConta = (id: string): string => `conta-do-conector:${id}`;
 const impressao = (a: AcaoDoConector): string => JSON.stringify([a.nome, a.titulo, a.descricao, a.esquema, a.soLe]);
 
 /** Os conectores (MCP) que a pessoa adicionou. Cada um só abre quando é usado pela primeira vez. */
@@ -262,6 +271,7 @@ export class Conectores {
         ...(c.ligado && !l ? { erro: 'Não achei os dados deste conector neste PC. Apague e adicione de novo.' } : e?.erro ? { erro: e.erro } : {}),
         acoes: this.lembrados[c.id]?.acoes.map((a, i) => ({ nome: this.nomes.get(c.id)?.[i] ?? '', titulo: a.titulo, descricao: a.descricao.slice(0, 200), soLe: a.soLe })) ?? [],
         campos: l ? Object.keys(l.tipo === 'programa' ? l.ambiente : l.cabecalhos) : [],
+        ...(this.esperando(c.id) ? { conta: 'esperando' as const } : this.conta(c.id)?.acesso ? { conta: 'dentro' as const } : {}),
       } satisfies EstadoDoConector];
     }));
   }
@@ -324,7 +334,11 @@ export class Conectores {
       for (const n of Object.keys(d.config.niveis)) if (n.startsWith(`mcp_${id}_`)) delete d.config.niveis[n];
     });
     this.guardar();
+    this.entrando.delete(id);
+    this.desafios.delete(id);
+    const conta = this.conta(id);
     await this.o.cofre.definir(doCofre(id), '');
+    if (conta) { await this.o.cofre.definir(daConta(id), ''); void this.encerrar(conta); }
     this.o.mudou();
   }
 
@@ -333,6 +347,16 @@ export class Conectores {
     const l = this.ligacao(id);
     if (!l || !this.achar(id)) return;
     const campos = l.tipo === 'programa' ? l.ambiente : l.cabecalhos;
+    // Um endereço que veio sem chave e pede uma: quase todos esperam deste jeito.
+    const chave = novos.Authorization;
+    if (l.tipo === 'endereco' && typeof chave === 'string' && chave.trim()) {
+      if (!Object.keys(campos).length) {
+        campos.Authorization = '';
+        novos = { Authorization: /^\w+\s/.test(chave.trim()) ? chave.trim() : `Bearer ${chave.trim()}` };
+      }
+      // Quem põe uma chave quer usar a chave, não a conta.
+      await this.esquecerConta(id);
+    }
     for (const [n, v] of Object.entries(novos)) if (Object.hasOwn(campos, n) && typeof v === 'string' && v.length <= 8000 && !/[\r\n\0]/.test(v)) campos[n] = v;
     await this.o.cofre.definir(doCofre(id), JSON.stringify(l));
     this.soltar(id);
@@ -343,6 +367,135 @@ export class Conectores {
     if (!this.achar(id)?.ligado) return;
     this.soltar(id);
     this.conectar(id).catch(() => undefined);
+  }
+
+  // -------------------------------------------------------------- entrar com a conta
+
+  private readonly entrando = new Map<string, Entrando>();
+  private readonly desafios = new Map<string, string>();
+  private readonly renovando = new Map<string, Promise<boolean>>();
+  private readonly semDocumento = new Set<string>();
+
+  private conta(id: string): Conta | null {
+    try { return lerConta(JSON.parse(this.o.cofre.obter(daConta(id), '') ?? 'null')); } catch { return null; }
+  }
+  private guardarConta(id: string, c: Conta): Promise<void> { return this.o.cofre.definir(daConta(id), JSON.stringify(c)); }
+  /** O cadastro fica: ele não abre nada sozinho, e o próximo login não precisa de outro. */
+  private async esquecerConta(id: string): Promise<void> {
+    const c = this.conta(id);
+    this.entrando.delete(id);
+    if (!c?.acesso) return;
+    const { acesso: _, ...resto } = c;
+    await this.guardarConta(id, resto);
+  }
+  private esperando(id: string): Entrando | null {
+    const e = this.entrando.get(id);
+    return e && Date.now() - e.quando < PRAZO_DO_LOGIN ? e : null;
+  }
+  private naRede(): { buscar?: typeof fetch; sinal: AbortSignal; agora: number } {
+    return { ...(this.o.buscar ? { buscar: this.o.buscar } : {}), sinal: AbortSignal.any([AbortSignal.timeout(PRAZO_DO_ENDERECO), this.corte.signal]), agora: Date.now() };
+  }
+
+  /** Abre o navegador na página do serviço. Só um clique da pessoa chega aqui. */
+  async entrar(id: string): Promise<void> {
+    const c = this.achar(id);
+    const l = this.ligacao(id);
+    if (!c || l?.tipo !== 'endereco' || !this.o.abrirNavegador || !this.o.porta) return;
+    const desafio = this.desafios.get(id) ?? '';
+    let servico: Servico;
+    let ida: Awaited<ReturnType<typeof montarIda>>;
+    const antes = this.conta(id);
+    let conta: Conta;
+    try {
+      servico = await descobrir({ url: l.url, desafio, ...this.naRede() });
+      const volta = enderecoDaVolta(this.o.porta());
+      // Ele abriu a página da outra vez e ninguém voltou: o serviço pode não ter aceitado o nosso documento.
+      const parada = this.entrando.get(id);
+      if (parada?.conta.cadastro.id === DOCUMENTO) this.semDocumento.add(servico.emissor);
+      const semDocumento = this.semDocumento.has(servico.emissor);
+      const cadastro = cadastroServe(antes, servico, volta, Date.now()) && !(semDocumento && antes!.cadastro.id === DOCUMENTO) ? antes!.cadastro : await cadastrar(servico, volta, { ...this.naRede(), semDocumento });
+      ida = await montarIda(servico, cadastro, lerDesafio(desafio).erro === 'insufficient_scope' ? antes?.escopo : undefined);
+      conta = { emissor: servico.emissor, recurso: servico.recurso, troca: servico.troca, ...(servico.sair ? { sair: servico.sair } : {}), cadastro, ...(ida.escopo ? { escopo: ida.escopo } : {}) };
+    } catch (e) {
+      if (e instanceof ErroDoConector) throw e;
+      throw new ErroDoConector('demorou', 'O serviço de login deste conector demorou demais para responder.');
+    }
+    // Apagou enquanto eu perguntava.
+    if (!this.achar(id)) return;
+    this.entrando.set(id, { estado: ida.estado, prova: ida.prova, servico, conta, quando: Date.now() });
+    this.o.mudou();
+    await this.o.abrirNavegador(ida.endereco);
+  }
+
+  /** A pessoa voltou do navegador. Só vale uma vez, e só com o número que saiu daqui. */
+  async volta(q: URLSearchParams): Promise<{ certo: boolean; texto: string }> {
+    const estado = q.get('state') ?? '';
+    const [id, e] = [...this.entrando].find(([, x]) => x.estado === estado) ?? [];
+    const c = id ? this.achar(id) : undefined;
+    if (!id || !e || !c || Date.now() - e.quando > PRAZO_DO_LOGIN) return { certo: false, texto: 'Este login não vale mais. Volte ao Menoli e clique em Entrar de novo.' };
+    this.entrando.delete(id);
+    try {
+      const codigo = lerVolta(q, e.servico);
+      const r = await trocarCodigo(e.conta, codigo, e.prova, this.naRede());
+      const escopo = r.escopo ?? e.conta.escopo;
+      await this.guardarConta(id, { ...e.conta, ...(escopo ? { escopo } : {}), acesso: r.acesso });
+      this.desafios.delete(id);
+      if (c.ligado) this.tentarSemEsperar(id); else this.o.mudou();
+      return { certo: true, texto: `O ${c.nome} está conectado. Pode fechar esta aba e voltar ao Menoli.` };
+    } catch (erro) {
+      this.o.mudou();
+      if (!(erro instanceof ErroDoConector)) console.error('[conectores]', erro instanceof Error ? erro.name : 'erro');
+      return { certo: false, texto: erro instanceof ErroDoConector ? erro.message : 'Não consegui terminar o login. Volte ao Menoli e tente de novo.' };
+    }
+  }
+
+  async sair(id: string): Promise<void> {
+    const c = this.conta(id);
+    this.entrando.delete(id);
+    if (!c?.acesso) return this.o.mudou();
+    await this.esquecerConta(id);
+    this.soltar(id);
+    void this.encerrar(c);
+    if (this.achar(id)?.ligado) this.tentarSemEsperar(id); else this.o.mudou();
+  }
+  private encerrar(c: Conta): Promise<void> { return encerrarAcesso(c, { ...this.naRede(), sinal: AbortSignal.timeout(8000) }).catch(() => undefined); }
+
+  private async cabecalhos(id: string, fixos: Record<string, string>): Promise<Record<string, string>> {
+    let a = this.conta(id)?.acesso;
+    if (!a) return fixos;
+    if (a.vence && a.vence - 60_000 < Date.now()) {
+      if (a.renovar) await this.renovar(id).catch((e: unknown) => { if (a!.vence! < Date.now() || !(e instanceof ErroDoConector) || e.motivo !== 'caiu') throw e; });
+      a = this.conta(id)?.acesso;
+      if (!a) throw new ErroDoConector('entrar', 'O seu acesso a este conector venceu. Entre de novo.');
+    }
+    return { ...Object.fromEntries(Object.entries(fixos).filter(([n]) => n.toLowerCase() !== 'authorization')), Authorization: `Bearer ${a.token}` };
+  }
+
+  /** Um de cada vez: muitos serviços trocam o código de renovar a cada uso, e usar o velho duas vezes derruba o login. */
+  private renovar(id: string): Promise<boolean> {
+    const indo = this.renovando.get(id);
+    if (indo) return indo;
+    const vez = (async () => {
+      const c = this.conta(id);
+      if (!c?.acesso?.renovar) return false;
+      try {
+        const r = await renovarAcesso({ ...c, acesso: c.acesso }, this.naRede());
+        // Saiu, trocou de conta ou apagou no meio: o acesso novo não é de ninguém.
+        if (this.conta(id)?.acesso?.token !== c.acesso.token) return false;
+        await this.guardarConta(id, { ...c, ...(r.escopo ? { escopo: r.escopo } : {}), acesso: r.acesso });
+        return true;
+      } catch (e) {
+        if (e instanceof ErroDoConector && e.motivo === 'entrar' && this.conta(id)?.acesso?.token === c.acesso.token) await this.esquecerConta(id);
+        throw e;
+      }
+    })().finally(() => { this.renovando.delete(id); });
+    this.renovando.set(id, vez);
+    return vez;
+  }
+  private async recusado(id: string, desafio: string, status: number): Promise<boolean> {
+    this.desafios.set(id, desafio);
+    if (status !== 401 || !this.conta(id)?.acesso?.renovar) return false;
+    return this.renovar(id).catch((e: unknown) => { if (e instanceof ErroDoConector && e.motivo === 'caiu') throw e; return false; });
   }
 
   // -------------------------------------------------------------- trazer do Claude Desktop
@@ -419,7 +572,7 @@ export class Conectores {
     const l = this.ligacao(id);
     if (!l) throw new ErroDoConector('caiu', 'Não achei os dados deste conector neste PC. Apague e adicione de novo.');
     this.situar(id, 'abrindo');
-    const canal = l.tipo === 'programa' ? new CanalPrograma(l, this.pastaDele(id)) : new CanalHttp({ url: l.url, cabecalhos: async () => l.cabecalhos, ...(this.o.buscar ? { buscar: this.o.buscar } : {}) });
+    const canal = l.tipo === 'programa' ? new CanalPrograma(l, this.pastaDele(id)) : new CanalHttp({ url: l.url, cabecalhos: () => this.cabecalhos(id, l.cabecalhos), aoRecusar: (desafio, status) => this.recusado(id, desafio, status), ...(this.o.buscar ? { buscar: this.o.buscar } : {}) });
     const cliente = new ClienteMcp(canal, { name: 'Menoli-Agent', version: this.o.versao });
     const prazo = AbortSignal.timeout(l.tipo === 'programa' ? PRAZO_DO_PROGRAMA : PRAZO_DO_ENDERECO);
     const minha = Symbol(id);
@@ -482,7 +635,7 @@ export class Conectores {
       if (sinal.aborted) throw new ErroFerramenta('Cancelado.');
       if (prazo.aborted) throw new ErroFerramenta(`O conector ${nome} demorou demais e eu parei de esperar.`);
       if (!(e instanceof ErroDoConector)) throw e;
-      if (e.motivo === 'entrar') this.situar(id, 'entrar', e.message);
+      if (e.motivo === 'entrar') { this.soltar(id); this.situar(id, 'entrar', e.message); }
       // A explicação do conector vem de fora, e a IA precisa dela para consertar o pedido.
       if (e.motivo === 'recusou') return { texto: `Não deu certo. O conector disse: ${esconderChaves(e.message)}`, resumo: `${nome}: ${a.titulo}, com erro`, externo: true };
       throw new ErroFerramenta(`${nome}: ${this.explicar(e)}`);
@@ -518,6 +671,12 @@ function comSinal<T>(p: Promise<T>, sinal: AbortSignal): Promise<T> {
   });
 }
 
+/** O que aparece no navegador depois do login. Sem código nenhum, e o texto que pode ter vindo de fora não vira página. */
+export function paginaDaVolta({ certo, texto }: { certo: boolean; texto: string }): string {
+  const t = texto.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${certo ? 'Pronto' : 'Não deu certo'}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0d0b;color:#e8f0ea;font:18px/1.5 system-ui,sans-serif}main{max-width:32rem;padding:2rem}h1{margin:0 0 .5rem;font-size:1.6rem;color:${certo ? '#7be07b' : '#ff8f8f'}}p{margin:0}</style></head><body><main><h1>${certo ? 'Pronto' : 'Não deu certo'}</h1><p>${t}</p></main></body></html>`;
+}
+
 /** Os cliques da aba Conectores. O que chega aqui veio da tela, mas é conferido como se viesse de fora. */
 export async function mexerNosConectores(c: Conectores, m: Extract<DoCliente, { tipo: 'conector' }>, responder: (r: DoServidor) => void): Promise<void> {
   const id = 'id' in m && typeof m.id === 'string' ? m.id : '';
@@ -528,12 +687,14 @@ export async function mexerNosConectores(c: Conectores, m: Extract<DoCliente, { 
       case 'consultas': return c.consultas(id, m.sim === true);
       case 'apagar': return await c.apagar(id);
       case 'tentar': return c.tentarSemEsperar(id);
+      case 'entrar': return await c.entrar(id);
+      case 'sair': return await c.sair(id);
       case 'valores': if (m.valores && typeof m.valores === 'object') await c.valores(id, m.valores); return;
       case 'procurar': return responder({ tipo: 'conectores_achados', achados: c.procurar() });
       case 'trazer': if (Array.isArray(m.nomes)) await c.trazer(m.nomes.filter((n) => typeof n === 'string').slice(0, MAX_CONECTORES)); return;
     }
   } catch (e) {
-    if (!(e instanceof ErroDeLigacao)) console.error('[conectores]', e instanceof Error ? e.name : 'erro');
-    responder({ tipo: 'aviso', titulo: 'Conectores', texto: e instanceof ErroDeLigacao ? e.message : 'Não consegui guardar esse conector.', falar: false, tom: 'erro' });
+    if (!(e instanceof ErroDeLigacao || e instanceof ErroDoConector)) console.error('[conectores]', e instanceof Error ? e.name : 'erro');
+    responder({ tipo: 'aviso', titulo: 'Conectores', texto: e instanceof ErroDeLigacao || e instanceof ErroDoConector ? e.message : 'Não consegui guardar esse conector.', falar: false, tom: 'erro' });
   }
 }

@@ -93,7 +93,7 @@ export class Terminais {
         return a.falar(m.id, m.texto, false, anexos);
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true);
-      if (m.tipo === 'nova') return a.novaConversa();
+      if (m.tipo === 'nova') return a.novaConversa(m.temporaria === true);
       if (m.tipo === 'projeto') {
         const { pasta } = this.historicos.get(s)!;
         const ja = pasta ? this.p.projeto.de(pasta) : '';

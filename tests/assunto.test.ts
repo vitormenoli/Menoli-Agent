@@ -13,7 +13,8 @@ import type { DoServidor } from '../nucleo/protocolo';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { acharPorAssunto, ferramentasDeAssunto, ListaVista } from '../servidor/ferramentas/assunto';
 import { Lugares } from '../servidor/lugares';
-import { textoDe, textoDePdf } from '../servidor/textoDeArquivo';
+import { textoDePdf } from '../nucleo/documentos/pdf';
+import { textoDe } from '../servidor/textoDeArquivo';
 
 const AGORA = new Date(2026, 11, 30, 17);
 const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-assunto-')));

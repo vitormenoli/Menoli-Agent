@@ -27,15 +27,17 @@ export function Anexos({ lista, escrito, aoTirar, aoVirarTexto }: { lista: strin
 }
 
 /** Um arquivo na barra. Sem `pronto`, ainda está sendo visto; com `erro`, não deu. */
-export interface NaBarra { id: string; nome: string; especie: 'imagem' | 'video' | 'som'; passo: string; erro?: string; detalhe?: string; pronto?: Enviado; corte: AbortController }
+export interface NaBarra { id: string; nome: string; especie: 'imagem' | 'video' | 'som' | 'documento'; passo: string; erro?: string; detalhe?: string; pronto?: Enviado; corte: AbortController }
 
-export const ACEITA = 'image/*,video/*,audio/*,.mkv,.txt,.md,.csv,.json,.log,.srt';
+export const ACEITA = 'image/*,video/*,audio/*,.mkv,.txt,.md,.csv,.json,.log,.srt,.pdf,.docx,.xlsx,.pptx';
+const MAX_DOCUMENTO = 40_000_000;
 const TEXTO = /\.(?:txt|md|csv|json|log|srt|vtt|ya?ml|xml|html|css|jsx?|tsx?|py|java|cs|go|rs|php|sql)$/i;
 
 function especieDe(f: File): NaBarra['especie'] | 'texto' | null {
   const fim = /\.[^.]+$/.exec(f.name)?.[0].toLowerCase() ?? '';
   if (f.type.startsWith('image/') || IMAGENS.includes(fim)) return 'imagem';
   if (TEXTO.test(f.name)) return 'texto';
+  if (/^\.(?:pdf|(?:doc|xls|ppt)[xm])$/.test(fim)) return 'documento';
   if (f.type.startsWith('video/') || VIDEOS.includes(fim)) return 'video';
   if (f.type.startsWith('audio/') || SONS.includes(fim)) return 'som';
   return f.type.startsWith('text/') ? 'texto' : null;
@@ -51,6 +53,15 @@ export function useArquivos(token: string, textosColados: number, aoTexto: (t: s
       const p = await prepararImagem(f);
       return mudar(item.id, { pronto: { nome: f.name, mini: p.mini, imagens: [p.dados] }, detalhe: `${p.largura}x${p.altura}` });
     }
+    if (item.especie === 'documento') {
+      if (f.size > MAX_DOCUMENTO) throw new ErroMidia('Esse arquivo é grande demais para ler por aqui.');
+      const [{ lerDocumento }, { ErroDeDocumento }] = await Promise.all([import('../../nucleo/documentos/ler'), import('../../nucleo/documentos/erro')]);
+      try {
+        const texto = lerDocumento(new Uint8Array(await f.arrayBuffer()), f.name.slice(f.name.lastIndexOf('.')).toLowerCase().replace(/m$/, 'x'));
+        const cabe = MAX_ANEXO - 2000;
+        return mudar(item.id, { pronto: { nome: f.name, mini: '', imagens: [], texto: `Arquivo "${f.name}":\n\n${texto.slice(0, cabe)}${texto.length > cabe ? '\n\n(Cortei aqui. O arquivo continua.)' : ''}` }, detalhe: texto.length > cabe ? `só o começo, ${contar(texto.slice(0, cabe))}` : contar(texto) });
+      } catch (e) { throw e instanceof ErroDeDocumento ? new ErroMidia(e.message) : e; }
+    }
     const v = await assistir(f, { token, bytes: f.size, sinal: item.corte.signal, aoAndar: (passo) => mudar(item.id, { passo }) });
     mudar(item.id, {
       pronto: { nome: f.name, mini: v.imagens[0] ? `data:image/jpeg;base64,${v.imagens[0]}` : '', imagens: v.imagens, texto: contarVisto(f.name, v, MAX_ANEXO - 2000) },
@@ -64,7 +75,7 @@ export function useArquivos(token: string, textosColados: number, aoTexto: (t: s
     aoErro('');
     for (const f of arquivos) {
       const especie = especieDe(f);
-      if (!especie) { aoErro(`"${f.name}" eu ainda não abro por aqui. Mande imagem, vídeo, áudio ou texto.`); continue; }
+      if (!especie) { aoErro(`"${f.name}" eu ainda não abro por aqui. Mande imagem, vídeo, áudio, texto, Word, Excel, PowerPoint ou PDF.`); continue; }
       if (especie === 'texto') {
         if (textos >= MAX_ANEXOS) { aoErro(`Já tem ${MAX_ANEXOS} textos, que é o limite. Mande estes primeiro.`); break; }
         textos++;

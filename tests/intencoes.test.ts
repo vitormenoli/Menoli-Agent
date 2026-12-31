@@ -80,6 +80,7 @@ describe('intenções', () => {
     ['abre o padaria.html', 'abrir_arquivo', { caminho: 'padaria.html' }],
     ['abre o relatório final.pdf', 'abrir_arquivo', { caminho: 'relatório final.pdf' }],
     ['abre o arquivo contrato', 'abrir_arquivo', { caminho: 'contrato' }],
+    ['abre a planilha gastos', 'abrir_arquivo', { caminho: 'gastos' }],
     ['abre OBS', 'abrir_programa', { nome: 'OBS' }],
     ['abre agenda', 'abrir_site', { site: 'agenda' }],
     ['abre o site do YouTube aí', 'abrir_site', { site: 'youtube' }],
@@ -124,7 +125,7 @@ describe('intenções', () => {
     expect(p('me lembra amanhã às 9 de ligar pro banco')).toEqual({ acao: 'criar_lembrete', args: { texto: 'ligar pro banco', quando: em(31, 12, 9) } });
   });
   it('pede horário quando falta', () => expect(p('me lembra de beber água')).toEqual({ acao: 'criar_lembrete', args: { texto: 'beber água' } }));
-  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor', 'abre agora', 'pesquisa pra mim', 'anota pra mim'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
+  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor', 'abre agora', 'pesquisa pra mim', 'anota pra mim', 'abre a apresentação da aula 3', 'abre a planilha de gastos', 'abre os slides da aula'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
   it('lembrete para a pessoa mantém o texto', () => expect(p('me lembra de comprar presente pra mim às 15h')).toEqual({ acao: 'criar_lembrete', args: { texto: 'comprar presente pra mim', quando: em(30, 12, 15) } }));
   it('deixa conversa livre para a IA', () => {
     for (const t of ['me conta uma piada', 'qual a capital da França', '']) expect(p(t)).toBeNull();
