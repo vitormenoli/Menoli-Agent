@@ -27,6 +27,10 @@ enum Teste {
                 return DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proximo(web, u) }
             }
             DispatchQueue.main.async {
+                // Se a página trocar bem na hora, o iPhone pode nunca contar o resultado, e o teste ficaria mudo até o fim.
+                var seguiu = false
+                let seguir = { if !seguiu { seguiu = true; proximo(web, u) } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: seguir)
                 web.callAsyncJavaScript("return JSON.stringify(await (\(js)) ?? null)", arguments: [:], in: nil, in: .page) { r in
                     var resposta: Args = ["id": id]
                     switch r {
@@ -36,7 +40,7 @@ enum Teste {
                     var q = URLRequest(url: u.appendingPathComponent("resposta"))
                     q.httpMethod = "POST"
                     q.httpBody = try? JSONSerialization.data(withJSONObject: resposta)
-                    URLSession.shared.dataTask(with: q) { _, _, _ in DispatchQueue.main.async { proximo(web, u) } }.resume()
+                    URLSession.shared.dataTask(with: q) { _, _, _ in DispatchQueue.main.async(execute: seguir) }.resume()
                 }
             }
         }.resume()
