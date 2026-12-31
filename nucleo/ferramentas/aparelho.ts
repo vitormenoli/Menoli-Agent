@@ -25,6 +25,8 @@ export interface Aparelho {
   alarme(a: { hora: number; minuto: number; texto: string; dias: number[] }): Promise<void>;
   cronometro(segundos: number, texto: string): Promise<void>;
   painel(qual: Painel): Promise<void>;
+  /** Só no iPhone: roda um atalho que a pessoa montou no aplicativo Atalhos. */
+  atalho(nome: string, texto: string): Promise<void>;
   /** A lista de aplicativos do sistema, com o texto pronto. */
   compartilhar(texto: string): Promise<void>;
 }
@@ -80,6 +82,9 @@ export function interpretarAparelho(entrada: string, agora: Date, sistema: Siste
     if (sistema === 'iphone' || q.repetir === 'semanal' && !uteis || repetir === 'nunca' && longe) return { acao: 'criar_lembrete', args: { texto: n.startsWith('me acord') ? 'Acordar' : 'Alarme', quando: q.quando.toISOString(), ...(q.repetir ? { repetir: q.repetir } : {}) } };
     return { acao: 'criar_alarme', args: { hora: `${dois(q.quando.getHours())}:${dois(q.quando.getMinutes())}`, repetir } };
   }
+
+  const atalho = sistema === 'iphone' && /^(?:roda|rode|rodar|executa|execute|executar|usa|use|usar|abre|abra|faz|chama) (?:o |a |meu )?atalho (?:d[eao] |chamado )?["“']?(.{1,80}?)["”']?$/i.exec(texto);
+  if (atalho) return { acao: 'rodar_atalho', args: { nome: atalho[1]!.trim() } };
 
   const numero = /^(?:liga|ligue|ligar|telefona|disca|disque)(?: (?:pra|para|pro))?(?: o)?(?: numero)? (\+?[\d\s().-]{3,20})$/.exec(n);
   if (numero) return { acao: 'ligar_para', args: { numero: numero[1]!.trim() } };
@@ -204,7 +209,16 @@ export function ferramentasDoAparelho(a: Aparelho): Ferramenta[] {
         parametros: esquema({ qual: { type: 'string', description: 'Qual', enum: Object.keys(PAINEIS) } }, ['qual']),
         executar: async (x) => { await a.painel(x.qual as Painel); return { texto: `Abri o painel de ${PAINEIS[x.qual as Painel]}. É só tocar.` }; },
       },
-    ] satisfies Ferramenta[] : []),
+    ] satisfies Ferramenta[] : [
+      {
+        nome: 'rodar_atalho', titulo: 'Rodar um atalho do iPhone', grupo: 'pc', nivel: 'confirmar', autonoma: 'sem-externo', sai: true,
+        descricao: 'Roda um atalho que a pessoa já montou no aplicativo Atalhos, pelo nome exato. É assim que o iPhone deixa mudar volume, música, alarme, luzes da casa e outras coisas. Só use um nome que ela disse ou que está na memória.',
+        parametros: esquema({ nome: { type: 'string', description: 'O nome do atalho, como a pessoa disse', maxLength: 100 }, texto: { type: 'string', description: 'Um texto para o atalho receber, se ele pedir um', maxLength: 2000 } }, ['nome']),
+        liberada: (x, _c, { pedido }) => foiDito(`${String(x.nome)} ${String(x.texto ?? '')}`, pedido),
+        detalhe: (x) => `Atalho "${String(x.nome)}"${x.texto ? `, com o texto: ${String(x.texto)}` : ''}`,
+        executar: async (x) => { await a.atalho(String(x.nome).trim(), String(x.texto ?? '')); return { texto: `Rodando o atalho ${String(x.nome).trim()}.` }; },
+      },
+    ] satisfies Ferramenta[]),
   ];
 }
 

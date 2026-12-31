@@ -360,6 +360,8 @@ Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nun
 
 Fale com ele pelo Telegram, de qualquer lugar. O PC precisa estar ligado, com o aplicativo aberto, nem que seja na bandeja.
 
+Este é o Menoli do PC, conversando de longe. Para ter ele rodando no próprio celular, veja [Menoli no celular](CELULAR.md).
+
 Para conectar, uma vez só:
 
 1. No Telegram, abra a conversa com o [@BotFather](https://t.me/BotFather), mande `/newbot` e escolha um nome e um @.

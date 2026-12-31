@@ -25,6 +25,8 @@
 		<key>UISceneConfigurations</key>
 		<dict><key>UIWindowSceneSessionRoleApplication</key><array><dict><key>UISceneConfigurationName</key><string>Menoli</string><key>UISceneDelegateClassName</key><string>Menoli.Cena</string></dict></array></dict>
 	</dict>
+	<!-- É por aqui que o aplicativo Atalhos devolve a pessoa. Quem abre este endereço só traz o Menoli para a frente: nada nele é lido. -->
+	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.vitormenoli.menoli</string><key>CFBundleURLSchemes</key><array><string>menoli</string></array></dict></array>
 	<!-- A IA do seu computador, na rede de casa, não tem certificado. O aplicativo confere cada endereço em Rede.swift e só aceita isso dentro de casa. -->
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 	<key>NSLocalNetworkUsageDescription</key><string>Para usar uma IA que roda em um computador da sua casa.</string>

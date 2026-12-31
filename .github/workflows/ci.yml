@@ -122,6 +122,7 @@ jobs:
           bash celular/android/emulador.sh ${{ matrix.api }}
 
       - name: Test on the emulator
+        timeout-minutes: 12
         run: node celular/android/testar.mjs fotos-android
 
       - name: Lint
@@ -133,7 +134,10 @@ jobs:
 
       - name: Device log
         if: failure()
-        run: adb logcat -d -t 3000 '*:W' Menoli:V MenoliPagina:V AndroidRuntime:V | tail -400
+        run: |
+          tail -40 /tmp/emulador.log
+          timeout 30 adb devices
+          timeout 60 adb logcat -d -t 3000 '*:W' Menoli:V MenoliPagina:V AndroidRuntime:V | tail -400
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -171,10 +175,12 @@ jobs:
         run: bash celular/ios/montar.sh aparelho
 
       - name: Test on the simulator
+        timeout-minutes: 15
         run: node celular/ios/testar.mjs fotos-iphone
 
       - name: Device log
         if: failure()
+        timeout-minutes: 5
         run: |
           xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "Menoli"' | tail -200 || true
           cat ~/Library/Logs/DiagnosticReports/Menoli*.ips 2>/dev/null | head -150 || true

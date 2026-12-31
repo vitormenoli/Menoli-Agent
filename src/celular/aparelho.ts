@@ -45,6 +45,11 @@ export class AparelhoDaPonte implements Aparelho {
   async alarme(a: { hora: number; minuto: number; texto: string; dias: number[] }): Promise<void> { await this.usar('alarme', a, { nao_existe: 'Não achei um relógio com alarme neste celular.' }); }
   async cronometro(segundos: number, texto: string): Promise<void> { await this.usar('cronometro', { segundos, texto }, { nao_existe: 'Não achei um relógio com contagem neste celular.' }); }
   async painel(qual: string): Promise<void> { await this.usar('painel', { qual }); }
+  /** Quando o atalho acaba, o aplicativo Atalhos devolve a pessoa para cá. */
+  async atalho(nome: string, texto: string): Promise<void> {
+    const volta = ['x-success', 'x-cancel', 'x-error'].map((q) => `${q}=menoli%3A%2F%2F`).join('&');
+    await this.usar('abrir_app', { pacote: `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(nome)}${texto ? `&input=text&text=${encodeURIComponent(texto)}` : ''}&${volta}` }, { nao_existe: 'Não achei o aplicativo Atalhos neste iPhone. Ele é da Apple e dá para baixar de novo na App Store.' });
+  }
   async compartilhar(texto: string): Promise<void> { await this.usar('compartilhar', { texto }); }
 }
 

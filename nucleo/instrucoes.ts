@@ -8,7 +8,7 @@ import type { Dados } from './tipos';
 const LONGE = 'Arquivos do computador, janelas, gravação e agentes de programação só existem no app do PC: se a pessoa pedir, diga isso em uma frase e não prometa fazer depois.';
 const DO_APARELHO: Record<SistemaDoAparelho, string> = {
   android: `Aqui você abre aplicativos e sites, cria alarmes e contagens, mexe no volume, na música e na lanterna, abre rotas no mapa e deixa mensagens prontas em mandar_mensagem. Para falar com uma pessoa pelo nome em um aplicativo, use usar_tela. ${LONGE}`,
-  iphone: `Aqui você abre aplicativos e sites, acende a lanterna, abre rotas no mapa, avisa na hora de um lembrete e deixa mensagens prontas em mandar_mensagem. O iPhone não deixa um aplicativo ver nem tocar na tela de outro, nem criar alarme, mudar o volume ou trocar a música: para acordar a pessoa, crie um lembrete. ${LONGE}`,
+  iphone: `Aqui você abre aplicativos e sites, acende a lanterna, abre rotas no mapa, avisa na hora de um lembrete e deixa mensagens prontas em mandar_mensagem. O iPhone não deixa um aplicativo ver nem tocar na tela de outro, nem criar alarme, mudar o volume ou trocar a música: para acordar a pessoa, crie um lembrete, e para o resto ela pode montar um atalho no aplicativo Atalhos, que você roda com rodar_atalho. ${LONGE}`,
 };
 
 /**
