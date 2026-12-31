@@ -427,7 +427,9 @@ As imagens ficam na conversa por três pedidos e depois saem. Nada disso é grav
 
 ### Mutar o microfone
 
-O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone".
+O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone". Se ele só ouve pelo botão, o clique no microfone ao lado do campo de texto já abre para você falar.
+
+O modelo que transcreve fica carregado por 15 minutos depois do último uso, para o próximo clique não esperar. São uns 800 MB de memória, sem gastar processador. Com menos de 4 GB livres ele sai em 1 minuto, e no modo jogo sai na hora.
 
 ### Mudar de forma
 

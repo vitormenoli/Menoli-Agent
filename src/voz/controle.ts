@@ -76,6 +76,10 @@ export class ControleDeVoz {
   private previas: Array<{ id: number; nome: string }> | null = null;
   /** Muda a cada começo e parada, para uma tentativa velha não derrubar a nova. */
   private vez = 0;
+  /** Quem transcreve ainda está carregando. O microfone já está aberto e o que for dito espera por ele. */
+  private carregando = false;
+  /** O servidor ainda vai guardar o fim do mudo, e aí ele já abre para a pessoa falar. */
+  private falarAoDesmutar = false;
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
@@ -125,8 +129,10 @@ export class ControleDeVoz {
       const mutado = v?.mutado === true;
       if (mutado !== eraMudo) {
         eraMudo = mutado;
+        const falar = this.falarAoDesmutar;
+        this.falarAoDesmutar = false;
         if (mutado) this.parar();
-        else if (ultima && v!.sempreOuvindo && v!.ouvir !== 'desligado') void this.comecar(false);
+        else if (ultima && v!.ouvir !== 'desligado' && (falar || v!.sempreOuvindo)) void this.comecar(falar);
       }
       const chave = v ? `${v.ouvir}|${v.sempreOuvindo}|${v.microfone}|${v.pastaModelos}|${v.ouvir === 'embutido' && s.retrato!.vozes.instaladas}` : '';
       if (chave === ultima) return;
@@ -148,15 +154,22 @@ export class ControleDeVoz {
 
   /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
   mutar(sim: boolean): void {
-    if (sim) this.parar();
+    if (sim) { this.falarAoDesmutar = false; this.parar(); }
     if (useEstado.getState().avisoVoz === MUTADO) useEstado.setState({ avisoVoz: '' });
     if (this.cfg()?.mutado !== sim) configurar({ voz: { mutado: sim } });
+  }
+
+  /** Clique no microfone mutado. Se ele só ouve pelo botão, a pessoa clicou para falar: já abre. */
+  desmutar(): void {
+    this.falarAoDesmutar = this.cfg()?.sempreOuvindo === false;
+    this.mutar(false);
   }
 
   /** Botão do microfone. */
   alternar(): void {
     if (this.aoVivo) return this.encerrarAoVivo();
-    if (this.falante.falando) { this.interromper(); this.abrirJanela(); return; }
+    // Ele pode estar respondendo a um pedido escrito, com o microfone fechado.
+    if (this.falante.falando) return this.falarAgora();
     if (this.ligado && Date.now() < this.abertoAte) this.fecharJanela();
     else if (this.ligado) this.abrirJanela();
     else void this.comecar(true);
@@ -274,6 +287,7 @@ export class ControleDeVoz {
     this.falarAvisos();
     this.vez++;
     this.ligado = false;
+    this.carregando = false;
     this.escutaLigada = '';
     this.desligar?.();
     this.desligar = null;
@@ -300,11 +314,13 @@ export class ControleDeVoz {
       this.desligar = desligar;
       useEstado.setState({ atento: true });
       if (peloBotao) this.abrirJanela();
-    } catch (e) {
-      if (vez !== this.vez) return;
-      this.parar();
-      useEstado.setState({ avisoVoz: e instanceof DOMException && e.name === 'NotAllowedError' ? 'O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.' : e instanceof Error ? e.message : 'Não consegui usar o microfone.' });
-    }
+    } catch (e) { this.falhou(vez, e); }
+  }
+
+  private falhou(vez: number, e: unknown): void {
+    if (vez !== this.vez) return;
+    this.parar();
+    useEstado.setState({ avisoVoz: e instanceof DOMException && e.name === 'NotAllowedError' ? 'O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.' : e instanceof Error ? e.message : 'Não consegui usar o microfone.' });
   }
 
   /** Abre o microfone escolhido e avisa na tela quando ele não serve, em vez de ficar calado. */
@@ -361,7 +377,8 @@ export class ControleDeVoz {
     if (!sozinha) enviar({ tipo: 'preparar_voz' });
     this.prazo = Date.now() + JANELA_MS;
     useEstado.setState({ escutando: true });
-    this.fecharEm(JANELA_MS);
+    // Enquanto quem transcreve carrega, ninguém sabe se a pessoa está falando.
+    this.fecharEm(this.carregando ? FALANDO_MS : JANELA_MS);
   }
 
   private fecharEm(ms: number): void {
@@ -613,30 +630,44 @@ export class ControleDeVoz {
     s.binaryType = 'arraybuffer';
     const vez = this.vez;
     let vivo = true;
-    await new Promise<void>((ok, falha) => {
-      s.onopen = () => s.send(JSON.stringify({ tipo: 'entrar', token: this.token }));
-      s.onmessage = (e) => {
-        const m = JSON.parse(e.data as string) as DaEscuta | { tipo: 'erro'; texto: string };
-        if (m.tipo === 'pronto') ok();
-        else if (m.tipo === 'erro') falha(new Error(m.texto));
-        else if (vivo) this.daEscuta(m);
-      };
-      s.onclose = () => {
-        falha(new Error('A escuta não conseguiu começar.'));
-        if (!vivo) return;
-        vivo = false;
-        // O servidor pode ter reiniciado, então tenta de novo em vez de ficar surdo em silêncio.
-        if (vez === this.vez && this.escutaLigada === 'embutido') { this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
-      };
-    }).catch((e: unknown) => { vivo = false; s.close(); throw e; });
+    /** O que foi dito antes de a ligação abrir. */
+    let antes: ArrayBuffer[] | null = [];
+    this.carregando = true;
+    const largar = () => { vivo = false; s.close(); };
+    const falhar = (texto: string) => { if (!vivo) return; largar(); this.falhou(vez, new Error(texto)); };
+    s.onopen = () => {
+      s.send(JSON.stringify({ tipo: 'entrar', token: this.token }));
+      for (const som of antes ?? []) s.send(som);
+      antes = null;
+    };
+    s.onmessage = (e) => {
+      const m = JSON.parse(e.data as string) as DaEscuta | { tipo: 'erro'; texto: string };
+      if (m.tipo === 'erro') falhar(m.texto);
+      else if (vivo && m.tipo === 'pronto') this.escutaPronta();
+      else if (vivo) this.daEscuta(m);
+    };
+    s.onclose = () => {
+      if (this.carregando) return falhar('A escuta não conseguiu começar.');
+      if (!vivo) return;
+      vivo = false;
+      // O servidor pode ter reiniciado, então tenta de novo em vez de ficar surdo em silêncio.
+      if (vez === this.vez && this.escutaLigada === 'embutido') { this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
+    };
     const ctx = new AudioContext({ sampleRate: 16_000 });
+    // O microfone não espera quem transcreve carregar: o começo da fala chega antes e fica guardado.
     const fechar = await this.microfone((bloco) => {
-      if (!this.aoVivo && (s.readyState !== s.OPEN || s.bufferedAmount > 640_000)) return;
+      if (!this.aoVivo && !antes && (s.readyState !== s.OPEN || s.bufferedAmount > 640_000)) return;
       const pcm = new Int16Array(bloco.length);
       for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i]!)) * 0x7fff;
-      if (this.aoVivo) this.aoVivo.som(pcm.buffer); else s.send(pcm.buffer);
-    }, ctx).catch((e: unknown) => { vivo = false; s.close(); void ctx.close(); throw e; });
-    return () => { vivo = false; s.close(); fechar(); };
+      if (this.aoVivo) this.aoVivo.som(pcm.buffer); else if (antes) antes.push(pcm.buffer); else s.send(pcm.buffer);
+    }, ctx).catch((e: unknown) => { largar(); void ctx.close(); throw e; });
+    return () => { largar(); fechar(); };
+  }
+
+  private escutaPronta(): void {
+    this.carregando = false;
+    // O prazo para começar a falar só vale daqui para a frente.
+    if (!this.montando && Date.now() < this.abertoAte) { this.prazo = Date.now() + JANELA_MS; this.fecharEm(JANELA_MS); }
   }
 
   private daEscuta(m: DaEscuta): void {

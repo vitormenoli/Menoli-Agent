@@ -267,25 +267,57 @@ describe('motor de voz', () => {
     expect(() => m.ouvir(() => undefined, () => undefined)).toThrow(/ainda não foram baixadas/);
     expect(() => m.prepararFala()).toThrow(/ainda não foram baixadas/);
   });
-  it('para a escuta sem cortar o trabalhador à força, e só começa outra depois que ele saiu', async () => {
+  it('a escuta seguinte aproveita quem já carregou, sem misturar as conversas', async () => {
     const base = join(pasta, 'motor');
     for (const m of MODELOS) for (const f of m.precisa) { mkdirSync(join(base, m.pasta), { recursive: true }); writeFileSync(join(base, m.pasta, f), 'x'); }
     const linhas = join(base, 'linhas.txt');
     const falso = join(base, 'falso.mjs');
-    // Ocupado ao nascer, como quem carrega um modelo. Só anota a saída se terminou por conta própria.
-    writeFileSync(falso, `import { parentPort } from 'node:worker_threads'; import { appendFileSync } from 'node:fs'; const f = ${JSON.stringify(linhas)};
-appendFileSync(f, 'entrou '); const t = Date.now(); while (Date.now() - t < 150); parentPort.on('message', (m) => { if (m.tipo === 'sair') { appendFileSync(f, 'saiu '); process.exit(0); } }); parentPort.postMessage({ tipo: 'pronto' });`);
-    const m = new MotorDeVoz(() => base, () => 'Menoli', pathToFileURL(falso));
-    const fins: number[] = [];
-    m.ouvir(() => undefined, () => fins.push(1));
-    await vi.waitFor(() => expect(readFileSync(linhas, 'utf8')).toBe('entrou '));
-    m.ouvir(() => undefined, () => fins.push(2));
-    // A terceira chega antes de a segunda nascer, então a segunda nem carrega.
-    const terceira = await new Promise<ReturnType<typeof m.ouvir>>((ok) => { const e = m.ouvir((x) => { if (x.tipo === 'pronto') ok(e); }, () => fins.push(3)); });
+    // Ocupado ao nascer, como quem carrega um modelo. Repete o que ouviu e só anota a saída se terminou por conta própria.
+    writeFileSync(falso, `import { parentPort as p } from 'node:worker_threads'; import { appendFileSync } from 'node:fs'; const f = ${JSON.stringify(linhas)};
+appendFileSync(f, 'entrou '); const t = Date.now(); while (Date.now() - t < 150); p.on('message', (m) => { if (m.tipo === 'sair') { appendFileSync(f, 'saiu '); process.exit(0); }
+if (m.tipo === 'zerar') p.postMessage({ tipo: 'zerado', vez: m.vez }); if (m.tipo === 'som') p.postMessage({ tipo: 'fala', texto: Buffer.from(m.pcm).toString(), volume: 1, ms: 1 }); }); p.postMessage({ tipo: 'pronto' });`);
+    let nome = 'Menoli';
+    const m = new MotorDeVoz(() => base, () => nome, pathToFileURL(falso), () => 60);
+    const som = (t: string) => new Uint8Array(Buffer.from(t)).buffer;
+    const abrir = () => { const ouviu: string[] = []; const e = m.ouvir((x) => ouviu.push(x.tipo === 'fala' ? x.texto : x.tipo), () => ouviu.push('fim')); return { ...e, ouviu }; };
+    // Fala antes de carregar: nada se perde.
+    const um = abrir();
+    um.som(som('oi'));
+    await vi.waitFor(() => expect(um.ouviu).toEqual(['pronto', 'oi']));
+    um.som(som('sobra'));
+    // A nova janela toma o microfone. O que sobrou da antiga não chega nela.
+    const dois = abrir();
+    dois.som(som('nova'));
+    await vi.waitFor(() => expect(dois.ouviu).toEqual(['pronto', 'nova']));
+    expect(um.ouviu).toEqual(['pronto', 'oi', 'fim']);
+    expect(readFileSync(linhas, 'utf8')).toBe('entrou ');
+    // Com outro nome, ele carrega de novo para aprender a ouvir.
+    nome = 'Bia';
+    dois.fechar();
+    const tres = abrir();
+    await vi.waitFor(() => expect(tres.ouviu).toEqual(['pronto']));
     expect(readFileSync(linhas, 'utf8')).toBe('entrou saiu entrou ');
-    expect(fins).toEqual([1, 2]);
-    terceira.fechar();
+    // Sem uso por um tempo, devolve a memória. Depois disso, ainda abre.
+    tres.fechar();
     await vi.waitFor(() => expect(readFileSync(linhas, 'utf8')).toBe('entrou saiu entrou saiu '));
+    const quatro = abrir();
+    await vi.waitFor(() => expect(quatro.ouviu).toEqual(['pronto']));
+    m.fechar();
+    await vi.waitFor(() => expect(readFileSync(linhas, 'utf8')).toBe('entrou saiu entrou saiu entrou saiu '));
+    expect(quatro.ouviu).toEqual(['pronto', 'fim']);
+  });
+  it('três trocas seguidas não carregam três modelos', async () => {
+    const base = join(pasta, 'trocas');
+    for (const m of MODELOS) for (const f of m.precisa) { mkdirSync(join(base, m.pasta), { recursive: true }); writeFileSync(join(base, m.pasta, f), 'x'); }
+    const linhas = join(base, 'linhas.txt');
+    const falso = join(base, 'falso.mjs');
+    writeFileSync(falso, `import { parentPort as p } from 'node:worker_threads'; import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(linhas)}, 'entrou '); p.on('message', (m) => { if (m.tipo === 'sair') process.exit(0); if (m.tipo === 'zerar') p.postMessage({ tipo: 'zerado', vez: m.vez }); }); p.postMessage({ tipo: 'pronto' });`);
+    const m = new MotorDeVoz(() => base, () => 'Menoli', pathToFileURL(falso));
+    const vistos: string[] = [];
+    for (const n of [1, 2, 3]) m.ouvir((x) => vistos.push(`${n} ${x.tipo}`), () => vistos.push(`${n} fim`));
+    await vi.waitFor(() => expect(vistos).toEqual(['1 fim', '2 fim', '3 pronto']));
+    expect(readFileSync(linhas, 'utf8')).toBe('entrou ');
+    m.fechar();
   });
   it('se a escuta cair sozinha, a próxima ainda abre', async () => {
     const base = join(pasta, 'caiu');
