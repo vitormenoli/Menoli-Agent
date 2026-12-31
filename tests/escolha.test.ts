@@ -336,6 +336,15 @@ describe('na conversa', () => {
     expect(nomes('mcp_blender_2_*').every((n) => n.startsWith('mcp_blender_2_'))).toBe(true);
     expect(nomes('mcp_sumiu_ issue')).toEqual([]);
   });
+
+  it('quem diz o nome do conector recebe as ações dele, mesmo com nome em inglês', () => {
+    const acao = (nome: string): Ferramenta => falsa(`mcp_filesystem_${nome}`, { grupo: 'conectores', conector: { id: 'filesystem', nome: 'Filesystem' }, titulo: `Filesystem: ${nome}`, descricao: `[Filesystem] ${nome.replaceAll('_', ' ')}. ${'x '.repeat(400)}` });
+    const fs = [...Array.from({ length: 40 }, (_, i) => falsa(`coisa_${i}`, { descricao: `Lista e lê a coisa ${i}. ${'y '.repeat(400)}` })), ...['read_text_file', 'write_file', 'list_directory', 'move_file', 'search_files', 'get_file_info'].map(acao)];
+    const levou = (texto: string, local?: boolean) => escolherFerramentas(fs, { texto, ...(local ? { local } : {}) }).abertas.filter((f) => f.conector).map((f) => f.nome);
+    expect(levou('usa o Filesystem e lê a minha lista')).toHaveLength(6);
+    expect(levou('usa o Filesystem e lê a minha lista', true)).toContain('mcp_filesystem_read_text_file');
+    expect(levou('lê a minha lista de coisas')).toEqual([]);
+  });
 });
 
 describe('Ollama como cérebro', () => {

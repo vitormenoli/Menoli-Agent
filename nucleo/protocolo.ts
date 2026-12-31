@@ -30,6 +30,7 @@ import type { Previa } from './previa';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
+import type { CampoDaExtensao, Valores } from './conectores/extensao';
 import type { Ligacao } from './conectores/ligacao';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
@@ -150,6 +151,21 @@ export interface EstadoDoConector {
   campos: string[];
   /** Com a conta da pessoa: `dentro`, ou `esperando` ela terminar no navegador. */
   conta?: 'dentro' | 'esperando';
+  /** Veio de um arquivo .mcpb. `guardados` são os segredos que já têm valor. */
+  extensao?: { versao: string; campos: CampoDaExtensao[]; valores: Valores; guardados: string[] };
+}
+/** A resposta de quem mandou um arquivo .mcpb: o que ele é, antes de instalar. */
+export interface ExtensaoNova {
+  id: string;
+  nome: string;
+  versao: string;
+  descricao: string;
+  autor: string;
+  comando: string;
+  acoes: string[];
+  campos: CampoDaExtensao[];
+  /** Já tem esta: instalar troca a versão e fica com o que estava preenchido. */
+  atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
@@ -194,6 +210,9 @@ export type DoCliente =
   | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar' | 'entrar' | 'sair'; id: string }
   | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }
   | { tipo: 'conector'; fazer: 'valores'; id: string; valores: Record<string, string> }
+  /** Os campos de uma extensão .mcpb. Instalar uma é por outro caminho, com o arquivo. */
+  | { tipo: 'conector'; fazer: 'configurar'; id: string; valores: Valores }
+  | { tipo: 'conector'; fazer: 'desistir' }
   /** Olha a configuração do Claude Desktop neste PC. */
   | { tipo: 'conector'; fazer: 'procurar' }
   | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }

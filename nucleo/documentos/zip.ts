@@ -1,7 +1,7 @@
 import { inflar, type Inflar } from './inflar';
 
 /** Word, Excel e PowerPoint são um zip com arquivos XML dentro. */
-export interface Peca { nome: string; metodo: number; crc: number; tamanho: number; /** Como está no arquivo, sem abrir. */ crua: Uint8Array }
+export interface Peca { nome: string; metodo: number; crc: number; tamanho: number; /** Como está no arquivo, sem abrir. */ crua: Uint8Array; /** O tipo e as permissões do Unix, quando o zip diz. */ modo?: number }
 /** Um arquivo pequeno pode abrir em gigabytes, de propósito ou não. */
 export const MAX_ABERTO = 24_000_000;
 const MAX_PECAS = 5000;
@@ -12,18 +12,18 @@ const codificar = new TextEncoder();
 const decodificar = new TextDecoder();
 
 /** Vazio quando não é um zip. */
-export function pecas(b: Uint8Array): Peca[] {
+export function pecas(b: Uint8Array, maximo = MAX_PECAS): Peca[] {
   let fim = b.length - 22;
   for (const ate = Math.max(0, b.length - 66_000); fim >= ate && u32(b, fim) !== 0x06054b50; fim--);
   if (fim < 0 || u32(b, fim) !== 0x06054b50) return [];
   const saida: Peca[] = [];
   let p = u32(b, fim + 16);
-  for (let i = Math.min(u16(b, fim + 10), MAX_PECAS); i > 0 && u32(b, p) === 0x02014b50; i--) {
+  for (let i = Math.min(u16(b, fim + 10), maximo); i > 0 && u32(b, p) === 0x02014b50; i--) {
     const nome = decodificar.decode(b.subarray(p + 46, p + 46 + u16(b, p + 28)));
     const local = u32(b, p + 42);
     const de = local + 30 + u16(b, local + 26) + u16(b, local + 28);
     // O bit 0 é de senha.
-    if (!(u16(b, p + 8) & 1)) saida.push({ nome, metodo: u16(b, p + 10), crc: u32(b, p + 16), tamanho: u32(b, p + 24), crua: b.subarray(de, de + u32(b, p + 20)) });
+    if (!(u16(b, p + 8) & 1)) saida.push({ nome, metodo: u16(b, p + 10), crc: u32(b, p + 16), tamanho: u32(b, p + 24), crua: b.subarray(de, de + u32(b, p + 20)), ...(b[p + 5] === 3 ? { modo: u16(b, p + 40) } : {}) });
     p += 46 + u16(b, p + 28) + u16(b, p + 30) + u16(b, p + 32);
   }
   return saida;

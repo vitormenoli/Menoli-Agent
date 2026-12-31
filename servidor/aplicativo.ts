@@ -7,6 +7,7 @@ import { stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
+import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
 import { juntarConfig } from '../nucleo/config';
 import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
@@ -114,6 +115,7 @@ import { ferramentasDeTerminal } from './ferramentas/terminal';
 import { Terminal } from './terminal';
 import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
 import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
+import { MAX_EXTENSAO } from './extensoes';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
@@ -534,6 +536,7 @@ export class Aplicativo {
     this.conectores = new Conectores({
       deposito, registro: this.registro, cofre, pasta: o.pastaDados, versao: o.versao, mudou: () => this.agendarRetrato(),
       abrirNavegador: (url) => this.pc.abrirEndereco(url), porta: () => this.porta,
+      lugares: async () => { const l = new Map((await lugares.deCostume()).map((x) => [x.nome, x.caminho])); return { desktop: l.get('Área de Trabalho'), documentos: l.get('Documentos'), downloads: l.get('Downloads') }; },
       avisar: (t) => this.emitir({ tipo: 'aviso', titulo: 'Conectores', texto: t, falar: false, tom: 'info' }),
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
@@ -986,6 +989,11 @@ export class Aplicativo {
           if (!this.midia.esperaImagem(editada[1]!) || !this.midia.receberImagem(editada[1]!, await corpo(req, MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
+        if (caminho === '/api/extensao') return json(200, await this.conectores.abrirArquivo(await corpo(req, MAX_EXTENSAO)));
+        if (caminho === '/api/extensao/instalar') {
+          const { id, valores } = JSON.parse((await corpo(req, 512 * 1024)).toString('utf8')) as { id?: unknown; valores?: unknown };
+          return json(200, { conector: await this.conectores.instalar(String(id), valores) });
+        }
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/vozes-google') return json(200, { modelos: await this.modelosDeVoz() });
         if (caminho === '/api/falar') {
@@ -1026,6 +1034,7 @@ export class Aplicativo {
       if (res.headersSent) return void res.destroy();
       if (e instanceof PedidoRuim) return json(e.status, { erro: e.message });
       if (e instanceof ErroVoz || e instanceof ErroFerramenta) return json(502, { erro: e.message });
+      if (e instanceof ErroDeLigacao) return json(400, { erro: e.message });
       if (e instanceof SyntaxError) return json(400, { erro: 'Pedido inválido.' });
       console.error('[http]', semConversa(e));
       json(500, { erro: 'Erro interno.' });

@@ -195,7 +195,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
     // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
     ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
-  const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];
+  const citadas = [...(cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : []), ...doConectorCitado(pedido, todas, nota, p.local ? 5 : 8)];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
   const comPares = (vai: Set<Ferramenta>) => { for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) for (const x of pelosNomes(leva)) vai.add(x); return vai; };
@@ -227,6 +227,14 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
     sobra -= tamanho(f);
   }
   return separar(comPares(vai));
+}
+
+/** "Usa o Notion e acha a página": quem diz o nome do conector quer as ações dele, e elas costumam estar em inglês, longe das palavras do pedido. */
+function doConectorCitado(pedido: string, todas: Ferramenta[], nota: (f: Ferramenta) => number, limite: number): Ferramenta[] {
+  const nomes = new Map(todas.flatMap((f) => (f.conector ? [[f.conector.id, ` ${normalizar(f.conector.nome).replace(/[^a-z0-9]+/g, ' ').trim()} `] as const] : [])));
+  const limpo = ` ${pedido.replace(/[^a-z0-9]+/g, ' ')} `;
+  return [...nomes].filter(([, n]) => n.length > 4 && limpo.includes(n)).slice(0, 2)
+    .flatMap(([id]) => todas.filter((f) => f.conector?.id === id).map((f) => ({ f, n: nota(f) })).sort((a, b) => b.n - a.n).slice(0, limite).map((x) => x.f));
 }
 
 const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins', conectores: 'conectores' };

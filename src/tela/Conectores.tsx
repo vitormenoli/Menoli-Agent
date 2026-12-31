@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { camposQueFaltam, ErroDeLigacao, lerConectores, MAX_CONECTORES, preencher, SUGESTOES, type Conector, type ConectorNovo } from '../../nucleo/conectores/ligacao';
-import type { EstadoDoConector } from '../../nucleo/protocolo';
+import type { EstadoDoConector, ExtensaoNova } from '../../nucleo/protocolo';
 import { enviar, useEstado } from '../estado';
+import { AjustarExtensao, ConfirmarExtensao, DeUmArquivo } from './Extensoes';
 import { Campo, Chave } from './Pecas';
 
 /** O comando inteiro, para a pessoa ver o que vai rodar. As chaves aparecem só pelo nome. */
@@ -44,7 +45,7 @@ function Conferir({ novos, aoFechar }: { novos: ConectorNovo[]; aoFechar: () => 
 const FRASES: Record<EstadoDoConector['situacao'], string> = { desligado: 'Desligado', abrindo: 'Conectando. Na primeira vez pode demorar um pouco.', pronto: 'Pronto, abre sozinho quando eu precisar', aberto: 'Conectado', erro: 'Não conectou', entrar: 'Precisa que você se identifique' };
 
 function UmConector({ c, e }: { c: Conector; e: EstadoDoConector | undefined }) {
-  const [fazendo, setFazendo] = useState<'' | 'apagar' | 'chaves' | 'sair'>('');
+  const [fazendo, setFazendo] = useState<'' | 'apagar' | 'chaves' | 'sair' | 'ajustar'>('');
   const [valores, setValores] = useState<Record<string, string>>({});
   const situacao = e?.situacao ?? 'desligado';
   const acoes = e?.acoes ?? [];
@@ -59,17 +60,19 @@ function UmConector({ c, e }: { c: Conector; e: EstadoDoConector | undefined }) 
       <p role="status" className={ruim && !esperando ? 'ruim' : 'dica'}>{esperando ? 'Abri o navegador para você entrar. Termine lá e volte aqui.' : <>{situacao === 'entrar' && e?.erro ? e.erro : FRASES[situacao]}{!ruim && c.ligado && acoes.length ? `. ${acoes.length === 1 ? '1 ação' : `${acoes.length} ações`}` : ''}{!ruim && e?.conta === 'dentro' ? '. Entrou com a sua conta' : ''}{situacao === 'erro' && e?.erro ? `. ${e.erro}` : ''}</>}</p>
       {c.ligado && acoes.some((a) => a.soLe) && <Chave nome="Consultar sem perguntar" dica="Vale para as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele." ligada={c.consultas} aoMudar={(sim) => enviar({ tipo: 'conector', fazer: 'consultas', id: c.id, sim })} />}
       {acoes.length > 0 && <details><summary>Ver as ações</summary><ul className="acoes-do-conector">{acoes.map((a, i) => <li key={i}><b>{a.titulo}</b>{a.soLe && <small> só consulta</small>}{a.descricao && <p className="dica">{a.descricao}</p>}</li>)}</ul></details>}
+      {fazendo === 'ajustar' && e?.extensao && <AjustarExtensao id={c.id} x={e.extensao} aoFechar={() => setFazendo('')} />}
       {fazendo === 'chaves' && (
         <form className="ficha-agente" onSubmit={(ev) => { ev.preventDefault(); enviar({ tipo: 'conector', fazer: 'valores', id: c.id, valores }); setValores({}); setFazendo(''); }}>
           {campos.map((n) => <Campo key={n} nome={temChave ? n : 'Chave'} dica={temChave ? 'Vazio, fica a que já está guardada.' : 'Você cria no site do serviço. Fica cifrada neste PC e só vai para este conector.'}><input type="password" autoComplete="off" spellCheck={false} maxLength={8000} value={valores[n] ?? ''} onChange={(ev) => setValores({ ...valores, [n]: ev.target.value })} /></Campo>)}
           <p className="botoes"><button type="button" onClick={() => { setValores({}); setFazendo(''); }}>Cancelar</button><button className="principal" disabled={!Object.values(valores).some((v) => v.trim())}>{temChave ? 'Trocar' : 'Usar esta chave'}</button></p>
         </form>
       )}
-      {fazendo !== 'chaves' && (
+      {fazendo !== 'chaves' && fazendo !== 'ajustar' && (
         <p className="botoes">
           {c.tipo === 'endereco' && situacao === 'entrar' && <button type="button" className="principal" onClick={() => enviar({ tipo: 'conector', fazer: 'entrar', id: c.id })}>{esperando ? 'Abrir de novo' : 'Entrar com a conta'}</button>}
           {ruim && !esperando && <button type="button" onClick={() => enviar({ tipo: 'conector', fazer: 'tentar', id: c.id })}>Tentar de novo</button>}
           {campos.length > 0 && <button type="button" onClick={() => setFazendo('chaves')}>{temChave ? 'Trocar a chave' : 'Usar uma chave'}</button>}
+          {Boolean(e?.extensao?.campos.length) && <button type="button" onClick={() => setFazendo('ajustar')}>Mudar os campos</button>}
           {e?.conta === 'dentro' && (fazendo === 'sair'
             ? <><button type="button" onClick={() => setFazendo('')}>Continuar dentro</button><button type="button" onClick={() => { setFazendo(''); enviar({ tipo: 'conector', fazer: 'sair', id: c.id }); }}>Sair do {c.nome}</button></>
             : <button type="button" onClick={() => setFazendo('sair')}>Sair da conta</button>)}
@@ -106,6 +109,7 @@ export function Conectores() {
   const [colado, setColado] = useState('');
   const [erro, setErro] = useState('');
   const [novos, setNovos] = useState<ConectorNovo[] | null>(null);
+  const [extensao, setExtensao] = useState<ExtensaoNova | null>(null);
   const ler = (texto: string, nome?: string) => {
     try {
       const l = lerConectores(texto);
@@ -114,6 +118,7 @@ export function Conectores() {
     } catch (e) { setErro(e instanceof ErroDeLigacao ? e.message : 'Não entendi. Cole de novo.'); }
   };
   if (novos) return <div className="grade habilidades"><Conferir novos={novos} aoFechar={() => { setNovos(null); setColado(''); }} /></div>;
+  if (extensao) return <div className="grade habilidades"><ConfirmarExtensao x={extensao} aoFechar={() => setExtensao(null)} /></div>;
   const cheio = conectores.length >= MAX_CONECTORES;
   const faltam = SUGESTOES.filter((s) => !conectores.some((c) => c.nome === s.nome));
   return (
@@ -130,6 +135,7 @@ export function Conectores() {
           <p className="botoes"><button className="principal" disabled={!colado.trim()}>Continuar</button></p>
         </form>
       )}
+      {!r.demonstracao && <DeUmArquivo cheio={cheio} aoAbrir={setExtensao} />}
       {!r.demonstracao && !cheio && <DoClaudeDesktop />}
       {!cheio && faltam.length > 0 && (
         <>
