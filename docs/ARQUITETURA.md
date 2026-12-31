@@ -79,7 +79,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
-| Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada |
+| Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada. Vários arquivos e uma pasta de uma vez na Lixeira, e um arquivo preso em outro programa, testados de verdade no Windows |
 | Jeitos de falar | Ajuste, voz e instruções testados. O efeito no texto de uma IA de verdade: **não testado** |
 | Ler em voz alta | Testado com arquivos de teste e voz simulada. Com voz de verdade tocando e o microfone aberto: **não testado** |
 | Faxina: analisar e limpar | Testada em pastas de teste no Windows, com uma lixeira simulada. O tamanho da Lixeira e o comando que abre a janela dela: **não testado** |

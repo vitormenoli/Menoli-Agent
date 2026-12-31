@@ -117,6 +117,15 @@ describe('ações', () => {
     expect(perguntas()).toEqual([]);
     expect(feitas).toEqual([]);
   });
+  it('com "Permitir tudo", fecha sem cartão o programa e a aba, e continua sem fechar o OBS', async () => {
+    deposito.mudar((d) => { d.config.autonomo = 'tudo'; });
+    expect(await falar('fecha o Discord')).toBe('Fechei a janela de Discord.');
+    expect(await falar('fecha a aba')).toBe('Fechei a aba.');
+    lista.unshift(j('8', 'obs64', 'OBS Studio'));
+    expect(await falar('fecha o OBS Studio')).toMatch(/não fecho/);
+    expect(feitas).toEqual(['fechar 2', 'aba fechar 1']);
+    expect(perguntas()).toEqual([]);
+  });
   it('sem o sim, não fecha; e avisa se o programa continuou aberto', async () => {
     aoPerguntar = () => false;
     await falar('fecha o Discord');
