@@ -100,7 +100,7 @@ const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
 const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 
-interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string }
+interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string }
 
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'tela'].includes(f.grupo);
 
@@ -125,6 +125,8 @@ const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((o
 
 /** Depois de tantos nãos no mesmo pedido, a IA para de mostrar cartão. */
 const CHEGA_DE_NAO = 3;
+/** Uma IA local refez a mesma planilha oito vezes, e ficaram oito arquivos na pasta. */
+const CHEGA_DE_REFAZER = 2;
 const MESMO_ERRO = 'É o mesmo erro de antes: repetir não adianta. Use outra ferramenta, ou diga à pessoa o que faltou.';
 
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
@@ -484,7 +486,7 @@ export class Assistente {
 
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
-    const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], imagens: [], completar: [], feito: [], negadas: [], sozinho: 0, controle: new AbortController(), origem };
+    const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], imagens: [], completar: [], feito: [], negadas: [], criados: new Map(), sozinho: 0, controle: new AbortController(), origem };
     const pasta = this.d.terminal?.pasta();
     if (pasta) turno.pasta = pasta;
     this.turno = turno;
@@ -759,6 +761,13 @@ export class Assistente {
     }
     if (!v.ok) return { texto: v.erro === 'faltou quando' ? 'Para quando? Diga, por exemplo, "às três da tarde" ou "daqui a 10 minutos".' : `Não consegui: ${v.erro}.`, erro: true };
 
+    const oMesmo = turno.origem === 'ia' && f.nome === 'criar_arquivo' ? turno.criados.get(normalizar(String(v.args.caminho))) : undefined;
+    if (oMesmo && this.d.registro.obter('editar_arquivo')) {
+      if (oMesmo.refez >= CHEGA_DE_REFAZER) return { texto: `Você já escreveu esse arquivo ${oMesmo.refez + 1} vezes neste pedido. Ele está em ${oMesmo.caminho}. Pare aqui e conte para a pessoa como ficou.`, erro: true };
+      oMesmo.refez++;
+      return this.usar(turno, 'editar_arquivo', { caminho: oMesmo.caminho, modo: 'tudo', novo: String(v.args.conteudo ?? '') });
+    }
+
     if (f.naPasta && turno.pasta && !v.args.pasta) v.args.pasta = turno.pasta;
 
     const config = this.d.deposito.ler().config;
@@ -841,6 +850,8 @@ export class Assistente {
       if (r.opinioes?.length && !turno.controle.signal.aborted) this.d.emitir({ tipo: 'opinioes', id: turno.id, opinioes: r.opinioes });
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       this.registrar(f, r, turno.origem, 'ok', turno.separado);
+      const criou = f.nome === 'criar_arquivo' ? r.rastro?.find((x) => x.fez === 'criou') : undefined;
+      if (criou) turno.criados.set(normalizar(String(v.args.caminho)), { caminho: criou.caminho, refez: 0 });
       if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
       return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {

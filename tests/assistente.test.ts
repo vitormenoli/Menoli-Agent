@@ -185,6 +185,29 @@ describe('com IA', () => {
     await assistente.falar('1', 'resolve aquilo');
     expect(saidas.filter((s) => s.tipo === 'confirmacao')).toHaveLength(3);
   });
+  it('refazer o arquivo que acabou de criar muda o mesmo, e tem limite', async () => {
+    usar('ollama');
+    const editar = vi.fn(() => ({ texto: 'Editei.' }));
+    const criar = vi.fn(() => ({ texto: 'Criei.', rastro: [{ fez: 'criou' as const, caminho: 'D:/x/notas.csv' }] }));
+    const texto = { type: 'string' as const, description: '' };
+    const r = new Registro([
+      { nome: 'criar_arquivo', titulo: 'Criar', grupo: 'arquivos', nivel: 'livre', descricao: '', parametros: esquema({ caminho: texto, conteudo: texto }, ['caminho']), executar: criar },
+      { nome: 'editar_arquivo', titulo: 'Editar', grupo: 'arquivos', nivel: 'livre', descricao: '', parametros: esquema({ caminho: texto, modo: texto, novo: texto }), executar: editar },
+    ]);
+    const vistos: string[] = [];
+    const a = new Assistente({ deposito, registro: r, agora: () => hora, nomeProvedor: (id) => id, emitir: () => undefined, provedor: async (id): Promise<Provedor> => ({ id, listarModelos: async () => [], passo: async (p) => {
+      const n = (vezes.a = (vezes.a ?? 0) + 1);
+      const m = p.mensagens.at(-1)!;
+      if (m.papel === 'ferramentas') vistos.push(m.resultados[0]!.texto);
+      return n % 6 ? chamar('criar_arquivo', { caminho: 'notas.csv', conteudo: String(n) }) : dizer('Pronto.');
+    } }) });
+    await a.falar('1', 'monta aquilo');
+    expect(criar).toHaveBeenCalledTimes(1);
+    expect(editar.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ caminho: 'D:/x/notas.csv', modo: 'tudo', novo: '2' }, { caminho: 'D:/x/notas.csv', modo: 'tudo', novo: '3' }]);
+    expect(vistos[3]).toContain('Pare aqui');
+    await a.falar('2', 'monta aquilo');
+    expect(criar).toHaveBeenCalledTimes(2);
+  });
   it('no mesmo erro pela segunda vez, a IA é avisada para tentar outra coisa', async () => {
     usar('ollama');
     const vistos: string[] = [];
