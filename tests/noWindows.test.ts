@@ -4,3 +4,4 @@
  */
 import './reais/ditado';
 import './reais/mao';
+import './reais/maozinha';
