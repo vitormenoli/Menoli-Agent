@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,7 +80,7 @@ describe('editar_imagem', () => {
   const usar = (args: Record<string, string>, c = ctx()) => ferramentas.find((f) => f.nome === 'editar_imagem')!.executar(args, c);
   const ver = (args: Record<string, string>, c = ctx()) => ferramentas.find((f) => f.nome === 'ver_imagem')!.executar(args, c);
   beforeEach(() => {
-    pasta = mkdtempSync(join(tmpdir(), 'menoli-edicao-'));
+    pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-edicao-')));
     mkdirSync(fotos(), { recursive: true });
     mkdirSync(join(pasta, 'Pictures'));
     writeFileSync(fotos('a.png'), PNG);
@@ -167,6 +167,15 @@ describe('editar_imagem', () => {
     await expect(usar({ imagem: fotos('a.png'), mudancas: 'espelhar' })).rejects.toThrow('inteira');
     expect(readdirSync(fotos())).toEqual(['a.png', 'b.jpeg', 'nota.txt']);
     expect(midia.receberImagem('x'.repeat(32), PNG)).toBe(false);
+  });
+  it('pasta liberada por um atalho: salva do lado e aceita de volta o caminho que ele mesmo deu', async () => {
+    symlinkSync(fotos(), join(pasta, 'atalho'), 'junction');
+    deposito.mudar((d) => { d.config = { ...d.config, pastasBusca: [join(pasta, 'atalho')] }; });
+    const r = await usar({ imagem: join(pasta, 'atalho', 'a.png'), mudancas: 'espelhar' });
+    expect(r.rastro).toEqual([{ fez: 'criou', caminho: fotos('a (editada).png') }]);
+    expect((await usar({ imagem: r.rastro![0]!.caminho, mudancas: 'espelhar' })).texto).toContain('a (editada) (2).png');
+    await expect(usar({ imagem: join(pasta, 'atalho', '..', 'x.png'), mudancas: 'espelhar' })).rejects.toThrow('fora das pastas');
+    await expect(usar({ imagem: join(pasta, 'Pictures', 'x.png'), mudancas: 'espelhar' })).rejects.toThrow('fora das pastas');
   });
   it('trocar só o formato é uma cópia no outro tipo', async () => {
     pronta = JPG;
