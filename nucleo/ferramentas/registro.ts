@@ -28,6 +28,10 @@ export interface Contexto {
   total?: true;
   /** Abre uma conversa guardada, ou começa uma nova quando é nulo. Este pedido não entra em nenhuma das duas. */
   trocarConversa?(id: string | null): Promise<Readonly<ConversaGuardada> | null>;
+  /** A IA está agindo com conteúdo de fora na conversa. */
+  externo?: true;
+  /** A pasta de trabalho deste pedido, quando há uma. */
+  pasta?: string;
   /** O pedido veio do celular: não adianta mostrar nada na tela do PC. */
   deLonge?: true;
   /** Uma ida e volta à IA em uso, para uma ferramenta que trabalha olhando. Sem reserva: o ok da pessoa foi para esta IA. */
@@ -96,6 +100,8 @@ export interface Ferramenta {
   nivelMinimo?: 'confirmar';
   /** Tudo que ela devolve é uma imagem, então não serve para quem só recebe texto. */
   soImagem?: boolean;
+  /** Sem `pasta` no pedido, usa a pasta de trabalho dele. */
+  naPasta?: true;
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */

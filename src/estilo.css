@@ -227,7 +227,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }
 @keyframes prazo { to { transform: scaleX(0); } }
-.confirmar button, .primeira footer button, .miolo button:not([role]):not(nav *):not(header *):not(li *):not(.lista-prov *), .detalhe button:not([role]) { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; white-space: nowrap; }
+.confirmar button, .primeira footer button, .miolo button:not([role]):not(nav *):not(header *):not(li *):not(.acoes *):not(.lista-prov *), .detalhe button:not([role]) { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; white-space: nowrap; }
 .confirmar button:hover, .miolo button:not([role]):hover:not(:disabled) { border-color: var(--cor); }
 .confirmar button.principal, .primeira footer button.principal, .detalhe .usar button.principal { background: var(--cor); color: var(--sobre); border-color: var(--cor); font-weight: 600; }
 .primeira { width: min(820px, 100%); max-height: min(720px, 100%); display: flex; flex-direction: column; overflow: hidden; }
@@ -308,10 +308,11 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .anteriores li { position: relative; display: flex; align-items: center; border-radius: 9px; } .anteriores li:hover, .anteriores li:focus-within { background: color-mix(in srgb, var(--cor) 7%, transparent); } .anteriores li.aberta { background: color-mix(in srgb, var(--cor) 15%, transparent); }
 .anteriores .abrir { flex: 1; min-width: 0; text-align: left; padding: 8px 10px; } .anteriores .abrir b { display: block; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .anteriores .abrir small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--suave); font-size: 12.5px; }
 .anteriores .mexer { display: none; flex: none; padding-right: 4px; } .anteriores li:hover .mexer, .anteriores li:focus-within .mexer { display: flex; } .anteriores .mexer button { padding: 5px; color: var(--suave); } .anteriores .mexer button:hover, .anteriores .mexer [aria-pressed='true'] { color: var(--cor); } .anteriores .mexer .icone { width: 16px; height: 16px; }
-.conversa .acoes { display: flex; gap: 14px; margin-top: 6px; } .miolo .conversa .acoes button { border: 0; padding: 0; font-size: 13px; color: var(--suave); } .miolo .conversa .acoes button:hover { color: var(--texto); }
-@media (hover: none) { .anteriores .mexer { display: flex; } }
+.conversa .acoes { display: flex; gap: 14px; margin-top: 2px; } .conversa .acoes button { padding: 3px 0; font-size: 13px; color: var(--suave); } .conversa .acoes button:hover { color: var(--cor); }
+@media (hover: hover) { .conversa article:not(:nth-last-of-type(-n+2)) .acoes { opacity: 0; } .conversa article:hover .acoes, .conversa article:focus-within .acoes { opacity: 1; } }
+@media (hover: none) { .anteriores .mexer { display: flex; } .conversa .acoes { gap: 22px; } .conversa .acoes button { padding: 8px 0; } }
 @media (max-width: 760px) {
-  .conversas { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .conversas > .escolha { display: flex; margin: 12px 14px 0; } .conversas > .escolha button { flex: 1; }
+  .conversas { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .conversas > .escolha { display: flex; justify-self: stretch; margin: 12px 14px 0; } .conversas > .escolha button { flex: 1; white-space: nowrap; }
   .conversas .anteriores { display: none; border: 0; padding-right: 14px; } .conversas.na-lista .anteriores { display: flex; } .conversas.na-lista .atual { display: none; }
 }
 
@@ -373,3 +374,6 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .com-quem button[aria-pressed='true'] { background: var(--chapa2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--linha2); }
 .com-quem i { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--suave); } .com-quem i.vivo { background: var(--cor); border-color: var(--cor); }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.um-agente p { overflow-wrap: anywhere; } .um-agente .junto { margin: 8px 0; } .um-agente .botoes, .ficha-agente .botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.ficha-agente { display: grid; gap: 14px; } .ficha-agente textarea { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; font: inherit; color: inherit; resize: vertical; }
+.confirmar footer .mais { margin-right: auto; color: var(--suave); }

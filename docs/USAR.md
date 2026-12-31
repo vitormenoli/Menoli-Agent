@@ -248,6 +248,19 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
 - Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
 
+### Conversas
+
+O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra a de agora e as anteriores. Fechou o app? Ele abre de volta onde vocês pararam.
+
+- "Conversa nova" começa do zero. "Continua a conversa anterior" e "volta naquele papo do orçamento" reabrem uma antiga, e a IA lembra do que foi dito nela.
+- "O que a gente decidiu sobre o site semana passada?" procura nas antigas, sem sair desta.
+- **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
+- Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
+- Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
+- O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
+
+Para não guardar mais nada, diga "para de guardar as conversas" ou desligue em **Configurações > Memória**, onde também fica o botão que apaga todas.
+
 ### Memória e backup
 
 Ele guarda o que vale para depois: preferências, regras, decisões, projetos e **cada arquivo que criou**, com o caminho e o seu pedido. Nada expira. Em cada conversa a IA recebe só um resumo curto, e procura o resto quando precisa.
@@ -327,6 +340,22 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 **Pergunta sempre.** O cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Só o **Acesso total** dispensa. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
 
 Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
+
+### Seus agentes
+
+Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só dele. Ele trabalha em segundo plano enquanto você continua conversando, e entrega um relatório no fim.
+
+- "Cria um agente que revisa código": eu monto a ficha, você confere e salva. Dá para criar e editar em **Configurações > Seus agentes**.
+- "Manda o Revisor olhar a pasta D:\site": ele começa. "O que os agentes estão fazendo?", "como está o Revisor?" e "para o Revisor" também funcionam. "Para os agentes" encerra todos.
+- "O que ele achou?": o relatório entra na conversa, então dá para perguntar sobre ele.
+
+**Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 40 passos por pedido (60 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.
+
+**Permissões.** Valem as suas, sempre as de agora. O que eu perguntaria, ele também pergunta, em um cartão com o nome dele, que espera até 10 minutos. Agentes não veem a tela, não usam o mouse, não mudam ajustes e não criam outros agentes.
+
+**Custo.** Cada pedido gasta da IA escolhida, e um agente faz vários passos. Não é o mesmo que o Claude Code em segundo plano ("manda o Claude Code…") nem os agentes do Escritório 3D.
+
+O nome dos agentes, as instruções e o que eles fazem ficam só neste PC, e não entram no backup.
 
 ### Escritório 3D
 

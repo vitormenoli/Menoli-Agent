@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -65,6 +65,25 @@ const entrar = async () => {
   await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'retrato')).toBe(true));
   return c;
 };
+
+describe('histórico de conversas', () => {
+  it('a tela que abre de novo recebe a conversa de agora, que também está no disco', async () => {
+    const c = await entrar();
+    c.mandar({ tipo: 'falar', id: 'h1', texto: 'anota comprar tinta azul' });
+    await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'h1')).toBe(true));
+    const outra = await entrar();
+    await vi.waitFor(() => expect(outra.chegou.find((m) => m.tipo === 'conversa_aberta')).toMatchObject({ inicio: true, falas: [{ de: 'voce', texto: 'anota comprar tinta azul' }, { de: 'assistente' }] }));
+    outra.mandar({ tipo: 'conversas', busca: 'tinta' });
+    await vi.waitFor(() => expect(outra.chegou.find((m) => m.tipo === 'conversas')).toMatchObject({ total: 1, itens: [{ falas: 2 }] }));
+    expect(readFileSync(join(pasta, 'conversas', readdirSync(join(pasta, 'conversas')).find((n) => n.endsWith('.json'))!), 'utf8')).toContain('tinta azul');
+    outra.mandar({ tipo: 'nova_conversa' });
+    const limpa = await entrar();
+    limpa.mandar({ tipo: 'conversas', busca: '' });
+    await vi.waitFor(() => expect(limpa.chegou.some((m) => m.tipo === 'conversas')).toBe(true));
+    expect(limpa.chegou.some((m) => m.tipo === 'conversa_aberta')).toBe(false);
+    for (const x of [c, outra, limpa]) x.ws.close();
+  });
+});
 
 describe('memória e backup pela tela', () => {
   it('faz, baixa, restaura e procura, sem deixar sair da pasta', async () => {

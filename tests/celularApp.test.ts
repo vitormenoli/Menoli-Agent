@@ -56,6 +56,21 @@ describe('Menoli dentro do celular', () => {
     await vi.waitFor(() => expect(n.avisos).toHaveLength(0));
   });
 
+  it('guarda as conversas no aparelho, e outra abertura do app acha e reabre', async () => {
+    const { n, dizer, app } = await abrir();
+    await dizer('anota comprar tinta azul');
+    await vi.waitFor(() => expect([...n.arquivos.keys()].some((f) => f.startsWith('conversa-'))).toBe(true));
+    app.fechar();
+    const b = await abrir(n);
+    b.mandar({ tipo: 'conversas', busca: 'tinta' });
+    const { itens } = await b.chegou('conversas');
+    expect(itens).toHaveLength(1);
+    b.mandar({ tipo: 'conversa', fazer: 'abrir', id: itens[0]!.id });
+    expect((await b.chegou('conversa_aberta')).falas.map((f) => f.de)).toEqual(['voce', 'assistente']);
+    b.mandar({ tipo: 'conversa', fazer: 'apagar', id: itens[0]!.id });
+    await vi.waitFor(() => expect([...n.arquivos.keys()].some((f) => f.startsWith('conversa-'))).toBe(false));
+  });
+
   it('um lembrete que o sistema já mostrou não é repetido na volta', async () => {
     const { n, deposito, recebidas } = await abrir();
     deposito.mudar((d) => { d.lembretes.push({ id: 'a', texto: 'velho', quando: new Date(Date.now() - 3_600_000).toISOString(), avisado: false }, { id: 'b', texto: 'todo dia', quando: new Date(Date.now() - 3_600_000).toISOString(), avisado: false, repetir: 'diario' }); });

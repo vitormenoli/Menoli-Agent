@@ -49,6 +49,7 @@ const PEDIDOS: string[][] = [
   ['quero ouvir a opinião de outra inteligência sobre esse título', 'segunda_opiniao'],
   ['me avisa quando o download acabar', 'vigiar'],
   ['roda os testes do projeto no terminal', 'rodar_comando'],
+  ['cria um agente que revisa os meus roteiros', 'criar_agente'],
   ['faz o commit do que eu mudei', 'rodar_comando'],
   ['sobe o servidor com npm run dev', 'rodar_comando', 'parar_comando'],
   ['em que arquivo do projeto aparece o texto fale conosco?', 'procurar_texto'],
@@ -129,6 +130,9 @@ const PEDIDOS: string[][] = [
   ['me dá os tempos dos erros que marquei', 'ver_marcas'],
   ['em quais pastas você pode mexer?', 'ver_acessos'],
   ['você consegue usar o computador todo?', 'mudar_alcance'],
+  ['o que a gente decidiu sobre o site naquela conversa da semana passada?', 'procurar_conversas'],
+  ['volta naquele papo de ontem sobre o orçamento', 'abrir_conversa'],
+  ['chama esse papo de Ideias para o canal', 'renomear_conversa'],
 ];
 const tamanho = (fs: Ferramenta[]) => JSON.stringify(fs.map((f) => [f.nome, f.descricao, f.parametros])).length;
 

@@ -40,6 +40,8 @@ interface Estado {
   opinioes: Record<string, Opiniao[]>;
   passo: string;
   confirmacao: PedidoConfirmacao | null;
+  /** Os outros cartões. Os agentes trabalham juntos, então pode haver mais de um pedido. */
+  esperando: PedidoConfirmacao[];
   recados: Recado[];
   modelos: Record<string, { lista: string[]; erro?: string; carregando?: boolean }>;
   testes: Record<string, { ok?: boolean; texto: string }>;
@@ -79,7 +81,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
+  falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -134,21 +136,27 @@ export function refazer(corrigir: boolean): void {
   const id = u.fala.id.startsWith(GUARDADA) ? '' : u.fala.id.slice(0, -1);
   const veio = ultimo && u.fala.id === `${ultimo.id}v` ? ultimo : { texto: u.fala.texto, anexos: [], vistos: [] };
   enviar({ tipo: 'conversa', fazer: 'voltar_um', id });
-  mudar({ falas: falas.slice(0, falas.indexOf(u.fala)) });
+  // O relatório de um agente que chegou depois continua na tela.
+  const onde = falas.indexOf(u.fala);
+  const resposta = falas[onde + 1];
+  mudar({ falas: falas.filter((_, i) => i !== onde && !(i === onde + 1 && (resposta!.id === id || resposta!.id.startsWith(GUARDADA)))) });
   if (corrigir) mudar({ rascunho: { texto: veio.texto, anexos: veio.anexos }, janela: 'nenhuma' });
   else dizer(veio.texto, false, veio.anexos, veio.vistos);
 }
 
+const doAgente = (nome: string, texto: string): string => `Relatório do agente ${nome}:\n\n${texto}`;
 const GUARDADA = 'guardada-';
 let reabertas = 0;
 function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'ouviu' | 'passo'> {
   const n = ++reabertas;
   const fontes: Record<string, Fonte[]> = {};
-  const falas = guardadas.map((f, i): Fala => {
+  const falas = guardadas.flatMap((f, i): Fala[] => {
+    if (f.agente) return [];
+    const agente = guardadas[i - 1]?.agente;
     const id = `${GUARDADA}${n}-${i}`;
     if (f.fontes?.length) fontes[id] = [...f.fontes];
     const faltou = oQueFaltou(f);
-    return { id, de: f.de, texto: f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) };
+    return [{ id, de: f.de, texto: agente ? doAgente(agente, f.texto) : f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) }];
   });
   return { ...LIMPA, falas, fontes };
 }
@@ -215,8 +223,18 @@ export function receber(m: DoServidor): void {
       return { falas: [...s.falas.filter((x) => x.id !== m.id), f], gasto: s.gasto + (m.uso?.custoUsd ?? 0), ...(m.erro ? { erroAte: Date.now() + 2500 } : {}) };
     });
     case 'calado': return mudar((s) => ({ falas: s.falas.filter((f) => f.id !== `${m.id}v` && f.id !== m.id) }));
-    case 'confirmacao': return mudar({ confirmacao: m.pedido });
-    case 'confirmacao_fim': return void (ler().confirmacao?.id === m.id && mudar({ confirmacao: null }));
+    case 'confirmacao': return mudar(({ confirmacao: agora, esperando }) => {
+      if (!agora) return { confirmacao: m.pedido };
+      // O que a pessoa acabou de pedir passa na frente dos agentes.
+      return agora.agente && !m.pedido.agente ? { confirmacao: m.pedido, esperando: [agora, ...esperando] } : { esperando: [...esperando, m.pedido] };
+    });
+    case 'confirmacao_fim': return mudar(({ confirmacao: agora, esperando }) => {
+      const resto = esperando.filter((p) => p.id !== m.id);
+      return agora?.id === m.id ? { confirmacao: resto[0] ?? null, esperando: resto.slice(1) } : { esperando: resto };
+    });
+    case 'relatorio': return mudar((s) => ({
+      falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: doAgente(m.nome, m.texto), pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) }], gasto: s.gasto + (m.uso?.custoUsd ?? 0),
+    }));
     case 'aviso': return recado(m.titulo, m.texto, m.tom);
     case 'modelos': return mudar((s) => ({ modelos: { ...s.modelos, [m.provedor]: { lista: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } } }));
     case 'teste': return mudar((s) => ({ testes: { ...s.testes, [m.provedor]: { ok: m.ok, texto: m.texto } } }));

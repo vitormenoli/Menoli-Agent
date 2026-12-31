@@ -59,6 +59,8 @@ Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tem
 
 Ficam em `.menoli`, na sua pasta de usuário, ou em `MENOLI_DADOS`. A gravação usa arquivo temporário e troca de nome, para não deixar o arquivo pela metade.
 
+As conversas são um arquivo por conversa em `conversas/`. As regras ficam em `nucleo/conversas.ts`, que não sabe onde elas moram: o PC usa `servidor/conversas.ts`, e o celular, `src/celular/conversas.ts`.
+
 | Variável | Uso |
 |---|---|
 | `MENOLI_DADOS` | Pasta dos dados |

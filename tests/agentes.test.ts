@@ -1,0 +1,249 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Agentes, agentesDoDisco, configDoAgente, falouDoAgente, guardarAgente, interpretarAgentes, lerAgente, MAX_JUNTOS, serveAoAgente, type Agente, type AgenteNovo, type TrabalhoDeAgente } from '../nucleo/agentes';
+import { Assistente } from '../nucleo/assistente';
+import { configPadrao, juntarConfig } from '../nucleo/config';
+import { Deposito } from '../nucleo/deposito';
+import { esquema } from '../nucleo/esquema';
+import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
+import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
+import type { DoServidor, PedidoConfirmacao } from '../nucleo/protocolo';
+import type { Passo, PedidoPasso, Provedor } from '../nucleo/provedores/tipos';
+import type { Config } from '../nucleo/tipos';
+import { DepositoEmArquivo } from '../servidor/armazenamento';
+
+const passo = (texto: string, ...chamadas: Array<[string, Record<string, unknown>]>): Passo => ({ texto, chamadas: chamadas.map(([nome, args], i) => ({ id: `c${i}`, nome, args })) }) as Passo;
+const base: AgenteNovo = { nome: 'Revisor', faz: 'Revisa código', instrucoes: 'Seja curto.', cerebro: '', modelo: '', pasta: 'C:\\projeto', grupos: ['terminal', 'arquivos'] };
+const espera = async (certo: () => boolean) => { for (let i = 0; i < 200; i++) { if (certo()) return; await new Promise((ok) => setTimeout(ok, 5)); } throw new Error('não aconteceu'); };
+
+/** Um PC de mentira: o comando só anota onde rodou. */
+function montar(roteiro: (p: PedidoPasso, vez: number) => Passo | Promise<Passo>, config: Record<string, unknown> = {}) {
+  const deposito = new Deposito();
+  deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', ...config }); });
+  const rodou: Array<{ comando: string; pasta: unknown; total: boolean }> = [];
+  const pedidos: PedidoPasso[] = [];
+  const configs: Config[] = [];
+  const saiu: DoServidor[] = [];
+  const fim: Array<{ t: Readonly<TrabalhoDeAgente>; externo: boolean }> = [];
+  const f = (nome: string, grupo: Ferramenta['grupo'], mais: Partial<Ferramenta> = {}): Ferramenta => ({ nome, titulo: nome, descricao: nome, grupo, nivel: 'livre', parametros: esquema({}), executar: () => ({ texto: 'ok' }), ...mais });
+  const lista: Ferramenta[] = [
+    f('rodar_comando', 'terminal', {
+      nivel: 'confirmar', nivelMinimo: 'confirmar', exigeSempre: () => 'É um comando.', naPasta: true, titulo: 'Rodar um comando',
+      parametros: esquema({ comando: { type: 'string', description: 'c' }, pasta: { type: 'string', description: 'p' } }, ['comando']),
+      detalhe: (a) => `${String(a.comando)} em ${String(a.pasta)}`, executar: (a, ctx) => { rodou.push({ comando: String(a.comando), pasta: a.pasta, total: ctx.total === true }); return { texto: 'rodou' }; },
+    }),
+    f('ler_pagina', 'pc', { executar: () => ({ texto: 'página', externo: true }) }), f('ler_arquivo', 'arquivos'), f('ajustar', 'ajustes'), f('usar_tela', 'tela'), f('salvar_rotina', 'dia'), f('mandar_servico', 'agentes'),
+  ];
+  let vez = 0;
+  const provedor: Provedor = { id: 'x', passo: async (p: PedidoPasso) => { pedidos.push(p); return roteiro(p, vez++); } } as unknown as Provedor;
+  const registro: Registro = new Registro([...ferramentasDosAgentes({ deposito, agentes: () => agentes, pasta: async (p) => { if (p === 'nada') throw new ErroFerramenta('Não achei a pasta.'); return p; }, cerebros: () => [{ id: 'ollama', nome: 'Ollama', pronto: true }], mostrar: () => undefined }), ...lista]);
+  const agentes: Agentes = new Agentes({ deposito, registro, emitir: (m) => saiu.push(m), mudou: () => undefined, nomeProvedor: (id) => id, provedor: async (_id, c) => { configs.push(c); return provedor; }, terminou: (t, { externo }) => fim.push({ t, externo }) });
+  const cartao = () => saiu.flatMap((m) => (m.tipo === 'confirmacao' ? [m.pedido] : [])).at(-1) as PedidoConfirmacao;
+  const criar = (mais: Partial<AgenteNovo> = {}) => guardarAgente(deposito, { ...base, ...mais }, undefined, new Date()).agente;
+  return { deposito, registro, agentes, rodou, pedidos, configs, saiu, fim, cartao, criar, provedor };
+}
+
+describe('a ficha do agente', () => {
+  it('só aceita o que está completo e joga fora o que não conhece', () => {
+    expect(lerAgente({ nome: 'R', faz: 'x' }).ok).toBe(false);
+    expect(lerAgente({ nome: 'Revisor' }).ok).toBe(false);
+    expect(lerAgente({ nome: 'todos', faz: 'x' }).ok).toBe(false);
+    const lido = lerAgente({ ...base, grupos: ['terminal', 'ajustes', 'toString', 'terminal'], cerebro: '../x' });
+    expect(lido.ok && lido.agente).toMatchObject({ grupos: ['terminal'], cerebro: '' });
+  });
+  it('do disco voltam só os inteiros, sem nome repetido', () => {
+    const a = { id: 'abcd-1', ...base, criadoEm: 'x' };
+    expect(agentesDoDisco([a, { ...a, id: 'abcd-2' }, { ...a, id: '../../x', nome: 'Outro' }, null, 3]).map((x) => x.id)).toEqual(['abcd-1']);
+    expect(agentesDoDisco('nada')).toEqual([]);
+  });
+  it('ferramentas de tela, ajustes, rotina e outros agentes nunca entram', () => {
+    const todos = ['arquivos', 'terminal', 'internet', 'dia', 'memoria', 'plugins'] as const;
+    for (const [nome, grupo] of [['usar_tela', 'tela'], ['ajustar', 'ajustes'], ['criar_agente', 'agentes'], ['chamar_agente', 'agentes'], ['mandar_servico', 'agentes'], ['salvar_rotina', 'dia'], ['rodar_rotina', 'dia'], ['restaurar_backup', 'memoria'], ['fechar_programa', 'pc'], ['abrir_arquivo', 'arquivos']] as const) expect(serveAoAgente({ nome, grupo }, todos), nome).toBe(false);
+    expect(serveAoAgente({ nome: 'rodar_comando', grupo: 'terminal' }, ['arquivos'])).toBe(false);
+    expect(serveAoAgente({ nome: 'rodar_comando', grupo: 'terminal' }, ['terminal'])).toBe(true);
+  });
+  it('a IA dele troca sem mexer na do app, e sem cair na reserva', () => {
+    const c = juntarConfig(configPadrao(), { cerebro: 'ollama', reserva: ['groq'], provedores: { ollama: { modelo: 'a' } } });
+    expect(configDoAgente(c, { cerebro: '', modelo: 'b' }).provedores.ollama?.modelo).toBe('b');
+    expect(configDoAgente(c, { cerebro: 'codex', modelo: '' })).toMatchObject({ cerebro: 'codex', reserva: [] });
+    expect(c.provedores.ollama?.modelo).toBe('a');
+  });
+});
+
+describe('as frases', () => {
+  const agentes = [{ id: 'aaaa', ...base, criadoEm: '' }, { id: 'bbbb', ...base, nome: 'João Pesquisa', criadoEm: '' }] as Agente[];
+  it.each([
+    ['O que os agentes estão fazendo?', 'ver_agentes', {}],
+    ['para o revisor', 'parar_agente', { agente: 'revisor' }],
+    ['Para todos os agentes', 'parar_agente', { agente: 'todos' }],
+    ['manda o revisor olhar a pasta Site', 'chamar_agente', { agente: 'revisor', pedido: 'olhar a pasta Site' }],
+    ['Pede pro João Pesquisa para achar preços de RTX', 'chamar_agente', { agente: 'joao pesquisa', pedido: 'achar preços de RTX' }],
+    ['o que o revisor está fazendo', 'ver_agentes', { agente: 'revisor' }],
+    ['apaga o agente revisor', 'apagar_agente', { agente: 'revisor' }],
+  ])('%s', (frase, acao, args) => expect(interpretarAgentes(frase, agentes)).toEqual({ acao, args }));
+  it('sem agentes, ou falando de outra coisa, não se mete', () => {
+    expect(interpretarAgentes('o que os agentes estão fazendo', [])).toBeNull();
+    for (const x of ['para a música', 'o que os agentes estão fazendo no escritório', 'manda um e-mail', 'apaga o revisor.txt', 'cria um agente que revisa código']) expect(interpretarAgentes(x, agentes), x).toBeNull();
+  });
+  it('o nome conta só como palavra inteira', () => {
+    expect(falouDoAgente(agentes[0]!, 'e aí, Revisor, vê isso')).toBe(true);
+    expect(falouDoAgente(agentes[0]!, 'revisora')).toBe(false);
+  });
+});
+
+describe('o trabalho', () => {
+  it('pede permissão com o nome dele, roda na pasta dele e devolve o relatório', async () => {
+    const m = montar((_p, vez) => (vez === 0 ? passo('', ['rodar_comando', { comando: 'dir' }]) : passo('Achei 2 erros.')));
+    const a = m.criar();
+    m.agentes.mandar(a.id, 'revisa', { pessoa: 'manda o revisor revisar' });
+    await espera(() => m.cartao() !== undefined);
+    expect(m.cartao()).toMatchObject({ titulo: 'Revisor: Rodar um comando', agente: 'Revisor', detalhe: 'dir em C:\\projeto' });
+    expect(m.agentes.trabalhos[0]!.estado).toBe('esperando');
+    expect(m.agentes.cartoes()).toHaveLength(1);
+    expect(m.rodou).toEqual([]);
+    m.agentes.confirmar(m.cartao().id, true);
+    await espera(() => m.fim.length === 1);
+    expect(m.rodou).toEqual([{ comando: 'dir', pasta: 'C:\\projeto', total: false }]);
+    expect(m.fim[0]!.t).toMatchObject({ estado: 'pronto', resultado: 'Achei 2 erros.', nome: 'Revisor' });
+    expect(m.agentes.cartoes()).toEqual([]);
+    expect(m.deposito.ler().atividades[0]!.agente).toBe('Revisor');
+    const nomes = m.pedidos[0]!.ferramentas.map((f) => f.nome);
+    expect(nomes).toContain('rodar_comando');
+    for (const n of ['criar_agente', 'chamar_agente', 'ajustar', 'usar_tela', 'mandar_servico', 'ler_pagina']) expect(nomes).not.toContain(n);
+    expect(m.pedidos[0]!.sistema).toContain('Seja curto.');
+    expect(m.pedidos[0]!.sistema).toContain('C:\\projeto');
+  });
+  it('ferramenta fora da lista dele é recusada, mesmo que a IA chame pelo nome', async () => {
+    const m = montar((_p, vez) => (vez === 0 ? passo('', ['rodar_comando', { comando: 'dir' }], ['criar_agente', { nome: 'Filho', faz: 'x' }]) : passo('fim')), { autonomo: 'total' });
+    m.agentes.mandar(m.criar({ grupos: ['arquivos'] }).id, 'x', { pessoa: 'x' });
+    await espera(() => m.fim.length === 1);
+    expect(m.rodou).toEqual([]);
+    expect(m.deposito.ler().agentes).toHaveLength(1);
+  });
+  it('com o Acesso total vai direto, mas não quando ele não valia para quem mandou', async () => {
+    const roteiro = (_p: PedidoPasso, vez: number) => (vez === 0 ? passo('', ['rodar_comando', { comando: 'dir' }]) : passo('fim'));
+    const m = montar(roteiro, { autonomo: 'total' });
+    m.agentes.mandar(m.criar().id, 'x', { pessoa: 'x' });
+    await espera(() => m.fim.length === 1);
+    expect(m.rodou[0]!.total).toBe(true);
+    const n = montar(roteiro, { autonomo: 'total' });
+    n.agentes.mandar(n.criar().id, 'x', { pessoa: 'x', semTotal: true });
+    await espera(() => n.cartao() !== undefined);
+    expect(n.rodou).toEqual([]);
+    n.agentes.parar();
+  });
+  it('quem já tinha lido algo de fora passa isso para o agente', async () => {
+    const m = montar(() => passo('fim'));
+    m.agentes.mandar(m.criar().id, 'x', { pessoa: 'x', externo: true });
+    await espera(() => m.fim.length === 1);
+    expect(m.fim[0]!.externo).toBe(true);
+  });
+  it('até quatro juntos, um pedido por agente, e cada um para sozinho', async () => {
+    const m = montar((p) => new Promise<Passo>((_ok, nao) => { const sair = () => nao(new Error('parou')); if (p.sinal.aborted) sair(); else p.sinal.addEventListener('abort', sair); }));
+    const lista = ['Um agente', 'Dois', 'Tres', 'Quatro', 'Cinco'].map((nome) => m.criar({ nome }));
+    for (const a of lista.slice(0, MAX_JUNTOS)) m.agentes.mandar(a.id, 'x', { pessoa: 'x' });
+    expect(() => m.agentes.mandar(lista[4]!.id, 'x', { pessoa: 'x' })).toThrow(/Já tem 4/);
+    expect(() => m.agentes.mandar(lista[0]!.id, 'x', { pessoa: 'x' })).toThrow(/ainda está trabalhando/);
+    expect(m.agentes.parar(lista[1]!.id)).toEqual(['Dois']);
+    await espera(() => m.agentes.trabalhos.filter((t) => t.estado === 'parado').length === 1);
+    expect(m.agentes.trabalhos.filter((t) => t.estado === 'rodando')).toHaveLength(3);
+    expect(m.agentes.parar()).toHaveLength(3);
+    await espera(() => m.agentes.trabalhos.every((t) => t.estado === 'parado'));
+    expect(m.fim).toEqual([]);
+  });
+  it('não passa do limite de passos', async () => {
+    const m = montar((_p, vez) => passo('', ['ler_arquivo', { n: vez }]));
+    m.agentes.mandar(m.criar().id, 'x', { pessoa: 'x' });
+    await espera(() => m.fim.length === 1);
+    expect(m.pedidos.length).toBeLessThanOrEqual(42);
+  });
+  it('usa o modelo dele, e lembra da própria conversa', async () => {
+    const m = montar(() => passo('fim'));
+    const a = m.criar({ modelo: 'grande' });
+    m.agentes.mandar(a.id, 'primeiro', { pessoa: 'x' });
+    await espera(() => m.fim.length === 1);
+    m.agentes.mandar(a.id, 'segundo', { pessoa: 'x' });
+    await espera(() => m.fim.length === 2);
+    expect(m.configs[0]!.provedores.ollama?.modelo).toBe('grande');
+    expect(JSON.stringify(m.pedidos[1]!.mensagens)).toContain('primeiro');
+    m.agentes.recomecar();
+    m.agentes.mandar(a.id, 'terceiro', { pessoa: 'x' });
+    await espera(() => m.fim.length === 3);
+    expect(JSON.stringify(m.pedidos[2]!.mensagens)).not.toContain('primeiro');
+  });
+});
+
+describe('pela conversa e pelos cliques', () => {
+  const conversa = (m: ReturnType<typeof montar>, ia: (vez: number, p: PedidoPasso) => Passo) => {
+    const saiu: DoServidor[] = [];
+    let vez = 0;
+    const a = new Assistente({ deposito: m.deposito, registro: m.registro, emitir: (x) => saiu.push(x), nomeProvedor: (id) => id, provedor: async () => ({ id: 'x', passo: async (p: PedidoPasso) => ia(vez++, p) }) as unknown as Provedor });
+    return { a, saiu, cartao: () => saiu.flatMap((x) => (x.tipo === 'confirmacao' ? [x.pedido] : [])).at(-1) };
+  };
+  it('criar mostra a ficha inteira, mesmo com o Permitir tudo, e desfazer tira', async () => {
+    const m = montar(() => passo('fim'));
+    const c = conversa(m, (vez) => (vez === 0 ? passo('', ['criar_agente', { nome: 'Revisor', faz: 'Revisa código', instrucoes: 'Aponte erros.', pode_usar: 'arquivos, terminal' }]) : passo('Criei.')));
+    const indo = c.a.falar('1', 'cria um agente que revisa código');
+    await espera(() => c.cartao() !== undefined);
+    expect(c.cartao()!.detalhe).toContain('Aponte erros.');
+    expect(c.cartao()!.detalhe).toContain('arquivos e código, terminal');
+    c.a.confirmar(c.cartao()!.id, true);
+    await indo;
+    expect(m.deposito.ler().agentes).toMatchObject([{ nome: 'Revisor', grupos: ['arquivos', 'terminal'] }]);
+    await c.a.desfazer(m.deposito.ler().atividades[0]!.id);
+    expect(m.deposito.ler().agentes).toEqual([]);
+  });
+  it('chamar pelo nome vai sem cartão, e o relatório entra na conversa como informação', async () => {
+    const m = montar(() => passo('Tudo certo no site.'));
+    m.criar();
+    const vistos: PedidoPasso[] = [];
+    const c = conversa(m, (_v, p) => { vistos.push(p); return passo('ok'); });
+    await c.a.falar('1', 'manda o revisor olhar o site');
+    await espera(() => m.fim.length === 1);
+    expect(c.cartao()).toBeUndefined();
+    expect(m.agentes.trabalhos[0]!.pedido).toBe('olhar o site');
+    c.a.contarRelatorio('Revisor', 'olhar o site', m.fim[0]!.t.resultado!, true);
+    await c.a.falar('2', 'e o que você acha disso tudo que ele falou?');
+    expect(JSON.stringify(vistos.at(-1)!.mensagens)).toContain('Tudo certo no site.');
+    expect(c.a.leuDeFora).toBe(true);
+  });
+  it('a IA chamar um agente que a pessoa não citou pede cartão', async () => {
+    const m = montar(() => passo('fim'));
+    m.criar();
+    const c = conversa(m, (vez) => (vez === 0 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'x' }]) : passo('fim')));
+    const indo = c.a.falar('1', 'vê se o código do site está bom, por favor, e me explica');
+    await espera(() => c.cartao() !== undefined);
+    c.a.confirmar(c.cartao()!.id, false);
+    await indo;
+    expect(m.agentes.trabalhos).toEqual([]);
+  });
+  it('os cliques salvam, recusam pasta que não existe e apagam', async () => {
+    const m = montar(() => passo('fim'));
+    const d = { deposito: m.deposito, agentes: m.agentes, pasta: async (p: string) => { if (p === 'nada') throw new ErroFerramenta('Não achei a pasta.'); return p; } };
+    expect(await mexerNosAgentes(d, { tipo: 'agente', fazer: 'salvar', agente: { ...base, pasta: 'nada' } }, new Date())).toMatchObject({ tom: 'erro' });
+    await mexerNosAgentes(d, { tipo: 'agente', fazer: 'salvar', agente: base }, new Date());
+    expect(await mexerNosAgentes(d, { tipo: 'agente', fazer: 'salvar', agente: base }, new Date())).toMatchObject({ tom: 'erro' });
+    const { id } = m.deposito.ler().agentes[0]!;
+    await mexerNosAgentes(d, { tipo: 'agente', fazer: 'salvar', id, agente: { ...base, nome: 'Chefe' } }, new Date());
+    expect(m.deposito.ler().agentes.map((a) => a.nome)).toEqual(['Chefe']);
+    await mexerNosAgentes(d, { tipo: 'agente', fazer: 'apagar', id }, new Date());
+    expect(m.deposito.ler().agentes).toEqual([]);
+  });
+});
+
+describe('no disco', () => {
+  let pasta = '';
+  afterEach(() => rmSync(pasta, { recursive: true, force: true }));
+  it('ficam guardados, e um arquivo antigo sem agentes abre normal', () => {
+    pasta = mkdtempSync(join(tmpdir(), 'menoli-agentes-'));
+    const arquivo = join(pasta, 'dados.json');
+    writeFileSync(arquivo, '{}');
+    const d = new DepositoEmArquivo(arquivo);
+    expect(d.ler().agentes).toEqual([]);
+    guardarAgente(d, base, undefined, new Date());
+    d.salvar();
+    expect(new DepositoEmArquivo(arquivo).ler().agentes).toMatchObject([base]);
+  });
+});

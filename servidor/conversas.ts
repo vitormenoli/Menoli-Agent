@@ -24,7 +24,13 @@ export class ConversasNaPasta implements Prateleira {
     const certo = this.onde(id);
     await mkdir(this.pasta, { recursive: true, mode: 0o700 });
     await writeFile(`${certo}.novo`, texto, { mode: 0o600, flush: true });
-    await rename(`${certo}.novo`, certo);
+    // No Windows, a troca é recusada enquanto alguém lê o arquivo: a busca do próprio app ou o antivírus.
+    for (let vez = 1; ; vez++) {
+      try { return await rename(`${certo}.novo`, certo); } catch (e) {
+        if (vez > 5 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+        await new Promise((ok) => setTimeout(ok, vez * 40));
+      }
+    }
   }
   async apagar(id: string): Promise<void> { await rm(this.onde(id), { force: true }); }
 }

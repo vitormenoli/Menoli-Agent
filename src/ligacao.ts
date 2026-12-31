@@ -30,7 +30,7 @@ export function ligar(token: string): void {
     ws.onclose = (e) => {
       clearTimeout(mudez);
       if (e.code === 4401) return useEstado.setState({ ligado: 'sem-token' });
-      useEstado.setState({ ligado: 'caiu', servidor: 'dormindo', confirmacao: null });
+      useEstado.setState({ ligado: 'caiu', servidor: 'dormindo', confirmacao: null, esperando: [] });
       setTimeout(conectar, espera);
       espera = Math.min(espera * 2, 8000);
     };

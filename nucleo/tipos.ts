@@ -1,3 +1,4 @@
+import type { Agente } from './agentes';
 import type { ConfigGravador } from './captura';
 import type { ConfigLimites } from './limites';
 import type { Habilidades } from './habilidades';
@@ -40,6 +41,8 @@ export interface Rotina {
 
 export interface Atividade {
   id: string;
+  /** Nome do agente que fez, quando não foi ele mesmo. */
+  agente?: string;
   quando: string;
   ferramenta: string;
   titulo: string;
@@ -231,6 +234,8 @@ export interface Dados {
   fatos: Fato[];
   rotinas: Rotina[];
   habilidades: Habilidades;
+  /** Os ajudantes que a pessoa criou. */
+  agentes: Agente[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

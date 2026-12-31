@@ -18,7 +18,7 @@ const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
 const CRESCE = 26_500;
-const CRESCE_LOCAL = 22_200;
+const CRESCE_LOCAL = 23_000;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
@@ -41,6 +41,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mexer_janela|mudar_aba|fechar_aba|fechar_programa)$/, ['listar_janelas']],
   [/^(?:rodar|apagar|agendar)_rotina$/, ['listar_rotinas']],
   [/^(?:mudar_forma|ver_formas)$/, ['se_desenhar']],
+  [/^(?:criar|chamar|apagar|parar)_agente$/, ['ver_agentes']],
   [/^mudar_(?:pastas|agente|alcance)$/, ['ver_acessos']],
 ];
 
@@ -118,7 +119,12 @@ function ficha(f: Ferramenta): Map<string, number> {
   return m;
 }
 
-const tamanho = (f: DescricaoFerramenta): number => JSON.stringify({ n: f.nome, d: f.descricao, p: f.parametros }).length;
+const tamanhos = new WeakMap<object, number>();
+const tamanho = (f: DescricaoFerramenta): number => {
+  let n = tamanhos.get(f);
+  if (n === undefined) tamanhos.set(f, (n = JSON.stringify({ n: f.nome, d: f.descricao, p: f.parametros }).length));
+  return n;
+};
 
 /** As ferramentas de um pedido e as que ficaram guardadas. `abertas` é a lista do pedido anterior da mesma conversa; `usadas`, as que a IA chamou, da mais nova para a mais antiga; `citadas`, um texto que manda usar alguma pelo nome. */
 export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; antes?: string; abertas?: readonly string[]; usadas?: readonly string[]; citadas?: string; local?: boolean }): { abertas: Ferramenta[]; guardadas: Ferramenta[] } {
@@ -147,13 +153,16 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
 
   // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim, de uma vez.
   if (p.abertas?.length) {
-    const vai = new Set(pelosNomes(p.abertas));
     const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * minimo);
     // Se as duas que mais combinam já estão abertas, a lista fica como está: mudar uma só já faz muito modelo local reler tudo.
-    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !vai.has(x.f));
-    const fortes = falta ? notas.slice(0, FORTES).filter(forte(0.35)).map((x) => x.f) : [];
-    for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
-    if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
+    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !p.abertas!.includes(x.f.nome));
+    // Perto do limite, entram só as que mais combinam: ainda é bem melhor do que recomeçar.
+    for (const quantasFortes of falta ? [FORTES, 4, 2] : [0]) {
+      const vai = new Set(pelosNomes(p.abertas));
+      const fortes = notas.slice(0, quantasFortes).filter(forte(0.35)).map((x) => x.f);
+      for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
+      if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
+    }
   }
 
   const vai = new Set([...pelosNomes(SEMPRE), ...pelosNomes(p.usadas?.slice(0, 8) ?? []), ...citadas]);

@@ -257,6 +257,24 @@ describe('com o assistente', () => {
     expect(lugar.tudo.size).toBe(0);
   });
 
+  it('o relatório de um agente entra no histórico e não é o pedido que se corrige', async () => {
+    await a.falar('1', 'pede para o agente ver os preços');
+    a.contarRelatorio('Pesquisador', 'ver os preços', 'Custa R$ 10.', true);
+    const c = conversas.aberta!;
+    expect(c).toMatchObject({ titulo: 'Pede para o agente ver os preços', externo: true });
+    expect(c.falas[2]).toMatchObject({ de: 'voce', agente: 'Pesquisador', texto: 'ver os preços' });
+    a.novaConversa();
+    await a.retomar(c.id);
+    await a.falar('2', 'e agora?');
+    expect(vistos.at(-1)!.mensagens.map((m) => m.papel)).toEqual(['usuario', 'assistente', 'usuario', 'assistente', 'usuario']);
+    expect(JSON.stringify(vistos.at(-1)!.mensagens[2])).toMatch(/não é a pessoa falando.*Custa R\$ 10/);
+    a.voltarUm('2');
+    a.novaConversa();
+    await a.retomar(c.id);
+    a.voltarUm('');
+    expect(conversas.aberta!.falas.map((f) => f.texto)).toEqual(['ver os preços', 'Custa R$ 10.']);
+  });
+
   it('entende os pedidos falados', async () => {
     await a.falar('1', 'ideias para o jardim da varanda');
     await a.falar('2', 'chama essa conversa de plantas');

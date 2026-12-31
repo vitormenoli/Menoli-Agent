@@ -348,10 +348,13 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
 
 function Confirmacao() {
   const p = useEstado((s) => s.confirmacao);
+  const quantos = useEstado((s) => s.esperando.length);
   const nao = useRef<HTMLButtonElement>(null);
-  useEffect(() => { nao.current?.focus(); }, [p?.id]);
+  const desde = useRef(0);
+  useEffect(() => { desde.current = Date.now(); nao.current?.focus(); }, [p?.id]);
   if (!p) return null;
-  const responder = (aceita: boolean) => enviar({ tipo: 'confirmar', id: p.id, aceita });
+  // Um cartão pode entrar no lugar do outro bem na hora do clique: o sim só vale depois de dar tempo de ler.
+  const responder = (aceita: boolean) => { if (!aceita || Date.now() - desde.current > 700) enviar({ tipo: 'confirmar', id: p.id, aceita }); };
   return (
     <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); responder(false); } }}>
       <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
@@ -360,10 +363,11 @@ function Confirmacao() {
         {p.motivo && <p className="motivo">{p.motivo}</p>}
         <pre id="conf-d">{p.detalhe}</pre>
         <footer>
+          {quantos > 0 && <small className="mais">{quantos === 1 ? 'Mais 1 pedido depois deste' : `Mais ${quantos} pedidos depois deste`}</small>}
           <button ref={nao} onClick={() => responder(false)}>Não</button>
           <button className="principal" onClick={() => responder(true)}>{p.botao ?? 'Autorizar uma vez'}</button>
         </footer>
-        <i className="prazo" key={p.id} />
+        {!p.agente && <i className="prazo" key={p.id} />}
       </section>
     </div>
   );
