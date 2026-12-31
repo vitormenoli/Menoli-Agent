@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { ate, contagem, conversa, dormir, iaDeMentira, igual, verdade } from '../apoio.mjs';
+import { ate, contagem, conversa, dormir, iaDeMentira, igual, mandarNoPc, verdade } from '../apoio.mjs';
 
 const APP = 'com.vitormenoli.menoli';
 const fotos = resolve(process.argv[2] ?? 'fotos-iphone');
@@ -182,6 +182,8 @@ await teste('sem a permissão do microfone ele diz por quê, e não cai', async 
   igual((await pedir('ouvir', { n: 1, lang: 'pt-BR', local: false })).erro, 'negado');
   igual((await pedir('nao_existe_mesmo')).erro, 'nao_existe');
 });
+
+await teste('conecta no PC e manda nele', () => mandarNoPc(js, conversa(js), '127.0.0.1', foto));
 
 await teste('nenhum erro na página até aqui', semErros);
 

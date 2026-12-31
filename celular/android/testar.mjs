@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { ate, contagem, conversa, dormir, iaDeMentira, igual, verdade } from '../apoio.mjs';
+import { ate, contagem, conversa, dormir, iaDeMentira, igual, mandarNoPc, verdade } from '../apoio.mjs';
 
 const APP = 'com.vitormenoli.menoli';
 const ALVO = 'com.vitormenoli.alvo';
@@ -303,6 +303,8 @@ if (sdk >= 30) {
     await respondeu(/sumiu da tela|Parei|parou/);
   });
 }
+
+await teste('conecta no PC e manda nele', () => mandarNoPc(js, conversa(js), '10.0.2.2', foto));
 
 await teste('nenhum erro na página até aqui', async () => { igual(erros, []); });
 await teste('nenhuma queda do aplicativo', async () => { const q = adb('logcat', '-d', '-b', 'crash'); verdade(!q.includes(APP), q.slice(0, 1500)); });

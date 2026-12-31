@@ -1,5 +1,9 @@
 // O que os testes do Android e do iPhone têm em comum: a IA de mentira, a espera e a conversa com a página.
+import { mkdtempSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export async function ate(oQue, f, ms = 45_000) {
@@ -62,6 +66,54 @@ export function conversa(js) {
       await dormir(500);
     },
   };
+}
+
+/** Liga o servidor do PC neste computador, sem tela nenhuma. */
+async function ligarPc() {
+  const { build } = await import('esbuild');
+  const pasta = mkdtempSync(join(tmpdir(), 'menoli-pc-codigo-'));
+  symlinkSync(resolve('node_modules'), join(pasta, 'node_modules'), 'junction');
+  await build({ entryPoints: ['celular/pcDeTeste.ts'], outfile: join(pasta, 'pc.mjs'), bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'error' });
+  return (await import(pathToFileURL(join(pasta, 'pc.mjs')).href)).pcDeTeste();
+}
+
+/** Da aba "Meu PC" até o programa abrir lá, com a rede do celular de verdade no meio. `endereco`: onde o celular acha este computador. */
+export async function mandarNoPc(js, c, endereco, foto) {
+  const clicar = (texto) => js(`(() => { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent === ${JSON.stringify(texto)}); if (!b || b.disabled) return false; b.click(); return true; })()`);
+  const rede = (await c.pedir('rede_local')).ok;
+  verdade(rede.nome && rede.enderecos.every((e) => /^(?:10|172|192)\./.test(e)), `Rede estranha: ${JSON.stringify(rede)}`);
+  console.log(`      na rede: ${rede.enderecos.length ? 'com endereço da casa' : 'sem endereço da casa'}`);
+  const pc = await ligarPc();
+  try {
+    pc.comecar();
+    await ate('o PC esperar o celular', () => pc.elo()?.situacao === 'ligado' && pc.elo().ate > 0);
+    await c.abrirConfiguracoes();
+    await ate('a aba Meu PC', () => clicar('Meu PC'));
+    await ate('o campo do endereço', () => js(`(() => { const i = document.querySelector('[aria-label="Endereço do PC"]'); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(endereco)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`));
+    await ate('o botão de conectar', () => clicar('Conectar'));
+    const numero = await ate('o número no celular', () => js(`document.querySelector('dialog output.codigo')?.textContent ?? ''`));
+    igual((await ate('o número no PC', () => pc.elo()?.pedido)).numero, numero, 'Os números não batem.');
+    await foto('pc-numero');
+    await ate('confirmar no celular', () => clicar('É igual'));
+    pc.aceitar();
+    await ate('a conexão', () => js(`menoliTeste.estado().retrato.meuPc?.situacao === 'ligado'`));
+    igual(pc.elo().celulares.map((x) => x.aqui), [true]);
+    await foto('pc-conectado');
+    await js('document.querySelector("dialog[open]").dispatchEvent(new Event("cancel", { cancelable: true }))');
+    await c.dizer('abre o discord');
+    await c.respondeu(/Abrindo/);
+    igual(pc.abertos, ['discord']);
+    await c.dizer('fecha o discord');
+    const cartao = await c.cartao(true);
+    verdade(cartao.onde, 'O cartão não diz que é no PC.');
+    await c.respondeu(/Fechei/);
+    igual(pc.fechados, ['discord']);
+    await foto('pc-mandou');
+    await c.dizer('volta para o celular');
+    await ate('voltar para o celular', () => js('menoliTeste.estado().retrato.meuPc.conversando === false'));
+    await c.enviar({ tipo: 'meu_pc', fazer: 'esquecer' });
+    await ate('esquecer o PC', () => js(`menoliTeste.estado().retrato.meuPc.nome === ''`));
+  } finally { await pc.fechar(); }
 }
 
 /** Um teste que falha conta o motivo e deixa os outros seguirem. */
