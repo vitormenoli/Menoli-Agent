@@ -213,6 +213,7 @@ export function ferramentasDoDia(): Ferramenta[] {
         const antes = a.avisar === undefined ? AVISA_ANTES : lerMinutos(a.avisar);
         const avisar = avisarQue(inicio, antes, ctx.agora());
         if (avisar !== AVISA_ANTES) c.avisar = avisar;
+        if (a.avisar === undefined && avisar !== AVISA_ANTES) c.curto = true;
         ctx.deposito.mudar((d) => { d.compromissos.push(c); d.compromissos.sort(ordenar); });
         return { texto: `Marquei ${c.titulo}, ${falarQuando(inicio, ctx.agora())}.${a.avisar === undefined ? '' : ` Aviso ${falarAntes(avisar)}.`}`, desfazer: () => { ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x.id !== c.id); }); return `Desmarquei ${c.titulo}.`; } };
       },
@@ -250,8 +251,9 @@ export function ferramentasDoDia(): Ferramenta[] {
         type Item = { nome: string; antes: string; por(iso: string): void };
         const itens: Item[] = [
           ...compromissos.filter((c) => new Date(c.inicio).getTime() > h.getTime() - 12 * 3_600_000).map((c): Item => ({ nome: c.titulo, antes: c.inicio, por: (iso) => ctx.deposito.mudar((d) => {
-            const avisar = avisarQue(new Date(iso), a.avisar === undefined ? c.avisar ?? AVISA_ANTES : lerMinutos(a.avisar), h);
-            d.compromissos = d.compromissos.map((x) => (x.id !== c.id ? x : iso === c.inicio ? c : { id: c.id, titulo: c.titulo, inicio: iso, ...(avisar === AVISA_ANTES ? {} : { avisar }) })).sort(ordenar);
+            const antes = a.avisar !== undefined ? lerMinutos(a.avisar) : c.curto ? AVISA_ANTES : c.avisar ?? AVISA_ANTES;
+            const avisar = avisarQue(new Date(iso), antes, h);
+            d.compromissos = d.compromissos.map((x) => (x.id !== c.id ? x : iso === c.inicio ? c : { id: c.id, titulo: c.titulo, inicio: iso, ...(avisar === AVISA_ANTES ? {} : { avisar }), ...(a.avisar === undefined && antes === AVISA_ANTES && avisar !== antes ? { curto: true as const } : {}) })).sort(ordenar);
           }) })),
           ...lembretes.filter((l) => !l.avisado).map((l): Item => ({ nome: l.texto, antes: l.quando, por: (iso) => ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.map((x) => (x.id === l.id ? { ...x, quando: iso, ...(x.repetir === 'mensal' ? { noDia: new Date(iso).getDate() } : {}) } : x)); }) })),
         ];

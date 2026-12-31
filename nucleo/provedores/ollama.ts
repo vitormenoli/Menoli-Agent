@@ -23,6 +23,7 @@ export async function passoNoOllama(pedir: Pedir, opcoes: { think?: boolean | st
   let pensou = '';
   let uso: Uso | undefined;
   let acabou = false;
+  let cortado = false;
   const cruas: NonNullable<Fala['tool_calls']> = [];
   for await (const t of linhas(r.body)) {
     if (t.error) throw new ErroProvedor('servidor', `O Ollama parou: ${t.error.slice(0, 200)}`);
@@ -30,7 +31,7 @@ export async function passoNoOllama(pedir: Pedir, opcoes: { think?: boolean | st
     if (parte) { texto += parte; p.aoTexto(parte); }
     pensou += t.message?.thinking ?? '';
     for (const c of t.message?.tool_calls ?? []) if (c.function?.name) cruas.push(c);
-    if (t.done) { acabou = true; uso = { entrada: t.prompt_eval_count ?? 0, saida: t.eval_count ?? 0 }; }
+    if (t.done) { acabou = true; cortado = t.done_reason === 'length'; uso = { entrada: t.prompt_eval_count ?? 0, saida: t.eval_count ?? 0 }; }
   }
   if (!acabou) throw new ErroProvedor('rede', 'A resposta foi cortada no meio.');
   return {
@@ -39,6 +40,7 @@ export async function passoNoOllama(pedir: Pedir, opcoes: { think?: boolean | st
     // Quem raciocina precisa receber de volta o que pensou para continuar o mesmo pedido.
     nativo: { role: 'assistant', content: texto, ...(pensou ? { thinking: pensou } : {}), ...(cruas.length ? { tool_calls: cruas } : {}) },
     ...(uso ? { uso } : {}),
+    ...(cortado ? { cortado } : {}),
   };
 }
 

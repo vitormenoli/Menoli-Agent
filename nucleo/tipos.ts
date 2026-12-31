@@ -21,7 +21,7 @@ export type EstadoNucleo = 'dormindo' | 'ouvindo' | 'pensando' | 'falando' | 'tr
 
 export interface Tarefa { id: string; texto: string; feita: boolean; criadaEm: string; feitaEm?: string }
 export interface Lembrete { id: string; texto: string; quando: string; avisado: boolean; repetir?: 'diario' | 'semanal' | 'mensal'; /** O dia do mês, no mensal. */ noDia?: number; /** Minutos entre um aviso e outro. */ cada?: number; /** Só avisa entre estas horas do dia. */ entre?: [number, number] }
-export interface Compromisso { id: string; titulo: string; inicio: string; /** Minutos antes para avisar. Sem isto, 10. */ avisar?: number; avisado?: true }
+export interface Compromisso { id: string; titulo: string; inicio: string; /** Minutos antes para avisar. Sem isto, 10. */ avisar?: number; /** Foi marcado para daqui a pouco, e o aviso encurtou sozinho. Ao remarcar, volta ao padrão. */ curto?: true; avisado?: true }
 export interface Nota { id: string; texto: string; criadaEm: string }
 export interface Fato { id: string; texto: string; criadoEm: string }
 

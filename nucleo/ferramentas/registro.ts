@@ -183,6 +183,8 @@ export function conferirArgs(f: Pick<Ferramenta, 'parametros' | 'deFora'>, cru: 
   return v.ok ? { ok: true, args: { dados: JSON.stringify(v.args) } } : v;
 }
 
+const MAIS_QUE_NOME = /[\\/]|(?:,| e) (?:usa|use|coloca|coloque|poe|bota|segue|siga|abre|abra|cria|crie|faz|faca|me|depois|com) |,? com (?:a|as|essa|estas?|essas) (?:pasta|instruc)/;
+
 export class Registro {
   private readonly mapa = new Map<string, Ferramenta>();
 
@@ -212,6 +214,8 @@ export class Registro {
         if (!m) continue;
         const args: Args = {};
         campos.forEach((c, i) => { const [ini, fim] = m.indices![i + 1]!; args[c] = limparPontas(limpo.slice(ini, fim)); });
+        // "Cria um projeto chamado Site e usa a pasta D:\site": o nome levaria a frase toda. Quem separa é a IA.
+        if (typeof args.nome === 'string' && MAIS_QUE_NOME.test(normalizar(args.nome))) continue;
         return { acao: f.nome, args };
       }
     }

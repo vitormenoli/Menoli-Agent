@@ -39,6 +39,8 @@ export interface Passo {
   chamadas: Chamada[];
   nativo?: unknown;
   uso?: Uso;
+  /** Acabou o espaço antes de terminar. */
+  cortado?: true;
 }
 
 /** Todo cérebro implementa isto. Um "passo" é uma ida e volta à IA; quem repete até acabar é o assistente. */
