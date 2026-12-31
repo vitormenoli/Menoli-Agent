@@ -7,6 +7,7 @@ import { nuvemDe } from '../../nucleo/formas';
 import type { Config, Desenho, EstadoNucleo } from '../../nucleo/tipos';
 import { nivel } from '../voz/audio';
 import { Avatar } from './Avatar';
+import { Embalo, giro } from './giro';
 import { MODOS, PALETAS } from './paletas';
 import { aoMudarTela, telaVisivel } from '../visivel';
 
@@ -101,6 +102,8 @@ export class Cena {
   private relogio = 0;
   private readonly alvo = { base: new THREE.Color(), claro: new THREE.Color() };
   private readonly ponteiro = new THREE.Vector2();
+  private readonly embalo = new Embalo();
+  private readonly inclina = new THREE.Vector2();
   private antes = 0;
   private quadro = 0;
   private pararDeOlhar: () => void = () => undefined;
@@ -259,7 +262,7 @@ export class Cena {
   private desenhar = (agora: number): void => {
     this.quadro = requestAnimationFrame(this.desenhar);
     // Parado, 30 quadros bastam: sobra placa de vídeo para o resto do PC.
-    if (agora - this.antes < (this.estado === 'dormindo' || this.config?.qualidade === 'leve' ? 31 : 12)) return;
+    if (agora - this.antes < ((this.estado === 'dormindo' && !giro.segura) || this.config?.qualidade === 'leve' ? 31 : 12)) return;
     const dt = Math.min(0.05, (agora - this.antes) / 1000);
     this.antes = agora;
     const u = this.uni;
@@ -307,9 +310,11 @@ export class Cena {
       a.material.opacity = a.opacidade * (0.55 + m.brilho * 0.5) * chegada * (0.4 + 0.6 * u.bolaB.value);
     });
     this.tamanho += (this.config!.tamanho - this.tamanho) * k;
-    this.conjunto.scale.setScalar((0.6 + 0.4 * chegada) * this.tamanho);
-    this.conjunto.rotation.x += (this.ponteiro.y * 0.1 * suave - this.conjunto.rotation.x) * k;
-    this.conjunto.rotation.y += (this.ponteiro.x * 0.16 * suave - this.conjunto.rotation.y) * k;
+    this.embalo.passar(dt);
+    this.conjunto.scale.setScalar((0.6 + 0.4 * chegada) * this.tamanho * this.embalo.escala);
+    this.inclina.x += (this.ponteiro.y * 0.1 * suave - this.inclina.x) * k;
+    this.inclina.y += (this.ponteiro.x * 0.16 * suave - this.inclina.y) * k;
+    this.conjunto.rotation.set(this.inclina.x + this.embalo.x, this.inclina.y + this.embalo.y, 0);
     if (this.poeira) this.poeira.rotation.z += dt * 0.006 * suave;
     if (this.bloom) {
       // O personagem é um objeto iluminado: brilho forte apagaria o rosto dele.

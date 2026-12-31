@@ -1,7 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { AjudanteDoWindows } from './ajudanteWindows';
 import { ErroDitado, type Bloqueio, type Escritor, type Foco } from './ditado';
 import { CSHARP } from './ferramentas/janelasWindows';
-import { ambienteLimpo, encerrar, linhas } from './processos';
 
 /**
  * Escreve no campo em foco como se fosse o teclado, letra por letra em Unicode, sem usar a área de transferência.
@@ -159,62 +158,18 @@ export const CODIGO_DITADO = `$ErrorActionPreference='Stop';$ProgressPreference=
 Add-Type -TypeDefinition (ConvertFrom-Json ([Console]::In.ReadLine())) -ReferencedAssemblies System.Core,UIAutomationClient,UIAutomationTypes,WindowsBase
 [MDitado]::Rodar()`;
 
-const PRAZO = 6000;
-/** Na primeira vez, o Windows ainda prepara o código. */
-const PRAZO_LIGANDO = 30_000;
 const BLOQUEIOS: ReadonlySet<string> = new Set<Bloqueio>(['senha', 'admin', 'terminal', 'sistema', 'eu', 'sem_campo']);
 const em64 = (t: string) => Buffer.from(t, 'utf8').toString('base64');
 
-/** Um PowerShell escondido que só existe enquanto o ditado está ligado. */
+/** Só existe enquanto o ditado está ligado. */
 export class EscritorDoWindows implements Escritor {
-  private p: ChildProcess | null = null;
-  private n = 0;
-  private quente = false;
-  private readonly esperando = new Map<number, (campos: string[]) => void>();
+  private readonly ajudante: AjudanteDoWindows;
 
-  constructor(private readonly codigo = CSHARP + DITADO_CSHARP) {}
-
-  private ligar(): ChildProcess {
-    if (this.p) return this.p;
-    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(CODIGO_DITADO, 'utf16le').toString('base64')], { windowsHide: true, env: ambienteLimpo(), stdio: 'pipe' });
-    this.p = p;
-    this.quente = false;
-    const caiu = () => {
-      if (this.p !== p) return;
-      this.p = null;
-      this.soltar();
-    };
-    p.once('error', caiu);
-    p.once('exit', caiu);
-    p.stdin!.on('error', () => undefined);
-    p.stderr!.resume();
-    p.stdin!.write(`${JSON.stringify(this.codigo)}\n0\teu\t${em64(process.execPath)}\n`);
-    void (async () => {
-      for await (const l of linhas(p)) {
-        if (this.p !== p) return;
-        this.quente = true;
-        const [n, ...campos] = l.split('\t');
-        this.esperando.get(Number(n))?.(campos);
-      }
-    })().catch(() => undefined);
-    return p;
+  constructor(codigo = CSHARP + DITADO_CSHARP) {
+    this.ajudante = new AjudanteDoWindows(CODIGO_DITADO, codigo, (motivo) => new ErroDitado(motivo), `0\teu\t${em64(process.execPath)}`);
   }
 
-  private soltar(): void { for (const f of [...this.esperando.values()]) f(['erro', 'caiu']); }
-
-  private pedir(op: string, ...args: string[]): Promise<string[]> {
-    const n = ++this.n;
-    return new Promise((ok, falha) => {
-      const p = this.ligar();
-      const prazo = setTimeout(() => { this.encerrar(); }, this.quente ? PRAZO : PRAZO_LIGANDO);
-      this.esperando.set(n, ([tipo, ...campos]) => {
-        this.esperando.delete(n);
-        clearTimeout(prazo);
-        if (tipo === 'ok') ok(campos); else falha(new ErroDitado(campos[0] ?? 'caiu'));
-      });
-      p.stdin!.write(`${[n, op, ...args].join('\t')}\n`);
-    });
-  }
+  private pedir(op: string, ...args: string[]): Promise<string[]> { return this.ajudante.pedir(op, ...args); }
 
   private async olhar(op: 'janela' | 'foco'): Promise<Foco> {
     const [programa = '', campo = '', bloqueio = ''] = await this.pedir(op);
@@ -228,10 +183,5 @@ export class EscritorDoWindows implements Escritor {
   async linha(campo: string, quantas: number): Promise<void> { await this.pedir('linha', campo, String(quantas)); }
   async apagar(campo: string, letras = 0): Promise<void> { await this.pedir('apagar', campo, String(letras)); }
 
-  encerrar(): void {
-    const p = this.p;
-    this.p = null;
-    if (p) encerrar(p);
-    this.soltar();
-  }
+  encerrar(): void { this.ajudante.encerrar(); }
 }

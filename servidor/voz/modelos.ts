@@ -67,6 +67,11 @@ export const MODELO_DONO: Modelo = {
   pasta: '', url: 'https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx',
   bytes: 28_281_165, sha256: '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b', precisa: [`${PASTA_ESTUDIO}/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`],
 };
+/** Acha a mão na imagem da câmera, para o controle com a mão. Hand Landmarker do MediaPipe, licença Apache 2.0. */
+export const MODELO_MAO: Modelo = {
+  pasta: '', url: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+  bytes: 7_819_105, sha256: 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1', precisa: ['hand_landmarker.task'],
+};
 /** O arquivo principal de cada modelo, a partir da pasta das vozes. */
 export const arquivoDoPacote = (p: PacoteId): string => join(MODELOS_ESTUDIO[p][0]!.precisa[0]!);
 

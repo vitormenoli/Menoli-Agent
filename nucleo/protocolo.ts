@@ -6,6 +6,7 @@ import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
 import type { EstadoJogo } from './jogo';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
+import type { EstadoMao } from './mao';
 import type { EstadoReuniao } from './reuniao';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
@@ -55,6 +56,8 @@ export interface Retrato {
   aprender: EstadoAprender;
   reuniao: EstadoReuniao;
   legenda: EstadoLegenda;
+  /** `tem`: só o aplicativo para Windows sabe abrir a câmera e levar janelas. O modelo que enxerga a mão é baixado uma vez. */
+  mao: EstadoMao & { tem: boolean; modelo: EstadoVozes };
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
@@ -109,6 +112,8 @@ export type DoCliente =
   | { tipo: 'legenda'; fazer: 'comecar'; fonte: FonteDaLegenda; traduzir: boolean; para: string }
   | { tipo: 'legenda'; fazer: 'traduzir'; sim: boolean; para: string }
   | { tipo: 'legenda'; fazer: 'parar' }
+  /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
+  | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }

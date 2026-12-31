@@ -41,6 +41,9 @@ import { arquivosDeReuniao, ReuniaoDoPc } from './reuniao';
 import { ferramentasDeLegenda } from '../nucleo/ferramentas/legenda';
 import { SISTEMA_DA_LEGENDA } from '../nucleo/legenda';
 import { LegendaDoPc } from './legenda';
+import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
+import { MaoDoPc } from './mao';
+import { CarregadorDoWindows, type Carregador } from './maoWindows';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
@@ -84,7 +87,7 @@ import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
-import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, vozesInstaladas } from './voz/modelos';
+import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
 import { MAX_FOLHAS } from '../nucleo/midia';
@@ -122,6 +125,8 @@ export interface Opcoes {
   diario?: DiarioDoPc;
   /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
   semMini?: (sim: boolean) => Promise<void>;
+  /** A parte do aplicativo que abre a câmera para o controle com a mão. Fora do aplicativo para Windows, não existe. */
+  camera?: { mandar(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -143,7 +148,7 @@ export interface Opcoes {
 
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm',
 };
 /** Costumam ser o nome da pessoa, e aparecem no meio das mensagens de erro. */
 const nomesDestePc = (): string[] => { try { return [userInfo().username, hostname()]; } catch { return [hostname()]; } };
@@ -239,6 +244,8 @@ export class Aplicativo {
   private readonly reuniao: ReuniaoDoPc;
   private readonly legenda: LegendaDoPc;
   private somDaLegenda: WebSocket | null = null;
+  private readonly mao: MaoDoPc;
+  private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
 
   constructor(private readonly o: Opcoes) {
@@ -288,6 +295,11 @@ export class Aplicativo {
       local: (para) => { try { return !this.iaDoClique(para, 'traduzir').nuvem; } catch { return false; } },
       traduzir: async (pedido, para, sinal) => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema: SISTEMA_DA_LEGENDA, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto,
     });
+    this.modeloMao = new InstaladorDeVozes(() => join(o.pastaDados, 'modelos'), () => this.agendarRetrato(), [MODELO_MAO]);
+    this.mao = new MaoDoPc({
+      aoAplicativo: (m) => o.camera?.mandar(m), carregador: o.camera?.carregador ?? (() => new CarregadorDoWindows()), config: () => deposito.ler().config.mao, mudou: () => this.agendarRetrato(),
+      aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Controlar com a mão', texto, falar: false, tom }),
+    });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.midia = new MidiaDoPc({
@@ -325,6 +337,7 @@ export class Aplicativo {
         reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),
         semPoder: () => this.semReuniao(), terminar: () => void this.reuniao.terminar(), pausar: () => this.reuniao.pausar(), continuar: () => { if (!this.sonsDaReuniao.size) throw new ErroFerramenta('A tela que ouvia a reunião fechou. Clique em Continuar para eu voltar a ouvir.'); this.reuniao.continuar(); }, salvou: () => this.reuniao.descartar(),
       }),
+      ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
@@ -429,7 +442,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
-      setInterval(() => { this.reuniao.tique(); this.legenda.tique(); }, 1000),
+      setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
@@ -671,6 +684,7 @@ export class Aplicativo {
     const diario = this.diario.fechar();
     this.resumindo?.abort();
     this.legenda.parar();
+    this.mao.parar();
     const reuniao = this.reuniao.fechar();
     this.celular.fechar();
     if (this.agendado) clearTimeout(this.agendado);
@@ -679,6 +693,7 @@ export class Aplicativo {
     this.servicos.cancelarTodos();
     this.vozes.cancelar();
     this.modeloDono.cancelar();
+    this.modeloMao.cancelar();
     for (const i of Object.values(this.estudio)) i.cancelar();
     await this.silencios.parar();
     this.midia.fechar();
@@ -702,7 +717,7 @@ export class Aplicativo {
   }
 
   private async atender(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const cab = cabecalhos(this.porta);
+    const cab = cabecalhos(this.porta, req.url === '/mao.html');
     const json = (status: number, valor: unknown) => { res.writeHead(status, { ...cab, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(valor)); };
     try {
       const dev = this.o.origemDev !== undefined && req.headers.host === new URL(this.o.origemDev).host;
@@ -749,6 +764,7 @@ export class Aplicativo {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new PedidoRuim(405, 'Não permitido.');
       const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
       if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
+      if (caminho === '/mao/modelo') return this.enviar(join(this.o.pastaDados, 'modelos', MODELO_MAO.precisa[0]!), 'no-cache', req, res, cab);
       this.arquivoWeb(caminho, req, res, cab);
     } catch (e) {
       if (res.headersSent) return void res.destroy();
@@ -765,10 +781,15 @@ export class Aplicativo {
     let nome: string;
     try { nome = decodeURIComponent(caminho); } catch { throw new PedidoRuim(400, 'Endereço inválido.'); }
     const alvo = resolve(join(base, nome === '/' ? 'index.html' : nome));
+    if (!estaDentro(base, alvo) || nome.includes('\0')) throw new PedidoRuim(404, 'Não existe.');
+    this.enviar(alvo, caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', req, res, cab);
+  }
+
+  private enviar(alvo: string, guardar: string, req: IncomingMessage, res: ServerResponse, cab: Record<string, string>): void {
     let tamanho = -1;
-    if (estaDentro(base, alvo) && !nome.includes('\0')) try { const s = statSync(alvo); if (s.isFile()) tamanho = s.size; } catch { /* não existe */ }
+    try { const s = statSync(alvo); if (s.isFile()) tamanho = s.size; } catch { /* não existe */ }
     if (tamanho < 0) throw new PedidoRuim(404, 'Não existe.');
-    res.writeHead(200, { ...cab, 'content-type': TIPOS[extname(alvo)] ?? 'application/octet-stream', 'content-length': tamanho, 'cache-control': caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(200, { ...cab, 'content-type': TIPOS[extname(alvo)] ?? 'application/octet-stream', 'content-length': tamanho, 'cache-control': guardar });
     if (req.method === 'HEAD') return void res.end();
     createReadStream(alvo).on('error', () => res.destroy()).pipe(res);
   }
@@ -827,6 +848,10 @@ export class Aplicativo {
     if (voz.mutado && !this.o.deposito.ler().config.reuniao.pc) return 'O microfone está no mudo e o som do PC está desligado nas opções da reunião. Ligue um dos dois.';
     return '';
   }
+
+  /** O que a parte do aplicativo com a câmera conta. */
+  daCamera(m: unknown): void { this.mao.receber(m); }
+  private semMao(): string { return this.o.camera ? '' : 'Controlar com a mão funciona no aplicativo para Windows.'; }
 
   /** Por que não dá para ligar a legenda agora. Vazio quando dá. */
   private semLegenda(): string {
@@ -1051,6 +1076,22 @@ export class Aplicativo {
           responder({ tipo: 'aviso', titulo: 'Reunião', texto: e.message, falar: false, tom: 'erro' });
         }
         return;
+      case 'mao':
+        try {
+          if (m.fazer === 'baixar') await this.modeloMao.instalar();
+          else if (m.fazer === 'cancelar') this.modeloMao.cancelar();
+          else if (m.fazer === 'remover') { this.mao.parar(); this.modeloMao.remover(); }
+          else if (m.fazer === 'parar') this.mao.parar();
+          else if (m.fazer === 'comecar') {
+            const nao = this.semMao() || (this.modeloMao.estado().instaladas ? '' : 'Falta baixar o modelo que enxerga a mão.');
+            if (nao) throw new ErroFerramenta(nao);
+            this.mao.comecar();
+          }
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) throw e;
+          responder({ tipo: 'aviso', titulo: 'Controlar com a mão', texto: e.message, falar: false, tom: 'erro' });
+        }
+        return;
       case 'dono':
         if (m.fazer === 'baixar') await this.modeloDono.instalar();
         else if (m.fazer === 'cancelar') this.modeloDono.cancelar();
@@ -1193,6 +1234,7 @@ export class Aplicativo {
     this.vigiaDeCopia.ligar(depois.guardarCopiados);
     this.diario.ligar(depois.diario);
     if (depois.celular.ligado !== antes.celular.ligado) this.celular.ajustar();
+    if (JSON.stringify(depois.mao) !== JSON.stringify(antes.mao)) this.mao.ajustar();
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.ajustarDono();
@@ -1209,7 +1251,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

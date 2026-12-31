@@ -54,6 +54,7 @@ const app = new Aplicativo({
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
   ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini } : {}),
+  ...(janela && process.platform === 'win32' ? { camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 // O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
@@ -73,7 +74,8 @@ process.on('SIGINT', sair);
 process.on('SIGTERM', sair);
 process.on('disconnect', sair);
 janela?.on('message', (m) => {
-  const d = m.data as { tipo?: string; n?: number } | null;
+  const d = m.data as { tipo?: string; n?: number; m?: unknown } | null;
   if (d?.tipo === 'sair') sair();
+  else if (d?.tipo === 'mao') app.daCamera(d.m);
   else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();
 });

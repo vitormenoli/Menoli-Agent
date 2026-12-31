@@ -1,5 +1,6 @@
 import type { Habilidades } from './habilidades';
 import type { ConfigLegenda } from './legenda';
+import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Rigor } from './dono';
@@ -162,6 +163,8 @@ export interface Config {
   reuniao: { mic: boolean; pc: boolean };
   /** Só o jeito da legenda e o que o cartão já traz: ligar é sempre no clique. */
   legenda: ConfigLegenda;
+  /** Só a velocidade do cursor e qual câmera: ligar é sempre no clique. */
+  mao: ConfigMao;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;

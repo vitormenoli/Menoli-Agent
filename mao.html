@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <title>Câmera do Menoli</title>
+  </head>
+  <body>
+    <div id="cursor" hidden></div>
+    <main id="camera" hidden>
+      <canvas id="mao" width="144" height="108" aria-hidden="true"></canvas>
+      <p><b><i></i>Câmera ligada</b><span id="estado" role="status">Abrindo a câmera</span></p>
+      <button id="desligar" type="button">Desligar</button>
+      <video id="imagem" muted playsinline hidden></video>
+    </main>
+    <script type="module" src="/src/mao/mao.ts"></script>
+  </body>
+</html>
