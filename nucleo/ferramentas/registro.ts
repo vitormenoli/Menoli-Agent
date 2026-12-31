@@ -23,6 +23,8 @@ export interface Contexto {
   opinar?(p: { pergunta?: string; cerebro?: string }): Promise<Resultado>;
   /** Troca a habilidade em uso nesta conversa. Nulo para parar. Devolve se havia uma. */
   habilidade?(h: Habilidade | null): boolean;
+  /** O "Acesso total" vale neste pedido: nada de cartão no meio do trabalho, fora os freios. */
+  total?: true;
   /** O pedido veio do celular: não adianta mostrar nada na tela do PC. */
   deLonge?: true;
   /** Uma ida e volta à IA em uso, para uma ferramenta que trabalha olhando. Sem reserva: o ok da pessoa foi para esta IA. */
@@ -119,6 +121,8 @@ export interface Ferramenta {
   exige?(args: Args, config: Readonly<Config>, quando?: Quando): string | null | Promise<string | null>;
   /** O mesmo, mas vale até com "Permitir tudo" ligado. Só para o que um site ou arquivo poderia usar contra a pessoa. */
   exigeSempre?(args: Args, config: Readonly<Config>, quando: Quando): string | null | Promise<string | null>;
+  /** O único motivo que ainda pergunta com "Acesso total". Sem ele, a ferramenta vai direto. */
+  freio?(args: Args, config: Readonly<Config>): string | null | Promise<string | null>;
   executar(args: Args, ctx: Contexto): Resultado | Promise<Resultado>;
 }
 

@@ -47,8 +47,9 @@ const PEDIU: Partial<Record<Cuidado, RegExp>> = {
   social: /\b(?:curt|like|segu(?:e|ir|i)|inscrev|reag|bloque|denunci)\w*/,
 };
 
-/** Vai direto? Com "Permitir tudo", só o que a pessoa pediu com as próprias palavras. */
-export function vaiDireto(c: Cuidado, pedido: string, tudo: boolean): boolean {
+/** Vai direto? Com "Permitir tudo", só o que a pessoa pediu com as próprias palavras. Com "Acesso total", tudo que não gasta dinheiro. */
+export function vaiDireto(c: Cuidado, pedido: string, tudo: boolean, total = false): boolean {
+  if (total) return c !== 'dinheiro';
   if (SEMPRE.has(c)) return false;
   const pediu = PEDIU[c]!.test(normalizar(pedido));
   return pediu && (tudo || c === 'social');
