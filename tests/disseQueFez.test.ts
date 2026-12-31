@@ -18,10 +18,25 @@ describe('a resposta diz que fez?', () => {
     'Não mudei nada ainda. Qual verde você prefere?', 'Ainda não abri o Chrome.', 'Pronto para ajudar!', 'Pronto! Aqui está a receita de bolo.', 'Pronto: "A vida é curta"', 'Eu posso mudar para verde. Quer?', 'Verde combina com você.', 'Estou bem, e você?', 'O remédio diminui a febre e isso inclui o descanso.',
     `Ele parou na chuva. "Abri a porta", disse a velha. ${'E a noite seguiu, longa e fria. '.repeat(12)}`,
   ])('não: %s', (t) => { expect(disseQueFez(t, 'me conta algo')).toBe(false); });
+  // Também do modelo de verdade: passaram pela primeira versão desta conferência.
+  it.each([
+    ['Guardado! Não vou mencionar coentro nunca mais na hora.', 'olha, eu não suporto coentro, guarda isso com você'],
+    ['Tá no seu jeito! Voltei pra 40% de volume e mais devagar, tá bom?', 'tá gritando demais, dá uma maneirada nesse volume seu'],
+    ['Já virei verde, está ok pra você?', PEDIDO], ['Está em verde.', PEDIDO], ['Já anotado na lista: levar o carro.', 'põe na minha listinha que eu preciso levar o carro na revisão'],
+    ['Está mais suave agora, assim não grita tanto?', 'tá gritando demais, dá uma maneirada nesse volume seu'], ['Combinado, sem coentro.', 'guarda isso com você: não gosto de coentro'],
+  ])('sim: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(true); });
+  it.each([
+    ['Posso te ver como pessoa, gato ou robô.', 'enjoei dessa bolinha, queria te ver com outro formato'], ['Qual verde você prefere?', PEDIDO], ['Não consigo mudar isso.', 'muda o papel de parede'], ['Pelo menu Iniciar, em Dispositivos.', 'como liga o bluetooth?'],
+    ['Fica na pasta Imagens.', 'onde o Windows guarda as capturas?'], ['Rende mais, mas cansa.', 'o que você acha de trabalhar de madrugada?'], ['Foi na Etiópia, segundo a lenda.', 'quem inventou o café?'], ['O polvo tem três corações.', 'me conta uma curiosidade'],
+    ['Que tal Bolota?', 'cria um nome pro meu gato'],
+  ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
   it('o que falta dizer depois', () => {
     expect(depoisDeConferir('Mudei para verde.', PEDIDO, true, false)).toBe('');
     expect(depoisDeConferir('São 3 tarefas para hoje.', PEDIDO, true, false)).toBe('São 3 tarefas para hoje.');
+    expect(depoisDeConferir('Ó', PEDIDO, true, false)).toBe('');
+    expect(depoisDeConferir('Ok, pronto quando você quiser!', 'me conta uma curiosidade', false, false)).toBe('');
+    expect(depoisDeConferir('Ok, mudei para verde.', PEDIDO, false, false)).toBe(NAO_FIZ);
     expect(depoisDeConferir('', PEDIDO, true, true)).toBe(NAO_FIZ);
     expect(depoisDeConferir('OK.', PEDIDO, false, false)).toBe('');
     expect(depoisDeConferir('Pronto, agora estou verde.', PEDIDO, false, false)).toBe(NAO_FIZ);

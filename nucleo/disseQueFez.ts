@@ -1,31 +1,48 @@
 import { normalizar } from './texto';
 
-/** "Abri", "salvei", "mudei". Ficam de fora os que também são outra coisa, como "inclui" e "diminui". */
-const FEITOS = 'mudei|troquei|ajustei|alterei|configurei|coloquei|botei|abri|fechei|criei|salvei|apaguei|removi|tirei|anotei|guardei|memorizei|registrei|marquei|agendei|adicionei|liguei|desliguei|ativei|desativei|aumentei|abaixei|movi|minimizei|maximizei|renomeei|copiei|enviei|mandei|cancelei|pausei';
+/** "Abri", "salvei", "virei". Ficam de fora os que sem acento são outra coisa, como "inclui" e "diminui". */
+const FEITOS = 'mudei|troquei|ajustei|alterei|configurei|coloquei|botei|pus|deixei|virei|voltei|abri|fechei|criei|salvei|gravei|apaguei|removi|tirei|anotei|guardei|memorizei|registrei|marquei|agendei|adicionei|liguei|desliguei|ativei|desativei|aumentei|abaixei|baixei|subi|reduzi|movi|minimizei|maximizei|renomeei|copiei|enviei|mandei|cancelei|pausei';
+const PRONTAS = '(?:guardad|anotad|registrad|ajustad|salv|mudad|trocad|feit|criad|marcad|agendad|adicionad|ligad|desligad|ativad|desativad|aumentad|diminuid|abaixad|abert|fechad|movid|removid|apagad|cancelad)[oa]s?';
 const CORES = 'verde|azul|rox[oa]|violeta|vermelh[oa]|laranja|rosa|amarel[oa]|branc[oa]|ciano|dourad[oa]';
 const ACAO = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:${FEITOS})\\b`);
-const JEITO = new RegExp(`\\b(?:fiquei|agora (?:eu )?(?:estou|to|sou)|(?:estou|to|sou) agora)\\b[^.!?]{0,30}\\b(?:${CORES}|cor|voz|tom|modo|volume)\\b|\\b(?:estou|to)\\b[^.!?]{0,30}\\b(?:${CORES})\\b[^.!?]{0,12}\\bagora\\b`);
+const PRONTA = new RegExp(`(?:^|[.!?,] *)(?:(?:pronto|prontinho|ok|ja|ta|esta)[,!.]* )*${PRONTAS}\\b`);
+const JEITO = new RegExp(`\\b(?:fiquei|agora (?:eu )?(?:estou|to|sou)|(?:estou|to|sou) agora)\\b[^.!?]{0,30}\\b(?:${CORES}|cor|voz|tom|modo|volume)\\b|\\b(?:estou|to)\\b[^.!?]{0,30}\\b(?:${CORES})\\b[^.!?]{0,12}\\bagora\\b|\\b(?:estou|to|esta|ta) (?:mais|menos|bem) \\w+ agora\\b`);
 /** Perguntou sobre o que já aconteceu ou sobre como ele está: contar não é dizer que fez agora. */
 const SOBRE_ANTES = /\b(?:voce|vc|ja|que|quando|onde|quem)\b[^.!]*\b(?:fez|mudou|trocou|ajustou|alterou|colocou|abriu|fechou|criou|salvou|apagou|removeu|tirou|anotou|guardou|marcou|agendou|adicionou|ligou|desligou|ativou|desativou|moveu|mexeu|mandou|enviou|copiou)\b|\b(?:qual|que) (?:e |a |sua |cor )/;
+
+/** Pedidos que só uma ferramenta resolve, ditos do jeito que for. */
+const PEDE = /\b(?:guard[ae]|anot[ae]|lembr[ae]|memoriz[ae]|registr[ae]|salv[ae]|poe|bot[ae]|coloc[ae]|mud[ae]|troc[ae]|troque|vir[ae]|ajust[ae]|aument[ae]|diminui|diminua|abaix[ae]|baix[ae]|reduz|lig[ae]|ligue|deslig[ae]|desligue|ativ[ae]|desativ[ae]|abr[ae]|abre|fech[ae]|apag[ae]|apague|tir[ae]|remov[ae]|mov[ae]|marc[ae]|marque|agend[ae]|cancel[ae]|adicion[ae]|minimiz[ae]|maximiz[ae]|renomei[ae]|(?:mudar|trocar|guardar|anotar|abrir|fechar|ligar|desligar|colocar|aumentar|diminuir|abaixar|baixar|apagar|marcar|agendar|salvar)|da uma (?:maneirada|abaixada|aumentada|arrumada|baixada)|cri[ae] (?:uma? )?(?:nova? )?(?:tarefa|lembrete|pasta|arquivo|rotina|compromisso|nota)|quer(?:o|ia) (?:que )?(?:voce|te ver))\b/;
+/** "Como liga o Bluetooth?" e "onde guarda isso?" pedem uma explicação. */
+const PERGUNTA = /^(?:e |mas |entao |menoli )*(?:como|onde|quando|qual|quais|quem|quanto|quantos|quantas|por ?que|o que|que|sera|existe|tem|vale)\b/;
+/** Recusou, ofereceu ou perguntou: não disse que fez. */
+const NAO_DISSE = /\b(?:nao (?:consigo|posso|tenho|da|deu|sei|consegui|encontrei|achei|encontro|entendi|foi|fiz)|sem acesso|infelizmente|posso|podemos|consigo|voce (?:quer|prefere)|quer que|vou precisar|preciso)\b|\?\s*$/;
+/** "Tá bom?" no fim de uma afirmação não faz dela uma pergunta. */
+const RABICHO = /[,.!]?\s*(?:(?:es)?ta (?:bom|ok|certo)(?: (?:pra|para) voce)?|ok(?: (?:pra|para) voce)?|ne|viu|beleza|certo|blz)\s*\?\s*$/;
 /** Uma resposta comprida conta outra coisa, como uma história em que alguém abriu a porta. */
 const CURTA = 280;
 
-/** A resposta diz que uma ação foi feita agora? Só faz sentido perguntar quando nenhuma ferramenta foi usada. */
+/**
+ * A resposta dá a entender que uma ação foi feita agora? Só faz sentido perguntar quando nenhuma ferramenta foi usada.
+ * Vale o que ela diz ("mudei") e também o que foi pedido: um pedido de ação que termina sem ação, sem pergunta e sem recusa.
+ */
 export function disseQueFez(resposta: string, pedido: string): boolean {
-  const r = normalizar(resposta).trim();
-  if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(normalizar(pedido))) return false;
-  return ACAO.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho|feito)\b(?! pr?a)/.test(r) && !/[:"“?]|\baqui\b/.test(r));
+  const r = normalizar(resposta).trim().replace(RABICHO, '.');
+  const p = normalizar(pedido).trim();
+  if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
+  if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
+  return p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r) && !/[:"“]/.test(r);
 }
 
 /** Vai como fala da pessoa, porque é ela que os modelos seguem. */
-export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se a sua resposta não contava uma ação feita, responda só OK.)';
+export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se ela não pediu uma ação, responda só OK.)';
 export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizendo só o que mudar.';
 
 /** O que ainda falta dizer depois da conferência. Vazio quando a primeira resposta já ficou certa. */
 export function depoisDeConferir(segunda: string, pedido: string, agiu: boolean, falhou: boolean): string {
   const t = segunda.trim();
   if (agiu && falhou) return t || NAO_FIZ;
-  if (agiu) return !t || disseQueFez(t, pedido) ? '' : t;
-  if (/^\(?ok\b[.!)]*$/i.test(t)) return '';
+  // Às vezes sobra um "Ó" ou um "Ok" solto.
+  if (agiu) return t.length < 5 || disseQueFez(t, '') ? '' : t;
+  if (/^\(?ok\b/i.test(t) && !disseQueFez(t.replace(/^\(?ok\b[\s,.!)]*/i, ''), '')) return '';
   return !t || disseQueFez(t, pedido) ? NAO_FIZ : t;
 }

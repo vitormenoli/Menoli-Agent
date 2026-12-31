@@ -564,7 +564,8 @@ export class Assistente {
       if (!passo.chamadas.length) {
         if (turno.solto && n === 0 && NAO_ERA_COMIGO.test(fala)) return { texto: '', calado: true };
         // Os modelos pequenos às vezes dizem "pronto, mudei" sem mudar nada. O app sabe, e dá mais uma chance.
-        if (dito === null && !agiu && !turno.solto && !turno.erro && disseQueFez(fala, texto)) {
+        // Com um anexo, "arruma isso" é sobre o texto, e a resposta já é o que foi pedido.
+        if (dito === null && !agiu && !turno.solto && !turno.erro && disseQueFez(fala, turno.anexos.length || turno.imagens.length ? '' : texto)) {
           conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: NADA_FEITO });
           dito = fala;
           fala = '';
