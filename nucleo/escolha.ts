@@ -65,6 +65,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:travand\w+|lent\w+|pesad\w+|esquenta\w*|temperatura|placa|gpu|cpu|ram|memoria do pc)\b/, 'computador medico estado'],
   [/\b(?:avisa\w*|alarme|desperta\w*|timer|cronometro|lembra de|me lembra)\b/, 'lembrete avisar vigiar'],
   [/\b(?:reuniao|consulta|marca\w*|agenda\w*)\b/, 'compromisso agenda'],
+  [/\b(?:traduz\w*|traducao|subtitul\w*|caption\w*)\b/, 'legenda'],
   [/\b(?:reuniao|reunioes|call|chamada|ligacao|aula|palestra|entrevista)\b/, 'reuniao anotar escrito'],
   [/\b(?:afazer\w*|pendencia\w*|lista de compras|comprar)\b/, 'tarefa'],
   [/\b(?:modo|atalhos?|rotinas?)\b/, 'rotina rodar apagar listar'],

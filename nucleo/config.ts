@@ -3,6 +3,7 @@ import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } fro
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
+import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -30,6 +31,7 @@ export function configPadrao(): Config {
     celular: { ligado: false, avisos: true, arquivos: false },
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     reuniao: { mic: true, pc: true },
+    legenda: { ...LEGENDA },
     jogoSozinho: true,
     qualidade: 'normal',
     voz: {
@@ -86,6 +88,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const k = objeto(m.copias);
   const tp = objeto(m.teleprompter);
   const cel = objeto(m.celular);
+  const leg = objeto(m.legenda);
   const sim = (v: unknown, antes: boolean): boolean => (typeof v === 'boolean' ? v : antes);
   const a = atual.voz;
   const voz: ConfigVoz = {
@@ -157,6 +160,11 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
     reuniao: { mic: sim(objeto(m.reuniao).mic, atual.reuniao.mic), pc: sim(objeto(m.reuniao).pc, atual.reuniao.pc) },
+    legenda: {
+      fonte: leg.fonte === 'pc' || leg.fonte === 'mic' ? leg.fonte : atual.legenda.fonte, traduzir: sim(leg.traduzir, atual.legenda.traduzir),
+      tamanho: faixa(leg.tamanho, LETRA_DA_LEGENDA.min, LETRA_DA_LEGENDA.max, atual.legenda.tamanho), lugar: leg.lugar === 'baixo' || leg.lugar === 'cima' ? leg.lugar : atual.legenda.lugar,
+      monitor: Math.round(faixa(leg.monitor, 0, VOLTA_DOS_MONITORES - 1, atual.legenda.monitor)),
+    },
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),

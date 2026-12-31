@@ -5,6 +5,7 @@ import type { ResumoDiario } from './diario';
 import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
 import type { EstadoJogo } from './jogo';
+import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
 import type { EstadoReuniao } from './reuniao';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
@@ -53,6 +54,7 @@ export interface Retrato {
   gravacao: Gravacao | null;
   aprender: EstadoAprender;
   reuniao: EstadoReuniao;
+  legenda: EstadoLegenda;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
@@ -103,6 +105,10 @@ export type DoCliente =
   | { tipo: 'reuniao'; fazer: 'resumir'; para: string }
   /** As tarefas do resumo que a pessoa marcou, pela posição. */
   | { tipo: 'reuniao'; fazer: 'tarefas'; quais: number[] }
+  /** Ouvir o PC ou o microfone e escrever na tela. Só este clique começa. `para`: a IA que a tela mostrou, só com a tradução. */
+  | { tipo: 'legenda'; fazer: 'comecar'; fonte: FonteDaLegenda; traduzir: boolean; para: string }
+  | { tipo: 'legenda'; fazer: 'traduzir'; sim: boolean; para: string }
+  | { tipo: 'legenda'; fazer: 'parar' }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
@@ -157,6 +163,8 @@ export type DoServidor =
   | { tipo: 'teleprompter'; titulo: string; texto: string }
   /** O texto inteiro, só para quem abriu a tela de revisão. */
   | { tipo: 'texto_da_reuniao'; texto: string }
+  /** As últimas frases, a cada mudança. Não ficam guardadas em lugar nenhum. */
+  | ({ tipo: 'legenda' } & TextoDaLegenda)
   | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */

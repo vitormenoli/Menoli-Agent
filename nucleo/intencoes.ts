@@ -14,6 +14,7 @@ import { interpretarCelular } from './celular';
 import { interpretarHabilidades } from './habilidades';
 import { interpretarSilencios } from './silencios';
 import { interpretarJogo } from './jogo';
+import { interpretarLegenda } from './legenda';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
@@ -252,6 +253,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const reuniao = interpretarReuniao(texto);
   if (reuniao) return reuniao;
+  const legenda = interpretarLegenda(texto);
+  if (legenda) return legenda;
   const jogo = interpretarJogo(texto);
   if (jogo) return jogo;
 

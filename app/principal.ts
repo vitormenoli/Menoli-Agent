@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage,
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { InicioLinux } from './inicio';
+import { FaixaDaLegenda } from './legenda';
 import { Mini } from './mini';
 import { Registro } from './registro';
 
@@ -14,6 +15,7 @@ const teste = process.env.MENOLI_TESTE === '1';
 let servidor: UtilityProcess | null = null;
 let janela: BrowserWindow | null = null;
 let mini: Mini | null = null;
+let legenda: FaixaDaLegenda | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -21,7 +23,7 @@ let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
 let vendoTela = false;
-/** O som do PC só é entregue uma vez por clique em Começar, na reunião. Fora disso, é negado. */
+/** O som do PC só é entregue uma vez por clique em Começar, na reunião ou na legenda. Fora disso, é negado. */
 let somDoPcAte = 0;
 const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
 
@@ -62,6 +64,7 @@ function daCasa(url: string): boolean {
 const contarModo = (): void => { janela?.webContents.send('mini-modo', mini !== null && mini.modo !== 'grande'); };
 const daPrincipal = (e: Electron.IpcMainEvent): boolean => janela !== null && e.sender === janela.webContents && e.senderFrame !== null && daCasa(e.senderFrame.url);
 
+const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || legenda?.ehDela(c) === true;
 const podeOuvirOPc = (c: Electron.WebContents | null): boolean => Date.now() < somDoPcAte && janela !== null && c === janela.webContents && daCasa(c.getURL());
 
 /** Vale para um pedido só, por 10 segundos. A imagem é a da própria janela e a página a descarta. */
@@ -85,14 +88,14 @@ async function iniciar(): Promise<void> {
   const s = session.defaultSession;
   s.setPermissionRequestHandler((c, permissao, responder, d) => {
     const tipos = (d as { mediaTypes?: string[] }).mediaTypes ?? [];
-    // A janelinha do canto não usa o microfone.
-    const pode = permissao === 'media' && !mini?.ehDela(c) && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
+    // A janelinha do canto e a faixa da legenda não usam o microfone.
+    const pode = permissao === 'media' && !pequena(c) && daCasa(c.getURL()) && tipos.length > 0 && tipos.every((t) => t === 'audio');
     if (permissao === 'display-capture') return responder(podeOuvirOPc(c));
     // O Mac pergunta uma vez, na janela dele, se o app pode usar o microfone.
     if (pode && MAC) void systemPreferences.askForMediaAccess('microphone').then(responder, () => responder(false));
     else responder(pode);
   });
-  s.setPermissionCheckHandler((c, permissao, de, d) => (permissao === 'display-capture' ? podeOuvirOPc(c) : !mini?.ehDela(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video'));
+  s.setPermissionCheckHandler((c, permissao, de, d) => (permissao === 'display-capture' ? podeOuvirOPc(c) : !pequena(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video'));
   // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
@@ -118,6 +121,8 @@ async function iniciar(): Promise<void> {
   mini = new Mini({
     raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, mostrar: trazer, saindo: () => saindo, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
   });
+  legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
+  ipcMain.on('legenda-contar', (e, m: unknown) => { if (daPrincipal(e)) legenda?.contar(m); });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
   ipcMain.on('mini-contar', (e, m: unknown) => { if (daPrincipal(e)) mini?.contar(m); });
   criarJanela(url);
@@ -173,8 +178,10 @@ function criarJanela(url: string): void {
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
   j.webContents.on('did-finish-load', () => { avisar(); contarModo(); });
+  // Página nova ou caída: a legenda que estava na tela era da antiga.
+  j.webContents.on('did-navigate', () => legenda?.contar(null));
   // Se a página cair, o microfone fechou junto.
-  j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ...escuta, ouvindo: false }; mostrarEscuta(); if (!saindo) j.webContents.reload(); });
+  j.webContents.on('render-process-gone', (_e, d) => { registro.anotar(`[janela] A página caiu: ${d.reason}.`); escuta = { ...escuta, ouvindo: false }; mostrarEscuta(); legenda?.contar(null); if (!saindo) j.webContents.reload(); });
   j.webContents.on('unresponsive', () => registro.anotar('[janela] A página parou de responder.'));
   j.webContents.on('responsive', () => registro.anotar('[janela] A página voltou a responder.'));
   // Uma página que não abre deixaria a janela vazia: tenta de novo, cada vez com mais calma.
@@ -248,6 +255,8 @@ function montarMenu(): void {
     ...(mini && mini.modo !== 'grande' ? [{ label: mini.modo === 'sumida' ? 'Aparecer na tela' : 'Sumir da tela', click: () => mini?.pedir(mini.modo === 'sumida' ? 'aparecer' : 'sumir') }] : []),
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
     { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
+    // Com a janela fechada na bandeja, a legenda continua por cima dos outros programas.
+    ...(legenda?.ligada ? [{ label: 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
     { type: 'separator' },
     {
@@ -270,6 +279,7 @@ async function encerrar(): Promise<void> {
     p.once('exit', () => { clearTimeout(prazo); ok(); });
     p.postMessage({ tipo: 'sair' });
   });
+  legenda?.fechar();
   bandeja?.destroy();
   app.exit(0);
 }

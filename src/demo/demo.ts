@@ -27,6 +27,8 @@ import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferr
 import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
+import { ferramentasDeLegenda } from '../../nucleo/ferramentas/legenda';
+import { Legenda } from '../../nucleo/legenda';
 import { ferramentasDeReuniao } from '../../nucleo/ferramentas/reuniao';
 import { acharReuniao, destinoDaTarefa, lerNomeDeReuniao, Reuniao, resumirReuniao, type Canal } from '../../nucleo/reuniao';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
@@ -219,12 +221,34 @@ export function ligarDemo(): void {
     if (reuniao.onde === 'anotando' && ditas < conversa.length && reuniao.tempoAgora > 2000 * (ditas + 1)) { const [canal, texto] = conversa[ditas++]!; if (reuniao.estado()[canal === 'voce' ? 'mic' : 'pc']) reuniao.ouviu(canal, reuniao.tempoAgora, texto); }
     if (reuniao.tique() === 'fim') terminarReuniao();
   }, 500);
+  // Um vídeo de mentira em inglês, para mostrar a legenda e a tradução.
+  const video: Array<[string, string]> = [
+    ['Welcome back to the workshop.', 'Bem-vindos de volta à oficina.'], ["Today we're going to build a small guitar from scratch.", 'Hoje vamos construir um violão pequeno do zero.'],
+    ['First, pick a piece of wood that is completely dry.', 'Primeiro, escolha uma madeira que esteja bem seca.'], ["If it's still wet, the neck will bend in a few weeks.", 'Se ela ainda estiver úmida, o braço entorta em poucas semanas.'],
+  ];
+  const legenda = new Legenda({ mudou: () => mandar(), escreveu: (t) => entregar({ tipo: 'legenda', ...t }) });
+  let palavra = 0;
+  setInterval(() => {
+    legenda.tique();
+    if (!legenda.ligada) { palavra = 0; return; }
+    // Uma pausa entre as frases, e o vídeo recomeça no fim.
+    let n = palavra++ - 4;
+    for (const [dito, traduzido] of video) {
+      const ps = dito.split(' ');
+      if (n >= 0 && n < ps.length - 1) { if (n % 2) legenda.espiou(ps.slice(0, n + 1).join(' ')); return; }
+      if (n === ps.length - 1) { legenda.ouviu(dito); return; }
+      if (n === ps.length + 1) { legenda.traduziu(traduzido); return; }
+      n -= ps.length + 4;
+    }
+    if (n > 24) palavra = 0;
+  }, 330);
   const RESUMO = JSON.stringify({
     frase: 'Conversa sobre o lançamento do curso de violão.', decisoes: ['A inscrição abre na segunda'],
     tarefas: [{ texto: 'Gravar a aula de apresentação', quem: 'Você', prazo: 'sexta' }, { texto: 'Mandar as fotos', quem: 'Clara', prazo: 'amanhã' }], duvidas: ['Quanto o curso vai custar'],
   });
   const salvos = new Map<string, string>();
   const registro: Registro = new Registro([
+    ...ferramentasDeLegenda({ legenda, semPoder: () => (reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : ''), parar: () => legenda.parar() }),
     ...ferramentasDeReuniao({
       reuniao, semPoder: () => '', terminar: terminarReuniao, pausar: () => { reuniao.pausar(); }, continuar: () => { reuniao.continuar(); }, salvou: () => reuniao.descartar(),
       criar: {
@@ -330,7 +354,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -361,6 +385,9 @@ export function ligarDemo(): void {
         if (m.fazer === 'comecar') return void aprendiz.comecar();
         if (m.fazer === 'terminar') return aprendiz.estado().etapa === 'olhando' ? aprendiz.terminar() : undefined;
         return m.fazer === 'corrigir' ? aprendiz.corrigir(m.passos) : aprendiz.descartar();
+      case 'legenda':
+        if (m.fazer === 'comecar') legenda.comecar(m.fonte, m.traduzir); else if (m.fazer === 'traduzir') legenda.traduzir(m.sim); else legenda.parar();
+        return;
       case 'reuniao': return void (async () => {
         if (m.fazer === 'comecar') reuniao.comecar(m);
         else if (m.fazer === 'terminar') terminarReuniao();

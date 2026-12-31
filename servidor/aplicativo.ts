@@ -38,6 +38,9 @@ import { Aprendiz, type JanelaVista } from '../nucleo/aprender';
 import { ferramentasDeReuniao } from '../nucleo/ferramentas/reuniao';
 import { destinoDaTarefa, ordemFalada, pedacoPara, resumirReuniao, type Canal } from '../nucleo/reuniao';
 import { arquivosDeReuniao, ReuniaoDoPc } from './reuniao';
+import { ferramentasDeLegenda } from '../nucleo/ferramentas/legenda';
+import { SISTEMA_DA_LEGENDA } from '../nucleo/legenda';
+import { LegendaDoPc } from './legenda';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
@@ -52,7 +55,7 @@ import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import type { DaEscuta, DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
-import { ErroProvedor } from '../nucleo/provedores/tipos';
+import { ErroProvedor, type Provedor } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
 import { Busca } from './busca';
@@ -234,6 +237,8 @@ export class Aplicativo {
   private gravava: boolean;
   private readonly ditado: Ditado;
   private readonly reuniao: ReuniaoDoPc;
+  private readonly legenda: LegendaDoPc;
+  private somDaLegenda: WebSocket | null = null;
   private resumindo: AbortController | null = null;
 
   constructor(private readonly o: Opcoes) {
@@ -277,6 +282,11 @@ export class Aplicativo {
       // Poucos avisos ele conta em voz alta. Mais do que isso, ficam só na tela.
       acabou: (avisos) => { if (avisos.length) this.emitir({ tipo: 'aviso', titulo: 'Durante a reunião', texto: avisos.join('\n'), falar: avisos.length < 3, tom: 'info' }); },
     });
+    this.legenda = new LegendaDoPc({
+      escutar: () => this.motor.legendar(), mutado: () => deposito.ler().config.voz.mutado, mudou: () => this.agendarRetrato(), escreveu: (t) => this.emitir({ tipo: 'legenda', ...t }),
+      aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Legenda', texto, falar: false, tom }),
+      traduzir: async (pedido, para, sinal) => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema: SISTEMA_DA_LEGENDA, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto,
+    });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.midia = new MidiaDoPc({
@@ -314,6 +324,7 @@ export class Aplicativo {
         reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),
         semPoder: () => this.semReuniao(), terminar: () => void this.reuniao.terminar(), pausar: () => this.reuniao.pausar(), continuar: () => { if (!this.sonsDaReuniao.size) throw new ErroFerramenta('A tela que ouvia a reunião fechou. Clique em Continuar para eu voltar a ouvir.'); this.reuniao.continuar(); }, salvou: () => this.reuniao.descartar(),
       }),
+      ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeDiario({
@@ -379,9 +390,10 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = ['/ws', '/voz', '/ao-vivo', '/reuniao'].includes(req.url ?? '') && this.origemOk(req);
+      const certo = ['/ws', '/voz', '/ao-vivo', '/reuniao', '/legenda'].includes(req.url ?? '') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
+      if (req.url === '/legenda') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirLegenda(s));
       if (req.url === '/reuniao') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirReuniao(s));
       if (req.url === '/ao-vivo') return this.microfone.handleUpgrade(req, socket, head, (s) => this.conversarAoVivo(s));
       this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
@@ -416,7 +428,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
-      setInterval(() => this.reuniao.tique(), 1000),
+      setInterval(() => { this.reuniao.tique(); this.legenda.tique(); }, 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
@@ -657,6 +669,7 @@ export class Aplicativo {
     // Cifrar leva um ou dois segundos, e a janela só espera quatro.
     const diario = this.diario.fechar();
     this.resumindo?.abort();
+    this.legenda.parar();
     const reuniao = this.reuniao.fechar();
     this.celular.fechar();
     if (this.agendado) clearTimeout(this.agendado);
@@ -808,9 +821,42 @@ export class Aplicativo {
     if (!this.vozes.estado().instaladas) return 'Para anotar a reunião eu uso a escuta que roda neste PC, e ela ainda não foi baixada. Veja em Configurações, na aba Voz.';
     if (this.ditado.ligado) return 'O ditado está ligado. Diga "para o ditado" e peça de novo.';
     if (this.aoVivo) return 'A conversa ao vivo está aberta. Termine ela e peça de novo.';
+    if (this.legenda.legenda.ligada) return 'A legenda está ligada. Diga "desliga a legenda" e peça de novo.';
     if (gravando(this.o.deposito.ler())) return 'O modo gravação está ligado. Diga "terminei de gravar" e peça de novo.';
     if (voz.mutado && !this.o.deposito.ler().config.reuniao.pc) return 'O microfone está no mudo e o som do PC está desligado nas opções da reunião. Ligue um dos dois.';
     return '';
+  }
+
+  /** Por que não dá para ligar a legenda agora. Vazio quando dá. */
+  private semLegenda(): string {
+    if (!this.vozes.estado().instaladas) return 'A legenda usa a escuta que roda neste PC, e ela ainda não foi baixada. Veja em Configurações, na aba Voz.';
+    return this.reuniao.reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : '';
+  }
+
+  /** Uma conexão só, da tela em que a pessoa clicou: primeiro o token, depois só som. */
+  private ouvirLegenda(s: WebSocket): void {
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    s.on('error', () => s.terminate());
+    s.on('close', () => {
+      clearTimeout(prazo);
+      if (this.somDaLegenda !== s) return;
+      this.somDaLegenda = null;
+      // Se ela já desligou e a pessoa pediu de novo, o cartão novo fica.
+      if (this.legenda.legenda.ligada) this.legenda.parar('A tela que ouvia o som fechou, então desliguei a legenda.');
+    });
+    s.on('message', (cru, binario) => {
+      if (this.somDaLegenda === s) {
+        const b = cru as Buffer;
+        if (binario && b.length > 0 && b.length % 2 === 0) this.legenda.som(Buffer.from(b));
+        return;
+      }
+      let m: { tipo?: unknown; token?: unknown } = {};
+      try { m = Object(JSON.parse(binario ? '' : cru.toString())) as typeof m; } catch { /* recusa abaixo */ }
+      if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
+      if (!this.legenda.legenda.ligada || this.somDaLegenda) return s.close(4403, 'desligada');
+      clearTimeout(prazo);
+      this.somDaLegenda = s;
+    });
   }
 
   /** Um lado da conversa por conexão: primeiro o token e o lado, depois só som. */
@@ -841,21 +887,24 @@ export class Aplicativo {
     });
   }
 
-  /** Para onde o texto da reunião vai. O modo sem censura promete que nada sai deste PC. */
-  private async resumirReuniao(para: string): Promise<void> {
-    const r = this.reuniao.reuniao;
-    if (r.onde !== 'revisar' || this.resumindo) return;
+  /** A IA que a tela mostrou antes do clique, para ler um texto sem ferramenta nenhuma. O modo sem censura promete que nada sai deste PC. */
+  private iaDoClique(para: string, oque: 'resumir' | 'traduzir'): { ia: Provedor; nuvem: boolean } {
     const { deposito, cofre } = this.o;
     const separado = this.semCensura.estado === 'ligado';
     const id = separado ? SEM_CENSURA : deposito.ler().config.cerebro;
-    if (id === 'comandos') throw new ErroFerramenta('Para resumir eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+    if (id === 'comandos') throw new ErroFerramenta(`Para ${oque} eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.`);
     if (this.semCensura.estado === 'ligando') throw new ErroFerramenta('Espere o modo sem censura terminar de ligar.');
     if (id !== para) throw new ErroFerramenta('A IA mudou depois que a tela mostrou o destino. Confira e clique de novo.');
-    const nuvem = !separado && provedorPorId(id)?.grupo !== 'local';
+    return { ia: separado ? this.livre.provedor(this.semCensura.modelo, false) : criarProvedor(id, deposito.ler().config, cofre), nuvem: !separado && provedorPorId(id)?.grupo !== 'local' };
+  }
+
+  private async resumirReuniao(para: string): Promise<void> {
+    const r = this.reuniao.reuniao;
+    if (r.onde !== 'revisar' || this.resumindo) return;
+    const { ia, nuvem } = this.iaDoClique(para, 'resumir');
     const corte = this.resumindo = new AbortController();
     const comeco = r.comeco.getTime();
     try {
-      const ia = separado ? this.livre.provedor(this.semCensura.modelo, false) : criarProvedor(id, deposito.ler().config, cofre);
       const feito = await resumirReuniao(r.texto(), pedacoPara(nuvem), async (sistema, texto) => (await ia.passo({ sistema, mensagens: [{ papel: 'usuario', texto }], ferramentas: [], sinal: AbortSignal.any([corte.signal, AbortSignal.timeout(300_000)]), aoTexto: () => undefined })).texto, (t) => { if (!corte.signal.aborted) r.resumir(t); });
       if (!corte.signal.aborted && r.onde === 'revisar' && r.comeco.getTime() === comeco) r.comResumo(feito);
     } catch (e) {
@@ -946,6 +995,27 @@ export class Aplicativo {
         } catch (e) {
           if (!(e instanceof ErroFerramenta)) throw e;
           responder({ tipo: 'aviso', titulo: 'Aprender olhando', texto: e.message, falar: false, tom: 'erro' });
+        }
+        return;
+      case 'legenda':
+        try {
+          if (m.fazer === 'comecar') {
+            const nao = this.semLegenda();
+            if (nao) { this.legenda.parar(); throw new ErroFerramenta(nao); }
+            if (m.traduzir === true) this.iaDoClique(String(m.para), 'traduzir');
+            // A conexão da legenda anterior pode demorar a fechar, e só cabe uma.
+            const velha = this.somDaLegenda;
+            this.somDaLegenda = null;
+            velha?.close();
+            this.legenda.comecar(m.fonte === 'mic' ? 'mic' : 'pc', m.traduzir === true, String(m.para));
+            this.emitir({ tipo: 'retrato', retrato: this.retrato() });
+          } else if (m.fazer === 'traduzir') {
+            if (m.sim === true) this.iaDoClique(String(m.para), 'traduzir');
+            this.legenda.traduzir(m.sim === true, String(m.para));
+          } else if (m.fazer === 'parar') this.legenda.parar();
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) throw e;
+          responder({ tipo: 'aviso', titulo: 'Legenda', texto: e.message, falar: false, tom: 'erro' });
         }
         return;
       case 'reuniao':
@@ -1138,7 +1208,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista,
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

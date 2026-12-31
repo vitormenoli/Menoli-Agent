@@ -25,6 +25,8 @@ export interface PedidoPasso {
   sistema: string;
   mensagens: Mensagem[];
   ferramentas: DescricaoFerramenta[];
+  /** Trabalho curto e repetido: raciocinar antes só atrasa. Quem não tem essa opção ignora. */
+  semPensar?: true;
   sinal: AbortSignal;
   aoTexto(trecho: string): void;
 }

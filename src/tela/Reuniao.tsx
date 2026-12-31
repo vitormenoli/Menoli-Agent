@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { tempoDaMarca } from '../../nucleo/gravacao';
 import { MAX_NOME, type TarefaDaReuniao } from '../../nucleo/reuniao';
-import { SEM_CENSURA } from '../../nucleo/semCensura';
 import { enviar, useEstado } from '../estado';
-import { comecarReuniao, continuarReuniao, temSomDoPc } from '../voz/reuniao';
-import { Chave, Janela } from './Pecas';
+import { comecarReuniao, continuarReuniao } from '../voz/reuniao';
+import { temSomDoPc } from '../voz/somDoPc';
+import { Chave, Janela, useDestino } from './Pecas';
 
 const descartar = () => enviar({ tipo: 'reuniao', fazer: 'descartar' });
 
@@ -91,21 +91,10 @@ function Resumo() {
   );
 }
 
-/** Para onde o texto vai, antes do clique. */
-function useDestino(): { id: string; dica: string } | null {
-  const { config, semCensura, provedores } = useEstado((s) => s.retrato!);
-  if (semCensura.estado === 'ligado') return { id: SEM_CENSURA, dica: 'O modelo sem censura roda neste PC: o texto não sai daqui.' };
-  const p = provedores.find((x) => x.id === config.cerebro);
-  if (!p || p.id === 'comandos') return null;
-  // O endereço de uma IA local pode ter sido trocado pelo de outro computador.
-  const url = config.provedores[p.id]?.url || p.url;
-  return { id: p.id, dica: p.grupo === 'local' && /^https?:\/\/(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?:[:/]|$)/i.test(url) ? `${p.nome} roda neste PC: o texto não sai daqui.` : `O texto inteiro da reunião sai deste PC e vai para: ${p.nome}.` };
-}
-
 function Revisar({ aoEsconder }: { aoEsconder: () => void }) {
   const r = useEstado((s) => s.retrato!.reuniao);
   const texto = useEstado((s) => s.textoDaReuniao);
-  const destino = useDestino();
+  const destino = useDestino('O texto inteiro da reunião');
   const [nome, setNome] = useState(r.nome);
   const [certeza, setCerteza] = useState(false);
   useEffect(() => { enviar({ tipo: 'reuniao', fazer: 'texto' }); }, []);
