@@ -44,7 +44,12 @@ export interface Vista {
 export type Clique = 'um' | 'dois' | 'direito';
 
 /** O que há em um ponto agora, para conferir antes de clicar. */
-export interface NoPonto { janela: JanelaVista | null; alvo: Alvo | null }
+export interface NoPonto {
+  janela: JanelaVista | null;
+  alvo: Alvo | null;
+  /** Só no foco, e só nas caixas de diálogo do próprio Windows: o botão que o Enter aperta. */
+  padrao?: string;
+}
 
 /** Por que a mão não mexeu. */
 export type Recusa = 'mudou' | 'protegida' | 'eu' | 'segredo' | 'terminal' | 'sem_campo' | 'ocupado' | 'barrado' | 'acao' | 'caiu';
