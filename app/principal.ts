@@ -121,7 +121,7 @@ async function iniciar(): Promise<void> {
   mini = new Mini({
     raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, mostrar: trazer, saindo: () => saindo, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
   });
-  legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l) });
+  legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   ipcMain.on('legenda-contar', (e, m: unknown) => { if (daPrincipal(e)) legenda?.contar(m); });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
   ipcMain.on('mini-contar', (e, m: unknown) => { if (daPrincipal(e)) mini?.contar(m); });
@@ -255,6 +255,8 @@ function montarMenu(): void {
     ...(mini && mini.modo !== 'grande' ? [{ label: mini.modo === 'sumida' ? 'Aparecer na tela' : 'Sumir da tela', click: () => mini?.pedir(mini.modo === 'sumida' ? 'aparecer' : 'sumir') }] : []),
     { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
     { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
+    // Com a janela fechada na bandeja, a legenda continua por cima dos outros programas.
+    ...(legenda?.ligada ? [{ label: 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
     { type: 'separator' },
     {

@@ -285,7 +285,7 @@ export class Aplicativo {
     this.legenda = new LegendaDoPc({
       escutar: () => this.motor.legendar(), mutado: () => deposito.ler().config.voz.mutado, mudou: () => this.agendarRetrato(), escreveu: (t) => this.emitir({ tipo: 'legenda', ...t }),
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Legenda', texto, falar: false, tom }),
-      traduzir: async (pedido, para, sinal) => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema: SISTEMA_DA_LEGENDA, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto,
+      traduzir: async (pedido, para, sinal) => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema: SISTEMA_DA_LEGENDA, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto,
     });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
@@ -841,7 +841,8 @@ export class Aplicativo {
       clearTimeout(prazo);
       if (this.somDaLegenda !== s) return;
       this.somDaLegenda = null;
-      this.legenda.parar('A tela que ouvia o som fechou, então desliguei a legenda.');
+      // Se ela já desligou e a pessoa pediu de novo, o cartão novo fica.
+      if (this.legenda.legenda.ligada) this.legenda.parar('A tela que ouvia o som fechou, então desliguei a legenda.');
     });
     s.on('message', (cru, binario) => {
       if (this.somDaLegenda === s) {
@@ -1002,6 +1003,10 @@ export class Aplicativo {
             const nao = this.semLegenda();
             if (nao) { this.legenda.parar(); throw new ErroFerramenta(nao); }
             if (m.traduzir === true) this.iaDoClique(String(m.para), 'traduzir');
+            // A conexão da legenda anterior pode demorar a fechar, e só cabe uma.
+            const velha = this.somDaLegenda;
+            this.somDaLegenda = null;
+            velha?.close();
             this.legenda.comecar(m.fonte === 'mic' ? 'mic' : 'pc', m.traduzir === true, String(m.para));
             this.emitir({ tipo: 'retrato', retrato: this.retrato() });
           } else if (m.fazer === 'traduzir') {

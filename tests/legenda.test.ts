@@ -203,9 +203,10 @@ describe('som', () => {
 describe('faixa por cima dos outros programas', () => {
   const texto = { falas: ['oi'], parcial: '', original: '', tamanho: 1, lugar: 'baixo' as const, monitor: 0 };
   let f: InstanceType<typeof FaixaDaLegenda>;
+  const aoMudar = vi.fn();
   const dela = () => falso.janelas.at(-1)!;
-  const carregar = () => { dela().webContents.carregando = false; dela().webContents.soltar('did-finish-load'); };
-  beforeEach(() => { falso.janelas.length = 0; f = new FaixaDaLegenda({ raiz: '/app', origem: 'http://127.0.0.1:1', anotar: () => undefined }); });
+  const carregar = () => { /* No Electron de verdade, isLoading ainda é verdadeiro neste evento. */ dela().webContents.soltar('did-finish-load'); dela().webContents.carregando = false; };
+  beforeEach(() => { falso.janelas.length = 0; aoMudar.mockClear(); f = new FaixaDaLegenda({ raiz: '/app', origem: 'http://127.0.0.1:1', anotar: () => undefined, aoMudar }); });
 
   it('não pega o mouse nem o teclado, e abre sem token', () => {
     f.contar(texto); carregar();
@@ -230,6 +231,12 @@ describe('faixa por cima dos outros programas', () => {
     f.contar(null);
     expect(dela().morta).toBe(true);
     expect(falso.janelas).toHaveLength(2);
+  });
+  it('avisa a bandeja só quando liga ou desliga', () => {
+    f.contar(texto); f.contar({ ...texto, falas: ['outra'] });
+    expect([aoMudar.mock.calls.length, f.ligada]).toEqual([1, true]);
+    f.contar(null); f.contar(null);
+    expect([aoMudar.mock.calls.length, f.ligada]).toEqual([2, false]);
   });
   it('confere o que chega e nunca sai do monitor', () => {
     expect(lerFaixa('x')).toBeNull();
@@ -320,7 +327,29 @@ describe('no servidor', () => {
       linha.ws.send(som('One more thing for the workshop.'));
       await vi.waitFor(() => expect(estado()).toMatchObject({ etapa: 'ligada', traduzindo: false, aviso: expect.stringMatching(/Parei de traduzir\. A IA mudou/) }));
 
-      linha.ws.close();
+      // Desligou e pediu de novo antes de a conexão velha fechar: o cartão novo fica, e o som novo entra.
+      mandar({ tipo: 'legenda', fazer: 'parar' });
+      mandar({ tipo: 'falar', id: 'c', texto: 'liga a legenda' });
+      await vi.waitFor(() => expect(estado()!.etapa).toBe('pedido'));
+      mandar({ tipo: 'legenda', fazer: 'comecar', fonte: 'pc', traduzir: false, para: '' });
+      await vi.waitFor(() => expect(estado()!.etapa).toBe('ligada'));
+      await vi.waitFor(() => expect(linha.fechou()).toBeTruthy());
+      expect(estado()!.etapa).toBe('ligada');
+      const nova = await abrir('/legenda');
+      nova.ws.send(som('New line, workshop.'));
+      await vi.waitFor(() => expect(texto()?.falas).toEqual(['New line, workshop.']));
+      mandar({ tipo: 'legenda', fazer: 'parar' });
+      mandar({ tipo: 'falar', id: 'd', texto: 'liga a legenda' });
+      await vi.waitFor(() => expect(estado()!.etapa).toBe('pedido'));
+      nova.ws.close();
+      await vi.waitFor(() => expect(nova.fechou()).toBeTruthy());
+      mandar({ tipo: 'legenda', fazer: 'comecar', fonte: 'pc', traduzir: false, para: '' });
+      await vi.waitFor(() => expect(estado()!.etapa).toBe('ligada'));
+
+      const ultima = await abrir('/legenda');
+      ultima.ws.send(som('Last one, workshop.'));
+      await vi.waitFor(() => expect(texto()?.falas).toEqual(['Last one, workshop.']));
+      ultima.ws.close();
       await vi.waitFor(() => expect(estado()!.etapa).toBe('parado'));
       expect(aviso()).toMatch(/tela que ouvia/);
       const arquivos = readdirSync(pasta, { recursive: true, encoding: 'utf8' }).map((f) => join(pasta, f)).filter((f) => statSync(f).isFile());

@@ -25,6 +25,7 @@ if (window.menoliApp) {
   let via = false;
   if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
   if (window.menoliApp.contarLegenda) contarParaLegenda(window.menoliApp.contarLegenda);
+  window.menoliApp.aoPararLegenda?.(() => enviar({ tipo: 'legenda', fazer: 'parar' }));
   window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
   window.menoliApp.aoMandarNaReuniao?.((fazer) => {
     if (fazer === 'continuar') return void continuarReuniao();

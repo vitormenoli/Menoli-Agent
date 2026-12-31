@@ -286,6 +286,11 @@ describe('Ollama como cérebro', () => {
     expect(pedidos[1]!.corpo.messages.slice(2)).toEqual([{ role: 'assistant', content: '', thinking: 'hum', tool_calls: [{ function: { name: 'que_horas', arguments: {} } }] }, { role: 'tool', tool_name: 'que_horas', content: '10h' }]);
   });
 
+  it('em trabalho curto e repetido, não raciocina antes', async () => {
+    const p = criar(() => linhas({ message: { content: 'Oi!' } }, { done: true }));
+    await p.passo({ ...pedido(), semPensar: true });
+    expect(pedidos[0]!.corpo).toMatchObject({ think: false });
+  });
   it('modelo sem ferramentas ainda conversa', async () => {
     const p = criar((_, n) => (n === 1 ? Response.json({ error: 'registry.ollama.ai/library/x does not support tools' }, { status: 400 }) : linhas({ message: { content: 'Oi!' } }, { done: true })));
     expect((await p.passo(pedido())).texto).toBe('Oi!');

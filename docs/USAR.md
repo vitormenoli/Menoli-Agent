@@ -159,7 +159,7 @@ Diga "liga a legenda", "legenda esse vídeo" ou "traduz o que ele está falando"
 - **O microfone:** o que você ou as pessoas perto de você falam. "Legenda o que eu falo" já abre assim.
 - **Traduzir para o português:** vem desligado. Cada frase vai para a IA que estiver em uso, e o cartão diz qual é. Com uma IA na nuvem são muitos pedidos por minuto, então confira o limite do seu plano. Uma frase que já está em português não vai. Se você trocar de IA, a tradução para até você clicar de novo.
 
-A legenda fica por cima dos outros programas, até de vídeo em tela cheia, e o mouse passa por ela. No navegador, ela aparece só na página do Menoli. Para mudar, diga "legenda em cima", "legenda embaixo", "legenda maior", "legenda no outro monitor" ou use **Configurações**, na aba **Tela**. Para parar, diga "desliga a legenda" ou clique em **Parar** na faixa.
+A legenda fica por cima dos outros programas, até de vídeo em tela cheia, e o mouse passa por ela. No navegador, ela aparece só na página do Menoli. Para mudar, diga "legenda em cima", "legenda embaixo", "legenda maior", "legenda no outro monitor" ou use **Configurações**, na aba **Tela**. Para parar, diga "desliga a legenda" ou clique em **Parar** na faixa. Fechar a janela do Menoli não para: ela continua na tela, e o menu do ícone perto do relógio tem **Desligar a legenda**.
 
 Ele escreve no idioma do vídeo e entende 25 línguas europeias, como inglês, espanhol, francês e alemão. Japonês, chinês e coreano não. Música com letra e várias pessoas falando juntas costumam sair erradas. Depois de uma hora sem ninguém falar, ela desliga sozinha. Não funciona junto com a anotação de reunião.
 

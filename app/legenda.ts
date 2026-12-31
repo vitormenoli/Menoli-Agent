@@ -2,13 +2,15 @@ import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { lerFaixa, lugarDaFaixa, type EstadoDaFaixa, type Retangulo } from '../nucleo/legenda';
 
-interface Fontes { raiz: string; origem: string; anotar(linha: string): void }
+interface Fontes { raiz: string; origem: string; anotar(linha: string): void; /** Ligou ou desligou: o menu da bandeja acompanha. */ aoMudar(): void }
 
 /** A legenda por cima dos outros programas. O mouse e o teclado passam por ela, e a página não tem token, microfone nem como responder. */
 export class FaixaDaLegenda {
   private j: BrowserWindow | null = null;
   private e: EstadoDaFaixa | null = null;
   private onde = '';
+  /** A página já escuta. No `did-finish-load`, o `isLoading` do Electron ainda diz que não. */
+  private pronta = false;
 
   constructor(private readonly f: Fontes) {
     const arrumar = () => { this.onde = ''; this.aplicar(); };
@@ -21,9 +23,13 @@ export class FaixaDaLegenda {
 
   /** O que a página principal conta. Nulo quando a legenda desliga: a janela some de vez. */
   contar(m: unknown): void {
+    const antes = this.ligada;
     this.e = lerFaixa(m);
     this.aplicar();
+    if (antes !== this.ligada) this.f.aoMudar();
   }
+
+  get ligada(): boolean { return this.e !== null; }
 
   fechar(): void {
     const j = this.j;
@@ -42,7 +48,7 @@ export class FaixaDaLegenda {
   private aplicar(): void {
     if (!this.e) return this.fechar();
     const j = this.j && !this.j.isDestroyed() ? this.j : this.abrir();
-    if (j.webContents.isLoading()) return;
+    if (!this.pronta) return;
     const { escala, ...lugar } = lugarDaFaixa(this.monitores(), this.e);
     const agora = JSON.stringify(lugar);
     if (agora !== this.onde) { this.onde = agora; j.setBounds(lugar); }
@@ -59,13 +65,14 @@ export class FaixaDaLegenda {
     });
     this.j = j;
     this.onde = '';
+    this.pronta = false;
     // Por cima de vídeo em tela cheia também.
     j.setAlwaysOnTop(true, 'screen-saver');
     j.setIgnoreMouseEvents(true);
     if (process.platform === 'darwin') j.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     j.webContents.on('will-navigate', (e) => e.preventDefault());
     j.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    j.webContents.on('did-finish-load', () => { if (this.j === j) this.aplicar(); });
+    j.webContents.on('did-finish-load', () => { if (this.j !== j) return; this.pronta = true; this.aplicar(); });
     // Sem a faixa, a legenda continua aparecendo dentro do aplicativo. Na próxima frase ela tenta abrir de novo.
     const falhou = (motivo: string) => {
       if (this.j !== j) return;

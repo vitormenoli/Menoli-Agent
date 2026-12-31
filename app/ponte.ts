@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('menoliApp', {
   telaCheia: (sim: boolean) => ipcRenderer.send('tela-cheia', sim),
   mini: (pedido: string) => ipcRenderer.send('mini-pedir', pedido),
   contarLegenda: (e: unknown) => ipcRenderer.send('legenda-contar', e),
+  aoPararLegenda: (f: () => void) => { ipcRenderer.on('parar-legenda', () => f()); },
   contarMini: (e: unknown) => ipcRenderer.send('mini-contar', e),
   aoMudarMini: (f: (pequeno: boolean) => void) => { ipcRenderer.on('mini-modo', (_e, sim: boolean) => f(sim)); },
   aoPararDitado: (f: () => void) => { ipcRenderer.on('parar-ditado', () => f()); },
