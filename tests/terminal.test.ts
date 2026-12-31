@@ -272,7 +272,7 @@ describe('ferramentas de código', () => {
     expect(r.texto).toBe('100: linha100\n101: linha101\n102: linha102\n(continua na linha 103)');
     await expect(fazer('ler_arquivo', { caminho: join(site(), 'longo.ts'), linha: 900 })).rejects.toThrow('500 linhas');
     expect((await fazer('ler_arquivo', { caminho: join(site(), 'Dockerfile') })).texto).toContain('FROM node');
-    await expect(fazer('ler_arquivo', { caminho: join(site(), 'foto.dat') })).rejects.toThrow('Só leio');
+    await expect(fazer('ler_arquivo', { caminho: join(site(), 'foto.dat') })).rejects.toThrow('Esse tipo de arquivo, não');
     await expect(fazer('ler_arquivo', { caminho: join(site(), '.env') })).rejects.toThrow('senha');
   });
 });

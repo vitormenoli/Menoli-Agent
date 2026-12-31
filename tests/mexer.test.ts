@@ -61,8 +61,29 @@ describe('criar e editar', () => {
     expect(await r.desfazer!()).toMatch(/mudou/);
     expect(lixo).toEqual([]);
   });
-  it('não finge criar Word e avisa sobre arquivo que roda', async () => {
-    await expect(fazer('criar_arquivo', { caminho: 'a.docx', conteudo: 'x' })).rejects.toThrow('arquivos de texto');
+  it('Word e Excel: cria, muda, desfaz e guarda a versão de antes', async () => {
+    const r = await fazer('criar_arquivo', { caminho: 'gastos.xls', conteudo: '| Item | Valor |\n|--|--|\n| Luz | R$ 10,00 |\n| Total | =SOMA(B2:B2) |' });
+    const c = r.rastro![0]!.caminho;
+    expect(c).toMatch(/gastos\.xlsx$/);
+    const antes = readFileSync(c);
+    const e = await fazer('editar_arquivo', { caminho: c, modo: 'acrescentar', novo: 'Água;R$ 5,50' });
+    expect(e.texto).toContain('Entrou na linha 3');
+    const f = registro.obter('editar_arquivo')!;
+    expect(await f.detalhe!({ caminho: c, modo: 'trocar_todos', trecho: 'Luz', novo: 'Gás' }, deposito.ler().config)).toContain('Gás');
+    expect(readFileSync(join(casa, 'versoes', readdirSync(join(casa, 'versoes'))[0]!)).equals(antes)).toBe(true);
+    expect(await e.desfazer!()).toContain('Voltei');
+    expect(readFileSync(c).equals(antes)).toBe(true);
+    await expect(fazer('editar_arquivo', { caminho: c, modo: 'trocar', trecho: 'Nada', novo: 'x' })).rejects.toThrow('Não achei isso');
+    await fazer('editar_arquivo', { caminho: c, modo: 'tudo', novo: 'a;b\n1;2' });
+    expect(await r.desfazer!()).toMatch(/mudou/);
+    const w = await fazer('criar_arquivo', { caminho: 'carta.docx', conteudo: '# Oi' });
+    expect(await w.desfazer!()).toContain('Lixeira');
+    await expect(fazer('criar_arquivo', { caminho: 'a.pdf', conteudo: 'x' })).rejects.toThrow('pelo aplicativo');
+    writeFileSync(join(docs, 'velho.doc'), 'x');
+    await expect(fazer('editar_arquivo', { caminho: 'velho.doc', modo: 'acrescentar', novo: 'x' })).rejects.toThrow('formato antigo');
+  });
+  it('não finge criar imagem e avisa sobre arquivo que roda', async () => {
+    await expect(fazer('criar_arquivo', { caminho: 'a.png', conteudo: 'x' })).rejects.toThrow('ainda não crio');
     const f = registro.obter('criar_arquivo')!;
     const c = deposito.ler().config;
     for (const caminho of ['a.ps1', 'a.PS1 ', 'a.ahk', 'a.wsc', 'a.dotm']) expect(await f.exige!({ caminho }, c), caminho).toMatch(/roda/);
@@ -382,5 +403,34 @@ describe('abrir o que ele criou', () => {
     expect(abertos).toEqual([fora]);
     await expect(usar('abrir_arquivo', { caminho: por('fechada/dados.json') })).rejects.toThrow();
     await expect(usar('abrir_arquivo', { caminho: por('.ssh/config') })).rejects.toThrow();
+  });
+});
+
+describe('ler documentos', () => {
+  const lerCom = async (args: { caminho: string }) => {
+    const f = ferramentasDeArquivos(async () => undefined, lugares).find((x) => x.nome === 'ler_arquivo')!;
+    return f.executar(args, { deposito, agora: () => new Date(), sinal: new AbortController().signal, origem: 'ia', pedido: '', conversa: [] } as never);
+  };
+
+  it('lê o que acabou de criar, em Word, Excel e PowerPoint, como conteúdo de fora', async () => {
+    for (const [nome, texto, tem] of [
+      ['carta.docx', '# Proposta\n\nPrazo de 30 dias.', ['# Proposta', 'Prazo de 30 dias.']],
+      ['gastos.xlsx', '| Item | Valor |\n|--|--|\n| Luz | 120,50 |\n| Total | =SOMA(B2:B2) |', ['Luz', '120,5']],
+      ['aula.pptx', '# Aula 1\n\n- Começo\n- Fim', ['Aula 1', 'Começo']],
+    ] as const) {
+      const c = await fazer('criar_arquivo', { caminho: nome, conteudo: texto });
+      const r = await lerCom({ caminho: c.texto.match(/Criei (.+)\.$/m)?.[1] ?? nome });
+      expect(r.externo, nome).toBe(true);
+      for (const t of tem) expect(r.texto, nome).toContain(t);
+    }
+  });
+
+  it('diz o que fazer com arquivo antigo, quebrado ou vazio', async () => {
+    for (const [nome, dados] of [['velha.xls', 'x\0\u0001\u0002'], ['quebrada.docx', 'isto não é um zip'], ['vazia.xlsx', ''], ['ruim.pdf', 'nada']] as const) {
+      por(`Documents/${nome}`, dados);
+      const erro = await lerCom({ caminho: join(docs, nome) }).then((r) => r.texto, (e: Error) => e.message);
+      expect(erro, nome).toMatch(/\p{L}{3}.*\./u);
+      expect(erro, nome).not.toMatch(/undefined|TypeError|Error:|inflate|header/i);
+    }
   });
 });

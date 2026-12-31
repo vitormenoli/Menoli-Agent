@@ -93,6 +93,7 @@ import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos, procurarNomes } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
 import { ferramentasDePrevia } from './ferramentas/previa';
+import type { Imprimir } from './documentos';
 import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira, tamanhoDaLixeira } from './lixeira';
 import { ListaVista } from './ferramentas/assunto';
@@ -183,6 +184,8 @@ export interface Opcoes {
   gravador?: (m: unknown) => void;
   /** Põe um print na área de transferência. Só o aplicativo faz. */
   copiarImagem?: (caminho: string) => Promise<boolean>;
+  /** Transforma uma página em PDF. Só o aplicativo sabe. */
+  imprimir?: Imprimir;
   /** Mexe na janela do próprio Menoli. Só o aplicativo sabe. */
   minhaJanela?: (acao: AcaoDaMinhaJanela) => Promise<RespostaDaMinhaJanela>;
   /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
@@ -446,7 +449,7 @@ export class Aplicativo {
     this.conversas = new Conversas(new ConversasNaPasta(join(o.pastaDados, 'conversas')), () => deposito.ler().config.guardarConversas);
     this.conversas.eventos.em('mudou', () => this.emitir({ tipo: 'conversas_mudaram' }));
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
-    const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
+    const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'), o.imprimir);
     this.aprendiz = new Aprendiz({
       mudou: () => this.agendarRetrato(),
       // O que a pessoa pediu para nunca olhar perde o nome e o título aqui, antes de chegar em quem anota.

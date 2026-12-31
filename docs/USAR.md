@@ -40,6 +40,7 @@
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
+| "faz uma planilha com os gastos de dezembro", "transforma isso em Word", "faz os slides da aula", "gera um PDF" | Cria o documento de verdade, do Office ou em PDF: veja [Documentos](#documentos) |
 | "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
 | "abre o arquivo que você acabou de criar" | Abre o último. Também: "abre o site da padaria que você criou" e "abre o contrato.pdf" |
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
@@ -124,7 +125,7 @@ Jogo em janela sem borda pode não ser reconhecido. Nesse caso, ligue falando. S
 
 ### Teleprompter
 
-- **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx e pdf das pastas liberadas, até 120 mil letras.
+- **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx, pptx e pdf das pastas liberadas, até 120 mil letras.
 - **Teclado:** espaço rola e pausa, ↑ e ↓ mudam a velocidade, ← e → voltam e avançam, + e − mudam a letra, E espelha, Home volta ao começo e Esc fecha.
 - **Por voz, sem o nome dele:** "continua", "pausa", "mais rápido", "mais devagar", "volta um pouco", "volta pro começo", "aumenta a letra", "espelha", "fecha o teleprompter". Se a palavra está escrita naquele trecho do roteiro, ele entende que você está lendo. Para mandar mesmo assim, chame pelo nome: "Menoli, pausa".
 - **Seguir a minha voz:** o texto acompanha a sua fala, espera quando você para ou improvisa e volta se você repetir uma frase. Precisa da escuta do aplicativo, com a opção de ficar ouvindo o nome ligada.
@@ -252,7 +253,19 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Nunca substitui: se o nome já existe, cria "nome (2)".
 - Editar guarda a versão anterior, e "desfaz" volta a última ação.
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
-- Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+- Também cria, lê e muda Word, Excel, PowerPoint e PDF: veja [Documentos](#documentos). Imagem e vídeo têm as partes deles.
+
+### Documentos
+
+Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
+
+- **Criar:** "faz uma planilha com esses gastos e o total", "transforma o rascunho.md em Word", "monta 6 slides sobre buracos negros", "gera um PDF da proposta". A planilha sai com contas que continuam funcionando quando você muda um número, e a apresentação aceita anotações do apresentador.
+- **Ler:** "o que diz o contrato.docx?", "soma a coluna de valor do gastos.xlsx", "resume esse PDF". Ou arraste o arquivo para a conversa: Word, Excel, PowerPoint e PDF de até 40 MB viram anexo.
+- **Mudar:** "acrescenta o gás na planilha", "troca o nome do cliente na proposta.docx", "muda o prazo para 45 dias". Ele muda só aquele pedaço e mantém o resto do arquivo como estava. Linha nova entra antes do total, e o total passa a contar com ela. A versão anterior fica guardada, e "desfaz" volta.
+- PDF não se edita: ele faz outro. Em PDF digitalizado, que é só imagem, não há texto para ler, e ele avisa. Arquivo com senha também não abre.
+- Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
+- Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
+- No celular ele lê os documentos que você anexa. Criar é no PC.
 
 ### Conversas
 
@@ -339,12 +352,12 @@ Ele guarda o que vale para depois: preferências, regras, decisões, projetos e 
 
 ### Achar pelo assunto
 
-"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx e pdf. Mostra até 5, e você diz "abre o 2". Também vale para a busca pelo nome.
+"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx, xlsx, pptx e pdf. Mostra até 5, e você diz "abre o 2". Também vale para a busca pelo nome.
 
 - Só nas pastas que você liberou, e nunca em arquivo com cara de senha ou chave.
 - Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.
 - Para em 9 segundos e avisa se faltou olhar algo.
-- Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem. Planilha do Excel, só pelo nome, pasta e data.
+- Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem.
 
 ### Internet
 
@@ -793,7 +806,7 @@ Muda só o tom das respostas da IA. Permissões e confirmações continuam iguai
 
 ### Ler em voz alta
 
-- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx e pdf das pastas liberadas. PDF digitalizado é só imagem, e ele avisa que não dá.
+- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx, pptx e pdf das pastas liberadas. PDF digitalizado é só imagem, e ele avisa que não dá.
 - Cole um texto grande e diga ou escreva "lê o que eu colei".
 - Durante a leitura: "pausa", "continua", "mais devagar", "mais rápido", "volta um pouco" e "para". Os botões ficam no alto da tela.
 - Qualquer outro pedido pausa a leitura. Diga "continua" para voltar ao mesmo ponto.

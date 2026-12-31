@@ -1,14 +1,17 @@
 import type { Achado } from '../../nucleo/atalhos';
 import type { DoServidor } from '../../nucleo/protocolo';
 import { ferramentasDeLeitura } from './leitura';
-import { open, opendir, stat } from 'node:fs/promises';
+import { open, opendir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { tudoLiberado } from '../../nucleo/autonomo';
 import { ehACaptura, pediuAPasta } from '../../nucleo/captura';
+import { ErroDeDocumento } from '../../nucleo/documentos/erro';
+import { lerDocumento } from '../../nucleo/documentos/ler';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
+import { descomprimir } from '../documentos';
 import { soPastas, type Acesso, type Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
 import { ferramentasDeAssunto, ListaVista } from './assunto';
@@ -19,6 +22,9 @@ const PASTA_QUE_RODA = /\.(?:app|workflow|m?pkg|action|prefpane|bundle|plugin|ke
 /** Abrir um destes não roda nada no PC: página abre presa no navegador. Programa, script, atalho e arquivo de Office com macro ficam de fora. */
 export const ABRE = new Set('.html .htm .svg .txt .md .pdf .csv .json .log .srt .png .jpg .jpeg .webp .gif .bmp .mp4 .mkv .mov .webm .avi .mp3 .wav .m4a .ogg .flac .docx .xlsx .pptx .odt .ods .odp'.split(' '));
 const LE = new Set('.txt .md .csv .json .log .srt .vtt .yml .yaml .toml .ini .xml .html .css .js .jsx .ts .tsx .mjs .py .java .c .cpp .h .cs .go .rs .rb .php .sql .sh .ps1'.split(' '));
+/** Com macro também dá para ler: a macro não roda aqui. */
+const DOCUMENTO: Record<string, string> = { '.docx': '.docx', '.docm': '.docx', '.xlsx': '.xlsx', '.xlsm': '.xlsx', '.pptx': '.pptx', '.pptm': '.pptx', '.pdf': '.pdf' };
+const MAX_DOCUMENTO = 40 * 1024 * 1024;
 const MAX_LER = 60_000;
 const PAGINA = /\.(?:html?|svg)$/i;
 const MAX_PAGINA = 2_000_000;
@@ -37,23 +43,20 @@ async function pareceTexto(caminho: string): Promise<boolean> {
   } finally { await f.close(); }
 }
 /** Um pedaço com as linhas numeradas, sem carregar um arquivo enorme na memória. */
-async function linhasDe(caminho: string, comeca: number, quantas: number): Promise<string> {
+async function linhasDe(linhas: AsyncIterable<string> | Iterable<string>, comeca: number, quantas: number): Promise<string> {
   const de = Math.max(1, Math.floor(comeca));
   const ate = de + Math.min(400, Math.max(1, Math.floor(quantas))) - 1;
-  const f = await open(caminho, 'r');
   const saida: string[] = [];
   let n = 0;
   let letras = 0;
   let mais = false;
-  try {
-    for await (const l of f.readLines({ encoding: 'utf8' })) {
-      if (++n < de) continue;
-      if (n > ate || letras > 11_000) { mais = true; break; }
-      const t = `${n}: ${l.length > 1000 ? `${l.slice(0, 1000)}…` : l}`;
-      letras += t.length + 1;
-      saida.push(t);
-    }
-  } finally { await f.close(); }
+  for await (const l of linhas) {
+    if (++n < de) continue;
+    if (n > ate || letras > 11_000) { mais = true; break; }
+    const t = `${n}: ${l.length > 1000 ? `${l.slice(0, 1000)}…` : l}`;
+    letras += t.length + 1;
+    saida.push(t);
+  }
   if (!saida.length) throw new ErroFerramenta(`Esse arquivo só tem ${n} ${n === 1 ? 'linha' : 'linhas'}.`);
   return `${saida.join('\n')}${mais ? `\n(continua na linha ${de + saida.length})` : ''}`;
 }
@@ -220,16 +223,25 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     },
     {
       nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
-      descricao: 'Lê um arquivo de texto ou de código. Pede confirmação, porque o conteúdo vai para a IA escolhida. Para um arquivo grande, diga a linha em que começa: aí as linhas vêm numeradas.',
+      descricao: 'Lê um arquivo de texto, de código, Word, Excel, PowerPoint ou PDF. Pede confirmação, porque o conteúdo vai para a IA escolhida. Para um arquivo grande, diga a linha em que começa: aí as linhas vêm numeradas.',
       parametros: esquema({ caminho, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),
       executar: async (a, { deposito }) => {
         const real = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(real)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
-        if (!LE.has(extname(real).toLowerCase()) && !await pareceTexto(real)) throw new ErroFerramenta('Só leio arquivos de texto.');
-        if (a.linha !== undefined || a.quantas !== undefined) return { externo: true, resumo: basename(real), texto: await linhasDe(real, Number(a.linha ?? 1), Number(a.quantas ?? 200)) };
+        const tipo = extname(real).toLowerCase();
+        const pedaco = a.linha !== undefined || a.quantas !== undefined ? [Number(a.linha ?? 1), Number(a.quantas ?? 200)] as const : null;
+        if (DOCUMENTO[tipo]) {
+          if ((await stat(real)).size > MAX_DOCUMENTO) throw new ErroFerramenta('Esse arquivo é grande demais para eu ler.');
+          try {
+            const texto = lerDocumento(new Uint8Array(await readFile(real)), DOCUMENTO[tipo], descomprimir);
+            return { externo: true, resumo: basename(real), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
+          } catch (e) { if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message); throw e; }
+        }
+        if (!LE.has(tipo) && !await pareceTexto(real)) throw new ErroFerramenta(/^\.(?:doc|xls|ppt)$/.test(tipo) ? `Esse é o formato antigo, que eu não abro. Abra o arquivo e salve como ${tipo}x.` : 'Eu leio textos, códigos, Word, Excel, PowerPoint e PDF. Esse tipo de arquivo, não.');
         const f = await open(real, 'r');
         try {
+          if (pedaco) return { externo: true, resumo: basename(real), texto: await linhasDe(f.readLines({ encoding: 'utf8', autoClose: false }), ...pedaco) };
           const { size } = await f.stat();
           const { buffer, bytesRead } = await f.read(Buffer.alloc(Math.min(size, MAX_LER)), 0, Math.min(size, MAX_LER), 0);
           return { externo: true, resumo: basename(real), texto: `${buffer.subarray(0, bytesRead).toString('utf8')}${size > MAX_LER ? '\n(arquivo cortado)' : ''}` };

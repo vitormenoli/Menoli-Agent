@@ -25,6 +25,8 @@ Em preparação: ainda não dá para baixar.
 - **Remarcar.** "Muda a reunião da Bia pra 16h", "adia o dentista para segunda", "adia a aula uma hora": muda o que já existe, na hora e sem IA, e "desfaz" volta. Antes a IA cancelava e criava de novo, às vezes mais de uma vez.
 - **Trocar em todo lugar.** "Troca o nome da padaria" muda todas as vezes de uma vez, sem reescrever a página inteira. O cartão diz quantas são.
 - **Pasta pelo nome.** "O que tem na pasta viagem 2026?" acha a pasta nos lugares liberados, sem o caminho completo.
+- **Word, Excel, PowerPoint e PDF.** "Faz uma planilha com esses gastos", "monta 6 slides da aula", "gera um PDF da proposta": sai o documento de verdade, com contas que funcionam, sem precisar do Office. Ele também lê e muda os que você já tem, só no pedaço que você pediu, e guarda a versão anterior. Arraste um para a conversa e pergunte sobre ele.
+- **PDF com tabela sai certo.** Ele lia cada palavra em uma linha, ou letra por letra. Agora respeita as linhas e as colunas.
 - **Um arquivo só.** Quando a IA refaz o que acabou de criar, ela muda o mesmo arquivo, e a versão anterior fica guardada. Antes sobravam notas (2), notas (3) e assim por diante.
 - **Lembrete de hora em hora e todo mês.** "Me lembra de beber água de hora em hora das 8h às 18h", "a cada 45 minutos me lembra de levantar", "me lembra todo dia 10 de pagar o aluguel". Antes, "todo dia 10" virava lembrete de todo dia.
 - **Calendário.** "Que dia da semana cai 7 de setembro de 2027?", "quantos dias faltam pro Natal?", "quando é a Páscoa?": resposta na hora, sem IA.

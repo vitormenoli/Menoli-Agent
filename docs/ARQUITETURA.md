@@ -73,6 +73,8 @@ As conversas são um arquivo por conversa em `conversas/`. As regras ficam em `n
 
 A prévia (`servidor/previa.ts`) serve a página do disco em `/previa/<id sorteado>/`, dentro de um `iframe` com `sandbox` e sem `allow-same-origin`. A política de conteúdo da resposta repete o `sandbox`, para valer também fora do quadro. Um script posto no começo da página conta os erros e os sites que ela pede por `postMessage`; a tela só aceita mensagem daquele quadro e mostra tudo como texto.
 
+Os documentos ficam em `nucleo/documentos/`, escritos do zero e sem saber de Node, para a mesma leitura valer no PC, no celular e no anexo: `zip.ts`, `inflar.ts` e `xml.ts` são a base; `word.ts`, `excel.ts` (com `contas.ts`, que calcula o valor de cada fórmula) e `slides.ts` criam; `ler.ts` e `pdf.ts` leem; `mudar.ts` troca só o pedaço pedido dentro do XML, sem remontar o arquivo. Tudo que vem de fora tem teto de tamanho e de tempo. O PDF é uma página (`pagina.ts`) impressa por uma janela escondida do Electron (`app/impressora.ts`), sem scripts, sem imagens e sem internet. Sem o aplicativo, como no `npm run dev`, ele avisa que PDF só sai por lá.
+
 A lista de etapas (`nucleo/etapas.ts`) é uma ferramenta que só escreve na tela. Ela não entra no registro nem conta como ação, e o `Assistente` cobra uma vez se a IA parar com a lista aberta.
 
 Um projeto (`nucleo/projetos.ts`) é nome, instruções e uma pasta, guardado com os outros dados. O `Assistente` põe as instruções no começo de cada pedido e usa a pasta como a de trabalho. No terminal, o projeto sai da pasta em que a pessoa está. `servidor/projetos.ts` lê o `AGENTS.md` da pasta, uma vez por conversa.

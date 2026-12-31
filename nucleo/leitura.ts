@@ -1,6 +1,6 @@
 import { limparPontas, normalizar, ordemDeFala, paraFalar, emFrases, semGentileza } from './texto';
 
-export const LE = ['.txt', '.md', '.csv', '.docx', '.pdf'];
+export const LE = ['.txt', '.md', '.csv', '.docx', '.pptx', '.pdf'];
 /** Mais que isto são muitas horas de fala. */
 export const MAX_LEITURA = 400_000;
 const LETRAS_POR_MINUTO = 900;
@@ -67,7 +67,7 @@ export function interpretarLeitura(texto: string): { acao: 'ler_em_voz_alta'; ar
   if (/^(?:o|esse|este) (?:arquivo|documento|pdf)(?: aqui| ai)?$/.test(a)) return { acao: 'ler_em_voz_alta', args: { arquivo: '' } };
   const nome = /^(?:(?:o|a|esse|este|meu|minha) )?(?:arquivo|documento|pdf)(?: (?:chamado|de nome))? (?=\S)/.exec(a);
   if (nome) return { acao: 'ler_em_voz_alta', args: { arquivo: alvo.slice(nome[0].length) } };
-  return /\.(?:txt|md|csv|docx|pdf)$/.test(a) ? { acao: 'ler_em_voz_alta', args: { arquivo: alvo.replace(/^(?:o|a) /i, '') } } : null;
+  return /\.(?:txt|md|csv|docx|pptx|pdf)$/.test(a) ? { acao: 'ler_em_voz_alta', args: { arquivo: alvo.replace(/^(?:o|a) /i, '') } } : null;
 }
 
 export type OrdemDeLeitura = 'pausar' | 'continuar' | 'parar' | 'devagar' | 'rapido' | 'voltar';
