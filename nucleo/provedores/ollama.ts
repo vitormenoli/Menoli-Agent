@@ -103,13 +103,19 @@ function converter(m: Mensagem): object[] {
 }
 
 async function* linhas(corpo: ReadableStream<Uint8Array>): AsyncGenerator<Trecho> {
+  const leitor = corpo.getReader();
   const ler = new TextDecoder();
   let resto = '';
-  for await (const b of corpo as unknown as AsyncIterable<Uint8Array>) {
-    resto += ler.decode(b, { stream: true });
-    const partes = resto.split('\n');
-    resto = partes.pop()!;
-    for (const x of partes) if (x.trim()) yield JSON.parse(x) as Trecho;
-  }
+  try {
+    // Sem "for await": o navegador do iPhone não percorre um corpo assim.
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      resto += ler.decode(value, { stream: true });
+      const partes = resto.split('\n');
+      resto = partes.pop()!;
+      for (const x of partes) if (x.trim()) yield JSON.parse(x) as Trecho;
+    }
+  } finally { await leitor.cancel().catch(() => undefined); }
   if (resto.trim()) yield JSON.parse(resto) as Trecho;
 }

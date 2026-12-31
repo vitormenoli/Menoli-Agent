@@ -125,6 +125,10 @@ jobs:
         timeout-minutes: 12
         run: node celular/android/testar.mjs fotos-android
 
+      - name: Pictures
+        if: always()
+        run: node celular/fotos.mjs fotos-android
+
       - name: Lint
         if: always() && matrix.api == 36
         working-directory: celular/android
@@ -134,8 +138,11 @@ jobs:
 
       - name: Device log
         if: failure()
+        timeout-minutes: 4
         run: |
           tail -40 /tmp/emulador.log
+          free -m
+          pgrep -a qemu | cut -c1-120 || true
           timeout 30 adb devices
           timeout 60 adb logcat -d -t 3000 '*:W' Menoli:V MenoliPagina:V AndroidRuntime:V | tail -400
 
@@ -177,6 +184,10 @@ jobs:
       - name: Test on the simulator
         timeout-minutes: 15
         run: node celular/ios/testar.mjs fotos-iphone
+
+      - name: Pictures
+        if: always()
+        run: node celular/fotos.mjs fotos-iphone
 
       - name: Device log
         if: failure()
