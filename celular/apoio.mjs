@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 
 export const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
-export async function ate(oQue, f, ms = 15_000) {
+export async function ate(oQue, f, ms = 45_000) {
   const fim = Date.now() + ms;
   for (let ultimo; ; await dormir(250)) {
     try { const r = await f(); if (r) return r; ultimo = r; } catch (e) { ultimo = e; }
@@ -47,7 +47,7 @@ export function conversa(js) {
     respostas,
     pedir: (f, a = {}) => js(`menoliTeste.ponte.pedir(${JSON.stringify(f)}, ${JSON.stringify(a)}).then((r) => ({ ok: r }), (e) => ({ erro: e.motivo ?? String(e) }))`),
     enviar: (m) => js(`void menoliTeste.enviar(${JSON.stringify(m)})`),
-    pronta: () => ate('a página ficar pronta', () => js('Boolean(window.menoliTeste && menoliTeste.estado().retrato)'), 40_000),
+    pronta: () => ate('a página ficar pronta', () => js('Boolean(window.menoliTeste && menoliTeste.estado().retrato)'), 240_000),
     /** Pelo campo de texto da tela, como uma pessoa faria. */
     async dizer(texto) {
       antes = (await respostas()).length;

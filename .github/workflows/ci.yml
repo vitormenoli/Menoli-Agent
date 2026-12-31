@@ -119,7 +119,7 @@ jobs:
       - name: Start the emulator
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          bash celular/android/emulador.sh ${{ matrix.api }}
+          bash celular/android/emulador.sh ${{ matrix.api }} swangle_indirect
 
       - name: Test on the emulator
         timeout-minutes: 12

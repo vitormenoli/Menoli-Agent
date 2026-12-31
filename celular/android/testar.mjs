@@ -47,7 +47,7 @@ async function ligar() {
   await cdp('Runtime.enable');
   await cdp('Log.enable');
 }
-const cdp = (method, params = {}) => new Promise((ok, nao) => { const id = ++numero; const prazo = setTimeout(() => nao(new Error(`A página não respondeu: ${method}`)), 30_000); esperando.set(id, (m) => { clearTimeout(prazo); if (m.error) nao(new Error(m.error.message)); else ok(m.result); }); ws.send(JSON.stringify({ id, method, params })); });
+const cdp = (method, params = {}) => new Promise((ok, nao) => { const id = ++numero; const prazo = setTimeout(() => nao(new Error(`A página não respondeu: ${method}`)), 120_000); esperando.set(id, (m) => { clearTimeout(prazo); if (m.error) nao(new Error(m.error.message)); else ok(m.result); }); ws.send(JSON.stringify({ id, method, params })); });
 async function js(expressao) {
   const r = await cdp('Runtime.evaluate', { expression: expressao, awaitPromise: true, returnByValue: true });
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
