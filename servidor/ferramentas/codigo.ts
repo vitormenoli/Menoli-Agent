@@ -1,10 +1,13 @@
-import { open, opendir, stat } from 'node:fs/promises';
+import { lstat, open, opendir, stat } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
+import { lerDeUmaVez } from '../deUmaVez';
 import type { Acesso, Lugares } from '../lugares';
+import { Mudancas, type QualMudanca } from '../mudancas';
 import { guardaSegredo } from '../segredo';
 import { PULAR } from './arquivos';
+import { tamanho } from './mexer';
 
 const PRAZO_MS = 8000;
 const MAX_ACHADOS = 60;
@@ -48,8 +51,17 @@ async function textoCurto(caminho: string): Promise<string | null> {
   } finally { await f.close(); }
 }
 
+const PERIODOS = ['hoje', 'ontem', 'semana', 'mes'];
+const FALA_PERIODO: Record<string, string> = { hoje: 'hoje', ontem: 'ontem', semana: 'nos últimos 7 dias', mes: 'nos últimos 30 dias' };
+/** De quando até quando, em ms. Ontem é só ontem. */
+export function lerPeriodoDosArquivos(qual: string, agora: Date): [number, number] {
+  const dia = (n: number) => new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - n).getTime();
+  return qual === 'ontem' ? [dia(1), dia(0)] : [dia(qual === 'semana' ? 6 : qual === 'mes' ? 29 : 0), Infinity];
+}
+
 export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
   const pastaDe = async (a: Args, acesso: Acesso): Promise<string> => {
+    if (!a.pasta) throw new ErroFerramenta('Faltou a pasta do projeto.');
     const { caminho, existe } = await lugares.conferir(String(a.pasta), acesso);
     if (!existe || !(await stat(caminho)).isDirectory()) throw new ErroFerramenta(`Não achei a pasta ${caminho}.`);
     return caminho;
@@ -95,12 +107,60 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
       },
     },
     {
+      nome: 'arquivos_recentes', titulo: 'Ver o que mudou nos arquivos', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
+      descricao: 'Mostra os arquivos criados, baixados ou mudados hoje, ontem, na semana ou no mês, em uma pasta e nas de dentro.',
+      parametros: esquema({ pasta: { ...pasta, description: 'Nome ou caminho da pasta' }, periodo: { type: 'string', description: 'Padrão: hoje', enum: PERIODOS } }, ['pasta']),
+      executar: async (a, { deposito, sinal, agora }) => {
+        const acesso = deposito.ler().config;
+        const raiz = await pastaDe(a, acesso).catch(async (e: unknown) => { const achada = await lugares.pastaPeloNome(String(a.pasta), acesso); if (achada) return achada; throw e; });
+        const hora = agora();
+        const periodo = String(a.periodo ?? 'hoje');
+        const [de, ate] = lerPeriodoDosArquivos(periodo, hora);
+        const achados: Array<{ nome: string; quando: number; bytes: number }> = [];
+        let completo = true;
+        for await (const x of andar(raiz, sinal, () => { completo = false; })) {
+          const s = await lstat(x.caminho).catch(() => null);
+          // Um arquivo copiado ou baixado pode trazer a data antiga: o que conta é quando chegou aqui.
+          const quando = s ? Math.max(s.mtimeMs, s.birthtimeMs) : 0;
+          if (s && quando >= de && quando < ate) achados.push({ nome: x.nome, quando, bytes: s.size });
+        }
+        const onde = basename(raiz) || raiz;
+        const fala = FALA_PERIODO[periodo]!;
+        if (!achados.length) return { texto: `Nenhum arquivo mudou ${fala} em ${onde}.${aviso(completo)}` };
+        achados.sort((x, y) => y.quando - x.quando);
+        const cabeca = `${achados.length === 1 ? '1 arquivo mudou' : `${achados.length} arquivos mudaram`} ${fala} em ${onde}.`;
+        const doDia = periodo === 'hoje' || periodo === 'ontem';
+        const data = (ms: number) => new Date(ms).toLocaleString('pt-BR', { ...(doDia ? {} : { day: '2-digit', month: '2-digit' }), hour: '2-digit', minute: '2-digit' });
+        return {
+          externo: true, resumo: raiz, fala: `${cabeca} ${achados.length === 1 ? 'É' : 'O mais novo é'} ${basename(achados[0]!.nome)}.`,
+          texto: `${cabeca}\n${achados.slice(0, MAX_ACHADOS).map((x) => `${data(x.quando)}  ${x.nome} (${tamanho(x.bytes)})`).join('\n')}${achados.length > MAX_ACHADOS ? `\ne mais ${achados.length - MAX_ACHADOS}` : ''}${aviso(completo)}`,
+        };
+      },
+    },
+    {
+      nome: 'ver_mudancas', titulo: 'Ver o que mudou no código', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre', naPasta: true,
+      descricao: 'Mostra o que mudou no código de um projeto com Git, linha por linha: o que está sem commit, o último commit ou a branch inteira. Só lê. Para revisar código, explicar uma mudança ou escrever a mensagem de um commit.',
+      parametros: esquema({
+        pasta, qual: { type: 'string', description: 'agora: sem commit ainda (padrão). commit: o último commit. branch: tudo que a branch mudou', enum: ['agora', 'commit', 'branch'] },
+        arquivo: { type: 'string', description: 'Só este arquivo, como veio na lista', maxLength: 1000 },
+      }),
+      deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await pastaDe(a, c), trabalho),
+      detalhe: async (a, c) => `${a.arquivo ? `${String(a.arquivo)}\nem ` : ''}${await pastaDe(a, c)}`,
+      executar: async (a, { deposito, sinal }) => {
+        const raiz = await pastaDe(a, deposito.ler().config);
+        const r = await (await Mudancas.abrir(raiz, sinal)).ver((a.qual ?? 'agora') as QualMudanca, a.arquivo ? String(a.arquivo) : undefined);
+        const fala = r.quantos ? `${r.quantos === 1 ? '1 arquivo mudou' : `${r.quantos} arquivos mudaram`}.` : 'Nada mudou.';
+        return { externo: true, resumo: `${basename(raiz) || raiz}: ${fala.toLowerCase()}`, fala, texto: r.texto };
+      },
+    },
+    {
       nome: 'procurar_texto', titulo: 'Procurar texto dentro dos arquivos', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
       descricao: 'Procura um texto exato dentro dos arquivos de uma pasta e devolve arquivo, linha e o trecho. Para código.',
       parametros: esquema({
         texto: { type: 'string', description: 'O texto exato, sem diferença entre maiúscula e minúscula', maxLength: 300 }, pasta,
         arquivos: { type: 'string', description: 'Só nos que combinam com este padrão, como *.ts', maxLength: 200 },
       }, ['texto', 'pasta']),
+      deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await pastaDe(a, c), trabalho),
       detalhe: async (a, c) => `"${String(a.texto)}"\nnos arquivos ${a.arquivos ? `${String(a.arquivos)} ` : ''}de ${await pastaDe(a, c)}`,
       executar: async (a, { deposito, sinal }) => {
         const raiz = await pastaDe(a, deposito.ler().config);

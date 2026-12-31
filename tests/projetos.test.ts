@@ -180,6 +180,15 @@ describe('conversar em um projeto', () => {
     expect(r.a.emProjeto).toBe(novo.id);
   });
 
+  it('o nome não engole o resto do pedido', async () => {
+    r.usar('salvar_projeto', { nome: 'Padaria', pasta: '/obra/padaria' });
+    const fim = r.dizer('cria um projeto chamado Padaria e usa a pasta /obra/padaria');
+    const c = await r.cartao();
+    expect(c.detalhe).toContain('Projeto novo: Padaria\nPasta: /obra/padaria');
+    r.a.confirmar(c.id, false);
+    await fim;
+  });
+
   it('trocar a pasta desliga o arquivo dela, porque o da outra ninguém conferiu', async () => {
     r.deposito.mudar((d) => { d.projetos[0]!.seguirGuia = true; });
     r.usar('salvar_projeto', { nome: 'site', pasta: '/obra/outra' });

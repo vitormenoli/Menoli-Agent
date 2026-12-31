@@ -50,6 +50,8 @@ export interface Contexto {
   chamar?(nome: string, args: Args): Promise<{ texto: string; erro: boolean }>;
   /** Conta na tela em que parte está. */
   contar?(titulo: string): void;
+  /** Mostra as partes de um trabalho demorado enquanto ele anda. Não vira a lista de etapas do pedido. */
+  andar?(etapas: Etapa[]): void;
   /** As imagens que a pessoa mandou neste pedido. Sem nenhuma, as últimas desta conversa. */
   coladas?(): { imagens: Imagem[]; agora: boolean };
   /** Roda os passos de uma rotina neste mesmo pedido. */
@@ -63,6 +65,8 @@ export interface Resultado {
   paraIa?: string;
   /** O que dizer em voz alta quando o texto é uma lista comprida. */
   fala?: string;
+  /** Vai inteiro para a tela, depois do que a IA disser, sem passar por ela. Não é lido em voz alta. */
+  naTela?: string;
   /** Resumo curto para o registro de atividades. Sem isto, usa o começo do texto. */
   resumo?: string;
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */
@@ -100,6 +104,16 @@ export interface Quando {
   conversas?: Conversas;
 }
 
+/** Um segundo sim, que vale também para os próximos pedidos parecidos, nesta conversa e para a mesma IA. */
+export interface DeUmaVez {
+  /** Sem oferta, só dá para autorizar uma vez. */
+  oferta: { chave: string; botao: string; dica: string } | null;
+  /** Este pedido está dentro do que uma oferta aceita antes liberou. */
+  cabe(chave: string): boolean;
+  /** O aviso desta ferramenta aparece em todo pedido, então ele não tira a oferta. */
+  comAviso?: true;
+}
+
 export interface Ferramenta {
   nome: string;
   titulo: string;
@@ -128,6 +142,8 @@ export interface Ferramenta {
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Texto do botão de aceitar quando o clique vale também para as próximas vezes. Sem isto, "Autorizar uma vez". */
   botao?(args: Args, config: Readonly<Config>): string | undefined;
+  /** O que um clique só pode liberar daqui para a frente. O que a pessoa bloqueou e o que tem um motivo próprio para perguntar ficam de fora. */
+  deUmaVez?(args: Args, config: Readonly<Config>, trabalho?: string): Promise<DeUmaVez>;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins' | 'conectores';
@@ -167,6 +183,8 @@ export function conferirArgs(f: Pick<Ferramenta, 'parametros' | 'deFora'>, cru: 
   return v.ok ? { ok: true, args: { dados: JSON.stringify(v.args) } } : v;
 }
 
+const MAIS_QUE_NOME = /[\\/]|(?:,| e) (?:usa|use|coloca|coloque|poe|bota|segue|siga|abre|abra|cria|crie|faz|faca|me|depois|com) |,? com (?:a|as|essa|estas?|essas) (?:pasta|instruc)/;
+
 export class Registro {
   private readonly mapa = new Map<string, Ferramenta>();
 
@@ -196,6 +214,8 @@ export class Registro {
         if (!m) continue;
         const args: Args = {};
         campos.forEach((c, i) => { const [ini, fim] = m.indices![i + 1]!; args[c] = limparPontas(limpo.slice(ini, fim)); });
+        // "Cria um projeto chamado Site e usa a pasta D:\site": o nome levaria a frase toda. Quem separa é a IA.
+        if (typeof args.nome === 'string' && MAIS_QUE_NOME.test(normalizar(args.nome))) continue;
         return { acao: f.nome, args };
       }
     }

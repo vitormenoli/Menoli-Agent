@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { Registro, type Resultado } from '../nucleo/ferramentas/registro';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo } from '../nucleo/provedores/tipos';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
-import { ferramentasDeCodigo, padraoParaRegex } from '../servidor/ferramentas/codigo';
+import { ferramentasDeCodigo, lerPeriodoDosArquivos, padraoParaRegex } from '../servidor/ferramentas/codigo';
 import type { Administrador } from '../servidor/administrador';
 import { ferramentasDeTerminal } from '../servidor/ferramentas/terminal';
 import { soPermitido } from '../nucleo/ferramentas/ajustes';
@@ -242,6 +242,17 @@ describe('ferramentas de código', () => {
     writeFileSync(join(site(), 'foto.dat'), Buffer.from([1, 0, 2, 0]));
     mkdirSync(join(site(), 'node_modules'));
     writeFileSync(join(site(), 'node_modules', 'x.ts'), 'somar');
+  });
+
+  it('conta o que mudou hoje, ontem e na semana, sem o que guarda senha', async () => {
+    const antes = (nome: string, dias: number) => utimesSync(join(site(), nome), new Date(), new Date(Date.now() - dias * 86_400_000));
+    const r = await fazer('arquivos_recentes', { pasta: site() });
+    expect(r.texto).toContain('src/a.ts'); expect(r.texto).not.toMatch(/\.env|node_modules/);
+    antes(join('src', 'a.ts'), 40);
+    // Acabou de chegar aqui, mesmo com a data antiga.
+    if (process.platform === 'win32') expect((await fazer('arquivos_recentes', { pasta: site(), periodo: 'semana' })).texto).toContain('src/a.ts');
+    expect((await fazer('arquivos_recentes', { pasta: site(), periodo: 'ontem' })).texto).toMatch(/^Nenhum arquivo mudou ontem/);
+    const [de, ate] = lerPeriodoDosArquivos('ontem', new Date(2026, 0, 1, 10)); expect([new Date(de).getDate(), new Date(ate).getDate()]).toEqual([31, 1]);
   });
 
   it('acha por padrão', async () => {

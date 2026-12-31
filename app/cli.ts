@@ -5,8 +5,12 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
+import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
-import { AJUDA, disseSim, lerArgumentos, semComandos, type AgenteNoTerminal, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
+import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type Continua, type DoTerminal, type EmJson, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { pedidoNoProjeto } from '../nucleo/noProjeto';
+import { pedidoDePensar } from '../nucleo/pensar';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
 
@@ -15,8 +19,10 @@ import type { PedidoConfirmacao } from '../nucleo/protocolo';
  * No Windows quem fala com o console é o script de servidor/comandoNoPc.ts, porque o Menoli.exe é programa de janela. Ele
  * avisa em MENOLI_TTY se há uma pessoa no teclado.
  */
-const args = process.argv.slice(2);
-const comPessoa = process.env.MENOLI_TTY ? process.env.MENOLI_TTY === '1' : Boolean(process.stdin.isTTY && process.stdout.isTTY);
+const uso = lerArgumentos(process.argv.slice(2));
+const noTeclado = process.env.MENOLI_TTY ? process.env.MENOLI_TTY === '1' : Boolean(process.stdin.isTTY && process.stdout.isTTY);
+/** Em JSON, quem lê é outro programa: nada é perguntado e só sai a linha do fim. */
+const comPessoa = noTeclado && !uso.json;
 const pinta = (codigo: string, t: string): string => (comPessoa && !process.env.NO_COLOR ? `\u001b[${codigo}m${t}\u001b[0m` : t);
 const fraco = (t: string): string => pinta('2', t);
 const escrever = (t: string): void => { process.stdout.write(t); };
@@ -30,7 +36,7 @@ const sair = (codigo: number): void => {
   saindo = true;
   process.stdout.write('', () => process.stderr.write('', () => process.exit(codigo)));
 };
-const desistir = (porque: string): void => { if (saindo) return; process.stderr.write(`${porque}\n`); sair(1); };
+const desistir = (porque: string): void => { if (saindo) return; if (uso.json) linha(emJson({ ok: false, resposta: '', erro: porque.trim() } satisfies EmJson)); else process.stderr.write(`${porque}\n`); sair(1); };
 
 /** O script do Windows só lê o teclado quando este lado pede, para nunca ficar preso esperando uma linha na hora de sair. */
 let pediu = false;
@@ -49,14 +55,24 @@ function ouvirTeclado(): void {
 }
 const proximaLinha = (): Promise<string | null> => (fechou ? Promise.resolve(null) : new Promise((ok) => { linhas.push((l) => { linhas.pop(); ok(l); }); pedirLinha(); }));
 
+const mostrarContinua = (c: Continua): void => linha(`\n${fraco(`Continuando "${semComandos(c.titulo)}". O último trecho:`)}\n${semComandos(c.ultima).trim()}`);
+
 const ESTADOS: Record<AgenteNoTerminal['estado'], string> = { rodando: 'trabalhando', esperando: 'esperando a sua permissão na janela do Menoli', pronto: 'terminou', erro: 'parou com erro', parado: 'parado', '': 'parado' };
 function mostrarAgentes(agentes: AgenteNoTerminal[]): void {
   if (!agentes.length) return linha('Você ainda não tem agentes. Diga, por exemplo: menoli "cria um agente que revisa código"');
   for (const a of agentes) linha(semComandos(`${a.nome}: ${ESTADOS[a.estado]}${a.andamento ? ` (${a.andamento.toLowerCase()})` : ''}${a.pedido ? `, no pedido "${a.pedido.slice(0, 100).replace(/\s+/g, ' ')}"` : `. ${a.faz}`}`));
 }
 
+function mostrarConversas(conversas: ResumoDeConversa[], todas: boolean): void {
+  if (!conversas.length) return linha('Não achei nenhuma conversa.');
+  linha(fraco(todas ? 'Conversas:' : 'Conversas desta pasta:'));
+  conversas.forEach((c, i) => {
+    linha(`${String(i + 1).padStart(2)}. ${semComandos(c.titulo)} ${fraco(`(${quandoFoiDita(c.mudadaEm, new Date())}${todas && c.pasta ? `, em ${semComandos(c.pasta)}` : ''})`)}`);
+    if (c.trecho) linha(fraco(`    ${semComandos(c.trecho)}`));
+  });
+}
+
 async function main(): Promise<void> {
-  const uso = lerArgumentos(args);
   if (uso.fazer === 'ajuda') return linha(AJUDA);
   if (uso.fazer === 'versao') return linha((JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as { version: string }).version);
   if (uso.fazer === 'erro') return desistir(uso.porque);
@@ -68,7 +84,7 @@ async function main(): Promise<void> {
 
   const anexos: string[] = [];
   if (uso.fazer === 'pedido' && uso.entrada) {
-    if (comPessoa) return desistir('Não veio nada por |. Exemplo: git diff | menoli "explica" -');
+    if (noTeclado) return desistir('Não veio nada por |. Exemplo: git diff | menoli "explica" -');
     process.stdin.setEncoding('utf8');
     let tudo = '';
     for await (const t of process.stdin) { tudo += t as string; if (tudo.length > MAX_ANEXO * MAX_ANEXOS) return desistir('O que veio por | é grande demais.'); }
@@ -85,24 +101,31 @@ async function main(): Promise<void> {
   let listou: (() => void) | null = null;
   let cartao = '';
   let etapas: string[] = [];
+  let achadas: ResumoDeConversa[] = [];
+  const passos: string[] = [];
+  const negados: string[] = [];
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
 
   const perguntar = async (p: PedidoConfirmacao): Promise<void> => {
+    negados.push(semComandos(p.titulo));
     if (saiu && !saiu.endsWith('\n')) linha();
     aviso(`\n${pinta('1', semComandos(`${p.titulo}?`))}${p.motivo ? `\n${pinta('33', semComandos(p.motivo))}` : ''}\n${semComandos(p.detalhe).split('\n').map((l) => `  ${l}`).join('\n')}`);
     if (!comPessoa) { negou = true; aviso('Não fiz: sem uma pessoa no terminal, a resposta é não.'); return mandar({ tipo: 'confirmar', id: p.id, aceita: false }); }
     cartao = p.id;
     const desde = Date.now();
-    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? (s/N) `);
+    if (p.sempre) linha(fraco(semComandos(`${p.sempre.botao}: responda t. ${p.sempre.dica}`)));
+    const opcoes = p.sempre ? '(s/t/N) ' : '(s/N) ';
+    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? ${opcoes}`);
     let resposta = await proximaLinha();
     // O que já estava sendo digitado quando a pergunta apareceu não é resposta para ela.
-    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) { escrever('(s/N) '); resposta = await proximaLinha(); }
+    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) { escrever(opcoes); resposta = await proximaLinha(); }
     if (cartao !== p.id) return;
     cartao = '';
-    const aceita = resposta !== null && disseSim(resposta);
+    const sempre = p.sempre !== undefined && /^\s*t(?:udo)?\s*$/i.test(resposta ?? '');
+    const aceita = sempre || (resposta !== null && disseSim(resposta));
     if (!aceita) { negou = true; linha(fraco('Não autorizado.')); }
-    mandar({ tipo: 'confirmar', id: p.id, aceita });
+    mandar({ tipo: 'confirmar', id: p.id, aceita, ...(sempre ? { sempre: true as const } : {}) });
   };
 
   s.on('message', (cru) => {
@@ -111,8 +134,10 @@ async function main(): Promise<void> {
       case 'recusado': return desistir(m.porque);
       case 'pronto': pronto = true; return void conversar(m);
       case 'projeto': linha(semComandos(m.texto)); return listou?.();
-      case 'agentes': mostrarAgentes(m.agentes); return listou?.();
-      case 'passo': return aviso(fraco(`· ${semComandos(m.titulo)}`));
+      case 'agentes': if (uso.json) linha(emJson(m.agentes)); else mostrarAgentes(m.agentes); return listou?.();
+      case 'achadas': achadas = m.conversas; if (uso.json) linha(emJson(achadas)); else mostrarConversas(achadas, m.todas === true); return listou?.();
+      case 'aberta': if (m.continua) mostrarContinua(m.continua); else linha('Não consegui abrir essa conversa.'); return listou?.();
+      case 'passo': passos.push(semComandos(m.titulo)); return aviso(fraco(`· ${semComandos(m.titulo)}`));
       case 'etapas': {
         // A primeira vez mostra a lista toda. Depois, só o que mudou.
         const linhas = emLinhas(m.etapas).split('\n');
@@ -129,14 +154,18 @@ async function main(): Promise<void> {
       case 'relatorio': return aviso(`\n${pinta('1', semComandos(`Relatório do agente ${m.nome}`))}\n${semComandos(m.texto)}\n`);
       case 'resposta': {
         const texto = semComandos(m.texto).trimEnd();
+        if (uso.json) {
+          linha(emJson({ ok: !m.erro && !negou, resposta: texto, ...(m.por ? { por: m.por } : {}), passos, negados, ...(m.uso ? { uso: m.uso } : {}) } satisfies EmJson));
+          return acabou?.(m.erro === true);
+        }
         if (m.erro && !comPessoa) process.stderr.write(`${texto}\n`);
         else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${texto}`);
         else if (!saiu.endsWith('\n')) linha();
         saiu = '';
-        if (m.plano && comPessoa) linha(fraco('\nNão mexi em nada. Para eu começar, escreva: pode fazer'));
+        if (m.plano && comPessoa) linha(fraco(`\nNão mexi em nada. ${m.plano === 'revisao' ? 'Para eu arrumar, escreva: corrige' : 'Para eu começar, escreva: pode fazer'}`));
         return acabou?.(m.erro === true);
       }
-      case 'calado': return acabou?.(false);
+      case 'calado': if (uso.json) linha(emJson({ ok: true, resposta: '' } satisfies EmJson)); return acabou?.(false);
     }
   });
   const pedir = (texto: string): Promise<boolean> => new Promise((ok) => {
@@ -144,16 +173,26 @@ async function main(): Promise<void> {
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
     mandar({ tipo: 'falar', id: randomUUID(), texto, ...(anexos.length ? { anexos: anexos.splice(0) } : {}) });
   });
-  const listar = (tipo: 'agentes' | 'projeto' = 'agentes'): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar({ tipo }); });
+  const listar = (m: DoTerminal): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar(m); });
+  /** O número só vale logo depois da lista. */
+  const escolher = async (): Promise<void> => {
+    if (!achadas.length) return;
+    linha(fraco('Escreva o número para abrir, ou Enter para seguir.'));
+    escrever(`${pinta('32', 'Número:')} `);
+    const c = achadas[Number((await proximaLinha())?.trim() || 0) - 1];
+    if (c) await listar({ tipo: 'abrir', id: c.id });
+  };
 
   const conversar = async ({ nome, ia, projeto, guia, continua }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
-    if (uso.fazer === 'agentes') { await listar(); return sair(0); }
+    if (uso.fazer === 'agentes') { await listar({ tipo: 'agentes' }); return sair(0); }
+    if (uso.fazer === 'conversas' && !comPessoa) { await listar({ tipo: 'conversas' }); return sair(0); }
     if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
     if (uso.fazer === 'pedido') return sair(await pedir(uso.texto) ? 0 : 1);
     linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}${projeto ? `, no projeto ${semComandos(projeto)}` : ''}`)}`);
-    linha(fraco('Escreva o pedido. /nova recomeça, /planejar só planeja, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
+    linha(fraco('Escreva o pedido. /nova recomeça, /conversas abre uma antiga, /planejar só planeja, /pensar pensa com calma, /revisar revisa o código que mudou, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
     if (guia) linha(fraco(`Esta pasta tem um ${semComandos(guia)}. Para eu seguir as instruções dele, escreva /projeto.`));
-    if (continua) linha(`\n${fraco(`Continuando "${semComandos(continua.titulo)}". O último trecho:`)}\n${semComandos(continua.ultima).trim()}`);
+    if (uso.fazer === 'conversas') { linha(); await listar({ tipo: 'conversas' }); await escolher(); }
+    if (continua) mostrarContinua(continua);
     else if (continua === null) linha(fraco('Não achei uma conversa desta pasta, então esta é nova.'));
     for (;;) {
       escrever(`\n${pinta('32', '>')} `);
@@ -162,11 +201,14 @@ async function main(): Promise<void> {
       if (!l) continue;
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
       if (/^\/tempor[aá]ria$/i.test(l)) { mandar({ tipo: 'nova', temporaria: true }); linha(fraco('Conversa temporária: não entra no histórico nem usa a memória. /nova volta ao normal.')); continue; }
-      if (/^\/agentes$/i.test(l)) { await listar(); continue; }
-      if (/^\/projeto$/i.test(l)) { await listar('projeto'); continue; }
+      const busca = buscaDeConversas(l);
+      if (busca) { await listar({ tipo: 'conversas', ...busca }); await escolher(); continue; }
+      if (/^\/agentes$/i.test(l)) { await listar({ tipo: 'agentes' }); continue; }
+      if (/^\/projeto$/i.test(l)) { await listar({ tipo: 'projeto' }); continue; }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
+      if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };

@@ -18,7 +18,7 @@ import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 import { buscarNoBrave, buscarNoTavily } from '../nucleo/pesquisa';
 import { Busca, buscarNoClaude, juntarAchados, linksDaPesquisa } from '../servidor/busca';
-import { lerPagina, textoDoHtml } from '../nucleo/pagina';
+import { lerPagina, quantoBaixar, textoDoHtml } from '../nucleo/pagina';
 import { baixar, ipPublico, type OpcoesDeRede } from '../servidor/rede';
 
 const nunca = new AbortController().signal;
@@ -107,6 +107,26 @@ describe('baixar', () => {
     const b = await pegar();
     expect([b.dados.length, b.cortado]).toEqual([2 * 1024 * 1024, true]);
     expect(lerPagina(b).texto.length).toBeLessThanOrEqual(11_000);
+  });
+});
+
+describe('PDF na internet', () => {
+  const pdf = (texto: string) => { const c = `BT /F1 12 Tf 50 700 Td (${texto}) Tj ET`; return Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Type /Page /Contents 2 0 R /Resources << /Font << /F1 3 0 R >> >> >>\nendobj\n2 0 obj\n<< /Length ${c.length} >>\nstream\n${c}\nendstream\nendobj\n3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`, 'latin1'); };
+  const veio = (dados: Uint8Array, tipo = 'application/pdf', endereco = 'https://a.com/docs/manual-da_cafeteira.pdf?x=1') => ({ endereco, tipo, dados, cortado: false });
+  it('lê o texto e dá o nome do arquivo', () => {
+    expect(lerPagina(veio(pdf('Garantia de 24 meses')))).toMatchObject({ titulo: 'manual da cafeteira', texto: 'Garantia de 24 meses', cortado: false });
+    expect(lerPagina(veio(pdf('Garantia de 24 meses')), 8)).toMatchObject({ texto: 'Garantia', cortado: true });
+  });
+  it('sem texto, ou com senha, diz o motivo', () => {
+    expect(() => lerPagina(veio(Buffer.from('%PDF-1.4 <</Encrypt 2 0 R>>')))).toThrow('só imagem ou ter senha');
+    expect(() => lerPagina(veio(Buffer.from('lixo')))).toThrow('só imagem ou ter senha');
+  });
+  it('só baixa o que sabe ler', () => {
+    expect(quantoBaixar('application/pdf', 'https://a.com/x')).toBeGreaterThan(quantoBaixar('text/html', 'https://a.com/x'));
+    expect(quantoBaixar('application/octet-stream', 'https://a.com/x.pdf')).toBeGreaterThan(0);
+    expect(quantoBaixar('application/octet-stream', 'https://a.com/x.exe')).toBe(0);
+    expect(quantoBaixar('application/zip', 'https://a.com/x.pdf')).toBe(0);
+    expect(quantoBaixar('', 'https://a.com/')).toBeGreaterThan(0);
   });
 });
 

@@ -181,6 +181,8 @@ export function paraFalar(texto: string): string {
     .replace(/```[\s\S]*?(?:```|$)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, 'o link na tela')
+    // O número da fonte é para olhar, como em "saiu em março [2]".
+    .replace(/\s+(?:\[\d{1,2}\])+/g, '')
     // De uma tabela, lê as células. A linha de traços e as caixinhas de uma lista não são para falar.
     .replace(/^(?=.*--)[|:\- \t]{3,}$/gm, '')
     .replace(/^([ \t]*[-*+•])[ \t]+\[[ xX]\]/gm, '$1')

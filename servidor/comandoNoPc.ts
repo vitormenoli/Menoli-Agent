@@ -51,7 +51,7 @@ try {
     $p.WaitForExit()
   } else {
     $copias += $p.StandardError.BaseStream.CopyToAsync([Console]::OpenStandardError())
-    if ($env:MENOLI_LINHA -match '\\s"?-"?\\s*$' -and [Console]::IsInputRedirected) { try { [Console]::OpenStandardInput().CopyTo($para) } catch { } }
+    if ($env:MENOLI_LINHA -match '\\s"?-"?(\\s+"?--json"?)?\\s*$' -and [Console]::IsInputRedirected) { try { [Console]::OpenStandardInput().CopyTo($para) } catch { } }
     try { $para.Close() } catch { }
     $p.WaitForExit()
   }

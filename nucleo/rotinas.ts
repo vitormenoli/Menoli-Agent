@@ -132,7 +132,10 @@ const aspas = (t: string): string => limparPontas(t.replace(/["“”'‘’«»
 
 /** "modo live, abre o OBS e o Discord": o menor nome que deixa o resto fazer sentido. */
 function nomeEPassos(texto: string, agora: Date): { nome: string; passos: string[] } | null {
-  const espacos = [...texto.matchAll(/\s+/g)].slice(0, 6);
+  const todos = [...texto.matchAll(/\s+/g)].slice(0, 6);
+  // "Bom dia que me diz o clima": o nome vai até o "que", a vírgula ou os dois-pontos, e não até a primeira palavra.
+  const marcados = todos.filter((e) => /[,:;]$/.test(texto.slice(0, e.index)) || /^\s+que\s/i.test(texto.slice(e.index)));
+  const espacos = marcados.length ? marcados : todos;
   for (const e of espacos) {
     const nome = aspas(texto.slice(0, e.index));
     const resto = texto.slice(e.index).replace(/^[\s,:;.-]*(?:(?:e|que|com|para|pra|você|vc|eu quero que você|faz|faça|faz isso|é pra|é para)[\s,:]+)*/i, '');

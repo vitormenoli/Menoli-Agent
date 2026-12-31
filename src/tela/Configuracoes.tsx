@@ -94,6 +94,23 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
   );
 }
 
+const DICA_DE_PENSAR = {
+  rapido: 'Responde mais rápido e gasta menos. Em conta e código, pode errar mais.',
+  normal: 'Para um pedido só, comece com "pensa com calma".',
+  muito: 'Acerta mais em pedido difícil, mas demora e gasta mais do limite da IA.',
+};
+
+function QuantoPensar() {
+  const { pensar } = useEstado((s) => s.retrato!.config);
+  return (
+    <div className="jeito">
+      <b>Quanto pensar antes de responder</b>
+      <Escolha nome="Quanto pensar antes de responder" valor={pensar} opcoes={[['rapido', 'Pouco'], ['normal', 'Normal'], ['muito', 'Bastante']]} aoMudar={(v) => configurar({ pensar: v })} />
+      <p className="dica">{DICA_DE_PENSAR[pensar]} Nem todo modelo tem essa opção.</p>
+    </div>
+  );
+}
+
 function JeitoDeFalar() {
   const c = useEstado((s) => s.retrato!.config);
   return (
@@ -130,6 +147,7 @@ export function Cerebro({ simples }: { simples?: boolean }) {
         <div className="usar">
           {usando ? <p className="bom">É o cérebro em uso.</p> : <button className="principal" onClick={() => configurar({ cerebro: visto })}>Usar {p?.nome ?? 'só comandos'}</button>}
           {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={ehDireto(r.config)} aoMudar={(direto) => configurar({ direto, ...(!direto && r.config.jeito === 'direto' ? { jeito: 'padrao' } : {}) })} />}
+          {!simples && r.config.cerebro !== 'comandos' && <QuantoPensar />}
           {!simples && r.config.cerebro !== 'comandos' && <JeitoDeFalar />}
           {p && !simples && !usando && <Chave nome="Usar como reserva" dica="Entra se o principal falhar. A conversa também vai para ele." ligada={r.config.reserva.includes(p.id)} aoMudar={(v) => configurar({ reserva: v ? [...r.config.reserva, p.id] : r.config.reserva.filter((x) => x !== p.id) })} />}
           {p && !simples && !usando && r.config.cerebro !== 'comandos' && <Chave nome="Dar a segunda opinião" dica='Só quando você pedir, como em "segunda opinião: vale a pena?". As duas respondem e eu comparo.' ligada={r.config.opiniao === p.id} aoMudar={(v) => configurar({ opiniao: v ? p.id : '' })} />}
@@ -794,6 +812,17 @@ function EscolherForma({ simples }: { simples?: boolean }) {
 }
 
 const TEMAS: ReadonlyArray<readonly [Tema, string]> = [['verde', 'Verde'], ['ambar', 'Âmbar'], ['oceano', 'Oceano'], ['violeta', 'Violeta'], ['claro', 'Claro']];
+function Versao() {
+  const { versao, config, demonstracao } = useEstado((s) => s.retrato)!;
+  if (demonstracao) return null;
+  return (
+    <>
+      <Chave nome="Avisar quando sair versão nova" dica={`Olho no GitHub duas vezes por dia, sem mandar nada seu, e mostro no alto da tela. Eu nunca instalo sozinho. Você está na ${versao}.`} ligada={config.avisarVersao} aoMudar={(avisarVersao) => configurar({ avisarVersao })} />
+      <div className="campo"><span className="botoes"><button type="button" onClick={() => enviar({ tipo: 'versao', fazer: 'olhar' })}>Procurar versão nova agora</button></span></div>
+    </>
+  );
+}
+
 export function Aparencia({ simples }: { simples?: boolean }) {
   const c = useEstado((s) => s.retrato!.config);
   const percebeJogo = useEstado((s) => s.retrato!.jogo.percebe);
@@ -808,6 +837,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}
       {!simples && <Chave nome="Mostrar os limites de uso" dica="Uma bolinha no canto com quanto você já usou da sessão e da semana da IA. Aparece quando uma das suas IAs informar o limite." ligada={c.limites.mostrar} aoMudar={(mostrar) => configurar({ limites: { mostrar } })} />}
       {!simples && c.limites.mostrar && <div className="campo"><span>Canto dos limites</span><Escolha nome="Canto dos limites" valor={c.limites.canto} opcoes={[['cima-esquerda', 'Em cima, à esquerda'], ['cima-direita', 'Em cima, à direita'], ['baixo-esquerda', 'Embaixo, à esquerda'], ['baixo-direita', 'Embaixo, à direita']]} aoMudar={(canto) => configurar({ limites: { canto } })} /></div>}
+      {!simples && <Versao />}
     </div>
   );
 }

@@ -42,10 +42,11 @@ const posto = createServer((req, res) => {
   req.on('end', () => { res.end(); const r = JSON.parse(corpo); esperando.get(r.id)?.(r); esperando.delete(r.id); });
 });
 await new Promise((ok) => posto.listen(0, '127.0.0.1', ok));
-/** Na primeira vez que abre, o iPhone simulado demora. */
+/** Na primeira vez que abre, o iPhone simulado demora. Depois disso, um minuto calado é um pedido perdido. */
+let prazoDaPagina = 300_000;
 const js = (expressao) => new Promise((ok, nao) => {
   const id = ++numero;
-  const prazo = setTimeout(() => { esperando.delete(id); const i = fila.findIndex((p) => p.id === id); if (i >= 0) fila.splice(i, 1); nao(new Error('A página não respondeu.')); }, 300_000);
+  const prazo = setTimeout(() => { esperando.delete(id); const i = fila.findIndex((p) => p.id === id); if (i >= 0) fila.splice(i, 1); nao(new Error('A página não respondeu.')); }, prazoDaPagina);
   esperando.set(id, (r) => { clearTimeout(prazo); if ('erro' in r) nao(new Error(r.erro)); else ok(JSON.parse(r.valor)); });
   fila.push({ id, js: expressao });
   mandar();
@@ -76,6 +77,9 @@ const semErros = async () => igual(await js(ERROS), []);
 try { simctl('uninstall', eu.udid, APP); } catch { /* não estava lá */ }
 simctl('install', eu.udid, resolve('celular/ios/saida/simulador/Menoli.app'));
 await abrir();
+prazoDaPagina = 60_000;
+// Sem isto, a pergunta de localização do Mapas aparece por cima do Menoli no meio dos outros testes.
+try { simctl('privacy', eu.udid, 'grant', 'location', 'com.apple.Maps'); } catch (e) { console.log(`Sem liberar a localização do Mapas: ${e.message.split('\n')[0]}`); }
 
 await teste('abre, mostra as boas-vindas e não tem erro na página', async () => {
   await ate('as boas-vindas', () => js('Boolean(document.querySelector(".veu"))'));
@@ -146,6 +150,7 @@ await teste('abre um aplicativo pelo nome e conta o estado do iPhone', async () 
   await respondeu(/Mapas/);
   await dormir(1500);
   foto('4-abriu-mapas');
+  try { simctl('terminate', eu.udid, 'com.apple.Maps'); } catch { /* já fechou */ }
   voltar();
   await dormir(800);
   await semErros();
@@ -164,7 +169,7 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   const agora = Date.now();
   const daqui = (dias) => { const d = new Date(agora); d.setDate(d.getDate() + dias); return d.getTime() + 60_000; };
   igual(await pedir('avisos', { lista: [
-    { id: 'l-x', quando: agora + 9000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-hoje', quando: daqui(0), titulo: 'Rotina', texto: 'Toque', repetir: 'diario' },
+    { id: 'l-x', quando: agora + 20_000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-hoje', quando: daqui(0), titulo: 'Rotina', texto: 'Toque', repetir: 'diario' },
     { id: 'r-semana', quando: daqui(3), titulo: 'Rotina', texto: 'Toque', repetir: 'semanal' }, { id: 'r-depois', quando: daqui(5), titulo: 'Rotina', texto: 'Toque', repetir: 'diario' },
   ] }), { ok: null });
   const marcados = Object.fromEntries((await pedir('teste_marcados')).ok.map((m) => [m.id, m]));
@@ -172,9 +177,11 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   igual([marcados['r-hoje'].repete, marcados['r-semana'].repete, marcados['r-depois'].repete], [true, true, false]);
   verdade(Math.abs(marcados['r-semana'].quando - daqui(3)) < 61_000 && Math.abs(marcados['r-depois'].quando - daqui(5)) < 61_000, `Hora errada: ${JSON.stringify(marcados)}`);
   simctl('terminate', eu.udid, APP);
-  await dormir(Math.max(0, agora + 12_000 - Date.now()));
+  // Com o Menoli ainda aberto na hora do aviso, quem fala é ele, e o iPhone não mostra nada.
+  verdade(Date.now() < agora + 18_000, 'O Menoli demorou demais para fechar, e este teste não valeu.');
+  await dormir(Math.max(0, agora + 23_000 - Date.now()));
   await abrir();
-  verdade((await pedir('teste_mostrados')).ok.includes('Beber água agora'), 'A notificação não chegou.');
+  await ate('a notificação aparecer', async () => (await pedir('teste_mostrados')).ok.includes('Beber água agora'), 20_000);
 });
 
 await teste('fala com a voz do iPhone', async () => {

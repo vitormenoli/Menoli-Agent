@@ -22,8 +22,12 @@ const ajustes = (aba: string): FazAtalho => ({ tipo: 'ajustes', aba });
 /** O que aparece quando a pessoa digita uma barra no começo do campo. */
 export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'>): Atalho[] {
   const pc = r.aparelho === undefined;
+  // Em um projeto com pasta o pedido já está completo. Fora dele falta dizer onde.
+  const noProjeto = (id: string): FazAtalho => (r.projetos.some((p) => p.id === r.projeto && p.pasta !== '') ? pedir(`/${id}`) : { tipo: 'escrever', texto: `/${id} ` });
   const lista: Atalho[] = [
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
+    { id: 'pensar', dica: 'Pensa com calma antes de responder', faz: { tipo: 'escrever', texto: '/pensar ' } },
+    { id: 'pesquisar', dica: 'Lê várias páginas e escreve um relatório com as fontes', faz: { tipo: 'escrever', texto: 'Pesquisa a fundo sobre ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
@@ -35,6 +39,8 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'habilidades', dica: 'Liga, cria ou apaga habilidades', faz: ajustes('habilidades') },
     { id: 'permissoes', dica: 'O que eu posso fazer sem perguntar', faz: ajustes('permissoes') },
     ...(pc ? [
+      { id: 'revisar', dica: 'Procura erros no código que mudou, sem mexer', faz: noProjeto('revisar') },
+      { id: 'iniciar', dica: 'Conhece um projeto de código e escreve o AGENTS.md dele', faz: noProjeto('iniciar') },
       { id: 'agentes', dica: 'Os seus agentes', faz: ajustes('equipe') },
       { id: 'conectores', dica: 'Outros programas ligados a mim', faz: ajustes('conectores') },
       { id: 'pastas', dica: 'As pastas em que eu mexo', faz: ajustes('agentes') },

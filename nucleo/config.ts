@@ -10,6 +10,7 @@ import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
 import { ALCANCE_DA_MAO, MAO, VOLTA_DAS_CAMERAS } from './mao';
 import { CANTOS, LIMITES } from './limites';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
+import { PENSARES } from './pensar';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
 export const NOME_PADRAO = 'Menoli';
@@ -25,7 +26,9 @@ export function configPadrao(): Config {
     aprender: true,
     copias: { automatica: true, pasta: '' },
     citarCriador: true,
+    avisarVersao: true,
     direto: false,
+    pensar: 'normal',
     jeito: 'padrao',
     jeitoMeu: '',
     autonomo: '',
@@ -164,9 +167,11 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     aprender: typeof m.aprender === 'boolean' ? m.aprender : atual.aprender,
     copias: { automatica: typeof k.automatica === 'boolean' ? k.automatica : atual.copias.automatica, pasta: typeof k.pasta === 'string' && (k.pasta === '' || CAMINHO_LOCAL.test(k.pasta)) ? texto(k.pasta, 300, '') : atual.copias.pasta },
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,
+    avisarVersao: typeof m.avisarVersao === 'boolean' ? m.avisarVersao : atual.avisarVersao,
     jeito: um(m.jeito, IDS_JEITO, atual.jeito),
     jeitoMeu: typeof m.jeitoMeu === 'string' ? limparJeito(m.jeitoMeu) : atual.jeitoMeu,
     direto: typeof m.direto === 'boolean' ? m.direto : atual.direto,
+    pensar: um(m.pensar, PENSARES, atual.pensar),
     autonomo: m.autonomo === '' || m.autonomo === 'sempre' || m.autonomo === 'tudo' || m.autonomo === 'total' || (typeof m.autonomo === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(m.autonomo) && !Number.isNaN(Date.parse(m.autonomo))) ? m.autonomo : atual.autonomo,
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     administrador: sim(m.administrador, atual.administrador),

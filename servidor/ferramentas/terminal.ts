@@ -5,6 +5,7 @@ import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/regist
 import { esconderChaves } from '../../nucleo/provedores/compativel';
 import { comandoGrave } from '../../nucleo/perigo';
 import type { Administrador } from '../administrador';
+import { rodarDeUmaVez } from '../deUmaVez';
 import type { Lugares } from '../lugares';
 import { TERMINAIS, type Comando, type QualTerminal, type Terminal } from '../terminal';
 
@@ -70,6 +71,10 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
         : a.administrador === true ? 'Como administrador, um comando pode mudar o Windows inteiro, e não dá para desfazer.'
           : 'Um comando pode mudar ou apagar qualquer coisa neste computador, e não dá para desfazer.'),
       freio: async (a) => comandoGrave(comandoDe(a), await pastaDe(a), homedir()),
+      deUmaVez: async (a) => {
+        const pasta = await pastaDe(a);
+        return rodarDeUmaVez(comandoDe(a), qual(a), pasta, a.administrador !== true && !comandoGrave(comandoDe(a), pasta, homedir()));
+      },
       executar: async (a, { sinal, pedido }) => {
         const comando = comandoDe(a);
         const pasta = await pastaDe(a);

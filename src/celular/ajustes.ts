@@ -7,7 +7,7 @@ import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/regist
 import { normalizar } from '../../nucleo/texto';
 
 /** O que muda por voz no celular. O resto da lista só existe no PC. */
-const NO_CELULAR: readonly Opcao[] = ['voz', 'tom', 'volume', 'velocidade', 'nome', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico'];
+const NO_CELULAR: readonly Opcao[] = ['voz', 'tom', 'volume', 'velocidade', 'nome', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'citar_criador', 'avisar_versao', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico'];
 const COM_A_MAO: readonly Opcao[] = ['ver_tela', 'usar_tela'];
 
 const NO_PC = textosDoAutonomo(false);
@@ -33,7 +33,7 @@ export function ajustesDoCelular(painel: Painel, temMao: boolean, vozes: () => V
         executar: (a) => {
           if (a.assunto === 'microfones') return { texto: 'No celular eu uso o microfone que o sistema escolher: o do aparelho ou o do fone.' };
           if (a.assunto === 'vozes') { const l = vozes(); return { texto: l.length ? `Tenho estas vozes do celular: ${l.map((v) => v.nome).join(', ')}. Diga "coloca a voz" e o nome.` : 'O celular não me contou quais vozes ele tem.' }; }
-          return { texto: 'Posso mudar minha voz, o tom, o volume, a velocidade, meu nome, o microfone mutado, se eu te ouço sempre, com ou sem meu nome, a cor, o brilho e o tamanho do núcleo, a IA que pensa por mim, o meu jeito, se eu aprendo sozinho, a internet, o modo autônomo e o backup automático.' };
+          return { texto: 'Posso mudar minha voz, o tom, o volume, a velocidade, meu nome, o microfone mutado, se eu te ouço sempre, com ou sem meu nome, a cor, o brilho e o tamanho do núcleo, a IA que pensa por mim, quanto ela pensa antes de responder, o meu jeito, se eu aprendo sozinho, a internet, o modo autônomo e o backup automático.' };
         },
       };
     }

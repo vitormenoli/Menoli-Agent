@@ -10,6 +10,8 @@
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
 | "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
+| "me lembra às 9h e às 18h de tomar o remédio" | Dois lembretes em um pedido só |
+| "o que eu baixei hoje?", "quais arquivos mudaram essa semana na pasta site?" | Os arquivos novos ou mudados, com a hora |
 | "marca dentista terça às 14h e me avisa uma hora antes", "me avisa meia hora antes da reunião" | Compromisso com aviso. Sem dizer nada, ele avisa 10 minutos antes |
 | "que horas são em Tóquio?", "joga uma moeda", "sorteia um número de 1 a 50" | Hora em outra cidade e sorteio, sem IA |
 | "muda a reunião da Bia pra 16h", "adia o dentista para segunda" | Muda o horário de um compromisso ou lembrete |
@@ -23,6 +25,7 @@
 | "mostra a minha câmera", "esconde a câmera" | A sua imagem em um canto da tela, como um espelho |
 | "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
+| "pesquisa a fundo sobre…", "faz uma pesquisa completa de… e salva em PDF" | Lê várias páginas e escreve um relatório com as fontes: veja [Pesquisa a fundo](#pesquisa-a-fundo) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
@@ -306,7 +309,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Atalhos no campo de escrever
 
-- **`/`** no começo abre a lista de atalhos: conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
+- **`/`** no começo abre a lista de atalhos: pesquisa a fundo, revisar o código, conhecer um projeto, conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
 - **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
@@ -376,7 +379,22 @@ As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se a sua 
 
 "Desliga a internet" e "pode usar a internet" mudam isso falando; a chave também fica em Permissões. Desligar não mexe na internet do computador.
 
-Ele não lê páginas que pedem login, PDFs nem as que só aparecem com scripts.
+Ele lê páginas comuns e PDFs com texto. Não lê o que pede login, PDF que é só imagem nem página que só aparece com scripts.
+
+### Pesquisa a fundo
+
+"Pesquisa a fundo sobre baterias de sódio", "faz uma pesquisa completa de cadeiras até 1500 reais" ou `/pesquisar` e o assunto. Ele:
+
+1. divide o assunto em 3 a 5 perguntas, que aparecem na tela e são riscadas uma a uma
+2. pesquisa cada uma, abre de 2 a 3 páginas e anota o que responde
+3. confere se faltou algo ou se duas páginas se contradizem, e procura de novo uma vez
+4. escreve o relatório: a resposta em um parágrafo, as partes, o que não ficou claro e as fontes
+
+Cada fato sai com o número da fonte, como [2]. Clique no número para abrir a página. Em voz alta, ele diz só o resumo.
+
+Para guardar, peça junto: "e salva em PDF", "em Word" ou "em markdown". O arquivo vai para Documentos, e os números continuam sendo links.
+
+Leva de um a cinco minutos e gasta de 7 a 12 respostas da sua IA. Funciona com IA local. O resultado depende de quem procura: com a Wikipédia, sem chave, ele não acha preço nem notícia, e o relatório avisa. A IA pode anotar errado, então confira na fonte o que for importante. O quadrado no campo de escrever, ou "para", cancela.
 
 ### Tempo e cotação
 
@@ -421,7 +439,13 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 - "Liga o servidor de desenvolvimento": ele deixa rodando e diz o número. "O que o comando 2 escreveu?", "para o comando 2" ou o botão Parar no painel **Terminal**.
 - "Onde essa função é usada?", "acha todos os .css do projeto", "lê o arquivo a partir da linha 200", "troca essa cor no css e roda o build".
 
-**Pergunta sempre.** O cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Só o **Acesso total** dispensa. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
+**Revisar o que mudou.** `/revisar`, ou "revisa as mudanças do projeto": ele lê o que está sem commit, abre o que usa aquele código e conta o que pode quebrar, do mais grave para o menos grave, com arquivo e linha. Não mexe em nada: o botão **Corrigir** é que começa. Também vale "/revisar o último commit" e "/revisar a branch". Precisa do Git e de uma IA.
+
+**Conhecer um projeto.** `/iniciar`, ou "cria o AGENTS.md deste projeto": ele olha as pastas, os comandos e o código, e escreve o arquivo que ensina qualquer IA a trabalhar ali. Se já existe um, melhora sem tirar o que você escreveu. Fora de um projeto, diga a pasta: `/iniciar Documentos/site`.
+
+**Uma pasta inteira com um clique.** Para abrir um arquivo, procurar no código ou mudar algo, ele pergunta. Se for precisar de vários, clique em **Ler o que precisar desta pasta** ou em **Mudar o que precisar desta pasta**, que já inclui ler. Vale para ela e as de dentro, até o fim da conversa e só para a IA que está em uso. O que roda sozinho, como um `.bat`, continua perguntando. Arquivos de senha e chave continuam recusados, e mover ou apagar continua perguntando. O botão não aparece para o disco inteiro, a sua pasta de usuário ou pastas como Documentos e Downloads. No terminal, responda `t`.
+
+**Pergunta sempre.** Para comandos, o cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". O botão **Não perguntar mais por este comando** vale só para aquele comando, igual, na mesma pasta, até o fim da conversa: bom para rodar os testes depois de cada conserto. Ele não aparece para comando de administrador nem para o que pode apagar uma pasta principal. Só o **Acesso total** dispensa todos. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
 
 **Como administrador, no Windows.** Vem desligado. Ligue em **Configurações > Permissões > Comandos como administrador**. Quando um comando exigir, o cartão diz "COMO ADMINISTRADOR" e o Windows mostra o aviso dele, com o nome Windows PowerShell: quem aceita é você. Vale até você clicar em **Encerrar**, no painel **Terminal**, ou fechar o Menoli, e no dia seguinte o Windows pergunta de novo. Com o "Acesso total", o aviso do Windows é a única pergunta. Se você recusar, ele não insiste no mesmo pedido. Precisa que a sua conta do Windows seja administradora, e só funciona no PowerShell e no cmd. O aviso pode aparecer só como um ícone piscando na barra de tarefas.
 
@@ -433,10 +457,12 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 
 | Comando | O que faz |
 | --- | --- |
-| `menoli` | Abre uma conversa. `/nova` recomeça, `/temporaria` começa uma que não fica guardada, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
+| `menoli` | Abre uma conversa. `/pesquisar` e um assunto fazem um relatório com fontes, `/nova` recomeça, `/temporaria` começa uma que não fica guardada, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
 | `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
+| `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
+| `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
 
@@ -444,7 +470,16 @@ A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os
 
 **Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 
-**Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: só `s` autoriza, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
+**Em um script.** `menoli --json` escreve uma linha só, com `ok`, `resposta`, `passos` (o que ele fez), `negados` (o que ficou sem fazer porque pedia a sua autorização) e `por` (a IA que respondeu). Quando nem dá para começar, vem `erro` no lugar da resposta. No PowerShell:
+
+```powershell
+$r = menoli --json "resume o que mudou hoje neste projeto" | ConvertFrom-Json
+if ($r.ok) { $r.resposta } else { $r.erro; $r.negados }
+```
+
+O pedido usa a IA que está em uso no aplicativo, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
+
+**Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` vale também para as próximas vezes quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
 **Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Mac e Linux ainda não têm o comando. Desligar a chave tira o comando do PATH da sua conta.
 
@@ -740,6 +775,14 @@ A bolinha no canto da janela mostra o limite da IA em uso: o anel de fora é a s
 
 O Menoli pergunta ao próprio Claude Code e ao próprio Codex, a cada 5 minutos e quando você abre a lista. Isso não gasta o seu limite. Durante um jogo ou uma gravação ele não pergunta sozinho. Só os números ficam guardados, neste PC.
 
+### Versão nova
+
+Duas vezes por dia eu olho no GitHub se saiu uma versão nova minha. Só faço a pergunta: nada seu vai junto. Quando sai, aparece uma faixa no alto da tela com **O que mudou** e **Baixar**. O X esconde o aviso daquela versão.
+
+- "Tem versão nova?" e "qual a sua versão?" olham na hora. "Baixa a versão nova" abre o arquivo do seu sistema no navegador.
+- Eu nunca baixo nem instalo sozinho. Quando o arquivo chegar, feche o Menoli e abra o que baixou: conversas, memória e configurações continuam.
+- Para desligar: "para de avisar de versão nova", ou em Configurações, Aparência.
+
 ### Segunda opinião
 
 Duas IAs respondem à mesma pergunta, sem uma ver a resposta da outra. A sua principal compara as duas, diz onde concordam, onde discordam e com qual ficaria, e as respostas inteiras aparecem lado a lado.
@@ -782,9 +825,12 @@ Abra Configurações, na aba **Conectores**, e escolha um caminho:
 
 - **Uma sugestão da lista:** Playwright, Context7, DeepWiki, GitHub, Hugging Face, Notion, Linear, Canva, Supabase, Sentry e Blender.
 - **Colar o que a documentação mostra:** um endereço (`https://…`), um comando (`npx …` ou `uvx …`) ou o bloco de JSON com `mcpServers`.
+- **Um arquivo `.mcpb` (ou `.dxt`):** são as extensões prontas, as mesmas que o Claude Desktop instala. Clique em **Escolher arquivo** ou arraste para cima. O conector vem inteiro dentro, e quase sempre não precisa instalar mais nada: até o Node o aplicativo já tem.
 - **Trazer do Claude Desktop:** eu leio a lista dele só quando você clica, e você marca quais vêm.
 
 Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou falar. Depois é só pedir: "abre o site da prefeitura no navegador e acha o edital", "quais issues estão abertas no meu repositório?". "Quais conectores eu tenho?" e "desliga o conector do GitHub" também funcionam falando. Adicionar, apagar e trocar chave é só na aba.
+
+**Extensão de um arquivo.** Antes de instalar, eu mostro o nome, a versão, o programa que vai abrir e o que ela pergunta, como uma pasta ou uma chave. As chaves ficam cifradas. Depois, **Mudar os campos** troca o que você preencheu. Para atualizar, escolha o arquivo da versão nova: os campos e as permissões continuam. Apagar tira os arquivos dela do PC. O nome e o autor quem escreveu foi quem fez o arquivo, e eu não tenho como conferir: baixe do site oficial.
 
 **Entrar com a conta.** Alguns serviços, como o Notion e o Linear, pedem que você se identifique. Clique em **Entrar com a conta**: o seu navegador abre na página do serviço, você confere o que está liberando e volta para cá. Eu nunca vejo a sua senha. O acesso fica cifrado neste PC, vai só para aquele conector e se renova sozinho. **Sair da conta** apaga o acesso daqui e avisa o serviço. Se um serviço só aceita aplicativos que ele já conhece, crie uma chave no site dele e clique em **Usar uma chave**.
 
@@ -797,7 +843,19 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
 
-**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv ou do Docker instalado. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+
+### Pensar mais ou responder mais rápido
+
+Para um pedido difícil, comece com "pensa com calma" ou termine com "pensa bem antes de responder". No teclado, `/pensar` e o pedido. Vale só para aquele pedido: a IA raciocina mais, confere as contas e compara caminhos.
+
+Para valer sempre, use **Quanto pensar antes de responder**, em Configurações, na aba Cérebro, ou diga "pensa mais sempre", "pensa menos" e "volta a pensar normal".
+
+- **Pouco:** responde mais rápido e gasta menos. Bom para conversa por voz. Em conta e código, pode errar mais.
+- **Normal:** o que cada modelo já faz sozinho.
+- **Bastante:** acerta mais em pedido difícil, demora mais e gasta mais do limite ou do crédito da IA.
+
+Funciona com Claude Code, ChatGPT (Codex), a API do Claude, o Ollama e os serviços no padrão da OpenAI, quando o modelo tem essa opção. Se ele não tiver, o "Bastante" ainda pede para ele conferir com calma, e o "Pouco" não muda nada. No modo sem censura não vale.
 
 ### Modo direto
 

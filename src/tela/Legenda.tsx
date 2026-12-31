@@ -4,7 +4,7 @@ import '../legenda/legenda.css';
 import { enviar, useEstado } from '../estado';
 import { comecarLegenda } from '../voz/legenda';
 import { temSomDoPc } from '../voz/somDoPc';
-import { Chave, Escolha, useDestino } from './Pecas';
+import { Chave, Escolha, useDestino, Veu } from './Pecas';
 
 const parar = () => enviar({ tipo: 'legenda', fazer: 'parar' });
 const SAI = 'Cada frase';
@@ -42,7 +42,7 @@ function Pedido() {
   const semMic = fonte === 'mic' && mutado;
   const comecar = async () => { setAbrindo(true); setErro(await comecarLegenda(fonte, traduzir && destino !== null, destino?.id ?? '')); setAbrindo(false); };
   return (
-    <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); parar(); } }}>
+    <Veu aoSair={parar}>
       <section className="confirmar pedir-reuniao" role="dialog" aria-modal="true" aria-labelledby="leg-t">
         <h2 id="leg-t">Legenda ao vivo</h2>
         <p className="aprender-texto">Eu escrevo na tela o que for falado, por cima dos outros programas. Escuto aqui no seu PC e não guardo nada: nem o som, nem o texto.</p>
@@ -53,7 +53,7 @@ function Pedido() {
         {(erro || semMic) && <p className="motivo ruim" role="alert">{erro || 'O microfone está no mudo. Ligue ele no alto da tela.'}</p>}
         <footer><button autoFocus onClick={parar}>Agora não</button><button className="principal" disabled={semMic || abrindo} onClick={() => void comecar()}>{abrindo ? 'Abrindo o som' : 'Começar'}</button></footer>
       </section>
-    </div>
+    </Veu>
   );
 }
 

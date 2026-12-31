@@ -8,6 +8,7 @@ import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
 import { novoId } from '../../nucleo/tipos';
 import { estaDentro } from '../caminhos';
+import { mudarDeUmaVez } from '../deUmaVez';
 import { comprimir, descomprimir, fazerDocumento, type Imprimir } from '../documentos';
 import type { Acesso, Lugares } from '../lugares';
 import { guardaSegredo, segredoDentro } from '../segredo';
@@ -256,6 +257,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       descricao: 'Cria um arquivo de texto, de código, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) ou PDF (.pdf). Nunca substitui: se o nome existir, usa outro. Nesses quatro, escreva o conteúdo em Markdown, sem HTML. Planilha: uma tabela para cada título, que vira uma aba; conta começa com =, como =SOMA(B2:B9). Slides: um título # para cada slide, e "Notas:" para o que só quem apresenta vê.',
       parametros: esquema({ caminho, conteudo: { type: 'string', description: 'Texto completo do arquivo', maxLength: 200_000 } }, ['caminho']),
       exige: executavel('caminho'),
+      deUmaVez: async (a, c, trabalho) => mudarDeUmaVez(await novoTexto(a, c), trabalho),
       detalhe: async (a, c) => {
         const livre = await novoTexto(a, c);
         const t = String(a.conteudo ?? '');
@@ -292,6 +294,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         novo: { type: 'string', description: 'O texto que entra', maxLength: 200_000 },
       }, ['caminho', 'modo']),
       exige: executavel('caminho'),
+      deUmaVez: async (a, c, trabalho) => mudarDeUmaVez(await achar(String(a.caminho), c), trabalho),
       detalhe: async (a, c) => {
         const alvo = await achar(String(a.caminho), c);
         const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 && !roda(alvo) ? `${t.slice(0, 400)}…` : t; };

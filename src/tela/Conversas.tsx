@@ -105,14 +105,14 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       <b>{f.de === 'voce' ? 'Você' : nome}</b>
       <Etapas lista={etapas} andando={andando} />
       {f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}
-      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Fotos lista={fotos} /><Fontes lista={fontes} />
+      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
       {f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
       {f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}
       {f.pronta && <span className="acoes">
         {f.texto && <button onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button>}
         {acoes === 'corrigir' && <button title="Volta para o campo, e a resposta sai da conversa" onClick={() => refazer(true)}>Corrigir</button>}
-        {acoes === 'refazer' && f.plano && <button title="Eu começo a fazer o que está no plano" onClick={aprovarPlano}>Pode fazer</button>}
+        {acoes === 'refazer' && f.plano && <button title={f.plano === 'revisao' ? 'Eu arrumo o que apontei' : 'Eu começo a fazer o que está no plano'} onClick={() => aprovarPlano(f.plano)}>{f.plano === 'revisao' ? 'Corrigir o código' : 'Pode fazer'}</button>}
         {acoes === 'refazer' && <button title="Manda o último pedido de novo" onClick={() => refazer(false)}>Refazer</button>}
         {f.de === 'assistente' && <Voltar id={f.id} />}
       </span>}

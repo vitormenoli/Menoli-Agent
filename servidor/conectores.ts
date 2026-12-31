@@ -5,16 +5,18 @@ import { delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { ClienteMcp, ErroDoConector, VERSAO_NOVA, type AcaoDoConector, type Aviso, type Canal, type Epoca, type Pedido, type Resposta } from '../nucleo/conectores/cliente';
 import { cadastrar, cadastroServe, descobrir, DOCUMENTO, encerrarAcesso, enderecoDaVolta, lerConta, lerDesafio, lerVolta, montarIda, renovarAcesso, trocarCodigo, type Conta, type Servico } from '../nucleo/conectores/conta';
 import { nomeParaIa, semControle } from '../nucleo/conectores/esquema';
+import { camposCom, comandoDaExtensao, conferirValores, ligacaoDaExtensao, type Extensao, type LugaresDaExtensao, type Valores } from '../nucleo/conectores/extensao';
 import { montarFerramenta } from '../nucleo/conectores/ferramenta';
 import { CanalHttp, responderAo, resposta } from '../nucleo/conectores/http';
 import { ErroDeLigacao, idDoConector, lerConectores, lerLigacao, MAX_CONECTORES, resumir, type Conector, type ConectorNovo, type Ligacao } from '../nucleo/conectores/ligacao';
 import type { Deposito } from '../nucleo/deposito';
 import { ErroFerramenta, type Registro, type Resultado } from '../nucleo/ferramentas/registro';
-import type { DoCliente, DoServidor, EstadoDoConector } from '../nucleo/protocolo';
+import type { DoCliente, DoServidor, EstadoDoConector, ExtensaoNova } from '../nucleo/protocolo';
 import { esconderChaves } from '../nucleo/provedores/compativel';
 import type { Imagem } from '../nucleo/provedores/tipos';
 import { gravarSeguro } from './arquivoSeguro';
 import type { Cofre } from './cofre';
+import { Extensoes, NOME_DE_PASTA } from './extensoes';
 import { acharNoPath, encerrar } from './processos';
 
 const WINDOWS = process.platform === 'win32';
@@ -64,9 +66,17 @@ const FALTA: Array<[RegExp, string]> = [
 const CABE_NO_CMD = /^[^"%!^&|<>\r\n]*$/;
 
 /** Acha o programa e diz como abrir sem passar por um terminal, sempre que dá. */
-export function comoAbrir(comando: string, args: string[], caminhos: string): { programa: string; args: string[]; cru?: true } {
+export function comoAbrir(comando: string, args: string[], caminhos: string, extensao = false): { programa: string; args: string[]; cru?: true; comoNode?: true } {
   const nome = comando.replace(/\.(?:exe|cmd|bat)$/i, '').split(/[\\/]/).at(-1)!.toLowerCase();
-  const achado = isAbsolute(comando) ? (existsSync(comando) ? comando : null) : /[\\/]/.test(comando) ? null : acharNoPath(comando.replace(/\.(?:exe|cmd)$/i, ''), caminhos);
+  const ehNode = /^node(?:\.exe)?$/i.test(comando);
+  // O aplicativo já tem um Node dentro. É nele que uma extensão espera rodar, e ele serve a quem não instalou nenhum.
+  const meuNode = { programa: process.execPath, args, comoNode: true } as const;
+  if (extensao && ehNode) return meuNode;
+  const pelosNomes = (nomes: string[]) => nomes.reduce<string | null>((a, n) => a ?? acharNoPath(n, caminhos), null);
+  const achado = isAbsolute(comando) ? [comando, ...(WINDOWS ? [`${comando}.exe`] : [])].find((c) => existsSync(c)) ?? null
+    : /[\\/]/.test(comando) ? null
+      : pelosNomes(extensao && /^python3?$/.test(nome) ? (WINDOWS ? ['python', 'py', 'python3'] : ['python3', 'python']) : [comando.replace(/\.(?:exe|cmd)$/i, '')]);
+  if (!achado && ehNode) return meuNode;
   if (!achado) throw new ErroDoConector('caiu', FALTA.find(([r]) => r.test(nome))?.[1] ?? `Não achei o programa ${semControle(comando, 100)} neste PC.`);
   if (!WINDOWS || !/\.(?:cmd|bat)$/i.test(achado)) return { programa: achado, args };
   // O npx e o npm do Windows são um .cmd que chama o Node. Direto pelo Node, nenhum argumento passa pelo cmd.exe.
@@ -89,12 +99,14 @@ export class CanalPrograma implements Canal {
   private readonly esperando = new Map<number, { ok(r: Resposta): void; falha(e: Error): void }>();
   private queixa = '';
 
-  constructor(private readonly l: Extract<Ligacao, { tipo: 'programa' }>, private readonly pasta: string) {}
+  /** `extensao`: veio pronto de um .mcpb, com os segredos que a pessoa preencheu. */
+  constructor(private readonly l: Extract<Ligacao, { tipo: 'programa' }>, private readonly pasta: string, private readonly extensao?: { segredos: string[] }) {}
 
   abrir(): void {
     const env = ambienteDoConector(this.l.ambiente);
     const caminhos = Object.entries(env).find(([k]) => k.toUpperCase() === 'PATH')?.[1] ?? '';
-    const { programa, args, cru } = comoAbrir(this.l.comando, this.l.args, caminhos);
+    const { programa, args, cru, comoNode } = comoAbrir(this.l.comando, this.l.args, caminhos, Boolean(this.extensao));
+    if (comoNode) env.ELECTRON_RUN_AS_NODE = '1';
     mkdirSync(this.pasta, { recursive: true });
     const p = spawn(programa, args, { cwd: this.pasta, env, windowsHide: true, stdio: 'pipe', detached: !WINDOWS, ...(cru ? { windowsVerbatimArguments: true } : {}) });
     this.p = p;
@@ -128,7 +140,7 @@ export class CanalPrograma implements Canal {
     return `O programa do conector fechou${codigo ? ` (código ${codigo})` : ''}.${motivo ? ` Ele disse: ${esconderChaves(semControle(this.semSegredos(motivo), 300))}` : ''}`;
   }
   /** Um programa às vezes escreve a própria configuração no erro. */
-  private semSegredos(t: string): string { return Object.values(this.l.ambiente).filter((v) => v.length > 5).reduce((s, v) => s.replaceAll(v, '…'), t); }
+  private semSegredos(t: string): string { return [...Object.values(this.l.ambiente), ...this.extensao?.segredos ?? []].filter((v) => v.length > 5).reduce((s, v) => s.replaceAll(v, '…'), t); }
 
   private receber(linha: string): void {
     let m: unknown;
@@ -219,6 +231,17 @@ export interface OpcoesDosConectores {
   abrirNavegador?(url: string): Promise<void>;
   /** Onde a volta do navegador chega. */
   porta?(): number;
+  /** Onde ficam neste PC. Sem isso, valem os lugares de sempre. */
+  lugares?(): Promise<DeCostume>;
+}
+type DeCostume = Partial<Pick<LugaresDaExtensao, 'desktop' | 'documentos' | 'downloads'>>;
+/** O que fica no cofre de um conector que veio de um .mcpb. O comando se monta na hora de abrir. */
+interface Guardada { tipo: 'extensao'; pasta: string; valores: Valores; lugares: DeCostume }
+function lerGuardada(v: unknown): Guardada | null {
+  const g = v as Partial<Guardada> | null;
+  if (!g || g.tipo !== 'extensao' || typeof g.pasta !== 'string' || !NOME_DE_PASTA.test(g.pasta)) return null;
+  const valores = Object.fromEntries(Object.entries(g.valores ?? {}).filter(([, x]) => Array.isArray(x) && x.every((y) => typeof y === 'string')));
+  return { tipo: 'extensao', pasta: g.pasta, valores, lugares: Object.fromEntries(Object.entries(g.lugares ?? {}).filter(([, x]) => typeof x === 'string')) };
 }
 
 const doCofre = (id: string): string => `conector:${id}`;
@@ -236,8 +259,10 @@ export class Conectores {
   private readonly relogio: NodeJS.Timeout;
   private readonly corte = new AbortController();
   private readonly arquivo: string;
+  private readonly extensoes: Extensoes;
 
   constructor(private readonly o: OpcoesDosConectores) {
+    this.extensoes = new Extensoes(o.pasta);
     this.arquivo = join(o.pasta, 'conectores', 'acoes.json');
     this.relogio = setInterval(() => this.descansar(), 60_000);
     this.relogio.unref();
@@ -246,8 +271,15 @@ export class Conectores {
   private lista(): Conector[] { return this.o.deposito.ler().config.conectores; }
   private achar(id: string): Conector | undefined { return this.lista().find((c) => c.id === id); }
   private pastaDele(id: string): string { return join(this.o.pasta, 'conectores', id); }
+  private noCofre(id: string): unknown { try { return JSON.parse(this.o.cofre.obter(doCofre(id), '') ?? 'null'); } catch { return null; } }
+  private extensao(id: string): { g: Guardada; e: Extensao; l: LugaresDaExtensao } | null {
+    const g = lerGuardada(this.noCofre(id));
+    const e = g && this.extensoes.ler(g.pasta);
+    return e ? { g: g!, e, l: this.extensoes.lugares(g!.pasta, g!.lugares) } : null;
+  }
   private ligacao(id: string): Ligacao | null {
-    try { return lerLigacao(JSON.parse(this.o.cofre.obter(doCofre(id), '') ?? 'null')); } catch { return null; }
+    const x = this.extensao(id);
+    return x ? ligacaoDaExtensao(x.e, x.g.valores, x.l) : lerLigacao(this.noCofre(id));
   }
 
   /** As ações de ontem já valem agora. Conferir se mudaram fica para o primeiro uso, sem atrasar a abertura do app. */
@@ -256,6 +288,9 @@ export class Conectores {
       const v = JSON.parse(readFileSync(this.arquivo, 'utf8')) as Record<string, Lembrado>;
       for (const c of this.lista()) if (Array.isArray(v[c.id]?.acoes)) this.lembrados[c.id] = v[c.id]!;
     } catch { this.lembrados = {}; }
+    const lidos = this.lista().map((c) => this.noCofre(c.id));
+    // Com um cofre que não abriu inteiro, não dá para saber o que está em uso.
+    if (lidos.every(Boolean)) this.extensoes.limpar(lidos.flatMap((v) => lerGuardada(v)?.pasta ?? []));
     for (const c of this.lista()) {
       if (!c.ligado) continue;
       if (this.lembrados[c.id]) this.registrar(c.id); else this.tentarSemEsperar(c.id);
@@ -266,11 +301,13 @@ export class Conectores {
     return Object.fromEntries(this.lista().map((c) => {
       const e = this.estados.get(c.id);
       const l = this.ligacao(c.id);
+      const x = this.extensao(c.id);
       return [c.id, {
         situacao: !c.ligado ? 'desligado' : !l ? 'erro' : this.vivos.has(c.id) ? 'aberto' : e?.situacao ?? (this.lembrados[c.id] ? 'pronto' : 'abrindo'),
         ...(c.ligado && !l ? { erro: 'Não achei os dados deste conector neste PC. Apague e adicione de novo.' } : e?.erro ? { erro: e.erro } : {}),
         acoes: this.lembrados[c.id]?.acoes.map((a, i) => ({ nome: this.nomes.get(c.id)?.[i] ?? '', titulo: a.titulo, descricao: a.descricao.slice(0, 200), soLe: a.soLe })) ?? [],
-        campos: l ? Object.keys(l.tipo === 'programa' ? l.ambiente : l.cabecalhos) : [],
+        campos: l && !x ? Object.keys(l.tipo === 'programa' ? l.ambiente : l.cabecalhos) : [],
+        ...(x ? { extensao: { versao: x.e.versao, ...this.paraVer(x) } } : {}),
         ...(this.esperando(c.id) ? { conta: 'esperando' as const } : this.conta(c.id)?.acesso ? { conta: 'dentro' as const } : {}),
       } satisfies EstadoDoConector];
     }));
@@ -294,16 +331,71 @@ export class Conectores {
     const l = lerLigacao(cru);
     if (!l) throw new ErroDeLigacao('Não entendi esse conector. Cole de novo.');
     if (this.lista().length >= MAX_CONECTORES) throw new ErroDeLigacao(`Cabem ${MAX_CONECTORES} conectores. Apague um que você não usa.`);
-    const limpo = semControle(nome, 40) || 'Conector';
+    return this.incluir(semControle(nome, 40) || 'Conector', l.tipo, resumir(l), l);
+  }
+  private async incluir(nome: string, tipo: Conector['tipo'], resumo: string, guardar: Ligacao | Guardada): Promise<string> {
     // O nome de um conector apagado não volta para outro: as permissões guardadas são pelo nome.
-    const id = idDoConector(limpo, this.lista().map((c) => c.id));
-    await this.o.cofre.definir(doCofre(id), JSON.stringify(l));
+    const id = idDoConector(nome, this.lista().map((c) => c.id));
+    await this.o.cofre.definir(doCofre(id), JSON.stringify(guardar));
     this.o.deposito.mudar((d) => {
       for (const n of Object.keys(d.config.niveis)) if (n.startsWith(`mcp_${id}_`)) delete d.config.niveis[n];
-      d.config.conectores = [...d.config.conectores, { id, nome: limpo, tipo: l.tipo, resumo: resumir(l), ligado: true, consultas: false }];
+      d.config.conectores = [...d.config.conectores, { id, nome, tipo, resumo, ligado: true, consultas: false }];
     });
     this.tentarSemEsperar(id);
     return id;
+  }
+
+  // -------------------------------------------------------------- extensões prontas (.mcpb)
+
+  /** O que a tela pode mostrar do que está preenchido: um segredo é só o nome dele. */
+  private paraVer({ e, g, l }: { e: Extensao; g: Guardada; l: LugaresDaExtensao }): { campos: ExtensaoNova['campos']; valores: Valores; guardados: string[] } {
+    const secretos = e.campos.filter((c) => c.secreto).map((c) => c.id);
+    return { campos: camposCom(e, l), valores: Object.fromEntries(Object.entries(g.valores).filter(([n]) => !secretos.includes(n))), guardados: secretos.filter((n) => Object.hasOwn(g.valores, n)) };
+  }
+  private aMesma(e: Extensao): string | undefined { return this.lista().find((c) => this.extensao(c.id)?.e.pacote === e.pacote)?.id; }
+
+  /** A pessoa escolheu o arquivo. Aqui eu só leio e conto o que ele é. */
+  async abrirArquivo(zip: Uint8Array): Promise<ExtensaoNova> {
+    const { id, extensao: e } = this.extensoes.abrir(zip);
+    const l = this.extensoes.lugares('', await this.o.lugares?.() ?? {});
+    const antes = this.aMesma(e);
+    const x = antes ? this.extensao(antes) : null;
+    return { id, nome: e.nome, versao: e.versao, descricao: e.descricao, autor: e.autor, comando: comandoDaExtensao(e), acoes: e.acoes, campos: camposCom(e, l), ...(x ? { atual: { versao: x.e.versao, valores: this.paraVer(x).valores, guardados: this.paraVer(x).guardados } } : {}) };
+  }
+  desistir(): void { this.extensoes.desistir(); }
+
+  /** O segundo clique, embaixo do que ela vai rodar. */
+  instalar(nova: string, valores: unknown): Promise<string> {
+    const vez = this.fila.then(() => this.instalarUma(nova, valores));
+    this.fila = vez.catch(() => undefined);
+    return vez;
+  }
+  private async instalarUma(nova: string, cru: unknown): Promise<string> {
+    const e = this.extensoes.esperando(nova);
+    const id = this.aMesma(e);
+    const antes = id ? this.extensao(id)!.g : null;
+    if (!id && this.lista().length >= MAX_CONECTORES) throw new ErroDeLigacao(`Cabem ${MAX_CONECTORES} conectores. Apague um que você não usa.`);
+    const valores = conferirValores(e.campos, cru, antes?.valores);
+    const lugares = await this.o.lugares?.() ?? {};
+    const pasta = await this.extensoes.instalar(nova, idDoConector(e.nome, []));
+    const guardar: Guardada = { tipo: 'extensao', pasta, valores, lugares };
+    const resumo = semControle(`Extensão ${e.versao}${e.autor ? `, de ${e.autor}` : ''}`, 200);
+    // Apagou a antiga enquanto a nova ia para o disco.
+    if (!id || !this.achar(id)) return this.incluir(e.nome, 'programa', resumo, guardar);
+    this.soltar(id);
+    await this.o.cofre.definir(doCofre(id), JSON.stringify(guardar));
+    this.o.deposito.mudar((d) => { d.config.conectores = d.config.conectores.map((c) => (c.id === id ? { ...c, resumo, ligado: true } : c)); });
+    void this.extensoes.apagar(antes!.pasta);
+    this.tentarSemEsperar(id);
+    return id;
+  }
+
+  async configurar(id: string, cru: unknown): Promise<void> {
+    const x = this.extensao(id);
+    if (!x || !this.achar(id)) return;
+    await this.o.cofre.definir(doCofre(id), JSON.stringify({ ...x.g, valores: conferirValores(x.e.campos, cru, x.g.valores) } satisfies Guardada));
+    this.soltar(id);
+    if (this.achar(id)!.ligado) this.tentarSemEsperar(id); else this.o.mudou();
   }
 
   ligar(id: string, sim: boolean): void {
@@ -337,14 +429,16 @@ export class Conectores {
     this.entrando.delete(id);
     this.desafios.delete(id);
     const conta = this.conta(id);
+    const pasta = lerGuardada(this.noCofre(id))?.pasta;
     await this.o.cofre.definir(doCofre(id), '');
+    if (pasta) void this.extensoes.apagar(pasta);
     if (conta) { await this.o.cofre.definir(daConta(id), ''); void this.encerrar(conta); }
     this.o.mudou();
   }
 
   /** Troca chaves que ele já tem. O programa e o endereço não mudam por aqui. */
   async valores(id: string, novos: Record<string, unknown>): Promise<void> {
-    const l = this.ligacao(id);
+    const l = this.extensao(id) ? null : this.ligacao(id);
     if (!l || !this.achar(id)) return;
     const campos = l.tipo === 'programa' ? l.ambiente : l.cabecalhos;
     // Um endereço que veio sem chave e pede uma: quase todos esperam deste jeito.
@@ -572,7 +666,8 @@ export class Conectores {
     const l = this.ligacao(id);
     if (!l) throw new ErroDoConector('caiu', 'Não achei os dados deste conector neste PC. Apague e adicione de novo.');
     this.situar(id, 'abrindo');
-    const canal = l.tipo === 'programa' ? new CanalPrograma(l, this.pastaDele(id)) : new CanalHttp({ url: l.url, cabecalhos: () => this.cabecalhos(id, l.cabecalhos), aoRecusar: (desafio, status) => this.recusado(id, desafio, status), ...(this.o.buscar ? { buscar: this.o.buscar } : {}) });
+    const x = this.extensao(id);
+    const canal = l.tipo === 'programa' ? new CanalPrograma(l, this.pastaDele(id), x ? { segredos: x.e.campos.flatMap((c) => (c.secreto ? x.g.valores[c.id] ?? [] : [])) } : undefined) : new CanalHttp({ url: l.url, cabecalhos: () => this.cabecalhos(id, l.cabecalhos), aoRecusar: (desafio, status) => this.recusado(id, desafio, status), ...(this.o.buscar ? { buscar: this.o.buscar } : {}) });
     const cliente = new ClienteMcp(canal, { name: 'Menoli-Agent', version: this.o.versao });
     const prazo = AbortSignal.timeout(l.tipo === 'programa' ? PRAZO_DO_PROGRAMA : PRAZO_DO_ENDERECO);
     const minha = Symbol(id);
@@ -690,6 +785,8 @@ export async function mexerNosConectores(c: Conectores, m: Extract<DoCliente, { 
       case 'entrar': return await c.entrar(id);
       case 'sair': return await c.sair(id);
       case 'valores': if (m.valores && typeof m.valores === 'object') await c.valores(id, m.valores); return;
+      case 'configurar': return await c.configurar(id, m.valores);
+      case 'desistir': return c.desistir();
       case 'procurar': return responder({ tipo: 'conectores_achados', achados: c.procurar() });
       case 'trazer': if (Array.isArray(m.nomes)) await c.trazer(m.nomes.filter((n) => typeof n === 'string').slice(0, MAX_CONECTORES)); return;
     }

@@ -33,7 +33,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
   [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
-  [/^(?:procurar_texto|achar_por_padrao)$/, ['ler_arquivo']],
+  [/^(?:procurar_texto|achar_por_padrao|ver_mudancas)$/, ['ler_arquivo']],
   [/^editar_imagem$/, ['ver_imagem']],
   [/^tirar_print$/, ['ver_imagem', 'editar_imagem']],
   [/^gravar_tela$/, ['parar_de_gravar']],
@@ -59,8 +59,12 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
   // Sem isto, "cria a planilha notas.csv" só levava quem lê, e a IA local usava o que tinha: marcou cinco compromissos.
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt|pdf|docx?|xlsx?|pptx?)\b|\b(?:planilhas?|pdf|word|excel|power ?point|slides?|apresentac(?:ao|oes)|documento|curriculo|contrato|orcamento|proposta|recibo|relatorio)\b)/, 'criar_arquivo'],
-  [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula)\b)/, 'editar_arquivo ler_arquivo'],
+  [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula|slides?)\b|\b(?:d?ess[ae]|d?est[ae]|d[ao]|n?ess[ae]) (?:pagina|site)\b)/, 'editar_arquivo ler_arquivo'],
+  // "Na proposta.docx, troca o nome": o arquivo vem antes.
+  [/[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|css|js)\b.*\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b/, 'editar_arquivo ler_arquivo'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
+  [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
+  [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
   [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b|\bduplic\w+\b/, 'copiar_arquivo'],
   [/\bjog(?:a|ar|ue) fora\b.*\b(?:arquivos?|fotos?|imagens|videos?|pasta|repetid\w+)\b/, 'apagar_arquivo'],
   [/\barquivos?\b.*\b(?:pesad\w+|maiores|grandes)\b/, 'arquivos_grandes'],
@@ -69,9 +73,15 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\bquando eu (?:disser|falar|pedir)\b/, 'salvar_rotina'],
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
+  [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];
+/** A ferramenta que faz o que foi pedido, quando a frase deixa claro. As que só leem não contam. */
+export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): string | undefined => {
+  const n = normalizar(texto);
+  return PELO_TIPO.find(([r, quem]) => /^(?:criar|copiar)_/.test(quem) && abertas.includes(quem) && r.test(n))?.[1];
+};
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
 /** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
@@ -187,7 +197,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
     // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
     ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
-  const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];
+  const citadas = [...(cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : []), ...doConectorCitado(pedido, todas, nota, p.local ? 5 : 8)];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
   const comPares = (vai: Set<Ferramenta>) => { for (const f of [...vai]) for (const [quem, leva] of JUNTO) if (quem.test(f.nome)) for (const x of pelosNomes(leva)) vai.add(x); return vai; };
@@ -219,6 +229,14 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
     sobra -= tamanho(f);
   }
   return separar(comPares(vai));
+}
+
+/** "Usa o Notion e acha a página": quem diz o nome do conector quer as ações dele, e elas costumam estar em inglês, longe das palavras do pedido. */
+function doConectorCitado(pedido: string, todas: Ferramenta[], nota: (f: Ferramenta) => number, limite: number): Ferramenta[] {
+  const nomes = new Map(todas.flatMap((f) => (f.conector ? [[f.conector.id, ` ${normalizar(f.conector.nome).replace(/[^a-z0-9]+/g, ' ').trim()} `] as const] : [])));
+  const limpo = ` ${pedido.replace(/[^a-z0-9]+/g, ' ')} `;
+  return [...nomes].filter(([, n]) => n.length > 4 && limpo.includes(n)).slice(0, 2)
+    .flatMap(([id]) => todas.filter((f) => f.conector?.id === id).map((f) => ({ f, n: nota(f) })).sort((a, b) => b.n - a.n).slice(0, limite).map((x) => x.f));
 }
 
 const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins', conectores: 'conectores' };

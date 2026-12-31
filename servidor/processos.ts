@@ -8,9 +8,9 @@ const WINDOWS = process.platform === 'win32';
 export const ambienteLimpo = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^MENOLI_/i.test(k)));
 
 /** Roda um programa fixo com argumentos separados, sem shell. O texto da pessoa só entra por `entrada`. */
-export function rodar(programa: string, args: string[], o: { entrada?: string; prazoMs?: number; sinal?: AbortSignal; /** Em bytes. */ maximo?: number } = {}): Promise<string> {
+export function rodar(programa: string, args: string[], o: { entrada?: string; prazoMs?: number; sinal?: AbortSignal; /** Em bytes. */ maximo?: number; env?: NodeJS.ProcessEnv } = {}): Promise<string> {
   return new Promise((ok, falha) => {
-    const p = execFile(programa, args, { windowsHide: true, env: ambienteLimpo(), timeout: o.prazoMs ?? 10_000, maxBuffer: o.maximo ?? 8 * 1024 * 1024, encoding: 'utf8', ...(o.sinal ? { signal: o.sinal } : {}) }, (e, saida) => (e ? falha(e) : ok(saida)));
+    const p = execFile(programa, args, { windowsHide: true, env: o.env ?? ambienteLimpo(), timeout: o.prazoMs ?? 10_000, maxBuffer: o.maximo ?? 8 * 1024 * 1024, encoding: 'utf8', ...(o.sinal ? { signal: o.sinal } : {}) }, (e, saida) => (e ? falha(e) : ok(saida)));
     p.stdin?.on('error', () => undefined);
     p.stdin?.end(o.entrada ?? '');
   });

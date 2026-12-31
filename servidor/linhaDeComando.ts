@@ -2,16 +2,20 @@ import type { WebSocket } from 'ws';
 import type { Agentes } from '../nucleo/agentes';
 import { conferirAnexos, MAX_ESCRITO } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
-import type { Conversas } from '../nucleo/conversas';
+import type { Conversas, ConversaGuardada } from '../nucleo/conversas';
 import { semConversa } from '../nucleo/erro';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import type { DoTerminal, ParaTerminal } from '../nucleo/linhaDeComando';
+import type { Continua, DoTerminal, ParaTerminal } from '../nucleo/linhaDeComando';
 import type { DoServidor } from '../nucleo/protocolo';
 import { tokenCerto } from './seguranca';
 
 const MAX_TERMINAIS = 6;
 /** Conversas fechadas que ainda sabem desfazer o que fizeram. */
 const GUARDADAS = 6;
+/** Quantas conversas cabem na lista do terminal. */
+const NA_LISTA = 10;
+
+const deOnde = (c: Readonly<ConversaGuardada> | null): Continua | null => (c ? { titulo: c.titulo, ultima: c.falas.at(-1)?.texto.slice(-1500) ?? '' } : null);
 
 export interface PartesDosTerminais {
   token: string;
@@ -80,7 +84,7 @@ export class Terminais {
         const continua = ultima && !this.p.impede() ? await a.retomar(ultima.id) : null;
         const projeto = pasta ? this.p.projeto.de(pasta) : '';
         const guia = pasta && !projeto ? await this.p.projeto.guia(pasta) : '';
-        return mandar({ tipo: 'pronto', ...this.p.quem(), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: continua ? { titulo: continua.titulo, ultima: continua.falas.at(-1)?.texto.slice(-1500) ?? '' } : null } : {}) });
+        return mandar({ tipo: 'pronto', ...this.p.quem(), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: deOnde(continua) } : {}) });
       }
       const a = this.abertos.get(s);
       if (!a) return;
@@ -92,8 +96,18 @@ export class Terminais {
         if (impede) return mandar({ tipo: 'resposta', id: m.id, texto: impede, erro: true });
         return a.falar(m.id, m.texto, false, anexos);
       }
-      if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true);
+      if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true);
       if (m.tipo === 'nova') return a.novaConversa(m.temporaria === true);
+      if (m.tipo === 'conversas') {
+        const { pasta, conversas } = this.historicos.get(s)!;
+        const busca = typeof m.busca === 'string' ? m.busca.slice(0, 200) : '';
+        const daqui = !busca && m.todas !== true && pasta ? await conversas.listar({ pasta }) : [];
+        const lista = daqui.length ? daqui : await conversas.listar({ busca });
+        // A busca já vem com a melhor na frente. Sem ela, a mais nova é a que a pessoa procura.
+        if (!busca) lista.sort((x, y) => y.mudadaEm.localeCompare(x.mudadaEm));
+        return mandar({ tipo: 'achadas', conversas: lista.slice(0, NA_LISTA), ...(daqui.length ? {} : { todas: true as const }) });
+      }
+      if (m.tipo === 'abrir') return mandar({ tipo: 'aberta', continua: typeof m.id === 'string' && !this.p.impede() ? deOnde(await a.retomar(m.id)) : null });
       if (m.tipo === 'projeto') {
         const { pasta } = this.historicos.get(s)!;
         const ja = pasta ? this.p.projeto.de(pasta) : '';

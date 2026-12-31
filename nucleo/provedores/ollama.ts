@@ -12,7 +12,7 @@ interface Trecho { message?: Fala; done?: boolean; done_reason?: string; prompt_
 type Pedir = (caminho: string, corpo: unknown, sinal: AbortSignal) => Promise<Response>;
 
 /** Um passo pela API do próprio Ollama. A que imita a OpenAI não aceita o tamanho do contexto. */
-export async function passoNoOllama(pedir: Pedir, opcoes: { think?: false; keep_alive?: string }, modelo: string, comFerramentas: boolean, p: PedidoPasso): Promise<Passo> {
+export async function passoNoOllama(pedir: Pedir, opcoes: { think?: boolean | string; keep_alive?: string }, modelo: string, comFerramentas: boolean, p: PedidoPasso): Promise<Passo> {
   const r = await pedir('/api/chat', {
     model: modelo, stream: true, ...(p.semPensar ? { think: false } : {}), ...opcoes, options: { num_ctx: CONTEXTO },
     messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.flatMap(converter)],
@@ -23,6 +23,7 @@ export async function passoNoOllama(pedir: Pedir, opcoes: { think?: false; keep_
   let pensou = '';
   let uso: Uso | undefined;
   let acabou = false;
+  let cortado = false;
   const cruas: NonNullable<Fala['tool_calls']> = [];
   for await (const t of linhas(r.body)) {
     if (t.error) throw new ErroProvedor('servidor', `O Ollama parou: ${t.error.slice(0, 200)}`);
@@ -30,7 +31,7 @@ export async function passoNoOllama(pedir: Pedir, opcoes: { think?: false; keep_
     if (parte) { texto += parte; p.aoTexto(parte); }
     pensou += t.message?.thinking ?? '';
     for (const c of t.message?.tool_calls ?? []) if (c.function?.name) cruas.push(c);
-    if (t.done) { acabou = true; uso = { entrada: t.prompt_eval_count ?? 0, saida: t.eval_count ?? 0 }; }
+    if (t.done) { acabou = true; cortado = t.done_reason === 'length'; uso = { entrada: t.prompt_eval_count ?? 0, saida: t.eval_count ?? 0 }; }
   }
   if (!acabou) throw new ErroProvedor('rede', 'A resposta foi cortada no meio.');
   return {
@@ -39,6 +40,7 @@ export async function passoNoOllama(pedir: Pedir, opcoes: { think?: false; keep_
     // Quem raciocina precisa receber de volta o que pensou para continuar o mesmo pedido.
     nativo: { role: 'assistant', content: texto, ...(pensou ? { thinking: pensou } : {}), ...(cruas.length ? { tool_calls: cruas } : {}) },
     ...(uso ? { uso } : {}),
+    ...(cortado ? { cortado } : {}),
   };
 }
 
@@ -58,7 +60,8 @@ export class ProvedorOllama implements Provedor {
   async passo(p: PedidoPasso): Promise<Passo> {
     const { modelo } = this.o;
     if (!modelo) throw new ErroProvedor('config', 'Escolha um modelo para esse provedor nas configurações.');
-    const tentar = (comFerramentas: boolean) => passoNoOllama((c, corpo, sinal) => this.pedir(c, corpo, sinal), {}, modelo, comFerramentas, p);
+    const think = p.pensar && !p.semPensar ? await this.quanto(p.pensar, modelo, p.sinal) : undefined;
+    const tentar = (comFerramentas: boolean) => passoNoOllama((c, corpo, sinal) => this.pedir(c, corpo, sinal), think === undefined ? {} : { think }, modelo, comFerramentas, p);
     try {
       return await tentar(true);
     } catch (e) {
@@ -72,11 +75,28 @@ export class ProvedorOllama implements Provedor {
     }
   }
 
+  /** Cada modelo diz o que aceita: ligar e desligar, ou níveis. Os que não raciocinam só aceitam desligado. https://docs.ollama.com/capabilities/thinking */
+  private async quanto(pensar: 'rapido' | 'muito', modelo: string, sinal: AbortSignal): Promise<boolean | string | undefined> {
+    const chave = `${this.base()}|${modelo}`;
+    let valores = VALORES.get(chave);
+    if (!valores) {
+      const r = await this.buscar(`${this.base()}/api/show`, { method: 'POST', redirect: 'error', signal: sinal, headers: this.cabecalhos(), body: JSON.stringify({ model: modelo }) }).catch(() => null);
+      const lista = r?.ok ? ((await r.json().catch(() => null)) as { thinking?: { values?: unknown } } | null)?.thinking?.values : null;
+      if (r && !r.ok) await r.body?.cancel();
+      // As versões antigas não dizem nada: ali só o gpt-oss tem níveis.
+      valores = Array.isArray(lista) ? lista : /gpt-oss/i.test(modelo) ? ['low', 'medium', 'high'] : [false];
+      if (r) VALORES.set(chave, valores);
+    }
+    return (pensar === 'muito' ? ['high', true] : [false, 'low']).find((x) => valores.includes(x)) as boolean | string | undefined;
+  }
+
+  private base(): string { return this.o.url.replace(/\/+$/, '').replace(/\/v1$/, ''); }
+  private cabecalhos(): Record<string, string> { return { 'content-type': 'application/json', ...(this.o.chave ? { authorization: `Bearer ${this.o.chave}` } : {}) }; }
+
   private async pedir(caminho: string, corpo: unknown, sinal: AbortSignal): Promise<Response> {
-    const base = this.o.url.replace(/\/+$/, '').replace(/\/v1$/, '');
     let r: Response;
     try {
-      r = await this.buscar(`${base}${caminho}`, { method: 'POST', redirect: 'error', signal: sinal, headers: { 'content-type': 'application/json', ...(this.o.chave ? { authorization: `Bearer ${this.o.chave}` } : {}) }, body: JSON.stringify(corpo) });
+      r = await this.buscar(`${this.base()}${caminho}`, { method: 'POST', redirect: 'error', signal: sinal, headers: this.cabecalhos(), body: JSON.stringify(corpo) });
     } catch (e) {
       if (sinal.aborted) throw e;
       throw new ErroProvedor('rede', `Não consegui falar com ${new URL(this.o.url).host}. O Ollama está ligado?`);
@@ -94,6 +114,8 @@ export class ProvedorOllama implements Provedor {
 }
 
 class SemOllama extends Error {}
+/** O que cada modelo aceita no campo `think`. */
+const VALORES = new Map<string, readonly unknown[]>();
 
 function converter(m: Mensagem): object[] {
   if (m.papel === 'usuario') return [{ role: 'user', content: m.texto, ...(m.imagens?.length ? { images: m.imagens.map((i) => i.dados) } : {}) }];

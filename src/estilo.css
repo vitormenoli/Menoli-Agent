@@ -139,7 +139,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .resposta code, .conversa article code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--texto) 10%, transparent); font: 400 .9em ui-monospace, Consolas, monospace; letter-spacing: 0; }
 .resposta strong, .conversa article strong { font-weight: 600; color: var(--texto); } .resposta :is(p, li, td, blockquote) a, .conversa article :is(p, li, td, blockquote) a { color: var(--cor); text-decoration: underline; text-underline-offset: 3px; pointer-events: auto; }
 .resposta blockquote, .conversa article blockquote { margin: 0; padding-left: 13px; border-left: 2px solid var(--linha2); color: var(--suave); white-space: pre-wrap; text-align: left; } .resposta hr, .conversa article hr { width: 100%; margin: 14px 0; border: 0; border-top: 1px solid var(--linha2); }
-.tabela { overflow-x: auto; pointer-events: auto; } .tabela table { border-collapse: collapse; font-size: 14.5px; text-align: left; white-space: normal; } .tabela :is(th, td) { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--linha); vertical-align: top; } .tabela th { font-weight: 600; border-color: var(--linha2); }
+.tabela { overflow-x: auto; pointer-events: auto; } .tabela table { border-collapse: collapse; font-size: 14.5px; text-align: left; white-space: normal; } /* Coluna estreita não parte a palavra: a tabela rola para o lado. */ .tabela :is(th, td) { overflow-wrap: break-word; min-width: 4.5em; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--linha); vertical-align: top; } .tabela th { font-weight: 600; border-color: var(--linha2); }
 .codigo { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--linha2); border-radius: 10px; background: var(--fundo); text-align: left; pointer-events: auto; }
 .codigo pre { flex: 1; min-width: 0; max-height: 30vh; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 14px/1.5 ui-monospace, Consolas, monospace; letter-spacing: 0; user-select: text; }
 .codigo button, .conversa article .codigo button { flex-shrink: 0; min-height: 0; padding: 2px 0; border: 0; background: none; font-size: 13.5px; color: var(--cor); text-decoration: underline; }
@@ -229,11 +229,16 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .lendo span { min-width: 0; margin-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lendo b { display: inline-block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--texto); font-weight: 600; margin-right: 8px; } .lendo button { flex: none; border: 1px solid var(--linha2); border-radius: 9px; padding: 6px 12px; color: var(--texto); } .lendo button:hover { border-color: var(--cor); }
 .lendo i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--cor); transform-origin: left; transition: transform .3s; }
 .jeito { display: grid; gap: 10px; margin-top: 14px; }
+/* Boa notícia, e não um aviso: usa a cor dele. */
+.sem-censura.versao-nova { border-color: var(--cor); } .sem-censura.versao-nova b { color: var(--cor); }
+.versao-nova a { flex: none; padding: 6px 12px; border: 1px solid var(--linha2); border-radius: 9px; color: var(--texto); text-decoration: none; } .versao-nova a:hover { border-color: var(--cor); } .versao-nova a.principal { background: var(--cor); border-color: var(--cor); color: var(--sobre); font-weight: 600; }
+.versao-nova button { flex: none; display: grid; place-items: center; padding: 6px !important; border-color: transparent !important; }
 .sem-censura button { border: 1px solid var(--linha2); border-radius: 9px; padding: 6px 12px; color: var(--texto); } .sem-censura button:hover { border-color: var(--aviso); }
 .faixa-demo { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12.5px; color: var(--suave); }
 
 .veu { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .4); z-index: 5; }
 .veu.forte { background: rgb(0 0 0 / .62); z-index: 9; }
+dialog.veu { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; color: inherit; } dialog.veu::backdrop { background: none; }
 [data-tema='claro'] .veu { background: rgb(20 40 28 / .22); }
 .confirmar, .primeira, .janela .miolo { background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 18px; }
 .confirmar { width: min(480px, 100%); padding: 22px; position: relative; overflow: hidden; }
@@ -252,6 +257,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .resumo-reuniao { margin-top: 18px; } .resumo-reuniao ul { display: grid; gap: 6px; margin: 0 0 10px; padding-left: 20px; } .resumo-reuniao .caixinhas { padding: 0; list-style: none; } .aprendidos .caixinhas li { display: block; } .aprendidos .caixinhas li input { flex: none; width: auto; margin: 0; padding: 0; accent-color: var(--cor); } .revisar-reuniao .resumo-reuniao ul:not(.caixinhas) li { display: list-item; }
 .caixinhas label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; } .caixinhas small { display: block; color: var(--suave); font-size: 13.5px; }
 .confirmar pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--fundo); border-radius: 10px; padding: 12px 14px; margin: 14px 0 18px; max-height: 40vh; overflow: auto; }
+.confirmar .sempre { display: grid; justify-items: start; gap: 6px; margin: -4px 0 18px; } .confirmar .sempre small { color: var(--suave); overflow-wrap: anywhere; }
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }
 @keyframes prazo { to { transform: scaleX(0); } }

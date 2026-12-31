@@ -28,6 +28,9 @@ const PEDIDOS: string[][] = [
   ['coloca mais uma linha na planilha de gastos com mercado 500', 'editar_arquivo', 'ler_arquivo'],
   ['muda a célula B5 para 120', 'editar_arquivo'],
   ['troca o nome do cliente na proposta.docx', 'editar_arquivo', 'ler_arquivo'],
+  ['na proposta.docx, troca padaria por confeitaria em todo lugar', 'editar_arquivo', 'ler_arquivo'],
+  ['no solar.pptx, muda o título do slide 2 para Vantagens', 'editar_arquivo', 'ler_arquivo'],
+  ['muda a cor do fundo dessa página para azul claro', 'editar_arquivo'],
   ['assiste o clipe que gravei ontem e me diz se ficou bom', 'assistir_video'],
   ['olha esse vídeo https://youtu.be/abc e resume', 'assistir_youtube'],
   ['quanto tá o dólar?', 'pesquisar_na_web'],
@@ -103,6 +106,7 @@ const PEDIDOS: string[][] = [
   ['recorta só o rosto dessa foto', 'editar_imagem'],
   ['deixa a thumb.png em preto e branco e escreve TOP em cima', 'editar_imagem'],
   ['quais arquivos são os mais pesados do meu PC', 'arquivos_grandes'],
+  ['quais arquivos mudaram hoje no projeto?', 'arquivos_recentes'], ['no que eu mexi ontem na pasta do site', 'arquivos_recentes'],
   ['dá uma geral no que dá pra jogar fora', 'limpar_faxina'],
   ['qual a previsão do tempo pra amanhã em Curitiba', 'pesquisar_na_web'],
   ['amanhã de manhã preciso levar o carro na oficina, não deixa eu esquecer', 'criar_lembrete'],
@@ -334,6 +338,15 @@ describe('na conversa', () => {
     expect(nomes('mcp_blender_2_*')).toHaveLength(8);
     expect(nomes('mcp_blender_2_*').every((n) => n.startsWith('mcp_blender_2_'))).toBe(true);
     expect(nomes('mcp_sumiu_ issue')).toEqual([]);
+  });
+
+  it('quem diz o nome do conector recebe as ações dele, mesmo com nome em inglês', () => {
+    const acao = (nome: string): Ferramenta => falsa(`mcp_filesystem_${nome}`, { grupo: 'conectores', conector: { id: 'filesystem', nome: 'Filesystem' }, titulo: `Filesystem: ${nome}`, descricao: `[Filesystem] ${nome.replaceAll('_', ' ')}. ${'x '.repeat(400)}` });
+    const fs = [...Array.from({ length: 40 }, (_, i) => falsa(`coisa_${i}`, { descricao: `Lista e lê a coisa ${i}. ${'y '.repeat(400)}` })), ...['read_text_file', 'write_file', 'list_directory', 'move_file', 'search_files', 'get_file_info'].map(acao)];
+    const levou = (texto: string, local?: boolean) => escolherFerramentas(fs, { texto, ...(local ? { local } : {}) }).abertas.filter((f) => f.conector).map((f) => f.nome);
+    expect(levou('usa o Filesystem e lê a minha lista')).toHaveLength(6);
+    expect(levou('usa o Filesystem e lê a minha lista', true)).toContain('mcp_filesystem_read_text_file');
+    expect(levou('lê a minha lista de coisas')).toEqual([]);
   });
 });
 

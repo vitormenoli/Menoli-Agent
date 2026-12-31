@@ -7,6 +7,7 @@ import { stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
+import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
 import { juntarConfig } from '../nucleo/config';
 import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
@@ -15,7 +16,9 @@ import { falarContagem } from '../nucleo/copia';
 import { Copiados } from '../nucleo/copiados';
 import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
 import { ferramentasDeDiario } from '../nucleo/ferramentas/diario';
+import { ferramentasDeVersao } from '../nucleo/ferramentas/versao';
 import { ferramentaDeOpiniao } from '../nucleo/ferramentas/opinioes';
+import { contarVersao, sistemaDo, Versoes } from '../nucleo/versao';
 import { discoCheio } from '../nucleo/ferramentas/pc';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
@@ -112,6 +115,7 @@ import { ferramentasDeTerminal } from './ferramentas/terminal';
 import { Terminal } from './terminal';
 import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
 import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
+import { MAX_EXTENSAO } from './extensoes';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
@@ -155,6 +159,10 @@ export interface Opcoes {
   cofre: Cofre;
   token: string;
   versao: string;
+  /** Olhar de tempos em tempos se saiu uma versão nova. */
+  olharVersao?: true;
+  /** Trocado nos testes, para não falar com o GitHub. */
+  pegarVersao?(url: string, sinal: AbortSignal): Promise<unknown>;
   pastaDados: string;
   /** Só os testes trocam, para o Windows não mostrar o aviso. */
   administrador?: Administrador;
@@ -303,6 +311,7 @@ export class Aplicativo {
   private googleParadoAte = 0;
   private googleAvisado = false;
   private readonly relogios: NodeJS.Timeout[] = [];
+  private readonly versoes: Versoes;
   private readonly escritorio: EscritorioDoPc;
   private readonly vigiaDoEscritorio = new VigiaDoEscritorio();
   private olhandoEscritorio = false;
@@ -369,6 +378,11 @@ export class Aplicativo {
       aoDesligar: (motivo) => this.emitir({ tipo: 'aviso', titulo: 'Ditado desligado', texto: motivo, falar: false, tom: 'info' }),
     });
     const nomeDe = (id: string) => provedorPorId(id)?.nome.replace(/ \((?:CLI|API)\)$/, '') ?? id;
+    this.versoes = new Versoes({
+      atual: o.versao, sistema: sistemaDo(process.platform), ligado: () => deposito.ler().config.avisarVersao, mudou: () => this.agendarRetrato(),
+      pegar: o.pegarVersao ?? ((url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE, accept: 'application/vnd.github+json' } })),
+      dispensada: () => deposito.ler().versaoDispensada, dispensar: (v) => { deposito.mudar((d) => { if (v) d.versaoDispensada = v; else delete d.versaoDispensada; }); },
+    });
     this.limites = new LimitesDoPc({
       arquivo: join(o.pastaDados, 'limites.json'), conhecidos: (id) => provedorPorId(id) !== undefined, programa: acharAgente, mudou: () => this.agendarRetrato(),
       avisar: (a) => { if (deposito.ler().config.limites.mostrar) this.emitir({ tipo: 'aviso', titulo: 'Limite de uso', texto: textoDoAviso(a, nomeDe(a.limite.provedor), Date.now()), falar: true, tom: 'info' }); },
@@ -502,12 +516,13 @@ export class Aplicativo {
         agentes: () => { this.verAgentes(); return this.agentes; },
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
+      ...ferramentasDeVersao(this.versoes, (url) => this.pc.abrirEndereco(url)),
       ...ferramentasDosConectores({ ligar: (id, sim) => this.conectores.ligar(id, sim), estado: () => this.conectores.estado() }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
       ...ferramentasDeConsulta({ ligada: () => deposito.ler().config.internet, pegar: (url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDaInternet({
         ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
-        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixar(url, sinal)),
+        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal, max) => lerPagina(await baixar(url, sinal), max),
         abrirPesquisa: (termo) => this.pc.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
       }),
     ]);
@@ -521,6 +536,7 @@ export class Aplicativo {
     this.conectores = new Conectores({
       deposito, registro: this.registro, cofre, pasta: o.pastaDados, versao: o.versao, mudou: () => this.agendarRetrato(),
       abrirNavegador: (url) => this.pc.abrirEndereco(url), porta: () => this.porta,
+      lugares: async () => { const l = new Map((await lugares.deCostume()).map((x) => [x.nome, x.caminho])); return { desktop: l.get('Área de Trabalho'), documentos: l.get('Documentos'), downloads: l.get('Downloads') }; },
       avisar: (t) => this.emitir({ tipo: 'aviso', titulo: 'Conectores', texto: t, falar: false, tom: 'info' }),
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
@@ -658,6 +674,7 @@ export class Aplicativo {
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => this.olharLimites(), 20_000),
       setInterval(() => this.backupDoDia(), 30 * 60_000),
+      ...(this.o.olharVersao ? [setInterval(() => { if (this.clientes.size) this.versoes.tique(); }, 60_000)] : []),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
     return this.porta;
@@ -972,6 +989,11 @@ export class Aplicativo {
           if (!this.midia.esperaImagem(editada[1]!) || !this.midia.receberImagem(editada[1]!, await corpo(req, MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
+        if (caminho === '/api/extensao') return json(200, await this.conectores.abrirArquivo(await corpo(req, MAX_EXTENSAO)));
+        if (caminho === '/api/extensao/instalar') {
+          const { id, valores } = JSON.parse((await corpo(req, 512 * 1024)).toString('utf8')) as { id?: unknown; valores?: unknown };
+          return json(200, { conector: await this.conectores.instalar(String(id), valores) });
+        }
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/vozes-google') return json(200, { modelos: await this.modelosDeVoz() });
         if (caminho === '/api/falar') {
@@ -1012,6 +1034,7 @@ export class Aplicativo {
       if (res.headersSent) return void res.destroy();
       if (e instanceof PedidoRuim) return json(e.status, { erro: e.message });
       if (e instanceof ErroVoz || e instanceof ErroFerramenta) return json(502, { erro: e.message });
+      if (e instanceof ErroDeLigacao) return json(400, { erro: e.message });
       if (e instanceof SyntaxError) return json(400, { erro: 'Pedido inválido.' });
       console.error('[http]', semConversa(e));
       json(500, { erro: 'Erro interno.' });
@@ -1264,7 +1287,7 @@ export class Aplicativo {
         this.maozinha.aquecer();
         return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
-      case 'confirmar': if (texto(m.id)) { this.assistente.confirmar(m.id, m.aceita === true); this.equipe.confirmar(m.id, m.aceita === true); } return;
+      case 'confirmar': if (texto(m.id)) { this.assistente.confirmar(m.id, m.aceita === true, m.sempre === true); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); } return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();
@@ -1463,6 +1486,9 @@ export class Aplicativo {
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
       case 'parar_comando': if (this.terminal.abertos().some((c) => c.numero === m.numero)) await this.terminal.parar(m.numero); return;
       case 'configurar': return this.naFila(() => this.configurar(m.config));
+      case 'versao':
+        if (m.fazer === 'dispensar') return this.versoes.dispensar();
+        return void this.versoes.perguntar().then((v) => this.emitir({ tipo: 'aviso', falar: false, ...contarVersao(v) }));
       case 'conector': return mexerNosConectores(this.conectores, m, responder);
       case 'aparelhos':
         this.aparelhos = {
@@ -1571,7 +1597,7 @@ export class Aplicativo {
   private retrato(): Retrato {
     const d = this.o.deposito.ler();
     return {
-      versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
+      versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({

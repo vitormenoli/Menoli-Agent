@@ -12,6 +12,7 @@ import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
 import type { ConfigElo } from './elo';
 import type { Paciencia } from './turno';
+import type { Pensar } from './pensar';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
 export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
@@ -20,7 +21,7 @@ export type EstadoNucleo = 'dormindo' | 'ouvindo' | 'pensando' | 'falando' | 'tr
 
 export interface Tarefa { id: string; texto: string; feita: boolean; criadaEm: string; feitaEm?: string }
 export interface Lembrete { id: string; texto: string; quando: string; avisado: boolean; repetir?: 'diario' | 'semanal' | 'mensal'; /** O dia do mês, no mensal. */ noDia?: number; /** Minutos entre um aviso e outro. */ cada?: number; /** Só avisa entre estas horas do dia. */ entre?: [number, number] }
-export interface Compromisso { id: string; titulo: string; inicio: string; /** Minutos antes para avisar. Sem isto, 10. */ avisar?: number; avisado?: true }
+export interface Compromisso { id: string; titulo: string; inicio: string; /** Minutos antes para avisar. Sem isto, 10. */ avisar?: number; /** Foi marcado para daqui a pouco, e o aviso encurtou sozinho. Ao remarcar, volta ao padrão. */ curto?: true; avisado?: true }
 export interface Nota { id: string; texto: string; criadaEm: string }
 export interface Fato { id: string; texto: string; criadoEm: string }
 
@@ -153,8 +154,12 @@ export interface Config {
   copias: { automatica: boolean; pasta: string };
   /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
   citarCriador: boolean;
+  /** Mostrar quando sair uma versão nova dele. */
+  avisarVersao: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
+  /** Quanto a IA raciocina antes de responder. */
+  pensar: Pensar;
   /** Só o tom das palavras. `jeitoMeu` é a descrição da pessoa, usada quando o jeito é 'meu'. */
   jeito: Jeito;
   jeitoMeu: string;
@@ -248,6 +253,8 @@ export interface Dados {
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;
+  /** A versão nova que a pessoa mandou não mostrar mais. */
+  versaoDispensada?: string;
   /** Tempo de conversa ao vivo já usado no dia. */
   aoVivo?: { dia: string; segundos: number };
   gravacao?: Gravacao;

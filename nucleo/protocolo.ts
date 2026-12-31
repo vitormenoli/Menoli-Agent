@@ -1,3 +1,4 @@
+import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { GuiaDaPasta, Projeto } from './projetos';
@@ -29,6 +30,7 @@ import type { Previa } from './previa';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
+import type { CampoDaExtensao, Valores } from './conectores/extensao';
 import type { Ligacao } from './conectores/ligacao';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
@@ -68,6 +70,8 @@ export interface EsteCelular {
 
 export interface Retrato {
   versao: string;
+  /** Saiu uma versão nova dele, e a pessoa ainda não dispensou o aviso. */
+  versaoNova?: VersaoNova;
   demonstracao: boolean;
   /** Só existe no aplicativo do celular. No computador, vazio. */
   aparelho?: EsteCelular;
@@ -147,9 +151,24 @@ export interface EstadoDoConector {
   campos: string[];
   /** Com a conta da pessoa: `dentro`, ou `esperando` ela terminar no navegador. */
   conta?: 'dentro' | 'esperando';
+  /** Veio de um arquivo .mcpb. `guardados` são os segredos que já têm valor. */
+  extensao?: { versao: string; campos: CampoDaExtensao[]; valores: Valores; guardados: string[] };
+}
+/** A resposta de quem mandou um arquivo .mcpb: o que ele é, antes de instalar. */
+export interface ExtensaoNova {
+  id: string;
+  nome: string;
+  versao: string;
+  descricao: string;
+  autor: string;
+  comando: string;
+  acoes: string[];
+  campos: CampoDaExtensao[];
+  /** Já tem esta: instalar troca a versão e fica com o que estava preenchido. */
+  atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -157,7 +176,7 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
-  | { tipo: 'confirmar'; id: string; aceita: boolean }
+  | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
   | { tipo: 'parar_de_gravar' }
@@ -186,10 +205,14 @@ export type DoCliente =
   /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
   /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'versao'; fazer: 'olhar' | 'dispensar' }
   | { tipo: 'conector'; fazer: 'adicionar'; nome: string; ligacao: Ligacao }
   | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar' | 'entrar' | 'sair'; id: string }
   | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }
   | { tipo: 'conector'; fazer: 'valores'; id: string; valores: Record<string, string> }
+  /** Os campos de uma extensão .mcpb. Instalar uma é por outro caminho, com o arquivo. */
+  | { tipo: 'conector'; fazer: 'configurar'; id: string; valores: Valores }
+  | { tipo: 'conector'; fazer: 'desistir' }
   /** Olha a configuração do Claude Desktop neste PC. */
   | { tipo: 'conector'; fazer: 'procurar' }
   | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }
@@ -272,7 +295,7 @@ export type DoServidor =
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano: a tela oferece fazer. */ plano?: true }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao' }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
   | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */

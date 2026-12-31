@@ -5,10 +5,9 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { enderecoSeguro } from '../nucleo/ferramentas/pc';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import type { Baixado } from '../nucleo/pagina';
+import { ACEITA, quantoBaixar, type Baixado } from '../nucleo/pagina';
 import { QUEM_PEDE } from '../nucleo/pesquisa';
 
-const MAXIMO = 2 * 1024 * 1024;
 const PRAZO_MS = 10_000;
 const MAX_DESVIOS = 5;
 
@@ -55,7 +54,7 @@ export async function baixar(url: string, sinal: AbortSignal, o: OpcoesDeRede = 
   const pedir = (u: URL) => new Promise<IncomingMessage>((ok, falha) => {
     const req = (u.protocol === 'https:' ? pedirHttps : pedirHttp)(u, {
       method: 'GET', agent: false, lookup, signal: corte, maxHeaderSize: 32 * 1024,
-      headers: { 'user-agent': QUEM_PEDE, accept: 'text/html,application/xhtml+xml,text/plain;q=0.9', 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.6', 'accept-encoding': 'gzip, deflate, br' },
+      headers: { 'user-agent': QUEM_PEDE, accept: ACEITA, 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.6', 'accept-encoding': 'gzip, deflate, br' },
     });
     req.on('socket', (s) => s.once('connect', () => { if (!publico(s.remoteAddress ?? '')) req.destroy(new ErroFerramenta(FECHADO)); }));
     req.once('response', ok);
@@ -81,7 +80,8 @@ export async function baixar(url: string, sinal: AbortSignal, o: OpcoesDeRede = 
       }
       const tipo = String(r.headers['content-type'] ?? '').toLowerCase();
       if (status !== 200) { r.destroy(); throw new ErroFerramenta(status === 401 || status === 403 || status === 429 ? 'Esse site não deixou eu ler a página.' : status === 404 || status === 410 ? 'Essa página não existe mais.' : `O site respondeu com o erro ${status}.`); }
-      if (tipo && !/^(?:text\/(?:html|plain)|application\/xhtml\+xml)\b/.test(tipo)) { r.destroy(); throw new ErroFerramenta('Esse endereço não é uma página de texto, então não baixei.'); }
+      const maximo = quantoBaixar(tipo, u.href);
+      if (!maximo) { r.destroy(); throw new ErroFerramenta('Esse endereço não é uma página de texto, então não baixei.'); }
       const forma = String(r.headers['content-encoding'] ?? '').toLowerCase();
       const abrir = forma === 'gzip' || forma === 'x-gzip' ? createGunzip() : forma === 'br' ? createBrotliDecompress() : forma === 'deflate' ? createInflate() : null;
       if (abrir) r.once('close', () => { if (!r.complete) abrir.destroy(new Error('cortado')); });
@@ -91,10 +91,10 @@ export async function baixar(url: string, sinal: AbortSignal, o: OpcoesDeRede = 
       for await (const p of corpo as AsyncIterable<Buffer>) {
         partes.push(p);
         total += p.length;
-        if (total >= MAXIMO) break;
+        if (total >= maximo) break;
       }
       r.destroy();
-      return { endereco: u.href, tipo, dados: Buffer.concat(partes).subarray(0, MAXIMO), cortado: total >= MAXIMO };
+      return { endereco: u.href, tipo, dados: Buffer.concat(partes).subarray(0, maximo), cortado: total >= maximo };
     }
     throw new ErroFerramenta('Esse endereço fica mandando de uma página para outra.');
   } catch (e) {

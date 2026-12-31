@@ -26,6 +26,9 @@ const MARCAS = new RegExp([
   `${ANTES}_(?=[^\\s_])([^_\\n]*?[^\\s_])_${DEPOIS}`,
 ].join('|'), 'gm');
 
+/** O parêntese de um endereço, como os da Wikipédia, fecharia o link antes da hora. */
+export const noLink = (endereco: string): string => endereco.replace(/\(/g, '%28').replace(/\)/g, '%29');
+
 function seguro(endereco: string): string | null {
   try { const u = new URL(endereco); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; }
 }
@@ -135,7 +138,32 @@ export function partes(texto: string): Parte[] {
     solto.push(l);
   }
   fechar();
-  return saida;
+  return ligarNotas(saida);
+}
+
+const plano = (t: readonly Trecho[]): string => t.map((x) => ('texto' in x ? x.texto : plano(x.dentro))).join('');
+
+/** Um texto que termina com uma lista de fontes numerada: cada [2] no meio dele abre a segunda. */
+function ligarNotas(lista: Parte[]): Parte[] {
+  const onde = lista.findLastIndex((p) => p.tipo === 'titulo' && /^(?:fontes|páginas lidas|referências)\W*$/i.test(plano(p.trechos)));
+  const fontes = lista[onde + 1];
+  if (onde < 0 || fontes?.tipo !== 'lista') return lista;
+  const enderecos = new Map(fontes.itens.flatMap((x) => { const l = x.trechos.find((t) => t.tipo === 'link'); return x.numero !== undefined && l ? [[x.numero, l.endereco] as const] : []; }));
+  if (!enderecos.size) return lista;
+  const nos = (ts: readonly Trecho[]): Trecho[] => ts.flatMap((t): Trecho[] => {
+    if (t.tipo === 'link' || t.tipo === 'codigo') return [t];
+    if (!('texto' in t)) return [{ ...t, dentro: nos(t.dentro) }];
+    return t.texto.split(/(\[\d{1,2}\])/).flatMap((x, i): Trecho[] => {
+      const endereco = i % 2 ? enderecos.get(Number(x.slice(1, -1))) : undefined;
+      return !x ? [] : [endereco ? { tipo: 'link', endereco, dentro: [{ tipo: 'texto', texto: x }] } : { tipo: 'texto', texto: x }];
+    });
+  });
+  return lista.map((p, i): Parte => {
+    if (i >= onde) return p;
+    if (p.tipo === 'lista') return { ...p, itens: p.itens.map((x) => ({ ...x, trechos: nos(x.trechos) })) };
+    if (p.tipo === 'tabela') return { ...p, cabeca: p.cabeca.map(nos), linhas: p.linhas.map((l) => l.map(nos)) };
+    return 'trechos' in p ? { ...p, trechos: nos(p.trechos) } : p;
+  });
 }
 
 /** Tem mais do que parágrafos curtos: não cabe na legenda grande do centro. */
