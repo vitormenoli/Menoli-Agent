@@ -485,7 +485,29 @@ function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null
   return pedidos;
 }
 
-function juntas(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
+/** "Cria uma tarefa de ligar pro contador e outra de pagar a luz" são duas. O começo do pedido vale para cada uma. */
+const DE_NOVO: Record<string, string> = { criar_tarefa: 'cria uma tarefa', criar_lembrete: 'me lembra', criar_compromisso: 'marca' };
+function eOutra(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
+  const texto = entrada.normalize('NFC');
+  const cortes = [...normalizar(texto).matchAll(/(?:,|,? e)(?:(?: mais)?(?: uma?)? outr[oa]| mais uma?)(?: (?:tarefa|lembrete|compromisso))?(?= (?:de|para|pra|as|amanha|hoje|dia)\b)/g)];
+  if (!cortes.length) return null;
+  const primeiro = interpretar(texto.slice(0, cortes[0]!.index), agora, recente);
+  const comeco = primeiro && DE_NOVO[primeiro.acao];
+  if (!comeco) return null;
+  const resto = cortes.map((c, i) => interpretar(`${comeco}${texto.slice(c.index + c[0].length, cortes[i + 1]?.index)}`, agora, recente));
+  return resto.every((p): p is Pedido => p?.acao === primeiro.acao) ? [primeiro, ...resto] : null;
+}
+
+/** "Todo dia às 8h me lembra de beber água" é o mesmo que "me lembra todo dia às 8h de beber água". */
+function lembreteNaOrdem(entrada: string, agora: Date): string {
+  const texto = entrada.normalize('NFC');
+  const m = /^(.{3,50}?),? (me lembr[ae]|me avis[ae])(?= (?:de|que|pra|para)\b)/.exec(normalizar(texto));
+  const q = m && extrairQuando(texto.slice(0, m[1]!.length), agora);
+  return q && !limparPontas(q.resto.replace(/^(?:para|pra|em|n[ao])\b/i, '')) ? `${m[2]!} ${texto.slice(0, m[1]!.length)}${texto.slice(m[0].length)}` : entrada;
+}
+
+function juntas(cru: string, agora: Date, recente: boolean): Pedido[] | null {
+  const entrada = lembreteNaOrdem(cru, agora);
   const n = normalizar(entrada.normalize('NFC'));
   const cortes = [...n.matchAll(new RegExp(`(?:,| e|,? depois|,? e depois) (?=(?:${VERBO})\\b)`, 'g'))];
   const partes: string[] = [];
@@ -495,6 +517,10 @@ function juntas(entrada: string, agora: Date, recente: boolean): Pedido[] | null
     inicio = c.index + c[0].length;
   }
   partes.push(entrada.normalize('NFC').slice(inicio));
+  if (partes.length === 1) {
+    const mais = eOutra(partes[0]!, agora, recente);
+    if (mais) return mais;
+  }
   const pedidos = partes.map((p) => interpretar(p, agora, recente));
   return pedidos.every((p): p is Pedido => p !== null) ? pedidos : null;
 }
