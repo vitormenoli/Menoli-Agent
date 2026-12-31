@@ -190,12 +190,18 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   igual(sh(`pidof ${APP} || true`).trim(), '');
   verdade(/l-x/.test(guardados()), `A lista de teste sumiu ao fechar: ${guardados()}`);
   try { await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000); }
-  catch (e) { console.log(`      Guardado: ${guardados()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}`); throw e; }
-  verdade(/r-y/.test(guardados()), 'A rotina diária sumiu depois de avisar.');
-  sh(`am start -W -n ${APP}/.MainActivity`);
-  await ligar();
-  await pronta();
-  sh('service call notification 1');
+  catch (e) {
+    console.log(`      Guardado: ${guardados()}\n      Agora: ${Date.now()}, no celular: ${sh('date +%s').trim()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}\n      Sistema: ${sh(`logcat -d -t 4000 | grep -iE 'menoli|AlarmManager|BroadcastQueue' | tail -30 || true`)}`);
+    throw e;
+  } finally {
+    // Sem isto, os testes seguintes falariam com um aplicativo fechado.
+    const sobrou = guardados();
+    sh(`am start -W -n ${APP}/.MainActivity`);
+    await ligar();
+    await pronta();
+    sh('service call notification 1');
+    verdade(/r-y/.test(sobrou), 'A rotina diária sumiu depois de avisar.');
+  }
 });
 
 await teste('fala com a voz do celular', async () => {

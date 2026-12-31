@@ -10,7 +10,7 @@ import { powershell, rodar } from '../processos';
 export interface Processo { pid: number; processo: string; nome: string }
 
 /** Nomes que os navegadores dão ao arquivo enquanto baixam. */
-const BAIXANDO = /\.(?:crdownload|part|partial|opdownload|download)$/i;
+export const BAIXANDO = /\.(?:crdownload|part|partial|opdownload|download)$/i;
 const SAIDA = new Set('.mp4 .mov .mkv .avi .webm .mxf .m4v .mpg .gif .wav .mp3 .m4a .flac .aac .zip .7z .rar .iso'.split(' '));
 const DOIS_DIAS = 48 * 3_600_000;
 /** Editores escrevem aos trancos: só vale como fim depois deste tempo parado, ou de três vezes a maior pausa vista. */

@@ -13,6 +13,7 @@ Em preparação: ainda não dá para baixar.
 - **Prévia de páginas.** Peça uma página e ela aparece funcionando ao lado da conversa, muda na hora a cada ajuste e mostra os erros, com um botão para ele arrumar. Também mostra um projeto que está rodando no seu PC.
 - **Só o plano, antes de fazer.** `/planejar` ou "só planeja a mudança do site": ele olha tudo, não mexe em nada e responde com os passos. O botão **Pode fazer** começa.
 - **Ver mudanças.** Depois de mexer em um arquivo de texto ou de código, a resposta mostra **Ver mudanças +8 −2**: linha por linha, em verde o que entrou e em vermelho o que saiu, com um botão para voltar só aquele arquivo. O pedido de permissão para editar já vem assim. No terminal, é `/mudancas`.
+- **Rotina quando algo acontece.** "Sempre que eu abrir o OBS, fecha o Discord", "sempre que chegar arquivo em Downloads, me avisa", "quando o Premiere fechar, abre a pasta Vídeos". Também quando o Menoli abre e quando você volta ao PC. Os passos seguem as mesmas permissões de sempre.
 - **Volta um pedido inteiro.** "Desfaz tudo" ou o botão **Desfazer tudo** na resposta: ele volta, de trás para a frente, cada arquivo, tarefa e ajuste que aquele pedido mudou, e diz o que não tem volta. Vale também para o trabalho de um agente.
 - **Atalhos com / e @.** No campo de escrever, `/` abre projetos, rotinas, habilidades e configurações, e `@` acha um arquivo ou um agente pelo nome.
 - **Pedidos na fila.** Escreva o próximo pedido enquanto ele trabalha: vai sozinho quando o atual terminar. Antes, escrever cortava o que ele estava fazendo.

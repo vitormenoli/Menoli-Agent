@@ -66,11 +66,26 @@ Uma rotina junta vários pedidos em um nome.
 - **Criar:** "quando eu falar modo live, abre o OBS, o Discord e diz Boa live". Ele mostra os passos e pergunta antes de salvar.
 - **Rodar:** diga só o nome, "modo live", ou use o botão no painel Rotinas.
 - **Com horário:** "todo dia às 8, abre o Discord e me dá o resumo do dia", ou "roda a rotina modo live de segunda a sexta às 9h30".
+- **Quando algo acontece no PC:** "sempre que eu abrir o OBS, fecha o Discord e abre o Spotify". Veja a lista abaixo.
 - **Mudar:** "pausa a rotina bom dia", "retoma a rotina bom dia", "apaga a rotina bom dia" e "quais são as minhas rotinas?". "Desfaz" volta a última mudança.
 
 Os passos são frases, do jeito que você pediria, e "espera 5 segundos" também vale. São até 15 por rotina. Sem IA, valem os pedidos que ele entende sozinho; com uma IA ligada, pode ser qualquer pedido.
 
 Cada passo segue as suas permissões. O que pergunta antes continua perguntando, então uma rotina que apaga um arquivo no horário espera o seu ok por dois minutos e pula o passo. Se um passo falhar, os outros continuam, e a resposta conta.
+
+O que faz uma rotina rodar sozinha, no Menoli do computador:
+
+| Diga | Quando roda |
+|---|---|
+| "sempre que eu abrir o OBS" | O programa abre |
+| "sempre que o Premiere fechar" | O programa fecha de verdade. Uma janela que só vai para perto do relógio continua aberta |
+| "sempre que chegar arquivo em Downloads" | Um arquivo novo aparece na pasta e termina de copiar ou baixar. Só o que está direto nela |
+| "sempre que o Menoli abrir" | O Menoli abre. Se ele abre com o Windows, é quando você liga o PC |
+| "sempre que eu voltar ao PC" | Você mexe no mouse ou desbloqueia a tela depois de 10 minutos fora |
+
+"Quando o Premiere fechar, abre a pasta Vídeos" fala de agora: roda uma vez e some. Para toda vez, comece com "sempre que". Um passo como "resume o arquivo que chegou" recebe o nome dos arquivos novos, até 20 de cada vez.
+
+Ele só olha programas e pastas quando uma rotina ligada precisa, e nada disso sai do PC nem fica guardado. Se ele estiver ocupado, a rotina espera até dois minutos. Gravando, ela não roda. Se uma rotina rodar mais de 8 vezes em 10 minutos, ele pausa e avisa. Sites não contam: ele percebe o navegador abrir, e não a página.
 
 Rotina com horário só roda com o Menoli aberto. Se ele estava fechado ou o PC dormindo na hora, ele avisa em vez de rodar atrasado. Até 15 minutos de atraso, ainda roda.
 

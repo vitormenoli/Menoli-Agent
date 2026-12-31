@@ -112,6 +112,7 @@ process.on('disconnect', sair);
 janela?.on('message', (m) => {
   const d = m.data as { tipo?: string; n?: number; m?: unknown; sim?: boolean } | null;
   if (d?.tipo === 'sair') sair();
+  else if (d?.tipo === 'voltou') app.voltou();
   else if (d?.tipo === 'mao') app.daCamera(d.m);
   else if (d?.tipo === 'webcam') app.daWebcam(d.m);
   else if (d?.tipo === 'maozinha') app.daMaozinha(d.m);

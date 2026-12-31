@@ -248,7 +248,7 @@ function notarSeSaiu(): void {
   let longe = false;
   const olhar = (): void => {
     const agora = powerMonitor.getSystemIdleState(LONGE_S) !== 'active';
-    if (agora !== longe) { longe = agora; if (janela && !janela.isDestroyed()) janela.webContents.send('longe', longe); }
+    if (agora !== longe) { longe = agora; if (!longe) servidor?.postMessage({ tipo: 'voltou' }); if (janela && !janela.isDestroyed()) janela.webContents.send('longe', longe); }
     setTimeout(olhar, longe ? 2000 : 30_000).unref?.();
   };
   setTimeout(olhar, 15_000);

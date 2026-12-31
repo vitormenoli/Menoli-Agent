@@ -1,4 +1,5 @@
 import { extrairQuando } from './datas';
+import { falarGatilho, gatilhoDoDisco, lerGatilho, oQueAconteceu, type Gatilho } from './gatilhos';
 import { interpretar, type Pedido } from './intencoes';
 import { limparPontas, normalizar, semGentileza } from './texto';
 import type { Rotina } from './tipos';
@@ -47,6 +48,9 @@ export function falarAgenda({ hora, dias }: Agenda): string {
     : `${dias[0] === 0 || dias[0] === 6 ? 'todo' : 'toda'} ${nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0]}`;
   return `${quais} ${falarHora(hora)}`;
 }
+
+/** Quando ela roda sozinha, para falar e para mostrar. Vazio se só roda a pedido. */
+export const quandoRoda = (r: Rotina): string => { const a = agendaDe(r); return a ? falarAgenda(a) : r.gatilho ? falarGatilho(r.gatilho) : ''; };
 
 export const agendaDe = (r: Rotina): Agenda | null => (r.hora && r.dias?.length ? { hora: r.hora, dias: r.dias } : null);
 
@@ -145,6 +149,19 @@ function nomeEPassos(texto: string, agora: Date): { nome: string; passos: string
   return null;
 }
 
+const ME_AVISA = /^(?:me )?(?:avis[ae]|notifi(?:ca|que))(?: disso| por favor)?$/i;
+/** "quando eu abrir o OBS, fecha o Discord": o acontecimento vai até o primeiro lugar em que os dois lados fazem sentido. */
+function gatilhoEPassos(t: string, agora: Date): { gatilho: Gatilho; passos: string[] } | null {
+  const cortes = [...t.matchAll(/\s*[,:;]\s*|\s+/g)].slice(1, 14);
+  for (const c of [...cortes.filter((x) => x[0].trim()), ...cortes.filter((x) => !x[0].trim())]) {
+    const gatilho = lerGatilho(t.slice(0, c.index));
+    const passos = gatilho && separarPassos(t.slice(c.index + c[0].length).replace(/^(?:(?:você|vc|entao|então|já|ja|aí|eu quero que você)[\s,]+)+/i, ''), agora);
+    if (passos) return { gatilho, passos: passos.map((p) => (ME_AVISA.test(p) ? `diz ${oQueAconteceu(gatilho)}` : p)) };
+  }
+  return null;
+}
+const nomeDoGatilho = ({ tipo, alvo }: Gatilho): string => (tipo === 'abriu' ? `${alvo} aberto` : tipo === 'fechou' ? `${alvo} fechado` : tipo === 'chegou' ? `arquivo em ${alvo}` : tipo === 'ligou' ? 'ao ligar' : 'de volta ao PC').slice(0, 40);
+
 const ROTINA = '(?:(?:a|o|minha|essa|esta) )*rotina (?:chamada |com o nome (?:de )?)?';
 
 /** Entende os pedidos sobre rotinas na frase inteira, antes de ela ser dividida em partes. */
@@ -182,7 +199,12 @@ export function pedidoDeRotina(entrada: string, agora: Date): Pedido | null {
     const r = nomeEPassos(nova, agora);
     return r && salvar(r.nome, r.passos);
   }
-  if (!agenda) return null;
+  if (!agenda) {
+    const g = gatilhoEPassos(t, agora);
+    // Só um aviso, e só desta vez: isso o vigia já faz, e ele confere se o programa está aberto.
+    if (g?.gatilho.umaVez && g.gatilho.tipo === 'fechou' && g.passos.length === 1 && g.passos[0] === `diz ${oQueAconteceu(g.gatilho)}`) return { acao: 'vigiar', args: { tipo: 'programa', alvo: g.gatilho.alvo } };
+    return g && { acao: 'salvar_rotina', args: { nome: nomeDoGatilho(g.gatilho), passos: g.passos.join('\n'), quando: falarGatilho(g.gatilho) } };
+  }
   // "Todo dia às 8, abre o Discord e me dá o resumo do dia", sem dizer um nome.
   const passos = separarPassos(base, agora);
   if (!passos || passos.some((p) => { const l = lerPasso(p, agora); return l?.tipo === 'pedido' && /^criar_(?:lembrete|compromisso|tarefa)$/.test(l.pedido.acao); })) return null;
@@ -223,6 +245,7 @@ export function lerRotinas(v: unknown): Rotina[] {
     if (!nome || !passos.length || !id) return [];
     const dias = Array.isArray(r.dias) ? [...new Set(r.dias.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
     const comHora = typeof r.hora === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.hora) && dias.length > 0;
-    return [{ id, nome, passos, criadaEm: frase(r.criadaEm, 40), ligada: comHora && r.ligada !== false, ...(comHora ? { hora: r.hora!, dias } : {}), ...(typeof r.ultima === 'string' ? { ultima: r.ultima.slice(0, 10) } : {}), ...(r.daIa === true ? { daIa: true as const } : {}) }];
+    const gatilho = comHora ? null : gatilhoDoDisco(r.gatilho);
+    return [{ id, nome, passos, criadaEm: frase(r.criadaEm, 40), ligada: (comHora || gatilho !== null) && r.ligada !== false, ...(comHora ? { hora: r.hora!, dias } : {}), ...(gatilho ? { gatilho, ...(typeof r.disparou === 'string' ? { disparou: r.disparou.slice(0, 40) } : {}) } : {}), ...(typeof r.ultima === 'string' ? { ultima: r.ultima.slice(0, 10) } : {}), ...(r.daIa === true ? { daIa: true as const } : {}) }];
   }).slice(0, MAX_ROTINAS);
 }

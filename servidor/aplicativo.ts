@@ -40,6 +40,7 @@ import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
 import { ferramentasDeCaptura, resultadoDoGravado } from '../nucleo/ferramentas/captura';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
+import { Gatilhos, type programasDoPc } from './gatilhos';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { Agentes, type TrabalhoDeAgente } from '../nucleo/agentes';
 import { ferramentasDosConectores } from '../nucleo/ferramentas/conectores';
@@ -188,6 +189,8 @@ export interface Opcoes {
   camera?: { mandar(m: unknown): void; /** Pede uma foto da webcam à janelinha do aplicativo. */ foto(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
   /** Trocado nos testes: os programas abertos, no formato do tasklist. */
   programas?: () => Promise<string>;
+  /** Trocado nos testes: conta quais programas estão abertos, para as rotinas que esperam por um. */
+  abertos?: typeof programasDoPc;
   /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
   maozinha?: (m: unknown) => void;
   /** Fala com a janela escondida que grava a tela. Fora do aplicativo para Windows, não existe. */
@@ -294,6 +297,7 @@ export class Aplicativo {
     },
   });
   private readonly vigiaDeJogo = new VigiaDeJogo();
+  private readonly gatilhos: Gatilhos;
   private readonly jogo = new ModoJogo((oque, avisos) => this.verJogo(oque === 'entrou', avisos));
   private readonly copiados = new Copiados(() => this.agendarRetrato());
   private readonly diario: DiarioDoPc;
@@ -485,7 +489,25 @@ export class Aplicativo {
         if (c.acessoArquivos !== 'pc' && !c.pastasBusca.some((p) => lugares.dentro(p, pasta))) await this.naFila(() => this.configurar({ pastasBusca: [...deposito.ler().config.pastasBusca, pasta] }));
       },
     };
-    const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
+    const pastaDoGatilho = async (alvo: string): Promise<string> => {
+      const { caminho } = await lugares.conferir(alvo, deposito.ler().config);
+      if (!(await stat(caminho).catch(() => null))?.isDirectory()) throw new ErroFerramenta(`${basename(caminho)} não é uma pasta.`);
+      return caminho;
+    };
+    const avisar = (texto: string): void => this.emitir({ tipo: 'aviso', titulo: 'Rotinas', texto, falar: false, tom: 'info' });
+    this.gatilhos = new Gatilhos({
+      rotinas: () => deposito.ler().rotinas,
+      // Sem tela aberta ninguém veria o cartão de permissão, então ela espera.
+      disparar: (id, chegaram) => [...this.clientes].some((c) => c.readyState === c.OPEN) && this.assistente.dispararRotina(id, chegaram),
+      pausar: (r, porque) => {
+        deposito.mudar((d) => { const x = d.rotinas.find((y) => y.id === r.id); if (x) x.ligada = false; });
+        avisar(`Pausei a rotina "${r.nome}", porque ela ${porque}. Para ligar de novo, diga "volta a rotina ${r.nome}".`);
+      },
+      pular: (r) => avisar(`Pulei a rotina "${r.nome}", porque eu estava ocupado.`),
+      pasta: pastaDoGatilho,
+      ...(o.abertos ? { programas: o.abertos } : {}),
+    });
+    const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t), gatilho: async (g) => { if (g.tipo === 'chegou') await pastaDoGatilho(g.alvo); } });
     this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
@@ -675,6 +697,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
+      setInterval(() => void this.gatilhos.tique(), 2000),
       setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
@@ -683,6 +706,7 @@ export class Aplicativo {
       ...(this.o.olharVersao ? [setInterval(() => { if (this.clientes.size) this.versoes.tique(); }, 60_000)] : []),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
+    this.gatilhos.ligou();
     return this.porta;
   }
 
@@ -954,6 +978,7 @@ export class Aplicativo {
     this.janelas.encerrar();
     this.vozEstudio.encerrar();
     this.vigiaDeJogo.fechar();
+    this.gatilhos.fechar();
     this.vigiaDeCopia.fechar();
     this.limites.guardar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
@@ -1129,6 +1154,8 @@ export class Aplicativo {
   }
 
   /** O que a parte do aplicativo com a câmera conta. */
+  /** A pessoa voltou a mexer no PC depois de um tempo fora. */
+  voltou(): void { this.gatilhos.voltou(); }
   daCamera(m: unknown): void { this.mao.receber(m); }
   daWebcam(m: unknown): void { this.webcam.receber(m); }
   daMaozinha(m: unknown): void { this.maozinha.receber(m); }

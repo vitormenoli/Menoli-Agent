@@ -84,7 +84,7 @@ export function lerCopia(texto: string): Copia {
 
 /**
  * `juntar` só acrescenta o que falta. `trocar` deixa tudo como estava no dia do backup.
- * `deFora` é um arquivo que a pessoa escolheu: rotina com horário volta pausada, porque rodaria sozinha.
+ * `deFora` é um arquivo que a pessoa escolheu: rotina que roda sozinha volta pausada, porque rodaria sozinha.
  */
 export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, agora: Date, deFora = false): number {
   const lembretes = c.lembretes.map((l) => {
@@ -92,7 +92,7 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     const proxima = proximaVez(l, agora);
     return proxima ? { ...l, quando: proxima.toISOString() } : { ...l, avisado: true };
   });
-  const rotinas = deFora ? c.rotinas.map((r) => ({ ...r, daIa: true as const, ...(r.hora ? { ligada: false } : {}) })) : c.rotinas;
+  const rotinas = deFora ? c.rotinas.map((r) => ({ ...r, daIa: true as const, ...(r.hora || r.gatilho ? { ligada: false } : {}) })) : c.rotinas;
   const memoria = lerMemoria(c.memoria);
   let novos = 0;
   const entrar = <T extends { id: string }>(tem: T[], vem: T[], repetido: (a: T, b: T) => boolean = () => false): T[] => {
