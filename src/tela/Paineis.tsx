@@ -121,6 +121,14 @@ export function PainelRegistro() {
           </ul>
         </section>
       )}
+      {r.comandos.length > 0 && (
+        <section className="painel">
+          <h2>Terminal</h2>
+          <ul className="servicos">
+            {r.comandos.map((c) => <li key={c.numero} className="rodando"><div className="linha" title={c.comando}><b>{c.comando}</b><span>Comando {c.numero}, em {c.pasta}</span></div><button aria-label={`Parar o comando ${c.numero}`} title="Parar" onClick={() => enviar({ tipo: 'parar_comando', numero: c.numero })}><Icone n="parar" /></button></li>)}
+          </ul>
+        </section>
+      )}
       <section className="painel cresce">
         <h2>O que eu fiz</h2>
         {!r.atividades.length && <p className="nada">Cada ação minha fica anotada aqui, e muitas dá para desfazer.</p>}

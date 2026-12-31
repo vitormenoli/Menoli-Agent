@@ -528,7 +528,7 @@ function VozNoPc({ simples }: { simples?: boolean }) {
 }
 
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
-const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', terminal: 'Terminal', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
 
 function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[number]; tem: boolean }) {
   const [chave, setChave] = useState('');

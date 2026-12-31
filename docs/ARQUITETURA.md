@@ -13,7 +13,7 @@ flowchart LR
     A --> P[Provedores]
     A --> R[Registro de ferramentas]
     R --> S[Permissão e confirmação]
-    S --> F[Dia, memória, PC, arquivos, agentes, plugins]
+    S --> F[Dia, memória, PC, arquivos, terminal, agentes, plugins]
     A --> D[(Dados em JSON)]
     P --> C[Cofre de chaves]
   end

@@ -1,0 +1,97 @@
+import { stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { esquema, type Args } from '../../nucleo/esquema';
+import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
+import { esconderChaves } from '../../nucleo/provedores/compativel';
+import type { Lugares } from '../lugares';
+import { TERMINAIS, type Comando, type QualTerminal, type Terminal } from '../terminal';
+
+const PRAZO = 120;
+const PRAZO_MAX = 600;
+/** Um servidor que não sobe costuma cair logo. Vale esperar isto antes de dizer que está rodando. */
+const COMECO_MS = 3000;
+/** Letras que não aparecem no cartão e mudam o que a pessoa lê. */
+const ESCONDE = /[\p{Cf}\p{Co}\u2028\u2029\u115f\u1160\u3164\uffa0\u2800]|[\u0000-\u0008\u000b-\u001f\u007f]/u;
+const NOMES: Record<QualTerminal, string> = { powershell: 'PowerShell', cmd: 'cmd', pwsh: 'PowerShell 7', bash: 'bash', sh: 'sh' };
+
+const quanto = (ms: number): string => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+const curto = (c: string): string => { const t = esconderChaves(c); return t.length > 120 ? `${t.slice(0, 120)}…` : t; };
+const estado = (c: Comando): string => c.fim === undefined ? `rodando há ${quanto(Date.now() - c.inicio)}`
+  : c.parado === 'prazo' ? `parei no prazo, depois de ${quanto(c.fim - c.inicio)}` : c.parado ? 'parado' : `terminou com o código ${c.codigo}, em ${quanto(c.fim - c.inicio)}`;
+
+export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares, 'conferir'>): Ferramenta[] {
+  const qual = (a: Args): QualTerminal => (a.terminal as QualTerminal | undefined) ?? TERMINAIS[0];
+  const comandoDe = (a: Args): string => {
+    const c = String(a.comando).replace(/\r\n?/g, '\n').trim();
+    if (!c) throw new ErroFerramenta('Faltou o comando.');
+    if (ESCONDE.test(c)) throw new ErroFerramenta('Esse comando tem letras invisíveis, que podem esconder o que ele faz. Então eu não rodo.');
+    return c;
+  };
+  /** O comando pode ir a qualquer pasta sozinho. Aqui só se confere que ele começa em um lugar que existe e não é do sistema. */
+  const pastaDe = async (a: Args): Promise<string> => {
+    if (!a.pasta) return homedir();
+    const { caminho, existe } = await lugares.conferir(String(a.pasta), { acessoArquivos: 'pc', pastasBusca: [] });
+    if (!existe || !(await stat(caminho)).isDirectory()) throw new ErroFerramenta(`Não achei a pasta ${caminho}.`);
+    return caminho;
+  };
+  const saidaDe = (c: Comando): string => `Comando ${c.numero}, ${estado(c)}.\n${terminal.saida(c.numero) || '(sem saída)'}`;
+  const numero = { type: 'number' as const, description: 'O número do comando' };
+
+  return [
+    {
+      nome: 'rodar_comando', titulo: 'Rodar um comando no terminal', grupo: 'terminal', nivel: 'confirmar', nivelMinimo: 'confirmar', sai: true, sigilosa: true,
+      descricao: `Roda um comando no terminal deste computador (${TERMINAIS.map((t) => NOMES[t]).join(', ')}) e devolve o que ele escreveu: git, npm, python, build, testes, winget. Ninguém responde perguntas por ele: use opções como -y. Para ler e editar arquivos, prefira as ferramentas de arquivo.`,
+      parametros: esquema({
+        comando: { type: 'string', description: 'O comando inteiro, como se escreve no terminal', maxLength: 7500 },
+        pasta: { type: 'string', description: 'Caminho completo da pasta em que ele roda. Sem isto, a pasta da pessoa', maxLength: 1000 },
+        terminal: { type: 'string', description: `Qual terminal. Sem isto, ${NOMES[TERMINAIS[0]]}`, enum: [...TERMINAIS] },
+        prazo: { type: 'number', description: `Em segundos, até ${PRAZO_MAX}. Passou disso, ele é parado. Sem isto, ${PRAZO}` },
+        deixar_rodando: { type: 'boolean', description: 'Verdadeiro para servidor e o que fica aberto: devolve o número dele e não espera acabar' },
+      }, ['comando']),
+      detalhe: async (a) => `${comandoDe(a)}\n\nNo ${NOMES[qual(a)]}, na pasta ${await pastaDe(a)}${a.deixar_rodando === true ? '\nFica rodando até você mandar parar.' : ''}`,
+      botao: () => 'Rodar uma vez',
+      exigeSempre: (_a, _c, q) => (q.externo
+        ? 'A conversa tem conteúdo de fora, que pode ter pedido este comando. Confira se foi você que quis.'
+        : 'Um comando pode mudar ou apagar qualquer coisa neste computador, e não dá para desfazer.'),
+      executar: async (a, { sinal }) => {
+        const comando = comandoDe(a);
+        const pasta = await pastaDe(a);
+        if (sinal.aborted) throw new ErroFerramenta('Cancelado.');
+        const c = terminal.abrir(comando, qual(a), pasta);
+        const fica = a.deixar_rodando === true;
+        const prazo = Math.min(PRAZO_MAX, Math.max(1, Number(a.prazo ?? PRAZO))) * 1000;
+        if (!await terminal.esperar(c.numero, fica ? COMECO_MS : prazo, sinal) && (!fica || sinal.aborted)) await terminal.parar(c.numero, sinal.aborted ? 'pessoa' : 'prazo');
+        if (sinal.aborted) throw new ErroFerramenta('Parei o comando.');
+        const resumo = `${curto(comando)} (${estado(c)})`;
+        return { externo: true, resumo, texto: saidaDe(c), fala: c.fim === undefined ? 'Está rodando.' : c.parado ? 'Demorou demais, então parei o comando.' : c.codigo === 0 ? 'Rodei o comando.' : 'O comando terminou com erro.' };
+      },
+    },
+    {
+      nome: 'ver_saida', titulo: 'Ver a saída de um comando', grupo: 'terminal', nivel: 'livre', soLeitura: true, sai: true, sigilosa: true,
+      descricao: 'Mostra o que um comando do terminal escreveu até agora. Sem número, lista os comandos.',
+      parametros: esquema({ numero, esperar: { type: 'number', description: 'Segundos para esperar ele acabar, até 120' } }),
+      executar: async (a, { sinal }) => {
+        if (!a.numero) {
+          const l = terminal.todos();
+          return { externo: true, texto: l.length ? l.map((c) => `${c.numero}. ${curto(c.comando)} (${estado(c)})`).join('\n') : 'Nenhum comando rodou desde que o aplicativo abriu.' };
+        }
+        const c = terminal.achar(Number(a.numero));
+        if (a.esperar) await terminal.esperar(c.numero, Math.min(120, Math.max(0, Number(a.esperar))) * 1000, sinal);
+        return { externo: true, resumo: `${curto(c.comando)} (${estado(c)})`, texto: saidaDe(c) };
+      },
+    },
+    {
+      nome: 'parar_comando', titulo: 'Parar um comando', grupo: 'terminal', nivel: 'livre', autonoma: 'sempre',
+      descricao: 'Para um comando do terminal que ficou rodando.',
+      parametros: esquema({ numero }),
+      executar: async (a) => {
+        const abertos = terminal.abertos();
+        if (!a.numero && abertos.length > 1) throw new ErroFerramenta(`Tem ${abertos.length} rodando. Diga o número:\n${abertos.map((c) => `${c.numero}. ${curto(c.comando)}`).join('\n')}`);
+        const c = a.numero ? terminal.achar(Number(a.numero)) : abertos[0];
+        if (!c || c.fim !== undefined) return { texto: c ? 'Esse comando já tinha terminado.' : 'Nenhum comando está rodando.' };
+        if (!await terminal.parar(c.numero)) throw new ErroFerramenta('Mandei parar, mas ele ainda não saiu.');
+        return { texto: `Parei o comando ${c.numero}.`, resumo: curto(c.comando) };
+      },
+    },
+  ];
+}

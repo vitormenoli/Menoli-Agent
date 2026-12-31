@@ -97,6 +97,8 @@ export interface Retrato {
   habilidades: HabilidadesNaTela;
   atividades: Atividade[];
   servicos: Servico[];
+  /** Os comandos que ele deixou rodando no terminal. */
+  comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number }>;
   provedores: ResumoProvedor[];
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
@@ -174,6 +176,7 @@ export type DoCliente =
   /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */
   | { tipo: 'copia'; fazer: 'restaurar'; modo: ModoDeVolta; nome?: string; conteudo?: string }
   | { tipo: 'cancelar_servico'; id: string }
+  | { tipo: 'parar_comando'; numero: number }
   /** `adicionar` só sai do botão que fica embaixo do texto inteiro da habilidade. */
   | { tipo: 'habilidade'; fazer: 'adicionar'; conteudo: string }
   | { tipo: 'habilidade'; fazer: 'ligar' | 'desligar' | 'apagar' | 'ver'; id: string }

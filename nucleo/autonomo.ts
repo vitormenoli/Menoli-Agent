@@ -7,7 +7,7 @@ export const AUTONOMO_PERGUNTA = 'Continuo perguntando antes de apagar, mexer em
 
 /** "Permitir tudo": nenhum cartão. As recusas do código (senhas, sistema, apagar de vez) não são perguntas e continuam. */
 export const TUDO_FAZ = 'Faço tudo sem perguntar, em qualquer pasta sua: crio, edito, movo e mando para a Lixeira, abro e fecho programas, abro qualquer arquivo, olho a tela, mudo os meus ajustes, baixo vozes, uso plugins e mando serviço para os agentes. O que eu leio e vejo vai para a IA que você escolheu.';
-export const TUDO_LIMITE = 'Só pergunto em dois casos, e só depois de ler algo de fora: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Continuo sem mexer em senhas e em pastas do sistema, e nunca apago de vez.';
+export const TUDO_LIMITE = 'Só pergunto antes de rodar um comando no terminal e, depois de ler algo de fora, antes de abrir um arquivo que roda sozinho ou conversa com a internet ou um endereço que não veio de você nem da pesquisa. Continuo sem mexer em senhas e em pastas do sistema, e nunca apago de vez.';
 export const tudoLiberado = (config: { autonomo?: string }): boolean => config.autonomo === 'tudo';
 
 /** No celular não há arquivos nem programas: o que muda é o que ele faz nos aplicativos. */
