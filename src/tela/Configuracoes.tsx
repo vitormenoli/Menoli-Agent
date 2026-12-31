@@ -559,11 +559,33 @@ function Internet() {
   );
 }
 
+function ComoAdministrador() {
+  const ligado = useEstado((s) => s.retrato!.config.administrador);
+  const { existe, aberto } = useEstado((s) => s.retrato!.administrador);
+  const [confirmar, setConfirmar] = useState(false);
+  if (!existe) return null;
+  return (
+    <div className="campo"><span>Comandos como administrador</span>
+      <Chave nome="Rodar como administrador quando o comando exigir" ligada={ligado || confirmar} aoMudar={(sim) => { setConfirmar(sim && !ligado); if (!sim) configurar({ administrador: false }); }} />
+      {confirmar && (
+        <div className="alerta permitir-tudo total" role="group" aria-label="Ligar os comandos como administrador">
+          <p>Um comando como administrador muda qualquer coisa no Windows: programas, serviços, contas e arquivos do sistema. O que ele estraga pode não ter volta.</p>
+          <p>O Windows mostra o aviso dele na primeira vez que eu precisar, com o nome Windows PowerShell. Quem aceita é você, e vale até você encerrar ou fechar o Menoli.</p>
+          <p>Com o "Acesso total" ligado, depois desse aviso eu não pergunto mais nada. Se alguém me enganar com um site ou arquivo, o estrago é maior.</p>
+          <span className="junto"><button className="principal" onClick={() => { configurar({ administrador: true }); setConfirmar(false); }}>Ligar</button><button autoFocus onClick={() => setConfirmar(false)}>Cancelar</button></span>
+        </div>
+      )}
+      {!confirmar && <small>{ligado ? `O Windows pergunta uma vez a cada vez que você abre o Menoli. ${aberto ? 'Agora está aberto: para encerrar, use o painel Terminal.' : 'Agora está fechado.'}` : 'Desligado, eu rodo comandos só com a sua conta comum.'}</small>}
+    </div>
+  );
+}
+
 function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
       <EscolherAutonomo />
+      <ComoAdministrador />
       <Internet />
       <p className="dica">{tudoLiberado(r.config) ? `Com o "${acessoTotal(r.config) ? 'Acesso total' : 'Permitir tudo'}" ligado, só vale aqui o que você marcar como bloqueado.` : 'Aqui você decide ação por ação.'} Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
