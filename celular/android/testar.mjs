@@ -30,6 +30,8 @@ const foto = (nome) => writeFileSync(join(fotos, `${nome}.png`), execFileSync('a
 const naFrente = () => (/(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:].*?\s([\w.]+)\//.exec(sh('dumpsys activity activities')) ?? [])[1];
 const doAlvo = () => adb('logcat', '-d', '-s', 'Alvo:I').split('\n').map((l) => l.split(/Alvo\s*:\s/)[1]?.trim()).filter(Boolean);
 const limpar = () => adb('logcat', '-c');
+// O espaço de fábrica é pequeno: em um emulador lento, a primeira linha some antes de o teste ler.
+adb('logcat', '-G', '16M');
 
 // ------------------------------------------------------------ a IA de mentira
 
