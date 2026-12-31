@@ -110,7 +110,7 @@ export function interpretarAgentes(texto: string, agentes: readonly Agente[]): P
 
 const DO_GRUPO: Record<'internet' | 'dia' | 'memoria', ReadonlySet<string>> = {
   internet: new Set(['previsao_do_tempo', 'cotacao', 'pesquisar_na_web', 'ler_pagina', 'assistir_youtube']),
-  dia: new Set(['que_horas', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'criar_lembrete', 'listar_lembretes', 'criar_compromisso', 'meu_dia', 'anotar', 'ler_notas']),
+  dia: new Set(['que_horas', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'criar_lembrete', 'listar_lembretes', 'criar_compromisso', 'remarcar', 'meu_dia', 'anotar', 'ler_notas']),
   memoria: new Set(['buscar_memoria', 'ver_criados', 'lembrar_fato']),
 };
 /** Mexem na tela ou na voz da pessoa, e o agente trabalha sem ninguém ver. */

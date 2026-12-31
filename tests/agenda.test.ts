@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { extrairQuando, lerPeriodo } from '../nucleo/datas';
+import { extrairQuando, lerPeriodo, novoHorario } from '../nucleo/datas';
 import { Deposito } from '../nucleo/deposito';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { interpretar } from '../nucleo/intencoes';
@@ -78,5 +78,41 @@ describe('agenda de outros dias', () => {
       expect(await usar({ quando: 'hoje' })).toBe(await usar({}));
       await expect(usar({ quando: 'banana' })).rejects.toThrow('Não entendi o dia');
     });
+  });
+});
+
+describe('remarcar', () => {
+  const MARCADO = new Date(2027, 0, 1, 14, 30);
+  it.each([
+    ['16h', '2027-1-1 16h'], ['às 9 da manhã', '2027-1-1 9h'], ['segunda', '2027-1-4 14h'], ['segunda às 10h', '2027-1-4 10h'], ['uma hora mais tarde', '2027-1-1 15h'], ['2 horas mais cedo', '2027-1-1 12h'],
+    ['um dia', '2027-1-2 14h'], ['2027-01-05T08:00:00', '2027-1-5 8h'], ['dia 10', '2027-1-10 14h'], ['daqui a 2 dias', '2027-1-1 14h'],
+  ])('%s', (dito, fim) => expect(dia(novoHorario(MARCADO, dito, AGORA)!)).toBe(fim));
+  it('antecipar, e o que não é horário', () => {
+    expect(dia(novoHorario(MARCADO, 'uma hora', AGORA, true)!)).toBe('2027-1-1 13h');
+    expect(novoHorario(MARCADO, 'azul', AGORA)).toBeNull();
+  });
+  it.each([
+    ['muda a reunião da Bia pra 16h', 'reunião da Bia', '16h'], ['adia a reunião da Bia para segunda às 10h', 'reunião da Bia', 'segunda às 10h'], ['adia o dentista uma hora', 'dentista', 'uma hora'],
+    ['passa o lembrete de pagar a luz para amanhã', 'pagar a luz', 'amanhã'], ['muda o horário da consulta para as 9h', 'consulta', '9h'], ['antecipa a aula em meia hora', 'aula', 'em meia hora'],
+  ])('%s', (t, texto, quando) => expect(interpretar(t, AGORA)).toEqual({ acao: 'remarcar', args: { texto, quando } }));
+  it('mudar outra coisa segue adiante', () => { for (const t of ['muda a cor para azul', 'muda o volume para 40', 'troca o título para Padaria', 'passa o arquivo para a pasta dia 5 antigo', 'muda o nome do arquivo para reunião das 16h']) expect(interpretar(t, AGORA)?.acao, t).not.toBe('remarcar'); });
+  it('a ferramenta muda, avisa e desfaz', async () => {
+    const deposito = new Deposito();
+    deposito.mudar((d) => {
+      d.compromissos = [{ id: 'a', titulo: 'Reunião com a Bia', inicio: MARCADO.toISOString() }];
+      d.lembretes = [{ id: 'b', texto: 'pagar a luz', quando: new Date(2026, 11, 30, 18).toISOString(), avisado: false }];
+      d.tarefas = [{ id: 't', texto: 'pagar a luz', feita: false, criadaEm: AGORA.toISOString() }];
+    });
+    const usar = async (nome: string, args: Record<string, string>) => ferramentasDoDia().find((f) => f.nome === nome)!.executar(args, { deposito, agora: () => AGORA, origem: 'ia', pedido: '' } as never);
+    const r = await usar('remarcar', { texto: 'reunião da Bia', quando: '16h' });
+    expect(r.texto).toBe('Mudei Reunião com a Bia: era sexta, 01/01, às 14h30, agora é sexta, 01/01, às 16h.');
+    expect(dia(new Date(deposito.ler().compromissos[0]!.inicio))).toBe('2027-1-1 16h');
+    await r.desfazer!();
+    expect(deposito.ler().compromissos[0]!.inicio).toBe(MARCADO.toISOString());
+    await usar('remarcar', { texto: 'a luz', quando: 'amanhã' });
+    expect(dia(new Date(deposito.ler().lembretes[0]!.quando))).toBe('2026-12-31 18h');
+    await expect(usar('remarcar', { texto: 'luz', quando: 'hoje às 8h' })).rejects.toThrow('já passou');
+    await expect(usar('remarcar', { texto: 'praia', quando: '16h' })).rejects.toThrow('Não achei');
+    expect((await usar('concluir_tarefa', { texto: 'da luz' })).texto).toContain('pagar a luz');
   });
 });

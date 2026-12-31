@@ -153,6 +153,31 @@ export function horaDita(pedido: string, agora: Date): Date | null {
   return q?.comHora && !extrairQuando(q.resto, agora) ? q.quando : null;
 }
 
+const EMPURRA = new RegExp(`^(?:em |por |mais )?(?:(meia hora)|${NUM} ?(minutos?|min|horas?|h|dias?|semanas?)( e meia)?)(?: (?:mais |para |pra )(cedo|tarde|frente|depois|antes))?$`);
+/** O novo horário de algo que já está marcado. "16h" fica no mesmo dia, "sexta" fica na mesma hora, e "uma hora" empurra. Nulo se não entender. */
+export function novoHorario(marcado: Date, dito: string, agora: Date, antecipar = false): Date | null {
+  const n = normalizar(dito).trim().replace(/[.!?]+$/, '');
+  if (/^\d{4}-\d{2}-\d{2}t\d{2}:\d{2}/.test(n)) { const d = new Date(n.toUpperCase()); return Number.isNaN(d.getTime()) ? null : d; }
+  const e = EMPURRA.exec(n);
+  // "16h" é a hora do dia. Empurrar pede "uma hora", "2 horas" ou "2h mais tarde".
+  if (e && (e[3] !== 'h' || e[5])) {
+    const quanto = e[1] ? 0.5 : paraNumero(e[2]!) + (e[4] ? 0.5 : 0);
+    const sinal = antecipar || e[5] === 'cedo' || e[5] === 'antes' ? -1 : 1;
+    const u = e[1] ? 'h' : e[3]!;
+    const d = new Date(marcado);
+    if (/^[ds]/.test(u)) d.setDate(d.getDate() + sinal * quanto * (u[0] === 's' ? 7 : 1));
+    else d.setTime(d.getTime() + sinal * quanto * (u[0] === 'h' ? 3_600_000 : 60_000));
+    return d;
+  }
+  const q = extrairQuando(dito, agora);
+  if (!q || q.repetir) return null;
+  const disseODia = new RegExp(`\\b${TRECHO}\\b`).test(n) || /\b(?:daqui|em) /.test(n);
+  const d = new Date(disseODia ? q.quando : marcado);
+  const horas = q.comHora ? q.quando : marcado;
+  d.setHours(horas.getHours(), horas.getMinutes(), 0, 0);
+  return d;
+}
+
 export const diaDaSemana = (d: Date): string => d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
 
 /** "hoje às 15h", "amanhã às 9h30", "sexta, 02/01, às 8h" */

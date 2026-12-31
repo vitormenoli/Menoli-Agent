@@ -1,4 +1,4 @@
-import { extrairQuando, PERIODO_DITO } from './datas';
+import { extrairQuando, novoHorario, PERIODO_DITO } from './datas';
 import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
@@ -337,6 +337,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
       if (cancelar[1] === 'tarefa') return { acao: 'apagar_tarefa', args: { texto: alvo } };
       return { acao: 'cancelar_compromisso', args: { titulo: alvo } };
     }
+  }
+
+  const mudar = /^(?:mud[ae]|pass[ae]|adi[ae]|remar(?:ca|que)|tro(?:ca|que)|jog[ae]|antecip[ae]|adiant[ae]|empurr[ae]) (?:(?:a hora|o horario|a data|o dia) d(?=[ao] ))?(?:o |a |meu |minha )?(?:(?:compromisso|lembrete) (?:de |do |da )?)?(.+?) (?:(?:para|pra|pro)(?: (?:as?|o)(?= ))?|(?=(?:em |por )?(?:meia hora|uma? (?:hora|dia|semana)|\d+ (?:min|hora|dia|semana))))\s?(.+)$/.exec(n);
+  if (mudar && novoHorario(agora, mudar[2]!, agora) && !extrairQuando(mudar[2]!, agora)?.resto) {
+    const fim = n.length - mudar[2]!.length;
+    const inicio = n.indexOf(mudar[1]!);
+    return { acao: 'remarcar', args: { texto: limparPontas(texto.slice(inicio, inicio + mudar[1]!.length)), quando: texto.slice(fim) } };
   }
 
   const marcar = depois(/^(?:marca|marque|marcar|agenda|agende|agendar)\b(?: (?:um|uma|o|a))?(?: compromisso(?: de)?)?/);

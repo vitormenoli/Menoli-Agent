@@ -8,6 +8,7 @@
 | "marca dentista amanhã às 9" | Coloca na agenda local |
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
+| "muda a reunião da Bia pra 16h", "adia o dentista para segunda" | Muda o horário de um compromisso ou lembrete |
 | "o que eu tenho amanhã?", "minha agenda da semana que vem" | Diz o que está marcado naquele dia ou período |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
