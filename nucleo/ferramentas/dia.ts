@@ -1,5 +1,7 @@
+import { ferramentaDeSorteio } from '../acaso';
 import { falarDia, lerDia } from '../calendario';
-import { extrairQuando, falarQuando, falarRepeticao, horaDita, lerPeriodo, type Periodo, novoHorario, proximaVez } from '../datas';
+import { falarHoraEm } from '../fusos';
+import { AVISA_ANTES, avisarQue, extrairQuando, falarAntes, MAIOR_ANTES, falarQuando, falarRepeticao, horaDita, lerPeriodo, type Periodo, novoHorario, proximaVez } from '../datas';
 import { esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
@@ -73,13 +75,23 @@ export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: 
 
 const PEDE_NOVO = /\b(?:marc\w+|agend\w+|cri[ae]\w*|anot\w+|coloc\w+|poe|ponha|bota\w*|adicion\w+|outr[oa]s?|tambem|mais um\w*|todo|toda)\b/;
 
+const lerMinutos = (v: unknown): number => {
+  if (!Number.isInteger(v) || Number(v) < 0 || Number(v) > MAIOR_ANTES) throw new ErroFerramenta('O aviso pode ser de 0 minutos até 7 dias antes.');
+  return Number(v);
+};
+
 export function ferramentasDoDia(): Ferramenta[] {
   return [
     {
       nome: 'que_horas', titulo: 'Dizer as horas', grupo: 'dia', nivel: 'livre', soLeitura: true,
-      descricao: 'Diz a data e a hora de agora.', parametros: esquema(),
-      executar: (_a, ctx) => {
+      descricao: 'Diz a data e a hora de agora, aqui ou em outra cidade.', parametros: esquema({ lugar: { type: 'string', description: 'Outra cidade ou país. Vazio: aqui', maxLength: 80 } }),
+      executar: (a, ctx) => {
         const d = ctx.agora();
+        if (a.lugar) {
+          const la = falarHoraEm(String(a.lugar), d);
+          if (!la) throw new ErroFerramenta('Não sei o fuso desse lugar. Diga uma cidade grande ou o país.');
+          return { texto: la };
+        }
         const m = d.getMinutes();
         return { texto: `${d.getHours() === 1 ? 'É' : 'São'} ${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}, ${d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}.` };
       },
@@ -148,6 +160,7 @@ export function ferramentasDoDia(): Ferramenta[] {
         return { texto: `Combinado, te lembro ${falarQuando(quando, ctx.agora())}${vezes}: ${l.texto}.`, desfazer: () => { ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.filter((x) => x.id !== l.id); }); return 'Cancelei o lembrete.'; } };
       },
     },
+    ferramentaDeSorteio(),
     {
       nome: 'calendario', titulo: 'Olhar o calendário', grupo: 'dia', nivel: 'livre', soLeitura: true,
       descricao: 'Diz o dia da semana de uma data ou feriado e quantos dias faltam. Não calcule de cabeça.',
@@ -182,6 +195,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       parametros: esquema({
         titulo: { type: 'string', description: 'Nome do compromisso', maxLength: 200 },
         inicio: { type: 'string', description: 'Data e hora locais em ISO ou em português', maxLength: 80 },
+        avisar: { type: 'number', description: `Minutos antes para avisar. Padrão: ${AVISA_ANTES}` },
       }, ['titulo', 'inicio']),
       executar: (a, ctx) => {
         const inicio = lerQuando(String(a.inicio), ctx);
@@ -189,8 +203,11 @@ export function ferramentasDoDia(): Ferramenta[] {
         const igual = ctx.origem === 'ia' && !PEDE_NOVO.test(normalizar(ctx.pedido)) ? ctx.deposito.ler().compromissos.find((x) => normalizar(x.titulo) === normalizar(String(a.titulo)).trim() && new Date(x.inicio) > ctx.agora()) : undefined;
         if (igual) throw new ErroFerramenta(`${igual.titulo} já está na agenda, ${falarQuando(new Date(igual.inicio), ctx.agora())}. Para mudar o horário, use remarcar.`);
         const c: Compromisso = { id: novoId(), titulo: String(a.titulo), inicio: inicio.toISOString() };
+        const antes = a.avisar === undefined ? AVISA_ANTES : lerMinutos(a.avisar);
+        const avisar = avisarQue(inicio, antes, ctx.agora());
+        if (avisar !== AVISA_ANTES) c.avisar = avisar;
         ctx.deposito.mudar((d) => { d.compromissos.push(c); d.compromissos.sort(ordenar); });
-        return { texto: `Marquei ${c.titulo}, ${falarQuando(inicio, ctx.agora())}.`, desfazer: () => { ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x.id !== c.id); }); return `Desmarquei ${c.titulo}.`; } };
+        return { texto: `Marquei ${c.titulo}, ${falarQuando(inicio, ctx.agora())}.${a.avisar === undefined ? '' : ` Aviso ${falarAntes(avisar)}.`}`, desfazer: () => { ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x.id !== c.id); }); return `Desmarquei ${c.titulo}.`; } };
       },
     },
     {
@@ -205,17 +222,30 @@ export function ferramentasDoDia(): Ferramenta[] {
     },
     {
       nome: 'remarcar', titulo: 'Mudar o horário', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
-      descricao: 'Muda o dia ou a hora de um compromisso ou lembrete que já existe.',
+      descricao: 'Muda o dia ou a hora de um compromisso ou lembrete que já existe, ou quanto tempo antes avisar.',
       parametros: esquema({
         texto: { type: 'string', description: 'Nome ou parte do nome', maxLength: 300 },
         quando: { type: 'string', description: 'Como "16h", "sexta às 10h" ou "uma hora mais tarde"', maxLength: 80 },
-      }, ['texto', 'quando']),
+        avisar: { type: 'number', description: 'Só para compromisso: minutos antes para avisar' },
+      }, ['texto']),
       executar: (a, ctx) => {
         const h = ctx.agora();
         const { compromissos, lembretes } = ctx.deposito.ler();
+        if (a.avisar !== undefined && !a.quando) {
+          const c = parecido(compromissos.filter((x) => new Date(x.inicio) > h), (x) => x.titulo, String(a.texto), 'compromisso');
+          const minutos = lerMinutos(a.avisar);
+          if (avisarQue(new Date(c.inicio), minutos, h) !== minutos) throw new ErroFerramenta(`${c.titulo} é ${falarQuando(new Date(c.inicio), h)}: ${falarAntes(minutos)} já passou.`);
+          const trocar = (novo: Compromisso) => ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.map((x) => (x.id === c.id ? novo : x)); });
+          trocar({ id: c.id, titulo: c.titulo, inicio: c.inicio, avisar: minutos });
+          return { texto: `Combinado: te aviso ${falarAntes(minutos)} de ${c.titulo}, ${falarQuando(new Date(c.inicio), h)}.`, desfazer: () => { trocar(c); return `O aviso de ${c.titulo} voltou a ser ${falarAntes(c.avisar ?? AVISA_ANTES)}.`; } };
+        }
+        if (!a.quando) throw new ErroFerramenta('Para quando? Diga, por exemplo, "para 16h" ou "para sexta às 10h".');
         type Item = { nome: string; antes: string; por(iso: string): void };
         const itens: Item[] = [
-          ...compromissos.filter((c) => new Date(c.inicio).getTime() > h.getTime() - 12 * 3_600_000).map((c): Item => ({ nome: c.titulo, antes: c.inicio, por: (iso) => ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.map((x) => (x.id === c.id ? { ...x, inicio: iso } : x)).sort(ordenar); }) })),
+          ...compromissos.filter((c) => new Date(c.inicio).getTime() > h.getTime() - 12 * 3_600_000).map((c): Item => ({ nome: c.titulo, antes: c.inicio, por: (iso) => ctx.deposito.mudar((d) => {
+            const avisar = avisarQue(new Date(iso), a.avisar === undefined ? c.avisar ?? AVISA_ANTES : lerMinutos(a.avisar), h);
+            d.compromissos = d.compromissos.map((x) => (x.id !== c.id ? x : iso === c.inicio ? c : { id: c.id, titulo: c.titulo, inicio: iso, ...(avisar === AVISA_ANTES ? {} : { avisar }) })).sort(ordenar);
+          }) })),
           ...lembretes.filter((l) => !l.avisado).map((l): Item => ({ nome: l.texto, antes: l.quando, por: (iso) => ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.map((x) => (x.id === l.id ? { ...x, quando: iso, ...(x.repetir === 'mensal' ? { noDia: new Date(iso).getDate() } : {}) } : x)); }) })),
         ];
         const item = parecido(itens, (i) => i.nome, String(a.texto), 'compromisso nem lembrete');

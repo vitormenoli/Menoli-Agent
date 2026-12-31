@@ -26,6 +26,8 @@ Em preparação: ainda não dá para baixar.
 - **Trocar em todo lugar.** "Troca o nome da padaria" muda todas as vezes de uma vez, sem reescrever a página inteira. O cartão diz quantas são.
 - **Pasta pelo nome.** "O que tem na pasta viagem 2026?" acha a pasta nos lugares liberados, sem o caminho completo.
 - **Um arquivo só.** Quando a IA refaz o que acabou de criar, ela muda o mesmo arquivo, e a versão anterior fica guardada. Antes sobravam notas (2), notas (3) e assim por diante.
+- **Compromisso que avisa.** Ele fala 10 minutos antes do que está na agenda. Quer outro tempo? "Marca dentista terça às 14h e me avisa uma hora antes", ou depois: "me avisa meia hora antes do dentista". Antes, no PC, o compromisso ficava só na lista e a hora passava em silêncio.
+- **Hora em outro lugar e sorteio.** "Que horas são em Tóquio?", "joga uma moeda", "sorteia entre Ana, Bia e Caio": na hora e sem IA, e o sorteio é de verdade.
 - **Lembrete de hora em hora e todo mês.** "Me lembra de beber água de hora em hora das 8h às 18h", "a cada 45 minutos me lembra de levantar", "me lembra todo dia 10 de pagar o aluguel". Antes, "todo dia 10" virava lembrete de todo dia.
 - **Calendário.** "Que dia da semana cai 7 de setembro de 2027?", "quantos dias faltam pro Natal?", "quando é a Páscoa?": resposta na hora, sem IA.
 - **Sem compromisso repetido.** "Minha reunião com a Bia vai ter que ser uma hora depois" muda a que existe, em vez de marcar outra igual.

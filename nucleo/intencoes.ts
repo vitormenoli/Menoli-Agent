@@ -1,5 +1,7 @@
+import { interpretarSorteio } from './acaso';
 import { interpretarCalendario } from './calendario';
-import { extrairQuando, lerCada, novoHorario, PERIODO_DITO, proximaVez } from './datas';
+import { interpretarHoraEm } from './fusos';
+import { extrairQuando, lerAntes, lerCada, novoHorario, PERIODO_DITO, proximaVez } from './datas';
 import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
@@ -51,6 +53,7 @@ const PELO_ASSUNTO = new RegExp(`^(?:ach[ae]|encontr[ae]|procur[ae]|busca|busque
 
 /** "Acha o contrato e me diz o valor": achar é só o começo, e a IA faz o resto. "Contrato de compra e venda" é um nome só. */
 const E_FAZ_MAIS = /(?:,| e|,? depois| pra| para) (?:depois )?(?:me (?:diz|diga|fala|fale|conta|conte|mostra|mostre|explica|explique|manda|mande|le|leia|resume|resuma|passa|passe|avisa|avise)|(?:ve|veja|olha|olhe|confere|confira|resume|resumir|resuma|le|ler|leia|abre|abrir|abra|edita|editar|edite|soma|somar|some|compara|comparar|compare|explica|explicar|explique|traduz|traduzir|traduza|corrige|corrigir|corrija|copia|copiar|copie|move|mover|mova|renomeia|renomear|renomeie|apaga|apagar|apague|troca|trocar|troque|muda|mudar|mude|coloca|colocar|coloque|poe|escreve|escrever|escreva|cria|criar|crie|faz|fazer|faca|diz|diga|fala|fale|mostra|mostre))(?= |$)/;
+const ME_AVISA = /[, ]+(?:e )?(?:me )?(?:avis[ae]|avisando|lembr[ae]|lembrando|com aviso)(?: me)?(?: de)? /;
 /** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
 function pastaNova(texto: string): string | null {
   let t = texto;
@@ -63,8 +66,9 @@ function pastaNova(texto: string): string | null {
   const fim = lugar ? null : tirar(`^(.+?) ${NO_LUGAR}$`);
   if (fim) { lugar = fim[2]!; t = limparPontas(t.slice(0, fim[1]!.length)); }
   const n = normalizar(t);
+  // Uma vírgula é o começo de outro pedido: "escola, dentro dela cria aluno1.txt".
   // "de backup", "pra colocar as fotos" e "Fotos e move tudo pra lá" não são nomes.
-  if (!t || /[\\/]/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
+  if (!t || /[\\/,]|\bdentro del[ae]\b/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
   return lugar ? `${lugar}/${t}` : t;
 }
 
@@ -249,6 +253,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   if (/^(?:ajuda|me ajuda|o que voce (?:faz|sabe fazer)|quais (?:sao )?(?:os |seus )?comandos)$/.test(n)) return { acao: 'ajuda', args: {} };
   if (HORAS.test(n)) return { acao: 'que_horas', args: {} };
+  const sozinha = interpretarHoraEm(texto) ?? interpretarSorteio(texto);
+  if (sozinha) return sozinha;
   // Antes da agenda: "como foi meu dia" é sobre o que já passou.
   const diario = interpretarDiario(texto);
   if (diario) return diario;
@@ -361,10 +367,19 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const marcar = depois(/^(?:marca|marque|marcar|agenda|agende|agendar)\b(?: (?:um|uma|o|a))?(?: compromisso(?: de)?)?/);
   if (marcar) {
-    const q = extrairQuando(marcar, agora);
+    const aviso = ME_AVISA.exec(normalizar(marcar));
+    const antes = aviso && lerAntes(marcar.slice(aviso.index + aviso[0].length));
+    // "E me avisa no Discord" é mais do que marcar: vai para a IA.
+    if (aviso && (!antes || antes.resto)) return null;
+    const q = extrairQuando(aviso ? marcar.slice(0, aviso.index) : marcar, agora);
     const titulo = q && limparPontas(q.resto.replace(/\s+(?:para|pra|às|as|no|na)$/i, ''));
-    if (q && titulo) return { acao: 'criar_compromisso', args: { titulo: titulo[0]!.toUpperCase() + titulo.slice(1), inicio: q.quando.toISOString() } };
+    if (q && titulo) return { acao: 'criar_compromisso', args: { titulo: titulo[0]!.toUpperCase() + titulo.slice(1), inicio: q.quando.toISOString(), ...(antes ? { avisar: antes.minutos } : {}) } };
   }
+  const avisa = depois(/^me (?:avis[ae]|lembr[ae])\b/);
+  const antesDe = avisa && lerAntes(avisa);
+  const doQue = antesDe && /^(?:d[oae]s?|que) (?:(?:meu|minha) )?(.+)$/i.exec(antesDe.resto)?.[1];
+  // Com data dentro, é um lembrete novo, e não um compromisso que já existe.
+  if (doQue && !extrairQuando(doQue, agora)) return { acao: 'remarcar', args: { texto: limparPontas(doQue), avisar: antesDe.minutos } };
 
   // "no Google" e "no Gmail" não são deste computador.
   const maisQueAchar = E_FAZ_MAIS.test(n);
@@ -496,6 +511,9 @@ function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null
   // A pergunta pode ter várias frases e verbos: nada nela é outro pedido.
   const opiniao = interpretarOpiniao(entrada);
   if (opiniao) return [opiniao];
+  // "Marca dentista às 14h, me lembra 30 minutos antes": o aviso é do compromisso, e não outro lembrete.
+  const aviso = /^(?:marca|marque|agenda|agende)\b/.test(normalizar(entrada)) ? ME_AVISA.exec(normalizar(entrada)) : null;
+  if (aviso && lerAntes(entrada.slice(aviso.index + aviso[0].length).replace(/[.!\s]+$/, ''))?.resto === '') { const um = interpretar(entrada, agora, recente); if (um) return [um]; }
   const frases = entrada.split(/(?<=[.?!;])\s+/).filter((f) => f.trim());
   // "Abre o padaria.html que você criou. Ele está na área de trabalho." O resto só diz onde fica.
   const abrir = frases.length > 1 ? interpretar(frases[0]!, agora, recente) : null;

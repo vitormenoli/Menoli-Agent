@@ -1,4 +1,4 @@
-import { proximaVez } from '../../nucleo/datas';
+import { AVISA_ANTES, falarQuando, proximaVez } from '../../nucleo/datas';
 import type { Deposito } from '../../nucleo/deposito';
 import type { Dados, Lembrete } from '../../nucleo/tipos';
 import type { Ponte } from './ponte';
@@ -10,12 +10,11 @@ export interface Aviso {
   titulo: string;
   texto: string;
   repetir?: 'diario' | 'semanal';
-  /** Aparece mesmo com ele aberto. Os lembretes não precisam: ele fala. */
+  /** Aparece mesmo com ele aberto. Lembretes e compromissos não precisam: ele fala. */
   sempre?: true;
 }
 /** O iPhone guarda no máximo 64. */
 const MAXIMO = 60;
-const ANTES_MS = 10 * 60_000;
 /** "De hora em hora" e "todo dia 10" o sistema não sabe repetir: vão as próximas vezes, uma a uma, e a lista se renova quando ele abre. */
 const VEZES = { cada: 24, mensal: 3 };
 const MARCA = '~';
@@ -36,11 +35,14 @@ function avisosDoLembrete(l: Lembrete, titulo: string, agora: Date): Aviso[] {
 export function montarAvisos(d: Readonly<Dados>, agora: Date): Aviso[] {
   const t = agora.getTime();
   const lista: Aviso[] = d.lembretes.filter((l) => !l.avisado).flatMap((l) => avisosDoLembrete(l, d.config.nome, agora));
-  for (const c of d.compromissos) {
+  for (const c of d.compromissos.filter((x) => !x.avisado)) {
     const inicio = new Date(c.inicio).getTime();
     // Marcado para daqui a pouco: avisa na hora, e não no passado.
-    const quando = inicio - ANTES_MS > t ? inicio - ANTES_MS : inicio;
-    lista.push({ id: `c-${c.id}`, quando, titulo: quando < inicio ? 'Daqui a 10 minutos' : 'Agora', texto: c.titulo, sempre: true });
+    const min = c.avisar ?? AVISA_ANTES;
+    const antes = inicio - min * 60_000;
+    const quando = antes > t ? antes : inicio;
+    const falta = min < 60 ? `Daqui a ${min === 1 ? '1 minuto' : `${min} minutos`}` : falarQuando(new Date(inicio), new Date(quando)).replace(/^./, (x) => x.toUpperCase());
+    lista.push({ id: `c-${c.id}`, quando, titulo: quando < inicio ? falta : 'Agora', texto: c.titulo });
   }
   for (const r of d.rotinas) {
     if (!r.ligada || !r.hora) continue;
@@ -61,8 +63,10 @@ export function montarAvisos(d: Readonly<Dados>, agora: Date): Aviso[] {
 export function esquecerMostrados(deposito: Deposito, ids: readonly string[], agora: Date): void {
   const vistos = new Set(ids.map((id) => id.split(MARCA)[0]!));
   const velho = (l: Dados['lembretes'][number]) => !l.avisado && vistos.has(`l-${l.id}`) && agora.getTime() - new Date(l.quando).getTime() > 60_000;
-  if (!deposito.ler().lembretes.some(velho)) return;
+  const visto = (c: Dados['compromissos'][number]) => !c.avisado && vistos.has(`c-${c.id}`) && agora.getTime() >= new Date(c.inicio).getTime() - (c.avisar ?? AVISA_ANTES) * 60_000;
+  if (!deposito.ler().lembretes.some(velho) && !deposito.ler().compromissos.some(visto)) return;
   deposito.mudar((d) => {
+    for (const c of d.compromissos.filter(visto)) c.avisado = true;
     for (const l of d.lembretes.filter(velho)) {
       const q = proximaVez(l, agora);
       if (q) l.quando = q.toISOString(); else l.avisado = true;

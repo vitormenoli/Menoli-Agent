@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Assistente } from '../nucleo/assistente';
+import { ferramentaDeSorteio, interpretarSorteio, sortearAte } from '../nucleo/acaso';
+import { falarHoraEm, interpretarHoraEm } from '../nucleo/fusos';
 import { interpretarCalendario, lerDia, falarDia } from '../nucleo/calendario';
 import { extrairQuando, falarRepeticao, lerCada, lerPeriodo, novoHorario, proximaVez } from '../nucleo/datas';
 import { Deposito } from '../nucleo/deposito';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
+import { Registro } from '../nucleo/ferramentas/registro';
 import { interpretar, interpretarVarios } from '../nucleo/intencoes';
 
 // Quarta-feira.
@@ -126,6 +130,84 @@ describe('lembrete que repete', () => {
     await expect(usar('criar_lembrete', { texto: 'x', quando: 'amanhã às 9h', cada: 0 })).rejects.toThrow('intervalo');
     expect(falarRepeticao({ repetir: 'mensal', noDia: 10 })).toBe('todo dia 10');
   });
+});
+
+describe('aviso de compromisso', () => {
+  const as = (h: number, m = 0, dia = 30) => new Date(2026, 11, dia, h, m);
+  it.each([
+    ['marca dentista amanhã às 14h e me avisa uma hora antes', { titulo: 'Dentista', avisar: 60 }],
+    ['marca dentista amanhã às 14h, me lembra 30 minutos antes', { titulo: 'Dentista', avisar: 30 }],
+    ['agenda reunião com a Bia amanhã às 14h com aviso de meia hora antes', { titulo: 'Reunião com a Bia', avisar: 30 }],
+    ['marca prova amanhã às 14h e me avisa na véspera', { titulo: 'Prova', avisar: 1440 }],
+    ['marca dentista amanhã às 14h', { titulo: 'Dentista' }],
+  ])('%s', (t, args) => expect(interpretarVarios(t, AGORA)).toEqual([{ acao: 'criar_compromisso', args: { ...args, inicio: as(14, 0, 31).toISOString() } }]));
+  it('o que ele não sabe fazer sozinho vai para a IA', () => { expect(interpretarVarios('marca dentista amanhã às 14h e me avisa no Discord', AGORA)).toBeNull(); expect(interpretar('me avisa uma hora antes do dentista', AGORA)).toEqual({ acao: 'remarcar', args: { texto: 'dentista', avisar: 60 } }); });
+  const montar = () => {
+    let agora = as(10);
+    const deposito = new Deposito(); const avisos: string[] = [];
+    const a = new Assistente({ deposito, registro: new Registro(ferramentasDoDia()), agora: () => agora, nomeProvedor: (x) => x, provedor: async () => { throw new Error('sem IA'); }, emitir: (m) => { if (m.tipo === 'aviso') avisos.push(m.texto); } });
+    return { deposito, avisos, a, ir: (d: Date) => { agora = d; a.tique(); return avisos.splice(0); } };
+  };
+  it('avisa 10 minutos antes, uma vez só, ou quando a pessoa pediu', async () => {
+    const x = montar();
+    await x.a.falar('1', 'marca reunião hoje às 11h');
+    await x.a.falar('2', 'marca dentista hoje às 14h e me avisa uma hora antes');
+    expect(x.ir(as(10, 45))).toEqual([]);
+    expect(x.ir(as(10, 50))).toEqual(['Reunião é daqui a 10 minutos.']);
+    expect(x.ir(as(10, 55))).toEqual([]);
+    expect(x.ir(as(13))).toEqual(['Dentista é hoje às 14h.']);
+    await x.a.falar('3', 'muda o dentista para 16h');
+    expect(x.ir(as(14, 30))).toEqual([]);
+    expect(x.ir(as(15, 1))).toEqual(['Dentista é daqui a 59 minutos.']);
+  });
+  it('em cima da hora avisa no começo, e atrasado só até meia hora', async () => {
+    const x = montar();
+    await x.a.falar('1', 'marca café hoje às 10h05');
+    expect(x.ir(as(10, 1))).toEqual([]);
+    expect(x.ir(as(10, 5))).toEqual(['Café é agora.']);
+    x.deposito.mudar((d) => { d.compromissos = [{ id: 'a', titulo: 'Aula', inicio: as(11).toISOString() }, { id: 'b', titulo: 'Velho', inicio: as(8).toISOString() }]; });
+    expect(x.ir(as(11, 12))).toEqual(['Aula começou há 12 minutos.']);
+    expect(x.deposito.ler().compromissos.every((c) => c.avisado)).toBe(true);
+  });
+  it('muda só o aviso, e desfaz', async () => {
+    const x = montar();
+    await x.a.falar('1', 'marca reunião hoje às 11h');
+    await x.a.falar('2', 'me avisa meia hora antes da reunião');
+    expect(x.deposito.ler().compromissos[0]).toMatchObject({ avisar: 30 });
+    await x.a.falar('3', 'desfaz');
+    expect(x.deposito.ler().compromissos[0]).not.toHaveProperty('avisar');
+    await x.a.falar('4', 'me avisa duas horas antes da reunião');
+    expect(x.deposito.ler().compromissos[0]).not.toHaveProperty('avisar');
+  });
+});
+
+describe('hora em outro lugar e sorteio', () => {
+  const quando = new Date(Date.UTC(2026, 11, 31, 21, 13));
+  it.each([['que horas são em Tóquio?', 'Tóquio: 6h13 de sexta-feira'], ['que horas são agora no Japão', 'Japão: 6h13 de sexta-feira'], ['qual a hora em Nova York?', 'Nova York: 16h13 de quinta-feira'], ['que horas são na Índia', 'Índia: 2h43 de sexta-feira'], ['que horas são em Lisboa agora', 'Lisboa: 21h13 de quinta-feira']])('%s', (t, r) => {
+    const p = interpretarHoraEm(t)!; expect(falarHoraEm(p.args.lugar, quando)).toContain(r);
+  });
+  it('sem resposta única, pergunta; sem o lugar na lista, é da IA', () => {
+    expect(falarHoraEm('Estados Unidos', quando)).toContain('mais de um horário');
+    for (const t of ['que horas são', 'que horas são em Xique-Xique', 'que horas é o jogo no Japão', 'que horas abre em Lisboa']) expect(interpretarHoraEm(t), t).toBeNull();
+    expect(falarHoraEm('Atlântida', quando)).toBeNull();
+  });
+  it.each([
+    ['joga uma moeda', { opcoes: 'cara, coroa' }], ['cara ou coroa?', { opcoes: 'cara, coroa' }], ['joga um dado', { de: 1, ate: 6 }], ['rola um dado de 20 lados', { de: 1, ate: 20 }],
+    ['sorteia um número de 1 a 50', { de: 1, ate: 50 }], ['sorteia entre Ana, Bia e Caio', { opcoes: 'Ana, Bia e Caio' }],
+  ])('%s', (t, args) => expect(interpretarSorteio(t)).toEqual({ acao: 'sortear', args }));
+  it('todos os números podem sair, e só eles', async () => {
+    const f = ferramentaDeSorteio(); const saiu = new Set<string>();
+    for (let i = 0; i < 400; i++) saiu.add((await f.executar({ de: 1, ate: 3 }, {} as never)).texto);
+    expect([...saiu].sort()).toEqual(['Deu 1.', 'Deu 2.', 'Deu 3.']);
+    expect((await ferramentaDeSorteio(() => 2).executar({ opcoes: 'Ana, Bia e Caio' }, {} as never)).texto).toBe('Deu Caio.');
+    expect(sortearAte(3, (() => { const l = [2 ** 32 - 1, 4]; return () => l.shift()!; })())).toBe(1);
+    await expect((async () => f.executar({ de: 1.5, ate: 3 }, {} as never))()).rejects.toThrow('inteiros');
+  });
+});
+
+it('uma vírgula no nome da pasta é outro pedido', () => {
+  expect(interpretarVarios('cria uma pasta chamada escola, dentro dela cria aluno1.txt e no fim me lista o que ficou na pasta', AGORA)).toBeNull();
+  expect(interpretarVarios('cria uma pasta chamada escola', AGORA)).toEqual([{ acao: 'criar_pasta', args: { caminho: 'escola' } }]);
 });
 
 describe('calendário', () => {

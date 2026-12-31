@@ -109,5 +109,6 @@ describe('na conversa', () => {
 describe('as horas', () => {
   const agora = new Date(2026, 11, 30, 21, 5);
   it.each(['que horas são?', 'e agora, que horas são aí?', 'sabe que horas são agora', 'me diz as horas', 'pode me dizer a hora certa por favor', 'que dia é hoje?', 'que dia da semana é hoje', 'me fala que horas são'])('sem IA: %s', (t) => { expect(interpretar(t, agora)?.acao).toBe('que_horas'); });
-  it.each(['que horas são em Tóquio?', 'que horas é a reunião?', 'que horas são boas para postar', 'que horas começa o jogo'])('não é a hora daqui: %s', (t) => { expect(interpretar(t, agora)?.acao).not.toBe('que_horas'); });
+  it('em outra cidade, leva a cidade', () => { expect(interpretar('que horas são em Tóquio?', agora)).toEqual({ acao: 'que_horas', args: { lugar: 'Tóquio' } }); });
+  it.each(['que horas são em Xique-Xique?', 'que horas é a reunião?', 'que horas são boas para postar', 'que horas começa o jogo'])('não é a hora daqui: %s', (t) => { expect(interpretar(t, agora)?.acao).not.toBe('que_horas'); });
 });
