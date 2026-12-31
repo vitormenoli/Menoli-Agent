@@ -38,7 +38,7 @@ describe('do cartão à janela', () => {
   const montar = async (comCamera = true) => {
     app = new Aplicativo({
       deposito: new DepositoEmArquivo(join(pasta, 'dados.json')), cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [],
-      ...(comCamera ? { camera: { mandar: (m) => aoApp.push(m as never), carregador: () => windows } } : {}),
+      ...(comCamera ? { camera: { foto: () => undefined, mandar: (m) => aoApp.push(m as never), carregador: () => windows } } : {}),
     });
     porta = await app.iniciar(0);
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
