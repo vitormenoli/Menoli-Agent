@@ -282,7 +282,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const menu = useMenuDoCampo(texto, cursor, trocar, (t) => mandarOuEsperar(t));
   const mandando = useRef(pedir);
   mandando.current = pedir;
-  useEffect(() => cuidarDaFila((x) => mandando.current(x.texto, x.anexos, x.vistos)), []);
+  useEffect(() => { const largar = cuidarDaFila((x) => mandando.current(x.texto, x.anexos, x.vistos)); return largar; }, []);
   /** Escrever não interrompe: o pedido novo espera a vez dele. Falar por cima continua interrompendo. */
   const mandarOuEsperar = (escrito: string, junto: string[] = [], vistos: Enviado[] = []): boolean => {
     const s = useEstado.getState();
