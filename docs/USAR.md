@@ -8,6 +8,8 @@
 | "marca dentista amanhã às 9" | Coloca na agenda local |
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
+| "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
+| "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
 | "muda a reunião da Bia pra 16h", "adia o dentista para segunda" | Muda o horário de um compromisso ou lembrete |
 | "o que eu tenho amanhã?", "minha agenda da semana que vem" | Diz o que está marcado naquele dia ou período |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |

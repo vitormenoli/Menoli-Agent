@@ -1,4 +1,5 @@
-import { extrairQuando, falarQuando, horaDita, lerPeriodo, type Periodo, novoHorario } from '../datas';
+import { falarDia, lerDia } from '../calendario';
+import { extrairQuando, falarQuando, falarRepeticao, horaDita, lerPeriodo, type Periodo, novoHorario, proximaVez } from '../datas';
 import { esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
@@ -59,11 +60,9 @@ export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: 
   const marcados = d.compromissos.map((c) => ({ quando: new Date(c.inicio), texto: c.titulo }));
   for (const l of d.lembretes.filter((x) => !x.avisado)) {
     const quando = new Date(l.quando);
-    const passo = l.repetir === 'diario' ? 1 : l.repetir === 'semanal' ? 7 : 0;
-    for (; quando < ate; quando.setDate(quando.getDate() + passo)) {
-      marcados.push({ quando: new Date(quando), texto: `lembrete de ${l.texto}` });
-      if (!passo) break;
-    }
+    // Vinte avisos do mesmo dia esconderiam o resto da agenda.
+    if (l.cada) { if (quando < ate) marcados.push({ quando: quando < de ? de : quando, texto: `lembrete de ${l.texto} ${falarRepeticao(l)}` }); continue; }
+    for (let q: Date | null = quando; q && q < ate; q = proximaVez({ ...l, quando: q.toISOString() }, q)) marcados.push({ quando: q, texto: `lembrete de ${l.texto}` });
   }
   const lista = marcados.filter((m) => m.quando >= de && m.quando < ate).sort((a, b) => a.quando.getTime() - b.quando.getTime());
   const umDia = ate.getTime() - de.getTime() < 36 * 3_600_000;
@@ -129,15 +128,34 @@ export function ferramentasDoDia(): Ferramenta[] {
       parametros: esquema({
         texto: { type: 'string', description: 'O que lembrar', maxLength: 300 },
         quando: { type: 'string', description: 'Data e hora locais em ISO (2026-01-31T15:00:00) ou em português ("daqui a 10 minutos")', maxLength: 80 },
-        repetir: { type: 'string', description: 'Só se for repetido', enum: ['diario', 'semanal'] },
+        repetir: { type: 'string', description: 'Só se for repetido', enum: ['diario', 'semanal', 'mensal'] },
+        cada: { type: 'number', description: 'Minutos entre os avisos: 60 é "de hora em hora"' },
+        entre: { type: 'string', description: 'Com cada, as horas do dia, como 8-18', maxLength: 10 },
       }, ['texto', 'quando']),
       executar: (a, ctx) => {
         const quando = lerQuando(String(a.quando), ctx);
         if (quando.getTime() < ctx.agora().getTime() - 60_000) throw new ErroFerramenta('Esse horário já passou.');
-        const l: Lembrete = { id: novoId(), texto: String(a.texto), quando: quando.toISOString(), avisado: false, ...(a.repetir ? { repetir: a.repetir as 'diario' | 'semanal' } : {}) };
+        const l: Lembrete = { id: novoId(), texto: String(a.texto), quando: quando.toISOString(), avisado: false };
+        if (a.cada !== undefined) {
+          const cada = Math.round(Number(a.cada));
+          if (!(cada >= 1 && cada <= 1440)) throw new ErroFerramenta('O intervalo vai de 1 minuto a 24 horas.');
+          l.cada = cada;
+          const [de, ate] = /^(\d{1,2})\D+(\d{1,2})/.exec(String(a.entre ?? ''))?.slice(1).map(Number) ?? [];
+          if (de !== undefined && ate !== undefined && de < 24 && ate < 24 && de !== ate) l.entre = [de, ate];
+        } else if (a.repetir) { l.repetir = a.repetir as NonNullable<Lembrete['repetir']>; if (l.repetir === 'mensal') l.noDia = quando.getDate(); }
         ctx.deposito.mudar((d) => d.lembretes.push(l));
-        const vezes = l.repetir === 'diario' ? ', e todo dia nesse horário' : l.repetir ? ', e toda semana' : '';
+        const vezes = l.repetir === 'diario' ? ', e todo dia nesse horário' : l.repetir || l.cada ? `, e depois ${falarRepeticao(l)}` : '';
         return { texto: `Combinado, te lembro ${falarQuando(quando, ctx.agora())}${vezes}: ${l.texto}.`, desfazer: () => { ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.filter((x) => x.id !== l.id); }); return 'Cancelei o lembrete.'; } };
+      },
+    },
+    {
+      nome: 'calendario', titulo: 'Olhar o calendário', grupo: 'dia', nivel: 'livre', soLeitura: true,
+      descricao: 'Diz o dia da semana de uma data ou feriado e quantos dias faltam. Não calcule de cabeça.',
+      parametros: esquema({ data: { type: 'string', description: 'Como "7 de setembro de 2027" ou "Páscoa"', maxLength: 80 } }, ['data']),
+      executar: (a, { agora }) => {
+        const d = lerDia(String(a.data), agora());
+        if (!d) throw new ErroFerramenta('Não entendi a data. Diga, por exemplo, "7 de setembro de 2027" ou "Natal".');
+        return { texto: falarDia(d, agora()) };
       },
     },
     {
@@ -145,7 +163,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       descricao: 'Lista os lembretes que ainda vão tocar.', parametros: esquema(),
       executar: (_a, ctx) => {
         const l = ctx.deposito.ler().lembretes.filter((x) => !x.avisado).sort((x, y) => x.quando.localeCompare(y.quando));
-        return { texto: l.length ? `Lembretes: ${enumerar(l.slice(0, 10).map((x) => `${x.texto}, ${falarQuando(new Date(x.quando), ctx.agora())}`))}.` : 'Nenhum lembrete marcado.' };
+        return { texto: l.length ? `Lembretes: ${enumerar(l.slice(0, 10).map((x) => `${x.texto}, ${falarQuando(new Date(x.quando), ctx.agora())}${x.cada || x.repetir ? `, ${falarRepeticao(x)}` : ''}`))}.` : 'Nenhum lembrete marcado.' };
       },
     },
     {
@@ -198,7 +216,7 @@ export function ferramentasDoDia(): Ferramenta[] {
         type Item = { nome: string; antes: string; por(iso: string): void };
         const itens: Item[] = [
           ...compromissos.filter((c) => new Date(c.inicio).getTime() > h.getTime() - 12 * 3_600_000).map((c): Item => ({ nome: c.titulo, antes: c.inicio, por: (iso) => ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.map((x) => (x.id === c.id ? { ...x, inicio: iso } : x)).sort(ordenar); }) })),
-          ...lembretes.filter((l) => !l.avisado).map((l): Item => ({ nome: l.texto, antes: l.quando, por: (iso) => ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.map((x) => (x.id === l.id ? { ...x, quando: iso } : x)); }) })),
+          ...lembretes.filter((l) => !l.avisado).map((l): Item => ({ nome: l.texto, antes: l.quando, por: (iso) => ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.map((x) => (x.id === l.id ? { ...x, quando: iso, ...(x.repetir === 'mensal' ? { noDia: new Date(iso).getDate() } : {}) } : x)); }) })),
         ];
         const item = parecido(itens, (i) => i.nome, String(a.texto), 'compromisso nem lembrete');
         const novo = novoHorario(new Date(item.antes), String(a.quando), h, /\b(?:antecip\w+|adiant\w+)\b/.test(normalizar(ctx.pedido)));

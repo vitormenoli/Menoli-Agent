@@ -9,6 +9,8 @@ Em preparação: ainda não dá para baixar.
 - **Menoli no terminal, no Windows.** Ligue nas Configurações e escreva `menoli` em qualquer pasta para conversar, ou `menoli "roda os testes"` para um pedido só. Ele trabalha na pasta em que você está, com as mesmas permissões da janela, e pergunta ali mesmo: só `s` autoriza. O aplicativo precisa estar aberto.
 - **Comandos como administrador, no Windows.** Opcional. Ligue em Configurações, na aba Permissões. O Windows pergunta uma vez a cada vez que você abre o Menoli, e o painel Terminal mostra enquanto está aberto, com um botão para encerrar. O Menoli em si continua sem administrador.
 - **Remarcar.** "Muda a reunião da Bia pra 16h", "adia o dentista para segunda", "adia a aula uma hora": muda o que já existe, na hora e sem IA, e "desfaz" volta. Antes a IA cancelava e criava de novo, às vezes mais de uma vez.
+- **Lembrete de hora em hora e todo mês.** "Me lembra de beber água de hora em hora das 8h às 18h", "a cada 45 minutos me lembra de levantar", "me lembra todo dia 10 de pagar o aluguel". Antes, "todo dia 10" virava lembrete de todo dia.
+- **Calendário.** "Que dia da semana cai 7 de setembro de 2027?", "quantos dias faltam pro Natal?", "quando é a Páscoa?": resposta na hora, sem IA.
 - **Sem compromisso repetido.** "Minha reunião com a Bia vai ter que ser uma hora depois" muda a que existe, em vez de marcar outra igual.
 - **Copiar ou mover para uma pasta que ainda não existe** cria a pasta. Antes, "copia o contrato.txt para backup" criava um arquivo sem extensão chamado backup.
 - **Agente sem acesso a arquivos avisa na hora** e diz onde liberar, em vez de tentar por vários minutos.

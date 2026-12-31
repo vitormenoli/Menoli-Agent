@@ -1,3 +1,4 @@
+import { proximaVez } from './datas';
 import { interpretarAgentes } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco } from './internet';
@@ -454,15 +455,15 @@ export class Assistente {
     const vencidos = this.d.deposito.ler().lembretes.filter((l) => !l.avisado && new Date(l.quando) <= agora);
     if (!vencidos.length) return;
     for (const l of vencidos) {
+      // O de hora em hora que passou com o programa fechado não vale mais: o próximo já vem.
+      if (l.cada && agora.getTime() - new Date(l.quando).getTime() > 5 * 60_000) continue;
       const atraso = agora.getTime() - new Date(l.quando).getTime();
       this.avisar('Lembrete', atraso > 5 * 60_000 ? `Passou o horário deste lembrete: ${l.texto}` : l.texto, 'info', true);
     }
     this.d.deposito.mudar((d) => {
       for (const l of vencidos) {
-        if (!l.repetir) { l.avisado = true; continue; }
-        const q = new Date(l.quando);
-        while (q <= agora) q.setDate(q.getDate() + (l.repetir === 'diario' ? 1 : 7));
-        l.quando = q.toISOString();
+        const proxima = proximaVez(l, agora);
+        if (proxima) l.quando = proxima.toISOString(); else l.avisado = true;
       }
       d.lembretes = d.lembretes.filter((l) => !l.avisado || agora.getTime() - new Date(l.quando).getTime() < 7 * 86_400_000);
     });

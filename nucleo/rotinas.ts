@@ -14,7 +14,7 @@ const UM_DIA = '(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)s?(?:[- ]fei
 const REPETE: Array<[RegExp, (achado: string) => number[]]> = [
   [/\b(?:de |toda )?segunda(?:[- ]feira)? (?:a|ate) (?:a )?sexta(?:[- ]feira)?\b|\b(?:em |nos |todos? (?:os )?)?dias? (?:uteis|util|de semana)\b|\bdurante a semana\b/, () => [1, 2, 3, 4, 5]],
   [/\b(?:todo|todos os|nos|aos) (?:fim|fins|final|finais) de semana\b/, () => [0, 6]],
-  [/\b(?:todo santo dia|todo dia|todos os dias|diariamente)\b/, () => [0, 1, 2, 3, 4, 5, 6]],
+  [/\b(?:todo santo dia|todo dia|todos os dias|diariamente)\b(?! \d{1,2}\b(?! ?(?:h\b|horas?\b|:)))/, () => [0, 1, 2, 3, 4, 5, 6]],
   [new RegExp(`\\b(?:toda|todo|todas as|todos os|nas|aos) ${UM_DIA}(?:(?:,| e|, e) (?:(?:toda|todo|nas|aos) )?${UM_DIA})*\\b`), (t) => DIAS.flatMap((d, i) => (t.includes(normalizar(d)) ? [i] : []))],
 ];
 
