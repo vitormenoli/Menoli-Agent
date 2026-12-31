@@ -82,6 +82,17 @@ describe('criar e editar', () => {
     await r.desfazer!();
     expect(ler('Documents/a.txt')).toBe('casa azul\r\ncasa verde\r\n');
   });
+  it('troca todas as vezes, e o cartão diz quantas', async () => {
+    por('Documents/a.txt', 'casa azul\r\ncasa verde\r\n');
+    const args = { caminho: 'a.txt', modo: 'trocar_todos', trecho: 'casa', novo: '$& nova' };
+    expect(await registro.obter('editar_arquivo')!.detalhe!(args, deposito.ler().config)).toContain('Sai (2 vezes):\ncasa');
+    const r = await fazer('editar_arquivo', args);
+    expect(ler('Documents/a.txt')).toBe('$& nova azul\r\n$& nova verde\r\n');
+    await r.desfazer!();
+    expect(ler('Documents/a.txt')).toBe('casa azul\r\ncasa verde\r\n');
+    await expect(fazer('editar_arquivo', { ...args, trecho: 'prédio' })).rejects.toThrow('Não achei esse trecho');
+    await expect(fazer('editar_arquivo', { ...args, trecho: '' })).rejects.toThrow('Não achei esse trecho');
+  });
   it('não edita arquivo que não é texto nem o que parece guardar senha', async () => {
     writeFileSync(join(docs, 'foto.txt'), Buffer.from([0xff, 0xd8, 0, 1]));
     await expect(fazer('editar_arquivo', { caminho: 'foto.txt', modo: 'acrescentar', novo: 'x' })).rejects.toThrow('UTF-8');
@@ -234,6 +245,14 @@ describe('lugares', () => {
     await expect(Promise.resolve(abrir!.executar({ caminho: 'Calc.app' }, ctx))).rejects.toThrow('Permitir tudo');
     await expect(Promise.resolve(abrir!.executar({ caminho: 'inexistente' }, ctx))).rejects.toThrow('Não achei');
   });
+  it('lista uma pasta pelo nome, só no que está liberado', async () => {
+    mkdirSync(join(docs, 'Viagem 2026')); mkdirSync(join(casa, 'Downloads', 'Fotos antigas')); mkdirSync(join(casa, 'Desktop', 'fotos-antigas')); mkdirSync(join(casa, 'Desktop', 'Contas')); por('Documents/Viagem 2026/roteiro.txt');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Downloads'), docs] }); });
+    expect((await fazer('listar_pasta', { caminho: 'viagem 2026' })).texto).toContain('roteiro.txt');
+    await expect(fazer('listar_pasta', { caminho: 'contas' })).rejects.toThrow('Não achei');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Downloads'), docs, join(casa, 'Desktop')] }); });
+    await expect(fazer('listar_pasta', { caminho: 'fotos_antigas' })).rejects.toThrow('mais de uma');
+  });
   it('lista a pasta e acha os maiores', async () => {
     por('Downloads/grande.bin', 'x'.repeat(5000)); por('Downloads/p.txt');
     expect((await fazer('listar_pasta', { caminho: 'Downloads', ordem: 'tamanho' })).texto).toMatch(/0 pastas e 2 arquivos.\ngrande\.bin/);
@@ -267,6 +286,7 @@ describe('confirmação', () => {
 it.each([
   ['cria uma pasta chamada Clientes 2027 na área de trabalho', 'criar_pasta', { caminho: 'area de trabalho/Clientes 2027' }],
   ['o que tem na pasta downloads', 'listar_pasta', { caminho: 'downloads' }],
+  ['o que tem na pasta viagem 2026', 'listar_pasta', { caminho: 'viagem 2026' }],
   ['abre a pasta de documentos', 'abrir_arquivo', { caminho: 'documentos' }],
   ['abre minha área de trabalho', 'abrir_arquivo', { caminho: 'area de trabalho' }],
   ['abre a pasta do projeto menoli', 'abrir_arquivo', { caminho: 'projeto menoli' }],

@@ -384,7 +384,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (caminho) return { acao: 'criar_pasta', args: { caminho } };
   }
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
-  if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
+  // "A pasta do projeto" não é uma pasta chamada "projeto": a IA sabe em qual a conversa está.
+  if (ver && !/^(?:(?:meu|nosso|seu|este|esse) )?(?:projeto|trabalho)(?: atual)?$/.test(normalizar(semGentileza(ver) || ver))) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
 
   const daVigia = interpretarVigia(texto, n);
   if (daVigia) return daVigia;
