@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { ambienteLimpo, encerrar, linhas } from './processos';
+import { ambienteLimpo, encerrar, jsonParaPowerShell, linhas } from './processos';
 
 const PRAZO = 6000;
 /** Na primeira vez, o Windows ainda prepara o código. */
@@ -31,7 +31,7 @@ export class AjudanteDoWindows {
     p.once('exit', caiu);
     p.stdin!.on('error', () => undefined);
     p.stderr!.resume();
-    p.stdin!.write(`${JSON.stringify(this.codigo)}\n${this.primeira ? `${this.primeira}\n` : ''}`);
+    p.stdin!.write(`${jsonParaPowerShell(this.codigo)}\n${this.primeira ? `${this.primeira}\n` : ''}`);
     void (async () => {
       for await (const l of linhas(p)) {
         if (this.p !== p) return;

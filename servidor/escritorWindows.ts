@@ -17,7 +17,7 @@ public static class MDitado {
  [DllImport("user32")] static extern uint SendInput(uint n, TECLA[] t, int tam);
 
  static readonly HashSet<string> Terminais = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "windowsterminal", "windowsterminalpreview", "wt", "openconsole", "conhost", "cmd", "powershell", "powershell_ise", "pwsh", "mintty", "bash", "wsl", "wslhost", "ubuntu", "debian", "alacritty", "wezterm-gui", "kitty", "putty", "kitty_portable", "hyper", "tabby", "conemu", "conemu64", "cmder", "warp", "mobaxterm", "securecrt", "xshell", "ghostty", "rio" };
- static readonly System.Text.RegularExpressions.Regex Segredo = new System.Text.RegularExpressions.Regex(@"\b(senhas?|passwords?|passwd|pwd|passcode|passphrase|pin|cvv|cvc|otp|2fa|token)\b|c[oó]digo de (seguran|verifica|acesso)|(security|verification) code|chave (de api|secreta)|api key|secret key|frase secreta|seed phrase", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+ static readonly System.Text.RegularExpressions.Regex Segredo = new System.Text.RegularExpressions.Regex(@"\b(senhas?|passwords?|passwd|pwd|passcode|passphrase|pin|cvv|cvc|otp|2fa|token)\b|c[oó]digo de (seguran|verifica|acesso)|(security|verification) code|chave (de api|secreta)|api key|secret key|frase secreta|seed phrase|n[uú]mero d[oe] cart[aã]o|cart[aã]o de (cr[eé]dito|d[eé]bito)|card number", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
  static string eu = "", campoAntes = "", escrito = ""; static uint tique;
 

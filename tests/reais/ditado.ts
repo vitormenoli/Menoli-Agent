@@ -19,15 +19,17 @@ public static class Campos {
   TextBox texto = new TextBox(); texto.Name = "texto"; texto.Multiline = true; texto.Bounds = new Rectangle(10, 10, 380, 80);
   TextBox senha = new TextBox(); senha.Name = "segredo1"; senha.UseSystemPasswordChar = true; senha.Bounds = new Rectangle(10, 100, 380, 24);
   TextBox pin = new TextBox(); pin.Name = "caixa"; pin.AccessibleName = "Digite sua senha"; pin.Bounds = new Rectangle(10, 130, 380, 24);
+  TextBox verso = new TextBox(); verso.Name = "verso"; verso.AccessibleName = "Código de segurança"; verso.Bounds = new Rectangle(10, 226, 180, 24);
+  TextBox cartao = new TextBox(); cartao.Name = "frente"; cartao.AccessibleName = "Número do cartão"; cartao.Bounds = new Rectangle(200, 226, 180, 24);
   TextBox fixo = new TextBox(); fixo.Name = "fixo"; fixo.ReadOnly = true; fixo.Bounds = new Rectangle(10, 160, 380, 24);
   Button botao = new Button(); botao.Name = "botao"; botao.Text = "Enviar"; botao.Bounds = new Rectangle(10, 190, 120, 30);
-  f.Controls.AddRange(new Control[] { texto, senha, pin, fixo, botao });
+  f.Controls.AddRange(new Control[] { texto, senha, pin, fixo, botao, verso, cartao });
   Timer t = new Timer(); t.Interval = 50; t.Tick += delegate {
    try {
     string q = File.Exists(pasta + "\\foco") ? File.ReadAllText(pasta + "\\foco") : "";
     if (q != antes) { antes = q; SetForegroundWindow(f.Handle); f.Activate(); foreach (Control c in f.Controls) if (c.Name == q) c.Focus(); }
     string quem = f.ActiveControl == null || !f.ContainsFocus ? "" : f.ActiveControl.Name;
-    File.WriteAllText(pasta + "\\estado", quem + "|" + texto.Text.Replace("\r\n", "\n") + "|" + senha.Text + pin.Text + fixo.Text);
+    File.WriteAllText(pasta + "\\estado", quem + "|" + texto.Text.Replace("\r\n", "\n") + "|" + senha.Text + pin.Text + fixo.Text + verso.Text + cartao.Text);
    } catch (IOException) { }
   };
   f.Shown += delegate { SetForegroundWindow(f.Handle); f.Activate(); texto.Focus(); t.Start(); };
@@ -49,7 +51,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
 
   beforeAll(async () => {
     pasta = mkdtempSync(join(tmpdir(), 'menoli-ditado-real-'));
-    writeFileSync(join(pasta, 'Campos.cs'), JANELA);
+    writeFileSync(join(pasta, 'Campos.cs'), `\uFEFF${JANELA}`);
     const exe = join(pasta, 'Campos.exe');
     await powershell(`Add-Type -TypeDefinition ([IO.File]::ReadAllText('${join(pasta, 'Campos.cs')}')) -OutputAssembly '${exe}' -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing`, undefined, 90_000);
     expect(existsSync(exe)).toBe(true);
@@ -88,7 +90,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('digitan
     await escritor.apagar(f.campo);
     await tem('Olá, ação,\n');
 
-    for (const [campo, bloqueio] of [['segredo1', 'senha'], ['caixa', 'senha'], ['fixo', 'sem_campo'], ['botao', 'sem_campo']] as const) {
+    for (const [campo, bloqueio] of [['segredo1', 'senha'], ['caixa', 'senha'], ['verso', 'senha'], ['frente', 'senha'], ['fixo', 'sem_campo'], ['botao', 'sem_campo']] as const) {
       await focar(campo);
       expect((await escritor.foco()).bloqueio, campo).toBe(bloqueio);
       // Mesmo com o campo antigo na mão, ele olha de novo antes de digitar.
