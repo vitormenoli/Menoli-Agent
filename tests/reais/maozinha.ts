@@ -23,11 +23,12 @@ public static class Bancada {
   TextBox texto = new TextBox(); texto.Name = "texto"; texto.AccessibleName = "Nome completo"; texto.Bounds = new Rectangle(10, 70, 300, 24);
   TextBox senha = new TextBox(); senha.Name = "segredo1"; senha.UseSystemPasswordChar = true; senha.Text = "nao-pode-sair"; senha.Bounds = new Rectangle(10, 100, 300, 24);
   TextBox cartao = new TextBox(); cartao.Name = "caixa"; cartao.AccessibleName = "Número do cartão"; cartao.Text = "nem-isto"; cartao.Bounds = new Rectangle(10, 130, 300, 24);
+  TextBox codigo = new TextBox(); codigo.Name = "verso"; codigo.AccessibleName = "Código de segurança"; codigo.Text = "nem-esse"; codigo.Bounds = new Rectangle(10, 160, 300, 24);
   ListBox lista = new ListBox(); lista.Name = "lista"; lista.Bounds = new Rectangle(330, 70, 160, 150); for (int i = 1; i <= 80; i++) lista.Items.Add("Item " + i);
   Panel caixa = new Panel(); caixa.Name = "arrasta"; caixa.BackColor = Color.SteelBlue; caixa.Bounds = new Rectangle(20, 250, 50, 50);
   caixa.MouseDown += delegate(object s, MouseEventArgs e) { pega = true; onde = e.Location; }; caixa.MouseUp += delegate { pega = false; };
   caixa.MouseMove += delegate(object s, MouseEventArgs e) { if (pega) { caixa.Left += e.X - onde.X; caixa.Top += e.Y - onde.Y; } };
-  f.Controls.AddRange(new Control[] { botao, alvo, texto, senha, cartao, lista, caixa });
+  f.Controls.AddRange(new Control[] { botao, alvo, texto, senha, cartao, codigo, lista, caixa });
   f.KeyDown += delegate(object s, KeyEventArgs e) { teclas += (e.Control ? "C" : "") + (e.Shift ? "S" : "") + e.KeyCode + ";"; };
   Form outra = new Form(); outra.Text = "Outra janela"; outra.StartPosition = FormStartPosition.Manual; outra.Bounds = new Rectangle(620, 60, 260, 200);
   Vidro v = new Vidro(); v.Text = "Vidro"; v.FormBorderStyle = FormBorderStyle.None; v.TopMost = true; v.Opacity = 0.1; v.ShowInTaskbar = false; v.StartPosition = FormStartPosition.Manual; v.Bounds = new Rectangle(0, 0, 950, 700);
@@ -36,13 +37,13 @@ public static class Bancada {
     string q = File.Exists(pasta + "\\pedido") ? File.ReadAllText(pasta + "\\pedido") : "";
     if (q != antes) {
      antes = q; string[] p = q.Split(' ');
-     if (p[0] == "zerar") { um = dois = direito = 0; teclas = ""; texto.Text = ""; senha.Text = "nao-pode-sair"; cartao.Text = "nem-isto"; lista.TopIndex = 0; caixa.Location = new Point(20, 250); f.WindowState = FormWindowState.Normal; f.Bounds = new Rectangle(80, 60, 520, 460); SetForegroundWindow(f.Handle); f.Activate(); botao.Focus(); }
+     if (p[0] == "zerar") { um = dois = direito = 0; teclas = ""; texto.Text = ""; senha.Text = "nao-pode-sair"; cartao.Text = "nem-isto"; codigo.Text = "nem-esse"; lista.TopIndex = 0; caixa.Location = new Point(20, 250); f.WindowState = FormWindowState.Normal; f.Bounds = new Rectangle(80, 60, 520, 460); SetForegroundWindow(f.Handle); f.Activate(); botao.Focus(); }
      if (p[0] == "foco") { SetForegroundWindow(f.Handle); f.Activate(); foreach (Control c in f.Controls) if (c.Name == p[1]) c.Focus(); }
      if (p[0] == "outra") { SetForegroundWindow(outra.Handle); outra.Activate(); }
      if (p[0] == "aviso") MessageBox.Show(f, "Pode?", "Aviso de teste", MessageBoxButtons.OKCancel);
      if (p[0] == "minimizar") f.WindowState = FormWindowState.Minimized;
     }
-    File.WriteAllText(pasta + "\\estado", string.Join("|", new string[] { antes, um.ToString(), dois.ToString(), direito.ToString(), texto.Text, senha.Text + "," + cartao.Text, lista.TopIndex.ToString(), caixa.Left + "," + caixa.Top, pega.ToString(), teclas, Form.ActiveForm == f ? "f" : Form.ActiveForm == outra ? "o" : "", Cursor.Position.X + "," + Cursor.Position.Y, f.Bounds.X + "," + f.Bounds.Y + "," + f.Bounds.Width + "," + f.Bounds.Height }));
+    File.WriteAllText(pasta + "\\estado", string.Join("|", new string[] { antes, um.ToString(), dois.ToString(), direito.ToString(), texto.Text, senha.Text + "," + cartao.Text + "," + codigo.Text, lista.TopIndex.ToString(), caixa.Left + "," + caixa.Top, pega.ToString(), teclas, Form.ActiveForm == f ? "f" : Form.ActiveForm == outra ? "o" : "", Cursor.Position.X + "," + Cursor.Position.Y, f.Bounds.X + "," + f.Bounds.Y + "," + f.Bounds.Width + "," + f.Bounds.Height }));
    } catch (IOException) { }
   };
   f.Shown += delegate { outra.Show(); v.Show(); SetForegroundWindow(f.Handle); f.Activate(); t.Start(); };
@@ -106,8 +107,8 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
     expect(alvo('Aperte aqui')).toMatchObject({ tipo: 'botao' });
     expect(alvo('Nome completo')).toMatchObject({ tipo: 'campo' });
     expect(alvo('Número do cartão')).toMatchObject({ tipo: 'campo', segredo: true });
-    expect(vista.alvos.filter((a) => a.segredo)).toHaveLength(2);
-    expect(JSON.stringify(vista.alvos)).not.toMatch(/nao-pode-sair|nem-isto/);
+    expect(vista.alvos.filter((a) => a.segredo)).toHaveLength(3);
+    expect(JSON.stringify(vista.alvos)).not.toMatch(/nao-pode-sair|nem-isto|nem-esse/);
     // Só o que está à vista: a lista tem 80 itens.
     expect(vista.alvos.filter((a) => a.nome.startsWith('Item ')).length).toBeLessThan(20);
   });
@@ -169,7 +170,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
     await mao.escrever('Olá, ação 👋', janela.id);
     await fica({ texto: 'Olá, ação 👋' });
     await recusa(mao.escrever('uma\nduas', janela.id), 'acao');
-    for (const campo of ['segredo1', 'caixa']) {
+    for (const campo of ['segredo1', 'caixa', 'verso']) {
       await pedir(`foco ${campo}`);
       await recusa(mao.escrever('vazou', janela.id), 'segredo');
       await recusa(mao.tecla('a', 30, janela.id), 'segredo');
@@ -177,7 +178,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
     }
     await pedir('foco botao');
     await recusa(mao.escrever('nada', janela.id), 'sem_campo');
-    await fica({ texto: 'Olá, ação 👋', secretos: 'nao-pode-sair,nem-isto' });
+    await fica({ texto: 'Olá, ação 👋', secretos: 'nao-pode-sair,nem-isto,nem-esse' });
   }, 60_000);
 
   it('aperta e segura teclas só com a janela certa na frente, e solta quando mandam', async () => {
