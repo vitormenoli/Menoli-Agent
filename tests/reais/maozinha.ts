@@ -28,7 +28,8 @@ public static class Bancada {
   Panel caixa = new Panel(); caixa.Name = "arrasta"; caixa.BackColor = Color.SteelBlue; caixa.Bounds = new Rectangle(20, 250, 50, 50);
   caixa.MouseDown += delegate(object s, MouseEventArgs e) { pega = true; onde = e.Location; }; caixa.MouseUp += delegate { pega = false; };
   caixa.MouseMove += delegate(object s, MouseEventArgs e) { if (pega) { caixa.Left += e.X - onde.X; caixa.Top += e.Y - onde.Y; } };
-  f.Controls.AddRange(new Control[] { botao, alvo, texto, senha, cartao, codigo, lista, caixa });
+  TextBox tarefa = new TextBox(); tarefa.Name = "tarefa"; tarefa.AccessibleName = "Título do cartão"; tarefa.Text = "Comprar pão"; tarefa.Bounds = new Rectangle(10, 190, 300, 24);
+  f.Controls.AddRange(new Control[] { tarefa, botao, alvo, texto, senha, cartao, codigo, lista, caixa });
   f.KeyDown += delegate(object s, KeyEventArgs e) { teclas += (e.Control ? "C" : "") + (e.Shift ? "S" : "") + e.KeyCode + ";"; };
   Form outra = new Form(); outra.Text = "Outra janela"; outra.StartPosition = FormStartPosition.Manual; outra.Bounds = new Rectangle(620, 60, 260, 200);
   Vidro v = new Vidro(); v.Text = "Vidro"; v.FormBorderStyle = FormBorderStyle.None; v.TopMost = true; v.Opacity = 0.1; v.ShowInTaskbar = false; v.StartPosition = FormStartPosition.Manual; v.Bounds = new Rectangle(0, 0, 950, 700);
@@ -107,6 +108,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
     expect(alvo('Aperte aqui')).toMatchObject({ tipo: 'botao' });
     expect(alvo('Nome completo')).toMatchObject({ tipo: 'campo' });
     expect(alvo('Número do cartão')).toMatchObject({ tipo: 'campo', segredo: true });
+    expect(alvo('Título do cartão')).toEqual({ tipo: 'campo', nome: 'Título do cartão', valor: 'Comprar pão', area: expect.anything() });
     expect(vista.alvos.filter((a) => a.segredo)).toHaveLength(3);
     expect(JSON.stringify(vista.alvos)).not.toMatch(/nao-pode-sair|nem-isto|nem-esse/);
     // Só o que está à vista: a lista tem 80 itens.

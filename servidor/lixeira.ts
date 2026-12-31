@@ -2,7 +2,7 @@ import { lstat, opendir, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { acharNoPath, powershell, rodar } from './processos';
+import { jsonParaPowerShell, acharNoPath, powershell, rodar } from './processos';
 
 /**
  * No Windows, a Lixeira apaga de vez o que não cabe nela e expulsa o mais antigo quando enche.
@@ -80,9 +80,7 @@ export async function paraLixeira(caminhos: string[]): Promise<void> {
   try {
     if (process.platform === 'win32') {
       for (const c of caminhos) if (await temCaminhoComprido(c)) throw new ErroFerramenta('Tem um caminho comprido demais aí dentro, e o Windows apagaria de vez em vez de usar a Lixeira. Então não apaguei nada.');
-      // Só ASCII na entrada: o PowerShell 5 lê a entrada na página de código antiga.
-      const lista = JSON.stringify(caminhos).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-      const r = (await powershell(WINDOWS, lista, 60_000)).trim();
+      const r = (await powershell(WINDOWS, jsonParaPowerShell(caminhos), 60_000)).trim();
       if (r === 'cheia') throw new ErroFerramenta('A Lixeira está sem espaço para isso, e o Windows apagaria coisas de vez. Esvazie a Lixeira ou apague você mesmo.');
       if (r !== 'ok') throw new ErroFerramenta('Esse disco não tem Lixeira, então não apaguei nada.');
     } else if (process.platform === 'darwin') {
