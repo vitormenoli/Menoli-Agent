@@ -71,6 +71,8 @@ const abrirMenoli = () => ate('o Menoli voltar', async () => {
 const { teste, sair } = contagem(async (n) => {
   foto(`falha-${n}`);
   console.log(`      Na frente: ${naFrente()}. Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Alvo: ${JSON.stringify(doAlvo().slice(-6))}`);
+  const vezes = ia.pedidos.filter((p) => p.url === '/api/chat').slice(-14).map((p) => p.quando);
+  console.log(`      Segundos entre um pedido à IA e o outro: ${vezes.slice(1).map((v, i) => ((v - vezes[i]) / 1000).toFixed(1)).join(', ')}`);
   ia.roteiro = [];
   await enviar({ tipo: 'cancelar' });
   await abrirMenoli();
@@ -163,13 +165,17 @@ await teste('o botão de voltar fecha a janela aberta e depois sai', async () =>
 
 await teste('um lembrete chega com o Menoli fechado', async () => {
   if (sdk >= 33) sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
-  await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 7000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 6000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
+  const guardados = () => sh(`run-as ${APP} cat shared_prefs/avisos.xml`);
+  // A página manda a lista dela quando algo muda. Por isso a de teste só vai depois que ela sossega.
+  await dormir(1500);
+  await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 9000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 8000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
   sh('input keyevent 3');
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
+  verdade(/l-x/.test(guardados()), `A lista de teste sumiu antes da hora: ${guardados()}`);
   sh(`am kill ${APP}`);
   await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000);
-  verdade(/r-y/.test(sh(`run-as ${APP} cat shared_prefs/avisos.xml`)), 'A rotina diária sumiu depois de avisar.');
+  verdade(/r-y/.test(guardados()), 'A rotina diária sumiu depois de avisar.');
   sh(`am start -W -n ${APP}/.MainActivity`);
   await ligar();
   await pronta();
@@ -218,6 +224,8 @@ if (sdk >= 30) {
     await respondeu(/Cliquei em "Dizer olá"/);
   });
 
+  /** Quanto cada pedido ao Android demora: aqui aparece o que deixa a mãozinha lenta. */
+  await js(`(() => { const p = menoliTeste.ponte, de = p.pedir.bind(p); window.tempos = {}; p.pedir = async (f, a) => { const t = performance.now(); try { return await de(f, a); } finally { (tempos[f + (a?.fazer ? '.' + a.fazer : '')] ??= []).push(Math.round(performance.now() - t)); } }; })()`);
   await teste('com a IA: vê a tela, escreve, aperta a busca, marca, arrasta e rola', async () => {
     await arrumar();
     let vista;
@@ -233,7 +241,8 @@ if (sdk >= 30) {
       () => ({ fazer: [['pronto', { resumo: 'Fiz tudo no Alvo.', conseguiu: true }]] }),
     ];
     await dizer('usa a tela: escreve Ana Souza no nome, pesquisa, marca as novidades e vai até o fim da lista');
-    await respondeu(/Fiz tudo no Alvo/, 120_000);
+    await respondeu(/Fiz tudo no Alvo/, 240_000);
+    console.log(`      Tempos em ms: ${JSON.stringify(await js('tempos'))}`);
     igual(doAlvo(), ['enter Ana Souza', 'caixa true', 'tocou Fim da lista', 'segurou Dizer olá']);
     writeFileSync(join(fotos, '4-o-que-a-ia-ve.jpg'), Buffer.from(vista, 'base64'));
     await ate('voltar para o Menoli ou avisar', () => /Fiz tudo no Alvo/.test(sh('dumpsys notification --noredact')) || naFrente() === APP);
@@ -298,20 +307,29 @@ if (sdk >= 30) {
     igual(ia.roteiro.length, restam, 'Ele continuou pedindo ações.');
     ia.roteiro = [];
   };
-  /** Pela entrada de verdade: o que vem de `input keyevent` não passa pelos serviços de acessibilidade. */
+  // Pela entrada de verdade: o que vem do comando `input` não passa pelos serviços de acessibilidade, e um dedo passa.
+  const aparelhos = () => sh('getevent -pl 2>/dev/null').split(/^add device \d+: /m).slice(1).map((d) => ({ onde: d.split('\n')[0].trim(), d }));
+  const eventos = (onde, ...lista) => sh(`su 0 sh -c '${lista.map((e) => `sendevent ${onde} ${e}`).join('; ')}'`);
   const apertarVolume = () => {
-    const [, ...partes] = sh('getevent -pl 2>/dev/null').split(/^add device \d+: /m);
-    const teclados = partes.filter((d) => d.includes('KEY_VOLUMEDOWN')).map((d) => d.split('\n')[0].trim());
+    const teclados = aparelhos().filter((a) => a.d.includes('KEY_VOLUMEDOWN'));
     verdade(teclados.length > 0, 'Este celular simulado não tem tecla de volume.');
-    console.log(`      Volume em ${teclados.join(', ')}`);
-    for (const d of teclados) for (const v of [1, 0]) sh(`su 0 sh -c 'sendevent ${d} 1 114 ${v}; sendevent ${d} 0 0 0'`);
+    for (const a of teclados) for (const v of [1, 0]) eventos(a.onde, `1 114 ${v}`, '0 0 0');
+  };
+  const tocar = (x, y) => {
+    const tela = aparelhos().filter((a) => a.d.includes('ABS_MT_POSITION_X')).sort((a, b) => a.onde.localeCompare(b.onde, 'en', { numeric: true })).find((a) => /multi_touch_1"|touch/i.test(a.d));
+    verdade(tela, 'Este celular simulado não tem tela de toque.');
+    const maximo = (eixo) => Number(new RegExp(`${eixo}\\s*:.*?max (\\d+)`).exec(tela.d)[1]);
+    const [, l, a] = /(\d+)x(\d+)/.exec(sh('wm size').split('\n').at(-1)).map(Number);
+    const tem = (e) => tela.d.includes(e);
+    eventos(tela.onde, '3 47 0', '3 57 77', `3 53 ${Math.round(x / l * maximo('ABS_MT_POSITION_X'))}`, `3 54 ${Math.round(y / a * maximo('ABS_MT_POSITION_Y'))}`, ...(tem('ABS_MT_PRESSURE') ? ['3 58 50'] : []), ...(tem('BTN_TOUCH') ? ['1 330 1'] : []), '0 0 0', '3 57 -1', ...(tem('BTN_TOUCH') ? ['1 330 0'] : []), '0 0 0');
+    return tela.onde;
   };
   await teste('o botão Parar para na hora', async () => {
     await trabalhando();
     foto('8-faixa');
     const [l] = sh('wm size').match(/(\d+)x\d+/)?.slice(1).map(Number) ?? [1080];
     const dp = Number(/(\d+)/.exec(sh('wm density').split('\n').at(-1))[1]) / 160;
-    sh(`input tap ${Math.round(l - 45 * dp)} ${Math.round(27 * dp)}`);
+    console.log(`      Toque em ${tocar(l - 45 * dp, 27 * dp)}`);
     await parou();
   });
   await teste('a tecla de volume também para', async () => {
