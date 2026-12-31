@@ -88,11 +88,11 @@ export function ferramentasDeCaptura(o: { impressora: Impressora; gravador: Grav
       },
       botao: (_a, c) => (c.gravarTela ? undefined : 'Permitir gravar'),
       detalhe: async (a, c) => { await g.conferir(); return detalheDaGravacao(comEscolhas(a, c), !c.gravarTela); },
-      executar: async (a, { deposito }) => {
+      executar: async (a, { deposito, total }) => {
         const c = deposito.ler().config;
         const quer = comEscolhas(a, c);
         const r = await g.comecar(quer);
-        if (!c.gravarTela) o.lembrar();
+        if (!c.gravarTela && !total) o.lembrar();
         const ouve = [quer.som ? 'o som do PC' : '', quer.microfone ? 'o microfone' : ''].filter(Boolean).join(' e ');
         return {
           texto: `Gravando ${r.monitores > 1 ? monitorDito({ numero: r.monitor, de: r.monitores, lugar: r.lugar ?? '' }) : 'a sua tela'}${ouve ? `, com ${ouve}` : ', sem som'}. Paro sozinho em ${minutosDitos(quer.minutos)}. Para parar antes, diga "para de gravar" ou clique no aviso no alto da janela.`,

@@ -220,6 +220,6 @@ export function lerRotinas(v: unknown): Rotina[] {
     if (!nome || !passos.length || !id) return [];
     const dias = Array.isArray(r.dias) ? [...new Set(r.dias.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
     const comHora = typeof r.hora === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.hora) && dias.length > 0;
-    return [{ id, nome, passos, criadaEm: frase(r.criadaEm, 40), ligada: comHora && r.ligada !== false, ...(comHora ? { hora: r.hora!, dias } : {}), ...(typeof r.ultima === 'string' ? { ultima: r.ultima.slice(0, 10) } : {}) }];
+    return [{ id, nome, passos, criadaEm: frase(r.criadaEm, 40), ligada: comHora && r.ligada !== false, ...(comHora ? { hora: r.hora!, dias } : {}), ...(typeof r.ultima === 'string' ? { ultima: r.ultima.slice(0, 10) } : {}), ...(r.daIa === true ? { daIa: true as const } : {}) }];
   }).slice(0, MAX_ROTINAS);
 }

@@ -45,10 +45,10 @@ export function ferramentasDaCamera(w: Webcam, lembrar: () => void): Ferramenta[
     exigeSempre: (_a, c, { ia, pedido }) => { conferir(c); return cameraSempre(c) ? null : !c.verCamera ? 'É a primeira vez que eu abro a sua câmera.' : ia && !pediuCamera(pedido) ? 'Você não falou da câmera: a ideia de olhar foi minha.' : null; },
     botao: (_a, c) => (c.verCamera ? undefined : 'Permitir olhar'),
     detalhe: (_a, c) => { conferir(c); return c.verCamera ? 'Uma foto da sua webcam. Ela não é guardada neste PC.' : CAMERA_DETALHE; },
-    executar: async (_a, { deposito, sinal }) => {
+    executar: async (_a, { deposito, sinal, total }) => {
       conferir(deposito.ler().config);
       const imagem = await w.tirar(sinal);
-      if (!deposito.ler().config.verCamera) lembrar();
+      if (!deposito.ler().config.verCamera && !total) lembrar();
       return { externo: true, imagens: [imagem], legenda: AVISO_CAMERA, resumo: 'Uma foto', texto: 'Foto tirada. Ela vem na próxima mensagem.' };
     },
   }];

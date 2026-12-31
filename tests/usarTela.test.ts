@@ -297,6 +297,8 @@ describe('cuidado', () => {
   it('um "Sim" sozinho vale pelo título da janela', () => expect(cuidadoCom(['Sim'], '', 'Excluir arquivo')).toBe('apagar'));
   it('dinheiro, permissão, instalar, proteção e conta nunca vão direto', () => {
     for (const c of ['dinheiro', 'permissao', 'instalar', 'protecao', 'conta'] as const) expect(vaiDireto(c, 'compra permite instala desliga cria', true)).toBe(false);
+    for (const c of ['permissao', 'instalar', 'protecao', 'conta', 'apagar', 'enviar', 'social'] as const) expect(vaiDireto(c, 'nada disso', true, true)).toBe(true);
+    expect(vaiDireto('dinheiro', 'compra', true, true)).toBe(false);
     expect(vaiDireto('apagar', 'apaga esse arquivo', false)).toBe(false);
     expect(vaiDireto('social', 'curte esse vídeo', false)).toBe(true);
   });

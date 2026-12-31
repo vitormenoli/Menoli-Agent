@@ -77,12 +77,12 @@ export function ferramentasDeRotinas(d: { deposito: Deposito; comando(texto: str
           ...r.passos.map((p, i) => `${i + 1}. ${p}${r.livres.has(p) ? ' (com a IA)' : ''}`),
         ].filter(Boolean).join('\n');
       },
-      executar: (a, { agora }) => {
+      executar: (a, { agora, origem }) => {
         const m = montar(a);
         const { velha } = m;
         const nova: Rotina = {
           id: velha?.id ?? novoId(), nome: m.nome, passos: m.passos, criadaEm: velha?.criadaEm ?? agora().toISOString(), ligada: Boolean(m.agenda),
-          ...(m.agenda ? { ...m.agenda, ...jaFoi(m.agenda, agora()) } : {}),
+          ...(m.agenda ? { ...m.agenda, ...jaFoi(m.agenda, agora()) } : {}), ...(origem === 'ia' ? { daIa: true as const } : {}),
         };
         deposito.mudar((x) => { x.rotinas = velha ? x.rotinas.map((y) => (y.id === velha.id ? nova : y)) : [...x.rotinas, nova]; });
         const passos = `${nova.passos.length} ${nova.passos.length === 1 ? 'passo' : 'passos'}`;

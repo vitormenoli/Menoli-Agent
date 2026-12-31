@@ -129,11 +129,11 @@ describe('rodar comando', () => {
 });
 
 describe('a permissão do terminal', () => {
-  const rodar = async (autonomo: string, aceita: boolean, extra: Record<string, unknown> = {}) => {
+  const rodar = async (autonomo: string, aceita: boolean, extra: Record<string, unknown> = {}, comando = 'echo oi') => {
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { autonomo, cerebro: 'ollama', ...extra }); });
     const saidas: DoServidor[] = [];
     let i = 0;
-    const passos: Passo[] = [{ texto: '', chamadas: [{ id: 'c1', nome: 'rodar_comando', args: { comando: 'echo oi' } }] }, { texto: 'Pronto.', chamadas: [] }];
+    const passos: Passo[] = [{ texto: '', chamadas: [{ id: 'c1', nome: 'rodar_comando', args: { comando } }] }, { texto: 'Pronto.', chamadas: [] }];
     const a: Assistente = new Assistente({
       deposito, registro, nomeProvedor: (id) => id, prazoConfirmacaoMs: 2000,
       emitir: (m) => { saidas.push(m); if (m.tipo === 'confirmacao') queueMicrotask(() => a.confirmar(m.pedido.id, aceita)); },
@@ -142,6 +142,16 @@ describe('a permissão do terminal', () => {
     await a.falar('t1', 'roda echo oi no terminal');
     return saidas.flatMap((s) => (s.tipo === 'confirmacao' ? [s.pedido] : []));
   };
+
+  // Os dois comandos só escrevem na tela: se o freio falhar, nada se perde.
+  it('com o Acesso total roda direto, e o freio ainda pergunta', async () => {
+    const antes = terminal.todos().length;
+    expect(await rodar('total', false)).toHaveLength(0);
+    expect(terminal.todos()).toHaveLength(antes + 1);
+    const cartoes = await rodar('total', false, {}, 'echo format-volume');
+    expect(cartoes.map((x) => x.motivo)).toEqual([expect.stringContaining('disco inteiro')]);
+    expect(terminal.todos()).toHaveLength(antes + 1);
+  }, 30_000);
 
   it.each(['', 'sempre', 'tudo'])('pergunta sempre, com o comando inteiro (modo "%s")', async (modo) => {
     const cartoes = await rodar(modo, false);
