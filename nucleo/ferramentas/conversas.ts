@@ -16,13 +16,15 @@ export const quandoFoiDita = (iso: string, agora: Date): string => {
 };
 
 export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: string) => void): Ferramenta[] {
+  /** A conversa de quem pediu: a da janela, ou a de um terminal. */
+  const daqui = (c?: { conversas?: Conversas }) => (c?.conversas ?? conversas).aberta;
   /** Pelo código, ou pelas palavras quando só uma combina de verdade. */
-  const achar = async (a: Record<string, unknown>, agora: Date): Promise<ResumoDeConversa> => {
+  const achar = async (a: Record<string, unknown>, agora: Date, c?: { conversas?: Conversas }): Promise<ResumoDeConversa> => {
     const cru = String(a.qual ?? '').trim();
     const lista = await conversas.listar({ max: 5000 });
     if (!lista.length) throw new ErroFerramenta(NADA);
-    if (ehIdDeConversa(cru)) { const c = lista.find((x) => x.id === cru); if (c) return c; }
-    const abertas = lista.filter((x) => x.id !== conversas.aberta?.id);
+    if (ehIdDeConversa(cru)) { const esta = lista.find((x) => x.id === cru); if (esta) return esta; }
+    const abertas = lista.filter((x) => x.id !== daqui(c)?.id);
     if (/^(?:a )?(?:ultima|anterior|passada|de antes)$/.test(normalizar(cru)) && abertas.length) return [...abertas].sort((x, y) => y.mudadaEm.localeCompare(x.mudadaEm))[0]!;
     const achadas = await conversas.listar({ busca: cru, max: 6 });
     if (!achadas.length) throw new ErroFerramenta(`Não achei nenhuma conversa sobre "${cru.slice(0, 80)}".`);
@@ -46,21 +48,23 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
         dia: { type: 'string', description: 'Só as deste dia, como 2026-12-30', maxLength: 10 },
       }),
       frases: ['mostra as conversas', 'mostra as minhas conversas', 'mostra o historico', 'mostra o historico de conversas', 'abre o historico', 'abre as conversas', 'minhas conversas', 'historico de conversas', 'conversas antigas', 'conversas anteriores', 'procura nas conversas {busca}', 'procura nas conversas por {busca}'],
-      executar: async (a, { agora, origem }) => {
+      executar: async (a, ctx) => {
+        const { agora, origem } = ctx;
         const busca = String(a.busca ?? '').trim();
         const dia = /^\d{4}-\d\d-\d\d$/.test(String(a.dia ?? '')) ? String(a.dia) : '';
         if (origem !== 'ia') { mostrar(busca); return { texto: busca ? `Procurei "${busca}" nas conversas. Está na tela.` : 'Suas conversas estão na tela.' }; }
         const l = await conversas.listar({ busca, dia, max: 12 });
         if (!l.length) return { texto: busca || dia ? 'Não achei nenhuma conversa assim. Tente outra palavra.' : NADA };
-        return { externo: l.some((x) => x.externo), resumo: `${l.length} na lista`, texto: l.map((x) => `[${x.id}] ${x.titulo} (${quandoFoiDita(x.mudadaEm, agora())}, ${x.falas} falas${x.id === conversas.aberta?.id ? ', é esta conversa' : ''})${x.trecho ? `\n   ${x.trecho}` : ''}`).join('\n') };
+        return { externo: l.some((x) => x.externo), resumo: `${l.length} na lista`, texto: l.map((x) => `[${x.id}] ${x.titulo} (${quandoFoiDita(x.mudadaEm, agora())}, ${x.falas} falas${x.id === daqui(ctx)?.id ? ', é esta conversa' : ''})${x.trecho ? `\n   ${x.trecho}` : ''}`).join('\n') };
       },
     },
     {
       nome: 'ler_conversa', titulo: 'Ler uma conversa antiga', grupo: 'memoria', nivel: 'livre', soLeitura: true,
       descricao: 'Lê o que foi dito em uma conversa antiga, sem sair desta. Use depois de procurar_conversas, com o código.',
       parametros: esquema({ qual: QUAL }, ['qual']),
-      executar: async (a, { agora }) => {
-        const r = await achar(a, agora());
+      executar: async (a, ctx) => {
+        const { agora } = ctx;
+        const r = await achar(a, agora(), ctx);
         const c = await conversas.ver(r.id);
         if (!c) throw new ErroFerramenta('Não consegui ler essa conversa.');
         const tudo = c.falas.map((f) => `${f.agente ? `Pedido ao agente ${f.agente}` : f.de === 'voce' ? 'Pessoa' : 'Você'}: ${f.texto}`).join('\n\n');
@@ -75,8 +79,8 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       parametros: esquema({ qual: QUAL }, ['qual']),
       frases: ['abre a conversa sobre {qual}', 'volta para a conversa sobre {qual}', 'volta pra conversa sobre {qual}', 'continua a conversa sobre {qual}', 'retoma a conversa sobre {qual}', 'abre a conversa do {qual}', 'volta para a conversa do {qual}', 'volta pra conversa do {qual}', 'continua a conversa do {qual}', 'retoma a conversa do {qual}', 'abre a conversa da {qual}', 'volta para a conversa da {qual}', 'volta pra conversa da {qual}', 'continua a conversa da {qual}', 'retoma a conversa da {qual}', 'abre a conversa {qual}', 'volta para a conversa {qual}', 'volta pra conversa {qual}', 'continua a conversa {qual}', 'retoma a conversa {qual}'],
       executar: async (a, ctx) => {
-        const r = await achar(a, ctx.agora());
-        if (r.id === conversas.aberta?.id) return { texto: 'Já estamos nessa conversa.' };
+        const r = await achar(a, ctx.agora(), ctx);
+        if (r.id === daqui(ctx)?.id) return { texto: 'Já estamos nessa conversa.' };
         const c = await trocar(ctx, r.id);
         if (!c) throw new ErroFerramenta('Não consegui abrir essa conversa.');
         return { texto: `Voltei para "${c.titulo}", de ${quandoFoiDita(c.mudadaEm, ctx.agora())}. Pode continuar.`, resumo: c.titulo };
@@ -94,12 +98,12 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       descricao: 'Troca o nome desta conversa no histórico. Só quando a pessoa pedir.',
       parametros: esquema({ nome: { type: 'string', description: 'O nome novo', maxLength: 120 } }, ['nome']),
       frases: ['chama esta conversa de {nome}', 'chama essa conversa de {nome}', 'renomeia esta conversa para {nome}', 'renomeia essa conversa para {nome}', 'muda o nome da conversa para {nome}', 'muda o nome dessa conversa para {nome}'],
-      executar: async (a) => {
-        const { aberta } = conversas;
+      executar: async (a, ctx) => {
+        const aberta = daqui(ctx);
         if (!aberta) throw new ErroFerramenta('Esta conversa ainda não começou. Diga alguma coisa antes.');
         const { id, titulo } = aberta;
         await conversas.renomear(id, String(a.nome));
-        return { texto: `Pronto, esta conversa agora se chama "${conversas.aberta?.titulo ?? String(a.nome)}".`, desfazer: async () => { await conversas.renomear(id, titulo); return 'Voltei o nome.'; } };
+        return { texto: `Pronto, esta conversa agora se chama "${daqui(ctx)?.titulo ?? String(a.nome)}".`, desfazer: async () => { await conversas.renomear(id, titulo); return 'Voltei o nome.'; } };
       },
     },
     {
@@ -107,14 +111,14 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       descricao: 'Apaga uma conversa do histórico. Só quando a pessoa pedir. Sem dizer qual, é a de agora.',
       parametros: esquema({ qual: QUAL }),
       frases: ['apaga esta conversa', 'apaga essa conversa', 'apaga a conversa sobre {qual}', 'apaga a conversa do {qual}', 'apaga a conversa da {qual}', 'apaga a conversa {qual}'],
-      detalhe: async (a) => {
-        const r = await desta(a);
+      detalhe: async (a, _c, q) => {
+        const r = await desta(a, q);
         return `${r.titulo}\n${quandoFoiDita(r.mudadaEm, new Date())}, ${r.falas} falas`;
       },
       botao: () => 'Apagar',
       executar: async (a, ctx) => {
-        const r = await desta(a);
-        const agora = r.id === conversas.aberta?.id;
+        const r = await desta(a, ctx);
+        const agora = r.id === daqui(ctx)?.id;
         const voltar = await conversas.apagar(r.id);
         if (!voltar) throw new ErroFerramenta('Não achei mais essa conversa.');
         if (agora) await ctx.trocarConversa?.(null);
@@ -122,12 +126,12 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       },
     },
   ];
-  async function desta(a: Record<string, unknown>): Promise<ResumoDeConversa> {
-    const { aberta } = conversas;
+  async function desta(a: Record<string, unknown>, c?: { conversas?: Conversas }): Promise<ResumoDeConversa> {
+    const aberta = daqui(c);
     if (!a.qual || /^(?:esta|essa|a de agora|atual|esta conversa|essa conversa)$/.test(normalizar(String(a.qual)).trim())) {
       if (!aberta) throw new ErroFerramenta('Esta conversa ainda não começou.');
       return { id: aberta.id, titulo: aberta.titulo, mudadaEm: aberta.mudadaEm, falas: aberta.falas.length };
     }
-    return achar(a, new Date());
+    return achar(a, new Date(), c);
   }
 }

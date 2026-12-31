@@ -64,7 +64,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, agentes: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], agentes: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>

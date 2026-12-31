@@ -1,4 +1,5 @@
 import type { Agente, TrabalhoDeAgente } from './agentes';
+import type { GuiaDaPasta, Projeto } from './projetos';
 import type { FalaGuardada, ResumoDeConversa } from './conversas';
 import type { EstadoGravador } from './captura';
 import type { Edicao } from './edicao';
@@ -101,6 +102,9 @@ export interface Retrato {
   atividades: Atividade[];
   servicos: Servico[];
   /** Os agentes que a pessoa criou e o que cada um fez desde que o app abriu. */
+  projetos: Projeto[];
+  /** O projeto da conversa da janela. Vazio quando ela não é de nenhum. */
+  projeto: string;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
   /** O comando `menoli` no terminal da pessoa. */
   comandoMenoli: { existe: boolean; ligado: boolean };
@@ -183,7 +187,7 @@ export type DoCliente =
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
   /** O histórico. Sem busca, vêm as mais novas. */
-  | { tipo: 'conversas'; busca: string }
+  | { tipo: 'conversas'; busca: string; projeto?: string }
   | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
   | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
   /** Salvar em um arquivo de texto. */
@@ -217,6 +221,11 @@ export type DoCliente =
   /** Todos vêm de um clique. Com `id` em `salvar`, muda o que já existe. */
   | { tipo: 'comando_menoli'; ligar: boolean }
   | { tipo: 'fechar_administrador' }
+  | { tipo: 'projeto'; fazer: 'salvar'; id?: string; projeto: unknown }
+  /** `levar` põe a conversa de agora no projeto. `entrar` começa uma nova nele. */
+  | { tipo: 'projeto'; fazer: 'apagar' | 'entrar' | 'levar'; id: string }
+  | { tipo: 'projeto'; fazer: 'sair' }
+  | { tipo: 'projeto'; fazer: 'olhar'; pasta: string }
   | { tipo: 'agente'; fazer: 'salvar'; id?: string; agente: unknown }
   | { tipo: 'agente'; fazer: 'apagar' | 'parar'; id: string }
   | { tipo: 'agente'; fazer: 'mandar'; id: string; pedido: string }
@@ -271,7 +280,8 @@ export type DoServidor =
   | { tipo: 'conversa_limpa' }
   /** `inicio`: a página acabou de abrir, e só mostra se ainda não tiver nada. */
   | { tipo: 'conversa_aberta'; titulo: string; falas: FalaGuardada[]; inicio?: true }
-  | { tipo: 'conversas'; busca: string; itens: ResumoDeConversa[]; total: number; /** A que está aberta agora. */ atual: string }
+  | { tipo: 'guia_da_pasta'; pasta: string; existe: boolean; guia: GuiaDaPasta | null }
+  | { tipo: 'conversas'; busca: string; /** Só as deste projeto. */ projeto: string; itens: ResumoDeConversa[]; total: number; /** A que está aberta agora. */ atual: string }
   /** Algo mudou no histórico: quem está com ele aberto pergunta de novo. */
   | { tipo: 'conversas_mudaram' }
   /** Abre o histórico na tela, já com a busca. */

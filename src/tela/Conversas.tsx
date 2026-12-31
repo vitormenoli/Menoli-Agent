@@ -6,6 +6,7 @@ import type { Opiniao } from '../../nucleo/opinioes';
 import { conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
 import { Icone } from './Icones';
 import { Fontes, Fotos, Janela, Opinioes } from './Pecas';
+import { FichaDoProjeto, ProjetosNaLista, type EmEdicao } from './Projetos';
 import { copiarTexto, Texto } from './Texto';
 
 const GRUPOS = ['Fixadas', 'Hoje', 'Ontem', 'Últimos 7 dias', 'Últimos 30 dias', 'Mais antigas'] as const;
@@ -37,7 +38,10 @@ function Item({ c, aberta, aoAbrir }: { c: ResumoDeConversa; aberta: boolean; ao
   );
 }
 
-function Anteriores({ aoAbrir }: { aoAbrir: () => void }) {
+function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; aoEditar: (p: EmEdicao) => void; /** Só as conversas deste projeto. */ visto: string; aoVer: (id: string) => void }) {
+  const projeto = useEstado((s) => s.retrato?.projetos.find((p) => p.id === visto) ?? null);
+  const dentro = useEstado((s) => s.retrato?.projeto ?? '');
+  const so = projeto?.id ?? '';
   const lista = useEstado((s) => s.conversas);
   const mudaram = useEstado((s) => s.conversasMudaram);
   const pedida = useEstado((s) => s.buscaDeConversas);
@@ -46,7 +50,7 @@ function Anteriores({ aoAbrir }: { aoAbrir: () => void }) {
   const [busca, setBusca] = useState(pedida ?? '');
   const termo = busca.trim();
   useEffect(() => { if (pedida !== null) { setBusca(pedida); useEstado.setState({ buscaDeConversas: null }); } }, [pedida]);
-  useEffect(() => { const t = setTimeout(() => enviar({ tipo: 'conversas', busca: termo }), termo ? 250 : 0); return () => clearTimeout(t); }, [termo, mudaram]);
+  useEffect(() => { const t = setTimeout(() => enviar({ tipo: 'conversas', busca: termo, ...(so ? { projeto: so } : {}) }), termo ? 250 : 0); return () => clearTimeout(t); }, [termo, mudaram, so]);
   const grupos = useMemo(() => {
     if (!lista) return [];
     // A busca vem na ordem do que mais combina: separar por dia estragaria.
@@ -57,12 +61,14 @@ function Anteriores({ aoAbrir }: { aoAbrir: () => void }) {
   const total = lista?.total ?? 0;
   return (
     <aside className="anteriores">
-      <button className="nova" onClick={() => { conversaNova(); aoAbrir(); }}><Icone n="nova" />Conversa nova</button>
+      <button className="nova" onClick={() => { if (so !== dentro) enviar(so ? { tipo: 'projeto', fazer: 'entrar', id: so } : { tipo: 'projeto', fazer: 'sair' }); else conversaNova(); aoAbrir(); }}><Icone n="nova" />Conversa nova</button>
       {total > 0 && <input type="search" aria-label="Procurar nas conversas" placeholder="Procurar" value={busca} maxLength={200} onChange={(e) => setBusca(e.target.value)} />}
       <div className="lista">
+        {!termo && <ProjetosNaLista visto={projeto} aoVer={aoVer} aoEditar={aoEditar} />}
         {grupos.map(([g, l]) => <section key={g}>{g && <h3>{g}</h3>}<ul>{l.map((c) => <Item key={c.id} c={c} aberta={c.id === lista!.atual} aoAbrir={() => { if (c.id !== lista!.atual) enviar({ tipo: 'conversa', fazer: 'abrir', id: c.id }); aoAbrir(); }} />)}</ul></section>)}
         {lista?.busca === termo && termo && !lista.itens.length && <p className="nada">Nenhuma conversa com isso.</p>}
-        {lista && !total && <p className="nada">{guarda ? 'As conversas ficam guardadas aqui, para você voltar quando quiser.' : 'O histórico está desligado. Para ligar, abra Configurações, na aba Memória.'}</p>}
+        {lista && lista.projeto === so && so && !termo && !lista.itens.length && <p className="nada">Nenhuma conversa neste projeto ainda.</p>}
+        {lista && !total && !so && <p className="nada">{guarda ? 'As conversas ficam guardadas aqui, para você voltar quando quiser.' : 'O histórico está desligado. Para ligar, abra Configurações, na aba Memória.'}</p>}
         {semCensura && <p className="nada">A conversa do modo sem censura não fica guardada.</p>}
       </div>
     </aside>
@@ -121,6 +127,13 @@ function Atual() {
 export function JanelaDeConversas() {
   const temFalas = useEstado((s) => s.falas.length > 0);
   const lista = useEstado((s) => s.conversas);
+  const projetos = useEstado((s) => s.retrato?.projetos ?? []);
+  const dentro = useEstado((s) => s.retrato?.projeto ?? '');
+  const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
+  const [visto, setVisto] = useState(dentro);
+  const [ficha, setFicha] = useState<EmEdicao | null>(null);
+  // Entrou em um projeto, ou acabou de criar um: a lista mostra o que é dele.
+  useEffect(() => { if (dentro) setVisto(dentro); }, [dentro]);
   const [lado, setLado] = useState(() => useEstado.getState().buscaDeConversas !== null);
   const pedida = useEstado((s) => s.buscaDeConversas);
   useEffect(() => { if (pedida !== null) setLado(true); }, [pedida]);
@@ -133,9 +146,15 @@ export function JanelaDeConversas() {
           <button role="radio" aria-checked={!lado} onClick={() => setLado(false)}>Esta conversa</button>
           <button role="radio" aria-checked={lado} onClick={() => setLado(true)}>Anteriores</button>
         </div>
-        <Anteriores aoAbrir={() => setLado(false)} />
-        <div className="atual"><Atual />
-          {guardada && <footer className="rodape"><button onClick={() => enviar({ tipo: 'conversa', fazer: 'exportar', id: guardada })}>Salvar em um arquivo</button></footer>}
+        <Anteriores visto={visto} aoVer={setVisto} aoAbrir={() => { setFicha(null); setLado(false); }} aoEditar={(p) => { setFicha(p); setLado(false); }} />
+        <div className="atual">{ficha ? <FichaDoProjeto key={ficha.id} projeto={ficha} aoFechar={() => setFicha(null)} /> : <><Atual />
+          {(guardada || (temFalas && projetos.length > 0)) && !semCensura && <footer className="rodape">
+            {guardada && <button onClick={() => enviar({ tipo: 'conversa', fazer: 'exportar', id: guardada })}>Salvar em um arquivo</button>}
+            {temFalas && projetos.length > 0 && <label>Projeto <select value={dentro} onChange={(e) => { enviar({ tipo: 'projeto', fazer: 'levar', id: e.target.value }); if (!e.target.value) setVisto(''); }}>
+              <option value="">Nenhum</option>
+              {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select></label>}
+          </footer>}</>}
         </div>
       </div>
     </Janela>

@@ -131,7 +131,11 @@ import { comNomeFalado, MotorDeVoz } from './voz/motor';
 import { Conversas } from '../nucleo/conversas';
 import { ferramentasDeConversas } from '../nucleo/ferramentas/conversas';
 import { mexerNasConversas } from '../nucleo/telaDeConversas';
+import { ferramentasDosProjetos, mexerNosProjetos, type PartesDosProjetos } from '../nucleo/ferramentas/projetos';
 import { ConversasNaPasta } from './conversas';
+import { lerGuiaDaPasta, mesmoNome } from './projetos';
+import { guardarProjeto, lerProjeto, projetoDaPasta } from '../nucleo/projetos';
+import { normalizar } from '../nucleo/texto';
 import { ENDERECO_AO_VIVO, podeAoVivo, PROVEDOR_AO_VIVO } from '../nucleo/aoVivo';
 import { PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../nucleo/vozGoogle';
 import { ENDERECO_GOOGLE, falarGoogle, modelosDeVozGoogle, TAXA_GOOGLE } from './voz/google';
@@ -284,6 +288,7 @@ export class Aplicativo {
   /** Uma por vez: duas conversas juntas gastariam em dobro. */
   private aoVivo: ConversaAoVivo | null = null;
   readonly conversas: Conversas;
+  private readonly projetos: Omit<PartesDosProjetos, 'mostrar'>;
   /** Depois de uma falha, a voz do PC assume e o Google só é tentado de novo mais tarde. */
   private googleParadoAte = 0;
   private googleAvisado = false;
@@ -443,10 +448,19 @@ export class Aplicativo {
       if (!existe || !(await stat(caminho)).isDirectory()) throw new ErroFerramenta(`Não achei a pasta ${caminho}.`);
       return caminho;
     };
+    this.projetos = {
+      deposito, pasta: (dita) => lugares.paraLiberar(dita, false),
+      // Um projeto cuja pasta ele não pode abrir não serve para nada: escolher a pasta já libera.
+      liberar: async (pasta) => {
+        const c = deposito.ler().config;
+        if (c.acessoArquivos !== 'pc' && !c.pastasBusca.some((p) => lugares.dentro(p, pasta))) await this.naFila(() => this.configurar({ pastasBusca: [...deposito.ler().config.pastasBusca, pasta] }));
+      },
+    };
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
@@ -494,7 +508,7 @@ export class Aplicativo {
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
     this.assistente = new Assistente({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas,
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
@@ -516,11 +530,25 @@ export class Aplicativo {
       terminou: (t, { externo, uso }) => this.agenteTerminou(t, externo, uso),
     });
     this.terminais = new Terminais({
-      token: o.token, agentes: () => this.equipe, pasta: this.pastaDoAgente,
+      token: o.token, agentes: () => this.equipe, pasta: this.pastaDoAgente, conversas: () => this.conversas.irma(),
+      projeto: {
+        de: (pasta) => projetoDaPasta(deposito.ler().projetos, pasta, mesmoNome)?.nome ?? '',
+        guia: async (pasta) => (await lerGuiaDaPasta(pasta))?.arquivo ?? '',
+        criar: async (dita) => {
+          const pasta = await lugares.paraLiberar(dita, false);
+          const livre = (nome: string, n = 1): string => { const x = n > 1 ? `${nome} ${n}` : nome; return deposito.ler().projetos.some((p) => normalizar(p.nome) === normalizar(x)) ? livre(nome, n + 1) : x; };
+          const guia = await lerGuiaDaPasta(pasta);
+          const lido = lerProjeto({ nome: livre(basename(pasta)), pasta, seguirGuia: guia !== null });
+          if (!lido.ok) throw new ErroFerramenta(lido.porque);
+          const { projeto } = guardarProjeto(deposito, lido.projeto, undefined, new Date());
+          await this.projetos.liberar?.(pasta);
+          return `Pronto, esta pasta agora é o projeto "${projeto.nome}".${guia ? ` Vou seguir o ${guia.arquivo} dela.` : ''} As instruções dele ficam em Conversas, na janela do Menoli.`;
+        },
+      },
       quem: () => { const c = deposito.ler().config; return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro }; },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
-      assistente: (emitir, pasta) => new Assistente({
-        deposito, registro: this.registro, emitir, terminal: { pasta }, nomesPrivados: nomesDestePc(),
+      assistente: (emitir, pasta, conversas) => new Assistente({
+        deposito, registro: this.registro, emitir, terminal: { pasta }, conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
         nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id),
       }),
     });
@@ -1321,6 +1349,9 @@ export class Aplicativo {
         if (r) responder(r);
         return this.agendarRetrato();
       }
+      case 'projeto':
+        await mexerNosProjetos({ ...this.projetos, guia: lerGuiaDaPasta, assistente: this.assistente, responder, emitir: (r) => this.emitir(r) }, m, new Date());
+        return this.agendarRetrato();
       case 'conversas': case 'conversa':
         return mexerNasConversas(m, { conversas: this.conversas, assistente: this.assistente, nome: deposito.ler().config.nome, responder, emitir: (r) => this.emitir(r), salvar: (nome, conteudo) => responder({ tipo: 'copia', nome, conteudo }) });
       case 'habilidade': {
@@ -1482,7 +1513,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),

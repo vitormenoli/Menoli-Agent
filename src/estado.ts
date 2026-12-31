@@ -68,7 +68,9 @@ interface Estado {
   /** O texto de uma habilidade que a pessoa pediu para ver. */
   habilidade: { id: string; texto: string } | null;
   /** O histórico, com a busca que trouxe esta lista. Nulo enquanto ela não chegou. */
-  conversas: { busca: string; itens: ResumoDeConversa[]; total: number; atual: string } | null;
+  conversas: { busca: string; projeto: string; itens: ResumoDeConversa[]; total: number; atual: string } | null;
+  /** O que a última pasta digitada na ficha de um projeto tem. */
+  guiaDaPasta: Extract<DoServidor, { tipo: 'guia_da_pasta' }> | null;
   /** Muda quando algo muda no histórico: a lista aberta pede de novo. */
   conversasMudaram: number;
   /** Pedido por voz: abre o histórico já com esta busca. */
@@ -83,7 +85,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
+  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -185,7 +187,8 @@ export function receber(m: DoServidor): void {
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'conversa_limpa': return mudar(LIMPA);
     case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(reabrir(m.falas));
-    case 'conversas': return mudar({ conversas: { busca: m.busca, itens: m.itens, total: m.total, atual: m.atual } });
+    case 'conversas': return mudar({ conversas: { busca: m.busca, projeto: m.projeto, itens: m.itens, total: m.total, atual: m.atual } });
+    case 'guia_da_pasta': return mudar({ guiaDaPasta: m });
     case 'conversas_mudaram': return mudar((s) => ({ conversasMudaram: s.conversasMudaram + 1 }));
     case 'mostrar_conversas': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'conversa', buscaDeConversas: m.busca });
     case 'conectores_achados': return mudar({ achados: m.achados });

@@ -21,6 +21,7 @@ import { Conversas } from '../../nucleo/conversas';
 import { ferramentasDeConversas } from '../../nucleo/ferramentas/conversas';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
 import { mexerNasConversas } from '../../nucleo/telaDeConversas';
+import { ferramentasDosProjetos, mexerNosProjetos } from '../../nucleo/ferramentas/projetos';
 import { ConversasNoAparelho } from './conversas';
 import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
 import { ErroFerramenta, Registro } from '../../nucleo/ferramentas/registro';
@@ -123,7 +124,7 @@ export class AplicativoDoCelular {
     });
     const temMao = l.sobre.mao !== 'nao_existe';
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDaInternet({
@@ -138,7 +139,7 @@ export class AplicativoDoCelular {
       ...(temMao ? [...ferramentasDaMaozinha(this.mao), ...ferramentasDeTela(this.mao).filter((f) => f.nome === 'ver_tela')] : []),
     ]);
     this.assistente = new Assistente({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, trocouHabilidade: () => this.mandar(),
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: async () => null, mudou: () => this.mandar() }, trocouHabilidade: () => this.mandar(),
       provedor: async (id) => this.criar(id), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
       aparelho: { sistema: l.sobre.sistema, ajuda: ajudaDo(l.sobre), comando: (t, agora) => interpretarAparelho(t, agora, l.sobre.sistema) },
     });
@@ -298,6 +299,9 @@ export class AplicativoDoCelular {
       case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita); return;
       case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
       case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa();
+      case 'projeto':
+        if (m.fazer === 'entrar' || m.fazer === 'levar') this.pc.conversar(false);
+        return mexerNosProjetos({ deposito, assistente: this.assistente, responder: (r) => this.emitir(r), emitir: (r) => this.emitir(r) }, m, new Date());
       case 'conversas': case 'conversa':
         // As conversas guardadas são as daqui: abrir uma delas é voltar a falar com o celular.
         if (m.tipo === 'conversa' && m.fazer === 'abrir') this.pc.conversar(false);
@@ -410,7 +414,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
+      projeto: this.assistente.emProjeto, servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

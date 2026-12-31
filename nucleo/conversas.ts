@@ -3,6 +3,7 @@ import type { Fonte } from './internet';
 import { palavrasDe } from './lembrancas';
 import { tirarChaves } from './provedores/compativel';
 import type { Mensagem } from './provedores/tipos';
+import { ehIdDeProjeto } from './projetos';
 import { normalizar } from './texto';
 
 /** Uma fala como a tela mostra. O que a pessoa colou, as imagens e as miniaturas não ficam guardados: só a conta de quantos eram. */
@@ -16,12 +17,16 @@ export interface ConversaGuardada {
   fixa?: true;
   /** Teve conteúdo de fora: ao reabrir, a IA volta a pedir confirmação. */
   externo?: true;
+  /** O projeto em que ela começou, ou para onde a pessoa levou. */
+  projeto?: string;
+  /** Começou em um terminal, nesta pasta. */
+  pasta?: string;
   criadaEm: string;
   mudadaEm: string;
   falas: FalaGuardada[];
 }
 
-export interface ResumoDeConversa { id: string; titulo: string; mudadaEm: string; falas: number; fixa?: true; /** Onde a busca bateu. */ trecho?: string; externo?: true }
+export interface ResumoDeConversa { id: string; titulo: string; mudadaEm: string; falas: number; fixa?: true; /** Onde a busca bateu. */ trecho?: string; externo?: true; projeto?: string; pasta?: string }
 
 /** Onde as conversas moram: uma pasta no PC, um arquivo por conversa no celular. */
 export interface Prateleira {
@@ -72,11 +77,12 @@ export function lerConversa(cru: string, id: string): ConversaGuardada | null {
   return {
     id, titulo: frase(j.titulo, 120).trim() || tituloDe(falas), criadaEm: data(j.criadaEm) || mudadaEm, mudadaEm, falas,
     ...(j.renomeada === true ? { renomeada: true as const } : {}), ...(j.fixa === true ? { fixa: true as const } : {}), ...(j.externo === true ? { externo: true as const } : {}),
+    ...(ehIdDeProjeto(j.projeto) ? { projeto: j.projeto } : {}), ...(frase(j.pasta, 1000) ? { pasta: frase(j.pasta, 1000) } : {}),
   };
 }
 
 const resumir = (c: ConversaGuardada, trecho?: string): ResumoDeConversa => ({
-  id: c.id, titulo: c.titulo, mudadaEm: c.mudadaEm, falas: c.falas.length, ...(c.fixa ? { fixa: true as const } : {}), ...(c.externo ? { externo: true as const } : {}), ...(trecho ? { trecho } : {}),
+  id: c.id, titulo: c.titulo, mudadaEm: c.mudadaEm, falas: c.falas.length, ...(c.fixa ? { fixa: true as const } : {}), ...(c.externo ? { externo: true as const } : {}), ...(c.projeto ? { projeto: c.projeto } : {}), ...(c.pasta ? { pasta: c.pasta } : {}), ...(trecho ? { trecho } : {}),
 });
 const maisNovas = (a: ResumoDeConversa, b: ResumoDeConversa): number => Number(b.fixa ?? 0) - Number(a.fixa ?? 0) || b.mudadaEm.localeCompare(a.mudadaEm);
 
@@ -97,25 +103,30 @@ function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; po
   return { trecho: `${onde > 0 ? '…' : ''}${pedaco}${onde + 140 < cru.length ? '…' : ''}`, pontos };
 }
 
-export interface Par { voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string }
+export interface Par { voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
+
+/** O que as conversas abertas ao mesmo tempo dividem: a lista e a vez de mexer no disco. */
+interface Comum { eventos: Eventos<{ mudou: null }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
 
 /** O histórico: cada conversa em um arquivo, só neste aparelho. A que está aberta também fica na memória. */
 export class Conversas {
-  readonly eventos = new Eventos<{ mudou: null }>();
-  private resumos: Map<string, ResumoDeConversa> | null = null;
-  private lendo: Promise<Map<string, ResumoDeConversa>> | null = null;
   private atual: ConversaGuardada | null = null;
-  private fila: Promise<unknown> = Promise.resolve();
 
   /** `ligado`: a pessoa quer que as conversas fiquem guardadas. */
-  constructor(private readonly onde: Prateleira, private readonly ligado: () => boolean) {}
+  constructor(private readonly onde: Prateleira, private readonly ligado: () => boolean, private readonly comum: Comum = { eventos: new Eventos(), resumos: null, lendo: null, fila: Promise.resolve(), todas: new Set() }) { comum.todas.add(this); }
+
+  get eventos(): Eventos<{ mudou: null }> { return this.comum.eventos; }
+  /** Outra conversa aberta ao mesmo tempo, como a de um terminal, no mesmo histórico. */
+  irma(): Conversas { return new Conversas(this.onde, this.ligado, this.comum); }
+  /** O terminal fechou: a conversa dele continua no disco. */
+  soltar(): void { this.comum.todas.delete(this); this.atual = null; }
 
   /** A conversa de agora, com o que já foi dito. Nula quando ela ainda não começou. */
   get aberta(): Readonly<ConversaGuardada> | null { return this.atual; }
 
-  private naVez<T>(fn: () => Promise<T>): Promise<T> { const p = this.fila.then(fn, fn); this.fila = p.catch(() => undefined); return p; }
+  private naVez<T>(fn: () => Promise<T>): Promise<T> { const p = this.comum.fila.then(fn, fn); this.comum.fila = p.catch(() => undefined); return p; }
   /** Espera o que ainda está indo para o disco. */
-  async assentar(): Promise<void> { await this.fila; }
+  async assentar(): Promise<void> { await this.comum.fila; }
 
   nova(): void { if (this.atual) { this.atual = null; this.eventos.emitir('mudou', null); } }
 
@@ -124,7 +135,7 @@ export class Conversas {
     const quando = p.quando.toISOString();
     const antes = this.atual;
     if (!antes || antes.falas.length >= MAX_FALAS) {
-      this.atual = { id: novoIdDeConversa(p.quando), titulo: '', criadaEm: quando, mudadaEm: quando, falas: [], ...(antes ? { titulo: `${antes.titulo.slice(0, 100)} (continuação)`, renomeada: true as const, ...(antes.externo ? { externo: true as const } : {}) } : {}) };
+      this.atual = { id: novoIdDeConversa(p.quando), titulo: '', criadaEm: quando, mudadaEm: quando, falas: [], ...(p.projeto ? { projeto: p.projeto } : {}), ...(p.pasta ? { pasta: p.pasta } : {}), ...(antes ? { titulo: `${antes.titulo.slice(0, 100)} (continuação)`, renomeada: true as const, ...(antes.externo ? { externo: true as const } : {}) } : {}) };
     }
     const c = this.atual!;
     c.falas.push(
@@ -151,23 +162,25 @@ export class Conversas {
 
   private gravar(c: ConversaGuardada): void {
     const texto = JSON.stringify(c, null, 1);
-    this.resumos?.set(c.id, resumir(c));
+    this.comum.resumos?.set(c.id, resumir(c));
     void this.naVez(() => this.onde.guardar(c.id, texto)).catch((e: unknown) => console.error('[conversas] Não consegui guardar:', e instanceof Error ? e.name : 'erro'));
   }
   private async sumir(id: string): Promise<void> {
-    this.resumos?.delete(id);
+    this.comum.resumos?.delete(id);
     await this.naVez(() => this.onde.apagar(id));
   }
 
   private async ler(id: string): Promise<ConversaGuardada | null> {
     if (!ehIdDeConversa(id)) return null;
-    if (this.atual?.id === id) return this.atual;
+    // Aberta em dois lugares, é a mesma: o que um disser aparece no outro.
+    const aberta = [...this.comum.todas].find((x) => x.atual?.id === id)?.atual;
+    if (aberta) return aberta;
     const cru = await this.naVez(() => this.onde.ler(id));
     return cru === null ? null : lerConversa(cru, id);
   }
 
   private async cada(fn: (c: ConversaGuardada) => void): Promise<void> {
-    await this.fila;
+    await this.comum.fila;
     const ids = (await this.onde.ids()).filter(ehIdDeConversa);
     let i = 0;
     await Promise.all(Array.from({ length: Math.min(JUNTOS, ids.length) }, async () => {
@@ -181,23 +194,23 @@ export class Conversas {
   }
 
   private indice(): Promise<Map<string, ResumoDeConversa>> {
-    if (this.resumos) return Promise.resolve(this.resumos);
+    if (this.comum.resumos) return Promise.resolve(this.comum.resumos);
     // Duas telas abrindo o histórico ao mesmo tempo leem a pasta uma vez só.
-    this.lendo ??= (async () => {
+    this.comum.lendo ??= (async () => {
       const m = new Map<string, ResumoDeConversa>();
       await this.cada((c) => m.set(c.id, resumir(c)));
-      if (this.atual && this.ligado()) m.set(this.atual.id, resumir(this.atual));
-      this.resumos = m;
+      if (this.ligado()) for (const { atual } of this.comum.todas) if (atual) m.set(atual.id, resumir(atual));
+      this.comum.resumos = m;
       return m;
-    })().finally(() => { this.lendo = null; });
-    return this.lendo;
+    })().finally(() => { this.comum.lendo = null; });
+    return this.comum.lendo;
   }
 
   async quantas(): Promise<number> { return (await this.indice()).size; }
 
   /** `dia`, como "2026-12-30", no horário de quem usa. Com busca, as que mais combinam primeiro; sem ela, as fixas e depois as mais novas. */
-  async listar({ busca = '', dia = '', max = 200 }: { busca?: string; dia?: string; max?: number } = {}): Promise<ResumoDeConversa[]> {
-    const doDia = (r: ResumoDeConversa): boolean => { if (!dia) return true; const d = new Date(r.mudadaEm); return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}` === dia; };
+  async listar({ busca = '', dia = '', max = 200, projeto, pasta }: { busca?: string; dia?: string; max?: number; /** Só as deste projeto. */ projeto?: string; /** Só as de um terminal nesta pasta. */ pasta?: string } = {}): Promise<ResumoDeConversa[]> {
+    const doDia = (r: ResumoDeConversa): boolean => { if ((projeto && r.projeto !== projeto) || (pasta !== undefined && r.pasta !== pasta)) return false; if (!dia) return true; const d = new Date(r.mudadaEm); return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}` === dia; };
     // Sem o fim da palavra, "reuniões" acha "reunião".
     const palavras = [...new Set(palavrasDe(busca).map((p) => (p.length > 6 ? p.slice(0, -2) : p)))];
     if (!palavras.length) return busca.trim() ? [] : [...(await this.indice()).values()].filter(doDia).sort(maisNovas).slice(0, max);
@@ -232,13 +245,15 @@ export class Conversas {
     const t = titulo.replace(/\s+/g, ' ').trim().slice(0, 120);
     return t ? this.mexer(id, (c) => { c.titulo = t; c.renomeada = true; }) : Promise.resolve(false);
   }
+  /** Leva para um projeto, ou tira de um quando é vazio. */
+  mover(id: string, projeto: string): Promise<boolean> { return this.mexer(id, (c) => { if (projeto) c.projeto = projeto; else delete c.projeto; }); }
   fixar(id: string, sim: boolean): Promise<boolean> { return this.mexer(id, (c) => { if (sim) c.fixa = true; else delete c.fixa; }); }
 
   /** Devolve como voltar atrás. Nulo quando ela não existe. */
   async apagar(id: string): Promise<(() => void) | null> {
     const c = await this.ler(id);
     if (!c) return null;
-    if (this.atual?.id === id) this.atual = null;
+    for (const x of this.comum.todas) if (x.atual?.id === id) x.atual = null;
     await this.sumir(id);
     this.eventos.emitir('mudou', null);
     return () => { this.gravar(c); this.eventos.emitir('mudou', null); };
@@ -247,7 +262,7 @@ export class Conversas {
   /** Sem volta: só sai de um clique que diz isso. */
   async apagarTodas(): Promise<number> {
     const ids = (await this.naVez(() => this.onde.ids())).filter(ehIdDeConversa);
-    this.atual = null;
+    for (const x of this.comum.todas) x.atual = null;
     for (const id of ids) await this.sumir(id);
     this.eventos.emitir('mudou', null);
     return ids.length;

@@ -106,7 +106,8 @@ async function main(): Promise<void> {
     const m = JSON.parse(String(cru)) as ParaTerminal;
     switch (m.tipo) {
       case 'recusado': return desistir(m.porque);
-      case 'pronto': pronto = true; return void conversar(m.nome, m.ia);
+      case 'pronto': pronto = true; return void conversar(m);
+      case 'projeto': linha(semComandos(m.texto)); return listou?.();
       case 'agentes': mostrarAgentes(m.agentes); return listou?.();
       case 'passo': return aviso(fraco(`· ${semComandos(m.titulo)}`));
       case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
@@ -130,13 +131,17 @@ async function main(): Promise<void> {
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
     mandar({ tipo: 'falar', id: randomUUID(), texto, ...(anexos.length ? { anexos: anexos.splice(0) } : {}) });
   });
-  const listar = (): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar({ tipo: 'agentes' }); });
+  const listar = (tipo: 'agentes' | 'projeto' = 'agentes'): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar({ tipo }); });
 
-  const conversar = async (nome: string, ia: string): Promise<void> => {
+  const conversar = async ({ nome, ia, projeto, guia, continua }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
     if (uso.fazer === 'agentes') { await listar(); return sair(0); }
+    if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
     if (uso.fazer === 'pedido') return sair(await pedir(uso.texto) ? 0 : 1);
-    linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}`)}`);
+    linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}${projeto ? `, no projeto ${semComandos(projeto)}` : ''}`)}`);
     linha(fraco('Escreva o pedido. /nova recomeça, /agentes mostra os seus agentes, /sair fecha.'));
+    if (guia) linha(fraco(`Esta pasta tem um ${semComandos(guia)}. Para eu seguir as instruções dele, escreva /projeto.`));
+    if (continua) linha(`\n${fraco(`Continuando "${semComandos(continua.titulo)}". O último trecho:`)}\n${semComandos(continua.ultima).trim()}`);
+    else if (continua === null) linha(fraco('Não achei uma conversa desta pasta, então esta é nova.'));
     for (;;) {
       escrever(`\n${pinta('32', '>')} `);
       const l = (await proximaLinha())?.trim();
@@ -144,12 +149,13 @@ async function main(): Promise<void> {
       if (!l) continue;
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
       if (/^\/agentes$/i.test(l)) { await listar(); continue; }
+      if (/^\/projeto$/i.test(l)) { await listar('projeto'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); continue; }
       if (/^\/\S*$/.test(l)) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };
-  s.on('open', () => mandar({ tipo: 'entrar', token: sessao.token, pasta: process.cwd() }));
+  s.on('open', () => mandar({ tipo: 'entrar', token: sessao.token, pasta: process.cwd(), ...('continuar' in uso && uso.continuar ? { continuar: true } : {}) }));
 }
 
 main().catch(() => desistir('Algo deu errado aqui. Tente de novo.'));

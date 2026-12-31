@@ -21,6 +21,7 @@ import { avisoDeAgente, paraAIa, type ConversaGuardada, type Conversas } from '.
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
+import { instrucaoDoProjeto, projetoDaPasta, type GuiaDaPasta, type Projeto } from './projetos';
 import type { DoServidor } from './protocolo';
 import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './provedores/tipos';
@@ -60,6 +61,8 @@ export interface Dependencias {
   registro: Registro;
   /** O histórico. O modo sem censura e a conversa de longe não entram nele. */
   conversas?: Conversas;
+  /** Os projetos da pessoa. `guia` lê o arquivo de instruções da pasta, quando ela deixou. */
+  projetos?: { guia(pasta: string): Promise<GuiaDaPasta | null>; mudou?(): void; /** No Windows e no Mac, maiúscula e minúscula são o mesmo nome. */ mesmoNome?(a: string, b: string): boolean };
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
   provedor(id: string): Promise<Provedor>;
   nomeProvedor(id: string): string;
@@ -435,8 +438,53 @@ export class Assistente {
     this.jaFeito = [];
     this.ultimoGuardado = null;
     this.conversa = outraConversa();
+    this.guia = null;
     // O modo sem censura começa do zero sem fechar a conversa normal, que espera ele acabar.
     if (!this.semCensura) this.d.conversas?.nova();
+  }
+
+  // -------------------------------------------------------------- projetos
+
+  private projeto = '';
+  /** O arquivo de instruções fica igual a conversa inteira: relido a cada pedido, a IA teria que reler tudo. */
+  private guia: { de: string; texto: Promise<GuiaDaPasta | null> } | null = null;
+  get emProjeto(): string { return this.projetoDeAgora()?.id ?? ''; }
+
+  private projetoDeAgora(): Projeto | null {
+    if (!this.d.projetos) return null;
+    const { projetos } = this.d.deposito.ler();
+    const escolhido = projetos.find((p) => p.id === this.projeto);
+    if (escolhido) return escolhido;
+    const pasta = this.d.terminal?.pasta();
+    return pasta ? projetoDaPasta(projetos, pasta, this.d.projetos.mesmoNome) : null;
+  }
+  private guiaDe(p: Projeto): Promise<GuiaDaPasta | null> {
+    if (!p.pasta || !p.seguirGuia) return Promise.resolve(null);
+    const de = `${p.id} ${p.pasta}`;
+    if (this.guia?.de !== de) this.guia = { de, texto: this.d.projetos!.guia(p.pasta).catch(() => null) };
+    return this.guia.texto;
+  }
+  private definirProjeto(id: string): void {
+    if (this.projeto === id) return;
+    this.projeto = id;
+    this.d.projetos?.mudou?.();
+  }
+
+  /** Começa uma conversa nova dentro do projeto, ou fora de todos quando é vazio. Não interrompe o pedido em andamento. */
+  irParaProjeto(id: string): boolean {
+    if (id && !this.d.deposito.ler().projetos.some((p) => p.id === id)) return false;
+    if (this.semCensura) throw new ErroFerramenta('Desligue o modo sem censura antes de abrir um projeto.');
+    this.esquecerConversa();
+    this.definirProjeto(id);
+    return true;
+  }
+  /** Leva a conversa de agora para o projeto, sem começar outra. */
+  async levarParaProjeto(id: string): Promise<void> {
+    if (this.semCensura || (id && !this.d.deposito.ler().projetos.some((p) => p.id === id))) return;
+    this.guia = null;
+    this.definirProjeto(id);
+    const { conversas } = this.d;
+    if (conversas?.aberta) await conversas.mover(conversas.aberta.id, id);
   }
 
   /** Volta para uma conversa guardada. Não interrompe o pedido em andamento: ele pode ser o próprio "abre aquela conversa". */
@@ -451,6 +499,7 @@ export class Assistente {
     this.historico = paraAIa(c, FICAM);
     this.temExterno = c.externo === true;
     this.retomada = c.mudadaEm;
+    this.definirProjeto(c.projeto ?? '');
     // O relatório de um agente não é um pedido: o último que dá para corrigir é o de antes dele.
     const pedido = this.historico[c.falas.slice(-2 * FICAM).findLastIndex((f) => f.de === 'voce' && !f.agente)];
     this.ultimoGuardado = pedido ? { id: '', pedido } : null;
@@ -536,7 +585,7 @@ export class Assistente {
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
     const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], imagens: [], completar: [], feito: [], sozinho: 0, controle: new AbortController(), origem };
-    const pasta = this.d.terminal?.pasta();
+    const pasta = this.d.terminal?.pasta() || (turno.separado ? '' : this.projetoDeAgora()?.pasta);
     if (pasta) turno.pasta = pasta;
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
@@ -573,7 +622,7 @@ export class Assistente {
       const r = await this.usar(turno, p.acao, p.args);
       if (turno.controle.signal.aborted) return;
       // "Abre o negócio lá" virou nome de programa e não existe. A IA tem a conversa e entende melhor.
-      if (r.erro && pedidos.length === 1 && (['abrir_programa', 'abrir_criado', 'ler_reuniao'].includes(p.acao) || (p.acao === 'tirar_print' && p.args.programa !== undefined)) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
+      if (r.erro && pedidos.length === 1 && (['abrir_programa', 'abrir_criado', 'abrir_projeto', 'ler_reuniao'].includes(p.acao) || (p.acao === 'tirar_print' && p.args.programa !== undefined)) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
       if (r.paraIa) guardadas.set(falas.length, r.paraIa);
       falas.push(r.texto);
       if (r.fala) emVoz.push(r.fala);
@@ -608,7 +657,8 @@ export class Assistente {
   private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
-    const extras = (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const projeto = turno.separado ? null : this.projetoDeAgora();
+    const extras = (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
@@ -832,7 +882,7 @@ export class Assistente {
     const externo = turno.origem === 'ia' && this.temExterno;
     // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
     const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && f.grupo !== 'conectores' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
-    const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
+    const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos, ...(this.d.conversas ? { conversas: this.d.conversas } : {}) };
     const pedida = !turno.separado && f.liberada?.(v.args, config, quando) === true;
     // Se a pessoa mudou uma ferramenta livre para perguntar, ela quer ver o cartão sempre.
     if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
@@ -843,7 +893,7 @@ export class Assistente {
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
       exigencia = total ? (await f.freio?.(v.args, config)) ?? null : (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
-      if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config)) ?? Object.values(v.args).join(' · ');
+      if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config, quando)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
       return { texto: e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`, erro: true };
@@ -867,7 +917,7 @@ export class Assistente {
     this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null) => { turno.trocou = true; if (c === null) { this.esquecerConversa(); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null) => { turno.trocou = true; if (c === null) { this.esquecerConversa(); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
         perguntar: (p) => this.pedirConfirmacao(turno, p),
         coladas: () => this.coladas(turno),
@@ -1123,7 +1173,7 @@ export class Assistente {
     if (this.historico.length > 2 * MAX_TURNOS) this.historico = this.historico.slice(-2 * FICAM);
     if (!turno.separado) {
       this.d.conversas?.anotar({
-        voce: usuario, assistente, quando: this.agora(), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
+        voce: usuario, assistente, quando: this.agora(), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
         ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}),
       });
     }

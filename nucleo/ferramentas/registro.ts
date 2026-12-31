@@ -1,7 +1,7 @@
 import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
 import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
-import type { ConversaGuardada } from '../conversas';
+import type { ConversaGuardada, Conversas } from '../conversas';
 import type { Deposito } from '../deposito';
 import { conferirDeFora } from '../conectores/esquema';
 import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
@@ -29,6 +29,12 @@ export interface Contexto {
   total?: true;
   /** Abre uma conversa guardada, ou começa uma nova quando é nulo. Este pedido não entra em nenhuma das duas. */
   trocarConversa?(id: string | null): Promise<Readonly<ConversaGuardada> | null>;
+  /** Entra em um projeto, ou sai dele quando é nulo. Começa uma conversa nova, como `trocarConversa`. */
+  trocarProjeto?(id: string | null): void;
+  /** O projeto desta conversa, se houver. */
+  projeto?: string;
+  /** O histórico desta conversa: o terminal tem a conversa dele. */
+  conversas?: Conversas;
   /** A IA está agindo com conteúdo de fora na conversa. */
   externo?: true;
   /** A pasta de trabalho deste pedido, quando há uma. */
@@ -87,6 +93,8 @@ export interface Quando {
   conversa: number;
   /** Endereços que a pesquisa trouxe ou que já foram lidos nesta conversa. */
   vistos: ReadonlySet<string>;
+  /** O histórico desta conversa. */
+  conversas?: Conversas;
 }
 
 export interface Ferramenta {
@@ -130,7 +138,7 @@ export interface Ferramenta {
   /** Falso: a frase que chamou esta ferramenta deve ser outra coisa, então quem responde é a IA, se houver. */
   pronta?(): boolean;
   /** Frase mostrada no pedido de confirmação. */
-  detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
+  detalhe?(args: Args, config: Readonly<Config>, quando?: Quando): string | Promise<string>;
   /** A pessoa já deixou, com um clique, e este pedido é dela: não pergunta de novo, nem com conteúdo de fora na conversa. O que ela bloqueou continua bloqueado. */
   liberada?(args: Args, config: Readonly<Config>, quando: Quando): boolean;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */

@@ -1,6 +1,7 @@
 import type { Assistente } from './assistente';
 import { ehIdDeConversa, emTexto, nomeDeArquivo, type Conversas } from './conversas';
 import { ErroFerramenta } from './ferramentas/registro';
+import { ehIdDeProjeto } from './projetos';
 import type { DoCliente, DoServidor } from './protocolo';
 
 type Pedido = Extract<DoCliente, { tipo: 'conversas' | 'conversa' }>;
@@ -10,7 +11,8 @@ export async function mexerNasConversas(m: Pedido, d: { conversas: Conversas; as
   const { conversas, assistente } = d;
   if (m.tipo === 'conversas') {
     const busca = typeof m.busca === 'string' ? m.busca.slice(0, 200) : '';
-    return d.responder({ tipo: 'conversas', busca, itens: await conversas.listar({ busca, max: 300 }), total: await conversas.quantas(), atual: conversas.aberta?.id ?? '' });
+    const projeto = ehIdDeProjeto(m.projeto) ? m.projeto : '';
+    return d.responder({ tipo: 'conversas', busca, projeto, itens: await conversas.listar({ busca, projeto, max: 300 }), total: await conversas.quantas(), atual: conversas.aberta?.id ?? '' });
   }
   const limpar = (): void => { assistente.novaConversa(); d.emitir({ tipo: 'conversa_limpa' }); };
   if (m.fazer === 'voltar_um') return assistente.voltarUm(String(m.id));

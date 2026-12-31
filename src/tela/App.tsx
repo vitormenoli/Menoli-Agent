@@ -19,6 +19,7 @@ import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas } from './Conversas';
 import { Fontes, Fotos, Medidor, Opinioes } from './Pecas';
+import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
@@ -325,6 +326,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   return (
     <div className="comando">
       {noCelular && <ComQuem />}
+      <NoProjeto />
       {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
