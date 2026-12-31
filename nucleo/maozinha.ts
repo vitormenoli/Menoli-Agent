@@ -59,6 +59,10 @@ export interface Mexedor {
   /** Sem número, o monitor da primeira janela que não é do Menoli. */
   olhar(monitor?: number, comAlvos?: boolean): Promise<Vista>;
   ponto(p: Lugar): Promise<NoPonto>;
+  /** A janela da frente e o que está em foco nela: é o que o Enter e o espaço vão apertar. */
+  foco(): Promise<NoPonto>;
+  /** Põe a janela na frente, sem mudar o tamanho nem o lugar. Restaura se estiver minimizada. */
+  trazer(janela: string): Promise<void>;
   clicar(p: Lugar, jeito: Clique, janela: string): Promise<void>;
   /** Segura, leva pelo caminho em `ms` e solta. */
   arrastar(de: Lugar, ate: Lugar, ms: number, janela: string): Promise<void>;
@@ -75,7 +79,7 @@ export interface Mexedor {
 
 /** Só estas teclas existem. Nada de Windows, Alt+F4, Ctrl+W nem atalho que apague ou feche. */
 export const TECLAS = [
-  'enter', 'esc', 'tab', 'shift+tab', 'espaco', 'backspace', 'delete', 'cima', 'baixo', 'esquerda', 'direita', 'home', 'end', 'pageup', 'pagedown', 'shift',
+  'enter', 'shift+enter', 'esc', 'tab', 'shift+tab', 'espaco', 'backspace', 'delete', 'cima', 'baixo', 'esquerda', 'direita', 'home', 'end', 'pageup', 'pagedown', 'shift',
   'ctrl+a', 'ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+f', 'ctrl+s', 'ctrl+tab', 'ctrl+shift+tab',
   ...'abcdefghijklmnopqrstuvwxyz0123456789',
 ] as const;
