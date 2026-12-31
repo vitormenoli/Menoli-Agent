@@ -28,6 +28,8 @@ interface Fontes {
   mudou?(): void;
   /** A pessoa desligou a câmera pelo ícone perto do relógio. */
   desligou?(): void;
+  /** A pessoa clicou em Esconder na imagem do canto. */
+  escondeu?(): void;
 }
 
 /** Pede a foto ao aplicativo, uma de cada vez, e cuida da câmera que fica ligada. A imagem passa pela memória e não é guardada. */
@@ -36,7 +38,7 @@ export class WebcamDoPc implements Webcam {
   private espera: { n: number; fim(r: { foto?: string; erro?: string }): void } | null = null;
   private agora: EstadoDaCamera = CAMERA_DESLIGADA;
   /** Qual câmera foi pedida ao aplicativo, e quando. */
-  private aberta: { camera: number; em: number } | null = null;
+  private aberta: { camera: number; em: number; naTela: boolean } | null = null;
   private relogio: NodeJS.Timeout | null = null;
   private olhando: Promise<void> | null = null;
   private insiste = false;
@@ -62,6 +64,7 @@ export class WebcamDoPc implements Webcam {
       return;
     }
     if (this.aberta && this.aberta.camera !== this.o.qual()) this.abrir();
+    else if (this.aberta && this.aberta.naTela !== this.naTela) { this.aberta.naTela = this.naTela; this.o.pedir!({ fazer: 'mostrar', naTela: this.naTela }); }
     this.relogio ??= setInterval(() => void this.olhar(), OLHADA).unref();
     void this.olhar();
   }
@@ -115,6 +118,8 @@ export class WebcamDoPc implements Webcam {
 
   private quer(): boolean { return this.pronta && this.existe && this.o.cfg !== undefined && cameraSempre(this.o.cfg()) && !this.o.semVez?.(); }
 
+  private get naTela(): boolean { return this.o.cfg?.().cameraNaTela === true; }
+
   private async conferir(): Promise<void> {
     const lista = await this.o.programas?.().catch(() => '') ?? '';
     if (!this.quer()) return;
@@ -134,8 +139,9 @@ export class WebcamDoPc implements Webcam {
   }
 
   private abrir(): void {
-    this.aberta = { camera: this.o.qual(), em: Date.now() };
-    this.o.pedir!({ fazer: 'ligar', camera: this.aberta.camera });
+    const { naTela } = this;
+    this.aberta = { camera: this.o.qual(), em: Date.now(), naTela };
+    this.o.pedir!({ fazer: 'ligar', camera: this.aberta.camera, naTela });
     // Uma nova tentativa não troca o motivo na tela por um "abrindo" a cada vez.
     if (!this.falhas) this.mudar({ etapa: 'abrindo', motivo: '' });
   }
@@ -145,6 +151,7 @@ export class WebcamDoPc implements Webcam {
   private daLigada(o: unknown, erro: unknown): void {
     if (o === 'pronto') { this.pronta = true; return this.ajustar(); }
     if (o === 'desligou') return this.o.desligou?.();
+    if (o === 'escondeu') return this.o.escondeu?.();
     if (!this.aberta) return;
     if (o === 'abriu') { this.falhas = this.tentarEm = 0; this.mudar({ etapa: 'ligada', motivo: '' }); }
     else if (o === 'falhou') this.falhou(typeof erro === 'string' && erro ? erro.slice(0, 300) : 'Não consegui abrir a câmera.');

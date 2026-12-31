@@ -61,7 +61,7 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
       conferir(config, objetivo);
       if (!config.usarTela) f.lembrar();
       const fim = await new Operador({
-        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), mexedor: f.mexedor(), mostrar: f.mostrar(), sinal: ctx.sinal, naoPode: f.naoPode,
+        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), mexedor: f.mexedor(), mostrar: f.mostrar(), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
         ...(ctx.pensar && !semOlhos(config) ? { pensar: ctx.pensar } : {}),
         perguntar: (p) => ctx.perguntar!(p), abrir: (o) => abrir(o, ctx.chamar!), contar: (t) => ctx.contar?.(t),
         dormir: (ms) => f.dormir(ms, ctx.sinal), agora: () => ctx.agora().getTime(),

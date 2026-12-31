@@ -325,6 +325,24 @@ describe('no servidor', () => {
     m.fim(); expect(p.semPoder()).toBe('');
     expect(mandados.map((x) => x.fazer)).toEqual(['comecar', 'ir', 'esc', 'fim']);
   });
+  it('um pedido inteiro, do que a pessoa diz até o clique, com a mãozinha de verdade no meio', async () => {
+    const { p, mandados } = montar({ prazoMs: 1000, mandar: (x: { fazer: string; n?: number }) => { mandados.push(x as never); if (x.fazer === 'comecar') p.receber({ fazer: 'pronta' }); if (x.fazer === 'esc') p.receber({ fazer: 'ok', n: x.n }); } });
+    const respostas: DoServidor[] = [];
+    const b = new Assistente({
+      deposito, nomeProvedor: (i) => i, registro: new Registro([...ferramentasDaMaozinha(p), ...ferramentasDoPc(pc)]), emitir: (m) => { respostas.push(m); },
+      provedor: async (id) => ({ id, listarModelos: async () => [], passo: async () => passos.shift() as Passo }),
+    });
+    tela.alvos = [alvo('Salvar', 10), alvo('Nome', 200, { tipo: 'campo' })];
+    await b.falar('1', 'clica em Salvar');
+    passos = [usa(['escrever', { alvo: 2, texto: 'Ana' }], ['clicar', { alvo: 1, o_que: 'salvar' }]), pronto('Salvei.')];
+    await b.falar('2', 'usa a sua mãozinha e preenche o nome com Ana');
+    expect(tela.feito.filter((f) => !f.startsWith('trazer'))).toEqual(['um Salvar', 'um Nome', 'escrever Ana', 'um Salvar']);
+    expect(mandados.filter((m) => m.fazer === 'comecar' || m.fazer === 'fim').map((m) => m.fazer)).toEqual(['comecar', 'fim', 'comecar', 'fim']);
+    expect(respostas.flatMap((r) => (r.tipo === 'resposta' ? [r.texto] : [])).join(' ')).toContain('Salvei.');
+    tela.janelas = [janela('1', 'Bitwarden')];
+    await b.falar('3', 'clica em Salvar');
+    expect(tela.feito.filter((f) => f === 'um Salvar')).toHaveLength(2);
+  });
   it('sai da própria foto, menos com alguém gravando, para não piscar no vídeo', async () => {
     const { p, fotos, gravar } = montar();
     await p.mexedor().olhar(); expect(fotos).toEqual([true, false]);

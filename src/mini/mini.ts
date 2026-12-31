@@ -3,6 +3,7 @@ import './mini.css';
 import { MINI_VAZIA, type EstadoMini } from '../../nucleo/mini';
 import { nivelDoLimite, porCento } from '../../nucleo/limites';
 import { tempoDaMarca } from '../../nucleo/gravacao';
+import { arrastavel } from './arrastar';
 import { pintorDe } from './personagem';
 
 const LADO = 110;
@@ -98,25 +99,4 @@ parar.addEventListener('click', () => ponte?.pararDitado());
 pausar.addEventListener('click', () => ponte?.reuniao(e.reuniao?.desde ? 'pausar' : 'continuar'));
 terminar.addEventListener('click', () => ponte?.reuniao('terminar'));
 mini.addEventListener('dblclick', (ev) => { if (!botao(ev.target)) ponte?.voltar(); });
-
-// Arrastar pela área do Electron engoliria o clique duplo e o passar do mouse.
-let pegou: { x: number; y: number; andou: boolean } | null = null;
-mini.addEventListener('pointerdown', (ev) => {
-  if (ev.button !== 0 || botao(ev.target)) return;
-  pegou = { x: ev.screenX, y: ev.screenY, andou: false };
-  mini.setPointerCapture(ev.pointerId);
-});
-mini.addEventListener('pointermove', (ev) => {
-  if (!pegou) return;
-  if (!pegou.andou) {
-    // Um clique que treme não é arrastar.
-    if (Math.hypot(ev.screenX - pegou.x, ev.screenY - pegou.y) < 4) return;
-    pegou.andou = true;
-    mini.classList.add('pega');
-    ponte?.arrastar('comeca');
-  }
-  ponte?.arrastar('move');
-});
-const soltar = () => { if (pegou?.andou) ponte?.arrastar('fim'); pegou = null; mini.classList.remove('pega'); };
-mini.addEventListener('pointerup', soltar);
-mini.addEventListener('pointercancel', soltar);
+arrastavel(mini, (fase) => ponte?.arrastar(fase));

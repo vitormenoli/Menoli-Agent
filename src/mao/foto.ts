@@ -1,4 +1,5 @@
 import '@fontsource-variable/space-grotesk';
+import { arrastavel } from '../mini/arrastar';
 import { abrirCamera, motivo } from './webcam';
 
 /** A webcam abre escura e clareia aos poucos: espera a luz parar de mudar, sem passar disto. */
@@ -25,15 +26,38 @@ function fotografar(imagem: CanvasImageSource, largura: number, altura: number):
   return foto.toDataURL('image/jpeg', 0.85).split(',')[1]!;
 }
 
-/** Segura a câmera aberta, sem mostrar nem guardar nada, e entrega uma foto de agora quando pedem. */
+/** Sem o espelho na tela, a câmera trabalha menos. */
+const QUADROS = { naTela: 30, escondida: 15 };
+
+/** Segura a câmera aberta, sem guardar nada, e entrega uma foto de agora quando pedem. Com `naTela`, a pessoa se vê no canto, como em um espelho. */
 export function ficarLigada(app: NonNullable<Window['menoliMao']>): void {
+  const caixa = document.getElementById('espelho')!;
+  const video = document.getElementById('eu') as HTMLVideoElement;
   let faixa: MediaStreamTrack | null = null;
+  let naTela = false;
+  const mostrar = (): void => {
+    caixa.hidden = !naTela;
+    if (!faixa) return;
+    video.srcObject = naTela ? new MediaStream([faixa]) : null;
+    if (naTela) video.play().catch(() => undefined);
+  };
+  document.getElementById('espelho-esconder')!.addEventListener('click', () => app.esconder());
+  document.getElementById('espelho-desligar')!.addEventListener('click', () => app.desligar());
+  arrastavel(caixa, (fase) => app.arrastar(fase));
   const parou = 'A câmera parou de mandar imagem.';
   app.aoMudar((m) => {
-    if (m.tipo === 'ligar') void abrirCamera(m.camera, { width: 1280, height: 720 }, 15).then((fluxo) => {
+    if (m.tipo === 'mostrar') {
+      naTela = m.naTela;
+      mostrar();
+      // Nem toda câmera sabe mudar de ritmo já aberta. Sem isso, a imagem só fica menos lisa.
+      faixa?.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: naTela ? QUADROS.naTela : QUADROS.escondida } }).catch(() => undefined);
+    }
+    if (m.tipo === 'ligar') void abrirCamera(m.camera, { width: 1280, height: 720 }, naTela ? QUADROS.naTela : QUADROS.escondida).then((fluxo) => {
       faixa = fluxo.getVideoTracks()[0]!;
       faixa.addEventListener('ended', () => app.falhou('A câmera foi desconectada.'));
-      app.abriu();
+      mostrar();
+      const { width, height } = faixa.getSettings();
+      app.abriu(width && height ? width / height : undefined);
     }).catch((e: unknown) => app.falhou(motivo(e)));
     if (m.tipo === 'foto') {
       if (!faixa || faixa.readyState !== 'live' || faixa.muted) return app.falhou(parou);

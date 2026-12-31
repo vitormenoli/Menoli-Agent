@@ -17,6 +17,11 @@
       <video id="ao-vivo" muted playsinline></video>
       <figcaption><i></i><b id="foto-estado" role="status">Abrindo a câmera</b><button id="foto-fechar" type="button">Fechar</button></figcaption>
     </figure>
+    <figure id="espelho" hidden>
+      <video id="eu" muted playsinline aria-label="A imagem da sua câmera"></video>
+      <i title="Câmera ligada"></i>
+      <figcaption><button id="espelho-esconder" type="button" title="A câmera continua ligada">Esconder</button><button id="espelho-desligar" type="button">Desligar</button></figcaption>
+    </figure>
     <script type="module" src="/src/mao/mao.ts"></script>
   </body>
 </html>

@@ -93,24 +93,29 @@ export function lerLugar(m: unknown): LugarDaMini | null {
   return numeros.every((n) => typeof n === 'number' && Number.isFinite(n)) && typeof o.direita === 'boolean' && typeof o.baixo === 'boolean' ? o as LugarDaMini : null;
 }
 
+type Tamanho = Pick<Retangulo, 'width' | 'height'>;
+const medir = (t: number | Tamanho): Tamanho => (typeof t === 'number' ? { width: t, height: t } : t);
+
 /** Sem o monitor de antes, vai para o principal, que é o primeiro da lista. */
-export function ondeFica(lugar: LugarDaMini | null, monitores: readonly Monitor[], lado: number): { x: number; y: number } {
+export function ondeFica(lugar: LugarDaMini | null, monitores: readonly Monitor[], tamanho: number | Tamanho, padrao = LUGAR_PADRAO): { x: number; y: number } {
+  const { width: w, height: h } = medir(tamanho);
   const mesma = (a: Retangulo, b: Retangulo) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
   // O Windows pode trocar o número do monitor ao reiniciar.
   const m = (lugar && (monitores.find((x) => x.id === lugar.tela) ?? monitores.find((x) => mesma(x.workArea, lugar.area)))) || monitores[0]!;
-  const { direita, baixo, dx, dy } = lugar ?? LUGAR_PADRAO;
+  const { direita, baixo, dx, dy } = lugar ?? padrao;
   const a = m.workArea;
   return {
-    x: prender(direita ? a.x + a.width - lado - dx : a.x + dx, a.x, a.x + a.width - lado),
-    y: prender(baixo ? a.y + a.height - lado - dy : a.y + dy, a.y, a.y + a.height - lado),
+    x: prender(direita ? a.x + a.width - w - dx : a.x + dx, a.x, a.x + a.width - w),
+    y: prender(baixo ? a.y + a.height - h - dy : a.y + dy, a.y, a.y + a.height - h),
   };
 }
 
-export function guardarLugar(p: { x: number; y: number }, m: Monitor, lado: number): LugarDaMini {
+export function guardarLugar(p: { x: number; y: number }, m: Monitor, tamanho: number | Tamanho): LugarDaMini {
   const a = m.workArea;
-  const direita = p.x + lado / 2 > a.x + a.width / 2;
-  const baixo = p.y + lado / 2 > a.y + a.height / 2;
-  return { tela: m.id, area: { ...a }, direita, baixo, dx: Math.max(0, direita ? a.x + a.width - lado - p.x : p.x - a.x), dy: Math.max(0, baixo ? a.y + a.height - lado - p.y : p.y - a.y) };
+  const { width: w, height: h } = medir(tamanho);
+  const direita = p.x + w / 2 > a.x + a.width / 2;
+  const baixo = p.y + h / 2 > a.y + a.height / 2;
+  return { tela: m.id, area: { ...a }, direita, baixo, dx: Math.max(0, direita ? a.x + a.width - w - p.x : p.x - a.x), dy: Math.max(0, baixo ? a.y + a.height - h - p.y : p.y - a.y) };
 }
 
 const MINI = /^(?:(?:(?:liga|ligue|ativa|ative|entra|entre|abre|abra|coloca|coloque|bota|bote|poe|ponha)(?: (?:o|no|em|a))? )?(?:modo mini|mini menoli|janelinha|modo janelinha)|(?:fica|fique|vira|vire)(?: (?:bem|mais))? (?:pequen[oa]|pequenin[oa]|pequenininh[oa]|mini)(?: no canto)?|fi(?:ca|que) no cant(?:o|inho)(?: da tela)?)$/;

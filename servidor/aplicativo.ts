@@ -329,7 +329,8 @@ export class Aplicativo {
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
     });
     this.olhos = new OlhosDoPc({ ...(o.maozinha ? { rapida: this.maozinha.fotografar } : {}), cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });
-    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera, cfg: () => deposito.ler().config, semVez: () => this.semCensura.estado !== 'desligado', programas: o.programas ?? pcDeVerdade.programas, mudou: () => this.agendarRetrato(), desligou: () => void this.naFila(() => this.configurar({ cameraSempre: false })) });
+    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera, cfg: () => deposito.ler().config, semVez: () => this.semCensura.estado !== 'desligado', programas: o.programas ?? pcDeVerdade.programas, mudou: () => this.agendarRetrato(), desligou: () => void this.naFila(() => this.configurar({ cameraSempre: false })),
+      escondeu: () => { void this.naFila(() => this.configurar({ cameraNaTela: false })); this.emitir({ tipo: 'aviso', titulo: 'Escondi a sua imagem', texto: 'A câmera continua ligada. Para ver de novo, diga "mostra a minha câmera".', falar: false, tom: 'info' }); } });
     this.midia = new MidiaDoPc({
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
