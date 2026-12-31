@@ -4,7 +4,7 @@ import { MAX_NOME, type TarefaDaReuniao } from '../../nucleo/reuniao';
 import { enviar, useEstado } from '../estado';
 import { comecarReuniao, continuarReuniao } from '../voz/reuniao';
 import { temSomDoPc } from '../voz/somDoPc';
-import { Chave, Janela, useDestino } from './Pecas';
+import { Chave, Janela, useDestino, Veu } from './Pecas';
 
 const descartar = () => enviar({ tipo: 'reuniao', fazer: 'descartar' });
 
@@ -51,7 +51,7 @@ function Pedido() {
   const nada = !pc && (!mic || mutado);
   const comecar = async () => { setAbrindo(true); setErro(await comecarReuniao(mic, pc)); setAbrindo(false); };
   return (
-    <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); descartar(); } }}>
+    <Veu aoSair={descartar}>
       <section className="confirmar pedir-reuniao" role="dialog" aria-modal="true" aria-labelledby="reu-t">
         <h2 id="reu-t">Anotar esta reunião</h2>
         <p className="aprender-texto">Eu escrevo o que for falado, aqui no seu PC. O som não é guardado, só o texto. No fim você decide se salva.</p>
@@ -62,7 +62,7 @@ function Pedido() {
         {(erro || nada) && <p className="motivo ruim" role="alert">{erro || 'Ligue pelo menos um dos dois.'}</p>}
         <footer><button autoFocus onClick={descartar}>Agora não</button><button className="principal" disabled={nada || abrindo} onClick={() => void comecar()}>{abrindo ? 'Abrindo o som' : 'Começar'}</button></footer>
       </section>
-    </div>
+    </Veu>
   );
 }
 

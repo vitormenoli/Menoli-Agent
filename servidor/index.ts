@@ -86,7 +86,7 @@ const token = novoToken();
 const comando = new ComandoNoPc({ pastaDados: PASTA_DADOS, programa: process.execPath, cli: join(raiz, 'dist-app', 'cli.cjs') });
 comando.ajustar();
 const app = new Aplicativo({
-  comando,
+  comando, ...(process.env.MENOLI_TESTE === '1' ? {} : { olharVersao: true as const }),
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
   ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir } : {}),

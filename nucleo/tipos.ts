@@ -153,6 +153,8 @@ export interface Config {
   copias: { automatica: boolean; pasta: string };
   /** Pode sugerir um vídeo de quem criou o projeto, com outras opções junto. */
   citarCriador: boolean;
+  /** Mostrar quando sair uma versão nova dele. */
+  avisarVersao: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
   /** Só o tom das palavras. `jeitoMeu` é a descrição da pessoa, usada quando o jeito é 'meu'. */
@@ -248,6 +250,8 @@ export interface Dados {
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;
+  /** A versão nova que a pessoa mandou não mostrar mais. */
+  versaoDispensada?: string;
   /** Tempo de conversa ao vivo já usado no dia. */
   aoVivo?: { dia: string; segundos: number };
   gravacao?: Gravacao;

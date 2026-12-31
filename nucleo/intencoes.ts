@@ -31,6 +31,7 @@ import { interpretarConsulta } from './consultas';
 import { interpretarPrevia } from './previa';
 import { interpretarAFundo } from './aFundo';
 import { interpretarInternet } from './internet';
+import { interpretarVersao } from './versao';
 import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
@@ -329,6 +330,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const forma = interpretarForma(texto);
   if (forma) return forma;
 
+  const daVersao = interpretarVersao(texto);
+  if (daVersao) return daVersao;
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;
   const naTela = interpretarMaozinha(texto);

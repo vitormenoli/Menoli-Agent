@@ -3,9 +3,9 @@ import type { Foto } from '../../nucleo/midia';
 import type { Fonte } from '../../nucleo/internet';
 import { andamento, type Etapa } from '../../nucleo/etapas';
 import type { Opiniao } from '../../nucleo/opinioes';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SEM_CENSURA } from '../../nucleo/semCensura';
-import { enviar, useEstado } from '../estado';
+import { enviar, fecharRecado, useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
 import { nivel } from '../voz/audio';
 import { Icone } from './Icones';
@@ -29,6 +29,39 @@ export function Medidor() {
   return <span className="som" aria-hidden="true"><i ref={barra} /></span>;
 }
 
+/** Vai na tela e também dentro da janela aberta: ela fica por cima de tudo, e escondia os recados. */
+export function Recados() {
+  const recados = useEstado((s) => s.recados);
+  return (
+    <div className="recados" aria-live="polite">
+      {recados.map((r) => <div key={r.id} className={`recado ${r.tom}`}><b>{r.titulo}</b><p>{r.texto}</p><button type="button" aria-label="Fechar" onClick={() => fecharRecado(r.id)}><Icone n="fechar" /></button></div>)}
+    </div>
+  );
+}
+
+/** Um cartão que pede uma resposta. Abre por cima até das configurações e das conversas: atrás delas ninguém via, e ele vencia sozinho. */
+export function Veu({ aoSair, children }: { aoSair: () => void; children: ReactNode }) {
+  const caixa = useRef<HTMLDialogElement>(null);
+  const janela = useEstado((s) => s.janela);
+  const foco = useRef<HTMLElement | null>(null);
+  // No desenho, e não depois: fechar antes de sair da página devolve o foco para onde a pessoa estava.
+  useLayoutEffect(() => {
+    const d = caixa.current!;
+    const dentro = () => { if (document.activeElement instanceof HTMLElement && d.contains(document.activeElement)) foco.current = document.activeElement; };
+    dentro();
+    d.showModal();
+    // Abrir leva o foco para o primeiro botão. Ele volta para o não.
+    foco.current?.focus();
+    return () => { dentro(); d.close(); };
+  }, [janela]);
+  return (
+    <dialog ref={caixa} className="veu forte" role="presentation" onCancel={(e) => { e.preventDefault(); aoSair(); }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}>
+      {children}
+      <Recados />
+    </dialog>
+  );
+}
+
 export function Janela({ titulo, estreita, aoFechar = fechar, children }: { titulo: string; estreita?: boolean; aoFechar?: () => void; children: ReactNode }) {
   const caixa = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = caixa.current!; d.showModal(); return () => d.close(); }, []);
@@ -38,6 +71,7 @@ export function Janela({ titulo, estreita, aoFechar = fechar, children }: { titu
         <header><h2>{titulo}</h2><button aria-label="Fechar" onClick={aoFechar}><Icone n="fechar" /></button></header>
         {children}
       </div>
+      <Recados />
     </dialog>
   );
 }

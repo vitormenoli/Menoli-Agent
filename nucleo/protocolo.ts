@@ -1,3 +1,4 @@
+import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { GuiaDaPasta, Projeto } from './projetos';
@@ -68,6 +69,8 @@ export interface EsteCelular {
 
 export interface Retrato {
   versao: string;
+  /** Saiu uma versão nova dele, e a pessoa ainda não dispensou o aviso. */
+  versaoNova?: VersaoNova;
   demonstracao: boolean;
   /** Só existe no aplicativo do celular. No computador, vazio. */
   aparelho?: EsteCelular;
@@ -186,6 +189,7 @@ export type DoCliente =
   /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
   /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'versao'; fazer: 'olhar' | 'dispensar' }
   | { tipo: 'conector'; fazer: 'adicionar'; nome: string; ligacao: Ligacao }
   | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar' | 'entrar' | 'sair'; id: string }
   | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }

@@ -794,6 +794,17 @@ function EscolherForma({ simples }: { simples?: boolean }) {
 }
 
 const TEMAS: ReadonlyArray<readonly [Tema, string]> = [['verde', 'Verde'], ['ambar', 'Âmbar'], ['oceano', 'Oceano'], ['violeta', 'Violeta'], ['claro', 'Claro']];
+function Versao() {
+  const { versao, config, demonstracao } = useEstado((s) => s.retrato)!;
+  if (demonstracao) return null;
+  return (
+    <>
+      <Chave nome="Avisar quando sair versão nova" dica={`Olho no GitHub duas vezes por dia, sem mandar nada seu, e mostro no alto da tela. Eu nunca instalo sozinho. Você está na ${versao}.`} ligada={config.avisarVersao} aoMudar={(avisarVersao) => configurar({ avisarVersao })} />
+      <div className="campo"><span className="botoes"><button type="button" onClick={() => enviar({ tipo: 'versao', fazer: 'olhar' })}>Procurar versão nova agora</button></span></div>
+    </>
+  );
+}
+
 export function Aparencia({ simples }: { simples?: boolean }) {
   const c = useEstado((s) => s.retrato!.config);
   const percebeJogo = useEstado((s) => s.retrato!.jogo.percebe);
@@ -808,6 +819,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}
       {!simples && <Chave nome="Mostrar os limites de uso" dica="Uma bolinha no canto com quanto você já usou da sessão e da semana da IA. Aparece quando uma das suas IAs informar o limite." ligada={c.limites.mostrar} aoMudar={(mostrar) => configurar({ limites: { mostrar } })} />}
       {!simples && c.limites.mostrar && <div className="campo"><span>Canto dos limites</span><Escolha nome="Canto dos limites" valor={c.limites.canto} opcoes={[['cima-esquerda', 'Em cima, à esquerda'], ['cima-direita', 'Em cima, à direita'], ['baixo-esquerda', 'Embaixo, à esquerda'], ['baixo-direita', 'Embaixo, à direita']]} aoMudar={(canto) => configurar({ limites: { canto } })} /></div>}
+      {!simples && <Versao />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ALCANCE_DA_MAO, VOLTA_DAS_CAMERAS } from '../../nucleo/mao';
 import { configurar, enviar, useEstado } from '../estado';
-import { megas } from './Pecas';
+import { megas, Veu } from './Pecas';
 
 const parar = () => enviar({ tipo: 'mao', fazer: 'parar' });
 
@@ -40,7 +40,7 @@ function Pedido() {
   const z = useEstado((s) => s.retrato!.mao.modelo);
   const [clicou, setClicou] = useState(false);
   return (
-    <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); parar(); } }}>
+    <Veu aoSair={parar}>
       <section className="confirmar pedir-reuniao" role="dialog" aria-modal="true" aria-labelledby="mao-t">
         <h2 id="mao-t">Controlar com a mão</h2>
         <p className="aprender-texto">Eu olho a sua mão pela câmera e mostro um cursor na tela. A imagem fica neste PC, não é gravada e nenhuma IA vê.</p>
@@ -55,7 +55,7 @@ function Pedido() {
         <footer><button key={`${z.etapa} ${z.instaladas}`} autoFocus onClick={parar}>Agora não</button>
           {z.instaladas ? <button className="principal" disabled={clicou} onClick={() => { setClicou(true); enviar({ tipo: 'mao', fazer: 'comecar' }); }}>Ligar a câmera</button> : <Baixar />}</footer>
       </section>
-    </div>
+    </Veu>
   );
 }
 

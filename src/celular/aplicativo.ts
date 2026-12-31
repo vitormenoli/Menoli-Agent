@@ -26,6 +26,8 @@ import { mexerNasConversas } from '../../nucleo/telaDeConversas';
 import { ferramentasDosProjetos, mexerNosProjetos } from '../../nucleo/ferramentas/projetos';
 import { ConversasNoAparelho } from './conversas';
 import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
+import { ferramentasDeVersao } from '../../nucleo/ferramentas/versao';
+import { contarVersao, Versoes } from '../../nucleo/versao';
 import { ErroFerramenta, Registro } from '../../nucleo/ferramentas/registro';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { ferramentasDeTela } from '../../nucleo/ferramentas/tela';
@@ -109,6 +111,7 @@ export class AplicativoDoCelular {
   private fila: Promise<unknown> = Promise.resolve();
   private conferirAvisos: () => void = () => undefined;
   private relogios: Array<ReturnType<typeof setInterval>> = [];
+  private readonly versoes: Versoes;
   // Existem só no PC. Aqui ficam parados, para a tela ler o mesmo retrato.
   private readonly parados = { jogo: new ModoJogo(() => undefined), aprender: new Aprendiz({ listar: async () => [], mudou: () => undefined }), reuniao: new Reuniao({ mudou: () => undefined }), legenda: new Legenda({ mudou: () => undefined, escreveu: () => undefined }) };
 
@@ -126,11 +129,17 @@ export class AplicativoDoCelular {
       corpo: () => { const { forma, tema } = this.cfg; return { forma, pecas: deposito.ler().desenhos.find((d) => d.id === forma)?.pecas ?? '', cor: PALETAS[tema].base }; },
     });
     const temMao = l.sobre.mao !== 'nao_existe';
+    this.versoes = new Versoes({
+      atual: l.sobre.app, sistema: l.sobre.sistema, ligado: () => this.cfg.avisarVersao, mudou: () => this.mandar(),
+      pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE, accept: 'application/vnd.github+json' } }),
+      dispensada: () => deposito.ler().versaoDispensada, dispensar: (v) => { deposito.mudar((d) => { if (v) d.versaoDispensada = v; else delete d.versaoDispensada; }); },
+    });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
+      ...ferramentasDeVersao(this.versoes, (url) => this.aparelho.abrirEndereco(url)),
       ...ferramentasDaInternet({
         ligada: () => this.cfg.internet, comIa: () => this.cfg.cerebro !== 'comandos',
         buscar: (termo, sinal) => this.pesquisar(termo, sinal), ler: async (url, sinal, max) => lerPagina(await baixarPagina(ponte, url, sinal), max),
@@ -174,7 +183,7 @@ export class AplicativoDoCelular {
     void this.pc.abrir();
     void this.mandarEstado();
     void this.copias.reler().then(() => this.copias.diaria()).catch((e: unknown) => console.error('[backup]', e instanceof Error ? e.message : e));
-    this.relogios = [setInterval(() => { if (this.naFrente) this.assistente.tique(); }, 2000), setInterval(() => { if (this.naFrente) void this.mandarEstado(); }, 10_000)];
+    this.relogios = [setInterval(() => { if (this.naFrente) this.assistente.tique(); }, 2000), setInterval(() => { if (this.naFrente) this.versoes.tique(); }, 60_000), setInterval(() => { if (this.naFrente) void this.mandarEstado(); }, 10_000)];
   }
   fechar(): void { this.relogios.forEach(clearInterval); this.pc.fechar(); }
 
@@ -334,6 +343,9 @@ export class AplicativoDoCelular {
         return this.mandar();
       }
       case 'modelos': case 'testar': return this.testar(m.tipo, m.provedor);
+      case 'versao':
+        if (m.fazer === 'dispensar') return this.versoes.dispensar();
+        return void this.versoes.perguntar().then((v) => { const a = contarVersao(v); avisar(a.titulo, a.texto, a.tom); });
       case 'copia':
         try {
           if (m.fazer === 'criar') { const { copia, onde } = await this.copias.fazer(); return avisar('Backup feito', `${falarContagem(copia.contagem)}. ${onde}`, 'ok'); }
@@ -411,7 +423,7 @@ export class AplicativoDoCelular {
     const semModelo = { instaladas: false, pasta: '', etapa: 'parado' as const, feito: 0, total: 0, parcial: 0 };
     const chaves = this.buscadores();
     return {
-      versao: app, demonstracao: false, aparelho, ...d, atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
+      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
       memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), provedores: this.provedores(),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },

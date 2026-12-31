@@ -756,6 +756,14 @@ A bolinha no canto da janela mostra o limite da IA em uso: o anel de fora é a s
 
 O Menoli pergunta ao próprio Claude Code e ao próprio Codex, a cada 5 minutos e quando você abre a lista. Isso não gasta o seu limite. Durante um jogo ou uma gravação ele não pergunta sozinho. Só os números ficam guardados, neste PC.
 
+### Versão nova
+
+Duas vezes por dia eu olho no GitHub se saiu uma versão nova minha. Só faço a pergunta: nada seu vai junto. Quando sai, aparece uma faixa no alto da tela com **O que mudou** e **Baixar**. O X esconde o aviso daquela versão.
+
+- "Tem versão nova?" e "qual a sua versão?" olham na hora. "Baixa a versão nova" abre o arquivo do seu sistema no navegador.
+- Eu nunca baixo nem instalo sozinho. Quando o arquivo chegar, feche o Menoli e abra o que baixou: conversas, memória e configurações continuam.
+- Para desligar: "para de avisar de versão nova", ou em Configurações, Aparência.
+
 ### Segunda opinião
 
 Duas IAs respondem à mesma pergunta, sem uma ver a resposta da outra. A sua principal compara as duas, diz onde concordam, onde discordam e com qual ficaria, e as respostas inteiras aparecem lado a lado.

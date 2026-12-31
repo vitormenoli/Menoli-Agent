@@ -7,7 +7,7 @@ import { tempoDaMarca } from '../../nucleo/gravacao';
 import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { Voltar } from './Voltar';
-import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, fecharRecado, mudarPlano, recado, useEstado, type Enviado } from '../estado';
+import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, mudarPlano, recado, useEstado, type Enviado } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
@@ -23,7 +23,7 @@ import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas, Temporaria } from './Conversas';
 import { Fila, MenuDoCampo, useMenuDoCampo } from './Atalhos';
-import { Etapas, Fontes, Fotos, Medidor, Opinioes } from './Pecas';
+import { Etapas, Fontes, Fotos, Medidor, Opinioes, Recados, Veu } from './Pecas';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
@@ -399,7 +399,7 @@ function Confirmacao() {
   // Um cartão pode entrar no lugar do outro bem na hora do clique: o sim só vale depois de dar tempo de ler.
   const responder = (aceita: boolean) => { if (!aceita || Date.now() - desde.current > 700) enviar({ tipo: 'confirmar', id: p.id, aceita }); };
   return (
-    <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); responder(false); } }}>
+    <Veu aoSair={() => responder(false)}>
       <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
         <h2 id="conf-t">{p.titulo}?</h2>
         {p.onde && <p className="onde">No seu PC, {p.onde}</p>}
@@ -412,16 +412,7 @@ function Confirmacao() {
         </footer>
         {!p.agente && <i className="prazo" key={p.id} />}
       </section>
-    </div>
-  );
-}
-
-function Recados() {
-  const recados = useEstado((s) => s.recados);
-  return (
-    <div className="recados" aria-live="polite">
-      {recados.map((r) => <div key={r.id} className={`recado ${r.tom}`}><b>{r.titulo}</b><p>{r.texto}</p><button aria-label="Fechar" onClick={() => fecharRecado(r.id)}><Icone n="fechar" /></button></div>)}
-    </div>
+    </Veu>
   );
 }
 
@@ -492,6 +483,14 @@ export function App({ voz }: { voz: ControleDeVoz }) {
             <div className="sem-censura" role="status">
               <span><b>{retrato.semCensura.estado === 'ligando' ? 'Ligando o modo sem censura' : 'Modo sem censura ligado'}</b>{retrato.semCensura.modelo}, só neste PC</span>
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
+            </div>
+          )}
+          {retrato.versaoNova && !retrato.config.primeiraVez && (
+            <div className="sem-censura versao-nova" role="status">
+              <span><b>Saiu a versão {retrato.versaoNova.versao}</b></span>
+              <a href={retrato.versaoNova.pagina} target="_blank" rel="noreferrer">O que mudou</a>
+              {retrato.versaoNova.baixar && <a className="principal" href={retrato.versaoNova.baixar} target="_blank" rel="noreferrer">Baixar</a>}
+              <button aria-label="Não mostrar mais esta versão" title="Não mostrar mais esta versão" onClick={() => enviar({ tipo: 'versao', fazer: 'dispensar' })}><Icone n="fechar" /></button>
             </div>
           )}
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>

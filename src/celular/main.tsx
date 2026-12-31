@@ -28,11 +28,9 @@ AbortSignal.any ??= (sinais: Iterable<AbortSignal>) => {
 
 /** O botão de voltar do celular faz o que o Esc faz no computador: nega um cartão, fecha uma janela. */
 function fecharOQueEstaAberto(): boolean {
-  const veu = document.querySelector('.veu.forte');
-  const janela = document.querySelector('dialog[open]');
-  if (veu) veu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  else if (janela) janela.dispatchEvent(new Event('cancel', { cancelable: true }));
-  return Boolean(veu ?? janela);
+  const aberta = document.querySelector('dialog.veu') ?? document.querySelector('dialog[open]');
+  aberta?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  return aberta !== null;
 }
 
 async function abrir(): Promise<void> {

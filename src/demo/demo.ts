@@ -10,6 +10,7 @@ import { ferramentasDeAjuste } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeDiario } from '../../nucleo/ferramentas/diario';
 import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
+import { ferramentasDeVersao } from '../../nucleo/ferramentas/versao';
 import { SISTEMA_DA_COMPARACAO } from '../../nucleo/opinioes';
 import { Diario } from '../../nucleo/diario';
 import { SEM_CELULAR, type EstadoCelular } from '../../nucleo/celular';
@@ -329,7 +330,7 @@ export function ligarDemo(): void {
       agentes: olharEscritorio, conversas: async () => ({ ligadas: true, provedores: ['claude-code'] }), abrir: async () => undefined,
       perguntar: async () => { await new Promise((ok) => setTimeout(ok, 1200)); return 'Resposta de mentira, porque isto é a demonstração: terminei a página inicial e agora estou acertando as cores.'; },
     }),
-    ferramentaDeOpiniao,
+    ferramentaDeOpiniao, ...ferramentasDeVersao({ perguntar: async () => ({ atual: 'de demonstração', nova: null, olhou: true }) }, () => undefined),
     ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; } }),
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
     ...ferramentasDaInternet({

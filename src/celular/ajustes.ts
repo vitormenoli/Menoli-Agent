@@ -7,7 +7,7 @@ import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/regist
 import { normalizar } from '../../nucleo/texto';
 
 /** O que muda por voz no celular. O resto da lista só existe no PC. */
-const NO_CELULAR: readonly Opcao[] = ['voz', 'tom', 'volume', 'velocidade', 'nome', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico'];
+const NO_CELULAR: readonly Opcao[] = ['voz', 'tom', 'volume', 'velocidade', 'nome', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'citar_criador', 'avisar_versao', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'internet', 'aprender', 'backup_automatico'];
 const COM_A_MAO: readonly Opcao[] = ['ver_tela', 'usar_tela'];
 
 const NO_PC = textosDoAutonomo(false);
