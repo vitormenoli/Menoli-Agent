@@ -23,7 +23,8 @@ import { Memoria } from './Memoria';
 import { Celular } from './Celular';
 import { Habilidades } from './Habilidades';
 import { Icone } from './Icones';
-import { Campo, Chave, Escolha, Janela, Medidor, Texto } from './Pecas';
+import { OpcoesDaMao } from './Mao';
+import { Campo, Chave, Escolha, Janela, Medidor, megas, Texto } from './Pecas';
 
 const Controle = createContext<ControleDeVoz | null>(null);
 export const ComVoz = Controle.Provider;
@@ -163,7 +164,6 @@ function EscolherMicrofone({ escolhido, nome, aoMudar }: { escolhido: string; no
   );
 }
 
-const megas = (b: number): string => `${Math.round(b / 1e6)} MB`;
 
 /** Baixa uma vez os modelos que fazem o app ouvir e falar sozinho. */
 function BaixarVozes() {
@@ -661,6 +661,7 @@ function TelaAba() {
       {c.verTela && <p className="alerta">{ia?.grupo === 'local' ? `A foto vai para ${ia.nome}, no endereço que você configurou.` : `A foto vai para ${ia?.nome ?? 'a IA em uso'}, pela internet. Tudo que aparecer na tela vai junto.`}</p>}
       <p className="dica">Peça "olha esse erro na minha tela" ou "acompanha minha tela", que vale por 10 minutos. "Para de ver a tela" encerra.</p>
       <OpcoesDaLegenda />
+      <OpcoesDaMao />
       <Pastas titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />
     </div>
   );

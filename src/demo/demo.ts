@@ -29,6 +29,8 @@ import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeLegenda } from '../../nucleo/ferramentas/legenda';
 import { Legenda } from '../../nucleo/legenda';
+import { ferramentasDaMao } from '../../nucleo/ferramentas/mao';
+import { Mao } from '../../nucleo/mao';
 import { ferramentasDeReuniao } from '../../nucleo/ferramentas/reuniao';
 import { acharReuniao, destinoDaTarefa, lerNomeDeReuniao, Reuniao, resumirReuniao, type Canal } from '../../nucleo/reuniao';
 import { ferramentasDeJanelas, type Janela } from '../../nucleo/ferramentas/janelas';
@@ -227,6 +229,7 @@ export function ligarDemo(): void {
     ['First, pick a piece of wood that is completely dry.', 'Primeiro, escolha uma madeira que esteja bem seca.'], ["If it's still wet, the neck will bend in a few weeks.", 'Se ela ainda estiver úmida, o braço entorta em poucas semanas.'],
   ];
   const legenda = new Legenda({ mudou: () => mandar(), escreveu: (t) => entregar({ tipo: 'legenda', ...t }) });
+  const mao = new Mao(() => undefined);
   let palavra = 0;
   setInterval(() => {
     legenda.tique();
@@ -248,6 +251,7 @@ export function ligarDemo(): void {
   });
   const salvos = new Map<string, string>();
   const registro: Registro = new Registro([
+    ...ferramentasDaMao({ mao, semPoder: () => 'Controlar com a mão funciona no aplicativo para Windows, com uma webcam.', parar: () => mao.parar() }),
     ...ferramentasDeLegenda({ legenda, semPoder: () => (reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : ''), parar: () => legenda.parar() }),
     ...ferramentasDeReuniao({
       reuniao, semPoder: () => '', terminar: terminarReuniao, pausar: () => { reuniao.pausar(); }, continuar: () => { reuniao.continuar(); }, salvou: () => reuniao.descartar(),
@@ -354,7 +358,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };

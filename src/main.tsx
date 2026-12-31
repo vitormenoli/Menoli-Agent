@@ -6,6 +6,7 @@ import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
 import { acao, enviar, useEstado } from './estado';
 import { atenderPedidos } from './midia';
+import { giro } from './cena/giro';
 import { contarParaLegenda } from './resumoLegenda';
 import { contarParaMini } from './resumoMini';
 import { App } from './tela/App';
@@ -25,6 +26,7 @@ if (window.menoliApp) {
   let via = false;
   if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
   if (window.menoliApp.contarLegenda) contarParaLegenda(window.menoliApp.contarLegenda);
+  window.menoliApp.aoGirarNucleo?.((g) => { giro.segura = g !== null; if (g) { giro.dx += g.dx; giro.dy += g.dy; } giro.f = g?.f ?? 1; });
   window.menoliApp.aoPararLegenda?.(() => enviar({ tipo: 'legenda', fazer: 'parar' }));
   window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
   window.menoliApp.aoMandarNaReuniao?.((fazer) => {

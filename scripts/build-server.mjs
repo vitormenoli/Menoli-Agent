@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
 await build({
@@ -11,7 +12,7 @@ await build({
   logLevel: 'info',
 });
 await build({
-  entryPoints: ['app/principal.ts', 'app/ponte.ts', 'app/ponteMini.ts', 'app/ponteLegenda.ts'],
+  entryPoints: ['app/principal.ts', 'app/ponte.ts', 'app/ponteMini.ts', 'app/ponteLegenda.ts', 'app/ponteMao.ts'],
   outdir: 'dist-app',
   outExtension: { '.js': '.cjs' },
   bundle: true,
@@ -21,3 +22,6 @@ await build({
   external: ['electron'],
   logLevel: 'info',
 });
+// O leitor da mão vai dentro da página, e a licença dele pede para ir junto.
+mkdirSync('dist/licencas', { recursive: true });
+for (const f of ['LICENSE', 'NOTICE']) copyFileSync(`node_modules/@mediapipe/tasks-vision/${f}`, `dist/licencas/mediapipe-${f}.txt`);
