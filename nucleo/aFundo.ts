@@ -46,7 +46,7 @@ const PLANO = (hoje: string, quantas: number): string => `Você prepara uma pesq
 A pessoa dá um assunto. Divida em 3 a ${quantas} perguntas diferentes que, juntas, respondem ao que ela quer saber. Não repita a mesma pergunta com outras palavras.
 Responda só com as perguntas, uma por linha, sem número e sem mais nada, neste formato:
 pergunta | palavras para digitar no buscador
-As palavras do buscador são de 3 a 8, sem dados pessoais. Se o assunto muda com o tempo, ponha o ano. Se é um assunto técnico ou de fora do Brasil, uma delas pode ser em inglês.`;
+A pergunta aparece na tela da pessoa: escreva em português. As palavras do buscador são de 3 a 8, sem dados pessoais. Se o assunto muda com o tempo, ponha o ano. Se é um assunto técnico ou de fora do Brasil, uma delas pode ser em inglês.`;
 
 const NOTAS = (hoje: string): string => `Você lê páginas da internet e anota o que responde a uma pergunta. Hoje é ${hoje}. ${DADO}
 Escreva em português do Brasil, um fato por linha, com o número da página entre colchetes no fim, assim:

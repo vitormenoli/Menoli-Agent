@@ -95,7 +95,8 @@ if(e>=0&&a[e+1]==='low'){console.error("error: unknown option '--effort'");proce
 process.stdin.resume().on('end',()=>console.log(JSON.stringify({type:'result',result:'oi',is_error:false})));`);
     if (process.platform === 'win32') writeFileSync(join(p, 'claude.cmd'), `@"${process.execPath}" "%~dp0claude.mjs" %*\r\n`);
     else { writeFileSync(join(p, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); chmodSync(join(p, 'claude'), 0o755); }
-    vi.stubEnv('PATH', `${p}${delimiter}${process.env.PATH}`);
+    // Só o de mentira: com o PATH do PC, um claude.exe de verdade ganhava do .cmd e gastava o plano da pessoa.
+    vi.stubEnv('PATH', process.platform === 'win32' ? p : `${p}${delimiter}${process.env.PATH}`);
     vi.stubEnv('MENOLI_DADOS', join(p, 'dados'));
     vi.resetModules();
     (await import('../servidor/caminhos')).prepararPastas();
