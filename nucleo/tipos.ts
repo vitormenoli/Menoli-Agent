@@ -1,3 +1,4 @@
+import type { ConfigGravador } from './captura';
 import type { ConfigLimites } from './limites';
 import type { Habilidades } from './habilidades';
 import type { ConfigLegenda } from './legenda';
@@ -196,6 +197,9 @@ export interface Config {
   cameraNaTela: boolean;
   /** Pode usar o mouse e o teclado, com a mãozinha à vista. */
   usarTela: boolean;
+  /** Já houve um clique que deixa gravar a tela quando a pessoa pedir. */
+  gravarTela: boolean;
+  gravador: ConfigGravador;
   nuncaVer: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];

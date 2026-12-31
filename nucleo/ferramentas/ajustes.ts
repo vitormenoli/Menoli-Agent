@@ -1,3 +1,4 @@
+import { GRAVADOR_PADRAO, lerMonitor, lerQualidade, MINUTOS_DO_VIDEO, minutosDitos as tempoDito, pediuGravar, VIDEO } from '../captura';
 import { falouDoCopiado } from '../copiados';
 import { DIARIO_DETALHE, falouDoDiario } from '../diario';
 import { falouDoEscritorio } from '../escritorio';
@@ -19,6 +20,7 @@ import { acharVozGoogle, falouDoGoogle, PROVEDOR_VOZ_GOOGLE } from '../vozGoogle
 import { PACOTES, VOZES } from '../vozes';
 import { outroModo } from '../rotinas';
 import { CAMERA_DETALHE, cameraSempre, detalheDaCameraSempre, pediuCamera } from './camera';
+import { detalheDaGravacao } from './captura';
 import { MAOZINHA_DETALHE } from './maozinha';
 import { ErroFerramenta, type Ferramenta } from './registro';
 import { detalheDoSempre, IA_QUE_VE, semOlhos, telaSempre } from './tela';
@@ -67,12 +69,15 @@ export interface Painel {
   insistirNaCamera?(): void;
   /** Só o aplicativo para Windows usa o mouse e o teclado. */
   temMaozinha?(): boolean;
+  /** Só o aplicativo para Windows grava a tela. */
+  temGravador?(): boolean;
 }
 
 type Mudanca = Record<string, unknown>;
+const SEM_GRAVADOR = 'Gravar a tela funciona no aplicativo para Windows.';
 /** O degrau acima do modo autônomo. */
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'celular', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'gravarTela', 'gravador', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'diario', 'celular', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela, o histórico do copiar e a memória do dia só ligam depois do clique na confirmação. */
@@ -82,7 +87,7 @@ export function soPermitido(m: Mudanca): Mudanca {
     && Object.keys((m.teleprompter ?? {}) as Mudanca).every((k) => k in TELEPROMPTER)
     && Object.keys((m.escritorio ?? {}) as Mudanca).every((k) => k === 'avisar')
     && Object.keys((m.reuniao ?? {}) as Mudanca).every((k) => k === 'mic' || k === 'pc')
-    && Object.keys((m.legenda ?? {}) as Mudanca).every((k) => k in LEGENDA) && Object.keys((m.mao ?? {}) as Mudanca).every((k) => k in MAO) && Object.keys((m.limites ?? {}) as Mudanca).every((k) => k in LIMITES)
+    && Object.keys((m.legenda ?? {}) as Mudanca).every((k) => k in LEGENDA) && Object.keys((m.mao ?? {}) as Mudanca).every((k) => k in MAO) && Object.keys((m.gravador ?? {}) as Mudanca).every((k) => k in GRAVADOR_PADRAO) && Object.keys((m.limites ?? {}) as Mudanca).every((k) => k in LIMITES)
     && Object.keys((m.copias ?? {}) as Mudanca).every((k) => k === 'automatica')
     && Object.keys((m.celular ?? {}) as Mudanca).every((k) => ['ligado', 'avisos', 'arquivos'].includes(k))
     && Object.values((m.provedores ?? {}) as Record<string, Mudanca>).every((p) => Object.keys(p).every((k) => k === 'modelo'));
@@ -395,8 +400,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const quantas = await p.apertar();
         const eraAutonomo = c.autonomo !== '';
         if (eraAutonomo) await p.mudar({ autonomo: '' });
-        const olhava = c.telaSempre || c.verCamera || c.usarTela;
-        if (olhava) await p.mudar({ telaSempre: false, verCamera: false, cameraSempre: false, usarTela: false });
+        const olhava = c.telaSempre || c.verCamera || c.usarTela || c.gravarTela;
+        if (olhava) await p.mudar({ telaSempre: false, verCamera: false, cameraSempre: false, usarTela: false, gravarTela: false });
         return semMudar(quantas || eraAutonomo || olhava ? 'Certo, agora pergunto antes de mudar qualquer coisa. Para soltar de novo, só com um clique em Configurações, na aba Permissões.' : 'Já pergunto antes de mudar qualquer coisa.');
       }
       case 'ver_tela': {
@@ -439,6 +444,36 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (quer === c.usarTela) return semMudar(quer ? 'Eu já posso usar a tela quando você pedir.' : 'Usar o mouse e o teclado já está desligado.');
         return { m: { usarTela: quer }, texto: quer ? 'Pronto. Peça "clica em Salvar" ou "abre o YouTube e pausa o vídeo" que a minha mãozinha vai lá. Para parar, aperte Esc.' : 'Pronto, não uso mais o mouse e o teclado sem perguntar.' };
       }
+      case 'gravar_tela': {
+        const quer = ligar(valor);
+        if (quer && !p.temGravador?.()) throw new ErroFerramenta(SEM_GRAVADOR);
+        if (quer === c.gravarTela) return semMudar(quer ? 'Eu já gravo a sua tela quando você pedir.' : 'Eu já pergunto antes de gravar a tela.');
+        return { m: { gravarTela: quer }, texto: quer ? 'Pronto. Diga "grava a tela" para começar e "para de gravar" para terminar.' : 'Pronto, pergunto antes da próxima gravação.' };
+      }
+      case 'gravar_som': case 'gravar_microfone': {
+        const qual = opcao === 'gravar_som' ? 'som' : 'microfone';
+        const nome = qual === 'som' ? 'o som do PC' : 'o microfone';
+        const quer = ligar(valor);
+        if (quer && !p.temGravador?.()) throw new ErroFerramenta(SEM_GRAVADOR);
+        if (quer === c.gravador[qual]) return semMudar(quer ? `As gravações da tela já incluem ${nome}.` : `As gravações da tela já saem sem ${nome}.`);
+        return { m: { gravador: { [qual]: quer } }, texto: `Pronto, as próximas gravações da tela saem ${quer ? 'com' : 'sem'} ${nome}.` };
+      }
+      case 'gravar_monitor': {
+        const n = lerMonitor(valor);
+        if (n === null) throw new ErroFerramenta('Diga o número do monitor, contando da esquerda para a direita, ou "monitor em uso".');
+        return { m: { gravador: { monitor: n } }, texto: n ? `Pronto, gravo sempre o monitor ${n}, contando da esquerda para a direita.` : 'Pronto, gravo o monitor em que o mouse estiver.' };
+      }
+      case 'gravar_qualidade': {
+        const q = lerQualidade(valor);
+        if (!q) throw new ErroFerramenta('As qualidades são leve, normal e alta.');
+        return { m: { gravador: { qualidade: q } }, texto: `Pronto, qualidade ${VIDEO[q].nome}.` };
+      }
+      case 'gravar_minutos': {
+        const dito = minutosDitos(valor) || Number(/^\s*(\d{1,3})\s*$/.exec(valor)?.[1] ?? 0);
+        if (!dito) throw new ErroFerramenta('Diga o tempo, como "20 minutos" ou "1 hora".');
+        const minutos = Math.min(MINUTOS_DO_VIDEO.max, Math.max(MINUTOS_DO_VIDEO.min, dito));
+        return { m: { gravador: { minutos } }, texto: `Pronto, paro de gravar sozinho depois de ${tempoDito(minutos)}.` };
+      }
       case 'autonomo': {
         if (pediuTudo(valor)) {
           if (tudoLiberado(c)) return semMudar('O "Permitir tudo" já está ligado.');
@@ -455,11 +490,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   return [
     {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
-      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), memoria_do_dia ("sim" ou "não": anotar quais programas a pessoa usa; ligar mostra uma confirmação), celular ("sim" ou "não": responder pelo Telegram no celular já conectado; ligar mostra uma confirmação), avisos_no_celular ("sim" ou "não": mandar lembretes e avisos também para lá), arquivos_no_celular ("sim" ou "não": poder pedir arquivos por lá; ligar mostra uma confirmação), avisos_do_escritorio ("sim" ou "não": avisar quando um agente do Escritório 3D terminar ou esperar a pessoa), legenda (jeito da legenda ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), limites (bolinha com o limite de uso da IA: "mostrar", "esconder", "em cima à esquerda"), reuniao_microfone e reuniao_som_do_pc ("sim" ou "não": o que já vem ligado no cartão de anotar reunião), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação), tela_sempre ("sim" ou "não": olhar a tela sem perguntar sempre que a pessoa falar dela; ligar mostra uma confirmação), ver_camera ("sim" ou "não": poder olhar pela webcam quando a pessoa pedir; ligar mostra uma confirmação), camera_sempre ("sim" ou "não": deixar a webcam ligada o tempo todo; ligar mostra uma confirmação), camera_na_tela ("sim" ou "não": mostrar a imagem da webcam em um canto da tela enquanto ela está ligada), usar_tela ("sim" ou "não": poder usar o mouse e o teclado quando a pessoa pedir; ligar mostra uma confirmação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
+      descricao: `Muda um ajuste seu, só quando a pessoa pedir. Valores: voz (outra voz: nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), voz_pronta ("sim" ou "não": deixar a voz carregada), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), microfone (parte do nome do aparelho), mutar ("sim" fecha o microfone, "não" abre), escuta ("sempre" ou "só no atalho"), sem_nome ("sim" atende tudo que ouvir sem precisar do nome, "não" só com o nome), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos" ou "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), iniciar_com_o_sistema, citar_criador, modo_direto, jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), internet ("sim" ou "não": pesquisar na web e ler páginas), ensinar_nome, perguntar_antes ("sim"), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), jogo_sozinho ("sim" ou "não": entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar ("sim" ou "não": lembrar dos últimos textos copiados; ligar mostra uma confirmação), memoria_do_dia ("sim" ou "não": anotar quais programas a pessoa usa; ligar mostra uma confirmação), celular ("sim" ou "não": responder pelo Telegram no celular já conectado; ligar mostra uma confirmação), avisos_no_celular ("sim" ou "não": mandar lembretes e avisos também para lá), arquivos_no_celular ("sim" ou "não": poder pedir arquivos por lá; ligar mostra uma confirmação), avisos_do_escritorio ("sim" ou "não": avisar quando um agente do Escritório 3D terminar ou esperar a pessoa), legenda (jeito da legenda ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), limites (bolinha com o limite de uso da IA: "mostrar", "esconder", "em cima à esquerda"), reuniao_microfone e reuniao_som_do_pc ("sim" ou "não": o que já vem ligado no cartão de anotar reunião), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande": volta ao normal; "sumir"; "aparecer"), ver_tela ("sim" ou "não": poder olhar a tela quando a pessoa pedir; ligar mostra uma confirmação), tela_sempre ("sim" ou "não": olhar a tela sem perguntar sempre que a pessoa falar dela; ligar mostra uma confirmação), ver_camera ("sim" ou "não": poder olhar pela webcam quando a pessoa pedir; ligar mostra uma confirmação), camera_sempre ("sim" ou "não": deixar a webcam ligada o tempo todo; ligar mostra uma confirmação), camera_na_tela ("sim" ou "não": mostrar a imagem da webcam em um canto da tela enquanto ela está ligada), usar_tela ("sim" ou "não": poder usar o mouse e o teclado quando a pessoa pedir; ligar mostra uma confirmação), gravar_tela ("sim" ou "não": gravar a tela sem perguntar quando a pessoa pedir), gravar_som e gravar_microfone ("sim" ou "não": o que entra nas gravações da tela), gravar_monitor (número ou "em uso"), gravar_qualidade (leve, normal, alta), gravar_minutos (tempo máximo de cada gravação) e autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar: fazer sem pedir confirmação; o app mostra o que muda e a pessoa aprova na tela). Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       // Com "Permitir tudo", o que a própria pessoa mandou ligar liga direto. Quando foi a IA que pediu, estes seguem com o clique.
       exigeSempre: (a, c, { ia }) => {
-        const novo = { ver_camera: !c.verCamera, camera_sempre: !cameraSempre(c), camera_na_tela: !cameraSempre(c), usar_tela: !c.usarTela }[String(a.opcao)];
+        const novo = { ver_camera: !c.verCamera, camera_sempre: !cameraSempre(c), camera_na_tela: !cameraSempre(c), usar_tela: !c.usarTela, gravar_tela: !c.gravarTela, gravar_som: !c.gravador.som, gravar_microfone: !c.gravador.microfone }[String(a.opcao)];
         return ia && novo && ligar(String(a.valor)) ? 'Fui eu que sugeri ligar isto.' : null;
       },
       perguntar: (a) => {
@@ -479,6 +514,10 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         // Mostrar a imagem com a câmera desligada é ligar a câmera: pede o mesmo clique.
         if ((a.opcao === 'camera_sempre' || a.opcao === 'camera_na_tela') && ligar(String(a.valor)) && !cameraSempre(p.ler()) && !semOlhos(p.ler()) && p.temCamera?.()) return { titulo: 'Deixar a câmera ligada', botao: 'Deixar ligada', detalhe: detalheDaCameraSempre(p.ler()) };
         if (a.opcao === 'usar_tela' && ligar(String(a.valor)) && !p.ler().usarTela && p.temMaozinha?.()) return { titulo: 'Deixar eu usar o mouse e o teclado', botao: 'Deixar', detalhe: MAOZINHA_DETALHE };
+        if (a.opcao === 'gravar_tela' && ligar(String(a.valor)) && !p.ler().gravarTela && p.temGravador?.()) return { titulo: 'Gravar a sua tela quando você pedir', botao: 'Deixar', detalhe: detalheDaGravacao(p.ler().gravador, true) };
+        if ((a.opcao === 'gravar_som' || a.opcao === 'gravar_microfone') && ligar(String(a.valor)) && !p.ler().gravador[a.opcao === 'gravar_som' ? 'som' : 'microfone'] && p.temGravador?.()) return a.opcao === 'gravar_som'
+          ? { titulo: 'Gravar o som do PC', botao: 'Gravar', detalhe: 'Tudo que tocar no computador entra nas próximas gravações da tela, inclusive chamadas e avisos. O vídeo fica neste PC.' }
+          : { titulo: 'Gravar o microfone', botao: 'Gravar', detalhe: 'Sua voz e o que o microfone captar por perto entram nas próximas gravações da tela, mesmo com a minha escuta no mudo. O vídeo fica neste PC.' };
         if (a.opcao !== 'voz' || soTom(String(a.valor)) || doGoogle(String(a.valor)) || /\b(?:pc|computador|embutida)\b/.test(normalizar(String(a.valor)))) return null;
         const voz = acharNoPainel(String(a.valor));
         const falta = voz && !p.vozPronta(voz.id) ? p.faltaBaixar(voz.id) : null;
@@ -502,6 +541,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (origem === 'ia' && a.opcao === 'tela_sempre' && ligar(String(a.valor)) && !/\btela\b|\bmonitor/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou da tela.');
         if (origem === 'ia' && (a.opcao === 'ver_camera' || a.opcao === 'camera_sempre') && !pediuCamera(pedido)) throw new ErroFerramenta('A pessoa não falou da câmera.');
         if (origem === 'ia' && a.opcao === 'usar_tela' && !pediuMaozinha(pedido)) throw new ErroFerramenta('A pessoa não pediu para eu mexer na tela.');
+        if (origem === 'ia' && String(a.opcao).startsWith('gravar_') && !pediuGravar(pedido)) throw new ErroFerramenta('A pessoa não falou de gravar a tela.');
         // O texto livre entra nas instruções, então só vale o que a própria pessoa disse.
         if (origem === 'ia' && a.opcao === 'jeito') {
           const dito = new Set(normalizar(pedido).match(/[\p{L}\p{N}]+/gu) ?? []);
@@ -531,6 +571,9 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if ('cameraSempre' in m) return { texto, ...(m.cameraSempre ? { desfazer: async () => { await p.mudar({ verCamera: antes.verCamera, cameraSempre: false }); return 'Pronto, desliguei a câmera.'; } } : {}) };
         if ('verCamera' in m) return { texto, ...(m.verCamera ? { desfazer: async () => { await p.mudar({ verCamera: false }); return 'Pronto, desliguei a câmera.'; } } : {}) };
         if ('usarTela' in m) return { texto, ...(m.usarTela ? { desfazer: async () => { await p.mudar({ usarTela: false }); return 'Pronto, não uso mais o mouse e o teclado sozinho.'; } } : {}) };
+        if ('gravarTela' in m) return { texto, ...(m.gravarTela ? { desfazer: async () => { await p.mudar({ gravarTela: false }); return 'Pronto, pergunto antes de gravar.'; } } : {}) };
+        const ouve = Object.entries((m.gravador ?? {}) as Mudanca).find(([k]) => k === 'som' || k === 'microfone');
+        if (ouve) return { texto, ...(ouve[1] ? { desfazer: async () => { await p.mudar({ gravador: { [ouve[0]]: false } }); return 'Pronto, desliguei.'; } } : {}) };
         return { texto, desfazer: async () => { await p.mudar(antes); return 'Pronto, voltei como estava.'; } };
       },
     },

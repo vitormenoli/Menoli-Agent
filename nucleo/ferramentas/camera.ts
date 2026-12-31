@@ -43,6 +43,7 @@ export function ferramentasDaCamera(w: Webcam, lembrar: () => void): Ferramenta[
     liberada: (_a, c, { pedido }) => cameraSempre(c) || (c.verCamera && pediuCamera(pedido)),
     // Vale também com "Permitir tudo": a câmera nunca abre pela primeira vez, nem por ideia da IA, sem um clique.
     exigeSempre: (_a, c, { ia, pedido }) => { conferir(c); return cameraSempre(c) ? null : !c.verCamera ? 'É a primeira vez que eu abro a sua câmera.' : ia && !pediuCamera(pedido) ? 'Você não falou da câmera: a ideia de olhar foi minha.' : null; },
+    botao: (_a, c) => (c.verCamera ? undefined : 'Permitir olhar'),
     detalhe: (_a, c) => { conferir(c); return c.verCamera ? 'Uma foto da sua webcam. Ela não é guardada neste PC.' : CAMERA_DETALHE; },
     executar: async (_a, { deposito, sinal }) => {
       conferir(deposito.ler().config);

@@ -182,6 +182,16 @@ describe('lugares', () => {
     for (const c of [casa, join(casa, 'Documents')]) expect(() => l.conferirOrigem(c), c).toThrow();
     expect(() => l.conferirOrigem(join(casa, 'Documents', 'a.txt'))).not.toThrow();
   });
+  it('as pastas Menoli dele valem sem liberar nada, mas não se viraram um atalho', async () => {
+    const nada = { acessoArquivos: 'pastas' as const, pastasBusca: [] };
+    mkdirSync(join(casa, 'Pictures', 'Menoli'), { recursive: true });
+    const print = join(casa, 'Pictures', 'Menoli', 'Print.png');
+    expect((await lugares.conferir(print, nada)).caminho).toBe(print);
+    for (const c of [join(casa, 'Pictures', 'praia.png'), join(casa, 'Pictures', 'Menoli', '..', 'praia.png'), join(casa, 'Pictures', 'Menoli de outro', 'x.png'), join(docs, 'a.txt')]) await expect(lugares.conferir(c, nada), c).rejects.toThrow('liberada');
+    rmSync(join(casa, 'Pictures', 'Menoli'), { recursive: true });
+    symlinkSync(docs, join(casa, 'Pictures', 'Menoli'), 'junction');
+    await expect(lugares.conferir(join(casa, 'Pictures', 'Menoli', 'a.txt'), nada)).rejects.toThrow('liberada');
+  });
   it('nome com letra invisível e perfil do PowerShell ficam fechados', async () => {
     await expect(ver('foto\u202egpj.exe')).rejects.toThrow('invisíveis');
     await expect(ver('Documentos/WindowsPowerShell/profile.ps1')).rejects.toThrow('sistema');

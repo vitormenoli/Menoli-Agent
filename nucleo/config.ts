@@ -1,3 +1,4 @@
+import { GRAVADOR_PADRAO, MAX_MONITOR, MINUTOS_DO_VIDEO, QUALIDADES_DO_VIDEO } from './captura';
 import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
@@ -49,7 +50,7 @@ export function configPadrao(): Config {
     niveis: {},
     acessoArquivos: 'pastas',
     pastasBusca: [],
-    verTela: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: true, usarTela: false,
+    verTela: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: true, usarTela: false, gravarTela: false, gravador: { ...GRAVADOR_PADRAO },
     nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
@@ -94,6 +95,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const cel = objeto(m.celular);
   const leg = objeto(m.legenda);
   const mao = objeto(m.mao);
+  const gr = objeto(m.gravador);
   const sim = (v: unknown, antes: boolean): boolean => (typeof v === 'boolean' ? v : antes);
   const a = atual.voz;
   const voz: ConfigVoz = {
@@ -195,6 +197,11 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     cameraSempre: sim(m.verCamera, atual.verCamera) && sim(m.cameraSempre, atual.cameraSempre),
     cameraNaTela: sim(m.cameraNaTela, atual.cameraNaTela),
     usarTela: sim(m.usarTela, atual.usarTela),
+    gravarTela: sim(m.gravarTela, atual.gravarTela),
+    gravador: {
+      som: sim(gr.som, atual.gravador.som), microfone: sim(gr.microfone, atual.gravador.microfone), qualidade: um(gr.qualidade, QUALIDADES_DO_VIDEO, atual.gravador.qualidade),
+      monitor: Math.round(faixa(gr.monitor, 0, MAX_MONITOR, atual.gravador.monitor)), minutos: Math.round(faixa(gr.minutos, MINUTOS_DO_VIDEO.min, MINUTOS_DO_VIDEO.max, atual.gravador.minutos)),
+    },
     nuncaVer: lista(m.nuncaVer, atual.nuncaVer),
     trabalhador: {
       agente: um(t.agente, ['claude-code', 'opencode'], atual.trabalhador.agente),

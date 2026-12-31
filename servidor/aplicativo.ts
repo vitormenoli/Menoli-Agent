@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
-import { basename, extname, join, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
@@ -28,6 +29,7 @@ import { ModoJogo } from '../nucleo/jogo';
 import { CortadorDeSilencios } from './silencios';
 import { duracaoFalada, ferramentasDeSilencio } from './ferramentas/silencios';
 import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
+import { ferramentasDeCaptura, resultadoDoGravado } from '../nucleo/ferramentas/captura';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
@@ -44,6 +46,8 @@ import { LegendaDoPc } from './legenda';
 import { ferramentasDaCamera } from '../nucleo/ferramentas/camera';
 import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
 import { MaoDoPc } from './mao';
+import { GravadorDaTela } from './gravador';
+import { ImpressoraDoPc, type TirarPrint } from './print';
 import { WebcamDoPc } from './webcam';
 import { MaozinhaDoPc } from './maozinha';
 import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
@@ -142,6 +146,12 @@ export interface Opcoes {
   programas?: () => Promise<string>;
   /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
   maozinha?: (m: unknown) => void;
+  /** Fala com a janela escondida que grava a tela. Fora do aplicativo para Windows, não existe. */
+  gravador?: (m: unknown) => void;
+  /** Põe um print na área de transferência. Só o aplicativo faz. */
+  copiarImagem?: (caminho: string) => Promise<boolean>;
+  /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
+  tirarPrint?: TirarPrint;
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -262,6 +272,9 @@ export class Aplicativo {
   private readonly mao: MaoDoPc;
   private readonly webcam: WebcamDoPc;
   private readonly maozinha: MaozinhaDoPc;
+  private readonly gravador: GravadorDaTela;
+  /** Prints e vídeos salvos desde que ele abriu, pelo nome: é o que os botões da conversa podem abrir. */
+  private readonly capturas = new Map<string, string>();
   private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
   private readonly limites: LimitesDoPc;
@@ -330,6 +343,25 @@ export class Aplicativo {
       cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
     });
+    const pastaDe = async (qual: 'Imagens' | 'Vídeos') => join((await lugares.deCostume()).find((l) => l.nome === qual)!.caminho, 'Menoli');
+    const salvou = (caminho: string) => { this.capturas.set(basename(caminho), caminho); };
+    const impressora = new ImpressoraDoPc({
+      nuncaVer: () => deposito.ler().config.nuncaVer, pasta: () => pastaDe('Imagens'), salvou, ...(o.semMini ? { semMini: o.semMini } : {}),
+      ...(o.copiarImagem ? { copiar: o.copiarImagem } : {}), ...(o.tirarPrint ? { tirar: o.tirarPrint } : {}), ...(o.sistema ? { sistema: o.sistema } : {}),
+    });
+    this.gravador = new GravadorDaTela({
+      ...(o.gravador ? { pedir: o.gravador } : {}), pasta: () => pastaDe('Vídeos'), programas: o.programas ?? pcDeVerdade.programas, salvou, mudou: () => this.agendarRetrato(),
+      nomeDoMicrofone: () => deposito.ler().config.voz.microfoneNome, anotacao: join(o.pastaDados, 'gravando.json'),
+      sozinho: (g) => {
+        const id = randomUUID();
+        const r = resultadoDoGravado(g);
+        deposito.lembrancas.seguirRastro(r.rastro!, 'Gravar a tela');
+        // Sem voz: ninguém pediu agora, e a pessoa pode estar em outra gravação.
+        this.emitir({ tipo: 'resposta', id, texto: r.texto, fala: ' ' });
+        if (r.fotos) this.emitir({ tipo: 'fotos', id, fotos: r.fotos });
+        this.emitir({ tipo: 'aviso', titulo: 'Gravação da tela', texto: `${g.motivo ? `Parei: ${g.motivo} ` : ''}O vídeo está salvo na pasta Menoli, dentro de Vídeos.`, falar: false, tom: g.motivo ? 'info' : 'ok' });
+      },
+    });
     this.olhos = new OlhosDoPc({ ...(o.maozinha ? { rapida: this.maozinha.fotografar } : {}), cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });
     this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera, cfg: () => deposito.ler().config, semVez: () => this.semCensura.estado !== 'desligado', programas: o.programas ?? pcDeVerdade.programas, mudou: () => this.agendarRetrato(), desligou: () => void this.naFila(() => this.configurar({ cameraSempre: false })),
       escondeu: () => { void this.naFila(() => this.configurar({ cameraNaTela: false })); this.emitir({ tipo: 'aviso', titulo: 'Escondi a sua imagem', texto: 'A câmera continua ligada. Para ver de novo, diga "mostra a minha câmera".', falar: false, tom: 'info' }); } });
@@ -375,14 +407,14 @@ export class Aplicativo {
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler()),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler(), async () => { const g = await this.gravador.parar(); return g && resultadoDoGravado(g); }),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeDiario({
         diario: this.diario.diario, existe: this.diario.existe, ligado: () => deposito.ler().config.diario,
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeCaptura({ impressora, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -457,6 +489,7 @@ export class Aplicativo {
     void this.diario.abrir().then(() => this.diario.ligar(this.o.deposito.ler().config.diario));
     void this.reuniao.abrir();
     void this.limites.abrir();
+    void this.gravador.retomar();
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);
@@ -537,7 +570,7 @@ export class Aplicativo {
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
       donoDoCelular: () => this.celular.estado().dono,
-      temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe,
+      temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe, temGravador: () => this.gravador.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -728,6 +761,7 @@ export class Aplicativo {
     this.legenda.parar();
     this.mao.parar();
     this.webcam.fechar();
+    this.gravador.fechar();
     const reuniao = this.reuniao.fechar();
     this.celular.fechar();
     if (this.agendado) clearTimeout(this.agendado);
@@ -903,6 +937,7 @@ export class Aplicativo {
   daCamera(m: unknown): void { this.mao.receber(m); }
   daWebcam(m: unknown): void { this.webcam.receber(m); }
   daMaozinha(m: unknown): void { this.maozinha.receber(m); }
+  doGravador(m: unknown): void { this.gravador.receber(m); }
   private semMao(): string { return this.o.camera ? '' : 'Controlar com a mão funciona no aplicativo para Windows.'; }
 
   /** Por que não dá para ligar a legenda agora. Vazio quando dá. */
@@ -1063,6 +1098,12 @@ export class Aplicativo {
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
+      case 'parar_de_gravar': return void this.gravador.pararPeloAviso();
+      case 'abrir_captura': {
+        const caminho = texto(m.nome) ? this.capturas.get(m.nome) : undefined;
+        if (!caminho || !existsSync(caminho)) return responder({ tipo: 'aviso', titulo: 'Abrir', texto: 'Não achei mais esse arquivo.', falar: false, tom: 'erro' });
+        return this.pc.abrirArquivo(m.pasta === true ? dirname(caminho) : caminho).catch(() => responder({ tipo: 'aviso', titulo: 'Abrir', texto: 'O sistema não deixou abrir.', falar: false, tom: 'erro' }));
+      }
       case 'olhar_limites': return this.semCensura.estado === 'desligado' ? this.limites.olhar(['claude-code', 'codex']) : undefined;
       case 'aprender':
         try {
@@ -1317,7 +1358,7 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
-      tela: this.olhos.estado(), camera: this.webcam.estado(),
+      tela: this.olhos.estado(), camera: this.webcam.estado(), gravador: { ...this.gravador.estado(), existe: this.gravador.existe },
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(),
     };
   }

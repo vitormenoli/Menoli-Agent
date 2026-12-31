@@ -2,12 +2,12 @@ import { esquema, type Args } from '../esquema';
 import { gravando, listaDeMarcas, MAX_MARCAS, MAX_NOTA_DA_MARCA, nomeDoArquivo, tempoDaMarca, textoDoArquivo } from '../gravacao';
 import type { Dados } from '../tipos';
 import { outroModo } from '../rotinas';
-import { ErroFerramenta, type Ferramenta } from './registro';
+import { ErroFerramenta, type Ferramenta, type Resultado } from './registro';
 
 const quantas = (n: number): string => (n === 0 ? 'sem marcas' : n === 1 ? 'com 1 marca' : `com ${n} marcas`);
 
 /** `criar` é a ferramenta que cria arquivos. Salvar passa por ela, com as mesmas pastas e a mesma aprovação. */
-export function ferramentasDeGravacao(criar?: Ferramenta, ler?: () => Readonly<Dados>): Ferramenta[] {
+export function ferramentasDeGravacao(criar?: Ferramenta, ler?: () => Readonly<Dados>, /** Para o vídeo da tela, se houver um saindo. */ pararATela?: () => Promise<Resultado | null>): Ferramenta[] {
   const comMarcas = (d: Readonly<Dados>) => {
     if (!d.gravacao?.marcas.length) throw new ErroFerramenta('Ainda não tenho nenhuma marca. Durante a gravação, diga "marca aí".');
     return d.gravacao;
@@ -23,7 +23,7 @@ export function ferramentasDeGravacao(criar?: Ferramenta, ler?: () => Readonly<D
       ...base, nome: 'modo_gravacao', titulo: 'Modo gravação',
       descricao: 'Liga ou desliga o modo gravação, só quando a pessoa disser que começou ou terminou de gravar. Ligado, você fica mudo, guarda os avisos para o fim, segura rotinas e lembretes e solta a placa de vídeo. Não grava nada nem mexe no OBS.',
       parametros: esquema({ ligar: { type: 'boolean', description: 'true começou, false terminou' } }, ['ligar']),
-      executar: (a, { deposito, agora, origem, pedido }) => {
+      executar: async (a, { deposito, agora, origem, pedido }) => {
         const outro = origem === 'ia' && outroModo(pedido, /^grava/);
         if (outro) throw new ErroFerramenta(outro);
         const d = deposito.ler();
@@ -32,14 +32,17 @@ export function ferramentasDeGravacao(criar?: Ferramenta, ler?: () => Readonly<D
           deposito.mudar((x) => { x.gravacao = { inicio: agora().toISOString(), marcas: [], avisos: [] }; });
           return { texto: 'Modo gravação ligado. Fico mudo e guardo os avisos para o fim. Diga "marca aí" para marcar um ponto e "terminei de gravar" quando acabar. Eu não começo a gravação no OBS.' };
         }
-        if (!gravando(d)) return { texto: 'O modo gravação já está desligado.' };
+        // "Terminei de gravar" também vale para o vídeo da tela.
+        const video = await pararATela?.() ?? null;
+        if (!gravando(d)) return video ?? { texto: 'O modo gravação já está desligado.' };
         deposito.mudar((x) => { x.gravacao!.fim = agora().toISOString(); });
         const g = deposito.ler().gravacao!;
         const inicio = `Gravação encerrada: ${tempoDaMarca(new Date(g.fim!).getTime() - new Date(g.inicio).getTime())}, ${quantas(g.marcas.length)}.`;
         const avisos = g.avisos.length ? `Enquanto você gravava:\n${g.avisos.map((t) => `- ${t}`).join('\n')}` : '';
         const guardar = g.marcas.length && criar ? 'Quer guardar em um arquivo? Diga "salva as marcas".' : '';
         return {
-          texto: [inicio, listaDeMarcas(g), guardar, avisos].filter(Boolean).join('\n\n'), resumo: inicio,
+          ...(video?.rastro ? { rastro: video.rastro } : {}), ...(video?.fotos ? { fotos: video.fotos } : {}),
+          texto: [video?.texto ?? '', inicio, listaDeMarcas(g), guardar, avisos].filter(Boolean).join('\n\n'), resumo: inicio,
           fala: [`Gravação encerrada, ${quantas(g.marcas.length)}.`, guardar, g.avisos.length ? `${g.avisos.length === 1 ? 'Um aviso ficou' : `${g.avisos.length} avisos ficaram`} na tela.` : ''].filter(Boolean).join(' '),
         };
       },

@@ -3,6 +3,7 @@ import { ferramentasDeLeitura } from './leitura';
 import { open, opendir, stat } from 'node:fs/promises';
 import { basename, extname, join, relative, sep } from 'node:path';
 import { tudoLiberado } from '../../nucleo/autonomo';
+import { ehACaptura } from '../../nucleo/captura';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { normalizar } from '../../nucleo/texto';
@@ -73,6 +74,8 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     }
     return null;
   };
+  /** "abre o print": o último, e não o que tiver a palavra no nome. */
+  const criadoPor = (busca: string, acesso: Acesso) => { const captura = ehACaptura(busca); return captura ? criado('', acesso, (c) => captura(basename(c))) : criado(busca, acesso); };
   const semFim = (c: string) => normalizar(basename(c, extname(c)));
   /** "abre a pasta do projeto menoli" ou "abre o padaria.html": sem caminho, procura pelo nome. */
   const procurarParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
@@ -178,12 +181,12 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     {
       nome: 'abrir_criado', titulo: 'Abrir o que eu criei', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Abre um arquivo ou pasta que você mesmo criou, desta ou de outra conversa. Use quando a pessoa disser "abre o arquivo que você criou" ou "abre ele" logo depois de criar.',
-      parametros: esquema({ busca: { type: 'string', description: 'Nome ou assunto. Vazio abre o último que você criou', maxLength: 200 } }),
-      exigeSempre: async (a, c, q) => { const qual = q.externo ? await criado(String(a.busca ?? '').trim(), c) : null; return qual ? rodarDeFora(qual, true) : null; },
+      parametros: esquema({ busca: { type: 'string', description: 'Nome ou assunto. Vazio abre o último que você criou. "print" e "gravação" abrem o último da tela', maxLength: 200 } }),
+      exigeSempre: async (a, c, q) => { const qual = q.externo ? await criadoPor(String(a.busca ?? '').trim(), c) : null; return qual ? rodarDeFora(qual, true) : null; },
       executar: async (a, { deposito }) => {
         const config = deposito.ler().config;
         const busca = String(a.busca ?? '').trim();
-        const qual = await criado(busca, config);
+        const qual = await criadoPor(busca, config);
         if (!qual) throw new ErroFerramenta(busca ? `Não achei nada que eu tenha criado com "${busca.slice(0, 80)}". Diga "o que você já criou?" para ver a lista.` : 'Ainda não criei nenhum arquivo que continue no lugar.');
         return { texto: `Abrindo ${basename(await abrirSeguro(qual, config))}.` };
       },

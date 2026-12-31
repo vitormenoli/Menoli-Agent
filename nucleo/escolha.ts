@@ -31,6 +31,8 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
   [/^editar_arquivo$/, ['ler_arquivo']],
   [/^editar_imagem$/, ['ver_imagem']],
+  [/^tirar_print$/, ['ver_imagem', 'editar_imagem']],
+  [/^gravar_tela$/, ['parar_de_gravar']],
   [/^(?:concluir|apagar)_tarefa$/, ['listar_tarefas']],
   [/^cancelar_lembrete$/, ['listar_lembretes']],
   [/^cancelar_compromisso$/, ['meu_dia']],
