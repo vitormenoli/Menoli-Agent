@@ -34,6 +34,12 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
   return p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r) && !/[:"“]/.test(r);
 }
 
+const SALVOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:salvei|gravei|atualizei|editei|criei|escrevi|reescrevi|apliquei|foi salv[oa]|foram salv[oa]s|esta salv[oa])\\b[^.!?\\n]{0,70}(?:\\barquivos?\\b|[\\w)-]\\.(?:${'txt|md|csv|html?|css|[jt]sx?|json|py|docx|xlsx|pdf'})\\b)`);
+/** "Fiz a revisão e salvei no arquivo", em uma resposta de qualquer tamanho. Serve para quando ele só leu. */
+export const disseQueSalvou = (resposta: string, pedido: string): boolean => !SOBRE_ANTES.test(normalizar(pedido)) && SALVOU.test(normalizar(resposta.replace(/```[\s\S]*?```/g, '')));
+export const SO_LEU = '(Aviso do app, que a pessoa não vê: neste pedido você só leu, e nenhum arquivo mudou. Se ela pediu para mudar o arquivo, mude agora com editar_arquivo ou criar_arquivo. Se não pediu, diga em uma frase que o arquivo ficou como estava.)';
+export const SO_LI = 'Corrigindo: eu só li. Nenhum arquivo mudou.';
+
 /** Vai como fala da pessoa, porque é ela que os modelos seguem. */
 export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se ela não pediu uma ação, responda só OK.)';
 /** O mesmo aviso, já com o nome da ferramenta quando dá para saber qual é: um modelo pequeno repetia que tinha salvado. */

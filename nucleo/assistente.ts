@@ -6,7 +6,7 @@ import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
-import { depoisDeConferir, disseQueFez, nadaFeito } from './disseQueFez';
+import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
@@ -821,6 +821,9 @@ export class Assistente {
     /** Quantas vezes cada ferramenta deu o mesmo erro neste pedido. */
     const erros = new Map<string, number>();
     let agiu = false;
+    /** Alguma ferramenta que muda coisas funcionou. Ler não conta. */
+    let mudou = false;
+    let soLeu = false;
     let falhou = false;
     /** O texto da última ferramenta que deu certo, para quando a IA age e não diz nada. */
     let feito = '';
@@ -853,6 +856,13 @@ export class Assistente {
           fala = '';
           continue;
         }
+        if (dito === null && agiu && !mudou && !turno.solto && !turno.plano && n < passos - 1 && disseQueSalvou(fala, texto)) {
+          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: SO_LEU });
+          soLeu = true;
+          dito = fala;
+          fala = '';
+          continue;
+        }
         // Parou no meio da própria lista. Com um não da pessoa, ou uma pergunta para ela, parar é o certo.
         if (turno.etapas && !cobrei && n < passos - 1 && !turno.negadas.length && dito === null && porFazer(this.etapas).length && !/\?\W*$/.test(passo.texto)) {
           cobrei = true;
@@ -862,7 +872,7 @@ export class Assistente {
         }
         let final = fala || feito || 'Fiquei sem resposta para isso.';
         if (dito !== null) {
-          const falta = depoisDeConferir(fala, texto, agiu, falhou);
+          const falta = soLeu && !mudou ? (!fala.trim() || disseQueSalvou(fala, '') || disseQueFez(fala, '') ? SO_LI : fala.trim()) : depoisDeConferir(fala, texto, agiu, falhou);
           final = falta ? `${dito}\n\n${falta}` : dito;
           if (falta && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
         }
@@ -896,6 +906,7 @@ export class Assistente {
         if (turno.controle.signal.aborted) return null;
         if (c.nome !== MARCAR_ETAPAS) agiu = true;
         falhou ||= r.erro;
+        mudou ||= !r.erro && !pedida?.soLeitura && c.nome !== MARCAR_ETAPAS;
         if (!r.erro && !r.externo && c.nome !== MARCAR_ETAPAS) feito = (r.fala ?? r.texto).trim().slice(0, 600);
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
