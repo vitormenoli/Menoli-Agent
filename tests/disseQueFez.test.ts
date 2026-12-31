@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
-import { depoisDeConferir, disseQueFez, NADA_FEITO, NAO_FIZ } from '../nucleo/disseQueFez';
+import { depoisDeConferir, disseQueFez, nadaFeito, NADA_FEITO, NAO_FIZ } from '../nucleo/disseQueFez';
+import { ferramentaDoPedido } from '../nucleo/escolha';
 import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
@@ -31,6 +32,15 @@ describe('a resposta diz que fez?', () => {
     ['Que tal Bolota?', 'cria um nome pro meu gato'],
   ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
+  it('repetir que salvou, com o caminho, continua sendo dizer que fez', () => {
+    const p = 'salva essas ideias em ideias.txt';
+    expect(depoisDeConferir('Pronto, você pode abrir pelo caminho `D:\\projeto\\ideias.txt`.', p, false, false)).toBe(NAO_FIZ);
+    expect(ferramentaDoPedido(p, ['ler_arquivo', 'criar_arquivo'])).toBe('criar_arquivo');
+    expect(ferramentaDoPedido(p, ['ler_arquivo'])).toBeUndefined();
+    expect(ferramentaDoPedido('lê o ideias.txt', ['ler_arquivo', 'criar_arquivo'])).toBeUndefined();
+    expect(nadaFeito('criar_arquivo')).toContain('é criar_arquivo: chame agora.)');
+    expect(nadaFeito(undefined)).toBe(NADA_FEITO);
+  });
   it('o que falta dizer depois', () => {
     expect(depoisDeConferir('Mudei para verde.', PEDIDO, true, false)).toBe('');
     expect(depoisDeConferir('São 3 tarefas para hoje.', PEDIDO, true, false)).toBe('São 3 tarefas para hoje.');

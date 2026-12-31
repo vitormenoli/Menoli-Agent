@@ -26,7 +26,8 @@ const CURTA = 280;
  * Vale o que ela diz ("mudei") e também o que foi pedido: um pedido de ação que termina sem ação, sem pergunta e sem recusa.
  */
 export function disseQueFez(resposta: string, pedido: string): boolean {
-  const r = normalizar(resposta).trim().replace(RABICHO, '.');
+  // Os dois-pontos de "D:\\fotos" não são os de quem vai mostrar alguma coisa.
+  const r = normalizar(resposta).trim().replace(RABICHO, '.').replace(/\b[a-z]:(?=[\\/])/g, '');
   const p = normalizar(pedido).trim();
   if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
   if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
@@ -35,6 +36,8 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
 
 /** Vai como fala da pessoa, porque é ela que os modelos seguem. */
 export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se ela não pediu uma ação, responda só OK.)';
+/** O mesmo aviso, já com o nome da ferramenta quando dá para saber qual é: um modelo pequeno repetia que tinha salvado. */
+export const nadaFeito = (certa: string | undefined): string => (certa ? `${NADA_FEITO.slice(0, -1)} A ferramenta para este pedido é ${certa}: chame agora.)` : NADA_FEITO);
 export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizendo só o que mudar.';
 
 /** O que ainda falta dizer depois da conferência. Vazio quando a primeira resposta já ficou certa. */

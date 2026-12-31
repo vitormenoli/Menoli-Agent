@@ -6,14 +6,14 @@ import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
-import { depoisDeConferir, disseQueFez, NADA_FEITO } from './disseQueFez';
+import { depoisDeConferir, disseQueFez, nadaFeito } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Rastro } from './lembrancas';
 import { MODO_PLANO, pedidoDePlano } from './plano';
 import type { Deposito } from './deposito';
-import { escolherFerramentas, PEGAR, pedidas, pegarFerramentas } from './escolha';
+import { escolherFerramentas, ferramentaDoPedido, PEGAR, pedidas, pegarFerramentas } from './escolha';
 import { conferirArgs, descrever, ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
 import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
@@ -848,7 +848,7 @@ export class Assistente {
         // Os modelos pequenos às vezes dizem "pronto, mudei" sem mudar nada. O app sabe, e dá mais uma chance.
         // Com um anexo, "arruma isso" é sobre o texto, e a resposta já é o que foi pedido.
         if (dito === null && !agiu && !turno.solto && !turno.erro && !turno.plano && disseQueFez(fala, turno.anexos.length || turno.imagens.length ? '' : texto)) {
-          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: NADA_FEITO });
+          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: nadaFeito(ferramentaDoPedido(texto, abertas.map((f) => f.nome))) });
           dito = fala;
           fala = '';
           continue;

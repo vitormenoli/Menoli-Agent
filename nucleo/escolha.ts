@@ -65,6 +65,11 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];
+/** A ferramenta que faz o que foi pedido, quando a frase deixa claro. As que só leem não contam. */
+export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): string | undefined => {
+  const n = normalizar(texto);
+  return PELO_TIPO.find(([r, quem]) => /^(?:criar|copiar)_/.test(quem) && abertas.includes(quem) && r.test(n))?.[1];
+};
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
 /** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
