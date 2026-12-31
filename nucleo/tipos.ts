@@ -70,6 +70,8 @@ export interface EstadoPc {
   discos: Array<{ nome: string; livre: number; total: number }>;
   gpu: { nome: string; uso: number; memoriaUsada: number; memoriaTotal: number; temperatura: number } | null;
   ligadoHa: number;
+  /** Só no celular, no lugar do processador: ele não conta esse número para os aplicativos. */
+  bateria?: { nivel: number; carregando: boolean; rede: string };
 }
 
 export type AgenteId = 'claude-code' | 'opencode';

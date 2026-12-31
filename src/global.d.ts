@@ -18,6 +18,8 @@ interface Reconhecimento extends EventTarget {
 interface OpcoesFala { langs: string[]; processLocally: boolean }
 interface ConstrutorReconhecimento {
   new (): Reconhecimento;
+  /** Quem abre o microfone é o aplicativo do celular, e não a página. */
+  doAparelho?: true;
   available?(o: OpcoesFala): Promise<'available' | 'downloadable' | 'downloading' | 'unavailable'>;
   install?(o: OpcoesFala): Promise<boolean>;
 }

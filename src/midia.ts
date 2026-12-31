@@ -72,6 +72,8 @@ async function somDe(fonte: string | Blob, de: number, ate: number, sinal: Abort
   return pcm;
 }
 
+/** No lugar do token: ali não há servidor para quem mandar o som. */
+export const NO_CELULAR = 'celular';
 export interface OpcoesDeAssistir { token: string; bytes: number; inicio?: number; fim?: number; sinal: AbortSignal; aoAndar(texto: string): void }
 
 async function transcrever(pcm: Int16Array, de: number, o: OpcoesDeAssistir): Promise<{ falas: Trecho[]; erro: string }> {
@@ -107,7 +109,7 @@ export async function assistir(fonte: string | Blob, o: OpcoesDeAssistir): Promi
     const visto: VistoCru = { duracao, largura: v.videoWidth, altura: v.videoHeight, de, ate, imagens, falas: [], semSom: '' };
     if (o.bytes > MAX_SOM_BYTES) return { ...visto, semSom: `O arquivo passa de ${MAX_SOM_BYTES / 1024 / 1024} MB, que é o limite para eu ouvir.` };
     o.aoAndar('Preparando o som');
-    if (__DEMO__) return { ...visto, semSom: 'Na demonstração eu só vejo, não ouço.' };
+    if (__DEMO__ || o.token === NO_CELULAR) return { ...visto, semSom: `${__DEMO__ ? 'Na demonstração' : 'No celular'} eu só vejo, não ouço.` };
     const pcm = await somDe(fonte, de, Math.min(ate, de + MAX_OUVIR), o.sinal);
     if (!pcm) return { ...visto, semSom: 'Ele não tem som, ou o som está em um formato que eu não abro.' };
     const { falas, erro } = await transcrever(pcm, de, o);

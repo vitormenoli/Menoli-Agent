@@ -10,6 +10,15 @@ export const TUDO_FAZ = 'Faço tudo sem perguntar, em qualquer pasta sua: crio, 
 export const TUDO_LIMITE = 'Só pergunto em dois casos, e só depois de ler algo de fora: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Continuo sem mexer em senhas e em pastas do sistema, e nunca apago de vez.';
 export const tudoLiberado = (config: { autonomo?: string }): boolean => config.autonomo === 'tudo';
 
+/** No celular não há arquivos nem programas: o que muda é o que ele faz nos aplicativos. */
+export const NO_CELULAR = {
+  autonomoFaz: 'Crio tarefas, lembretes e rotinas, deixo mensagens prontas, uso a tela nos aplicativos e mudo as suas anotações, sem perguntar. Tudo fica anotado em "O que eu fiz".',
+  autonomoPergunta: 'Continuo perguntando antes de enviar, apagar, comprar, instalar, dar permissão, mexer com uma conta sua e mandar algo para fora depois de ler uma página ou a tela.',
+  tudoFaz: 'Faço tudo sem perguntar: abro aplicativos, olho a tela, toco e escrevo neles, mando a mensagem que você pediu e mudo os meus ajustes. O que eu leio e vejo vai para a IA que você escolheu.',
+  tudoLimite: 'Compra, permissão, instalação e conta sua eu sempre pergunto. Senhas, códigos e aplicativos de banco eu não toco.',
+} as const;
+export const textosDoAutonomo = (noCelular: boolean): Record<keyof typeof NO_CELULAR, string> => (noCelular ? NO_CELULAR : { autonomoFaz: AUTONOMO_FAZ, autonomoPergunta: AUTONOMO_PERGUNTA, tudoFaz: TUDO_FAZ, tudoLimite: TUDO_LIMITE });
+
 export const MAX_HORAS = 12;
 
 export function autonomoLigado(config: Readonly<Pick<Config, 'autonomo'>>, agora: Date): boolean {

@@ -24,6 +24,7 @@ import type { DoServidor } from './protocolo';
 import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
+import type { SistemaDoAparelho } from './ferramentas/aparelho';
 import { AVISO_CAMERA } from './ferramentas/camera';
 import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
 import { SEM_CENSURA } from './semCensura';
@@ -48,6 +49,8 @@ export interface Dependencias {
   trocouHabilidade?(): void;
   /** Esta conversa é de longe, pelo celular: tem menos ferramentas e explica por quê. */
   remoto?: { ajuda: string; naoTem(ferramenta: string): string; instrucao(): string };
+  /** Ele roda dentro do celular. `comando` entende o que só faz sentido lá. */
+  aparelho?: { sistema: SistemaDoAparelho; ajuda: string; comando(texto: string, agora: Date): Pedido | null };
   deposito: Deposito;
   registro: Registro;
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -176,8 +179,12 @@ export class Assistente {
     if (this.d.pequeno?.() && querVoltar(texto)) return [{ acao: 'ajustar', args: { opcao: 'janela', valor: 'grande' } }];
     if (this.d.acabouDeTirarPrint?.() && pedeOOutro(texto)) return [{ acao: 'tirar_print', args: { monitor: 'trocar' } }];
     if (soAPasta(texto) && this.acabouDeCriar()) return [{ acao: 'abrir_criado', args: { pasta: true } }];
-    const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos);
-    return pedido ? [pedido] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
+    const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
+    if (pedido) return [pedido];
+    const varios = interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
+    // Uma ordem que só existe no PC, no celular fica para a IA entender de outro jeito.
+    const soNoPc = this.d.aparelho && varios?.some((p) => !['ajuda', 'desfazer'].includes(p.acao) && !this.d.registro.obter(p.acao));
+    return soNoPc && this.d.deposito.ler().config.cerebro !== 'comandos' ? null : varios;
   }
 
   /** Algo que ele criou há menos de dez minutos. */
@@ -506,6 +513,7 @@ export class Assistente {
 
   private ajuda(): string {
     if (this.d.remoto) return this.d.remoto.ajuda;
+    if (this.d.aparelho) return this.d.aparelho.ajuda;
     return 'Posso abrir programas e sites, arrumar as janelas, avisar quando um render ou download terminar, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos, guardar rotinas ("quando eu falar modo live, abre o OBS e o Discord") e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
@@ -522,7 +530,7 @@ export class Assistente {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
     const extras = (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado) + extras;
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     turno.momento = novoMomento(this.agora(), turno.separado ? [] : lembrancas.resumo(texto), turno.feito, this.historico);
@@ -705,8 +713,10 @@ export class Assistente {
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
   private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
-    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
+    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
+    const semEste = f.semEste?.(cru);
+    if (semEste) return { texto: semEste, erro: true };
     const v = validar(f.parametros, cru);
     if (v.ok && turno.origem === 'ia' && !turno.separado) {
       const naoPode = this.travaDoErro(turno, f, v.args);

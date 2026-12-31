@@ -74,10 +74,10 @@ export function PainelDia() {
   );
 }
 
-function Medidor({ nome, valor, texto, serie }: { nome: string; valor: number; texto: string; serie: number[] }) {
+export function Medidor({ nome, valor, texto, serie, alerta = valor > 90 }: { nome: string; valor: number; texto: string; serie: number[]; alerta?: boolean }) {
   const pontos = serie.map((v, i) => `${(i / 39) * 100},${24 - Math.min(100, v) * 0.22}`).join(' ');
   return (
-    <div className={`medidor${valor > 90 ? ' alto' : ''}`}>
+    <div className={`medidor${alerta ? ' alto' : ''}`}>
       <div><span>{nome}</span><b>{Math.round(valor)}<small>%</small></b></div>
       <svg viewBox="0 0 100 25" preserveAspectRatio="none" aria-hidden="true"><polyline points={pontos} /></svg>
       <small>{texto}</small>

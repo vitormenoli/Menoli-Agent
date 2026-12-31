@@ -83,6 +83,8 @@ export interface Ferramenta {
   nome: string;
   titulo: string;
   descricao: string;
+  /** Por que este pedido não existe neste sistema. Vem antes de conferir os argumentos, para a resposta dizer o motivo. */
+  semEste?(args: unknown): string | null;
   parametros: Esquema;
   nivel: Nivel;
   /** Piso de segurança: a pessoa pode deixar mais rígido que isto, nunca mais solto. */

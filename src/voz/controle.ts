@@ -599,8 +599,8 @@ export class ControleDeVoz {
 
   private async ouvirNavegador(noAparelho: boolean): Promise<() => void> {
     const R = reconhecedor();
-    if (!R) throw new Error('Este navegador não reconhece voz. Use o Chrome ou o Edge, ou um servidor local.');
-    const pararMicrofone = await this.microfone();
+    if (!R) throw new Error(useEstado.getState().retrato?.aparelho ? 'Este celular não tem um serviço que transforma voz em texto. No Android, ele vem com o aplicativo Google.' : 'Este navegador não reconhece voz. Use o Chrome ou o Edge, ou um servidor local.');
+    const pararMicrofone = R.doAparelho ? () => undefined : await this.microfone();
     const r = new R();
     r.lang = 'pt-BR';
     r.continuous = true;
@@ -616,8 +616,8 @@ export class ControleDeVoz {
       for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]!; this.ouvido(x[0].transcript, x.isFinal); }
     };
     r.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.parar(); useEstado.setState({ avisoVoz: 'O navegador não liberou o reconhecimento de voz.' }); }
-      else if (e.error === 'network') { espera = Math.min(espera * 3, 15_000); useEstado.setState({ avisoVoz: 'O serviço de voz do navegador está sem conexão.' }); }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.parar(); useEstado.setState({ avisoVoz: R.doAparelho ? 'O microfone está bloqueado para mim. Libere em Configurações, na aba Este celular.' : 'O navegador não liberou o reconhecimento de voz.' }); }
+      else if (e.error === 'network') { espera = Math.min(espera * 3, 15_000); useEstado.setState({ avisoVoz: `O serviço de voz do ${R.doAparelho ? 'celular' : 'navegador'} está sem conexão.` }); }
     };
     // O navegador encerra sozinho depois de um tempo em silêncio.
     r.onend = () => { if (vivo) setTimeout(() => { if (vivo) try { r.start(); } catch { /* já voltou */ } }, espera); };

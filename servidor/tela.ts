@@ -1,25 +1,12 @@
 import { tudoLiberado } from '../nucleo/autonomo';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { conferirIa, falaDaTela, telaSempre, type EstadoTela, type Olhar, type Olhos } from '../nucleo/ferramentas/tela';
-import { normalizar } from '../nucleo/texto';
+import { proibida, type Janela } from '../nucleo/privado';
 import type { Imagem } from '../nucleo/provedores/tipos';
 import type { Config } from '../nucleo/tipos';
 import { powershell } from './processos';
-import { guardaSegredo } from './segredo';
 
-/** Senhas, bancos e navegação privada. Vale para o título da janela e para o nome do programa. */
-const NUNCA = /1password|bitwarden|keepass|lastpass|dashlane|nordpass|proton ?pass|enpass|roboform|gerenciador de senhas|password manager|\bbanco\b(?! de dados)|\bbank(?:ing)?\b|nubank|\bitau\b|bradesco|santander|sicredi|sicoob|picpay|mercado pago|paypal|metamask|inprivate|incognito|anonima|navegacao privativa|private browsing/;
-
-export interface Janela { titulo: string; programa: string }
-/** Editor com um arquivo de chave ou senha aberto: ".env - site - Visual Studio Code", "senhas.txt - Bloco de Notas". */
-const temSegredo = (titulo: string): boolean => titulo.split(/\s[-–—|•]\s/).some((x) => {
-  const nome = x.trim().replace(/^[^\p{L}\p{N}.\\/]+/u, '').split(/[\\/]/).at(-1)!;
-  return /^\.|^id_|\.\w{1,10}$/.test(nome) && guardaSegredo(nome);
-});
-export function proibida(j: Janela, extras: string[]): boolean {
-  const t = normalizar(`${j.titulo} ${j.programa}`);
-  return NUNCA.test(t) || temSegredo(j.titulo) || extras.some((x) => { const n = normalizar(x).trim(); return n.length > 1 && t.includes(n); });
-}
+export { proibida, type Janela };
 
 /** O tamanho vem do DWM (9): o GetWindowRect conta a borda invisível, e uma janela maximizada passaria para o monitor vizinho.
  * O começo dos scripts que fotografam a tela: monitores, da esquerda para a direita, e janelas visíveis, da frente para trás. */

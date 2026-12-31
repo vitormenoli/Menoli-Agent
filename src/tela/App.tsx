@@ -11,6 +11,7 @@ import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
 import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
+import { PainelCelular } from './EsteCelular';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
@@ -118,6 +119,7 @@ function Legenda() {
 /** Só existe quando ele ouve de algum jeito. */
 const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado === true && s.retrato.config.voz.ouvir !== 'desligado');
 
+const NO_CELULAR = ['Resumo do meu dia', 'Abre o YouTube', 'Me lembra de beber água daqui a 1 hora', 'Como está a bateria?'];
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
 /** Fica na tela enquanto o modo gravação está ligado, com o tempo que vai para as marcas. */
@@ -197,10 +199,11 @@ function FaixaJogo() {
 
 function FaixaLeitura({ voz }: { voz: ControleDeVoz }) {
   const l = useEstado((s) => s.leitura);
+  const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
   if (!l) return null;
   return (
     <div className="lendo" role="region" aria-label="Leitura em voz alta">
-      <span><b>{l.titulo}</b>{l.fora && !l.lendo ? 'Com esta voz, o texto sai do seu PC.' : `${l.lendo ? 'Lendo' : 'Em pausa'}, ${Math.min(100, Math.round((l.feito / l.total) * 100))}%`}</span>
+      <span><b>{l.titulo}</b>{l.fora && !l.lendo ? `Com esta voz, o texto sai do seu ${noCelular ? 'celular' : 'PC'}.` : `${l.lendo ? 'Lendo' : 'Em pausa'}, ${Math.min(100, Math.round((l.feito / l.total) * 100))}%`}</span>
       <button onClick={() => (l.lendo ? voz.pausarLeitura() : voz.continuarLeitura(true))}>{l.lendo ? 'Pausar' : l.fora ? 'Ler assim mesmo' : 'Continuar'}</button>
       <button onClick={() => voz.pararLeitura()}>Parar</button>
       <i style={{ transform: `scaleX(${l.feito / l.total})` }} />
@@ -235,6 +238,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const [texto, setTexto] = useState('');
   const estado = useEstado(estadoVisual);
   const escutando = useEstado((s) => s.escutando);
+  const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
   const semFalas = useEstado((s) => s.falas.length === 0);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
@@ -309,7 +313,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   }, [voz]);
   return (
     <div className="comando">
-      {semFalas && <div className="sugestoes">{SUGESTOES.map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
+      {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
@@ -453,7 +457,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
-          <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
+          <aside className="lado direito">{retrato.aparelho ? <PainelCelular /> : <PainelPc />}<PainelRegistro /></aside>
           <BolinhaDosLimites />
           {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="../#baixar">Baixe o aplicativo</a> para usar de verdade.</p>}
         </div>

@@ -1,5 +1,5 @@
-import { esconderChaves, ProvedorCompativel } from '../../nucleo/provedores/compativel';
-import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
+import { esconderChaves, ProvedorCompativel } from './compativel';
+import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './tipos';
 
 /**
  * Cabe a conversa com as ferramentas sem ocupar a placa à toa. Alguns modelos pedem 64 mil por conta própria.

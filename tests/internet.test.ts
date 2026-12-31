@@ -16,8 +16,9 @@ import { interpretar } from '../nucleo/intencoes';
 import { enderecosNoTexto, mesmoEndereco } from '../nucleo/internet';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
-import { Busca, buscarNoBrave, buscarNoClaude, buscarNoTavily, juntarAchados, linksDaPesquisa } from '../servidor/busca';
-import { lerPagina, textoDoHtml } from '../servidor/pagina';
+import { buscarNoBrave, buscarNoTavily } from '../nucleo/pesquisa';
+import { Busca, buscarNoClaude, juntarAchados, linksDaPesquisa } from '../servidor/busca';
+import { lerPagina, textoDoHtml } from '../nucleo/pagina';
 import { baixar, ipPublico, type OpcoesDeRede } from '../servidor/rede';
 
 const nunca = new AbortController().signal;

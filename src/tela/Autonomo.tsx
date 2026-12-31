@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, autonomoLigado, horaDe, TUDO_FAZ, TUDO_LIMITE } from '../../nucleo/autonomo';
+import { autonomoLigado, horaDe, textosDoAutonomo } from '../../nucleo/autonomo';
 import { configurar, useEstado } from '../estado';
 import { Icone } from './Icones';
 import { Escolha } from './Pecas';
@@ -36,6 +36,7 @@ export function EscolherAutonomo() {
   const { ligado, tudo, ate } = useAutonomo();
   const [confirmar, setConfirmar] = useState(false);
   const separado = useEstado((s) => s.retrato!.semCensura.estado !== 'desligado');
+  const t = textosDoAutonomo(useEstado((s) => s.retrato!.aparelho !== undefined));
   const mudar = (v: string) => {
     setConfirmar(v === 'tudo' && !tudo);
     if (v !== 'tudo') configurar({ autonomo: v === 'tempo' ? daqui(1) : v });
@@ -45,12 +46,12 @@ export function EscolherAutonomo() {
       <Escolha nome="Quando eu pergunto antes de fazer" valor={confirmar || tudo ? 'tudo' : !ligado ? '' : ate ? 'tempo' : 'sempre'} opcoes={[['', 'Pergunto'], ['tempo', ate ? `Autônomo até ${ate}` : 'Autônomo por 1 hora'], ['sempre', 'Autônomo'], ['tudo', 'Permitir tudo']]} aoMudar={mudar} />
       {confirmar && !tudo && (
         <div className="alerta permitir-tudo" role="group" aria-label="Ligar o Permitir tudo">
-          <p>{TUDO_FAZ}</p>
-          <p>{TUDO_LIMITE}</p>
+          <p>{t.tudoFaz}</p>
+          <p>{t.tudoLimite}</p>
           <span className="junto"><button className="principal" onClick={() => { configurar({ autonomo: 'tudo' }); setConfirmar(false); }}>Permitir tudo</button><button onClick={() => setConfirmar(false)}>Cancelar</button></span>
         </div>
       )}
-      {tudo ? <><small>{TUDO_FAZ}</small><small>{TUDO_LIMITE}</small></> : !confirmar && <><small>{AUTONOMO_FAZ}</small><small>{AUTONOMO_PERGUNTA}</small></>}
+      {tudo ? <><small>{t.tudoFaz}</small><small>{t.tudoLimite}</small></> : !confirmar && <><small>{t.autonomoFaz}</small><small>{t.autonomoPergunta}</small></>}
       <small>{tudo ? 'Para desligar, diga "desliga o permitir tudo" ou clique no raio, no alto.' : separado ? 'O autônomo não vale no modo sem censura, que está ligado agora.' : 'Também dá para dizer "ativa o modo autônomo por 2 horas" ou "ativa o permitir tudo".'}</small>
     </div>
   );

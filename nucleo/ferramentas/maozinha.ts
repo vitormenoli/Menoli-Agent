@@ -18,9 +18,12 @@ export interface FontesDaMaozinha {
   /** A pessoa aceitou o primeiro cartão: das próximas vezes, vai direto. */
   lembrar(): void;
   dormir(ms: number, sinal: AbortSignal): Promise<void>;
+  /** A tela é a de um celular. */
+  celular?: boolean;
 }
 
 export const MAOZINHA_DETALHE = 'Uma mãozinha minha aparece na tela, e eu clico, escrevo, arrasto e rolo com o seu mouse e teclado. Você vê tudo e para quando quiser: aperte Esc ou clique em Parar.\nEnquanto trabalho, fotos da tela vão para a IA que você estiver usando, e não ficam guardadas neste PC. Antes de enviar, apagar, instalar, comprar ou dar permissão, eu pergunto. Senha, cartão e captcha são sempre com você.';
+export const MAOZINHA_NO_CELULAR = 'Uma mãozinha minha aparece na tela, e eu toco, escrevo e rolo nos seus aplicativos. Você vê tudo e para quando quiser: toque em Parar ou aperte um botão de volume.\nEnquanto trabalho, fotos da tela vão para a IA que você estiver usando, e não ficam guardadas neste celular. Antes de enviar, apagar, instalar, comprar ou dar permissão, eu pergunto. Senha, cartão e captcha são sempre com você.';
 
 const POR_ENDERECO = new Map(Object.entries(SITES).map(([nome, url]) => [new URL(url).hostname.replace(/^www\./, ''), nome]));
 
@@ -46,23 +49,24 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
   };
   return [{
     nome: 'usar_tela', titulo: 'Usar a tela com a mãozinha', grupo: 'tela', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', sigilosa: true,
-    descricao: 'Mexe no mouse e no teclado pela pessoa, com ela vendo: clica, preenche, navega em sites, usa qualquer programa e joga. Use quando o pedido precisa de algo na tela que nenhuma outra ferramenta faz. Mande o pedido inteiro de uma vez no objetivo, com tudo que a pessoa disse. Para só abrir programa, site ou pesquisa, ou arrumar janelas, use as outras.',
+    descricao: f.celular ? 'Toca, escreve e rola na tela do celular pela pessoa, com ela vendo, em qualquer aplicativo: manda mensagem para alguém pelo nome, preenche, procura, muda uma opção. Use quando o pedido precisa de algo que nenhuma outra ferramenta faz. Mande o pedido inteiro de uma vez no objetivo, com tudo que a pessoa disse. Para só abrir um aplicativo ou site, use as outras.'
+      : 'Mexe no mouse e no teclado pela pessoa, com ela vendo: clica, preenche, navega em sites, usa qualquer programa e joga. Use quando o pedido precisa de algo na tela que nenhuma outra ferramenta faz. Mande o pedido inteiro de uma vez no objetivo, com tudo que a pessoa disse. Para só abrir programa, site ou pesquisa, ou arrumar janelas, use as outras.',
     parametros: esquema({ objetivo: { type: 'string', description: 'O que deve estar feito no fim, com todos os detalhes que a pessoa deu', maxLength: 1500 } }, ['objetivo']),
     liberada: (_a, c, { pedido }) => c.usarTela && pediuMaozinha(pedido),
     // A primeira vez pergunta sempre, até com "Permitir tudo": é o mouse e o teclado da pessoa.
     botao: (_a, c) => (c.usarTela ? undefined : 'Permitir usar'),
     exigeSempre: (a, c, { ia, externo, pedido }) => {
       conferir(c, String(a.objetivo));
-      return !c.usarTela ? 'É a primeira vez que eu uso o seu mouse e teclado.' : ia && externo && !pediuMaozinha(pedido) ? 'Você não pediu para eu mexer na tela: a ideia foi minha.' : null;
+      return !c.usarTela ? `É a primeira vez que eu ${f.celular ? 'mexo na sua tela' : 'uso o seu mouse e teclado'}.` : ia && externo && !pediuMaozinha(pedido) ? 'Você não pediu para eu mexer na tela: a ideia foi minha.' : null;
     },
-    detalhe: (a, c) => `${String(a.objetivo)}${c.usarTela ? '' : `\n\n${MAOZINHA_DETALHE}`}`,
+    detalhe: (a, c) => `${String(a.objetivo)}${c.usarTela ? '' : `\n\n${f.celular ? MAOZINHA_NO_CELULAR : MAOZINHA_DETALHE}`}`,
     executar: async (a, ctx) => {
       const { config } = ctx.deposito.ler();
       const objetivo = String(a.objetivo);
       conferir(config, objetivo);
       if (!config.usarTela) f.lembrar();
       const fim = await new Operador({
-        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), mexedor: f.mexedor(), mostrar: f.mostrar(), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
+        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), mexedor: f.mexedor(), mostrar: f.mostrar(), ...(f.celular ? { celular: true as const } : {}), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
         ...(ctx.pensar && !semOlhos(config) ? { pensar: ctx.pensar } : {}),
         perguntar: (p) => ctx.perguntar!(p), abrir: (o) => abrir(o, ctx.chamar!), contar: (t) => ctx.contar?.(t),
         dormir: (ms) => f.dormir(ms, ctx.sinal), agora: () => ctx.agora().getTime(),

@@ -13,7 +13,7 @@ import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
-import { ProvedorOllama } from '../servidor/provedores/ollama';
+import { ProvedorOllama } from '../nucleo/provedores/ollama';
 
 /** Pedidos que as regras não entendem e chegam à IA, do jeito que as pessoas falam, com o que ela precisa para atender. */
 const PEDIDOS: string[][] = [

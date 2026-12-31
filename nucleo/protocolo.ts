@@ -44,9 +44,25 @@ export interface ResumoPlugin { id: string; nome: string; descricao: string; ori
 export interface EstadoVozes { instaladas: boolean; pasta: string; etapa: 'parado' | 'baixando' | 'abrindo'; feito: number; /** O que falta baixar ou, se já está instalado, o que ocupa. */ total: number; /** Quanto de um download parado já está guardado. */ parcial: number; erro?: string }
 export type EstadoEstudio = Partial<Record<PacoteId, EstadoVozes>>;
 
+export type PermissaoDoCelular = 'microfone' | 'avisos' | 'hora_certa' | 'mao' | 'restritas';
+/** O celular onde ele roda, e o que já foi liberado nele. */
+export interface EsteCelular {
+  sistema: 'android' | 'iphone';
+  /** Como "Android 16". */
+  versao: string;
+  microfone: boolean;
+  avisos: boolean;
+  /** Avisa na hora certa mesmo fechado. */
+  horaCerta: boolean;
+  /** Ver a tela e tocar nela. `nao_existe`: o sistema não deixa nenhum aplicativo fazer isso. `antigo`: precisa de um Android mais novo. */
+  mao: 'ligada' | 'desligada' | 'nao_existe' | 'antigo';
+}
+
 export interface Retrato {
   versao: string;
   demonstracao: boolean;
+  /** Só existe no aplicativo do celular. No computador, vazio. */
+  aparelho?: EsteCelular;
   config: Config;
   /** Formas que ele mesmo desenhou. */
   desenhos: Desenho[];
@@ -146,6 +162,8 @@ export type DoCliente =
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
   | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean; pequeno?: boolean }
   | { tipo: 'procurar_memoria'; busca: string }
+  /** Só no aplicativo do celular: abre o pedido de permissão ou a tela do sistema em que a pessoa liga. */
+  | { tipo: 'permitir'; qual: PermissaoDoCelular }
   | { tipo: 'copia'; fazer: 'criar' }
   | { tipo: 'copia'; fazer: 'baixar'; nome: string }
   /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */

@@ -77,7 +77,7 @@ import { EscritorDoWindows } from './escritorWindows';
 import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
-import { lerPagina } from './pagina';
+import { lerPagina } from '../nucleo/pagina';
 import { baixar } from './rede';
 import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
