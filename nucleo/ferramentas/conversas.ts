@@ -5,6 +5,7 @@ import { normalizar } from '../texto';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 
 const MAX_LIDO = 14_000;
+const TEMPORARIA = 'Esta conversa é temporária e não está no histórico. Ela some quando você disser "conversa nova".';
 const NADA = 'Ainda não tenho nenhuma conversa guardada.';
 
 export const quandoFoiDita = (iso: string, agora: Date): string => {
@@ -52,9 +53,9 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
     if (!certa) { mostrar(cru); throw new ErroFerramenta(`Achei ${achadas.length} conversas sobre isso:\n${achadas.map((x, i) => `${i + 1}. ${x.titulo} (${quandoFoiDita(x.mudadaEm, agora)})`).join('\n')}\nElas estão na tela. Clique em uma, ou diga mais uma palavra dela.`); }
     return certa;
   };
-  const trocar = async (ctx: Contexto, id: string | null): Promise<Readonly<ConversaGuardada> | null> => {
+  const trocar = async (ctx: Contexto, id: string | null, temporaria = false): Promise<Readonly<ConversaGuardada> | null> => {
     if (!ctx.trocarConversa) throw new ErroFerramenta('Isso só funciona na conversa principal.');
-    return ctx.trocarConversa(id);
+    return ctx.trocarConversa(id, temporaria);
   };
   const QUAL = { type: 'string', description: 'O código da conversa, ou de 1 a 4 palavras dela. "última" é a anterior a esta', maxLength: 200 } as const;
 
@@ -114,6 +115,19 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       executar: async (_a, ctx) => { await trocar(ctx, null); return { texto: 'Certo, conversa nova. Do que vamos falar?' }; },
     },
     {
+      nome: 'conversa_temporaria', titulo: 'Conversa temporária', grupo: 'memoria', nivel: 'livre',
+      descricao: 'Começa uma conversa que não entra no histórico e não usa a memória. Só quando a pessoa pedir uma conversa temporária, anônima ou que não fique guardada.',
+      parametros: esquema(),
+      frases: ['conversa temporaria', 'conversa anonima', 'chat temporario', 'chat anonimo', 'modo anonimo', 'comeca uma conversa temporaria', 'inicia uma conversa temporaria', 'abre uma conversa temporaria', 'abre uma conversa anonima', 'quero uma conversa temporaria', 'nao guarda essa conversa', 'nao guarda esta conversa', 'nao salva essa conversa', 'nao salva esta conversa', 'nao guarda a proxima conversa'],
+      executar: async (_a, ctx) => {
+        // "Não guarda essa conversa" fala do que já foi dito, e isso só some apagando.
+        const antes = daqui(ctx);
+        const sobrou = antes && !antes.temporaria && /\bnao (?:guarda|salva)\b.*\bess?[ae]|\bnao (?:guarda|salva)\b.*\besta\b/.test(normalizar(ctx.pedido ?? ''));
+        await trocar(ctx, null, true);
+        return { texto: `Conversa temporária. Ela não entra no histórico, eu não uso a memória, e ela some quando você começar outra.${sobrou ? ' A de antes continua no histórico: se quiser tirar, peça para eu apagar.' : ''}` };
+      },
+    },
+    {
       nome: 'renomear_conversa', titulo: 'Dar nome à conversa', grupo: 'memoria', nivel: 'livre',
       descricao: 'Troca o nome desta conversa no histórico. Só quando a pessoa pedir.',
       parametros: esquema({ nome: { type: 'string', description: 'O nome novo', maxLength: 120 } }, ['nome']),
@@ -121,6 +135,7 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       executar: async (a, ctx) => {
         const aberta = daqui(ctx);
         if (!aberta) throw new ErroFerramenta('Esta conversa ainda não começou. Diga alguma coisa antes.');
+        if (aberta.temporaria) throw new ErroFerramenta(TEMPORARIA);
         const { id, titulo } = aberta;
         await conversas.renomear(id, String(a.nome));
         return { texto: `Pronto, esta conversa agora se chama "${daqui(ctx)?.titulo ?? String(a.nome)}".`, desfazer: async () => { await conversas.renomear(id, titulo); return 'Voltei o nome.'; } };
@@ -150,6 +165,7 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
     const aberta = daqui(c);
     if (!a.qual || /^(?:esta|essa|a de agora|atual|esta conversa|essa conversa)$/.test(normalizar(String(a.qual)).trim())) {
       if (!aberta) throw new ErroFerramenta('Esta conversa ainda não começou.');
+      if (aberta.temporaria) throw new ErroFerramenta(TEMPORARIA);
       return { id: aberta.id, titulo: aberta.titulo, mudadaEm: aberta.mudadaEm, falas: aberta.falas.length };
     }
     return achar(a, new Date(), c);

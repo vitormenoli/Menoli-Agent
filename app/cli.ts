@@ -161,6 +161,7 @@ async function main(): Promise<void> {
       if (l === undefined || /^\/?(?:sair|exit|quit)$/i.test(l)) return sair(0);
       if (!l) continue;
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
+      if (/^\/tempor[aá]ria$/i.test(l)) { mandar({ tipo: 'nova', temporaria: true }); linha(fraco('Conversa temporária: não entra no histórico nem usa a memória. /nova volta ao normal.')); continue; }
       if (/^\/agentes$/i.test(l)) { await listar(); continue; }
       if (/^\/projeto$/i.test(l)) { await listar('projeto'); continue; }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }

@@ -108,6 +108,8 @@ export interface Retrato {
   projetos: Projeto[];
   /** O projeto da conversa da janela. Vazio quando ela não é de nenhum. */
   projeto: string;
+  /** A conversa da janela é temporária. */
+  temporaria?: true;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
   /** O comando `menoli` no terminal da pessoa. */
   comandoMenoli: { existe: boolean; ligado: boolean };
@@ -193,7 +195,7 @@ export type DoCliente =
   | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
-  | { tipo: 'nova_conversa' }
+  | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }
   /** O histórico. Sem busca, vêm as mais novas. */
   | { tipo: 'conversas'; busca: string; projeto?: string }
   | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }

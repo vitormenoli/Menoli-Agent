@@ -65,7 +65,8 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
   const total = lista?.total ?? 0;
   return (
     <aside className="anteriores">
-      <button className="nova" onClick={() => { if (so !== dentro) enviar(so ? { tipo: 'projeto', fazer: 'entrar', id: so } : { tipo: 'projeto', fazer: 'sair' }); else conversaNova(); aoAbrir(); }}><Icone n="nova" />Conversa nova</button>
+      <div className="comecar"><button className="nova" onClick={() => { if (so !== dentro) enviar(so ? { tipo: 'projeto', fazer: 'entrar', id: so } : { tipo: 'projeto', fazer: 'sair' }); else conversaNova(); aoAbrir(); }}><Icone n="nova" />Conversa nova</button>
+        <button className="nova" title="Não entra no histórico e não usa a memória" onClick={() => { conversaNova(true); aoAbrir(); }}><Icone n="fantasma" />Temporária</button></div>
       {total > 0 && <input type="search" aria-label="Procurar nas conversas" placeholder="Procurar" value={busca} maxLength={200} onChange={(e) => setBusca(e.target.value)} />}
       <div className="lista">
         {!termo && <ProjetosNaLista visto={projeto} aoVer={aoVer} aoEditar={aoEditar} />}
@@ -76,6 +77,18 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
         {semCensura && <p className="nada">A conversa do modo sem censura não fica guardada.</p>}
       </div>
     </aside>
+  );
+}
+
+/** Em cima do campo de escrever, para a pessoa nunca esquecer em qual tipo de conversa está. */
+export function Temporaria() {
+  const sim = useEstado((s) => s.retrato?.temporaria === true && s.retrato.meuPc?.conversando !== true);
+  if (!sim) return null;
+  return (
+    <p className="no-projeto temporaria">
+      <span><Icone n="fantasma" />Conversa temporária</span>
+      <button aria-label="Terminar a conversa temporária" title="Terminar: tudo que foi dito nela some" onClick={() => conversaNova()}><Icone n="fechar" /></button>
+    </p>
   );
 }
 
@@ -116,6 +129,7 @@ function Atual() {
   const paginas = useEstado((s) => s.paginas);
   const trabalhando = useEstado((s) => s.servidor !== 'dormindo');
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
+  const temporaria = useEstado((s) => s.retrato?.temporaria === true);
   // Com o celular mandando no PC, a conversa é de lá, e não dá para voltar um pedido daqui.
   const minha = useEstado((s) => s.retrato?.meuPc?.conversando !== true);
   const livre = useEstado((s) => s.servidor === 'dormindo' && s.aoVivo === null);
@@ -126,7 +140,7 @@ function Atual() {
   const ultima = falas.at(-1);
   return (
     <div className="rolar conversa">
-      {!falas.length && <p className="nada">O que vocês conversarem aparece aqui.</p>}
+      {!falas.length && <p className="nada">{temporaria ? 'Esta conversa é temporária: ela não entra no histórico, a memória fica de fora, e tudo some quando você começar outra.' : 'O que vocês conversarem aparece aqui.'}</p>}
       {falas.map((f) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
         acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : ''} />)}
       <div ref={fim} />

@@ -29,7 +29,7 @@ export interface Contexto {
   /** O "Acesso total" vale neste pedido: nada de cartão no meio do trabalho, fora os freios. */
   total?: true;
   /** Abre uma conversa guardada, ou começa uma nova quando é nulo. Este pedido não entra em nenhuma das duas. */
-  trocarConversa?(id: string | null): Promise<Readonly<ConversaGuardada> | null>;
+  trocarConversa?(id: string | null, temporaria?: boolean): Promise<Readonly<ConversaGuardada> | null>;
   /** Entra em um projeto, ou sai dele quando é nulo. Começa uma conversa nova, como `trocarConversa`. */
   trocarProjeto?(id: string | null): void;
   /** O projeto desta conversa, se houver. */

@@ -274,6 +274,7 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra a de agora e as anteriores. Fechou o app? Ele abre de volta onde vocês pararam.
 
 - "Conversa nova" começa do zero. "Continua a conversa anterior" e "volta naquele papo do orçamento" reabrem uma antiga, e a IA lembra do que foi dito nela.
+- "Conversa temporária" começa uma que não fica guardada: ela não entra no histórico, a IA não recebe a sua memória nem guarda nada nela, e tudo some quando você começa outra ou fecha o app. Um aviso em cima do campo mostra que ela está ligada. As notas, tarefas e arquivos que você pedir nela continuam seus, e o que ele mudar no PC aparece na lista de atividades, para dar para desfazer. A IA que responde recebe o texto como sempre.
 - "O que a gente decidiu sobre o site semana passada?" procura nas antigas, sem sair desta.
 - **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
 - Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
@@ -305,7 +306,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Atalhos no campo de escrever
 
-- **`/`** no começo abre a lista de atalhos: conversa nova, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
+- **`/`** no começo abre a lista de atalhos: conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
 - **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
@@ -432,7 +433,7 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 
 | Comando | O que faz |
 | --- | --- |
-| `menoli` | Abre uma conversa. `/nova` recomeça, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
+| `menoli` | Abre uma conversa. `/nova` recomeça, `/temporaria` começa uma que não fica guardada, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
 | `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |

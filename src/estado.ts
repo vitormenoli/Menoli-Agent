@@ -142,7 +142,7 @@ export const aprovarPlano = (): void => dizer(APROVEI);
 export const mudarPlano = (): void => mudar({ rascunho: { texto: '/planejar ', anexos: [] }, janela: 'nenhuma' });
 export const mostrarPrevia = (previa: Previa): void => mudar({ previa, janela: 'nenhuma' });
 export const fecharPrevia = (): void => mudar({ previa: null });
-export const conversaNova = (): void => { enviar({ tipo: 'nova_conversa' }); mudar({ ...LIMPA, gasto: 0 }); };
+export const conversaNova = (temporaria = false): void => { enviar({ tipo: 'nova_conversa', ...(temporaria ? { temporaria: true as const } : {}) }); mudar({ ...LIMPA, gasto: 0 }); };
 
 /** O último pedido da tela e o que dá para fazer com ele. */
 export function ultimoPedido(falas: readonly Fala[]): { fala: Fala; refazer: boolean; corrigir: boolean } | null {

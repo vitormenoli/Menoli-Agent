@@ -119,7 +119,8 @@ export class AplicativoDoCelular {
     this.aparelho = new AparelhoDaPonte(ponte, l.sobre.sistema);
     this.copias = new CopiasNoAparelho(ponte, deposito, l.sobre.app, () => this.mandar());
     this.conversas = new Conversas(new ConversasNoAparelho(ponte), () => this.cfg.guardarConversas);
-    this.conversas.eventos.em('mudou', () => this.emitir({ tipo: 'conversas_mudaram' }));
+    let temporaria = false;
+    this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.mandar(); } });
     this.mao = new MaoDoCelular(ponte, {
       cfg: () => this.cfg, estado: () => this.sobre.mao, lembrar: () => void this.configurar({ usarTela: true }), parar: (t) => this.assistente.interromper(t),
       corpo: () => { const { forma, tema } = this.cfg; return { forma, pecas: deposito.ler().desenhos.find((d) => d.id === forma)?.pecas ?? '', cor: PALETAS[tema].base }; },
@@ -284,7 +285,7 @@ export class AplicativoDoCelular {
         if (item && !this.temChave(id, depois.provedores[id]?.url || item.url)) await this.guardarChave(id, '');
       }
       deposito.mudar((d) => { d.config = paraOCelular(juntarConfig(d.config, mudanca)); });
-      if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
+      if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(this.assistente.temporaria); }
     });
     this.fila = vez.catch((e: unknown) => console.error('[ajustes]', e instanceof Error ? e.message : e));
     return vez;
@@ -301,7 +302,7 @@ export class AplicativoDoCelular {
       case 'falar': return this.falar(m);
       case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita); return;
       case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
-      case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa();
+      case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa(m.temporaria === true);
       case 'projeto':
         if (m.fazer === 'entrar' || m.fazer === 'levar') this.pc.conversar(false);
         return mexerNosProjetos({ deposito, assistente: this.assistente, responder: (r) => this.emitir(r), emitir: (r) => this.emitir(r) }, m, new Date());
@@ -417,7 +418,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      projeto: this.assistente.emProjeto, servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
+      projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

@@ -21,7 +21,7 @@ import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
-import { JanelaDeConversas } from './Conversas';
+import { JanelaDeConversas, Temporaria } from './Conversas';
 import { Fila, MenuDoCampo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opinioes } from './Pecas';
 import { NoProjeto } from './Projetos';
@@ -362,6 +362,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     <div className="comando">
       {noCelular && <ComQuem />}
       <NoProjeto />
+      <Temporaria />
       {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
