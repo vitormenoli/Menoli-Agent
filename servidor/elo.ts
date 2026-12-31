@@ -1,7 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import type { Assistente } from '../nucleo/assistente';
-import type { Deposito } from '../nucleo/deposito';
 import { conferirImagens } from '../nucleo/anexos';
 import { compromisso, deTexto, ErroDoElo, iguais, MAX_CELULARES, MAX_CORPO, numeroBonito, numeroDosDois, Par, paraTexto, PAREAR_VALE_MS, podePeloElo, PORTA_DO_ELO, provaDoCelular, provaDoPc, segredoDosDois, SEM_ELO, sorteio, Tubo, VERSAO_DO_ELO, type Bytes, type ConfigElo, type EstadoElo } from '../nucleo/elo';
 import { semConversa } from '../nucleo/erro';
@@ -25,7 +24,7 @@ const PARA_O_CELULAR = new Set<DoServidor['tipo']>(['estado', 'trecho', 'fontes'
 
 interface Guardado { id: string; nome: string; segredo: string }
 interface Visita { id: string; tubo: Tubo; entrada: Promise<unknown>; saida: ServerResponse | null; fila: Promise<unknown>; pulso: NodeJS.Timeout | null; fim: NodeJS.Timeout | null }
-interface Conversa { assistente: Assistente; visita: Visita | null; esperando: Array<{ m: DoServidor; ate: number }> }
+interface Conversa { assistente: Assistente; /** Pedidos já recebidos: o celular repete quando a resposta se perde no caminho. */ vistos: string[]; visita: Visita | null; esperando: Array<{ m: DoServidor; ate: number }> }
 interface Pareando {
   ate: number;
   relogio: NodeJS.Timeout;
@@ -56,7 +55,6 @@ export interface PartesDoElo {
   /** O nome que aparece no celular. */
   nome: string;
   assistente(emitir: (m: DoServidor) => void): Assistente;
-  deposito: Deposito;
   porta?: number;
   /** Só nos testes: `127.0.0.1` em vez da rede. */
   onde?: string;
@@ -129,12 +127,14 @@ export class Elo {
 
   get porta(): number { const a = this.servidor?.address(); return a && typeof a === 'object' ? a.port : 0; }
 
-  private cortar(): void {
+  /** `agora`: o programa está fechando. Senão, a última resposta ("não é meu celular") ainda sai antes de a conexão cair. */
+  private cortar(agora = false): void {
     this.pararDeParear();
     for (const id of [...this.conversas.keys()]) this.largar(id);
-    this.servidor?.close();
-    this.servidor?.closeAllConnections();
+    const s = this.servidor;
     this.servidor = null;
+    s?.close();
+    if (agora) s?.closeAllConnections(); else setTimeout(() => s?.closeAllConnections(), 500).unref();
     this.situacao = 'desligado';
   }
 
@@ -187,7 +187,7 @@ export class Elo {
   /** O registro de atividades do PC mostra tudo, então ele também desfaz o que veio daqui. */
   donoDaVolta(id: string): Assistente | undefined { return [...this.conversas.values()].find((c) => c.assistente.temVolta(id))?.assistente; }
 
-  fechar(): void { this.cortar(); }
+  fechar(): void { this.cortar(true); }
 
   // ---------------------------------------------------------------- o que chega
 
@@ -201,7 +201,8 @@ export class Elo {
     if (q.method !== 'POST') throw new Recusa(404);
     const umMinuto = this.agora() - 60_000;
     this.erros = this.erros.filter((t) => t > umMinuto);
-    if (this.erros.length >= MAX_ERROS_POR_MINUTO) throw new Recusa(429);
+    // Só na entrada: quem erra de fora não pode calar quem já está dentro.
+    if (this.erros.length >= MAX_ERROS_POR_MINUTO && !['/elo/mandar', '/elo/ouvir'].includes(caminho)) throw new Recusa(429);
     switch (caminho) {
       case '/elo/convite': return void responder(await this.convite(await corpo(q, MAX_CONVITE)));
       case '/elo/numero': return void responder(await this.numero(await corpo(q, MAX_CONVITE)));
@@ -268,7 +269,7 @@ export class Elo {
   }
 
   private nova(id: string): Conversa {
-    const c: Conversa = { assistente: this.o.assistente((m) => { if (PARA_O_CELULAR.has(m.tipo)) this.mandar(c, m); }), visita: null, esperando: [] };
+    const c: Conversa = { assistente: this.o.assistente((m) => { if (PARA_O_CELULAR.has(m.tipo)) this.mandar(c, m); }), visita: null, esperando: [], vistos: [] };
     this.conversas.set(id, c);
     return c;
   }
@@ -288,13 +289,16 @@ export class Elo {
   }
 
   private async receber(corpo: Record<string, unknown>): Promise<void> {
-    const { conversa: { assistente }, visita } = this.daVisita(corpo.visita);
+    const { conversa, visita } = this.daVisita(corpo.visita);
+    const { assistente } = conversa;
     const m = await this.abrirLinha(visita, corpo.linha) as Record<string, unknown>;
     if (typeof m !== 'object' || m === null) throw new ErroDoElo('forma');
     const curto = (v: unknown, max = 100): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
     switch (m.tipo) {
       case 'falar': {
         if (!curto(m.id) || typeof m.texto !== 'string' || m.texto.length > 20_000) throw new ErroDoElo('forma');
+        if (conversa.vistos.includes(m.id)) return;
+        conversa.vistos = [...conversa.vistos.slice(-49), m.id];
         const anexos = Array.isArray(m.anexos) ? m.anexos.filter((a): a is string => typeof a === 'string').slice(0, 5).map((a) => a.slice(0, 200_000)) : [];
         void assistente.falar(m.id, m.texto, false, anexos, conferirImagens(m.imagens) ?? []).catch((e: unknown) => console.error('[elo]', semConversa(e)));
         return;

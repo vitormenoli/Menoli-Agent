@@ -2,6 +2,7 @@ import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { GRAVADOR_PARADO } from '../../nucleo/captura';
 import { SEM_CELULAR } from '../../nucleo/celular';
+import { paraOPc, SEM_ELO, trocaDeLado } from '../../nucleo/elo';
 import { juntarConfig } from '../../nucleo/config';
 import { falarContagem } from '../../nucleo/copia';
 import { ferramentasDoCriador } from '../../nucleo/criador';
@@ -43,6 +44,7 @@ import { cuidarDosAvisos, esquecerMostrados } from './avisos';
 import { CopiasNoAparelho } from './copias';
 import { DepositoNoAparelho, Escritor } from './guarda';
 import { MaoDoCelular } from './mao';
+import { MeuPc } from './pc';
 import type { Ponte } from './ponte';
 import { baixarPagina, fetchDoAparelho, lugarDaChave } from './rede';
 
@@ -52,6 +54,8 @@ export interface Sobre extends EsteCelular { app: string; ouvido: boolean }
 /** No celular não existem programas de terminal: ficam as IAs que respondem por um endereço. */
 const CATALOGO = TODOS.filter((p) => p.grupo !== 'agente');
 const LIMITES = 'limites.json';
+/** O segredo combinado com o PC. Não entra no backup, porque não serve em outro celular. */
+const MEU_PC = 'meu-pc.json';
 const ENDERECO_DO_BUSCADOR: Record<string, string> = { tavily: 'https://api.tavily.com', brave: 'https://api.search.brave.com' };
 
 const origem = (u: string): string => { try { return new URL(u).origin; } catch { return u; } };
@@ -64,7 +68,7 @@ export function paraOCelular(c: Config): Config {
     ...c,
     cerebro: c.cerebro === 'comandos' || existe(c.cerebro) ? c.cerebro : 'comandos', reserva: c.reserva.filter(existe), opiniao: existe(c.opiniao) ? c.opiniao : '',
     voz: { ...c.voz, ouvir: c.voz.ouvir === 'desligado' ? 'desligado' : 'navegador', falar: c.voz.falar === 'desligado' ? 'desligado' : 'navegador', aoVivo: false, soMinha: false, semprePronta: false },
-    celular: { ...c.celular, ligado: false }, escritorio: { ...c.escritorio, avisar: false },
+    celular: { ...c.celular, ligado: false }, elo: { ligado: false, tela: false }, escritorio: { ...c.escritorio, avisar: false },
     jogoSozinho: false, guardarCopiados: false, diario: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: false, gravarTela: false, plugins: [],
   };
 }
@@ -91,6 +95,7 @@ export class AplicativoDoCelular {
   private readonly copias: CopiasNoAparelho;
   private readonly registro: Registro;
   readonly assistente: Assistente;
+  private readonly pc: MeuPc;
   private naFrente = true;
   private pendente = false;
   private fila: Promise<unknown> = Promise.resolve();
@@ -130,6 +135,14 @@ export class AplicativoDoCelular {
       provedor: async (id) => this.criar(id), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
       aparelho: { sistema: l.sobre.sistema, ajuda: ajudaDo(l.sobre), comando: (t, agora) => interpretarAparelho(t, agora, l.sobre.sistema) },
     });
+    this.pc = new MeuPc({
+      buscar: this.buscar(), rede: () => ponte.pedir('rede_local'), mudou: () => this.mandar(), entregar: (m) => this.emitir(m),
+      bater: async (endereco, espera) => {
+        const r = await fetchDoAparelho(ponte, false, espera)(`http://${endereco}/elo`, { signal: AbortSignal.timeout(espera) });
+        return r.status === 200 && typeof (await r.json() as { menoli?: unknown }).menoli === 'number';
+      },
+      ler: () => ponte.pedir('ler', { nome: MEU_PC }), guardar: async (t) => { await ponte.pedir(t ? 'guardar' : 'apagar', { nome: MEU_PC, ...(t ? { texto: t } : {}) }); },
+    });
   }
 
   private get cfg(): Readonly<Config> { return this.l.deposito.ler().config; }
@@ -146,11 +159,12 @@ export class AplicativoDoCelular {
     ponte.em('saiu', () => { this.naFrente = false; void deposito.salvar(); });
     ponte.em('voltou', () => void this.voltou());
     this.mandar();
+    void this.pc.abrir();
     void this.mandarEstado();
     void this.copias.reler().then(() => this.copias.diaria()).catch((e: unknown) => console.error('[backup]', e instanceof Error ? e.message : e));
     this.relogios = [setInterval(() => { if (this.naFrente) this.assistente.tique(); }, 2000), setInterval(() => { if (this.naFrente) void this.mandarEstado(); }, 10_000)];
   }
-  fechar(): void { this.relogios.forEach(clearInterval); }
+  fechar(): void { this.relogios.forEach(clearInterval); this.pc.fechar(); }
 
   private async verMostrados(): Promise<void> {
     esquecerMostrados(this.l.deposito, await this.l.ponte.pedir<string[]>('avisados').catch(() => []), new Date());
@@ -161,6 +175,7 @@ export class AplicativoDoCelular {
     await this.verMostrados();
     this.naFrente = true;
     this.conferirAvisos();
+    this.pc.voltou();
     await this.rever();
     void this.mandarEstado();
     void this.copias.diaria().catch(() => undefined);
@@ -272,10 +287,11 @@ export class AplicativoDoCelular {
     const { deposito } = this.l;
     const avisar = (titulo: string, t: string, tom: 'info' | 'ok' | 'erro') => this.emitir({ tipo: 'aviso', titulo, texto: t, falar: false, tom });
     switch (m.tipo) {
-      case 'falar': return this.assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
-      case 'confirmar': return this.assistente.confirmar(m.id, m.aceita);
-      case 'cancelar': return this.assistente.cancelar();
-      case 'nova_conversa': return this.assistente.novaConversa();
+      case 'falar': return this.falar(m);
+      case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita); return;
+      case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
+      case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa();
+      case 'meu_pc': return this.mexerNoPc(m);
       case 'habilidade': {
         if (m.fazer === 'soltar') this.assistente.soltarHabilidade();
         const r = mexerNasHabilidades(deposito, m, new Date());
@@ -305,6 +321,34 @@ export class AplicativoDoCelular {
           return avisar('Backup restaurado', feito, 'ok');
         } catch (e) { return avisar('Backup', e instanceof ErroFerramenta ? e.message : 'Não deu certo. Nada foi mudado.', 'erro'); }
       case 'permitir': return this.permitir(m.qual);
+      default:
+    }
+  }
+
+  /** Com o PC escolhido, a conversa inteira vai para ele. Sem escolher, só o que a pessoa disser que é lá: "abre o OBS no PC". */
+  private async falar(m: Extract<DoCliente, { tipo: 'falar' }>): Promise<void> {
+    if (this.pc.tem && !m.solto) {
+      const lado = trocaDeLado(m.texto);
+      if (lado) {
+        this.pc.conversar(lado === 'pc');
+        return this.l.entregar({ tipo: 'resposta', id: m.id, texto: lado === 'pc' ? 'Certo, agora o que você falar vai para o seu PC.' : 'Pronto, voltei para o celular.' });
+      }
+      const la = this.pc.conversando ? m.texto : paraOPc(m.texto);
+      if (la !== null) return this.pc.mandar({ ...m, texto: la });
+    }
+    return this.assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
+  }
+
+  private async mexerNoPc(m: Extract<DoCliente, { tipo: 'meu_pc' }>): Promise<void> {
+    switch (m.fazer) {
+      case 'procurar': await this.pc.procurar(); return;
+      case 'conectar': if (texto(m.endereco)) await this.pc.conectar(m.endereco); return;
+      case 'confere': return this.pc.conferiu();
+      case 'parar': return this.pc.parar();
+      case 'esquecer': return this.pc.esquecer();
+      case 'conversar': return this.pc.conversar(true);
+      case 'voltar': return this.pc.conversar(false);
+      case 'chamar': return this.pc.chamar();
       default:
     }
   }
@@ -349,7 +393,7 @@ export class AplicativoDoCelular {
       memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), provedores: this.provedores(),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },
-      tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR,
+      tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
       servicos: [], plugins: [], agentes: [], pastaDados: '', vozes: semModelo, estudio: {},

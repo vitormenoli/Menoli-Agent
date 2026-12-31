@@ -14,8 +14,8 @@ type Pedaco = { n: number; b?: string; fim?: true; erro?: string };
 
 let numero = 0;
 
-/** Uma `fetch` feita pelo aplicativo: sem cookie, sem as travas de página e com a chave posta do lado de lá. Nunca segue desvio sozinha. */
-export function fetchDoAparelho(ponte: Ponte, publico = false): typeof fetch {
+/** Uma `fetch` feita pelo aplicativo: sem cookie, sem as travas de página e com a chave posta do lado de lá. Nunca segue desvio sozinha. `esperaMs`: desiste cedo de quem não atende. */
+export function fetchDoAparelho(ponte: Ponte, publico = false, esperaMs = 0): typeof fetch {
   return async (entrada, init = {}) => {
     const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
     const sinal = init.signal ?? undefined;
@@ -48,7 +48,7 @@ export function fetchDoAparelho(ponte: Ponte, publico = false): typeof fetch {
     let r: Cabeca;
     try {
       r = await Promise.race([
-        ponte.pedir<Cabeca>('buscar', { n, url, metodo: init.method ?? 'GET', cabecalhos, ...(init.body != null ? { corpo: init.body } : {}), ...(publico ? { publico: true } : {}) }),
+        ponte.pedir<Cabeca>('buscar', { n, url, metodo: init.method ?? 'GET', cabecalhos, ...(init.body != null ? { corpo: init.body } : {}), ...(publico ? { publico: true } : {}), ...(esperaMs ? { espera: esperaMs } : {}) }),
         new Promise<never>((_, nao) => { recusar = nao; }),
       ]);
     } catch (e) {

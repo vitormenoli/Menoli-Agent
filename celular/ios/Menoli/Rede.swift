@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// A internet da página: sem cookie, sem seguir desvio e com a chave posta só aqui.
 /// Uma página pública nunca leva a um aparelho da casa, e sem criptografia ele só fala com a casa.
@@ -57,6 +57,19 @@ final class Rede: NSObject, URLSessionDataDelegate {
                 r.ok()
             }
         }
+        ponte.quando("rede_local") { _, r in r.ok(["enderecos": Self.locais(), "nome": UIDevice.current.name]) }
+    }
+
+    /// Os números deste iPhone na rede de casa, para procurar o PC ao lado. Os dados móveis ficam de fora.
+    private static func locais() -> [String] {
+        var primeira: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&primeira) == 0, let primeira else { return [] }
+        defer { freeifaddrs(primeira) }
+        return sequence(first: primeira, next: { $0.pointee.ifa_next }).compactMap { i in
+            guard let a = i.pointee.ifa_addr, a.pointee.sa_family == UInt8(AF_INET), String(cString: i.pointee.ifa_name).hasPrefix("en") else { return nil }
+            let b = a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { withUnsafeBytes(of: $0.pointee.sin_addr) { Array($0) } }
+            return b[0] == 169 || publico4(b) ? nil : b.map(String.init).joined(separator: ".")
+        }
     }
 
     private func montar(_ a: Args) throws -> URLRequest {
@@ -71,6 +84,7 @@ final class Rede: NSObject, URLSessionDataDelegate {
         q.httpMethod = metodo
         q.httpShouldHandleCookies = false
         if publico { q.timeoutInterval = 20 }
+        if let espera = a["espera"] as? Double, espera > 0 { q.timeoutInterval = espera / 1000 }
         q.setValue("Menoli/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")", forHTTPHeaderField: "User-Agent")
         for (nome, valor) in a["cabecalhos"] as? [String: String] ?? [:] where !["host", "content-length"].contains(nome.lowercased()) { q.setValue(try comChave(valor, url), forHTTPHeaderField: nome) }
         if let corpo = a["corpo"] as? String { q.httpBody = Data(corpo.utf8) }

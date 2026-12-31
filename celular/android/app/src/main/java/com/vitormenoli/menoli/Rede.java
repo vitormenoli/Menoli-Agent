@@ -2,6 +2,7 @@ package com.vitormenoli.menoli;
 
 import android.util.Base64;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -12,6 +13,7 @@ import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.MalformedURLException;
+import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -56,6 +58,17 @@ final class Rede {
             if (c == null) largadas.add(n); else linhas.execute(c::disconnect);
             r.ok();
         });
+        ponte.aoLado(linhas, "rede_local", (a) -> new JSONObject().put("enderecos", locais()).put("nome", android.os.Build.MODEL));
+    }
+
+    /** Os números deste celular na rede de casa, para procurar o PC ao lado. Os dados móveis ficam de fora. */
+    private static JSONArray locais() throws IOException {
+        JSONArray lista = new JSONArray();
+        for (NetworkInterface i : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            if (!i.isUp() || i.isLoopback() || i.isPointToPoint() || i.getName().startsWith("rmnet")) continue;
+            for (InetAddress e : java.util.Collections.list(i.getInetAddresses())) if (e instanceof Inet4Address && e.isSiteLocalAddress()) lista.put(e.getHostAddress());
+        }
+        return lista;
     }
 
     private void buscar(JSONObject a, Ponte.Resposta r) {
@@ -121,8 +134,9 @@ final class Rede {
         if (publico && c instanceof HttpsURLConnection s) s.setSSLSocketFactory(new SoPublico(HttpsURLConnection.getDefaultSSLSocketFactory()));
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
-        c.setConnectTimeout(ESPERA_MS);
-        c.setReadTimeout(publico ? ESPERA_MS : SILENCIO_MS);
+        int espera = a.optInt("espera");
+        c.setConnectTimeout(espera > 0 ? espera : ESPERA_MS);
+        c.setReadTimeout(espera > 0 ? espera : publico ? ESPERA_MS : SILENCIO_MS);
         c.setRequestMethod(metodo);
         // Nem o modelo do celular vai junto.
         c.setRequestProperty("User-Agent", "Menoli/" + BuildConfig.VERSION_NAME);
