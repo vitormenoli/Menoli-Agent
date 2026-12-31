@@ -54,7 +54,12 @@ async function js(expressao) {
   return r.result.value;
 }
 const { pedir, enviar, dizer, respostas, respondeu, cartao, pronta, abrirConfiguracoes } = conversa(js);
-const abrirMenoli = async () => { sh(`am start -n ${APP}/.MainActivity`); await ate('o Menoli voltar', () => naFrente() === APP); };
+/** Logo depois da tecla de início, o Android às vezes engole o pedido de abrir: por isso ele se repete. */
+const abrirMenoli = () => ate('o Menoli voltar', async () => {
+  sh(`am start -n ${APP}/.MainActivity`);
+  for (let i = 0; i < 8; i++) { if (naFrente() === APP) return true; await dormir(400); }
+  throw new Error(`Na frente: ${naFrente()}. ${/mCurrentFocus=.*/.exec(sh('dumpsys window'))?.[0] ?? ''}`);
+});
 
 // ------------------------------------------------------------ os testes
 
@@ -123,7 +128,7 @@ await teste('uma página pública não leva à rede de casa, e sem criptografia 
   igual((await pedir('buscar', { n: 9101, url: `${IA}/eco`, metodo: 'GET', cabecalhos: {}, publico: true })).erro, 'rede_particular');
   igual((await pedir('buscar', { n: 9102, url: 'http://127.0.0.1:1/', metodo: 'GET', cabecalhos: {}, publico: true })).erro, 'rede_particular');
   igual((await pedir('buscar', { n: 9103, url: 'http://example.com/', metodo: 'GET', cabecalhos: {} })).erro, 'rede_particular');
-  igual((await pedir('buscar', { n: 9104, url: 'file:///etc/hosts', metodo: 'GET', cabecalhos: {} })).erro, 'falhou');
+  igual((await pedir('buscar', { n: 9104, url: 'file:///etc/hosts', metodo: 'GET', cabecalhos: {} })).erro, 'endereco');
   const fora = await pedir('buscar', { n: 9105, url: 'https://example.com/', metodo: 'GET', cabecalhos: {}, publico: true });
   igual(fora.ok?.status, 200, 'Página pública de verdade.');
 });

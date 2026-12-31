@@ -127,7 +127,9 @@ jobs:
 
       - name: Pictures
         if: always()
-        run: node celular/fotos.mjs fotos-android
+        run: |
+          command -v convert || sudo apt-get install -y -q --no-install-recommends imagemagick >/dev/null
+          node celular/fotos.mjs fotos-android
 
       - name: Lint
         if: always() && matrix.api == 36
@@ -144,7 +146,7 @@ jobs:
           free -m
           pgrep -a qemu | cut -c1-120 || true
           timeout 30 adb devices
-          timeout 60 adb logcat -d -t 3000 '*:W' Menoli:V MenoliPagina:V AndroidRuntime:V | tail -400
+          timeout 60 adb logcat -d '*:E' Menoli:V MenoliPagina:V AndroidRuntime:V ActivityTaskManager:I ActivityManager:I chromium:V cr_:V | grep -v Chimera | tail -250
 
       - uses: actions/upload-artifact@v7
         if: always()
