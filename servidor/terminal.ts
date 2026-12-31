@@ -92,7 +92,8 @@ export class Terminal {
   abrir(comando: string, qual: QualTerminal, pasta = homedir()): Comando {
     if (this.abertos().length >= MAX_ABERTOS) throw new ErroFerramenta(`Já tem ${MAX_ABERTOS} comandos rodando. Pare algum antes.`);
     const { programa, args, aoPeDaLetra, env: extra } = montar(qual, comando);
-    const env = { ...ambienteLimpo(), ...extra };
+    // Um comando que chamasse o `menoli` daqui de dentro poderia ficar se chamando sem fim.
+    const env: NodeJS.ProcessEnv = { ...ambienteLimpo(), ...extra, MENOLI_DENTRO: '1' };
     delete env.ELECTRON_RUN_AS_NODE;
     const processo = spawn(programa, args, { cwd: pasta, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS, ...(aoPeDaLetra ? { windowsVerbatimArguments: true } : {}) });
     const saida = new Saida();

@@ -1,0 +1,94 @@
+import type { WebSocket } from 'ws';
+import type { Agentes } from '../nucleo/agentes';
+import { conferirAnexos, MAX_ESCRITO } from '../nucleo/anexos';
+import type { Assistente } from '../nucleo/assistente';
+import { semConversa } from '../nucleo/erro';
+import type { DoTerminal, ParaTerminal } from '../nucleo/linhaDeComando';
+import type { DoServidor } from '../nucleo/protocolo';
+import { tokenCerto } from './seguranca';
+
+const MAX_TERMINAIS = 6;
+/** Conversas fechadas que ainda sabem desfazer o que fizeram. */
+const GUARDADAS = 6;
+
+export interface PartesDosTerminais {
+  token: string;
+  /** Uma conversa à parte para cada terminal, com as mesmas permissões da tela. */
+  assistente(emitir: (m: DoServidor) => void, pasta: () => string): Assistente;
+  agentes(): Agentes;
+  quem(): { nome: string; ia: string };
+  /** Confere se a pasta existe. */
+  pasta(dita: string): Promise<string>;
+  /** Motivo para não atender agora, como o modo sem censura ligado. */
+  impede(): string | null;
+}
+
+/** Quem está usando o comando `menoli`. */
+export class Terminais {
+  private readonly abertos = new Map<WebSocket, Assistente>();
+  private readonly fechados: Assistente[] = [];
+
+  constructor(private readonly p: PartesDosTerminais) {}
+
+  conectar(s: WebSocket): void {
+    const mandar = (m: ParaTerminal): void => { if (s.readyState === s.OPEN) s.send(JSON.stringify(m)); };
+    const recusar = (porque: string): void => { mandar({ tipo: 'recusado', porque }); s.close(4403, 'recusado'); };
+    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    let entrou = false;
+    s.on('error', () => s.terminate());
+    s.on('close', () => {
+      clearTimeout(prazo);
+      const a = this.abertos.get(s);
+      if (!a) return;
+      this.abertos.delete(s);
+      a.cancelar();
+      this.fechados.unshift(a);
+      this.fechados.length = Math.min(this.fechados.length, GUARDADAS);
+    });
+    const receber = async (cru: string): Promise<void> => {
+      let m: DoTerminal | null;
+      try { m = JSON.parse(cru) as DoTerminal; } catch { m = null; }
+      if (!m || typeof m !== 'object') return s.close(4400, 'mensagem inválida');
+      if (!entrou) {
+        if (m.tipo !== 'entrar' || !tokenCerto(this.p.token, m.token)) return s.close(4401, 'token errado');
+        entrou = true;
+        clearTimeout(prazo);
+        if (this.abertos.size >= MAX_TERMINAIS) return recusar(`Já tem ${MAX_TERMINAIS} terminais conversando com o Menoli. Feche algum.`);
+        // Uma pasta do sistema não vira pasta de trabalho, mas a conversa funciona de qualquer lugar.
+        const pasta = typeof m.pasta === 'string' && m.pasta.length <= 1000 ? await this.p.pasta(m.pasta).catch(() => '') : '';
+        if (s.readyState !== s.OPEN) return;
+        this.abertos.set(s, this.p.assistente(mandar, () => pasta));
+        return mandar({ tipo: 'pronto', ...this.p.quem() });
+      }
+      const a = this.abertos.get(s);
+      if (!a) return;
+      if (m.tipo === 'falar') {
+        if (typeof m.id !== 'string' || m.id.length > 64) return;
+        const anexos = conferirAnexos(m.anexos);
+        if (typeof m.texto !== 'string' || m.texto.length > MAX_ESCRITO || !anexos) return mandar({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
+        const impede = this.p.impede();
+        if (impede) return mandar({ tipo: 'resposta', id: m.id, texto: impede, erro: true });
+        return a.falar(m.id, m.texto, false, anexos);
+      }
+      if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true);
+      if (m.tipo === 'nova') return a.novaConversa();
+      if (m.tipo === 'agentes') {
+        const { trabalhos, lista } = this.p.agentes();
+        mandar({ tipo: 'agentes', agentes: lista().map((x) => { const t = trabalhos.find((y) => y.agente === x.id); return { nome: x.nome, faz: x.faz, estado: t?.estado ?? '', andamento: t?.andamento ?? '', pedido: t?.pedido ?? '' }; }) });
+      }
+    };
+    s.on('message', (cru, binario) => { receber(binario ? '' : cru.toString()).catch((e: unknown) => console.error('[terminal]', semConversa(e))); });
+  }
+
+  /** O relatório de um agente chega em quem está com a conversa aberta. */
+  relatorio(m: Extract<DoServidor, { tipo: 'relatorio' }>, contar: (a: Assistente) => void): void {
+    for (const [s, a] of this.abertos) { if (s.readyState === s.OPEN) s.send(JSON.stringify(m)); contar(a); }
+  }
+
+  quemDesfaz(id: string): Assistente | null { return [...this.abertos.values(), ...this.fechados].find((a) => a.temVolta(id)) ?? null; }
+
+  /** Interrompe o que os terminais pediram, sem fechar as conversas. */
+  parar(): void { for (const a of this.abertos.values()) a.cancelar(); }
+
+  fechar(): void { for (const s of [...this.abertos.keys()]) s.close(1001, 'fechando'); }
+}

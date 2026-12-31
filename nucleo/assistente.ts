@@ -51,6 +51,8 @@ export interface Dependencias {
   remoto?: { ajuda: string; naoTem(ferramenta: string): string; instrucao(): string };
   /** Esta conversa é de um agente, em segundo plano: tudo que chega vai para a IA. */
   agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean };
+  /** Esta conversa é pelo comando `menoli`, em um terminal: a pasta em que ele está. */
+  terminal?: { pasta(): string };
   deposito: Deposito;
   registro: Registro;
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -80,6 +82,7 @@ export interface AoVivoNoAssistente {
   fim(): void;
 }
 
+const instrucaoDoTerminal = (pasta: string): string => `A pessoa escreve de um terminal, com o comando "menoli", e lê a resposta nele. Responda em texto simples, sem tabela nem negrito, e só com o que ela precisa.${pasta ? ` Ela está na pasta ${pasta}: "aqui", "esta pasta" e "este projeto" são ela. Use caminhos completos a partir dela.` : ''}`;
 const AO_VIVO = 'Esta conversa é por voz, ao vivo, e a pessoa ouve você na hora. Quando uma ação precisa de confirmação, o app mostra um cartão e a pessoa responde com um clique: dizer "sim" em voz alta não vale, então peça para ela clicar. Nesta conversa você não consegue ver a tela dela. Quando ela se despedir ou mandar parar, use encerrar_conversa.';
 const MAX_PASSOS = 8;
 const MAX_PASSOS_AUTONOMO = 24;
@@ -149,7 +152,7 @@ export class Assistente {
   constructor(private readonly d: Dependencias) {
     this.agora = d.agora ?? (() => new Date());
     // As funções de desfazer vivem só enquanto o programa está aberto.
-    if (!d.agente) d.deposito.mudar((x) => x.atividades.forEach((a) => { a.podeDesfazer = false; }));
+    if (!d.agente && !d.terminal) d.deposito.mudar((x) => x.atividades.forEach((a) => { a.podeDesfazer = false; }));
   }
 
   /** Conteúdo de fora já entrou nesta conversa. */
@@ -477,6 +480,8 @@ export class Assistente {
   private comecar(id: string, origem: Origem, pedido: string): Turno {
     this.cancelar();
     const turno: Turno = { id, separado: this.semCensura, pedido, anexos: [], imagens: [], completar: [], feito: [], sozinho: 0, controle: new AbortController(), origem };
+    const pasta = this.d.terminal?.pasta();
+    if (pasta) turno.pasta = pasta;
     this.turno = turno;
     this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     return turno;
@@ -546,7 +551,7 @@ export class Assistente {
   private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')));
-    const extras = (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const extras = (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado) + extras;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.

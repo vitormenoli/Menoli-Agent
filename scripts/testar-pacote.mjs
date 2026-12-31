@@ -25,6 +25,9 @@ for (let i = 0; i < 160 && app.exitCode === null; i++) {
     const pagina = await fetch(base);
     if (!saude.ok || !/id="raiz"/.test(await pagina.text())) { erro = 'O servidor respondeu errado.'; break; }
     console.log('servidor e tela no ar', await saude.json());
+    // O comando `menoli` é o próprio programa, lendo um arquivo de dentro do pacote.
+    execFileSync(programa, [join(recursos, 'app.asar', 'dist-app', 'cli.cjs'), 'agentes'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', MENOLI_DADOS: dados }, encoding: 'utf8', timeout: 10_000 });
+    console.log('comando menoli respondeu');
     erro = '';
     break;
   } catch { /* ainda abrindo */ }
