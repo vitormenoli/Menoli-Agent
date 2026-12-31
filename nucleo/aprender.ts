@@ -217,6 +217,8 @@ export class Aprendiz {
 const marca = (j: Janela): string => `${j.id}\n${j.titulo}`;
 
 const COMECAR = /^(?:aprend[ae]|observ[ae]|presta atencao|preste atencao)(?: (?:em mim|comigo|isso|nisso|isto|olhando|vendo|uma (?:tarefa|rotina)(?: nova)?|agora))*(?: ?(?:n?o que|como|enquanto) eu (?:vou fazer|faco|fizer|estou fazendo)(?: isso| agora| aqui)?)?$/;
+/** "Aprende como eu exporto o vídeo": a tarefa vem dita, e não muda o que se faz agora. */
+const COMECAR_COM = /^aprend[ae] (?:olhando )?como (?:que )?eu (?!(?:gosto|prefiro|quero|falo|penso|acho|costumo|chamo)\b)\p{L}{3,}o\b/u;
 const ENSINAR = /^(?:(?:eu )?(?:vou|quero|deixa eu) )te ensinar(?: (?:uma (?:coisa|tarefa|rotina)(?: nova)?|como (?:se )?faz(?: isso)?|isso))?$/;
 const ACABOU = /^(?:(?:ta |esta )?pronto|prontinho|(?:ja )?(?:terminei|acabei)|(?:e|era) (?:so )?isso|(?:pode )?para(?:r)? de (?:olhar|aprender|observar))$/;
 const LARGA = /^(?:descarta|esquece|cancela|joga fora)(?: (?:isso|tudo|essa tarefa|os passos|o que (?:voce )?aprendeu))?$/;
@@ -225,7 +227,7 @@ const LARGA = /^(?:descarta|esquece|cancela|joga fora)(?: (?:isso|tudo|essa tare
 export function pedidoDeAprender(texto: string, etapa: EtapaDeAprender): Pedido | null {
   const t = semGentileza(limparPontas(texto.normalize('NFC')), true);
   const n = normalizar(t);
-  if (COMECAR.test(n) || ENSINAR.test(n)) return { acao: 'aprender_olhando', args: { fazer: 'comecar' } };
+  if (COMECAR.test(n) || COMECAR_COM.test(n) || ENSINAR.test(n)) return { acao: 'aprender_olhando', args: { fazer: 'comecar' } };
   if (etapa === 'olhando' && ACABOU.test(n)) return { acao: 'aprender_olhando', args: { fazer: 'terminar' } };
   if (etapa !== 'parado' && LARGA.test(n)) return { acao: 'aprender_olhando', args: { fazer: 'descartar' } };
   const nome = etapa === 'revisar' ? /^(?:pode )?(?:salv|guard|cham)(?:a|e|ar)\s+(?:(?:isso|essa|esta|ela|a tarefa|a rotina|de|como|com o nome(?: de)?)\s+)*(.{2,40})$/i.exec(t)?.[1] : undefined;

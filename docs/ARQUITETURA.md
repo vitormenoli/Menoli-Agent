@@ -98,7 +98,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | OpenCode como cérebro dentro do app | **Não testado** |
 | Ollama com o qwen3.5:4b, conversando e criando tarefa | Testado de verdade na 0.1 |
 | Ollama pela API dele, com 16 mil de contexto | Testado de verdade com o qwen3.5:4b em uma RTX 3060: oito pedidos. Modelo desse tamanho ainda erra a ferramenta às vezes |
-| Escolher as ferramentas de cada pedido | Testado com cem pedidos escritos e uma IA simulada. **Não testado** com uma IA de verdade |
+| Escolher as ferramentas de cada pedido | Testado com cem pedidos escritos e uma IA simulada. Com um modelo local de 9B de verdade, sem executar nada, 64 de 113 pedidos foram direto para a ferramenta esperada; em boa parte dos outros ela procurou antes o arquivo ou a lista, e o resto foi engano. Com IA da nuvem: **não testado** |
 | LM Studio | **Não testado** |
 | 9Router, FreeLLMAPI e LiteLLM | **Não testado** |
 | ChatGPT pelo Codex, com a conta do plano | Testado de verdade no Windows |
