@@ -123,13 +123,13 @@ export async function assistir(fonte: string | Blob, o: OpcoesDeAssistir): Promi
 
 /** Mexer em uma imagem grande pararia a tela, e com a tela ocupada o navegador ainda deixa o salvamento para depois. */
 type Feita = Exclude<DaOficina, { erro: string }>;
-function naOficina(arquivo: Blob, edicao: Edicao | undefined, sinal: AbortSignal): Promise<Feita> {
+function naOficina(arquivo: Blob, edicao: Edicao | undefined, regua: boolean, sinal: AbortSignal): Promise<Feita> {
   const oficina = new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' });
   return new Promise<Feita>((ok, falha) => {
     oficina.onmessage = ({ data }: MessageEvent<DaOficina>) => { if ('erro' in data) falha(new ErroMidia(data.erro)); else ok(data); };
     oficina.onerror = () => falha(new ErroMidia('Não consegui abrir essa imagem.'));
     sinal.addEventListener('abort', () => falha(new DOMException('Cancelado', 'AbortError')), { once: true });
-    oficina.postMessage({ arquivo, edicao });
+    oficina.postMessage({ arquivo, edicao, regua });
   }).finally(() => oficina.terminate());
 }
 
@@ -145,7 +145,7 @@ export function atenderPedidos(token: string): void {
     const ver = async (): Promise<VistoCru> => {
       if (m.especie === 'video') return assistir(onde, { token, bytes: m.bytes, ...(m.inicio ? { inicio: m.inicio } : {}), ...(m.fim ? { fim: m.fim } : {}), sinal: corte.signal, aoAndar: (passo) => useEstado.setState({ passo }) });
       const original = await (await fetch(onde, { signal: corte.signal })).blob();
-      const { pronta, ...p } = await naOficina(original, m.editar, corte.signal);
+      const { pronta, ...p } = await naOficina(original, m.editar, m.regua ?? false, corte.signal);
       if (pronta) {
         const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
         if (!foi.ok) throw new ErroMidia(foi.status === 413 ? 'A imagem pronta ficou grande demais. Peça em JPG ou menor.' : 'A imagem editada não chegou inteira. Tente de novo.');

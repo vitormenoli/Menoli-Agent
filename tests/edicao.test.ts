@@ -123,6 +123,29 @@ describe('editar_imagem', () => {
     expect(readdirSync(fotos())).not.toContain('a (editada).png');
     expect(await r.desfazer!()).toContain('já não está');
   });
+  it('pedido de edição leva a régua, e só ver não leva', async () => {
+    const editando = { ...ctx(), pedido: 'borra o e-mail nessa imagem' };
+    const r = await ver({ caminho: fotos('a.png') }, editando);
+    expect(pediu).toMatchObject({ regua: true });
+    expect(r.legenda).toContain('régua');
+    const e = await usar({ imagem: fotos('a.png'), mudancas: 'borrar 100 200 300 250' }, editando);
+    expect(pediu).toMatchObject({ regua: true });
+    expect(e.legenda).toContain('régua');
+    expect(e.texto).toContain('Sobrou alguma letra');
+    // Depois de cortar, a posição na pronta já não é a da original.
+    await usar({ imagem: fotos('a.png'), mudancas: 'cortar 100 200 300 250' }, editando);
+    expect(pediu!.regua).toBeUndefined();
+    await ver({ caminho: fotos('a.png') }, { ...ctx(), pedido: 'o que tem nessa foto?' });
+    expect(pediu!.regua).toBeUndefined();
+  });
+  it('esconder ganha folga quando foi a IA que mediu', async () => {
+    await usar({ imagem: fotos('a.png'), mudancas: 'tapar 0 200 300 250\nretangulo 100 200 300 250' });
+    const [tapar, risco] = pediu!.editar!.mudancas as Array<{ caixa: number[] }>;
+    expect(tapar!.caixa.map((v) => Math.round(v * 1000))).toEqual([0, 188, 320, 262]);
+    expect(risco!.caixa).toEqual([0.1, 0.2, 0.3, 0.25]);
+    await usar({ imagem: fotos('a.png'), mudancas: 'tapar 100 200 300 250' }, ctx('pessoa' as Contexto['origem']));
+    expect((pediu!.editar!.mudancas[0] as { caixa: number[] }).caixa).toEqual([0.1, 0.2, 0.3, 0.25]);
+  });
   it('sem dizer qual, usa a colada agora ou a última que ele salvou', async () => {
     await expect(usar({ mudancas: 'espelhar' })).rejects.toThrow('Não sei qual imagem');
     criadas = [fotos('sumiu.png'), fotos('nota.txt'), fotos('b.jpeg'), fotos('a.png')];

@@ -654,7 +654,9 @@ export class Assistente {
     const passos = this.d.agente ? this.d.agente.passos() : turno.separado ? MAX_PASSOS : acessoTotal(config) ? MAX_PASSOS_TOTAL : autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
     const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
     const local = fila[0] === SEM_CENSURA || provedorPorId(fila[0]!)?.grupo === 'local';
-    const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras, local });
+    const falado = ` ${normalizar(texto)} `;
+    const chamaAgente = this.d.deposito.ler().agentes.some((a) => falado.includes(` ${normalizar(a.nome)} `)) ? ' chamar_agente' : '';
+    const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras + chamaAgente, local });
     const guardar = () => { this.abertas = escolha.abertas.map((f) => f.nome); };
     guardar();
     const abrir = (fs: Ferramenta[]) => {

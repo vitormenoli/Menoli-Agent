@@ -3,7 +3,7 @@ import { nomesSeparados, SITES } from '../intencoes';
 import { enderecosNoTexto, mesmoEndereco } from '../internet';
 import { normalizar } from '../texto';
 import type { EstadoPc } from '../tipos';
-import { ErroFerramenta, type Ferramenta } from './registro';
+import { ErroFerramenta, type Ferramenta, type Quando } from './registro';
 
 /** O que muda entre o app (PC de verdade) e a demonstração. */
 export interface Computador {
@@ -15,10 +15,18 @@ export interface Computador {
 
 export const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0).replace('.', ',')} GB`;
 
-/** Só http(s), sem usuário e senha escondidos no endereço. */
 /** Uma página pode mandar a IA abrir um endereço com dados da pessoa dentro dele. */
 export const ENDERECO_ESTRANHO = 'Este endereço não veio da pesquisa nem de você. Confira ele inteiro: um endereço pode levar dados seus embora.';
+/** A IA às vezes chuta o endereço pelo nome do site, e um parecido pode ser golpe. */
+const ENDERECO_ADIVINHADO = 'Você não disse este endereço, e eu posso ter errado. Confira antes de abrir, ainda mais se for de banco ou loja.';
 
+/** Não veio da pessoa nem de uma pesquisa. */
+function deQuemNinguemDisse(url: string, { pedido, vistos }: Quando): boolean {
+  const alvo = mesmoEndereco(url);
+  return alvo !== null && !vistos.has(alvo) && !soOSite(url, pedido) && !enderecosNoTexto(pedido).some((e) => mesmoEndereco(e) === alvo);
+}
+
+/** Só http(s), sem usuário e senha escondidos no endereço. */
 export function enderecoSeguro(valor: string): URL | null {
   try {
     const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(valor) ? valor : `https://${valor}`);
@@ -89,14 +97,13 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
     },
     {
       nome: 'abrir_endereco', titulo: 'Abrir endereço', sai: true, grupo: 'pc', nivel: 'confirmar', autonoma: 'sem-externo',
-      descricao: 'Abre qualquer endereço da internet no navegador. Pede confirmação.',
+      descricao: 'Abre um endereço da internet no navegador. Nunca adivinhe: só com o nome do site, use pesquisar.',
       parametros: esquema({ url: { type: 'string', description: 'Endereço completo', maxLength: 2000 } }, ['url']),
       detalhe: (a) => String(a.url),
       liberada: (a, _config, { pedido }) => soOSite(String(a.url), pedido),
-      exigeSempre: (a, _config, quando) => {
-        const alvo = quando.externo ? mesmoEndereco(String(a.url)) : null;
-        return !alvo || quando.vistos.has(alvo) || soOSite(String(a.url), quando.pedido) || enderecosNoTexto(quando.pedido).some((e) => mesmoEndereco(e) === alvo) ? null : ENDERECO_ESTRANHO;
-      },
+      exigeSempre: (a, _config, quando) => (quando.externo && deQuemNinguemDisse(String(a.url), quando) ? ENDERECO_ESTRANHO : null),
+      // Aqui o risco é só um engano dela, e não alguém de fora mandando: com "Permitir tudo", vai direto.
+      exige: (a, _config, quando) => (quando?.ia && deQuemNinguemDisse(String(a.url), quando) ? ENDERECO_ADIVINHADO : null),
       executar: async (a) => {
         const u = enderecoSeguro(String(a.url));
         if (!u) throw new ErroFerramenta('Esse endereço não parece válido.');
