@@ -12,6 +12,7 @@ import { FaixaHabilidade } from './Habilidades';
 import { Configuracoes } from './Configuracoes';
 import { Icone } from './Icones';
 import { PainelCelular } from './EsteCelular';
+import { ComQuem } from './MeuPc';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
@@ -313,6 +314,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   }, [voz]);
   return (
     <div className="comando">
+      {noCelular && <ComQuem />}
       {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}

@@ -27,6 +27,7 @@ import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
 import { Campo, Chave, Escolha, Janela, Lista, Medidor, megas, Texto } from './Pecas';
 import { EsteCelular, VozDoCelular } from './EsteCelular';
+import { MeuPcAba } from './MeuPc';
 import { useVozes } from './vozes';
 
 const Controle = createContext<ControleDeVoz | null>(null);
@@ -768,7 +769,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
-      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo.</small></div>}
+      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo. Se a tela engasgar, eu diminuo sozinho.</small></div>}
       {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}
       {!simples && <Chave nome="Mostrar os limites de uso" dica="Uma bolinha no canto com quanto você já usou da sessão e da semana da IA. Aparece quando uma das suas IAs informar o limite." ligada={c.limites.mostrar} aoMudar={(mostrar) => configurar({ limites: { mostrar } })} />}
       {!simples && c.limites.mostrar && <div className="campo"><span>Canto dos limites</span><Escolha nome="Canto dos limites" valor={c.limites.canto} opcoes={[['cima-esquerda', 'Em cima, à esquerda'], ['cima-direita', 'Em cima, à direita'], ['baixo-esquerda', 'Embaixo, à esquerda'], ['baixo-direita', 'Embaixo, à direita']]} aoMudar={(canto) => configurar({ limites: { canto } })} /></div>}
@@ -874,7 +875,7 @@ function SemCensura() {
 
 const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
 /** O que é do computador não aparece no celular. */
-const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
+const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], meu_pc: ['Meu PC', MeuPcAba], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
 
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba);

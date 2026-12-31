@@ -351,3 +351,8 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .habilidade .apagar { position: absolute; right: 0; bottom: 12px; color: var(--suave); font-size: 13px; } .habilidade:has(details[open]) .apagar { position: static; margin-top: 8px; } .previa-habilidade { margin-top: 14px; display: grid; gap: 8px; }
 .habilidade-em-uso { border-color: var(--linha2); } .habilidade-em-uso b { color: var(--cor); }
 .gestos { display: grid; gap: 12px; margin: 16px 0; padding: 0; list-style: none; } .gestos li { display: flex; align-items: center; gap: 14px; } .gestos svg { flex: none; color: var(--cor); } .gestos span { color: var(--suave); line-height: 1.4; } .gestos b { display: block; color: var(--texto); font-weight: 600; }
+.com-quem { justify-self: center; display: flex; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--linha); border-radius: 12px; background: var(--chapa); pointer-events: auto; }
+.com-quem button { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.com-quem button[aria-pressed='true'] { background: var(--chapa2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--linha2); }
+.com-quem i { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--suave); } .com-quem i.vivo { background: var(--cor); border-color: var(--cor); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

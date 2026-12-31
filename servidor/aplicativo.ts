@@ -596,7 +596,7 @@ export class Aplicativo {
       aparelhos: () => this.aparelhos,
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
-      donoDoCelular: () => this.celular.estado().dono,
+      donoDoCelular: () => this.celular.estado().dono, celularesNoPc: () => this.elo.estado().celulares.length,
       temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe, temGravador: () => this.gravador.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
