@@ -77,7 +77,7 @@ export function PreviaAoLado({ p }: { p: Previa }) {
       {erros.length > 0 && !p.endereco && (
         <footer>
           <details><summary>{erros.length === 1 ? '1 erro na página' : `${erros.length} erros na página`}</summary><ul>{erros.map((x) => <li key={x}>{x}</li>)}</ul></details>
-          <button className="principal" disabled={ocupado} onClick={arrumar}>Pedir para arrumar</button>
+          <button disabled={ocupado} onClick={arrumar}>Pedir para arrumar</button>
         </footer>
       )}
     </section>

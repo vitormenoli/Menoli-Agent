@@ -270,6 +270,16 @@ Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a 
 
 É a IA que escreve e risca a lista. Um modelo pequeno pode marcar algo que não terminou: o que ele fez de verdade está em **O que eu fiz**.
 
+### Prévia de páginas
+
+Quando ele cria uma página HTML ou um SVG, ela abre viva ao lado da conversa, e atualiza sozinha quando o arquivo muda. Para ver outra, diga "mostra a prévia do loja.html". Para um projeto que já está rodando no PC, "mostra a prévia do localhost:5173". "Fecha a prévia" guarda.
+
+- **Erros:** se a página der erro, ele aparece embaixo, com o botão **Pedir para arrumar**.
+- **Internet:** a página começa sem internet. Se ela precisar, a tela diz de qual site e você decide.
+- **No alto:** largura de celular, recarregar, abrir a pasta e abrir no navegador.
+
+A prévia não tem acesso ao Menoli nem ao resto do PC, só aos arquivos da pasta da própria página. Um servidor local roda com as regras dele, como no navegador.
+
 ### Projetos
 
 Um projeto junta as conversas de um mesmo assunto e tem instruções que valem em todas elas.

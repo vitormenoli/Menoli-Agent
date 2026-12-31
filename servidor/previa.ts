@@ -29,7 +29,7 @@ export const ESPIAO = `(() => {
   let espera; addEventListener('scroll', () => { clearTimeout(espera); espera = setTimeout(() => dizer('rolou', Math.round(scrollX) + ',' + Math.round(scrollY)), 150); }, { passive: true });
   addEventListener('message', (e) => { if (e.source === parent && e.data && e.data.de === 'menoli') scrollTo(Number(e.data.x) || 0, Number(e.data.y) || 0); });
   addEventListener('unhandledrejection', (e) => dizer('erro', (e.reason && e.reason.message) || e.reason || 'Promessa recusada'));
-  addEventListener('securitypolicyviolation', (e) => { if (/^(?:https?|wss?):/.test(e.blockedURI) && !e.blockedURI.startsWith(location.origin)) dizer('internet', new URL(e.blockedURI).hostname); });
+  addEventListener('securitypolicyviolation', (e) => { if (/^(?:https|wss):/.test(e.blockedURI)) dizer('internet', new URL(e.blockedURI).hostname); });
   const c = console.error; console.error = (...a) => { dizer('erro', a.map((x) => (x && x.message) || x).join(' ')); c.apply(console, a); };
   addEventListener('click', (e) => { const a = e.target && e.target.closest && e.target.closest('a[href]'); if (a && /^(?:https?|mailto|tel):/.test(a.href) && !a.href.startsWith(location.origin)) { e.preventDefault(); dizer('link', a.href); } }, true);
   for (const nome of ['localStorage', 'sessionStorage']) { try { window[nome]; } catch { const m = new Map(); Object.defineProperty(window, nome, { value: { getItem: (k) => (m.has(String(k)) ? m.get(String(k)) : null), setItem: (k, v) => void m.set(String(k), String(v)), removeItem: (k) => void m.delete(String(k)), clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } } }); } }

@@ -69,6 +69,8 @@ Ficam em `.menoli`, na sua pasta de usuário, ou em `MENOLI_DADOS`. A gravação
 
 As conversas são um arquivo por conversa em `conversas/`. As regras ficam em `nucleo/conversas.ts`, que não sabe onde elas moram: o PC usa `servidor/conversas.ts`, e o celular, `src/celular/conversas.ts`. A janela e cada terminal têm uma conversa aberta no mesmo histórico: `Conversas.irma()` abre outra que divide a lista e a vez de gravar.
 
+A prévia (`servidor/previa.ts`) serve a página do disco em `/previa/<id sorteado>/`, dentro de um `iframe` com `sandbox` e sem `allow-same-origin`. A política de conteúdo da resposta repete o `sandbox`, para valer também fora do quadro. Um script posto no começo da página conta os erros e os sites que ela pede por `postMessage`; a tela só aceita mensagem daquele quadro e mostra tudo como texto.
+
 A lista de etapas (`nucleo/etapas.ts`) é uma ferramenta que só escreve na tela. Ela não entra no registro nem conta como ação, e o `Assistente` cobra uma vez se a IA parar com a lista aberta.
 
 Um projeto (`nucleo/projetos.ts`) é nome, instruções e uma pasta, guardado com os outros dados. O `Assistente` põe as instruções no começo de cada pedido e usa a pasta como a de trabalho. No terminal, o projeto sai da pasta em que a pessoa está. `servidor/projetos.ts` lê o `AGENTS.md` da pasta, uma vez por conversa.

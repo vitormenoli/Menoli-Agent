@@ -361,11 +361,11 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .previa .moldura { flex: 1; min-height: 0; display: flex; justify-content: center; } .previa iframe { flex: 1; min-width: 0; border: 0; background: #fff; color-scheme: normal; } .previa .estreita { background: var(--fundo); } .previa .estreita iframe { flex: 0 1 390px; }
 .previa .sumiu { margin: auto; max-width: 34ch; text-align: center; color: var(--suave); }
 .previa footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 9px 9px 9px 14px; border-top: 1px solid var(--linha); font-size: 13.5px; } .previa details { flex: 1; min-width: 0; } .previa summary { cursor: pointer; padding: 5px 0; color: var(--ruim); }
-.previa details ul { max-height: 130px; overflow-y: auto; scrollbar-width: thin; } .previa details li { padding: 3px 0; overflow-wrap: anywhere; color: var(--suave); } .previa footer .principal { white-space: nowrap; }
+.previa details ul { max-height: 130px; overflow-y: auto; scrollbar-width: thin; } .previa details li { padding: 3px 0; overflow-wrap: anywhere; color: var(--suave); } .previa footer button { white-space: nowrap; padding: 5px 12px; border: 1px solid var(--linha2); border-radius: 8px; } .previa footer button:hover { border-color: var(--cor); }
 @media (min-width: 1081px) {
   .tela.com-previa { grid-template-columns: clamp(330px, 30vw, 460px) minmax(0, 1fr); } .com-previa .lado { display: none; } .com-previa .topo { grid-column: 1 / -1; }
   .com-previa .faixas { left: calc(22px + clamp(330px, 30vw, 460px) / 2); max-width: clamp(330px, 30vw, 460px); }
-  body:has(.com-previa) .palco { right: auto; width: calc(clamp(330px, 30vw, 460px) + 44px); } .com-previa .legenda { text-align: left; }
+  body:has(.com-previa) .palco { right: auto; width: calc(clamp(330px, 30vw, 460px) + 44px); } .com-previa .legenda { text-align: left; } .com-previa .paginas { justify-content: flex-start; }
 }
 @media (max-width: 1080px) { .previa { position: fixed; inset: 0; z-index: 5; border: 0; border-radius: 0; background: var(--chapa2); } }
 @media (max-width: 1080px) { .limites[class*='baixo'] { top: 82px; bottom: auto; } .limites .lista-de-limites { top: 100%; bottom: auto; } }
