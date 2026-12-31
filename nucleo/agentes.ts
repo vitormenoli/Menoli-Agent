@@ -26,8 +26,8 @@ export interface TrabalhoDeAgente {
 export const MAX_AGENTES = 20;
 export const MAX_JUNTOS = 4;
 export const MAX_INSTRUCOES = 6000;
-const PASSOS = 40;
-const PASSOS_TOTAL = 60;
+const PASSOS = 60;
+const PASSOS_TOTAL = 150;
 const PRAZO_DO_CARTAO_MS = 10 * 60_000;
 const MAX_TRABALHOS = 20;
 const MAX_RESULTADO = 8000;

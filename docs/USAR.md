@@ -438,7 +438,7 @@ Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só del
 - "Manda o Revisor olhar a pasta D:\site": ele começa. "O que os agentes estão fazendo?", "como está o Revisor?" e "para o Revisor" também funcionam. "Para os agentes" encerra todos.
 - "O que ele achou?": o relatório entra na conversa, então dá para perguntar sobre ele.
 
-**Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 40 passos por pedido (60 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.
+**Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 60 passos por pedido (150 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.
 
 **Permissões.** Valem as suas, sempre as de agora. O que eu perguntaria, ele também pergunta, em um cartão com o nome dele, que espera até 10 minutos. Agentes não veem a tela, não usam o mouse, não mudam ajustes e não criam outros agentes.
 

@@ -166,7 +166,7 @@ describe('com IA', () => {
     usar('ollama');
     provedores.ollama = () => chamar('que_horas');
     await assistente.falar('1', 'fica repetindo');
-    expect(vezes.ollama).toBe(8);
+    expect(vezes.ollama).toBe(6);
     expect(resposta().texto).toContain('dando voltas');
   });
   it('depois de um não, o mesmo cartão não volta no mesmo pedido, e volta no próximo', async () => {

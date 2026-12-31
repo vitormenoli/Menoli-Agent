@@ -15,6 +15,23 @@ export const quandoFoiDita = (iso: string, agora: Date): string => {
   return faz === 0 ? `hoje, ${hora}` : faz === 1 ? `ontem, ${hora}` : faz > 1 && faz < 7 ? `${d.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${hora}` : d.toLocaleDateString('pt-BR');
 };
 
+/** As falas em volta da que mais combina com as palavras. Nulo quando tudo cabe ou nada combina. */
+export function pedaco(falas: readonly string[], sobre: string): string | null {
+  const palavras = normalizar(sobre).split(/\W+/).filter((p) => p.length > 2);
+  if (!palavras.length || falas.join('\n\n').length <= MAX_LIDO) return null;
+  const nota = falas.map((f) => { const n = normalizar(f); return palavras.filter((p) => n.includes(p)).length; });
+  const melhor = Math.max(...nota);
+  if (!melhor) return null;
+  let [de, ate] = [nota.indexOf(melhor), nota.indexOf(melhor) + 1];
+  let total = falas[de]!.length;
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    if (ate < falas.length && total + falas[ate]!.length < MAX_LIDO - 200) { total += falas[ate++]!.length + 2; mudou = true; }
+    if (de > 0 && total + falas[de - 1]!.length < MAX_LIDO - 200) { total += falas[--de]!.length + 2; mudou = true; }
+  }
+  return `${de ? '[…]\n\n' : ''}${falas.slice(de, ate).join('\n\n')}${ate < falas.length ? '\n\n[…]' : ''}`;
+}
+
 export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: string) => void): Ferramenta[] {
   /** A conversa de quem pediu: a da janela, ou a de um terminal. */
   const daqui = (c?: { conversas?: Conversas }) => (c?.conversas ?? conversas).aberta;
@@ -23,6 +40,8 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
     const cru = String(a.qual ?? '').trim();
     const lista = await conversas.listar({ max: 5000 });
     if (!lista.length) throw new ErroFerramenta(NADA);
+    const esta = daqui(c)?.id;
+    if (esta && /^(?:esta|essa|atual|esta conversa|a atual|daqui|aqui)$/.test(normalizar(cru))) { const x = lista.find((y) => y.id === esta); if (x) return x; }
     if (ehIdDeConversa(cru)) { const esta = lista.find((x) => x.id === cru); if (esta) return esta; }
     const abertas = lista.filter((x) => x.id !== daqui(c)?.id);
     if (/^(?:a )?(?:ultima|anterior|passada|de antes)$/.test(normalizar(cru)) && abertas.length) return [...abertas].sort((x, y) => y.mudadaEm.localeCompare(x.mudadaEm))[0]!;
@@ -60,14 +79,15 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
     },
     {
       nome: 'ler_conversa', titulo: 'Ler uma conversa antiga', grupo: 'memoria', nivel: 'livre', soLeitura: true,
-      descricao: 'Lê o que foi dito em uma conversa antiga, sem sair desta. Use depois de procurar_conversas, com o código.',
-      parametros: esquema({ qual: QUAL }, ['qual']),
+      descricao: 'Lê o que foi dito em uma conversa antiga, sem sair desta. Use depois de procurar_conversas, com o código. Com "esta", lê o começo desta conversa que já saiu daqui.',
+      parametros: esquema({ qual: QUAL, sobre: { type: 'string', description: 'Palavras do pedaço que interessa, para uma conversa comprida', maxLength: 200 } }, ['qual']),
       executar: async (a, ctx) => {
         const { agora } = ctx;
         const r = await achar(a, agora(), ctx);
         const c = await conversas.ver(r.id);
         if (!c) throw new ErroFerramenta('Não consegui ler essa conversa.');
-        const tudo = c.falas.map((f) => `${f.agente ? `Pedido ao agente ${f.agente}` : f.de === 'voce' ? 'Pessoa' : 'Você'}: ${f.texto}`).join('\n\n');
+        const falas = c.falas.map((f) => `${f.agente ? `Pedido ao agente ${f.agente}` : f.de === 'voce' ? 'Pessoa' : 'Você'}: ${f.texto}`);
+        const tudo = pedaco(falas, String(a.sobre ?? '')) ?? falas.join('\n\n');
         // O fim costuma ser a decisão. O começo diz do que era.
         const texto = tudo.length <= MAX_LIDO ? tudo : `${tudo.slice(0, 3000)}\n\n[… um pedaço do meio ficou de fora …]\n\n${tudo.slice(-(MAX_LIDO - 3000))}`;
         return { externo: c.externo === true, resumo: c.titulo, texto: `Conversa "${c.titulo}", de ${quandoFoiDita(c.mudadaEm, agora())}:\n\n${texto}` };

@@ -6,6 +6,7 @@ import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
 import { depoisDeConferir, disseQueFez, NADA_FEITO } from './disseQueFez';
+import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Rastro } from './lembrancas';
@@ -97,9 +98,14 @@ export interface AoVivoNoAssistente {
 
 const instrucaoDoTerminal = (pasta: string): string => `A pessoa escreve de um terminal, com o comando "menoli", e lê a resposta nele. Responda em texto simples, sem tabela nem negrito, e só com o que ela precisa.${pasta ? ` Ela está na pasta ${pasta}: "aqui", "esta pasta" e "este projeto" são ela. Use caminhos completos a partir dela.` : ''}`;
 const AO_VIVO = 'Esta conversa é por voz, ao vivo, e a pessoa ouve você na hora. Quando uma ação precisa de confirmação, o app mostra um cartão e a pessoa responde com um clique: dizer "sim" em voz alta não vale, então peça para ela clicar. Nesta conversa você não consegue ver a tela dela. Quando ela se despedir ou mandar parar, use encerrar_conversa.';
-const MAX_PASSOS = 8;
-const MAX_PASSOS_AUTONOMO = 24;
-const MAX_PASSOS_TOTAL = 60;
+const MAX_PASSOS = 20;
+const MAX_PASSOS_AUTONOMO = 60;
+const MAX_PASSOS_TOTAL = 150;
+/** A mesma ação, com a mesma resposta, tantas vezes seguidas: ele está perdido. */
+const MESMA_ACAO = 6;
+/** O resumo do começo da conversa, em caracteres. Um modelo local tem pouco espaço. */
+const MAX_ANTIGAS = 6000;
+const MAX_ANTIGAS_LOCAL = 1500;
 /** No modo autônomo, depois de tantas mudanças no mesmo pedido ele para e pergunta uma vez. */
 const FOLEGO = 30;
 const MAX_TURNOS = 12;
@@ -153,8 +159,10 @@ const MESMO_ERRO = 'É o mesmo erro de antes: repetir não adianta. Use outra fe
 /** O miolo: recebe uma frase, decide entre regra e IA, pede permissão, executa e responde. */
 export class Assistente {
   /** Conversa normal, guardada de lado enquanto o modo sem censura está ligado. Nulo: modo desligado. */
-  private normal: { historico: Mensagem[]; temExterno: boolean; viuErro: boolean; ultimo: Assistente['ultimoGuardado'] } | null = null;
+  private normal: { historico: Mensagem[]; antigas: string[]; temExterno: boolean; viuErro: boolean; ultimo: Assistente['ultimoGuardado'] } | null = null;
   private historico: Mensagem[] = [];
+  /** O que já saiu do histórico, uma linha para cada pedido. */
+  private antigas: string[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
   private temExterno = false;
   /** Uma foto da tela ou um erro entrou na conversa: o que a IA pesquisar passa por uma limpeza antes. */
@@ -408,17 +416,18 @@ export class Assistente {
   ligarSemCensura(): void {
     if (this.normal) return;
     this.cancelar();
-    this.normal = { historico: this.historico, temExterno: this.temExterno, viuErro: this.viuErro, ultimo: this.ultimoGuardado };
+    this.normal = { historico: this.historico, antigas: this.antigas, temExterno: this.temExterno, viuErro: this.viuErro, ultimo: this.ultimoGuardado };
     this.esquecerConversa();
   }
 
   /** Apaga a conversa do modo e volta para a normal, sem interromper o pedido em andamento. */
   desligarSemCensura(): void {
     if (!this.normal) return;
-    const { historico, temExterno, viuErro, ultimo } = this.normal;
+    const { historico, antigas, temExterno, viuErro, ultimo } = this.normal;
     this.normal = null;
     this.soltarHabilidade();
     this.historico = historico;
+    this.antigas = antigas;
     this.temExterno = temExterno;
     this.viuErro = viuErro;
     this.ultimoGuardado = ultimo;
@@ -454,6 +463,7 @@ export class Assistente {
   /** Começa do zero sem interromper o pedido em andamento, para quando ele mesmo trocou a IA. */
   esquecerConversa(): void {
     this.historico = [];
+    this.antigas = [];
     this.soltarHabilidade();
     this.temExterno = false;
     this.usadas = [];
@@ -526,6 +536,7 @@ export class Assistente {
     this.esquecerConversa();
     await conversas.abrir(id);
     this.historico = paraAIa(c, FICAM);
+    this.antigas = apertar(emLinhasCurtas(paraAIa({ ...c, falas: c.falas.slice(0, -2 * FICAM) }, c.falas.length)), MAX_ANTIGAS);
     this.temExterno = c.externo === true;
     this.retomada = c.mudadaEm;
     this.etapas = c.falas.findLast((f) => f.etapas)?.etapas ?? [];
@@ -735,12 +746,15 @@ export class Assistente {
     this.desfeitas = [];
     this.retomada = '';
     turno.contados = turno.feito.length;
-    const cruas: Mensagem[] = [...this.historico, { papel: 'usuario', texto, momento: turno.momento, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }];
-    const conversa = comNotas(abrirAnexos(cruas), cruas, turno.separado ? new Set() : lembrancas.linhas());
-    const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Sem reserva: com o modo ligado, nenhum outro cérebro recebe a conversa, nem se o modelo falhar.
     const fila = turno.separado ? [SEM_CENSURA] : [config.cerebro, ...config.reserva];
     turno.fila = fila;
+    const ehLocal = (id: string): boolean => id === SEM_CENSURA || provedorPorId(id)?.grupo === 'local';
+    const local = ehLocal(fila[0]!);
+    const comeco = comecoResumido(local ? apertar(this.antigas, MAX_ANTIGAS_LOCAL) : this.antigas, !turno.separado && Boolean(this.d.conversas?.aberta));
+    const cruas: Mensagem[] = [...comeco, ...this.historico, { papel: 'usuario', texto, momento: turno.momento, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }];
+    const conversa = comNotas(abrirAnexos(cruas), cruas, turno.separado ? new Set() : lembrancas.linhas());
+    const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Só um pedido de verdade leva foto: rotina e fala que talvez nem fosse com ele, não.
     const levaFoto = !turno.separado && !turno.rotina && !turno.solto;
     const daCamera = levaFoto && this.d.cameraAgora ? await this.d.cameraAgora(turno.pedido, turno.controle.signal).catch((e: unknown) => ({ nao: e instanceof ErroFerramenta ? e.message : 'A foto falhou.' })) : null;
@@ -771,10 +785,9 @@ export class Assistente {
 
     const passos = this.d.agente ? this.d.agente.passos() : turno.separado ? MAX_PASSOS : acessoTotal(config) ? MAX_PASSOS_TOTAL : autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
     const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
-    const local = fila[0] === SEM_CENSURA || provedorPorId(fila[0]!)?.grupo === 'local';
     const falado = ` ${normalizar(texto)} `;
     const chamaAgente = this.d.deposito.ler().agentes.some((a) => falado.includes(` ${normalizar(a.nome)} `)) ? ' chamar_agente' : '';
-    const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras + chamaAgente, local });
+    const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras + chamaAgente + (comeco.length ? ' ler_conversa' : ''), local });
     const guardar = () => { this.abertas = escolha.abertas.map((f) => f.nome); };
     guardar();
     const abrir = (fs: Ferramenta[]) => {
@@ -796,11 +809,19 @@ export class Assistente {
     let feito = '';
     /** O que ela disse antes da conferência. Já foi para a tela e para a voz. */
     let dito: string | null = null;
-    for (let n = 0; n < passos; n++) {
-      const { passo, id } = await this.passoComReserva(turno, fila, {
-        sistema, mensagens: conversa,
-        ferramentas: [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map(descrever)],
-      }, dito !== null);
+    /** A última ação com a resposta dela, e quantas vezes seguidas veio igual. */
+    let ultima = '';
+    let iguais = 0;
+    /** Só diminui: quem disse que não coube não muda de ideia no mesmo pedido. */
+    let teto = Infinity;
+    let encolhidas = 0;
+    for (let n = 0; n < passos && iguais < MESMA_ACAO; n++) {
+      const abertas = [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map(descrever)];
+      caber(conversa, atual, Math.min(teto, orcamento(ehLocal(fila[0]!), sistema.length + JSON.stringify(abertas).length)));
+      const { passo, id } = await this.passoComReserva(turno, fila, { sistema, mensagens: conversa, ferramentas: abertas }, dito !== null, () => {
+        teto = conversa.reduce((t, m) => t + tamanho(m), 0) / 2;
+        return encolhidas++ < 3 && caber(conversa, atual, teto);
+      });
       if (turno.controle.signal.aborted) return null;
       somarUso(uso, passo.uso);
       if (passo.texto.trim()) fala = [fala, passo.texto.trim()].filter(Boolean).join('\n\n');
@@ -860,6 +881,9 @@ export class Assistente {
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
         const texto = semNota(this.paraIa(r));
+        const esta = JSON.stringify([c.nome, c.args, r.texto]);
+        iguais = esta === ultima ? iguais + 1 : 1;
+        ultima = esta;
         const chave = `${c.nome}|${r.texto}`;
         const vezes = r.erro ? (erros.get(chave) ?? 0) + 1 : 0;
         if (vezes) erros.set(chave, vezes);
@@ -872,7 +896,7 @@ export class Assistente {
   }
 
   /** Tenta o cérebro principal e, se falhar antes de falar algo, passa para o próximo da reserva. */
-  private async passoComReserva(turno: Turno, fila: string[], pedido: { sistema: string; mensagens: Mensagem[]; ferramentas: Parameters<Provedor['passo']>[0]['ferramentas'] }, mudo = false): Promise<{ passo: Passo; id: string }> {
+  private async passoComReserva(turno: Turno, fila: string[], pedido: { sistema: string; mensagens: Mensagem[]; ferramentas: Parameters<Provedor['passo']>[0]['ferramentas'] }, mudo = false, encolher: () => boolean = () => false): Promise<{ passo: Passo; id: string }> {
     for (;;) {
       const id = fila[0]!;
       let falou = false;
@@ -898,6 +922,7 @@ export class Assistente {
         if (turno.controle.signal.aborted) throw e;
         const erro = e instanceof ErroProvedor ? e : new ErroProvedor('servidor', `${this.d.nomeProvedor(id)} falhou de um jeito inesperado.`);
         if (!(e instanceof ErroProvedor)) console.error('[provedor]', id, semConversa(e));
+        if (!falou && erro.codigo === 'grande' && encolher()) continue;
         if (falou || fila.length < 2 || !erro.tentaReserva) throw new ErroProvedor(erro.codigo, `${this.d.nomeProvedor(id)}: ${erro.message}`);
         fila.shift();
         this.avisar('Troquei de cérebro', `${this.d.nomeProvedor(id)} falhou (${erro.message}). Continuando com ${this.d.nomeProvedor(fila[0]!)}.`, 'info');
@@ -1270,7 +1295,10 @@ export class Assistente {
     this.ultimoGuardado = { id: turno.id, pedido };
     this.historico.push(pedido, { papel: 'assistente', texto: assistente, chamadas: [], ...(por ? { por } : {}), ...(turno.opinioes ? { opinioes: turno.opinioes } : {}), ...(feito.length ? { feito } : {}) });
     // Sai um bocado de uma vez: tirar um pedido por vez mudaria o começo da conversa em todos eles.
-    if (this.historico.length > 2 * MAX_TURNOS) this.historico = this.historico.slice(-2 * FICAM);
+    if (this.historico.length > 2 * MAX_TURNOS) {
+      this.antigas = apertar([...this.antigas, ...emLinhasCurtas(this.historico.slice(0, -2 * FICAM))], MAX_ANTIGAS);
+      this.historico = this.historico.slice(-2 * FICAM);
+    }
     if (!turno.separado) {
       this.d.conversas?.anotar({
         voce: usuario, assistente, quando: this.agora(), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,

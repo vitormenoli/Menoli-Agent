@@ -116,7 +116,7 @@ describe('em um pedido', () => {
     roda = () => { ns++; return marcar(`[ ] etapa ${ns}`); };
     await assistente.falar('1', 'monta isso para mim');
     expect(ns).toBeGreaterThan(20);
-    expect(ns).toBeLessThan(40);
+    expect(ns).toBeLessThan(60);
     expect(resposta().texto).toContain('dando voltas');
   });
 });
