@@ -63,6 +63,8 @@ Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tem
 
 O cliente tenta primeiro a versão de 28/07/2026, que não guarda conversa entre um pedido e outro, e cai para as anteriores, com `initialize`. Qual delas funcionou fica guardado. A lista de ações também fica: o app abre com ela, e o programa só abre quando uma ação é usada. Depois de 30 minutos parado, ele fecha.
 
+`conta.ts` é o login pelo navegador (OAuth 2.1 com PKCE). O conector responde 401, ele diz quem cuida do login, e esse serviço diz onde entrar. Cada endereço é conferido: só https, nunca a rede de casa, a não ser que o próprio conector seja daqui. O serviço conhece o Menoli pelo documento público `public/conector.json`, que lista as portas 4720 a 4730, ou por um cadastro feito na hora. A volta chega em `/conector/volta`, sem o token do aplicativo: quem prova que ela é nossa é o `state`, que vale uma vez e por 15 minutos. O acesso fica no cofre, em `conta-do-conector:<id>`, e uma renovação de cada vez, porque muitos serviços trocam o código a cada uso.
+
 O nome que a IA vê é `mcp_<conector>_<ação>`. Os argumentos chegam como a IA mandou, conferidos por `conferirDeFora`, e aparecem inteiros no cartão.
 
 ## Dados

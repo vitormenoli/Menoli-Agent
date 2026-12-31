@@ -254,5 +254,10 @@ export const SUGESTOES: ReadonlyArray<{ nome: string; faz: string; colar: string
   { nome: 'DeepWiki', faz: 'Responde perguntas sobre qualquer repositório público do GitHub.', colar: 'https://mcp.deepwiki.com/mcp' },
   { nome: 'GitHub', faz: 'Vê e mexe nos seus repositórios, issues e pull requests.', colar: '{"url":"https://api.githubcopilot.com/mcp/","headers":{"Authorization":"Bearer <token>"}}', precisa: 'um token do GitHub' },
   { nome: 'Hugging Face', faz: 'Procura modelos, dados e aplicativos do Hugging Face.', colar: 'https://huggingface.co/mcp' },
+  { nome: 'Notion', faz: 'Lê, cria e muda páginas e bases do seu Notion.', colar: 'https://mcp.notion.com/mcp', precisa: 'login na sua conta' },
+  { nome: 'Linear', faz: 'Vê, cria e atualiza tarefas e projetos do Linear.', colar: 'https://mcp.linear.app/mcp', precisa: 'login na sua conta' },
+  { nome: 'Canva', faz: 'Cria, procura e exporta os seus designs.', colar: 'https://mcp.canva.com/mcp', precisa: 'login na sua conta' },
+  { nome: 'Supabase', faz: 'Vê as tabelas, roda consultas e cuida dos seus projetos.', colar: 'https://mcp.supabase.com/mcp', precisa: 'login na sua conta' },
+  { nome: 'Sentry', faz: 'Procura os erros dos seus aplicativos e ajuda a entender a causa.', colar: 'https://mcp.sentry.dev/mcp', precisa: 'login na sua conta' },
   { nome: 'Blender', faz: 'Cria e muda cenas no Blender aberto.', colar: 'uvx mcp-for-blender', precisa: 'o uv e o complemento dele no Blender' },
 ];

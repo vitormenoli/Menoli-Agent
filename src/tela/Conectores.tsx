@@ -44,27 +44,35 @@ function Conferir({ novos, aoFechar }: { novos: ConectorNovo[]; aoFechar: () => 
 const FRASES: Record<EstadoDoConector['situacao'], string> = { desligado: 'Desligado', abrindo: 'Conectando. Na primeira vez pode demorar um pouco.', pronto: 'Pronto, abre sozinho quando eu precisar', aberto: 'Conectado', erro: 'Não conectou', entrar: 'Precisa que você se identifique' };
 
 function UmConector({ c, e }: { c: Conector; e: EstadoDoConector | undefined }) {
-  const [fazendo, setFazendo] = useState<'' | 'apagar' | 'chaves'>('');
+  const [fazendo, setFazendo] = useState<'' | 'apagar' | 'chaves' | 'sair'>('');
   const [valores, setValores] = useState<Record<string, string>>({});
   const situacao = e?.situacao ?? 'desligado';
   const acoes = e?.acoes ?? [];
+  const esperando = e?.conta === 'esperando';
   const ruim = situacao === 'erro' || situacao === 'entrar';
+  /** Um endereço que veio sem chave também aceita uma, para quem não quer ou não pode entrar pelo navegador. */
+  const campos = e?.campos.length ? e.campos : c.tipo === 'endereco' && situacao === 'entrar' ? ['Authorization'] : [];
+  const temChave = Boolean(e?.campos.length);
   return (
     <section className="habilidade um-agente">
       <Chave nome={c.nome} dica={c.resumo} ligada={c.ligado} aoMudar={(v) => enviar({ tipo: 'conector', fazer: v ? 'ligar' : 'desligar', id: c.id })} />
-      <p role="status" className={ruim ? 'ruim' : 'dica'}>{FRASES[situacao]}{!ruim && c.ligado && acoes.length ? `. ${acoes.length === 1 ? '1 ação' : `${acoes.length} ações`}` : ''}{ruim && e?.erro ? `. ${e.erro}` : ''}</p>
+      <p role="status" className={ruim && !esperando ? 'ruim' : 'dica'}>{esperando ? 'Abri o navegador para você entrar. Termine lá e volte aqui.' : <>{situacao === 'entrar' && e?.erro ? e.erro : FRASES[situacao]}{!ruim && c.ligado && acoes.length ? `. ${acoes.length === 1 ? '1 ação' : `${acoes.length} ações`}` : ''}{!ruim && e?.conta === 'dentro' ? '. Entrou com a sua conta' : ''}{situacao === 'erro' && e?.erro ? `. ${e.erro}` : ''}</>}</p>
       {c.ligado && acoes.some((a) => a.soLe) && <Chave nome="Consultar sem perguntar" dica="Vale para as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele." ligada={c.consultas} aoMudar={(sim) => enviar({ tipo: 'conector', fazer: 'consultas', id: c.id, sim })} />}
       {acoes.length > 0 && <details><summary>Ver as ações</summary><ul className="acoes-do-conector">{acoes.map((a, i) => <li key={i}><b>{a.titulo}</b>{a.soLe && <small> só consulta</small>}{a.descricao && <p className="dica">{a.descricao}</p>}</li>)}</ul></details>}
       {fazendo === 'chaves' && (
         <form className="ficha-agente" onSubmit={(ev) => { ev.preventDefault(); enviar({ tipo: 'conector', fazer: 'valores', id: c.id, valores }); setValores({}); setFazendo(''); }}>
-          {e!.campos.map((n) => <Campo key={n} nome={n} dica="Vazio, fica a que já está guardada."><input type="password" autoComplete="off" spellCheck={false} maxLength={8000} value={valores[n] ?? ''} onChange={(ev) => setValores({ ...valores, [n]: ev.target.value })} /></Campo>)}
-          <p className="botoes"><button type="button" onClick={() => { setValores({}); setFazendo(''); }}>Cancelar</button><button className="principal" disabled={!Object.values(valores).some((v) => v.trim())}>Trocar</button></p>
+          {campos.map((n) => <Campo key={n} nome={temChave ? n : 'Chave'} dica={temChave ? 'Vazio, fica a que já está guardada.' : 'Você cria no site do serviço. Fica cifrada neste PC e só vai para este conector.'}><input type="password" autoComplete="off" spellCheck={false} maxLength={8000} value={valores[n] ?? ''} onChange={(ev) => setValores({ ...valores, [n]: ev.target.value })} /></Campo>)}
+          <p className="botoes"><button type="button" onClick={() => { setValores({}); setFazendo(''); }}>Cancelar</button><button className="principal" disabled={!Object.values(valores).some((v) => v.trim())}>{temChave ? 'Trocar' : 'Usar esta chave'}</button></p>
         </form>
       )}
       {fazendo !== 'chaves' && (
         <p className="botoes">
-          {ruim && <button type="button" onClick={() => enviar({ tipo: 'conector', fazer: 'tentar', id: c.id })}>Tentar de novo</button>}
-          {Boolean(e?.campos.length) && <button type="button" onClick={() => setFazendo('chaves')}>Trocar a chave</button>}
+          {c.tipo === 'endereco' && situacao === 'entrar' && <button type="button" className="principal" onClick={() => enviar({ tipo: 'conector', fazer: 'entrar', id: c.id })}>{esperando ? 'Abrir de novo' : 'Entrar com a conta'}</button>}
+          {ruim && !esperando && <button type="button" onClick={() => enviar({ tipo: 'conector', fazer: 'tentar', id: c.id })}>Tentar de novo</button>}
+          {campos.length > 0 && <button type="button" onClick={() => setFazendo('chaves')}>{temChave ? 'Trocar a chave' : 'Usar uma chave'}</button>}
+          {e?.conta === 'dentro' && (fazendo === 'sair'
+            ? <><button type="button" onClick={() => setFazendo('')}>Continuar dentro</button><button type="button" onClick={() => { setFazendo(''); enviar({ tipo: 'conector', fazer: 'sair', id: c.id }); }}>Sair do {c.nome}</button></>
+            : <button type="button" onClick={() => setFazendo('sair')}>Sair da conta</button>)}
           {fazendo === 'apagar'
             ? <><button type="button" onClick={() => setFazendo('')}>Não apagar</button><button type="button" onClick={() => enviar({ tipo: 'conector', fazer: 'apagar', id: c.id })}>Apagar {c.nome}</button></>
             : <button type="button" onClick={() => setFazendo('apagar')}>Apagar</button>}

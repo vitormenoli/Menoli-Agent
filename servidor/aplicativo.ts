@@ -110,7 +110,8 @@ import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { ferramentasDeCodigo } from './ferramentas/codigo';
 import { ferramentasDeTerminal } from './ferramentas/terminal';
 import { Terminal } from './terminal';
-import { Conectores, mexerNosConectores } from './conectores';
+import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
+import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
@@ -518,6 +519,7 @@ export class Aplicativo {
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.conectores = new Conectores({
       deposito, registro: this.registro, cofre, pasta: o.pastaDados, versao: o.versao, mudou: () => this.agendarRetrato(),
+      abrirNavegador: (url) => this.pc.abrirEndereco(url), porta: () => this.porta,
       avisar: (t) => this.emitir({ tipo: 'aviso', titulo: 'Conectores', texto: t, falar: false, tom: 'info' }),
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
@@ -998,6 +1000,11 @@ export class Aplicativo {
       const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
       if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
       if (caminho.startsWith('/previa/')) { if (!await this.previas.servir(new URL(req.url ?? '/', 'http://x').pathname, req, res, this.porta, this.o.origemDev)) throw new PedidoRuim(404, 'Não existe.'); return; }
+      if (caminho === CAMINHO_DA_VOLTA && req.method === 'GET') {
+        const r = await this.conectores.volta(new URL(req.url ?? '/', 'http://x').searchParams);
+        res.writeHead(r.certo ? 200 : 400, { ...cab, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return void res.end(paginaDaVolta(r));
+      }
       if (caminho === '/mao/modelo') return this.enviar(join(this.o.pastaDados, 'modelos', MODELO_MAO.precisa[0]!), 'no-cache', req, res, cab);
       this.arquivoWeb(caminho, req, res, cab);
     } catch (e) {

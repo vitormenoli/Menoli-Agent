@@ -143,6 +143,8 @@ export interface EstadoDoConector {
   acoes: Array<{ nome: string; titulo: string; descricao: string; soLe: boolean }>;
   /** Os nomes das chaves guardadas. Os valores nunca saem do cofre. */
   campos: string[];
+  /** Com a conta da pessoa: `dentro`, ou `esperando` ela terminar no navegador. */
+  conta?: 'dentro' | 'esperando';
 }
 
 export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
@@ -183,7 +185,7 @@ export type DoCliente =
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
   /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'conector'; fazer: 'adicionar'; nome: string; ligacao: Ligacao }
-  | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar'; id: string }
+  | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar' | 'entrar' | 'sair'; id: string }
   | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }
   | { tipo: 'conector'; fazer: 'valores'; id: string; valores: Record<string, string> }
   /** Olha a configuração do Claude Desktop neste PC. */

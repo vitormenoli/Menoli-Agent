@@ -779,11 +779,13 @@ Um conector me dá ferramentas de outros programas e serviços: usar um navegado
 
 Abra Configurações, na aba **Conectores**, e escolha um caminho:
 
-- **Uma sugestão da lista:** Playwright, Context7, DeepWiki, GitHub, Hugging Face e Blender.
+- **Uma sugestão da lista:** Playwright, Context7, DeepWiki, GitHub, Hugging Face, Notion, Linear, Canva, Supabase, Sentry e Blender.
 - **Colar o que a documentação mostra:** um endereço (`https://…`), um comando (`npx …` ou `uvx …`) ou o bloco de JSON com `mcpServers`.
 - **Trazer do Claude Desktop:** eu leio a lista dele só quando você clica, e você marca quais vêm.
 
 Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou falar. Depois é só pedir: "abre o site da prefeitura no navegador e acha o edital", "quais issues estão abertas no meu repositório?". "Quais conectores eu tenho?" e "desliga o conector do GitHub" também funcionam falando. Adicionar, apagar e trocar chave é só na aba.
+
+**Entrar com a conta.** Alguns serviços, como o Notion e o Linear, pedem que você se identifique. Clique em **Entrar com a conta**: o seu navegador abre na página do serviço, você confere o que está liberando e volta para cá. Eu nunca vejo a sua senha. O acesso fica cifrado neste PC, vai só para aquele conector e se renova sozinho. **Sair da conta** apaga o acesso daqui e avisa o serviço. Se um serviço só aceita aplicativos que ele já conhece, crie uma chave no site dele e clique em **Usar uma chave**.
 
 **O que pergunta.** Cada ação mostra um cartão com tudo o que vai ser mandado.
 
@@ -794,7 +796,7 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
 
-**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv ou do Docker instalado. Um serviço que só entra pelo login no navegador ainda não funciona: use o que aceita uma chave. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv ou do Docker instalado. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
 
 ### Modo direto
 
