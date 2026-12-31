@@ -191,8 +191,7 @@ public final class MaoService extends AccessibilityService {
             esperar(50);
             if (Menoli.naFrente) continue;
             Tela.Janela j = Tela.frente(getWindows());
-            // A animação de sair ainda leva um instante.
-            if (j != null && !tela.eu(j.pacote)) { esperar(380); return; }
+            if (j != null && !tela.eu(j.pacote)) return;
         }
         throw new Falha("mudou");
     }
@@ -203,8 +202,8 @@ public final class MaoService extends AccessibilityService {
         boolean estava = Menoli.naFrente;
         if (estava) sairDaFrente();
         try {
+            Bitmap foto = estava ? fotoParada() : fotografar();
             Tela.Janela j = frente();
-            Bitmap foto = fotografar();
             int largura = foto.getWidth(), altura = foto.getHeight();
             if (todaPreta(foto, j.area)) throw new Falha("tela_segura");
             boolean mexe = comAlvos && !Tela.protegida(j.pacote) && !tela.eu(j.pacote);
@@ -220,6 +219,27 @@ public final class MaoService extends AccessibilityService {
         } finally {
             if (voltar && estava) Menoli.voltar(this);
         }
+    }
+
+    /** O Menoli acabou de sair da frente. A animação disso demora mais em um celular lento, e no meio dela a foto mostra os dois aplicativos. */
+    private Bitmap fotoParada() throws Falha {
+        esperar(200);
+        Bitmap antes = fotografar();
+        // Um vídeo tocando nunca fica parado: depois de algumas, vale a última.
+        for (int i = 0; i < 4; i++) {
+            esperar(320);
+            Bitmap agora = fotografar();
+            if (quaseIguais(antes, agora)) return agora;
+            antes = agora;
+        }
+        return antes;
+    }
+
+    private static boolean quaseIguais(Bitmap a, Bitmap b) {
+        if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return false;
+        int outros = 0;
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 40; x++) if (a.getPixel(a.getWidth() * x / 40, a.getHeight() * y / 60) != b.getPixel(b.getWidth() * x / 40, b.getHeight() * y / 60)) outros++;
+        return outros < 48;
     }
 
     private Bitmap fotografar() throws Falha {
