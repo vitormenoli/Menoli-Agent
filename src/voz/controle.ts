@@ -170,7 +170,9 @@ export class ControleDeVoz {
     if (this.aoVivo) return this.encerrarAoVivo();
     // Ele pode estar respondendo a um pedido escrito, com o microfone fechado.
     if (this.falante.falando) return this.falarAgora();
-    if (this.ligado && Date.now() < this.abertoAte) this.fecharJanela();
+    // Outro clique com o microfone ainda abrindo é para desistir.
+    const abrindo = this.ligado && !this.desligar && !this.cfg()?.sempreOuvindo;
+    if (this.ligado && (abrindo || Date.now() < this.abertoAte)) this.fecharJanela();
     else if (this.ligado) this.abrirJanela();
     else void this.comecar(true);
   }
@@ -647,11 +649,13 @@ export class ControleDeVoz {
       else if (vivo) this.daEscuta(m);
     };
     s.onclose = () => {
-      if (this.carregando) return falhar('A escuta não conseguiu começar.');
       if (!vivo) return;
+      const noMeio = this.carregando;
+      const minha = vez === this.vez && this.escutaLigada === 'embutido';
+      if (noMeio) falhar('A escuta não conseguiu começar.');
       vivo = false;
       // O servidor pode ter reiniciado, então tenta de novo em vez de ficar surdo em silêncio.
-      if (vez === this.vez && this.escutaLigada === 'embutido') { this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
+      if (minha) { if (!noMeio) this.parar(); window.setTimeout(() => { if (this.cfg()?.sempreOuvindo) void this.comecar(false); }, 3000); }
     };
     const ctx = new AudioContext({ sampleRate: 16_000 });
     // O microfone não espera quem transcreve carregar: o começo da fala chega antes e fica guardado.
