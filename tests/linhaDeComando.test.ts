@@ -1,0 +1,186 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { disseSim, lerArgumentos, semComandos, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { juntarConfig } from '../nucleo/config';
+import { Aplicativo } from '../servidor/aplicativo';
+import { DepositoEmArquivo } from '../servidor/armazenamento';
+import { Cofre } from '../servidor/cofre';
+import { ComandoNoPc } from '../servidor/comandoNoPc';
+import { PcDeVerdade } from '../servidor/ferramentas/computador';
+
+class PcFalso extends PcDeVerdade {
+  override async abrirEndereco() { /* não abre nada */ }
+  override async abrirPrograma(n: string) { return n; }
+  override async estado() { return { cpu: 1, ramUsada: 1, ramTotal: 2, discos: [], gpu: null, ligadoHa: 1 }; }
+}
+
+describe('o que a pessoa escreveu depois de menoli', () => {
+  it('separa a conversa, o pedido e as opções', () => {
+    expect(lerArgumentos([])).toEqual({ fazer: 'conversa' });
+    expect(lerArgumentos(['faz tal coisa'])).toEqual({ fazer: 'pedido', texto: 'faz tal coisa', entrada: false });
+    expect(lerArgumentos(['faz', 'tal', 'coisa'])).toEqual({ fazer: 'pedido', texto: 'faz tal coisa', entrada: false });
+    expect(lerArgumentos(['explica', '-'])).toEqual({ fazer: 'pedido', texto: 'explica', entrada: true });
+    expect(lerArgumentos(['agentes'])).toEqual({ fazer: 'agentes' });
+    expect(lerArgumentos(['agentes parados?'])).toMatchObject({ fazer: 'pedido' });
+    for (const a of ['--ajuda', '--help', '-h', '/?']) expect(lerArgumentos([a])).toEqual({ fazer: 'ajuda' });
+    expect(lerArgumentos(['--versao'])).toEqual({ fazer: 'versao' });
+    expect(lerArgumentos(['--apaga'])).toMatchObject({ fazer: 'erro' });
+    expect(lerArgumentos(['-'])).toMatchObject({ fazer: 'erro' });
+  });
+  it('só um s escrito vale como sim', () => {
+    for (const s of ['s', 'S', ' sim ']) expect(disseSim(s)).toBe(true);
+    for (const n of ['', ' ', 'n', 'y', 'ss', 'sim, mas não', 'claro']) expect(disseSim(n)).toBe(false);
+  });
+  it('um texto não mexe no terminal da pessoa', () => {
+    expect(semComandos('\u001b[31mvermelho\u001b[0m\u001b[2J')).toBe('vermelho');
+    expect(semComandos('a\u001b]52;c;cm91YmFkbw==\u0007b\u001b]0;titulo\u001b\\c')).toBe('abc');
+    expect(semComandos('seguro\rtroca\u0008\u009b2K\u202e')).toBe('seguro\ntroca2K');
+    expect(semComandos('linha\r\n\tcom ação')).toBe('linha\n\tcom ação');
+  });
+});
+
+describe('a conversa pelo terminal', () => {
+  const TOKEN = 'token-do-teste';
+  const pasta = mkdtempSync(join(tmpdir(), 'menoli-cli-'));
+  const trabalho = mkdtempSync(join(homedir(), 'menoli-cli-teste-'));
+  let app: Aplicativo;
+  let porta: number;
+  let deposito: DepositoEmArquivo;
+  let ia: Server;
+  beforeAll(async () => {
+    mkdirSync(join(pasta, 'web'));
+    writeFileSync(join(pasta, 'web', 'index.html'), 'oi');
+    deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
+    app = new Aplicativo({ jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso() });
+    porta = await app.iniciar(0);
+  });
+  afterAll(async () => { ia?.close(); await app.fechar(); for (const p of [pasta, trabalho]) rmSync(p, { recursive: true, force: true }); });
+
+  const ligar = (origem = `http://127.0.0.1:${porta}`) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${porta}/terminal`, { origin: origem });
+    const chegou: ParaTerminal[] = [];
+    ws.on('message', (m) => chegou.push(JSON.parse(String(m)) as ParaTerminal));
+    const abriu = new Promise<void>((ok, falha) => { ws.on('open', ok); ws.on('error', falha); });
+    const fechou = new Promise<number>((ok) => ws.on('close', ok));
+    return { ws, chegou, abriu, fechou, mandar: (m: DoTerminal) => ws.send(JSON.stringify(m)) };
+  };
+  const entrar = async () => {
+    const c = ligar();
+    await c.abriu;
+    c.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho });
+    await vi.waitFor(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
+    return c;
+  };
+
+  it('recusa o token errado e um site de fora', async () => {
+    const c = ligar();
+    await c.abriu;
+    c.mandar({ tipo: 'entrar', token: 'outro', pasta: trabalho });
+    expect(await c.fechou).toBe(4401);
+    expect(c.chegou).toEqual([]);
+    await expect(ligar('https://site.exemplo').abriu).rejects.toThrow();
+  });
+
+  it('antes de entrar, nenhum pedido vale', async () => {
+    const c = ligar();
+    await c.abriu;
+    c.mandar({ tipo: 'falar', id: 'a', texto: 'cria uma tarefa escondida' });
+    expect(await c.fechou).toBe(4401);
+    expect(deposito.ler().tarefas).toHaveLength(0);
+  });
+
+  it('faz um pedido, e cada terminal só recebe o que é dele', async () => {
+    const [a, b] = [await entrar(), await entrar()];
+    a.mandar({ tipo: 'falar', id: 'p1', texto: 'cria uma tarefa comprar pão' });
+    await vi.waitFor(() => expect(a.chegou.some((m) => m.tipo === 'resposta' && m.id === 'p1')).toBe(true));
+    expect(deposito.ler().tarefas.map((t) => t.texto)).toEqual(['comprar pão']);
+    expect(b.chegou.some((m) => m.tipo === 'resposta')).toBe(false);
+    b.mandar({ tipo: 'agentes' });
+    await vi.waitFor(() => expect(b.chegou.at(-1)).toEqual({ tipo: 'agentes', agentes: [] }));
+    a.ws.close(); b.ws.close();
+  });
+
+  it('roda o comando na pasta do terminal, só depois do sim', async () => {
+    const instrucoes: string[] = [];
+    ia = createServer((q, s) => {
+      let corpo = '';
+      q.on('data', (x) => { corpo += x; }).on('end', () => {
+        if (q.url !== '/api/chat') return void s.end(JSON.stringify({ models: [{ name: 'falso' }], capabilities: ['tools', 'completion'] }));
+        const { messages } = JSON.parse(corpo) as { messages: Array<{ role: string; content: string }> };
+        instrucoes.push(messages[0]!.content);
+        const ultima = messages.at(-1)!;
+        const message = ultima.role === 'tool' ? { role: 'assistant', content: `Saiu: ${ultima.content}` } : { role: 'assistant', content: '', tool_calls: [{ function: { name: 'rodar_comando', arguments: { comando: 'echo oi' } } }] };
+        s.end(`${JSON.stringify({ model: 'falso', message, done: true, done_reason: 'stop' })}\n`);
+      });
+    });
+    await new Promise<void>((ok) => { ia.listen(0, '127.0.0.1', ok); });
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', provedores: { ollama: { modelo: 'falso', url: `http://127.0.0.1:${(ia.address() as AddressInfo).port}` } } }); });
+    const c = await entrar();
+    c.mandar({ tipo: 'falar', id: 'n', texto: 'roda o comando echo oi' });
+    const cartao = async (n: number) => { await vi.waitFor(() => expect(c.chegou.filter((m) => m.tipo === 'confirmacao')).toHaveLength(n)); const m = c.chegou.findLast((x) => x.tipo === 'confirmacao'); return m!.tipo === 'confirmacao' ? m!.pedido : null!; };
+    const um = await cartao(1);
+    expect(um.detalhe).toContain(trabalho);
+    c.mandar({ tipo: 'confirmar', id: um.id, aceita: false });
+    await vi.waitFor(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'n')).toBe(true));
+    c.mandar({ tipo: 'falar', id: 's', texto: 'roda o comando echo oi' });
+    const dois = await cartao(2);
+    const outro = await entrar();
+    outro.mandar({ tipo: 'confirmar', id: dois.id, aceita: true });
+    outro.mandar({ tipo: 'agentes' });
+    await vi.waitFor(() => expect(outro.chegou.at(-1)!.tipo).toBe('agentes'));
+    expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 's')).toBe(false);
+    c.mandar({ tipo: 'confirmar', id: dois.id, aceita: true });
+    await vi.waitFor(() => { const r = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 's'); expect(r?.tipo === 'resposta' && r.texto).toMatch(/código 0[^]*oi/); }, 20_000);
+    expect(instrucoes[0]).toContain(`Ela está na pasta ${trabalho}`);
+    c.ws.close(); outro.ws.close();
+  }, 30_000);
+
+  it('uma pasta que não existe não derruba a conversa, e tem um limite de terminais', async () => {
+    const c = ligar();
+    await c.abriu;
+    c.mandar({ tipo: 'entrar', token: TOKEN, pasta: join(trabalho, 'nao-existe') });
+    await vi.waitFor(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
+    c.ws.close();
+    await c.fechou;
+    const seis = await Promise.all(Array.from({ length: 6 }, entrar));
+    const demais = ligar();
+    await demais.abriu;
+    demais.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho });
+    expect(await demais.fechou).toBe(4403);
+    expect(demais.chegou[0]).toMatchObject({ tipo: 'recusado' });
+    for (const x of seis) x.ws.close();
+  });
+});
+
+describe.runIf(process.platform === 'win32')('o comando no PATH da conta', () => {
+  const chave = `Software\\MenoliTeste-${process.pid}`;
+  const dados = mkdtempSync(join(tmpdir(), 'menoli-path-'));
+  const reg = (...a: string[]) => execFileSync('reg.exe', a, { encoding: 'utf8', windowsHide: true });
+  const path = () => /Path\s+(REG_\w+)\s*(.*)/.exec(reg('query', `HKCU\\${chave}`))!.slice(1).map((x) => x.trim());
+  afterAll(() => { try { reg('delete', `HKCU\\${chave}`, '/f'); } catch { /* não chegou a criar */ } rmSync(dados, { recursive: true, force: true }); });
+
+  it('entra uma vez só, sai sem deixar rastro e não abre as variáveis dos outros', async () => {
+    reg('add', `HKCU\\${chave}`, '/v', 'Path', '/t', 'REG_EXPAND_SZ', '/d', '%USERPROFILE%\\bin;C:\\Outro Programa;', '/f');
+    const c = new ComandoNoPc({ pastaDados: dados, programa: "C:\\D'Ávila\\Menoli.exe", cli: 'C:\\x\\cli.cjs', chave });
+    expect(c.ligado).toBe(false);
+    c.ajustar();
+    expect(existsSync(join(dados, 'bin'))).toBe(false);
+    await c.mudar(true);
+    await c.mudar(true);
+    expect(path()).toEqual(['REG_EXPAND_SZ', `%USERPROFILE%\\bin;C:\\Outro Programa;${join(dados, 'bin')}`]);
+    expect(readFileSync(join(dados, 'bin', 'menoli-console.ps1'), 'utf8')).toContain("'C:\\D''Ávila\\Menoli.exe'");
+    const depois = new ComandoNoPc({ pastaDados: dados, programa: 'D:\\Nova\\Menoli.exe', cli: 'D:\\x\\cli.cjs', chave });
+    expect(depois.ligado).toBe(true);
+    depois.ajustar();
+    expect(readFileSync(join(dados, 'bin', 'menoli-console.ps1'), 'utf8')).toContain("'D:\\Nova\\Menoli.exe'");
+    await depois.mudar(false);
+    expect(path()).toEqual(['REG_EXPAND_SZ', '%USERPROFILE%\\bin;C:\\Outro Programa']);
+    expect(existsSync(join(dados, 'bin', 'menoli.cmd'))).toBe(false);
+  }, 30_000);
+});

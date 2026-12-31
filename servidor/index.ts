@@ -5,6 +5,7 @@ import { Aplicativo } from './aplicativo';
 import { DepositoEmArquivo, gravarSeguro } from './armazenamento';
 import { PASTA_DADOS, PASTA_PLUGINS, prepararPastas } from './caminhos';
 import { Cofre } from './cofre';
+import { ComandoNoPc } from './comandoNoPc';
 import { semConversa } from '../nucleo/erro';
 import { RESPOSTAS_DA_MINHA_JANELA, type AcaoDaMinhaJanela, type RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import { novoToken } from './seguranca';
@@ -71,7 +72,11 @@ const minhaJanela = (acao: AcaoDaMinhaJanela): Promise<RespostaDaMinhaJanela> =>
 });
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
 const token = novoToken();
+// No aplicativo, este processo é o próprio Menoli.exe. Pelo "npm start", é o node.
+const comando = new ComandoNoPc({ pastaDados: PASTA_DADOS, programa: process.execPath, cli: join(raiz, 'dist-app', 'cli.cjs') });
+comando.ajustar();
 const app = new Aplicativo({
+  comando,
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
   ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela } : {}),
