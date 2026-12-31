@@ -277,6 +277,15 @@ Para ver o que ele pretende antes de deixar mexer, escreva `/planejar` e o pedid
 
 Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
+### Voltar um pedido inteiro
+
+- Quando um pedido muda alguma coisa, a resposta ganha o botão **Desfazer tudo**. Ele volta tudo daquele pedido, da última ação para a primeira: arquivos, pastas, tarefas, lembretes e ajustes.
+- Falando ou escrevendo: "desfaz tudo", "desfaz o que você fez", "desfaz o último pedido". "Desfaz", sozinho, volta só a última ação.
+- Na janela **Conversas**, o botão aparece em cada resposta que ainda dá para voltar, e também no relatório de um agente.
+- Ele diz o que não tem volta, como um comando que já rodou no terminal ou uma mensagem que já saiu.
+- Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
+- Vale enquanto o Menoli estiver aberto.
+
 ### Atalhos no campo de escrever
 
 - **`/`** no começo abre a lista de atalhos: conversa nova, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.

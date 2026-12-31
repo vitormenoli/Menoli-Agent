@@ -106,7 +106,9 @@ const MAX_TURNOS = 12;
 const FICAM = 8;
 const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
-const MAX_DESFAZER = 30;
+const MAX_DESFAZER = 100;
+/** Quantas frases contar ao desfazer um pedido inteiro. */
+const MAX_CONTADAS = 6;
 /** Se o PC estava desligado no horário, a rotina ainda roda até este atraso. */
 const ATRASO_DA_ROTINA = 15 * 60_000;
 const SOLTO = 'O microfone está aberto e a pessoa não disse o seu nome nesta fala. Se ela claramente não for com você (conversa com outra pessoa, ligação, vídeo tocando, pensamento solto), responda só com a palavra NADA. Na dúvida, responda normalmente.';
@@ -133,6 +135,9 @@ function somarUso(total: Uso, mais: Uso | undefined): void {
   total.saida += mais.saida;
   if (mais.custoUsd !== undefined) total.custoUsd = (total.custoUsd ?? 0) + mais.custoUsd;
 }
+
+/** As frases de quem desfez várias coisas, sem virar uma lista enorme. */
+const contarDitas = (l: readonly string[]): string => `${l.length > 1 ? `Desfiz ${l.length} ações. ` : ''}${l.slice(0, MAX_CONTADAS).join(' ')}${l.length > MAX_CONTADAS ? ` E mais ${l.length - MAX_CONTADAS}.` : ''}`;
 
 const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => {
   const fim = () => { clearTimeout(relogio); sinal.removeEventListener('abort', fim); ok(); };
@@ -178,6 +183,10 @@ export class Assistente {
   private turno: Turno | null = null;
   private esperando = new Map<string, (aceita: boolean) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
+  /** Pedidos que mudaram alguma coisa, do mais antigo para o mais novo. */
+  private pedidosFeitos: string[] = [];
+  /** O que a pessoa desfez com um clique, e a IA ainda não sabe. */
+  private desfeitas: string[] = [];
   private readonly agora: () => Date;
 
   constructor(private readonly d: Dependencias) {
@@ -453,6 +462,7 @@ export class Assistente {
     this.viuErro = false;
     this.erroAberto = 0;
     this.vistos.clear();
+    this.desfeitas = [];
     this.retomada = '';
     this.jaFeito = [];
     this.ultimoGuardado = null;
@@ -539,20 +549,54 @@ export class Assistente {
     if (!this.semCensura) this.d.conversas?.tirarUltimo();
   }
 
-  /** Esta conversa sabe desfazer aquela ação? */
-  temVolta(id: string): boolean { return this.desfazeres.has(id); }
+  /** Esta conversa sabe desfazer aquela ação, ou algo daquele pedido? */
+  temVolta(id: string): boolean { return this.desfazeres.has(id) || this.doPedido(id).some((a) => this.desfazeres.has(a.id)); }
 
+  /** `id` de uma ação desfaz só ela. `id` de um pedido desfaz tudo que ele mudou. */
   async desfazer(id?: string): Promise<string> {
     const atividades = this.d.deposito.ler().atividades;
     const alvo = id ? atividades.find((a) => a.id === id) : atividades.find((a) => this.desfazeres.has(a.id));
-    const fn = alvo && this.desfazeres.get(alvo.id);
-    if (!alvo || !fn) return 'Não tenho nada para desfazer.';
-    // "Desfaz" é sobre a última mudança. Se ela não tem volta, desfazer outra mais antiga seria surpresa. Abrir algo não conta.
-    const depois = id ? undefined : atividades.slice(0, atividades.indexOf(alvo)).find((a) => a.resultado === 'ok' && !a.ferramenta.startsWith('abrir_') && this.d.registro.obter(a.ferramenta)?.grupo !== 'pc');
+    if (id && !alvo) return this.desfazerPedido(id);
+    if (!alvo || !this.desfazeres.has(alvo.id)) return 'Não tenho nada para desfazer.';
+    // "Desfaz" é sobre a última mudança. Se ela não tem volta, desfazer outra mais antiga seria surpresa.
+    const depois = id ? undefined : atividades.slice(0, atividades.indexOf(alvo)).find((a) => this.mudou(a));
     if (depois) return `A última coisa que eu fiz foi "${depois.titulo}", e essa não tem como desfazer. Para voltar uma mais antiga, clique na seta ao lado dela em "O que eu fiz".`;
-    this.desfazeres.delete(alvo.id);
-    const texto = await fn();
-    this.d.deposito.mudar(() => { alvo.podeDesfazer = false; alvo.resultado = 'desfeita'; });
+    return this.voltar(alvo);
+  }
+
+  /** Desfaz tudo que um pedido mudou, da última ação para a primeira. Sem `id`, é o último que mudou alguma coisa. */
+  async desfazerPedido(id = this.pedidosFeitos.at(-1)): Promise<string> {
+    if (id && this.turno?.id === id) return 'Ainda estou trabalhando nisso. Me pare antes de desfazer.';
+    const feitas = id ? this.doPedido(id) : [];
+    if (!feitas.length) return 'Não tenho nada para desfazer.';
+    const comVolta = feitas.filter((a) => this.desfazeres.has(a.id));
+    const semVolta = [...new Set(feitas.filter((a) => !this.desfazeres.has(a.id) && this.mudou(a)).map((a) => a.titulo))].join(', ');
+    if (!comVolta.length) return semVolta ? `O que eu fiz nesse pedido não tem como desfazer: ${semVolta}.` : 'Não tenho nada para desfazer.';
+    const ditas: string[] = [];
+    for (const a of comVolta) {
+      try { ditas.push(await this.voltar(a)); } catch (e) {
+        // As de antes contam com esta: seguir poderia tirar a pasta de um arquivo que não voltou.
+        const motivo = e instanceof Error ? e.message : '';
+        return `${ditas.length ? `${contarDitas(ditas)} ` : ''}Parei em "${a.titulo}", que eu não consegui desfazer. ${motivo}`.trim();
+      }
+    }
+    this.pedidosFeitos = this.pedidosFeitos.filter((x) => x !== id);
+    return `${contarDitas(ditas)}${semVolta ? ` Isto não tem como desfazer: ${semVolta}.` : ''}`;
+  }
+
+  private doPedido(id: string): Atividade[] { return this.d.deposito.ler().atividades.filter((a) => a.pedido === id && a.resultado === 'ok'); }
+
+  /** Abrir algo não muda nada, e o volume não precisa de volta. */
+  private mudou(a: Readonly<Atividade>): boolean { return a.resultado === 'ok' && !a.ferramenta.startsWith('abrir_') && this.d.registro.obter(a.ferramenta)?.grupo !== 'pc'; }
+
+  private async voltar(a: Atividade): Promise<string> {
+    const fn = this.desfazeres.get(a.id)!;
+    this.desfazeres.delete(a.id);
+    let texto: string;
+    try { texto = await fn(); } catch (e) { this.desfazeres.set(a.id, fn); throw e; }
+    this.d.deposito.mudar(() => { a.podeDesfazer = false; a.resultado = 'desfeita'; });
+    // Pedido com palavras já entra na conversa. O clique, não.
+    if (!this.turno && this.historico.length) this.desfeitas = [...this.desfeitas, `${a.titulo}: ${a.resumo}`].slice(-12);
     return texto;
   }
 
@@ -638,7 +682,7 @@ export class Assistente {
     let uso: Uso | undefined;
     for (const p of pedidos) {
       if (p.acao === 'ajuda') { falas.push(this.ajuda()); continue; }
-      if (p.acao === 'desfazer') { falas.push(await this.desfazer()); continue; }
+      if (p.acao === 'desfazer') { falas.push(await (p.args.tudo ? this.desfazerPedido() : this.desfazer())); continue; }
       const r = await this.usar(turno, p.acao, p.args);
       if (turno.controle.signal.aborted) return;
       // "Abre o negócio lá" virou nome de programa e não existe. A IA tem a conversa e entende melhor.
@@ -686,7 +730,9 @@ export class Assistente {
     if (this.retomada) turno.momento.retomada = horaPorExtenso(new Date(this.retomada));
     const aberta = porFazer(this.etapas).length ? emLinhas(this.etapas) : '';
     if (aberta && !this.historico.some((m) => m.papel === 'usuario' && m.momento?.etapas === aberta)) turno.momento.etapas = aberta;
+    if (this.desfeitas.length) turno.momento.desfeito = this.desfeitas;
     this.jaFeito = [];
+    this.desfeitas = [];
     this.retomada = '';
     turno.contados = turno.feito.length;
     const cruas: Mensagem[] = [...this.historico, { papel: 'usuario', texto, momento: turno.momento, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }];
@@ -905,18 +951,18 @@ export class Assistente {
     let nivel = this.d.registro.nivelDe(f, config);
     if (turno.separado && nivel !== 'bloqueada') {
       const trava = this.travaDoModo(f, v.args, turno.origem);
-      if (trava) { this.registrar(f, { texto: trava }, turno.origem, 'negada', turno.separado); return { texto: trava, erro: true }; }
+      if (trava) { this.registrar(f, { texto: trava }, turno.origem, 'negada', turno.separado, turno.id); return { texto: trava, erro: true }; }
       // Estes modelos obedecem mais fácil a uma ordem escondida, então tudo que muda algo pergunta antes.
       if ((!f.soLeitura || f.sai) && !(turno.origem === 'comando' && f.grupo === 'ajustes')) nivel = 'confirmar';
     }
     if (nivel === 'bloqueada') {
-      this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado);
+      this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado, turno.id);
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
     }
     const tudo = tudoLiberado(config);
     const total = acessoTotal(config) && !turno.separado && !turno.semTotal;
     if (f.semExterno && turno.origem === 'ia' && this.temExterno && !tudo) {
-      this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada', turno.separado);
+      this.registrar(f, { texto: 'Negada: a conversa tem conteúdo de fora' }, turno.origem, 'negada', turno.separado, turno.id);
       return { texto: 'Esta conversa tem conteúdo de fora, então a IA não muda ajustes. Peça para a pessoa dizer o ajuste direto, como "volume 40%", ou começar uma conversa nova.', erro: true };
     }
     // Com um modelo sem censura, mandar algo para fora do PC segue as regras de sempre.
@@ -955,7 +1001,7 @@ export class Assistente {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       if (!aceita) {
         turno.negadas.push(cartao);
-        this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada', turno.separado);
+        this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada', turno.separado, turno.id);
         return { texto: turno.origem === 'ia' ? 'A pessoa não autorizou essa ação. Não tente de novo.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
       }
     }
@@ -985,14 +1031,14 @@ export class Assistente {
         if (!turno.controle.signal.aborted) this.d.emitir({ tipo: 'etapas', id: turno.id, etapas: r.etapas });
       }
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
-      if (!f.quieta) this.registrar(f, r, turno.origem, 'ok', turno.separado);
+      if (!f.quieta) this.registrar(f, r, turno.origem, 'ok', turno.separado, turno.id);
       if (r.rastro) this.d.mexeuEm?.(r.rastro, turno.id);
       if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
       return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));
       const texto = e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`;
-      if (!turno.controle.signal.aborted) this.registrar(f, { texto }, turno.origem, 'erro', turno.separado);
+      if (!turno.controle.signal.aborted) this.registrar(f, { texto }, turno.origem, 'erro', turno.separado, turno.id);
       return { texto, erro: true };
     } finally {
       if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'pensando' });
@@ -1197,15 +1243,16 @@ export class Assistente {
     });
   }
 
-  private registrar(f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean): void {
+  private registrar(f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean, pedido?: string): void {
     if (f.soLeitura && resultado === 'ok') return;
     const a: Atividade = {
       id: novoId(), quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
       // A conversa do modo não fica gravada no registro.
       resumo: separado ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
-      ...(this.d.remoto ? { celular: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}),
+      ...(pedido ? { pedido } : {}), ...(this.d.remoto ? { celular: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}),
     };
     if (r.desfazer && resultado === 'ok') this.desfazeres.set(a.id, r.desfazer);
+    if (pedido && this.mudou(a)) this.pedidosFeitos = [...this.pedidosFeitos.filter((x) => x !== pedido), pedido].slice(-30);
     const velho = this.desfazeres.size > MAX_DESFAZER ? this.desfazeres.keys().next().value : undefined;
     if (velho) this.desfazeres.delete(velho);
     this.d.deposito.mudar((d) => {

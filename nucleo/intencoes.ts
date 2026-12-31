@@ -230,6 +230,9 @@ const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para)
 /** "Meu aniversário é dia 5 de março" é um fato: só a hora, ou um "amanhã", faz disso um lembrete. */
 const temPrazo = (t: string, agora: Date): boolean => { const q = extrairQuando(t, agora); return !!q && (!q.data || !!q.comHora); };
 /** "O que eu tenho amanhã", "minha agenda da semana que vem". "O que tem amanhã" sozinho pode ser na TV, então não entra. */
+const QUE_EU_FIZ = '(?:(?:voce|vc|tu) )?(?:fez|mudou|mexeu|criou)(?: (?:agora|ai|nisso|nesse pedido|no (?:ultimo|meu) pedido))?';
+/** O pedido inteiro, e não só a última ação dele. */
+const DESFAZ_TUDO = new RegExp(`^(?:(?:desfaz|desfaca|desfazer|reverte|reverta|volta|volte|volta atras)(?: (?:em|com))? tudo(?: isso| atras)?(?: (?:o )?que ${QUE_EU_FIZ})?|(?:desfaz|desfaca|desfazer|reverte|reverta) (?:o que ${QUE_EU_FIZ}|(?:todas )?(?:as|essas|suas|as suas) (?:mudancas|alteracoes)(?: que ${QUE_EU_FIZ})?|(?:o|esse|meu|o meu) (?:ultimo )?pedido(?: (?:inteiro|todo))?))$`);
 const AGENDA_DE = new RegExp(`^(?:(?:e|ei|oi|entao|me (?:diz|fala|mostra)|diz|fala|mostra|ve|olha)[, ]+)*(?:(?:o que|oq|que|quais compromissos|qual compromisso) (?:e que )?(?:(?:eu|a gente) )?(?:(?:tenho|temos|vou ter)(?: (?:marcado|agendado|na agenda|de compromisso|(?:pra|para) fazer))*|(?:tem|ta|esta) (?:marcado|agendado|na (?:minha )?agenda))|(?:(?:eu )?tenho )(?:algo|alguma coisa|algum compromisso|compromisso)(?: (?:marcado|marcada))?|(?:(?:como|qual|quais) (?:ta|esta|e|fica) )?(?:a )?minha agenda) (${PERIODO_DITO})$`);
 const HORAS = /^(?:(?:e|ei|oi|opa|mas|entao|agora|ai|vc|voce|sabe|ve|olha|me|pode|consegue|diz|dizer|fala|falar|conta|contar|informa|por favor|pfv)[, ]+)*(?:que horas? (?:ja )?(?:sao|e|tem|deu)|que horas|quantas horas sao|as horas|a hora(?: certa| exata)?|que dia (?:da semana )?(?:e|eh) hoje|hoje e que dia(?: da semana)?)(?:[, ]+(?:agora|hoje|mesmo|ai|aqui|ja|por favor|pfv|exatamente|certinho|nesse momento|neste momento))*$/;
 
@@ -256,6 +259,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (outroDia) return { acao: 'meu_dia', args: /\bhoje$/.test(outroDia) ? {} : { quando: outroDia } };
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
+  if (DESFAZ_TUDO.test(n)) return { acao: 'desfazer', args: { tudo: 'sim' } };
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
 
   const gravacao = interpretarGravacao(texto);

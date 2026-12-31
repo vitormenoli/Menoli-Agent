@@ -6,6 +6,7 @@ import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
 import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
+import { Voltar } from './Voltar';
 import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, fecharRecado, mudarPlano, recado, useEstado, type Enviado } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
@@ -126,6 +127,7 @@ function Legenda() {
         : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
       {microfoneMudo && servidor === 'dormindo' && <div className="mic-mudo" role="status"><b>Seu microfone está no mudo</b>{microfoneMudo}. Ligue o som nele para eu te ouvir.</div>}
       {carregandoVoz && <p className="autor" role="status">Carregando a voz…</p>}
+      {resposta?.pronta && <Voltar id={resposta.id} />}
       {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
     </div>
   );

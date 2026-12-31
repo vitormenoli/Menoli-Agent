@@ -214,7 +214,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   // Pode querer dizer ligar ou desligar: não mexe em nada e mostra onde fica.
   if (/^(?:des)?(?:lig|ativ)\p{L}+ (?:a |essa )?censura$/u.test(n) || /^(?:tira|tire|remove|remova) (?:a |essa )?censura$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
-  if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
+  const comoEstava = /^(?:volta|deixa|volte) (a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.exec(n);
+  if (comoEstava) return { acao: 'desfazer', args: comoEstava[1] === 'tudo ' ? { tudo: 'sim' } : {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
   // O "Acesso total" nunca liga por voz: a frase só mostra onde fica.
   if (/^(?:(?:eu )?quero |(?:me )?da |(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|usa|entra (?:no|em)|coloca|coloque|bota|muda para|muda pra) )?(?:o |a |no |em |ter )?(?:modo )?(?:de )?(?:acesso|controle|permissao|permissoes) (?:total|totais)$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'acesso_total' } };

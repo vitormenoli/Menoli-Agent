@@ -44,7 +44,7 @@ flowchart LR
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
 5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista. O aplicativo do celular (`servidor/elo.ts`) segue a mesma ideia, com outra lista (`podePeloElo`, em `nucleo/elo.ts`), uma conversa por celular e o que conversa pela rede cifrado de ponta a ponta.
 6. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
-7. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
+7. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto. Cada ação guarda de qual pedido ela veio, e `Assistente.desfazerPedido` volta todas, da última para a primeira. Se uma falha, ele para ali.
 
 Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que a resposta começou, não há troca, para não repetir ações.
 

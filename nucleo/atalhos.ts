@@ -26,6 +26,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
+    { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
     { id: 'modelo', dica: 'Troca a IA ou o modelo', faz: ajustes('cerebro') },
     { id: 'voz', dica: 'Voz e microfone', faz: ajustes('voz') },

@@ -198,6 +198,9 @@ public final class MaoService extends AccessibilityService {
         throw new Falha("mudou");
     }
 
+    /** O último aplicativo que contou os botões dele. */
+    private String contou = "";
+
     private JSONObject olhar(boolean comAlvos, boolean voltar) throws Falha, JSONException {
         if (bloqueado()) throw new Falha("bloqueado");
         acordar();
@@ -224,12 +227,16 @@ public final class MaoService extends AccessibilityService {
         boolean mexe = comAlvos && !Tela.protegida(j.pacote) && !tela.eu(j.pacote);
         JSONArray alvos = mexe ? tela.alvos(j) : new JSONArray();
         // Um aplicativo que acabou de abrir demora um pouco para contar os botões dele. Um jogo não conta nunca.
-        for (int i = 0; mexe && alvos.length() == 0 && i < 3; i++) {
+        // Quem já contou antes conta de novo: depois de rolar, um celular ocupado leva mais tempo.
+        int vezes = j.pacote.equals(contou) ? 14 : 3;
+        for (int i = 0; mexe && alvos.length() == 0 && i < vezes; i++) {
             esperar(200);
             Tela.Janela agora = frente();
             if (!agora.pacote.equals(j.pacote)) throw new Falha("mudou");
+            agora.raiz.refresh();
             alvos = tela.alvos(agora);
         }
+        if (alvos.length() > 0) contou = j.pacote;
         return new JSONObject().put("largura", largura).put("altura", altura).put("foto", comprimir(foto)).put("janela", tela.contar(j)).put("alvos", alvos);
     }
 

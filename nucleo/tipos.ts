@@ -43,6 +43,8 @@ export interface Rotina {
 
 export interface Atividade {
   id: string;
+  /** O pedido que levou a isso, para desfazer tudo dele de uma vez. */
+  pedido?: string;
   /** Nome do agente que fez, quando não foi ele mesmo. */
   agente?: string;
   quando: string;
