@@ -14,7 +14,7 @@ interface Sherpa {
   OfflineTts: new (c: unknown) => { numSpeakers: number; generate(p: unknown): Som };
 }
 
-const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar' | 'transcrever'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
+const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
 const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa;
 const porta = parentPort!;
 const dizer = (m: DoTrabalhador, passar: ArrayBuffer[] = []) => porta.postMessage(m, passar);
@@ -102,10 +102,11 @@ if (papel === 'ouvir') {
       dizer({ tipo: 'espiada', texto: entender(comFolga(de, total - de)) });
     }
   });
-} else if (papel === 'transcrever') {
-  // Um arquivo não precisa de resposta na hora: sem a dica do nome, e com frases mais longas para o texto sair melhor.
+} else if (papel === 'transcrever' || papel === 'legendar') {
+  // Um arquivo não precisa de resposta na hora: sem a dica do nome, e com frases mais longas para o texto sair melhor. A legenda corta cedo.
+  const aoVivo = papel === 'legendar';
   const p = (f: string) => join(base, pastaOuvir, f);
-  const vad = new sherpa.Vad({ sileroVad: { model: join(base, 'silero_vad.onnx'), threshold: 0.45, minSilenceDuration: 0.4, minSpeechDuration: 0.2, windowSize: 512, maxSpeechDuration: 25 }, sampleRate: 16_000, numThreads: 1, provider: 'cpu', debug: false }, 60);
+  const vad = new sherpa.Vad({ sileroVad: { model: join(base, 'silero_vad.onnx'), threshold: 0.45, minSilenceDuration: aoVivo ? 0.3 : 0.4, minSpeechDuration: 0.2, windowSize: 512, maxSpeechDuration: aoVivo ? 5 : 25 }, sampleRate: 16_000, numThreads: 1, provider: 'cpu', debug: false }, 60);
   const ouvido = new sherpa.OfflineRecognizer({
     featConfig: { sampleRate: 16_000, featureDim: 80 },
     modelConfig: { transducer: { encoder: p('encoder.int8.onnx'), decoder: p('decoder.int8.onnx'), joiner: p('joiner.int8.onnx') }, tokens: p('tokens.txt'), modelType: 'nemo_transducer', numThreads: LINHAS, provider: 'cpu', debug: false },
@@ -113,6 +114,17 @@ if (papel === 'ouvir') {
   });
   const guarda = new Float32Array(16_000 * 30);
   let total = 0;
+  /** Onde acabou a última frase e onde começou a que está sendo dita. */
+  let fimDaUltima = 0;
+  let comecouEm = -1;
+  const entender = (de: number, ate: number): string => {
+    const som = new Float32Array(Math.max(0, ate - de) + 4800);
+    for (let i = de; i < ate; i++) som[i - de] = guarda[i % guarda.length]!;
+    const fluxo = ouvido.createStream();
+    fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
+    ouvido.decode(fluxo);
+    return ouvido.getResult(fluxo).text.trim();
+  };
   porta.on('message', (m: ParaTrabalhador) => {
     if (m.tipo === 'sair') process.exit(0);
     if (m.tipo !== 'pedaco') return;
@@ -123,14 +135,10 @@ if (papel === 'ouvir') {
           const { start, samples } = vad.front(false);
           vad.pop();
           // Um respiro nas pontas, com o som de verdade: rente à voz, a primeira e a última palavra saem erradas.
-          const de = Math.max(0, total - guarda.length, start - 4800);
-          const ate = Math.min(total, start + samples.length + 3200);
-          const som = new Float32Array(Math.max(0, ate - de) + 4800);
-          for (let i = de; i < ate; i++) som[i - de] = guarda[i % guarda.length]!;
-          const fluxo = ouvido.createStream();
-          fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
-          ouvido.decode(fluxo);
-          const texto = ouvido.getResult(fluxo).text.trim();
+          // Ele não entra na frase anterior, senão a última palavra dela apareceria duas vezes.
+          const texto = entender(Math.max(fimDaUltima, total - guarda.length, start - 4800), Math.min(total, start + samples.length + 3200));
+          fimDaUltima = start + samples.length;
+          comecouEm = -1;
           if (texto) falas.push({ de: start / 16_000, texto });
         }
       };
@@ -141,9 +149,11 @@ if (papel === 'ouvir') {
         for (const x of passo) guarda[total++ % guarda.length] = x;
         vad.acceptWaveform(passo);
         colher();
+        if (!vad.isDetected()) comecouEm = -1; else if (comecouEm < 0) comecouEm = total;
       }
       if (m.fim) { vad.flush(); colher(); }
-      dizer({ tipo: 'pedaco', id: m.id, falas });
+      const parcial = m.espiar && comecouEm >= 0 && total - comecouEm >= 6400 ? entender(Math.max(fimDaUltima, total - guarda.length, comecouEm - 8000), total) : '';
+      dizer({ tipo: 'pedaco', id: m.id, falas, ...(parcial ? { parcial } : {}) });
     } catch (e) { dizer({ tipo: 'erro', id: m.id, texto: e instanceof Error ? e.message.slice(0, 200) : 'A escuta falhou.' }); }
   });
 } else {

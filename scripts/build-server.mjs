@@ -11,7 +11,7 @@ await build({
   logLevel: 'info',
 });
 await build({
-  entryPoints: ['app/principal.ts', 'app/ponte.ts', 'app/ponteMini.ts'],
+  entryPoints: ['app/principal.ts', 'app/ponte.ts', 'app/ponteMini.ts', 'app/ponteLegenda.ts'],
   outdir: 'dist-app',
   outExtension: { '.js': '.cjs' },
   bundle: true,

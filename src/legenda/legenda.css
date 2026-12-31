@@ -1,0 +1,9 @@
+/* Fica por cima de qualquer coisa, então o fundo é quase preto e a letra, branca, em todos os temas. */
+.legenda-tela { --letra: calc(27px * var(--escala, 1)); display: flex; flex-direction: column; justify-content: flex-end; gap: calc(var(--letra) * .18); width: 100%; padding: calc(var(--letra) * .42) calc(var(--letra) * .75); border-radius: calc(var(--letra) * .4); background: rgb(6 8 7 / .82); color: #fff; font: 500 var(--letra)/1.32 'Space Grotesk Variable', system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; }
+.legenda-tela[hidden] { display: none; }
+/* As linhas sobem: a mais nova fica embaixo, e o que passa de três linhas sai por cima. */
+.legenda-tela .falas { display: flex; flex-direction: column; justify-content: flex-end; max-height: calc(var(--letra) * 1.32 * 3); overflow: hidden; }
+.legenda-tela .falas:empty, .legenda-tela .original:empty { display: none; }
+.legenda-tela p { flex: none; margin: 0; }
+.legenda-tela .falas p:not(:last-child) { color: rgb(255 255 255 / .72); }
+.legenda-tela .original { max-height: calc(var(--letra) * .62 * 1.35 * 2); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; font-size: calc(var(--letra) * .62); line-height: 1.35; color: rgb(255 255 255 / .72); }

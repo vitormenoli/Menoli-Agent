@@ -5,8 +5,8 @@ import { ErroVoz } from './local';
 import { MODELOS, vozesInstaladas } from './modelos';
 
 export type FalaDoTrabalhador = Extract<DaEscuta, { tipo: 'fala' }> & { /** Medida da voz, só com o modelo de quem fala ligado. */ vetor?: Float32Array; segundos?: number };
-export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
-export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'pedaco'; id: number; falas: Trecho[] } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean; /** Quer também a frase que ainda está sendo dita. */ espiar?: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar' } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
+export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'pedaco'; id: number; falas: Trecho[]; parcial?: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
 
 /** Um arquivo sendo transcrito, em pedaços e em ordem. */
 export interface Transcricao { ouvir(pcm: ArrayBuffer, fim: boolean): Promise<Trecho[]>; fechar(): void }
@@ -46,7 +46,7 @@ export class MotorDeVoz {
 
   constructor(private readonly pasta: () => string, private readonly nome: () => string, private readonly arquivo: URL) {}
 
-  private criar(papel: 'ouvir' | 'falar' | 'transcrever'): Worker {
+  private criar(papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar'): Worker {
     const base = this.pasta();
     if (!vozesInstaladas(base)) throw new ErroVoz(FALTAM);
     return new Worker(this.arquivo, { workerData: { papel, base, nome: this.nome(), pastaOuvir: MODELOS[0]!.pasta, pastaFalar: MODELOS[1]!.pasta } });
@@ -84,8 +84,19 @@ export class MotorDeVoz {
 
   /** Transcreve um arquivo, separado do microfone, que continua ouvindo. */
   transcrever(): Transcricao {
-    const w = this.criar('transcrever');
-    const pedidos = new Map<number, { ok: (f: Trecho[]) => void; falha: (e: Error) => void }>();
+    const t = this.porPedacos('transcrever');
+    return { ouvir: async (pcm, fim) => (await t.ouvir(pcm, fim)).falas, fechar: t.fechar };
+  }
+
+  /** Para a legenda ao vivo: frases curtas, e a que ainda está sendo dita quando `espiar`. */
+  legendar(): { ouvir(pcm: ArrayBuffer, espiar: boolean): Promise<{ falas: string[]; parcial: string }>; fechar(): void } {
+    const t = this.porPedacos('legendar');
+    return { ouvir: async (pcm, espiar) => { const x = await t.ouvir(pcm, false, espiar); return { falas: x.falas.map((f) => f.texto), parcial: x.parcial }; }, fechar: t.fechar };
+  }
+
+  private porPedacos(papel: 'transcrever' | 'legendar'): { ouvir(pcm: ArrayBuffer, fim: boolean, espiar?: boolean): Promise<{ falas: Trecho[]; parcial: string }>; fechar(): void } {
+    const w = this.criar(papel);
+    const pedidos = new Map<number, { ok: (x: { falas: Trecho[]; parcial: string }) => void; falha: (e: Error) => void }>();
     let n = 0;
     let vivo = true;
     const caiu = () => {
@@ -97,15 +108,15 @@ export class MotorDeVoz {
       if (m.tipo !== 'pedaco' && m.tipo !== 'erro') return;
       const p = pedidos.get(m.id);
       pedidos.delete(m.id);
-      if (m.tipo === 'pedaco') p?.ok(m.falas); else p?.falha(new ErroVoz(m.texto));
+      if (m.tipo === 'pedaco') p?.ok({ falas: m.falas, parcial: m.parcial ?? '' }); else p?.falha(new ErroVoz(m.texto));
     });
-    w.on('error', (e) => { console.error('[transcrever]', e.message); caiu(); });
+    w.on('error', (e) => { console.error(`[${papel}]`, e.message); caiu(); });
     w.on('exit', caiu);
     return {
-      ouvir: (pcm, fim) => new Promise((ok, falha) => {
+      ouvir: (pcm, fim, espiar) => new Promise((ok, falha) => {
         if (!vivo) return falha(new ErroVoz('A escuta parou no meio do arquivo.'));
         pedidos.set(++n, { ok, falha });
-        w.postMessage({ tipo: 'pedaco', id: n, pcm, fim } satisfies ParaTrabalhador, [pcm]);
+        w.postMessage({ tipo: 'pedaco', id: n, pcm, fim, ...(espiar ? { espiar } : {}) } satisfies ParaTrabalhador, [pcm]);
       }),
       fechar: () => { if (vivo) void encerrar(w); },
     };

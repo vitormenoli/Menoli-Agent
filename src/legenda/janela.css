@@ -1,0 +1,4 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; -webkit-user-select: none; }
+body { display: flex; align-items: flex-end; }
+body.cima { align-items: flex-start; }

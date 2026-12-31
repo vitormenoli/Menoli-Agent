@@ -1,5 +1,6 @@
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from '../../nucleo/escritorio';
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
+import { LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from '../../nucleo/legenda';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { SUGESTOES_SEM_CENSURA, vozQueSai } from '../../nucleo/semCensura';
 import { tudoLiberado } from '../../nucleo/autonomo';
@@ -637,6 +638,20 @@ function ArquivosEAgentes() {
   );
 }
 
+function OpcoesDaLegenda() {
+  const l = useEstado((s) => s.retrato!.config.legenda);
+  const mudar = (legenda: Partial<typeof l>) => configurar({ legenda });
+  const noApp = window.menoliApp !== undefined;
+  return (
+    <div className="campo opcoes-legenda"><span>Legenda ao vivo</span>
+      <Escolha nome="Posição da legenda" valor={l.lugar} opcoes={[['baixo', 'Embaixo'], ['cima', 'Em cima']]} aoMudar={(lugar) => mudar({ lugar })} />
+      <label>Letra: {Math.round(l.tamanho * 100)}%<input type="range" min={LETRA_DA_LEGENDA.min} max={LETRA_DA_LEGENDA.max} step={0.1} value={l.tamanho} onChange={(e) => mudar({ tamanho: Number(e.target.value) })} /></label>
+      <Chave nome="Já vir com a tradução ligada" ligada={l.traduzir} aoMudar={(traduzir) => mudar({ traduzir })} />
+      {noApp && <p className="botoes"><button type="button" onClick={() => mudar({ monitor: (l.monitor + 1) % VOLTA_DOS_MONITORES })}>Passar para outro monitor</button>{l.monitor > 0 && <button type="button" onClick={() => mudar({ monitor: 0 })}>Voltar para o principal</button>}</p>}
+      <small>Diga "liga a legenda" e eu mostro um cartão. Escrevo na tela o que o PC está tocando ou o que o microfone ouve, sem guardar nada. Dá para mudar falando: "legenda em cima", "legenda maior", "legenda no outro monitor".</small></div>
+  );
+}
+
 function TelaAba() {
   const c = useEstado((s) => s.retrato!.config);
   const ia = useEstado((s) => s.retrato!.provedores.find((p) => p.id === s.retrato!.config.cerebro));
@@ -645,6 +660,7 @@ function TelaAba() {
       <Chave nome="Deixar eu ver sua tela" dica='Só fotografo quando você pede, e pergunto antes, a não ser com o "Permitir tudo" ligado. A foto não é guardada neste PC.' ligada={c.verTela} aoMudar={(verTela) => configurar({ verTela })} />
       {c.verTela && <p className="alerta">{ia?.grupo === 'local' ? `A foto vai para ${ia.nome}, no endereço que você configurou.` : `A foto vai para ${ia?.nome ?? 'a IA em uso'}, pela internet. Tudo que aparecer na tela vai junto.`}</p>}
       <p className="dica">Peça "olha esse erro na minha tela" ou "acompanha minha tela", que vale por 10 minutos. "Para de ver a tela" encerra.</p>
+      <OpcoesDaLegenda />
       <Pastas titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />
     </div>
   );

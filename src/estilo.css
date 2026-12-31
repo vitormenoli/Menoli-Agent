@@ -199,6 +199,8 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .aprendidos ol { display: grid; gap: 8px; margin: 14px 0; padding: 0; list-style: none; } .aprendidos li { display: flex; gap: 6px; } .aprendidos li input { flex: 1; min-width: 0; } .aprendidos li button:disabled { opacity: .3; }
 .aprendidos .campo { margin-top: 16px; } .aprendidos footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; } .aprendidos .motivo { color: var(--aviso); }
 .pedir-reuniao .chave { margin-top: 16px; } .pedir-reuniao > .motivo { margin-top: 16px; } .pedir-reuniao footer { margin-top: 18px; } .confirmar .motivo.ruim { color: var(--ruim); }
+.opcoes-legenda label { display: grid; gap: 6px; font-size: 13.5px; } .opcoes-legenda .botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.legenda-na-pagina { position: fixed; z-index: 30; left: 50%; bottom: calc(4vh + 104px); width: min(calc(1180px * var(--escala)), 92vw); transform: translateX(-50%); pointer-events: none; } .legenda-na-pagina.cima { top: 136px; bottom: auto; } .faixas .legendando { max-width: min(600px, 100%); } .pedir-reuniao .escolha { margin-top: 16px; }
 .reuniao time { margin: 0 10px 0 0; } .faixas .reuniao { max-width: min(600px, 100%); }
 .revisar-reuniao h3, .resumo-reuniao h3 { margin: 18px 0 6px; font-size: 15px; font-weight: 600; } .revisar-reuniao pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 1.5; max-height: 38vh; overflow: auto; margin: 0 0 10px; padding: 12px 14px; background: var(--fundo); border-radius: 10px; }
 .revisar-reuniao footer { align-items: center; } .revisar-reuniao footer .motivo { margin-right: auto; } .revisar-reuniao .campo > button { justify-self: start; }
