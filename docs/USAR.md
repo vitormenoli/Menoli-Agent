@@ -316,6 +316,18 @@ Ele sabe onde ficam as pastas que pode usar, Downloads, Documentos e parecidas, 
 
 Tirar o acesso não apaga a pasta, e "desfaz" volta a última mudança. Com uma IA na nuvem, os caminhos vão para ela quando ela pergunta por eles, e podem ter o seu nome de usuário do computador.
 
+### Terminal e código
+
+Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell, cmd e bash no Windows, e o terminal do Mac e do Linux.
+
+- "Roda os testes do projeto em D:\projetos\site", "faz o commit do que mudou", "instala o 7-Zip pelo winget".
+- "Liga o servidor de desenvolvimento": ele deixa rodando e diz o número. "O que o comando 2 escreveu?", "para o comando 2" ou o botão Parar no painel **Terminal**.
+- "Onde essa função é usada?", "acha todos os .css do projeto", "lê o arquivo a partir da linha 200", "troca essa cor no css e roda o build".
+
+**Pergunta sempre.** O cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
+
+Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
+
 ### Escritório 3D
 
 O [Escritório 3D](https://github.com/vitormenoli/agent-office-3d) é outro programa, que mostra os seus agentes de programação como pessoas em um escritório. Se ele estiver aberto neste PC, o Menoli conversa com ele. Não precisa configurar nada se o endereço for o de costume, `http://127.0.0.1:4317`.
@@ -528,7 +540,7 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 
 ### Permitir tudo
 
-É o degrau acima: eu não pergunto nada. Vem desligado.
+É o degrau acima: eu não pergunto nada, fora comando de terminal. Vem desligado.
 
 - **Ligar:** em **Configurações > Permissões**, ou diga "ativa o permitir tudo" ou "libera tudo". Aparece um cartão que explica, e só vale depois do seu clique.
 - **Desligar:** clique em **Permitir tudo**, no alto da tela, ou diga "desliga o permitir tudo".

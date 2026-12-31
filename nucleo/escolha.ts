@@ -17,12 +17,12 @@ const MAX_ESCOLHIDAS = 24;
 const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
-const CRESCE = 26_000;
-const CRESCE_LOCAL = 22_000;
+const CRESCE = 26_500;
+const CRESCE_LOCAL = 22_200;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
-const NOTA_MINIMA = 4.2;
+const NOTA_MINIMA = 4.3;
 /** Um pedido qualquer pode precisar destas, e nem sempre com uma palavra que as denuncie. */
 const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memoria', 'ver_tela', 'usar_tela', 'abrir_programa', 'criar_lembrete', 'criar_compromisso', 'criar_tarefa', 'usar_habilidade'];
 
@@ -30,6 +30,8 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
   [/^editar_arquivo$/, ['ler_arquivo']],
+  [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
+  [/^(?:procurar_texto|achar_por_padrao)$/, ['ler_arquivo']],
   [/^editar_imagem$/, ['ver_imagem']],
   [/^tirar_print$/, ['ver_imagem', 'editar_imagem']],
   [/^gravar_tela$/, ['parar_de_gravar']],
@@ -90,6 +92,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:documento|planilha|pdf|txt|word|html|codigo|script|site novo|pagina nova)\b/, 'arquivo'],
   [/\b(?:baixados|desktop|area de trabalho|documentos)\b/, 'pasta arquivo downloads'],
   [/\b(?:bug|projeto|repositorio|programar|programa um|refator\w*)\b/, 'agente servico'],
+  [/\b(?:terminal|powershell|cmd|bash|prompt|linha de comando|npm|npx|pnpm|yarn|node|python|pip|git|commit|docker|winget|build|compil\w*|deploy|script|servidor|testes|bug|repositorio|refator\w*)\b/, 'terminal rodar'],
   [/\b(?:youtube|yt|clipe)\b/, 'video youtube'],
 ];
 
@@ -164,7 +167,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   return separar(comPares(vai));
 }
 
-const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins' };
+const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins' };
 
 /** A ferramenta que abre as outras. A descrição tem o nome de todas, abertas ou não, para não mudar no meio da conversa. */
 export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {

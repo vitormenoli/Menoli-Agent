@@ -99,7 +99,7 @@ export interface Ferramenta {
   botao?(args: Args, config: Readonly<Config>): string | undefined;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
-  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';
+  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
   /**

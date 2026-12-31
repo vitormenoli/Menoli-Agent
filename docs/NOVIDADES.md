@@ -4,6 +4,7 @@
 
 Em preparação: ainda não dá para baixar.
 
+- **Terminal.** "Roda os testes do projeto", "faz o commit", "liga o servidor": ele roda comandos no PowerShell, no cmd ou no bash, lê o resultado e continua o trabalho, sem precisar do Claude Code. Cada comando aparece inteiro e só roda com o seu clique. Também acha arquivos por padrão, procura texto dentro de um projeto e lê um arquivo grande por partes.
 - **Clicou no microfone, já pode falar.** Antes ele carregava o modelo que transcreve e só depois abria o microfone, e o começo da frase se perdia. Agora o microfone abre no clique, o que você disser espera o modelo, e o modelo fica carregado por 15 minutos. Se o microfone estiver mutado e ele só ouvir pelo botão, um clique já desmuta e abre para falar.
 - **Quanto falta do seu limite.** Uma bolinha no canto mostra quanto você já usou da sessão de 5 horas e da semana no Claude Code e no Codex, mesmo quando o uso foi fora do Menoli. Passe o mouse para ver todas as suas IAs e quando cada limite renova, ou pergunte "quanto falta do meu limite?". Ele avisa ao passar de 80% e de 95%. Perguntar não gasta o seu limite, e a IA que não informa aparece como "não informou".
 - **Vê a sua tela sempre, no Windows.** Opcional. Diga "vê minha tela sempre", confirme com um clique e fale do que está na frente como se ele estivesse do seu lado: "o que é isso aqui?", "traduz isso", "onde eu clico?". Ele olha na hora, sem perguntar. Entre um pedido e outro não fotografa nada, e um olho aceso no alto da tela mostra que está ligado. Senhas, bancos e janela privada continuam fora.
