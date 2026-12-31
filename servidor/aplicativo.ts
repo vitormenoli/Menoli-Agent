@@ -507,7 +507,7 @@ export class Aplicativo {
       ...ferramentasDeConsulta({ ligada: () => deposito.ler().config.internet, pegar: (url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDaInternet({
         ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
-        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixar(url, sinal)),
+        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal, max) => lerPagina(await baixar(url, sinal), max),
         abrirPesquisa: (termo) => this.pc.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
       }),
     ]);

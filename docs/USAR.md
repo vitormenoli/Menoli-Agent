@@ -23,6 +23,7 @@
 | "mostra a minha câmera", "esconde a câmera" | A sua imagem em um canto da tela, como um espelho |
 | "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
+| "pesquisa a fundo sobre…", "faz uma pesquisa completa de… e salva em PDF" | Lê várias páginas e escreve um relatório com as fontes: veja [Pesquisa a fundo](#pesquisa-a-fundo) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
@@ -306,7 +307,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Atalhos no campo de escrever
 
-- **`/`** no começo abre a lista de atalhos: conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
+- **`/`** no começo abre a lista de atalhos: pesquisa a fundo, conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
 - **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
@@ -376,7 +377,22 @@ As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se a sua 
 
 "Desliga a internet" e "pode usar a internet" mudam isso falando; a chave também fica em Permissões. Desligar não mexe na internet do computador.
 
-Ele não lê páginas que pedem login, PDFs nem as que só aparecem com scripts.
+Ele lê páginas comuns e PDFs com texto. Não lê o que pede login, PDF que é só imagem nem página que só aparece com scripts.
+
+### Pesquisa a fundo
+
+"Pesquisa a fundo sobre baterias de sódio", "faz uma pesquisa completa de cadeiras até 1500 reais" ou `/pesquisar` e o assunto. Ele:
+
+1. divide o assunto em 3 a 5 perguntas, que aparecem na tela e são riscadas uma a uma
+2. pesquisa cada uma, abre de 2 a 3 páginas e anota o que responde
+3. confere se faltou algo ou se duas páginas se contradizem, e procura de novo uma vez
+4. escreve o relatório: a resposta em um parágrafo, as partes, o que não ficou claro e as fontes
+
+Cada fato sai com o número da fonte, como [2]. Clique no número para abrir a página. Em voz alta, ele diz só o resumo.
+
+Para guardar, peça junto: "e salva em PDF", "em Word" ou "em markdown". O arquivo vai para Documentos, e os números continuam sendo links.
+
+Leva de um a cinco minutos e gasta de 7 a 12 respostas da sua IA. Funciona com IA local. O resultado depende de quem procura: com a Wikipédia, sem chave, ele não acha preço nem notícia, e o relatório avisa. A IA pode anotar errado, então confira na fonte o que for importante. O quadrado no campo de escrever, ou "para", cancela.
 
 ### Tempo e cotação
 
@@ -433,7 +449,7 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 
 | Comando | O que faz |
 | --- | --- |
-| `menoli` | Abre uma conversa. `/nova` recomeça, `/temporaria` começa uma que não fica guardada, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
+| `menoli` | Abre uma conversa. `/pesquisar` e um assunto fazem um relatório com fontes, `/nova` recomeça, `/temporaria` começa uma que não fica guardada, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
 | `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |

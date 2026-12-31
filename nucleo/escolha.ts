@@ -69,6 +69,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\bquando eu (?:disser|falar|pedir)\b/, 'salvar_rotina'],
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
+  [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];

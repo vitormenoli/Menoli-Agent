@@ -129,6 +129,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Gemini por chave, conversando por texto | Testado de verdade no Windows |
 | Pesquisa na internet pelo Claude Code | A chamada foi testada de verdade uma vez no Windows; dentro do app, com um programa de mentira |
 | Pesquisa por chave do Tavily e do Brave | **Não testado** com chave real |
+| Pesquisa a fundo | Testada inteira com internet e IA de mentira, e vista na demonstração em um navegador. **Não testada** com páginas e IA de verdade |
 | Ler páginas | Testado com um servidor simulado |
 | Claude e OpenAI por chave, e as 30 vozes do Google | **Não testado** com chave real |
 | Voz embutida, interromper e chamar pelo nome | Testado no Windows com os modelos reais e vozes sintéticas no lugar do microfone |

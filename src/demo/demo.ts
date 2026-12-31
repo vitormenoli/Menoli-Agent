@@ -1,3 +1,4 @@
+import { parteDaPesquisa } from '../../nucleo/aFundo';
 import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { juntarConfig } from '../../nucleo/config';
@@ -103,6 +104,14 @@ const OPINIOES = {
   outra: ['Exemplo da primeira resposta. No seu PC, aqui aparece o que a sua IA principal respondeu.', 'Exemplo da segunda resposta. No seu PC, aqui aparece o que a outra IA respondeu, sem ter visto a primeira.', 'Na demonstração as respostas são prontas. No seu PC, aqui eu digo em que [1] e [2] concordam, em que discordam e com qual eu ficaria.'],
 };
 
+/** Uma pesquisa de mentira, para mostrar como o relatório fica. */
+const PESQUISA = {
+  plano: 'O que é e para que serve? | o que é\nQuanto custa e onde achar? | preço\nO que dizem quem já usa? | opiniões',
+  notas: '- Exemplo de fato anotado',
+  lacunas: 'NADA',
+  relatorio: '# Exemplo de relatório\n\nIsto é a demonstração, então nada foi pesquisado de verdade. No seu PC, aqui vem a resposta para o que você perguntou, em poucas frases [1].\n\n## Como funciona\n\n- Eu divido o assunto em perguntas e leio várias páginas para cada uma [1][2]\n- Cada fato sai com o número da fonte, e o número abre a página [2]\n- Se as páginas discordam, eu conto [3]\n\n## Um exemplo de comparação\n\n| Opção | Preço | Para quem |\n|---|---|---|\n| A | R$ 100 [2] | Quem está começando |\n| B | R$ 250 [2] | Quem usa todo dia |',
+};
+
 /** Um pedido com várias partes, para mostrar a lista de etapas. */
 const ETAPAS_DO_VIDEO = ['Escolher o tema e anotar', 'Criar as tarefas da gravação', 'Conferir o que ficou na lista'];
 const ate = (n: number): string => ETAPAS_DO_VIDEO.map((t, i) => `${i < n ? '[x]' : i === n ? '[>]' : '[ ]'} ${t}`).join('\n');
@@ -121,6 +130,8 @@ class CerebroSimulado implements Provedor {
     const ultima = p.mensagens.at(-1);
     const pergunta = ultima?.papel === 'usuario' ? normalizar(ultima.texto) : '';
     await esperar(1100, p.sinal);
+    const parte = parteDaPesquisa(p.sistema);
+    if (parte) return { texto: parte === 'notas' && ultima?.papel === 'usuario' ? (ultima.texto.match(/\[\d+\](?=:)/g) ?? []).map((n) => `${PESQUISA.notas} ${n}`).join('\n') : PESQUISA[parte], chamadas: [] };
     if (!p.ferramentas.length) return { texto: OPINIOES[/\bplacas?\b/.test(pergunta) ? 'placa' : 'outra'][p.sistema === SISTEMA_DA_COMPARACAO ? 2 : this.segundo ? 1 : 0]!, chamadas: [] };
     if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
     const pedido = p.mensagens.findLastIndex((m) => m.papel === 'usuario');
@@ -323,8 +334,8 @@ export function ligarDemo(): void {
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
     ...ferramentasDaInternet({
       ligada: () => deposito.ler().config.internet, comIa: () => true, abrirPesquisa: () => undefined,
-      buscar: async (termo) => ({ quem: 'wikipedia', achados: [{ titulo: `Resultado de mentira sobre ${termo}`, endereco: 'https://example.com/', resumo: 'Isto é a demonstração: nada foi pesquisado.' }] }),
-      ler: async (url) => ({ titulo: 'Página de mentira', endereco: url, texto: 'Isto é a demonstração: nenhuma página foi aberta.', cortado: false }),
+      buscar: async (termo) => ({ quem: 'wikipedia', achados: [{ titulo: `Resultado de mentira sobre ${termo}`, endereco: `https://example.com/${encodeURIComponent(termo)}`, resumo: 'Isto é a demonstração: nada foi pesquisado.' }] }),
+      ler: async (url) => ({ titulo: 'Página de mentira', endereco: url, texto: 'Isto é a demonstração: nenhuma página foi aberta. '.repeat(5), cortado: false }),
     }),
     ...ferramentasDeAcesso({
       mudar: async (m) => { deposito.mudar((d) => { d.config = juntarConfig(d.config, m); }); entregar({ tipo: 'retrato', retrato: retrato() }); },

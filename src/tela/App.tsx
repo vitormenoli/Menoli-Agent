@@ -119,7 +119,7 @@ function Legenda() {
           <Texto texto={resposta.texto} />
           <Paginas lista={paginas} />
           <Opinioes lista={opinioes} />
-          <Fontes lista={fontes} />
+          <Fontes lista={fontes} texto={resposta.texto} />
           {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={aprovarPlano}>Pode fazer</button><button onClick={mudarPlano}>Mudar o plano</button></p>}
           {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
         </div>

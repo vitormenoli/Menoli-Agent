@@ -125,7 +125,7 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
-interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 /** O que cabe em um pedido de plano. Riscar etapas é coisa de quem está fazendo. */
 const soOlha = (f: Ferramenta): boolean => f.soLeitura === true && f.nome !== MARCAR_ETAPAS;
@@ -745,6 +745,7 @@ export class Assistente {
     const r = await this.pensar(turno, texto);
     if (!r) return;
     if (r.calado) return this.calarSe(turno);
+    if (turno.naTela) r.texto = [r.texto, ...turno.naTela].join('\n\n---\n\n');
     this.guardar(turno, texto, r.texto, r.quem);
     this.responder(turno, r.texto, r);
   }
@@ -1070,8 +1071,10 @@ export class Assistente {
         coladas: () => this.coladas(turno),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
-        contar: (titulo) => { if (this.turno === turno) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo }); } });
+        contar: (titulo) => { if (this.turno === turno) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo }); },
+        andar: (etapas) => { if (this.turno === turno && !turno.etapas && !turno.rotina) this.d.emitir({ tipo: 'etapas', id: turno.id, etapas }); } });
       if (r.completar) turno.completar.push(r.completar);
+      if (r.naTela) (turno.naTela ??= []).push(r.naTela);
       if (solta && !f.soLeitura) turno.sozinho++;
       if (!f.quieta) turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
       if (r.externo) this.temExterno = true;
@@ -1153,7 +1156,7 @@ export class Assistente {
         turno.origem = 'ia';
         try {
           const x = await this.pensar(turno, `Passo da rotina "${r.nome}", que a pessoa salvou: ${passo}`);
-          if (x) { linhas.push(x.texto); emVoz.push(x.texto); }
+          if (x) { linhas.push([x.texto, ...(turno.naTela ?? [])].join('\n\n')); emVoz.push(x.texto); delete turno.naTela; }
         } catch (e) {
           if (!(e instanceof ErroProvedor)) throw e;
           falhou(e.message);

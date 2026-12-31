@@ -1,6 +1,6 @@
 import { ErroFerramenta } from '../../nucleo/ferramentas/registro';
 import { enderecoSeguro } from '../../nucleo/ferramentas/pc';
-import type { Baixado } from '../../nucleo/pagina';
+import { ACEITA, quantoBaixar, type Baixado } from '../../nucleo/pagina';
 import { QUEM_PEDE } from '../../nucleo/pesquisa';
 import { ErroDaPonte, type Ponte } from './ponte';
 
@@ -63,7 +63,6 @@ export function fetchDoAparelho(ponte: Ponte, publico = false, esperaMs = 0): ty
   };
 }
 
-const MAXIMO = 2 * 1024 * 1024;
 const FECHADO = 'Esse endereço fica em uma rede particular, então eu não abro.';
 
 /** Um GET sem cookie e sem nada da pessoa. Quem resolve o nome e recusa endereço da rede de casa é o aplicativo, em cada desvio. */
@@ -78,27 +77,28 @@ export async function baixarPagina(ponte: Ponte, url: string, sinal: AbortSignal
       if (u.port) throw new ErroFerramenta('Eu só abro páginas nas portas comuns da internet.');
       if (/(?:^|\.)(?:localhost|local|internal|lan|home|intranet)\.?$/i.test(u.hostname)) throw new ErroFerramenta(FECHADO);
       u.hash = '';
-      const r = await buscar(u.href, { signal: corte, redirect: 'manual', headers: { 'user-agent': QUEM_PEDE, accept: 'text/html,application/xhtml+xml,text/plain;q=0.9', 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.6' } });
+      const r = await buscar(u.href, { signal: corte, redirect: 'manual', headers: { 'user-agent': QUEM_PEDE, accept: ACEITA, 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.6' } });
       const tipo = (r.headers.get('content-type') ?? '').toLowerCase();
       const recusa = (texto: string) => { void r.body?.cancel(); return new ErroFerramenta(texto); };
       const para = r.headers.get('location');
       if ([301, 302, 303, 307, 308].includes(r.status) && para) { void r.body?.cancel(); atual = new URL(para, u).href; continue; }
       if (r.status !== 200) throw recusa(r.status === 401 || r.status === 403 || r.status === 429 ? 'Esse site não deixou eu ler a página.' : r.status === 404 || r.status === 410 ? 'Essa página não existe mais.' : `O site respondeu com o erro ${r.status}.`);
-      if (tipo && !/^(?:text\/(?:html|plain)|application\/xhtml\+xml)\b/.test(tipo)) throw recusa('Esse endereço não é uma página de texto, então não baixei.');
+      const maximo = quantoBaixar(tipo, u.href);
+      if (!maximo) throw recusa('Esse endereço não é uma página de texto, então não baixei.');
       const partes: Uint8Array[] = [];
       let total = 0;
       const leitor = r.body!.getReader();
-      while (total < MAXIMO) {
+      while (total < maximo) {
         const { done, value } = await leitor.read();
         if (done) break;
         partes.push(value);
         total += value.length;
       }
-      if (total >= MAXIMO) void leitor.cancel();
-      const dados = new Uint8Array(Math.min(total, MAXIMO));
+      if (total >= maximo) void leitor.cancel();
+      const dados = new Uint8Array(Math.min(total, maximo));
       let onde = 0;
       for (const p of partes) { dados.set(p.subarray(0, dados.length - onde), onde); onde += p.length; if (onde >= dados.length) break; }
-      return { endereco: u.href, tipo, dados, cortado: total >= MAXIMO };
+      return { endereco: u.href, tipo, dados, cortado: total >= maximo };
     }
     throw new ErroFerramenta('Esse endereço fica mandando de uma página para outra.');
   } catch (e) {

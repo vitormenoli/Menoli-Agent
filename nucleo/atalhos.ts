@@ -24,6 +24,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
   const pc = r.aparelho === undefined;
   const lista: Atalho[] = [
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
+    { id: 'pesquisar', dica: 'Lê várias páginas e escreve um relatório com as fontes', faz: { tipo: 'escrever', texto: 'Pesquisa a fundo sobre ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },

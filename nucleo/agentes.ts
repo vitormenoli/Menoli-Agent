@@ -109,7 +109,7 @@ export function interpretarAgentes(texto: string, agentes: readonly Agente[]): P
 }
 
 const DO_GRUPO: Record<'internet' | 'dia' | 'memoria', ReadonlySet<string>> = {
-  internet: new Set(['previsao_do_tempo', 'cotacao', 'pesquisar_na_web', 'ler_pagina', 'assistir_youtube']),
+  internet: new Set(['previsao_do_tempo', 'cotacao', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'assistir_youtube']),
   dia: new Set(['que_horas', 'calendario', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'criar_lembrete', 'listar_lembretes', 'criar_compromisso', 'remarcar', 'meu_dia', 'anotar', 'ler_notas']),
   memoria: new Set(['buscar_memoria', 'ver_criados', 'lembrar_fato']),
 };

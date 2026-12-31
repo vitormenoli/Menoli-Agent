@@ -50,6 +50,8 @@ export interface Contexto {
   chamar?(nome: string, args: Args): Promise<{ texto: string; erro: boolean }>;
   /** Conta na tela em que parte está. */
   contar?(titulo: string): void;
+  /** Mostra as partes de um trabalho demorado enquanto ele anda. Não vira a lista de etapas do pedido. */
+  andar?(etapas: Etapa[]): void;
   /** As imagens que a pessoa mandou neste pedido. Sem nenhuma, as últimas desta conversa. */
   coladas?(): { imagens: Imagem[]; agora: boolean };
   /** Roda os passos de uma rotina neste mesmo pedido. */
@@ -63,6 +65,8 @@ export interface Resultado {
   paraIa?: string;
   /** O que dizer em voz alta quando o texto é uma lista comprida. */
   fala?: string;
+  /** Vai inteiro para a tela, depois do que a IA disser, sem passar por ela. Não é lido em voz alta. */
+  naTela?: string;
   /** Resumo curto para o registro de atividades. Sem isto, usa o começo do texto. */
   resumo?: string;
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */

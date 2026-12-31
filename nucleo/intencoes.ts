@@ -29,6 +29,7 @@ import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
 import { interpretarConsulta } from './consultas';
 import { interpretarPrevia } from './previa';
+import { interpretarAFundo } from './aFundo';
 import { interpretarInternet } from './internet';
 import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
@@ -411,7 +412,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const consulta = interpretarConsulta(texto);
   if (consulta) return consulta;
-  const daInternet = interpretarInternet(texto);
+  const daInternet = interpretarAFundo(texto) ?? interpretarInternet(texto);
   if (daInternet) return daInternet;
   const paraAbrir = depois(new RegExp(`^${PODE}abr(?:[ae]|ir)(?: ai)? (?:uma |a )?(?:pesquisa|busca)(?: (?:no google|no navegador|na internet))? (?:de|do|da|sobre|por)\\b`));
   if (paraAbrir) return { acao: 'pesquisar', args: { termo: semGentileza(paraAbrir, true) || paraAbrir } };

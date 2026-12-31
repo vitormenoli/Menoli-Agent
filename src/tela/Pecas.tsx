@@ -1,3 +1,4 @@
+import { noLink } from '../../nucleo/marcas';
 import type { Foto } from '../../nucleo/midia';
 import type { Fonte } from '../../nucleo/internet';
 import { andamento, type Etapa } from '../../nucleo/etapas';
@@ -73,10 +74,11 @@ export function Escolha<T extends string>({ valor, opcoes, aoMudar, nome }: { va
   );
 }
 
-/** Só o domínio aparece junto do título: é o que diz se dá para confiar no link. */
-export function Fontes({ lista }: { lista: Fonte[] | undefined }) {
-  if (!lista?.length) return null;
-  return <ul className="fontes" aria-label="Fontes">{lista.map((f) => <li key={f.endereco}><a href={f.endereco} target="_blank" rel="noreferrer" title={f.endereco}><span>{f.titulo}</span><small>{new URL(f.endereco).hostname.replace(/^www\./, '')}</small></a></li>)}</ul>;
+/** Só o domínio aparece junto do título: é o que diz se dá para confiar no link. O que o texto já lista não repete. */
+export function Fontes({ lista, texto = '' }: { lista: Fonte[] | undefined; texto?: string }) {
+  const faltam = lista?.filter((f) => !texto.includes(`](${noLink(f.endereco)})`));
+  if (!faltam?.length) return null;
+  return <ul className="fontes" aria-label="Fontes">{faltam.map((f) => <li key={f.endereco}><a href={f.endereco} target="_blank" rel="noreferrer" title={f.endereco}><span>{f.titulo}</span><small>{new URL(f.endereco).hostname.replace(/^www\./, '')}</small></a></li>)}</ul>;
 }
 
 /** O que ele acabou de salvar, para conferir sem abrir o arquivo. */

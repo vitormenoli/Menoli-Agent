@@ -133,7 +133,7 @@ export class AplicativoDoCelular {
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDaInternet({
         ligada: () => this.cfg.internet, comIa: () => this.cfg.cerebro !== 'comandos',
-        buscar: (termo, sinal) => this.pesquisar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixarPagina(ponte, url, sinal)),
+        buscar: (termo, sinal) => this.pesquisar(termo, sinal), ler: async (url, sinal, max) => lerPagina(await baixarPagina(ponte, url, sinal), max),
         abrirPesquisa: (termo) => this.aparelho.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
       }),
       ...ferramentasDoCriador(async (url, sinal) => new TextDecoder().decode((await baixarPagina(ponte, url, sinal)).dados)),

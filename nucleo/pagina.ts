@@ -1,3 +1,5 @@
+import { textoDePdf } from './documentos/pdf';
+import { ErroFerramenta } from './ferramentas/registro';
 import type { Pagina } from './internet';
 
 export interface Baixado { endereco: string; tipo: string; dados: Uint8Array; cortado: boolean }
@@ -7,6 +9,14 @@ const MAX_TEXTO = 11_000;
 /** A leitura segura o servidor enquanto roda, então uma página feita para travar não passa disto. */
 const PRAZO_MS = 800;
 const MAX_TAG = 4000;
+const MEGA = 1024 * 1024;
+
+/** O que pedir a um site, na ordem do que eu leio melhor. */
+export const ACEITA = 'text/html,application/xhtml+xml,text/plain;q=0.9,application/pdf;q=0.8';
+/** Alguns sites entregam o PDF como um arquivo qualquer. */
+const ehPdf = (tipo: string, endereco: string): boolean => /^application\/(?:x-)?pdf\b/.test(tipo) || (/^(?:application|binary)\/octet-stream\b/.test(tipo) && /\.pdf$/i.test(new URL(endereco).pathname));
+/** Até quanto baixar. Zero: não é algo que eu leia. */
+export const quantoBaixar = (tipo: string, endereco: string): number => (ehPdf(tipo, endereco) ? 8 * MEGA : !tipo || /^(?:text\/(?:html|plain)|application\/xhtml\+xml)\b/.test(tipo) ? 2 * MEGA : 0);
 
 const CRUS = new Set(['script', 'style', 'title', 'textarea', 'noscript', 'template', 'svg', 'iframe', 'xmp', 'noembed', 'noframes']);
 const MOBILIA = new Set(['nav', 'footer', 'aside', 'form', 'button', 'select', 'dialog', 'menu', 'canvas', 'video', 'audio', 'object']);
@@ -108,10 +118,20 @@ function decodificar(b: Uint8Array, tipo: string): string {
   try { return new TextDecoder(nome).decode(b); } catch { return new TextDecoder().decode(b); }
 }
 
-export function lerPagina(b: Baixado): Pagina {
+function lerPdf(b: Baixado, max: number): Pagina {
+  let texto = '';
+  try { texto = arrumar(textoDePdf(b.dados)); } catch { /* um PDF estranho é o mesmo que um sem texto */ }
+  if (!texto) throw new ErroFerramenta('Esse PDF não tem um texto que eu consiga ler. Ele pode ser só imagem ou ter senha.');
+  let nome = new URL(b.endereco).pathname.split('/').at(-1) ?? '';
+  try { nome = decodeURIComponent(nome); } catch { /* fica como veio */ }
+  return { titulo: nome.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim(), endereco: b.endereco, texto: texto.slice(0, max), cortado: b.cortado || texto.length > max };
+}
+
+export function lerPagina(b: Baixado, max = MAX_TEXTO): Pagina {
+  if (ehPdf(b.tipo, b.endereco)) return lerPdf(b, max);
   const cru = decodificar(b.dados, b.tipo);
   let r = b.tipo.startsWith('text/plain') ? { titulo: '', texto: arrumar(cru) } : textoDoHtml(cru);
   // Uma tag que não fecha pode esconder a página inteira.
   if (r.texto.length < 200 && !b.tipo.startsWith('text/plain')) { const outra = textoDoHtml(cru, true); if (outra.texto.length > r.texto.length) r = outra; }
-  return { titulo: r.titulo, endereco: b.endereco, texto: r.texto.slice(0, MAX_TEXTO), cortado: b.cortado || r.texto.length > MAX_TEXTO };
+  return { titulo: r.titulo, endereco: b.endereco, texto: r.texto.slice(0, max), cortado: b.cortado || r.texto.length > max };
 }

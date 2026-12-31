@@ -1,6 +1,9 @@
+import { pesquisarAFundo } from '../aFundo';
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Pagina } from '../internet';
 import { videoDoYoutube } from '../midia';
+import { provedorPorId } from '../provedores/catalogo';
+import type { Uso } from '../provedores/tipos';
 import { ENDERECO_ESTRANHO, enderecoSeguro } from './pc';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
@@ -10,11 +13,15 @@ export interface Rede {
   /** Falso sem IA ou no modo sem censura: aí a pesquisa abre no navegador. */
   comIa(): boolean;
   buscar(termo: string, sinal: AbortSignal): Promise<{ quem: Buscador; achados: Achado[]; /** Por que não foi o buscador escolhido. */ falhou?: string }>;
-  ler(url: string, sinal: AbortSignal): Promise<Pagina>;
+  /** `max` é quanto do texto trazer, quando não basta o que cabe em uma resposta. */
+  ler(url: string, sinal: AbortSignal, max?: number): Promise<Pagina>;
   abrirPesquisa(termo: string): Promise<void> | void;
 }
 
 const DESLIGADA = 'A internet está desligada para mim. Para ligar, diga "pode usar a internet".';
+const TIPOS: Record<string, string> = { word: '.docx', pdf: '.pdf', markdown: '.md' };
+/** O que o Windows não aceita em nome de arquivo sai. */
+const nomeDoArquivo = (titulo: string): string => titulo.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '') || 'Pesquisa';
 const linha = (t: string, max: number) => t.replace(/\s+/g, ' ').trim().slice(0, max);
 
 export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
@@ -50,6 +57,50 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
           fala: `Achei ${achados.length} ${achados.length === 1 ? 'resultado' : 'resultados'}. O primeiro é ${achados[0]!.titulo}. Os links estão na tela.`,
           resumo: `${termo}, com ${NOMES_BUSCADORES[r.quem]}`, externo: true,
           fontes: achados.map(({ titulo, endereco }) => ({ titulo, endereco })),
+        };
+      },
+    },
+    {
+      nome: 'pesquisar_a_fundo', titulo: 'Pesquisa a fundo', sai: true, grupo: 'pc', nivel: 'livre', soLeitura: true,
+      descricao: 'Pesquisa a fundo um assunto: divide em perguntas, lê várias páginas da internet e escreve um relatório com as fontes. Leva de um a cinco minutos. Use quando a pessoa pedir pesquisa a fundo, completa ou detalhada, relatório da internet ou comparação de opções com várias fontes. Para uma pergunta simples, use pesquisar_na_web. O relatório já aparece inteiro na tela.',
+      parametros: esquema({
+        assunto: { type: 'string', description: 'O que a pessoa quer saber, completo, com o que ela disse que importa. Sem dados pessoais.', maxLength: 600 },
+        salvar: { type: 'string', enum: ['word', 'pdf', 'markdown'], description: 'Só se a pessoa pediu para salvar em um arquivo' },
+        pasta: { type: 'string', description: 'Onde salvar, se a pessoa disse. Vazio para Documentos.', maxLength: 400 },
+      }, ['assunto']),
+      executar: async (a, ctx) => {
+        if (!rede.ligada()) throw new ErroFerramenta(DESLIGADA);
+        const { pensar } = ctx;
+        if (!rede.comIa() || !pensar) throw new ErroFerramenta('Para uma pesquisa a fundo eu preciso de uma IA. Escolha uma em Configurações, na aba Cérebro.');
+        const assunto = linha(String(a.assunto), 600);
+        if (!assunto) throw new ErroFerramenta('Sobre o que é a pesquisa?');
+        const uso: Uso = { entrada: 0, saida: 0 };
+        const r = await pesquisarAFundo(assunto, {
+          buscar: (termo) => rede.buscar(termo, ctx.sinal), ler: (url, max) => rede.ler(url, ctx.sinal, max), seguro: (e) => enderecoSeguro(e)?.href ?? null,
+          pensar: async (sistema, texto) => {
+            const { passo } = await pensar({ sistema, mensagens: [{ papel: 'usuario', texto }], ferramentas: [], semPensar: true });
+            uso.entrada += passo.uso?.entrada ?? 0;
+            uso.saida += passo.uso?.saida ?? 0;
+            if (passo.uso?.custoUsd) uso.custoUsd = (uso.custoUsd ?? 0) + passo.uso.custoUsd;
+            return passo.texto;
+          },
+          mostrar: (e) => ctx.andar?.(e), contar: (t) => ctx.contar?.(t),
+          local: provedorPorId(ctx.deposito.ler().config.cerebro)?.grupo === 'local', hoje: ctx.agora().toLocaleDateString('pt-BR', { dateStyle: 'full' }), sinal: ctx.sinal,
+        });
+        conhecer(ctx.conversa, r.fontes.map((f) => f.endereco));
+        const fim = TIPOS[String(a.salvar ?? '')];
+        let salvou = '';
+        if (fim) {
+          const pasta = String(a.pasta ?? '').trim().replace(/[\\/]+$/, '');
+          const s = await ctx.chamar?.('criar_arquivo', { caminho: `${pasta ? `${pasta}/` : ''}${nomeDoArquivo(r.titulo)}${fim}`, conteudo: r.texto });
+          salvou = s && !s.erro ? s.texto : `Não salvei o arquivo${s ? `: ${s.texto}` : '.'}`;
+        }
+        const quantas = `${r.fontes.length} ${r.fontes.length === 1 ? 'fonte' : 'fontes'}`;
+        const texto = [r.texto, salvou].filter(Boolean).join('\n\n');
+        return {
+          texto, uso, externo: true, fontes: r.fontes, resumo: `${r.titulo}, com ${quantas}${salvou ? `. ${salvou}` : ''}`,
+          fala: [r.resumo, salvou, `O relatório completo está na tela, com ${quantas}.`].filter(Boolean).join(' '),
+          ...(ctx.origem === 'ia' ? { naTela: r.texto, paraIa: `O relatório abaixo já aparece inteiro para a pessoa, junto da sua resposta. Não repita nem resuma tudo: diga a conclusão em uma ou duas frases. Se ela pediu mais alguma coisa, faça agora.${salvou ? ` ${salvou}` : ''}\n\n${r.texto}` } : {}),
         };
       },
     },

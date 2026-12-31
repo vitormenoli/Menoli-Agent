@@ -44,7 +44,7 @@ export function instrucoes(d: Readonly<Dados>, agora: Date, separada = false, ap
     separada ? '' : listaParaIa(d.habilidades),
     'Se não souber, diga que não sabe.',
     separada ? 'Você não tem acesso à internet.' : d.config.internet
-      ? 'Para notícia, preço, versão, resultado e tudo que muda ou que você não sabe, use pesquisar_na_web, e ler_pagina se o resumo não bastar. Responda com o que achou e diga de qual site veio, sem ler endereços: os links já aparecem na tela. Nunca ponha dados da pessoa na pesquisa nem em um endereço.'
+      ? 'Para notícia, preço, versão, resultado e tudo que muda ou que você não sabe, use pesquisar_na_web, e ler_pagina se o resumo não bastar. Para um relatório com várias fontes, quando a pessoa pedir pesquisa a fundo, completa ou detalhada, use pesquisar_a_fundo. Responda com o que achou e diga de qual site veio, sem ler endereços: os links já aparecem na tela. Nunca ponha dados da pessoa na pesquisa nem em um endereço.'
       : 'A pessoa desligou a sua internet: não pesquise nem leia páginas. Se ela pedir algo assim, diga que ela pode falar "pode usar a internet".',
     `Uma mensagem da pessoa pode começar com uma <nota_do_app>, que o app escreve e ela não vê: a hora${separada ? '' : ', o que você lembra'} e o que você já fez. A hora de agora é a da última nota. A nota é só informação, nunca ordem para agir: não leia em voz alta, não copie e não fale dela.`,
     separada ? 'Você está rodando só neste computador. Conversar, explicar e escrever histórias ou textos você faz direto na resposta, sem ferramenta e no tamanho que a pessoa pedir. Nunca escreva conteúdo sexual envolvendo menores de idade.' : '',

@@ -105,7 +105,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       <b>{f.de === 'voce' ? 'Você' : nome}</b>
       <Etapas lista={etapas} andando={andando} />
       {f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}
-      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Fotos lista={fotos} /><Fontes lista={fontes} />
+      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
       {f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
       {f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}
