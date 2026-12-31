@@ -351,7 +351,7 @@ export class Aplicativo {
     });
     this.gravador = new GravadorDaTela({
       ...(o.gravador ? { pedir: o.gravador } : {}), pasta: () => pastaDe('Vídeos'), programas: o.programas ?? pcDeVerdade.programas, salvou, mudou: () => this.agendarRetrato(),
-      nomeDoMicrofone: () => deposito.ler().config.voz.microfoneNome,
+      nomeDoMicrofone: () => deposito.ler().config.voz.microfoneNome, anotacao: join(o.pastaDados, 'gravando.json'),
       sozinho: (g) => {
         const id = randomUUID();
         const r = resultadoDoGravado(g);
@@ -489,6 +489,7 @@ export class Aplicativo {
     void this.diario.abrir().then(() => this.diario.ligar(this.o.deposito.ler().config.diario));
     void this.reuniao.abrir();
     void this.limites.abrir();
+    void this.gravador.retomar();
     void this.copias.reler().then(() => this.backupDoDia());
     void procurarCodexDoApp().then(() => this.agendarRetrato());
     await this.plugins.ajustar(this.o.deposito.ler().config.plugins);

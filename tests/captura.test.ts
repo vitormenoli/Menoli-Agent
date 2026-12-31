@@ -271,7 +271,7 @@ describe('o serviço que grava', () => {
     expect([g.estado(), ordens.at(-1)]).toEqual([GRAVADOR_PARADO, { fazer: 'desistir', n: 1 }]);
     await abrir();
     acabar({ motivo: 'a gravação caiu.', mini: '<script>' });
-    expect(sozinhos).toMatchObject([{ motivo: 'a gravação caiu.', foto: { mini: '' } }]);
+    await vi.waitFor(() => expect(sozinhos).toMatchObject([{ motivo: 'a gravação caiu.', foto: { mini: '' } }]));
   });
   it('um clique no aviso para e conta', async () => {
     await abrir();
@@ -315,7 +315,7 @@ describe('o caminho inteiro, pelo servidor', () => {
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
     app = new Aplicativo({
       deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: join(pasta, 'dados'), pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(), jogoAberto: () => false,
-      areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, lugares: new LugaresFalsos(), sistema: 'win32', programas: async () => '',
+      areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, lugares: new LugaresFalsos(pasta, [], false), sistema: 'win32', programas: async () => '',
       tirarPrint: async () => cru(), copiarImagem: async (c) => { copiados.push(c); return true; }, gravador: (m) => { ordens.push(m as Record<string, unknown>); },
     });
     const porta = await app.iniciar(0);

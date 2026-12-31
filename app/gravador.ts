@@ -119,8 +119,8 @@ export class Gravador {
   private caiu(obra: Obra, motivo: string): void {
     if (this.obra !== obra) return;
     if (!obra.abriu) { this.f.aoServidor({ n: obra.o.n, erro: `Não consegui gravar: ${motivo}` }); return this.largar(obra); }
-    obra.arquivo.end();
-    this.acabar(obra, { motivo });
+    // O serviço mexe no arquivo logo depois do aviso: ele só sai com tudo já escrito.
+    obra.arquivo.end(() => this.acabar(obra, { motivo }));
   }
 
   private acabar(obra: Obra, r: { mini?: unknown; motivo?: unknown }): void {

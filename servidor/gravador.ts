@@ -1,8 +1,9 @@
-import { access, mkdir, statfs } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, mkdir, readFile, rm, statfs, writeFile } from 'node:fs/promises';
+import { basename, isAbsolute, join } from 'node:path';
 import { GRAVADOR_PARADO, nomeDaCaptura, VIDEO, type ConfigGravador, type EstadoGravador } from '../nucleo/captura';
 import type { Gravado, GravadorDeTela } from '../nucleo/ferramentas/captura';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import { indexarMp4 } from './mp4';
 import { gravadorAberto } from './webcam';
 
 /** O Windows pode demorar para entregar a tela e o som. */
@@ -29,9 +30,12 @@ interface Fontes {
   /** Parou sem ninguém pedir pela conversa: o limite, o disco, um clique no aviso ou uma falha. */
   sozinho?(g: Gravado): void;
   agora?(): number;
+  /** Onde fica anotado o vídeo que está sendo gravado, para terminar o índice dele se o aplicativo fechar no meio. */
+  anotacao?: string;
+  indexar?(caminho: string): Promise<boolean>;
 }
 
-interface Aberta { n: number; caminho: string; nome: string; pasta: string; minutos: number; desde: number; motivo: string }
+interface Aberta { n: number; caminho: string; nome: string; pasta: string; minutos: number; desde: number; motivo: string; acabando?: boolean }
 interface DoAplicativo { n?: unknown; abriu?: { monitor?: unknown; monitores?: unknown }; fim?: { bytes?: unknown; mini?: unknown; motivo?: unknown }; erro?: unknown; parar?: unknown }
 
 /** Uma gravação de cada vez. Quem grava e escreve o arquivo é o aplicativo; aqui ficam as travas, o tempo e o fim. */
@@ -80,6 +84,7 @@ export class GravadorDaTela implements GravadorDeTela {
       });
       const desde = this.hora();
       this.atual.desde = desde;
+      if (this.o.anotacao) await writeFile(this.o.anotacao, JSON.stringify({ caminho })).catch(() => undefined);
       this.mudar({ ...this.agora, etapa: 'gravando', desde, ate: desde + q.minutos * 60_000 });
       this.relogio = setInterval(() => void this.olhar(), OLHADA).unref();
       return { nome: this.atual.nome, ...r };
@@ -125,6 +130,19 @@ export class GravadorDaTela implements GravadorDeTela {
   private async outro(): Promise<string | null> { return gravadorAberto(await this.o.programas?.().catch(() => '') ?? ''); }
 
   /** A pasta pode não existir ainda: vale o disco dela. Sem resposta, não é motivo para recusar. */
+  /** O aplicativo fechou antes de terminar o índice do último vídeo: termina agora. Só vale para o que ele mesmo anotou. */
+  async retomar(): Promise<void> {
+    const { anotacao } = this.o;
+    if (!anotacao) return;
+    const cru = await readFile(anotacao, 'utf8').catch(() => null);
+    if (cru === null) return;
+    let caminho: unknown;
+    try { caminho = (JSON.parse(cru) as { caminho?: unknown }).caminho; } catch { /* anotação cortada */ }
+    if (typeof caminho === 'string' && isAbsolute(caminho) && /^Gravação .+\.mp4$/.test(basename(caminho)) && this.atual?.caminho !== caminho) await this.indexar(caminho);
+    if (!this.atual) await rm(anotacao, { force: true }).catch(() => undefined);
+  }
+  private async indexar(caminho: string): Promise<void> { await (this.o.indexar ?? indexarMp4)(caminho).catch(() => false); }
+
   private async livre(pasta: string): Promise<number> {
     if (this.o.livre) return this.o.livre(pasta);
     for (const p of [pasta, join(pasta, '..')]) try { const s = await statfs(p); return s.bavail * s.bsize; } catch { /* tenta a de cima */ }
@@ -141,23 +159,31 @@ export class GravadorDaTela implements GravadorDeTela {
     this.mudar({ ...this.agora, etapa: 'salvando' });
     this.o.pedir!({ fazer: 'parar', n: a.n });
     // Sem resposta, o que já foi gravado está no arquivo: o vídeo é escrito aos pedaços.
-    setTimeout(() => { if (this.atual === a) this.acabou({ bytes: 0 }); }, SALVAR).unref();
+    setTimeout(() => { if (this.atual === a) this.acabou({ bytes: 0 }, true); }, SALVAR).unref();
     return fim;
   }
 
-  private acabou(x: NonNullable<DoAplicativo['fim']>): void {
+  private acabou(x: NonNullable<DoAplicativo['fim']>, semResposta = false): void {
     const a = this.atual!;
-    const pedida = this.salvando;
+    if (a.acabando) return;
     if (!a.desde) return this.abrindo?.falha(new ErroFerramenta(typeof x.motivo === 'string' && x.motivo ? x.motivo : 'A gravação não começou.'));
     this.fechar();
     const motivo = a.motivo || (typeof x.motivo === 'string' ? x.motivo.slice(0, 300) : '');
     const mini = typeof x.mini === 'string' && x.mini.length <= MAX_MINI && /^\/9j\/[A-Za-z0-9+/]+=*$/.test(x.mini) ? x.mini : '';
     const g: Gravado = { caminho: a.caminho, nome: a.nome, ms: Math.max(0, this.hora() - a.desde), bytes: Number(x.bytes) || 0, foto: { nome: a.nome, mini, abrir: true }, ...(motivo ? { motivo } : {}) };
-    this.atual = null;
-    this.salvando = null;
-    this.o.salvou?.(a.caminho);
-    this.mudar(GRAVADOR_PARADO);
-    if (pedida) pedida.ok(g); else this.o.sozinho?.(g);
+    a.acabando = true;
+    const entregar = () => {
+      const pedida = this.salvando;
+      this.atual = null;
+      this.salvando = null;
+      this.o.salvou?.(a.caminho);
+      this.mudar(GRAVADOR_PARADO);
+      if (pedida) pedida.ok(g); else this.o.sozinho?.(g);
+    };
+    // Sem resposta, o aplicativo ainda pode estar escrevendo no arquivo: o índice fica para a próxima abertura.
+    if (semResposta) return entregar();
+    if (this.agora.etapa !== 'salvando') this.mudar({ ...this.agora, etapa: 'salvando' });
+    void this.indexar(a.caminho).then(async () => { if (this.o.anotacao) await rm(this.o.anotacao, { force: true }).catch(() => undefined); }).then(entregar);
   }
 
   private mudar(e: EstadoGravador): void { this.agora = e; this.o.mudou?.(); }
