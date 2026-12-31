@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import type { Alvo, JanelaVista, Vista } from '../../nucleo/maozinha';
 import { CSHARP } from '../../servidor/ferramentas/janelasWindows';
 import { CODIGO_DA_MAO, MexedorDoWindows } from '../../servidor/maozinhaWindows';
 import { powershell } from '../../servidor/processos';
+import { lerEstado } from './lerEstado';
 
 /** Uma janela com um de cada: botão, campo, senha, cartão, lista que rola e uma caixa que se arrasta. O teste manda por um arquivo. */
 const JANELA = String.raw`
@@ -65,7 +66,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
   const SEM_ADMIN = CSHARP.replace(' || alto != 0', '');
   const mao = new MexedorDoWindows(CODIGO_DA_MAO(SEM_ADMIN));
   const estado = () => {
-    const [pedido = '', um, dois, direito, texto = '', secretos = '', topo, caixa = '', pega = '', teclas = '', ativa = '', mouse = '', lugar = ''] = readFileSync(join(pasta, 'estado'), 'utf8').split('|');
+    const [pedido = '', um, dois, direito, texto = '', secretos = '', topo, caixa = '', pega = '', teclas = '', ativa = '', mouse = '', lugar = ''] = lerEstado(join(pasta, 'estado')).split('|');
     return { pedido, um: Number(um), dois: Number(dois), direito: Number(direito), texto, secretos, topo: Number(topo), caixa, pega, teclas, ativa, mouse, lugar };
   };
   // A janela escreve este arquivo o tempo todo, e o Windows recusa ler no instante da escrita.

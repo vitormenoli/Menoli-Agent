@@ -3,6 +3,7 @@ import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
 import { interpretarMini } from './mini';
+import { interpretarMinhaJanela } from './minhaJanela';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
 import { numeroDito } from './assunto';
@@ -99,6 +100,7 @@ const LADOS: Array<[RegExp, string]> = [
   [/ (?:d[oe]|n[oa]|para o|pro|a|pra|para a)? ?(?:lado (?:direito|da direita)|direita)(?: da tela)?$/, 'direita'],
   [/ (?:n[oa]|para [oa]|pr[oa]|em) (?:outr[oa]|segund[oa]) (?:monitor|tela)$/, 'outro_monitor'],
   [/ (?:(?:para|pra|na|a) (?:a )?)frente$/, 'frente'],
+  [/ (?:em |na |no |pra |para )?(?:modo )?(?:de )?tela (?:cheia|inteira)$/, 'tela_cheia'],
 ];
 const VERBO_JANELA = '(?:minimiz|maximiz|restaur|poe|ponha|por|coloc|bot|joga|mand|pass|mov|traz|traga|fech|encerr)';
 
@@ -143,6 +145,8 @@ function interpretarJanela(texto: string, n: string): Pedido | null {
   for (const [re, acao] of LADOS) {
     const m = re.exec(r);
     const janela = m && janelaFalada(resto.slice(0, Math.max(0, m.index - 1)));
+    // O vídeo em tela cheia é com o site, e não com uma janela.
+    if (janela && acao === 'tela_cheia' && /^(?:video|musica|filme|serie|jogo|aba|site|pagina|imagem|foto|print|live|apresentacao|slides?)\b/.test(normalizar(janela))) return null;
     if (janela) return { acao: 'mexer_janela', args: { janela, acao } };
   }
   return null;
@@ -255,6 +259,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const mini = interpretarMini(texto);
   if (mini) return mini;
+  const minhaJanela = interpretarMinhaJanela(texto);
+  if (minhaJanela) return minhaJanela;
 
   const edicao = interpretarEdicao(texto);
   if (edicao) return edicao;
@@ -367,6 +373,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (principal) return { acao: 'abrir_arquivo', args: { caminho: principal[1]! } };
     const arquivo = abrirArquivo(aberto);
     if (arquivo !== undefined) return arquivo;
+    // "abre a pasta", sem dizer qual: só a conversa sabe.
+    if (/^(?:(?:a|essa|esta|minha) )?pasta(?: (?:dele|dela|disso))?$/.test(normalizar(aberto))) return null;
     const daPasta = /^(?:(?:a|minha)\s+)?pasta\s+(?:d[eoa]s?\s+)?(?:(?:meus?|minhas?)\s+)?(\S.*)$/i.exec(aberto);
     if (daPasta) return { acao: 'abrir_arquivo', args: { caminho: daPasta[1]! } };
     // Programa de uma janela só, como o Discord, volta para a frente ao ser aberto de novo.

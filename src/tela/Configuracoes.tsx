@@ -663,14 +663,15 @@ function OpcoesDoGravador() {
   return (
     <>
       <h3>Prints e gravação da tela</h3>
-      <p className="dica">Diga "tira um print", "print da janela" ou "grava a tela". Os prints ficam em Imagens, na pasta Menoli, e os vídeos em Vídeos, na pasta Menoli. Nada disso vai para a IA sozinho.</p>
+      <p className="dica">Diga "tira um print", "print do outro monitor", "print do Discord" ou "grava a tela". Os prints ficam em Imagens, na pasta Menoli, e os vídeos em Vídeos, na pasta Menoli. Nada disso vai para a IA sozinho.</p>
       <Chave nome="Gravar a tela sem perguntar" dica='Só quando você pedir. Tudo que aparecer entra no vídeo, inclusive mensagens e senhas. Um aviso fica aceso no alto da janela, e "para de gravar" encerra.' ligada={c.gravarTela} aoMudar={(gravarTela) => configurar({ gravarTela })} />
       <Chave nome="Gravar o som do PC" dica="Entra tudo que tocar no computador, inclusive chamadas." ligada={g.som} aoMudar={(som) => mudar({ som })} />
       <Chave nome="Gravar o microfone" dica="Entra a sua voz, mesmo com a minha escuta no mudo." ligada={g.microfone} aoMudar={(microfone) => mudar({ microfone })} />
       <Campo nome="Monitor" dica="Contando da esquerda para a direita.">
-        <select value={g.monitor} onChange={(e) => mudar({ monitor: Number(e.target.value) })}>
+        <select value={g.monitor} onChange={(e) => mudar({ monitor: e.target.value === 'principal' ? 'principal' : Number(e.target.value) })}>
           <option value={0}>O que eu estiver usando</option>
-          {Array.from({ length: Math.max(4, g.monitor) }, (_, i) => <option key={i} value={i + 1}>Monitor {i + 1}</option>)}
+          <option value="principal">O principal do Windows</option>
+          {Array.from({ length: Math.max(4, Number(g.monitor) || 0) }, (_, i) => <option key={i} value={i + 1}>Monitor {i + 1}</option>)}
         </select>
       </Campo>
       <Campo nome="Qualidade do vídeo" dica="A alta pesa mais no PC e deixa o arquivo maior.">

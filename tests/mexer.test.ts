@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
@@ -284,7 +284,7 @@ describe('abrir o que ele criou', () => {
     const abertos: string[] = [];
     const lista = ferramentasDeArquivos(async (c) => { abertos.push(c); }, lugares, undefined, undefined, (b) => criados.filter((c) => c.toLowerCase().includes(b.toLowerCase())));
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { autonomo }); });
-    const usar = async (nome: string, args: Record<string, string | number>) => lista.find((f) => f.nome === nome)!.executar(args, { deposito, sinal: new AbortController().signal } as never);
+    const usar = async (nome: string, args: Record<string, string | number | boolean>, pedido = '') => lista.find((f) => f.nome === nome)!.executar(args, { deposito, sinal: new AbortController().signal, pedido, origem: 'ia' } as never);
     const pergunta = async (nome: string, args: Record<string, string | number>, externo = true) => lista.find((f) => f.nome === nome)!.exigeSempre?.(args, deposito.ler().config, { externo, pedido: '', conversa: 1, vistos: new Set() });
     return { abertos, usar, pergunta };
   };
@@ -298,6 +298,24 @@ describe('abrir o que ele criou', () => {
     expect(abertos).toEqual([padaria, nota, padaria, padaria]);
     await expect(usar('abrir_criado', { busca: 'xadrez' })).rejects.toThrow('Não achei nada que eu tenha criado');
     await expect(montar([]).usar('abrir_criado', {})).rejects.toThrow('Ainda não criei');
+  });
+  it('quem pede a pasta recebe a pasta, mesmo se a IA mandar abrir a foto', async () => {
+    mkdirSync(join(casa, 'Desktop', 'viagem'), { recursive: true });
+    const foto = por('Desktop/viagem/praia.png');
+    const { abertos, usar } = montar([foto]);
+    expect((await usar('abrir_criado', { pasta: true })).texto).toBe('Abrindo a pasta viagem, onde está praia.png.');
+    await usar('abrir_criado', { busca: 'praia' }, 'não, eu pedi a pasta');
+    await usar('abrir_arquivo', { caminho: 'Desktop/viagem/praia.png' }, 'abre a pasta onde ela está');
+    await usar('abrir_arquivo', { caminho: 'Desktop/viagem' }, 'abre a pasta viagem');
+    expect(abertos).toEqual(Array(4).fill(dirname(foto)));
+    await usar('abrir_criado', {}, 'abre a foto da pasta viagem');
+    expect(abertos.at(-1)).toBe(foto);
+  });
+  it('a pasta dos prints abre mesmo sem nenhum print guardado', async () => {
+    mkdirSync(join(casa, 'Pictures', 'Menoli'), { recursive: true });
+    const { abertos, usar } = montar([]);
+    await usar('abrir_criado', { busca: 'print', pasta: true });
+    expect(abertos).toEqual([join(casa, 'Pictures', 'Menoli')]);
   });
   it('acha arquivo pelo nome, e com dois iguais pergunta qual', async () => {
     const um = por('Downloads/contrato.pdf');

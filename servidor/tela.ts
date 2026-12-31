@@ -33,7 +33,7 @@ delegate bool F(IntPtr h,IntPtr l);public struct R{public int a,b,c,d;}
 [DllImport("user32.dll")]static extern bool EnumWindows(F f,IntPtr l);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out R r);
 [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out int v,int n);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out R v,int n);
-[DllImport("user32.dll")]public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+[DllImport("user32.dll")]public static extern bool SetProcessDpiAwarenessContext(IntPtr v);[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();
 public class J{public IntPtr Id;public string Titulo;public uint Pid;public int X,Y,W,H;}
 public static List<J> Ver(){var l=new List<J>();EnumWindows((h,_)=>{int k;if(!IsWindowVisible(h)||IsIconic(h))return true;if(DwmGetWindowAttribute(h,14,out k,4)==0&&k!=0)return true;
 var s=new StringBuilder(400);GetWindowText(h,s,400);R r;if(DwmGetWindowAttribute(h,9,out r,16)!=0)GetWindowRect(h,out r);uint p;GetWindowThreadProcessId(h,out p);if(s.Length>0&&r.c>r.a&&r.d>r.b)l.Add(new J{Id=h,Titulo=s.ToString(),Pid=p,X=r.a,Y=r.b,W=r.c-r.a,H=r.d-r.b});return true;},IntPtr.Zero);return l;}}

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 type Responder = (r: object) => void;
 /** O mínimo do Electron: nenhuma janela abre e nenhuma tela é gravada. */
 const falso = vi.hoisted(() => {
-  const telas = [{ id: 7, bounds: { x: 1920, y: 0 } }, { id: 5, bounds: { x: 0, y: 0 } }];
+  const telas = [{ id: 7, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } }, { id: 5, bounds: { x: 0, y: 0, width: 1920, height: 1080 } }];
   const sessoes: Array<Record<string, unknown>> = [];
   return { telas, janelas: [] as unknown[], sessoes, abre: true, ouvinte: null as ((e: object, m: unknown) => void) | null, acordado: 0 };
 });
@@ -27,7 +27,7 @@ vi.mock('electron', () => ({
   ipcMain: { on: (_c: string, f: (e: object, m: unknown) => void) => { falso.ouvinte = f; } },
   desktopCapturer: { getSources: async () => falso.telas.map((t) => ({ id: `screen:${t.id}`, display_id: String(t.id) })) },
   powerSaveBlocker: { start: () => ++falso.acordado, stop: () => { falso.acordado--; } },
-  screen: { getAllDisplays: () => [...falso.telas], getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => falso.telas[0] },
+  screen: { getAllDisplays: () => [...falso.telas], getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => falso.telas[0], getPrimaryDisplay: () => falso.telas[1] },
   session: { fromPartition: () => { const s: Record<string, unknown> = {}; for (const f of ['setPermissionRequestHandler', 'setPermissionCheckHandler', 'setDisplayMediaRequestHandler']) s[f] = (h: unknown) => { s[f.slice(3)] = h; }; falso.sessoes.push(s); return s; } },
 }));
 const { Gravador } = await import('../app/gravador');
@@ -51,7 +51,7 @@ it('grava em uma janela escondida, escreve os pedaços em ordem e solta tudo no 
   expect(j().ordens[0]).not.toContain(pasta);
   pagina({ fazer: 'abriu' });
   // O monitor do mouse, contando da esquerda para a direita.
-  expect([servidor.at(-1), g.ligado, falso.acordado]).toEqual([{ n: 1, abriu: { monitor: 2, monitores: 2 } }, true, 1]);
+  expect([servidor.at(-1), g.ligado, falso.acordado]).toEqual([{ n: 1, abriu: { monitor: 2, monitores: 2, lugar: 'da direita' } }, true, 1]);
   falso.ouvinte!({ sender: {} }, { fazer: 'pedaco', b: bytes('de outra página') });
   pagina({ fazer: 'pedaco', b: bytes('um ') }); pagina({ fazer: 'pedaco', b: bytes('dois') });
   g.pedirParaParar(); expect(servidor.at(-1)).toEqual({ parar: true });
@@ -98,4 +98,16 @@ it('a sessão só libera a tela pedida, uma vez, e o microfone só quando a pess
   caminho = join(pasta, 'outra.mp4');
   await gravar({ n: 2, microfone: true, som: true });
   expect([pode(falso.sessoes[1]!, j().webContents, 'media', ['audio']), pode(falso.sessoes[1]!, j().webContents, 'media', ['audio', 'video'])]).toEqual([true, false]);
+});
+
+it.each([['outro', 1, 'da esquerda'], ['principal', 1, 'da esquerda'], ['direita', 2, 'da direita'], [1, 1, 'da esquerda']])('monitor "%s"', async (monitor, numero, lugar) => {
+  await gravar({ monitor });
+  pagina({ fazer: 'abriu' });
+  expect(servidor.at(-1)).toEqual({ n: 1, abriu: { monitor: numero, monitores: 2, lugar } });
+});
+it('um monitor que não existe não abre janela nenhuma', () => {
+  g.receber({ fazer: 'gravar', n: 1, caminho, monitor: 3 });
+  g.receber({ fazer: 'gravar', n: 2, caminho, monitor: 'meio' });
+  expect(servidor).toEqual([{ n: 1, erro: 'Não existe o monitor 3. Este PC tem 2.' }, { n: 2, erro: 'Não existe esse monitor. Este PC tem 2.' }]);
+  expect(falso.janelas).toHaveLength(0);
 });

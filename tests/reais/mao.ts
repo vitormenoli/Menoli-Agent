@@ -1,11 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CSHARP } from '../../servidor/ferramentas/janelasWindows';
 import { CarregadorDoWindows, MAO_CSHARP } from '../../servidor/maoWindows';
 import { powershell } from '../../servidor/processos';
+import { lerEstado } from './lerEstado';
 
 /** Uma janela comum com um vidro por cima, que deixa o clique passar, como a legenda e o cursor da mão. O teste manda por um arquivo. */
 const JANELA = String.raw`
@@ -43,7 +44,7 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('levando
   // A máquina de testes roda tudo como administrador, e isso ele recusa. Só esta conferência sai, e o teste de baixo prova que ela existe.
   const SEM_ADMIN = CSHARP.replace(' || alto != 0', '');
   const mao = new CarregadorDoWindows(SEM_ADMIN + MAO_CSHARP);
-  const estado = () => { try { const [pedido = '', x, y, l, a, jeito = '', id = ''] = readFileSync(join(pasta, 'estado'), 'utf8').split('|'); return { pedido, lugar: [x, y, l, a].map(Number), jeito, id }; } catch { return { pedido: '', lugar: [], jeito: '', id: '' }; } };
+  const estado = () => { try { const [pedido = '', x, y, l, a, jeito = '', id = ''] = lerEstado(join(pasta, 'estado')).split('|'); return { pedido, lugar: [x, y, l, a].map(Number), jeito, id }; } catch { return { pedido: '', lugar: [], jeito: '', id: '' }; } };
   const pedir = async (fazer: string) => {
     const pedido = `${fazer} ${++n}`;
     await vi.waitFor(() => writeFileSync(join(pasta, 'pedido'), pedido), { timeout: 5000, interval: 20 });

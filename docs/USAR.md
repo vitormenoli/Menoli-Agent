@@ -338,6 +338,8 @@ Com uma IA na nuvem, o nome dos agentes, do projeto e da tarefa vão para ela qu
 
 Só no Windows por enquanto. Ele traz para a frente, minimiza, maximiza, volta ao tamanho normal, põe de um lado da tela ou no outro monitor.
 
+A janela dele também obedece: "fica em tela cheia", "sai da tela cheia", "vai pro outro monitor", "se minimiza", "fica do lado direito". A tecla F11 entra e sai da tela cheia.
+
 - Ele só mexe no programa que você disser. Se houver dois parecidos, pergunta qual.
 - Com várias janelas do mesmo programa, arruma a que você usou por último. Para fechar, mostra todas antes.
 - Fechar programa e fechar aba sempre perguntam. Ele nunca fecha à força, e não fecha OBS, editor de vídeo, programa do sistema nem a si mesmo.
@@ -414,9 +416,10 @@ Só no aplicativo, com uma webcam. Diga "o que eu estou segurando?", "essa camis
 
 Funciona no aplicativo para Windows.
 
-- **Print:** "tira um print", "print dessa janela", "print de todas as telas" ou "print do monitor 2". Ele salva em Imagens, na pasta Menoli, com a data no nome, e copia: é só colar com Ctrl+V. Nunca substitui um print antigo. "Desfaz" manda para a Lixeira.
-- **Vídeo:** "grava a tela", "grava a tela com o som do PC", "grava a tela com o microfone por 5 minutos", "grava a tela em alta qualidade" ou "grava o monitor 2". "Para de gravar" encerra e salva em Vídeos, na pasta Menoli, em MP4.
-- **Depois:** a miniatura aparece na conversa, com botões para abrir o arquivo ou a pasta. "Abre o print" e "abre a gravação" abrem o último. Dá para emendar: "edita esse print", "deixa a imagem em preto e branco".
+- **Print:** "tira um print", "print dessa janela", "print do Discord", "print do outro monitor", "print do monitor da direita", "print do monitor principal" ou "print de todas as telas". Ele salva em Imagens, na pasta Menoli, com a data no nome, e copia: é só colar com Ctrl+V. Nunca substitui um print antigo. "Desfaz" manda para a Lixeira.
+- **Vídeo:** "grava a tela", "grava a tela com o som do PC", "grava a tela com o microfone por 5 minutos", "grava a tela em alta qualidade" ou "grava o outro monitor". "Para de gravar" encerra e salva em Vídeos, na pasta Menoli, em MP4.
+- **Qual monitor:** com mais de um ligado, a resposta diz qual saiu. Se não era aquele, diga "não, o outro" e ele tira de novo. Os números contam da esquerda para a direita, e podem não ser os mesmos do Windows: "da direita", "da esquerda" e "principal" não confundem.
+- **Depois:** a miniatura aparece na conversa, com botões para abrir o arquivo ou a pasta. "Abre o print" e "abre a gravação" abrem o último. "Abre a pasta dos prints", ou só "abre a pasta" logo depois, abre a pasta. Dá para emendar: "edita esse print", "deixa a imagem em preto e branco".
 
 O print sai sem perguntar, porque foi você quem pediu e ele fica no PC. A IA só vê a imagem se você pedir para ela olhar. Se uma janela de senhas, banco, navegação privada ou da lista "Nunca olhar" estiver no print, ele não é salvo.
 

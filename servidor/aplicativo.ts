@@ -54,7 +54,8 @@ import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
-import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janelas';
+import { escolherJanelas, ferramentasDeJanelas, nomeDaJanela, type Janelas } from '../nucleo/ferramentas/janelas';
+import type { AcaoDaMinhaJanela, RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
 import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
@@ -150,6 +151,8 @@ export interface Opcoes {
   gravador?: (m: unknown) => void;
   /** Põe um print na área de transferência. Só o aplicativo faz. */
   copiarImagem?: (caminho: string) => Promise<boolean>;
+  /** Mexe na janela do próprio Menoli. Só o aplicativo sabe. */
+  minhaJanela?: (acao: AcaoDaMinhaJanela) => Promise<RespostaDaMinhaJanela>;
   /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
   tirarPrint?: TirarPrint;
   pastaWeb: string;
@@ -343,6 +346,13 @@ export class Aplicativo {
       cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
     });
+    const janelas = o.janelas ?? this.janelas;
+    /** "print do Discord": acha pelo nome do programa. Minimizada não tem imagem, então ela volta para a tela antes. */
+    const janelaParaPrint = async (programa: string) => {
+      const j = escolherJanelas(await janelas.listar(), programa)[0]!;
+      if (j.minimizada) { await janelas.mover(j, 'frente'); await new Promise((ok) => setTimeout(ok, 500)); }
+      return { id: j.id, nome: nomeDaJanela(j) };
+    };
     const pastaDe = async (qual: 'Imagens' | 'Vídeos') => join((await lugares.deCostume()).find((l) => l.nome === qual)!.caminho, 'Menoli');
     const salvou = (caminho: string) => { this.capturas.set(basename(caminho), caminho); };
     const impressora = new ImpressoraDoPc({
@@ -394,7 +404,7 @@ export class Aplicativo {
     });
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(o.janelas ?? this.janelas), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDoDia(), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -414,7 +424,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeCaptura({ impressora, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -440,7 +450,7 @@ export class Aplicativo {
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
       nomesPrivados: nomesDestePc(),
-      pequeno: () => this.aparelhos.pequeno === true,
+      pequeno: () => this.aparelhos.pequeno === true, acabouDeTirarPrint: () => impressora.acabouDeTirar(),
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       cerebros: () => this.cerebros(),
       telaAgora: (texto) => this.olhos.junto(texto), cameraAgora: (texto, sinal) => this.webcam.junto(texto, sinal),

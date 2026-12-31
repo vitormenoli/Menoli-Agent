@@ -36,14 +36,16 @@ interface Fontes {
 }
 
 interface Aberta { n: number; caminho: string; nome: string; pasta: string; minutos: number; desde: number; motivo: string; acabando?: boolean }
-interface DoAplicativo { n?: unknown; abriu?: { monitor?: unknown; monitores?: unknown }; fim?: { bytes?: unknown; mini?: unknown; motivo?: unknown }; erro?: unknown; parar?: unknown }
+/** O monitor que ele está gravando. `lugar`: "da direita", "de cima". */
+interface Onde { monitor: number; monitores: number; lugar: string }
+interface DoAplicativo { n?: unknown; abriu?: { monitor?: unknown; monitores?: unknown; lugar?: unknown }; fim?: { bytes?: unknown; mini?: unknown; motivo?: unknown }; erro?: unknown; parar?: unknown }
 
 /** Uma gravação de cada vez. Quem grava e escreve o arquivo é o aplicativo; aqui ficam as travas, o tempo e o fim. */
 export class GravadorDaTela implements GravadorDeTela {
   private n = 0;
   private atual: Aberta | null = null;
   private agora: EstadoGravador = GRAVADOR_PARADO;
-  private abrindo: { ok(m: { monitor: number; monitores: number }): void; falha(e: Error): void } | null = null;
+  private abrindo: { ok(m: Onde): void; falha(e: Error): void } | null = null;
   private salvando: { fim: Promise<Gravado>; ok(g: Gravado): void } | null = null;
   private relogio: NodeJS.Timeout | null = null;
 
@@ -60,7 +62,7 @@ export class GravadorDaTela implements GravadorDeTela {
     if (await this.livre(await this.o.pasta()) < LIVRE.comecar) throw new ErroFerramenta('Tem menos de 3 GB livres no disco dos vídeos. Libere espaço e peça de novo.');
   }
 
-  async comecar(q: ConfigGravador): Promise<{ nome: string; monitor: number; monitores: number }> {
+  async comecar(q: ConfigGravador): Promise<Onde & { nome: string }> {
     await this.conferir();
     const pasta = await this.o.pasta();
     let caminho = '';
@@ -77,7 +79,7 @@ export class GravadorDaTela implements GravadorDeTela {
     this.mudar({ etapa: 'abrindo', desde: 0, ate: 0, som: q.som, microfone: q.microfone });
     let prazo: NodeJS.Timeout | undefined;
     try {
-      const r = await new Promise<{ monitor: number; monitores: number }>((ok, falha) => {
+      const r = await new Promise<Onde>((ok, falha) => {
         this.abrindo = { ok, falha };
         prazo = setTimeout(() => falha(new ErroFerramenta('A gravação demorou demais para começar.')), ABRIR);
         this.o.pedir!({ fazer: 'gravar', n, caminho, monitor: q.monitor, som: q.som, microfone: q.microfone, qualMicrofone: q.microfone ? this.o.nomeDoMicrofone?.() ?? '' : '', lado: v.lado, quadros: v.quadros, taxa: v.taxa });
@@ -109,7 +111,7 @@ export class GravadorDaTela implements GravadorDeTela {
     const x = Object(m) as DoAplicativo;
     if (x.parar === true) return void this.pararPeloAviso();
     if (!this.atual || x.n !== this.atual.n) return;
-    if (x.abriu) this.abrindo?.ok({ monitor: Number(x.abriu.monitor) || 1, monitores: Number(x.abriu.monitores) || 1 });
+    if (x.abriu) this.abrindo?.ok({ monitor: Number(x.abriu.monitor) || 1, monitores: Number(x.abriu.monitores) || 1, lugar: typeof x.abriu.lugar === 'string' ? x.abriu.lugar.slice(0, 20) : '' });
     else if (typeof x.erro === 'string') this.abrindo?.falha(new ErroFerramenta(x.erro.slice(0, 300)));
     else if (x.fim) this.acabou(x.fim);
   }

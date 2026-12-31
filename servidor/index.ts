@@ -6,6 +6,7 @@ import { DepositoEmArquivo, gravarSeguro } from './armazenamento';
 import { PASTA_DADOS, PASTA_PLUGINS, prepararPastas } from './caminhos';
 import { Cofre } from './cofre';
 import { semConversa } from '../nucleo/erro';
+import { RESPOSTAS_DA_MINHA_JANELA, type AcaoDaMinhaJanela, type RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import { novoToken } from './seguranca';
 
 // Um erro que derruba o servidor ainda deixa uma linha no registro, sem nada da conversa.
@@ -58,12 +59,22 @@ const copiarImagem = (caminho: string): Promise<boolean> => new Promise((ok) => 
   copias.set(n, pronto);
   aoPai({ tipo: 'copiar-imagem', n, m: caminho });
 });
+const mexidas = new Map<number, (r: RespostaDaMinhaJanela) => void>();
+let mexida = 0;
+/** A janela do Menoli é do aplicativo: só ele a acha quando ela está pequena ou na bandeja. */
+const minhaJanela = (acao: AcaoDaMinhaJanela): Promise<RespostaDaMinhaJanela> => new Promise((ok) => {
+  const n = ++mexida;
+  const pronto = (r: RespostaDaMinhaJanela) => { clearTimeout(prazo); mexidas.delete(n); ok(r); };
+  const prazo = setTimeout(() => pronto('falhou'), 5000);
+  mexidas.set(n, pronto);
+  aoPai({ tipo: 'minha-janela', n, m: acao });
+});
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
 const token = novoToken();
 const app = new Aplicativo({
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
@@ -91,5 +102,6 @@ janela?.on('message', (m) => {
   else if (d?.tipo === 'maozinha') app.daMaozinha(d.m);
   else if (d?.tipo === 'gravador') app.doGravador(d.m);
   else if (d?.tipo === 'imagem-copiada') copias.get(d.n ?? 0)?.(d.sim === true);
+  else if (d?.tipo === 'mexi-na-janela') mexidas.get(d.n ?? 0)?.(RESPOSTAS_DA_MINHA_JANELA.find((r) => r === d.m) ?? 'falhou');
   else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();
 });

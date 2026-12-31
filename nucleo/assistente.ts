@@ -14,6 +14,8 @@ import { ErroFerramenta, type Ferramenta, type Registro, type Resultado } from '
 import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
 import { querVoltar } from './mini';
+import { soAPasta } from './captura';
+import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
 import { comNotas, escreverNota, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -37,6 +39,8 @@ export interface Dependencias {
   jogando?(): boolean;
   /** A janela dele está no modo mini, ou sumiu da tela. */
   pequeno?(): boolean;
+  /** Acabou de sair um print de um dos monitores: "não, o outro" é sobre ele. */
+  acabouDeTirarPrint?(): boolean;
   aprendendo?(): EtapaDeAprender;
   /** Está anotando uma reunião: as ordens curtas dela valem. */
   emReuniao?(): boolean;
@@ -170,8 +174,16 @@ export class Assistente {
     const reuniao = this.d.emReuniao?.() ? interpretarReuniao(texto, true) : null;
     if (reuniao) return [reuniao];
     if (this.d.pequeno?.() && querVoltar(texto)) return [{ acao: 'ajustar', args: { opcao: 'janela', valor: 'grande' } }];
+    if (this.d.acabouDeTirarPrint?.() && pedeOOutro(texto)) return [{ acao: 'tirar_print', args: { monitor: 'trocar' } }];
+    if (soAPasta(texto) && this.acabouDeCriar()) return [{ acao: 'abrir_criado', args: { pasta: true } }];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos);
     return pedido ? [pedido] : interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
+  }
+
+  /** Algo que ele criou há menos de dez minutos. */
+  private acabouDeCriar(): boolean {
+    const quando = this.d.registro.obter('abrir_criado') && this.d.deposito.lembrancas.criados()[0]?.quando;
+    return !!quando && Math.abs(this.agora().getTime() - new Date(quando.replace(' ', 'T')).getTime()) < 10 * 60_000;
   }
 
   comecarAoVivo(provedor: string): AoVivoNoAssistente {
@@ -475,7 +487,7 @@ export class Assistente {
       const r = await this.usar(turno, p.acao, p.args);
       if (turno.controle.signal.aborted) return;
       // "Abre o negócio lá" virou nome de programa e não existe. A IA tem a conversa e entende melhor.
-      if (r.erro && pedidos.length === 1 && ['abrir_programa', 'abrir_criado', 'ler_reuniao'].includes(p.acao) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
+      if (r.erro && pedidos.length === 1 && (['abrir_programa', 'abrir_criado', 'ler_reuniao'].includes(p.acao) || (p.acao === 'tirar_print' && p.args.programa !== undefined)) && this.d.deposito.ler().config.cerebro !== 'comandos') { turno.origem = 'ia'; return this.porIa(turno, texto); }
       if (r.paraIa) guardadas.set(falas.length, r.paraIa);
       falas.push(r.texto);
       if (r.fala) emVoz.push(r.fala);

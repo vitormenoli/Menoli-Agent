@@ -1,10 +1,11 @@
 import { BrowserWindow, desktopCapturer, ipcMain, powerSaveBlocker, screen, session, type Session } from 'electron';
 import { createWriteStream, unlink, type WriteStream } from 'node:fs';
 import { join } from 'node:path';
+import { emOrdem, lerQualMonitor, lugarDaTela, qualTela, UM_SO, type QualMonitor } from '../nucleo/monitores';
 
 interface Fontes { raiz: string; origem: string; anotar(linha: string): void; aoServidor(m: unknown): void; aoMudar(): void }
-interface Ordem { n: number; caminho: string; monitor: number; som: boolean; microfone: boolean; qualMicrofone: string; lado: number; quadros: number; taxa: number }
-interface Obra { j: BrowserWindow; o: Ordem; arquivo: WriteStream; bytes: number; abriu: boolean; criou: boolean; monitor: number; monitores: number; motivo: string; fechando: boolean; acordado: number; fim: Promise<void>; avisar(): void }
+interface Ordem { n: number; caminho: string; monitor: QualMonitor; som: boolean; microfone: boolean; qualMicrofone: string; lado: number; quadros: number; taxa: number }
+interface Obra { j: BrowserWindow; o: Ordem; arquivo: WriteStream; bytes: number; abriu: boolean; criou: boolean; monitor: number; monitores: number; lugar: string; motivo: string; fechando: boolean; acordado: number; fim: Promise<void>; avisar(): void }
 
 /** O vídeo que está saindo não pode segurar o aplicativo aberto para sempre. */
 const FECHAR = 3_000;
@@ -25,7 +26,7 @@ export class Gravador {
 
   receber(m: unknown): void {
     const p = Object(m) as Partial<Ordem> & { fazer?: string };
-    if (p.fazer === 'gravar') void this.comecar({ n: Number(p.n), caminho: String(p.caminho), monitor: Number(p.monitor) || 0, som: p.som === true, microfone: p.microfone === true, qualMicrofone: String(p.qualMicrofone ?? ''), lado: Number(p.lado) || 0, quadros: Number(p.quadros) || 30, taxa: Number(p.taxa) || 8_000_000 });
+    if (p.fazer === 'gravar') void this.comecar({ n: Number(p.n), caminho: String(p.caminho), monitor: lerQualMonitor(p.monitor) ?? 0, som: p.som === true, microfone: p.microfone === true, qualMicrofone: String(p.qualMicrofone ?? ''), lado: Number(p.lado) || 0, quadros: Number(p.quadros) || 30, taxa: Number(p.taxa) || 8_000_000 });
     else if (p.fazer === 'parar' && p.n === this.obra?.o.n) this.parar('');
     else if (p.fazer === 'desistir' && p.n === this.obra?.o.n) this.parar('');
   }
@@ -45,9 +46,13 @@ export class Gravador {
   private async comecar(o: Ordem): Promise<void> {
     if (this.obra) return this.f.aoServidor({ n: o.n, erro: 'Ainda estou salvando o vídeo anterior. Espere um instante.' });
     // A mesma ordem dos prints: da esquerda para a direita.
-    const telas = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
-    const alvo = o.monitor ? telas[o.monitor - 1] : telas.find((t) => t.id === screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id);
-    if (!alvo) return this.f.aoServidor({ n: o.n, erro: `Não existe o monitor ${o.monitor}. Este PC tem ${telas.length}.` });
+    const telas = screen.getAllDisplays().sort((a, b) => emOrdem(a.bounds, b.bounds));
+    const principal = screen.getPrimaryDisplay().id;
+    const medidas = telas.map((t) => ({ x: t.bounds.x, y: t.bounds.y, largura: t.bounds.width, altura: t.bounds.height, principal: t.id === principal }));
+    const onde = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id;
+    const indice = qualTela(medidas, o.monitor, telas.findIndex((t) => t.id === onde));
+    const alvo = telas[indice];
+    if (!alvo) return this.f.aoServidor({ n: o.n, erro: telas.length < 2 ? UM_SO : `Não existe ${typeof o.monitor === 'number' ? `o monitor ${o.monitor}` : 'esse monitor'}. Este PC tem ${telas.length}.` });
     const ses = this.sessao(o, String(alvo.id));
     const j = new BrowserWindow({
       show: false, skipTaskbar: true, title: 'Gravação do Menoli',
@@ -55,7 +60,7 @@ export class Gravador {
     });
     let avisar!: () => void;
     const fim = new Promise<void>((ok) => { avisar = ok; });
-    const obra: Obra = { j, o, arquivo: createWriteStream(o.caminho, { flags: 'wx' }), bytes: 0, abriu: false, criou: false, monitor: telas.indexOf(alvo) + 1, monitores: telas.length, motivo: '', fechando: false, acordado: -1, fim, avisar };
+    const obra: Obra = { j, o, arquivo: createWriteStream(o.caminho, { flags: 'wx' }), bytes: 0, abriu: false, criou: false, monitor: indice + 1, monitores: telas.length, lugar: lugarDaTela(medidas, indice), motivo: '', fechando: false, acordado: -1, fim, avisar };
     this.obra = obra;
     obra.arquivo.on('open', () => { obra.criou = true; });
     obra.arquivo.on('error', (e: NodeJS.ErrnoException) => { this.f.anotar(`[gravador] O arquivo falhou: ${e.code ?? 'erro'}.`); this.caiu(obra, e.code === 'ENOSPC' ? 'o disco encheu.' : 'não consegui escrever o vídeo no disco.'); });
@@ -98,7 +103,7 @@ export class Gravador {
       obra.abriu = true;
       // A tela apagada no meio deixaria o vídeo preto.
       obra.acordado = powerSaveBlocker.start('prevent-display-sleep');
-      this.f.aoServidor({ n: obra.o.n, abriu: { monitor: obra.monitor, monitores: obra.monitores } });
+      this.f.aoServidor({ n: obra.o.n, abriu: { monitor: obra.monitor, monitores: obra.monitores, lugar: obra.lugar } });
       this.f.aoMudar();
     } else if (p.fazer === 'fim') obra.arquivo.end(() => this.acabar(obra, { mini: p.mini, motivo: obra.motivo || p.motivo }));
     else if (p.fazer === 'falhou') { this.f.aoServidor({ n: obra.o.n, erro: String(p.texto).slice(0, 300) }); this.largar(obra); }

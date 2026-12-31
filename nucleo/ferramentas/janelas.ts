@@ -1,4 +1,5 @@
 import { esquema, type Args } from '../esquema';
+import { ehAMinhaJanela, FALAS_DA_MINHA_JANELA, PROBLEMAS_DA_MINHA_JANELA, type AcaoDaMinhaJanela, type RespostaDaMinhaJanela } from '../minhaJanela';
 import { normalizar } from '../texto';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
@@ -50,6 +51,9 @@ const processo = (j: Janela) => normalizar(j.processo);
 /** O nome para falar. Nunca usa o título, que pode ter sido escrito por uma página. */
 export const nomeDaJanela = (j: Janela): string => NOMES[processo(j)] ?? (j.nome.replace(/\.exe$/i, '').trim() || j.processo);
 
+/** O mesmo nome, só com o do executável: "chrome" vira "Google Chrome". */
+export const nomeDoPrograma = (exe: string): string => NOMES[normalizar(exe)] ?? exe;
+
 export const soAPessoaFecha = (j: Janela): boolean => SO_A_PESSOA_FECHA.test(processo(j)) || DO_SISTEMA.test(processo(j));
 
 function juntar(nomes: string[]): string {
@@ -95,7 +99,9 @@ const FALAS: Record<AcaoJanela, (n: string) => string> = {
   direita: (n) => `${n} do lado direito.`,
   outro_monitor: (n) => `${n} no outro monitor.`,
 };
-const NOMES_ACAO: Record<AcaoJanela, string> = { frente: 'trazer para a frente', minimizar: 'minimizar', maximizar: 'maximizar', restaurar: 'voltar ao tamanho normal', esquerda: 'pôr do lado esquerdo', direita: 'pôr do lado direito', outro_monitor: 'pôr no outro monitor' };
+/** Nos outros programas, o mais perto da tela cheia é ocupar o monitor: o atalho muda de um para o outro. */
+const NOS_OUTROS = { tela_cheia: 'maximizar', sair_da_tela_cheia: 'restaurar' } as const;
+const NOMES_ACAO: Record<AcaoDaMinhaJanela, string> = { tela_cheia: 'tela cheia', sair_da_tela_cheia: 'sair da tela cheia',  frente: 'trazer para a frente', minimizar: 'minimizar', maximizar: 'maximizar', restaurar: 'voltar ao tamanho normal', esquerda: 'pôr do lado esquerdo', direita: 'pôr do lado direito', outro_monitor: 'pôr no outro monitor' };
 
 function podeFechar(lista: Janela[]): Janela[] {
   const j = lista.find(soAPessoaFecha);
@@ -105,7 +111,8 @@ function podeFechar(lista: Janela[]): Janela[] {
 
 const semQuebra = (t: string) => t.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069]+/g, ' ').trim().slice(0, 100);
 
-export function ferramentasDeJanelas(pc: Janelas): Ferramenta[] {
+/** `minha`: a janela do próprio assistente, que só o aplicativo sabe mexer. */
+export function ferramentasDeJanelas(pc: Janelas, minha?: (acao: AcaoDaMinhaJanela) => Promise<RespostaDaMinhaJanela>): Ferramenta[] {
   // O que a confirmação mostrou, para fechar exatamente aquilo e nada que apareceu depois.
   const mostradas = new WeakMap<Args, Janela[]>();
   const nomeJanela = { type: 'string', description: 'Nome do programa, como "Discord" ou "Bloco de Notas"', maxLength: 100 } as const;
@@ -138,11 +145,18 @@ export function ferramentasDeJanelas(pc: Janelas): Ferramenta[] {
     },
     {
       nome: 'mexer_janela', titulo: 'Arrumar janela', grupo: 'pc', nivel: 'livre',
-      descricao: 'Traz para a frente, minimiza, maximiza, volta ao tamanho normal, põe de um lado da tela ou no outro monitor. Só a janela que a pessoa nomeou.',
+      descricao: 'Traz para a frente, minimiza, maximiza, volta ao tamanho normal, deixa em tela cheia, põe de um lado da tela ou no outro monitor. Só a janela que a pessoa nomeou. Para a sua própria janela ("fica em tela cheia", "vai pro outro monitor"), use janela "Menoli".',
       parametros: esquema({ janela: nomeJanela, acao: { type: 'string', description: 'O que fazer', enum: Object.keys(NOMES_ACAO) } }, ['janela', 'acao']),
-      detalhe: (a) => `${String(a.janela)}: ${NOMES_ACAO[a.acao as AcaoJanela]}`,
-      executar: async (a) => {
-        const acao = a.acao as AcaoJanela;
+      detalhe: (a) => `${String(a.janela)}: ${NOMES_ACAO[a.acao as AcaoDaMinhaJanela]}`,
+      executar: async (a, { deposito }) => {
+        const pedida = a.acao as AcaoDaMinhaJanela;
+        if (ehAMinhaJanela(String(a.janela), deposito.ler().config.nome)) {
+          if (!minha) throw new ErroFerramenta('Mexer na minha janela só funciona no aplicativo instalado.');
+          const r = await minha(pedida);
+          if (r) throw new ErroFerramenta(PROBLEMAS_DA_MINHA_JANELA[r]);
+          return { texto: FALAS_DA_MINHA_JANELA[pedida] };
+        }
+        const acao: AcaoJanela = pedida === 'tela_cheia' || pedida === 'sair_da_tela_cheia' ? NOS_OUTROS[pedida] : pedida;
         const j = escolherJanelas(await pc.listar(), String(a.janela))[0]!;
         const nome = nomeDaJanela(j);
         const { antes, ok } = await pc.mover(j, acao);
