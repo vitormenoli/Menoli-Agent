@@ -185,7 +185,7 @@ describe('permitir tudo', () => {
   it('por voz abre o cartão que explica, e só o clique liga', async () => {
     for (const [i, t] of ['ativa o modo permitir tudo', 'libera tudo', 'coloca no modo bypass'].entries()) await assistente.falar(String(i), t);
     expect(cartoes().map((c) => [c.titulo, c.botao])).toEqual(Array(3).fill(['Ligar o "Permitir tudo"', 'Permitir tudo']));
-    expect(cartoes()[0]!.detalhe).toContain('Só pergunto em dois casos');
+    expect(cartoes()[0]!.detalhe).toContain('Só pergunto antes de rodar um comando');
     expect(deposito.ler().config.autonomo).toBe('');
     responde = () => true;
     await assistente.falar('9', 'permite tudo');
