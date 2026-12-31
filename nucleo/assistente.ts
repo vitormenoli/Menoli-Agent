@@ -551,6 +551,8 @@ export class Assistente {
     let aberturas = 0;
     let agiu = false;
     let falhou = false;
+    /** O texto da última ferramenta que deu certo, para quando a IA age e não diz nada. */
+    let feito = '';
     /** O que ela disse antes da conferência. Já foi para a tela e para a voz. */
     let dito: string | null = null;
     for (let n = 0; n < passos; n++) {
@@ -571,7 +573,7 @@ export class Assistente {
           fala = '';
           continue;
         }
-        let final = fala || 'Fiquei sem resposta para isso.';
+        let final = fala || feito || 'Fiquei sem resposta para isso.';
         if (dito !== null) {
           const falta = depoisDeConferir(fala, texto, agiu, falhou);
           final = falta ? `${dito}\n\n${falta}` : dito;
@@ -602,6 +604,7 @@ export class Assistente {
         if (turno.controle.signal.aborted) return null;
         agiu = true;
         falhou ||= r.erro;
+        if (!r.erro && !r.externo) feito = (r.fala ?? r.texto).trim().slice(0, 600);
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
         resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: semNota(this.paraIa(r)) });

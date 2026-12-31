@@ -93,6 +93,12 @@ describe('na conversa', () => {
     await falar('me conta uma curiosidade sobre o mar');
     expect(JSON.stringify(pedidos.at(-1)!.mensagens)).not.toContain('Aviso do app');
   });
+  it('se age e não diz nada, a pessoa lê o que a ferramenta fez', async () => {
+    passos = [usar('pintar'), dizer('')];
+    expect(await falar()).toBe('Cor: verde.');
+    passos = [usar('quebrar'), dizer('')];
+    expect(await falar()).toBe('Fiquei sem resposta para isso.');
+  });
   it('quem usou a ferramenta não passa por isso', async () => {
     passos = [usar('pintar'), dizer('Mudei para verde.')];
     expect(await falar()).toBe('Mudei para verde.');
