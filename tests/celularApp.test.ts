@@ -175,6 +175,22 @@ describe('avisos marcados no sistema', () => {
     expect(new Date(a.find((x) => x.id === 'r-r-1')!.quando)).toEqual(new Date(2027, 0, 4, 8, 0));
     expect(a.find((x) => x.id === 'r-s')).toMatchObject({ repetir: 'diario' });
   });
+  it('de hora em hora e todo mês vão marcados um por um, porque o sistema não sabe repetir assim', () => {
+    const d = dadosVazios();
+    d.lembretes = [
+      { id: 'h', texto: 'água', quando: em(-30), avisado: false, cada: 60, entre: [8, 18] },
+      { id: 'm', texto: 'aluguel', quando: new Date(2027, 0, 31, 9, 0).toISOString(), avisado: false, repetir: 'mensal', noDia: 31 },
+      { id: 'd', texto: 'remédio', quando: em(60), avisado: false, repetir: 'diario' },
+    ];
+    const a = montarAvisos(d, agora);
+    const horas = a.filter((x) => x.id.startsWith('l-h')).map((x) => new Date(x.quando));
+    expect(horas).toHaveLength(24);
+    expect(horas.slice(0, 5)).toEqual([new Date(2026, 11, 31, 14, 30), new Date(2026, 11, 31, 15, 30), new Date(2026, 11, 31, 16, 30), new Date(2026, 11, 31, 17, 30), new Date(2027, 0, 1, 8, 0)]);
+    expect(new Set(a.map((x) => x.id)).size).toBe(a.length);
+    expect(a.filter((x) => x.id.startsWith('l-m')).map((x) => new Date(x.quando).toDateString())).toEqual([new Date(2027, 0, 31), new Date(2027, 1, 28), new Date(2027, 2, 31)].map((x) => x.toDateString()));
+    expect(a.find((x) => x.id === 'l-d')).toMatchObject({ repetir: 'diario' });
+    expect(a.filter((x) => x.repetir)).toHaveLength(1);
+  });
 });
 
 it('os ajustes do PC viram os do celular', () => {
