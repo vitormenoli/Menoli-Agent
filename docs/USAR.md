@@ -4,10 +4,11 @@
 
 | Você fala ou escreve | O que acontece |
 |---|---|
-| "me lembra de alongar daqui a 20 minutos" | Cria o lembrete e avisa na hora |
+| "me lembra de alongar daqui a 20 minutos", "me lembra dia 5 às 10h de pagar o boleto" | Cria o lembrete e avisa na hora |
 | "marca dentista amanhã às 9" | Coloca na agenda local |
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
+| "o que eu tenho amanhã?", "minha agenda da semana que vem" | Diz o que está marcado naquele dia ou período |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
 | "que erro é esse?", "resolve esse erro" | Pergunta, tira uma foto da tela e explica o que fazer: veja [Resolver um erro](#resolver-um-erro) |

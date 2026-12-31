@@ -1,4 +1,4 @@
-import { extrairQuando, falarQuando, horaDita } from '../datas';
+import { extrairQuando, falarQuando, horaDita, lerPeriodo, type Periodo } from '../datas';
 import { esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
@@ -46,6 +46,24 @@ export function resumoDeHoje(d: Readonly<Dados>, h: Date): string {
     if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
   }
   return partes.join(' ');
+}
+
+/** O que está marcado em outro dia ou em vários. Lembrete que repete entra em cada dia dele. */
+export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: Date): string {
+  const marcados = d.compromissos.map((c) => ({ quando: new Date(c.inicio), texto: c.titulo }));
+  for (const l of d.lembretes.filter((x) => !x.avisado)) {
+    const quando = new Date(l.quando);
+    const passo = l.repetir === 'diario' ? 1 : l.repetir === 'semanal' ? 7 : 0;
+    for (; quando < ate; quando.setDate(quando.getDate() + passo)) {
+      marcados.push({ quando: new Date(quando), texto: `lembrete de ${l.texto}` });
+      if (!passo) break;
+    }
+  }
+  const lista = marcados.filter((m) => m.quando >= de && m.quando < ate).sort((a, b) => a.quando.getTime() - b.quando.getTime());
+  const umDia = ate.getTime() - de.getTime() < 36 * 3_600_000;
+  if (!lista.length) return `${nome}: nada marcado.`;
+  const [mostra, resto] = [lista.slice(0, 12), lista.length - 12];
+  return `${nome}: ${enumerar(mostra.map((m) => `${m.texto}${umDia ? ` às ${hora(m.quando.toISOString())}` : `, ${falarQuando(m.quando, agora)}`}`))}${resto > 0 ? `, e mais ${resto}` : ''}.`;
 }
 
 export function ferramentasDoDia(): Ferramenta[] {
@@ -158,9 +176,14 @@ export function ferramentasDoDia(): Ferramenta[] {
     },
     {
       nome: 'meu_dia', titulo: 'Resumo do dia', grupo: 'dia', nivel: 'livre', soLeitura: true,
-      descricao: 'Resume compromissos, lembretes e tarefas de hoje e o próximo compromisso.', parametros: esquema(),
-      executar: (_a, { deposito, agora }) => {
+      descricao: 'Diz os compromissos, lembretes e tarefas de hoje, ou o que está marcado em outro dia ou na semana.',
+      parametros: esquema({ quando: { type: 'string', description: 'Outro dia ou período, como "amanhã", "sexta", "05/01" ou "semana que vem". Vazio: hoje', maxLength: 60 } }),
+      executar: (a, { deposito, agora }) => {
         const h = agora();
+        const quando = String(a.quando ?? '').trim();
+        const periodo = quando ? lerPeriodo(quando, h) : null;
+        if (quando && !periodo) throw new ErroFerramenta('Não entendi o dia. Diga, por exemplo, "amanhã", "sexta" ou "semana que vem".');
+        if (periodo && (periodo.ate.getTime() - periodo.de.getTime() > 36 * 3_600_000 || !mesmoDia(periodo.de.toISOString(), h))) return { texto: agendaDe(deposito.ler(), periodo, h) };
         return { texto: `${saudacao(h)}! ${resumoDeHoje(deposito.ler(), h) || 'Seu dia está livre: nada na agenda, nenhum lembrete e nenhuma tarefa.'}` };
       },
     },
