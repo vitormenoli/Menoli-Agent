@@ -54,7 +54,7 @@ const app = new Aplicativo({
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
   ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini } : {}),
-  ...(janela && process.platform === 'win32' ? { camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
+  ...(janela && process.platform === 'win32' ? { maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 // O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
@@ -78,5 +78,6 @@ janela?.on('message', (m) => {
   if (d?.tipo === 'sair') sair();
   else if (d?.tipo === 'mao') app.daCamera(d.m);
   else if (d?.tipo === 'webcam') app.daWebcam(d.m);
+  else if (d?.tipo === 'maozinha') app.daMaozinha(d.m);
   else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();
 });

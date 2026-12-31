@@ -7,6 +7,7 @@ import { CameraDaMao } from './mao';
 import { Mini } from './mini';
 import { Registro } from './registro';
 import { FotoDaWebcam } from './webcam';
+import { Maozinha } from './maozinha';
 
 const ATALHO = 'Control+Alt+M';
 const raiz = app.getAppPath();
@@ -20,6 +21,7 @@ let mini: Mini | null = null;
 let legenda: FaixaDaLegenda | null = null;
 let mao: CameraDaMao | null = null;
 let webcam: FotoDaWebcam | null = null;
+let maozinha: Maozinha | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -68,7 +70,7 @@ function daCasa(url: string): boolean {
 const contarModo = (): void => { janela?.webContents.send('mini-modo', mini !== null && mini.modo !== 'grande'); };
 const daPrincipal = (e: Electron.IpcMainEvent): boolean => janela !== null && e.sender === janela.webContents && e.senderFrame !== null && daCasa(e.senderFrame.url);
 
-const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || legenda?.ehDela(c) === true || mao?.ehDela(c) === true || webcam?.ehDela(c) === true;
+const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || legenda?.ehDela(c) === true || mao?.ehDela(c) === true || webcam?.ehDela(c) === true || maozinha?.ehDela(c) === true;
 /** As duas janelinhas que podem pedir a câmera. As duas só existem por pedido da pessoa. */
 const daCamera = (c: Electron.WebContents | null): boolean => mao?.ehDaCamera(c) === true || webcam?.ehDela(c) === true;
 const podeOuvirOPc = (c: Electron.WebContents | null): boolean => Date.now() < somDoPcAte && janela !== null && c === janela.webContents && daCasa(c.getURL());
@@ -131,8 +133,11 @@ async function iniciar(): Promise<void> {
   });
   legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   mao = new CameraDaMao({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'mao', m }), aoMudar: montarMenu, grande: () => janela });
-  webcam = new FotoDaWebcam({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }) });
-  ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(m); });
+  webcam = new FotoDaWebcam({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }), aoMudar: () => { montarMenu(); mostrarEscuta(); } });
+  servidor?.postMessage({ tipo: 'webcam', m: { sempre: 'pronto' } });
+  maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); montarMenu(); } });
+  ipcMain.on('maozinha-parar', (e) => { if (maozinha?.ehDela(e.sender)) maozinha.parar(); });
+  ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(e.sender, m); });
   ipcMain.on('mao-quadro', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.quadro(m); });
   ipcMain.on('legenda-contar', (e, m: unknown) => { if (daPrincipal(e)) legenda?.contar(m); });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
@@ -153,8 +158,10 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'erro') falha(new Error(m.texto));
       else if (m.tipo === 'mao') mao?.receber(m.m);
       else if (m.tipo === 'webcam') webcam?.receber(m.m);
+      else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'foto') {
         mini?.esconderDaFoto(m.sim === true);
+        maozinha?.esconderDaFoto(m.sim === true);
         // O Windows leva um instante para tirar a janelinha da imagem.
         if (m.sim) setTimeout(() => p.postMessage({ tipo: 'foto-pronta', n: m.n }), 50);
       }
@@ -163,6 +170,7 @@ function ligarServidor(): Promise<string> {
       servidor = null;
       mao?.fechar();
       webcam?.fechar();
+      maozinha?.fechar();
       if (codigo !== 0 && !saindo) registro.anotar(`[queda] O servidor saiu com o código ${codigo}.`);
       if (!pronto) falha(new Error('O assistente não conseguiu iniciar.'));
       else if (!saindo) falhar(`O assistente parou de repente (código ${codigo}). Abra de novo.`);
@@ -242,7 +250,7 @@ function icone(nome: string): Electron.NativeImage {
 /** O ícone muda enquanto o microfone está aberto, mesmo com a janela escondida. */
 function mostrarEscuta(): void {
   bandeja?.setImage(icone(escuta.ouvindo ? 'bandeja-ouvindo.png' : 'bandeja.png'));
-  bandeja?.setToolTip(`${escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado'}${vendoTela ? ' e vendo a tela' : ''}`);
+  bandeja?.setToolTip(`${escuta.ouvindo ? 'Menoli: ouvindo o microfone' : escuta.mutado ? 'Menoli: microfone mutado' : 'Menoli: microfone desligado'}${vendoTela ? ', vendo a tela' : ''}${webcam?.ligada ? ', com a câmera ligada' : ''}`);
   montarMenu();
 }
 
@@ -274,6 +282,8 @@ function montarMenu(): void {
     // Com a janela fechada na bandeja, a legenda continua por cima dos outros programas.
     ...(legenda?.ligada ? [{ label: 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
     ...(mao?.ligada ? [{ label: 'Desligar a câmera', click: () => mao?.sair('Câmera desligada.') }] : []),
+    ...(maozinha?.ligada ? [{ label: 'Parar de usar a tela', click: () => maozinha?.parar() }] : []),
+    ...(webcam?.ligada ? [{ label: 'Desligar a câmera', click: () => webcam?.desligar() }] : []),
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
     { type: 'separator' },
     {
@@ -299,6 +309,7 @@ async function encerrar(): Promise<void> {
   legenda?.fechar();
   mao?.fechar();
   webcam?.fechar();
+  maozinha?.fechar();
   bandeja?.destroy();
   app.exit(0);
 }

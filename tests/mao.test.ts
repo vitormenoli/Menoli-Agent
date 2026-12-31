@@ -122,14 +122,14 @@ describe('na área de trabalho', () => {
 });
 
 describe('por voz', () => {
-  const ligar = ['controla com a mão', 'Quero controlar as janelas com a mão', 'liga o controle com a mão', 'liga a câmera', 'liga a câmera pra eu usar a mão', 'deixa eu usar as mãos', 'modo mão', 'mover as janelas com as mãos', 'ativa o controle por gestos', 'controlar o pc com a mão pela webcam', 'pode ligar a webcam por favor'];
-  const desligar = ['desliga a câmera', 'desliga o controle com a mão', 'para de controlar com a mão', 'fecha a webcam', 'sai do modo mão', 'para de ver a minha mão', 'desliga a minha câmera'];
+  const ligar = ['controla com a mão', 'Quero controlar as janelas com a mão', 'liga o controle com a mão', 'liga a câmera pra eu usar a mão', 'deixa eu usar as mãos', 'modo mão', 'mover as janelas com as mãos', 'ativa o controle por gestos', 'controlar o pc com a mão pela webcam'];
+  const desligar = ['desliga o controle com a mão', 'para de controlar com a mão', 'sai do modo mão', 'para de ver a minha mão'];
   it('liga e desliga', () => {
     for (const f of ligar) expect(interpretarMao(f), f).toEqual({ acao: 'mao', args: { fazer: 'ligar' } });
     for (const f of desligar) expect(interpretarMao(f), f).toEqual({ acao: 'mao', args: { fazer: 'desligar' } });
   });
   it('não confunde com outros assuntos', () => {
-    for (const f of ['me dá uma mão com esse código', 'qual a melhor câmera para gravar vídeo?', 'abre a pasta câmera', 'escreve à mão', 'liga a câmera do carro', 'não desliga a câmera', 'fecha o Chrome', 'quanto custa uma webcam']) expect(interpretarMao(f), f).toBeNull();
+    for (const f of ['me dá uma mão com esse código', 'qual a melhor câmera para gravar vídeo?', 'abre a pasta câmera', 'escreve à mão', 'liga a câmera do carro', 'não desliga a câmera', 'liga a câmera', 'desliga a câmera', 'fecha o Chrome', 'quanto custa uma webcam']) expect(interpretarMao(f), f).toBeNull();
   });
   it('ajusta a velocidade e troca de câmera', () => {
     expect(interpretarMao('deixa a mão mais rápida')).toEqual({ acao: 'ajustar', args: { opcao: 'mao', valor: 'mais rapida' } });

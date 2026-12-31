@@ -13,6 +13,8 @@
 | "que erro é esse?", "resolve esse erro" | Pergunta, tira uma foto da tela e explica o que fazer: veja [Resolver um erro](#resolver-um-erro) |
 | "vê minha tela sempre" | Depois do seu clique, olha a tela na hora quando você fala dela: veja [Ver a sua tela](#ver-a-sua-tela) |
 | "o que eu estou segurando?", "me vê pela câmera" | Tira uma foto da webcam e responde: veja [Olhar pela câmera](#olhar-pela-câmera) |
+| "liga a câmera", "desliga a câmera" | Deixa a câmera aberta, com um aviso aceso, para ele ver você na hora |
+| "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
@@ -176,7 +178,7 @@ Experimental, e só no aplicativo para Windows, com uma webcam. Diga "quero cont
 
 A mão não clica, não digita e não fecha nada. Ele não pega janela em tela cheia, do sistema nem de programa aberto como administrador.
 
-Enquanto a câmera estiver ligada, uma janelinha no canto da tela mostra o desenho da mão e o botão **Desligar**. Também dá para dizer "desliga a câmera" ou usar o menu do ícone perto do relógio. Sem ver nenhuma mão por 10 minutos, ela desliga sozinha.
+Enquanto a câmera estiver ligada, uma janelinha no canto da tela mostra o desenho da mão e o botão **Desligar**. Também dá para dizer "desliga a câmera", que fecha a que estiver aberta, ou usar o menu do ícone perto do relógio. Sem ver nenhuma mão por 10 minutos, ela desliga sozinha.
 
 Fique de frente, com a mão inteira na imagem e bem iluminada. Se o cursor andar pouco ou demais, diga "mão mais rápida" ou "mão mais devagar". Com mais de uma câmera, diga "usa a outra câmera". Se o OBS já estiver usando a webcam, ligue a câmera virtual dele e troque para ela. Tudo isso fica em **Configurações**, na aba **Tela**.
 
@@ -396,6 +398,24 @@ Só no aplicativo, com uma webcam. Diga "o que eu estou segurando?", "essa camis
 - Depois da primeira vez, ele olha direto quando você fala da câmera ou de você. Se a ideia de olhar for da IA, ele pergunta.
 - A foto vai para a IA que você estiver usando e não é gravada neste PC. OpenCode, Codex e a conversa ao vivo não recebem fotos.
 - Para desligar, diga "desliga ver pela câmera" ou use **Configurações**, na aba **Tela**. Se o OBS já estiver usando a webcam, ligue a câmera virtual dele e diga "usa a outra câmera".
+
+**Câmera sempre ligada.** Diga "liga a câmera" ou "deixa a câmera sempre ligada". Um cartão explica e pede um clique. Depois disso, ela fica aberta, com a luz acesa, e quando você fala de você ou do que está mostrando a foto já vai junto, sem janelinha e sem pergunta. A IA também pode olhar quando isso ajuda no pedido. Entre um pedido e outro, nenhuma imagem é guardada nem sai do PC.
+
+- Uma câmera acesa no alto da janela mostra que está ligada. Tracejada, ela está esperando: passe o mouse para ver o motivo.
+- "Desliga a câmera", um clique nesse aviso ou o menu do ícone perto do relógio desligam na hora.
+- Quando o OBS, o Streamlabs, o XSplit, o Camtasia, o Bandicam ou o aplicativo Câmera abre, ele solta a webcam em até 5 segundos e liga de novo quando o programa fecha. "Liga a câmera" traz ela de volta antes disso. Outros programas de chamada, como o Zoom, não são reconhecidos: se um deles não abrir a webcam, diga "desliga a câmera".
+- No modo sem censura, e com uma IA que não vê imagens, a câmera fecha.
+
+### Usar a tela por você
+
+Experimental, e só no aplicativo para Windows. Diga o que quer: "clica em Salvar", "rola a página para baixo", "abre o YouTube e pausa o vídeo", "arrasta essa janela para a esquerda", "usa o mouse e muda o tema do site". Na primeira vez aparece um cartão. Uma luvinha branca aparece na tela, vai até o lugar e faz, com uma faixa que diz o que ele está fazendo.
+
+- **Parar.** Esc, o botão **Parar** da faixa, mexer no mouse ou dizer "para".
+- **Ele vê fotos da tela** a cada passo, e elas vão para a IA que você estiver usando. Vale a sua lista de "nunca olhar", e janelas de senha e de banco ficam fora.
+- **Pergunta sempre** antes de comprar, dar permissão, instalar ou baixar, desligar uma proteção e mexer com uma conta, até com o "Permitir tudo". Também pergunta antes de apagar, enviar, publicar ou curtir, a não ser que você tenha pedido exatamente isso com o "Permitir tudo" ligado.
+- **Nunca** escreve senha, número de cartão ou código, não resolve captcha, não escreve em terminal e não mexe em janela de administrador nem na dele mesmo.
+- **Ritmo.** Cada passo com IA leva alguns segundos, conforme a IA. Pedidos diretos, como "clica em Salvar", não precisam dela. Jogo de reflexo não dá; jogo de turno, sim. Jogo online com proteção contra trapaça pode punir a sua conta por mouse automático: não use nele.
+- Para desligar, diga "para de usar o mouse" ou use **Configurações**, na aba **Tela**.
 
 ### Resolver um erro
 

@@ -10,8 +10,8 @@ export const motivo = (e: unknown): string => {
 };
 
 /** A primeira que abrir. Quem pediu "a outra câmera" recebe aquela, ou o motivo de ela não abrir. */
-export async function abrirCamera(qual: number, tamanho: { width: number; height: number }): Promise<MediaStream> {
-  const abrir = (deviceId?: string): Promise<MediaStream> => navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: tamanho.width }, height: { ideal: tamanho.height }, frameRate: { ideal: 30 }, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } });
+export async function abrirCamera(qual: number, tamanho: { width: number; height: number }, quadros = 30): Promise<MediaStream> {
+  const abrir = (deviceId?: string): Promise<MediaStream> => navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: tamanho.width }, height: { ideal: tamanho.height }, frameRate: { ideal: quadros }, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } });
   const listar = async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.deviceId);
   let todas = await listar();
   if (!todas.length) {

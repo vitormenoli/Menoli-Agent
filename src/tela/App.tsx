@@ -25,6 +25,8 @@ import { BolinhaDosLimites } from './Limites';
 import { FaixaMao, PedidoDaMao } from './Mao';
 import { FaixaReuniao, Reuniao } from './Reuniao';
 
+/** O que o aviso da câmera quer dizer agora. */
+const NA_CAMERA = (c: { etapa: string; motivo: string }): string => (c.etapa === 'ligada' ? 'Câmera ligada: vejo você quando o assunto é você ou o que você mostra.' : c.etapa === 'abrindo' ? 'Abrindo a câmera.' : c.motivo);
 const NOMES = { dormindo: 'Em espera', ouvindo: 'Ouvindo', pensando: 'Pensando', falando: 'Falando', trabalhando: 'Trabalhando', erro: 'Algo deu errado' };
 
 function Palco() {
@@ -402,6 +404,9 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <BotaoAutonomo />
               {retrato.config.verTela && retrato.config.telaSempre && !retrato.demonstracao && retrato.semCensura.estado === 'desligado' && (
                 <button className="olhando" aria-label="Vejo a sua tela quando o assunto é ela. Clique para desligar" title="Vejo a sua tela quando o assunto é ela. Clique para desligar" onClick={() => enviar({ tipo: 'parar_de_ver' })}><Icone n="olho" /></button>
+              )}
+              {retrato.camera.etapa !== 'desligada' && (
+                <button className={`olhando${retrato.camera.etapa === 'ligada' ? '' : ' esperando'}`} aria-label={`${NA_CAMERA(retrato.camera)} Clique para desligar`} title={`${NA_CAMERA(retrato.camera)} Clique para desligar`} onClick={() => configurar({ cameraSempre: false })}><Icone n="camera" /></button>
               )}
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>

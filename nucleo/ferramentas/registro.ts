@@ -1,6 +1,6 @@
 import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
-import type { Imagem, Uso } from '../provedores/tipos';
+import type { Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import type { Habilidade } from '../habilidades';
@@ -24,6 +24,14 @@ export interface Contexto {
   habilidade?(h: Habilidade | null): boolean;
   /** O pedido veio do celular: não adianta mostrar nada na tela do PC. */
   deLonge?: true;
+  /** Uma ida e volta à IA em uso, para uma ferramenta que trabalha olhando. Sem reserva: o ok da pessoa foi para esta IA. */
+  pensar?(p: Pick<PedidoPasso, 'sistema' | 'mensagens' | 'ferramentas' | 'semPensar'>): Promise<{ passo: Passo; id: string }>;
+  /** Mostra um cartão no meio do trabalho. */
+  perguntar?(p: { titulo: string; detalhe: string; motivo?: string; botao?: string }): Promise<boolean>;
+  /** Usa outra ferramenta em nome da IA, com todas as travas dela. */
+  chamar?(nome: string, args: Args): Promise<{ texto: string; erro: boolean }>;
+  /** Conta na tela em que parte está. */
+  contar?(titulo: string): void;
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
 }
@@ -98,7 +106,7 @@ export interface Ferramenta {
   pronta?(): boolean;
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
-  /** A pessoa já deixou, com um clique, para este tipo de pedido: não pergunta de novo. O que ela bloqueou continua bloqueado. */
+  /** A pessoa já deixou, com um clique, e este pedido é dela: não pergunta de novo, nem com conteúdo de fora na conversa. O que ela bloqueou continua bloqueado. */
   liberada?(args: Args, config: Readonly<Config>, quando: Quando): boolean;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
   exige?(args: Args, config: Readonly<Config>, quando?: Quando): string | null | Promise<string | null>;

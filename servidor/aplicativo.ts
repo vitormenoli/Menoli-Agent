@@ -45,6 +45,8 @@ import { ferramentasDaCamera } from '../nucleo/ferramentas/camera';
 import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
 import { MaoDoPc } from './mao';
 import { WebcamDoPc } from './webcam';
+import { MaozinhaDoPc } from './maozinha';
+import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
@@ -134,6 +136,10 @@ export interface Opcoes {
   semMini?: (sim: boolean) => Promise<void>;
   /** A parte do aplicativo que abre a câmera para o controle com a mão. Fora do aplicativo para Windows, não existe. */
   camera?: { mandar(m: unknown): void; /** Pede uma foto da webcam à janelinha do aplicativo. */ foto(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
+  /** Trocado nos testes: os programas abertos, no formato do tasklist. */
+  programas?: () => Promise<string>;
+  /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
+  maozinha?: (m: unknown) => void;
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -253,6 +259,7 @@ export class Aplicativo {
   private somDaLegenda: WebSocket | null = null;
   private readonly mao: MaoDoPc;
   private readonly webcam: WebcamDoPc;
+  private readonly maozinha: MaozinhaDoPc;
   private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
   private readonly limites: LimitesDoPc;
@@ -317,8 +324,12 @@ export class Aplicativo {
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Controlar com a mão', texto, falar: false, tom }),
     });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
-    this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });
-    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera });
+    this.maozinha = new MaozinhaDoPc({
+      cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
+      ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
+    });
+    this.olhos = new OlhosDoPc({ ...(o.maozinha ? { rapida: this.maozinha.fotografar } : {}), cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });
+    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera, cfg: () => deposito.ler().config, semVez: () => this.semCensura.estado !== 'desligado', programas: o.programas ?? pcDeVerdade.programas, mudou: () => this.agendarRetrato(), desligou: () => void this.naFila(() => this.configurar({ cameraSempre: false })) });
     this.midia = new MidiaDoPc({
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
@@ -355,7 +366,7 @@ export class Aplicativo {
         semPoder: () => this.semReuniao(), terminar: () => void this.reuniao.terminar(), pausar: () => this.reuniao.pausar(), continuar: () => { if (!this.sonsDaReuniao.size) throw new ErroFerramenta('A tela que ouvia a reunião fechou. Clique em Continuar para eu voltar a ouvir.'); this.reuniao.continuar(); }, salvou: () => this.reuniao.descartar(),
       }),
       ...ferramentasDeLimites({
-        lista: () => this.limites.lista(), olhar: (ids) => this.limites.olhar(ids), cerebro: () => deposito.ler().config.cerebro,
+        lista: () => this.limites.lista(), olhar: async (ids) => { if (this.semCensura.estado === 'desligado') await this.limites.olhar(ids); }, cerebro: () => deposito.ler().config.cerebro,
         prontas: () => this.cerebros().filter((c) => c.pronto && c.nuvem).map((c) => ({ id: c.id, nome: nomeDe(c.id) })),
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
@@ -367,7 +378,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -396,7 +407,7 @@ export class Aplicativo {
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       cerebros: () => this.cerebros(),
-      telaAgora: (texto) => this.olhos.junto(texto),
+      telaAgora: (texto) => this.olhos.junto(texto), cameraAgora: (texto, sinal) => this.webcam.junto(texto, sinal),
       semCensura: () => {
         if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
         return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
@@ -522,7 +533,7 @@ export class Aplicativo {
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
       donoDoCelular: () => this.celular.estado().dono,
-      temCamera: () => this.webcam.existe,
+      temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -549,6 +560,7 @@ export class Aplicativo {
     const corte = new AbortController();
     this.ligandoLivre = corte;
     this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
+    this.webcam.ajustar();
     this.agendarRetrato();
     // O modelo carrega primeiro: a voz da placa só volta se ainda couber, senão fica a leve.
     this.vozEstudio.fechar();
@@ -565,6 +577,7 @@ export class Aplicativo {
     } catch (e) {
       if (corte.signal.aborted) return;
       this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
+      this.webcam.ajustar();
       this.vozEstudio.reservar(false);
       aviso(e instanceof ErroProvedor ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'O modelo demorou demais para carregar.' : 'Não consegui ligar.');
     } finally {
@@ -579,6 +592,7 @@ export class Aplicativo {
     this.ligandoLivre?.abort();
     this.ligandoLivre = null;
     this.semCensura = { modelo: '', estado: 'desligado', ferramentas: false };
+    this.webcam.ajustar();
     this.vozEstudio.reservar(false);
     this.assistente.desligarSemCensura();
     this.emitir({ tipo: 'conversa_limpa' });
@@ -709,10 +723,12 @@ export class Aplicativo {
     this.resumindo?.abort();
     this.legenda.parar();
     this.mao.parar();
+    this.webcam.fechar();
     const reuniao = this.reuniao.fechar();
     this.celular.fechar();
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
+    this.maozinha.fechar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.servicos.cancelarTodos();
     this.vozes.cancelar();
@@ -877,6 +893,7 @@ export class Aplicativo {
   /** O que a parte do aplicativo com a câmera conta. */
   daCamera(m: unknown): void { this.mao.receber(m); }
   daWebcam(m: unknown): void { this.webcam.receber(m); }
+  daMaozinha(m: unknown): void { this.maozinha.receber(m); }
   private semMao(): string { return this.o.camera ? '' : 'Controlar com a mão funciona no aplicativo para Windows.'; }
 
   /** Por que não dá para ligar a legenda agora. Vazio quando dá. */
@@ -1031,12 +1048,13 @@ export class Aplicativo {
         const imagens = conferirImagens(m.imagens);
         if (!texto(m.texto, MAX_ESCRITO) || !anexos || !imagens) return responder({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
         this.aquecerVoz();
+        this.maozinha.aquecer();
         return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
       case 'confirmar': if (texto(m.id)) this.assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
-      case 'olhar_limites': return this.limites.olhar(['claude-code', 'codex']);
+      case 'olhar_limites': return this.semCensura.estado === 'desligado' ? this.limites.olhar(['claude-code', 'codex']) : undefined;
       case 'aprender':
         try {
           if (m.fazer === 'comecar') await this.aprendiz.comecar();
@@ -1264,6 +1282,7 @@ export class Aplicativo {
     if (JSON.stringify(depois.mao) !== JSON.stringify(antes.mao)) this.mao.ajustar();
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
+    this.webcam.ajustar();
     this.ajustarDono();
     this.ajustarVoz();
     await this.plugins.ajustar(deposito.ler().config.plugins);
@@ -1289,7 +1308,7 @@ export class Aplicativo {
       plugins: this.plugins.resumo(d.config.plugins),
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
-      tela: this.olhos.estado(),
+      tela: this.olhos.estado(), camera: this.webcam.estado(),
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(),
     };
   }
@@ -1332,11 +1351,11 @@ export class Aplicativo {
 
   private criar(id: string) { return criarProvedor(id, this.o.deposito.ler().config, this.o.cofre, (l) => this.limites.anotar(l)); }
 
-  /** De cinco em cinco minutos, só com a bolinha à vista, e nunca no meio de um jogo ou de uma gravação. */
+  /** De cinco em cinco minutos, só com a bolinha à vista, e nunca no meio de um jogo, de uma gravação ou do modo sem censura, que promete não falar com ninguém de fora. */
   private olharLimites(): void {
     this.limites.guardar();
     const { limites, cerebro } = this.o.deposito.ler().config;
-    if (!limites.mostrar || this.gravava || this.jogo.ligado || Date.now() - this.limitesVistos < 5 * 60_000 || ![...this.clientes].some((c) => c.readyState === c.OPEN)) return;
+    if (!limites.mostrar || this.semCensura.estado !== 'desligado' || this.gravava || this.jogo.ligado || Date.now() - this.limitesVistos < 5 * 60_000 || ![...this.clientes].some((c) => c.readyState === c.OPEN)) return;
     this.limitesVistos = Date.now();
     void this.limites.olhar([cerebro]);
   }

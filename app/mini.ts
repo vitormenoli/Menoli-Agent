@@ -29,6 +29,7 @@ export class Mini {
   private grandeEstava: boolean | null = null;
   private pega: { dx: number; dy: number } | null = null;
   private fotos = 0;
+  private naTela = false;
 
   constructor(private readonly f: Fontes) {
     try { this.lugar = lerLugar(JSON.parse(readFileSync(f.arquivo, 'utf8'))); } catch { /* primeira vez */ }
@@ -78,6 +79,9 @@ export class Mini {
     this.aplicar();
   }
 
+  /** A mãozinha começou ou parou de usar a tela. */
+  trabalhar(sim: boolean): void { this.naTela = sim; this.aplicar(); }
+
   /** Fora das fotos que o próprio Menoli tira da tela. O OBS continua podendo gravar. */
   esconderDaFoto(sim: boolean): void {
     this.fotos = Math.max(0, this.fotos + (sim ? 1 : -1));
@@ -85,7 +89,7 @@ export class Mini {
   }
 
   private aplicar(): void {
-    const { grande, mini } = quemAparece(this.modo, this.estado, this.pedidaNoJogo);
+    const { grande, mini } = quemAparece(this.modo, this.estado, this.pedidaNoJogo, this.naTela);
     const g = this.f.grande();
     if (g && grande !== this.grandeEstava) {
       this.grandeEstava = grande;
@@ -94,7 +98,7 @@ export class Mini {
         if (g.isMinimized()) g.restore();
         g.setAlwaysOnTop(true);
         g.showInactive();
-      } else if (grande === false) { g.setAlwaysOnTop(false); g.hide(); }
+      } else { g.setAlwaysOnTop(false); if (grande === false) g.hide(); }
     }
     if (mini) this.abrir(); else if (this.j && !this.j.isDestroyed()) { this.pega = null; this.j.hide(); }
     this.mandar();
@@ -122,7 +126,7 @@ export class Mini {
     // Ela só mostra uma página, sempre a mesma.
     j.webContents.on('will-navigate', (e) => e.preventDefault());
     j.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    j.webContents.on('did-finish-load', () => { if (quemAparece(this.modo, this.estado, this.pedidaNoJogo).mini) { this.posicionar(); j.showInactive(); this.mandar(); } });
+    j.webContents.on('did-finish-load', () => { if (quemAparece(this.modo, this.estado, this.pedidaNoJogo, this.naTela).mini) { this.posicionar(); j.showInactive(); this.mandar(); } });
     // Sem a janelinha não haveria como voltar: a grande aparece.
     const falhou = (motivo: string) => {
       if (this.j !== j) return;

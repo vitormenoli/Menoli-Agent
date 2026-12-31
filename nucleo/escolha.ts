@@ -24,7 +24,7 @@ const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
 const NOTA_MINIMA = 4.2;
 /** Um pedido qualquer pode precisar destas, e nem sempre com uma palavra que as denuncie. */
-const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memoria', 'ver_tela', 'abrir_programa', 'criar_lembrete', 'criar_compromisso', 'criar_tarefa', 'usar_habilidade'];
+const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memoria', 'ver_tela', 'usar_tela', 'abrir_programa', 'criar_lembrete', 'criar_compromisso', 'criar_tarefa', 'usar_habilidade'];
 
 /** Quem precisa de quem para dar conta do pedido. */
 const JUNTO: Array<[RegExp, string[]]> = [
@@ -45,6 +45,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:musica|som|audio|baix\w+|alt\w+|mudo|muta\w*|calad\w+|quiet\w+)\b/, 'volume mutar microfone'],
   [/\b(?:fala|falar|falando|voz|sotaque)\b/, 'voz velocidade jeito'],
   [/\b(?:print|monitor|olha|olhe|enxerga\w*)\b/, 'tela imagem'],
+  [/\b(?:clic\w+|clique|digit\w+|preench\w+|rola|role|naveg\w+|mouse|teclado|maozinha|setinha|curt[ei]|inscrev\w+|coment[ae]|joga pra mim|joga por mim)\b/, 'usar tela mouse teclado clica'],
   [/\b(?:cor|cores|colorid[oa]|azul|azuis|verdes?|rox[oa]s?|lilas|violeta|ambar|amarel[oa]s?|laranja|dourad[oa]s?|vermelh[oa]s?|rosa|branc[oa]s?|pret[oa]s?|clar[oa]|escur[oa]|brilho|cham\w+|nome|modelo|opus|sonnet|haiku|gpt|ouve|ouvir|escuta\w*|janelinha|cantinho|canto|pequeno|grande|windows ligar|junto com o windows|abrir com o windows|libera\w*|aumenta\w*|diminui\w*|config\w*|ajust\w*)\b/, 'ajuste ajustar valor'],
   [/\b(?:esquerda|direita|lado|metade|maximiz\w*|minimiz\w*|restaura\w*|tela cheia|segundo monitor|outro monitor)\b/, 'janela mexer lado'],
   [/\b(?:abre|abrir|abra|inicia|roda|executa|entra no)\b/, 'abrir programa'],

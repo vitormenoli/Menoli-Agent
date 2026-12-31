@@ -246,10 +246,10 @@ const CAMERA = '(?:camera|webcam)';
 const CONTROLE = `(?:(?:o )?(?:controle|modo) (?:com|por|pela|da|de) ${AS_MAOS}|(?:o )?modo maos?|(?:o )?(?:controle|modo) (?:por|de) gestos?)`;
 const OQUE = '(?: (?:o|a|os|as|meu|minha|meus|minhas))?(?: (?:pc|computador|janelas?|telas?|programas?|aplicativos?|voce|tudo|nucleo))?';
 const LIGAR = '(?:liga|ligue|ligar|ativa|ative|ativar|abre|abra|abrir|comeca|comece|comecar|inicia|inicie|coloca|coloque|bota|quero)';
-const LIGA = new RegExp(`^(?:pode )?(?:${LIGAR} ${CONTROLE}|${LIGAR} a (?:minha )?${CAMERA}(?: (?:pra|para) (?:eu )?(?:usar|controlar|mexer|mover|pegar)${OQUE}(?: com)?(?: ${AS_MAOS})?)?`
+const LIGA = new RegExp(`^(?:pode )?(?:${LIGAR} ${CONTROLE}|${LIGAR} a (?:minha )?${CAMERA} (?:pra|para) (?:eu )?(?:usar|controlar|mexer|mover|pegar)${OQUE}(?: com)?(?: ${AS_MAOS})?`
   + `|(?:(?:eu )?quero |deixa eu |me deixa |vou |posso )?(?:controlar|controla|mexer|mover|arrastar|pegar)${OQUE} (?:com|usando) ${AS_MAOS}(?: (?:pela|na|com a) ${CAMERA})?|(?:(?:eu )?quero |deixa eu |me deixa |vou )usar ${AS_MAOS}(?: (?:pela|na) ${CAMERA})?|${CONTROLE})$`);
 const PARAR = '(?:desliga|desligue|desligar|desativa|desative|desativar|fecha|feche|fechar|para|pare|parar|encerra|encerre|sai|saia|chega|tira|tire)';
-const DESLIGA = new RegExp(`^(?:pode )?${PARAR}(?: (?:d|com )?(?:o|a|as|de|do|da)?)? ?(?:(?:minha )?${CAMERA}|${CONTROLE}|(?:controlar|mexer|mover|arrastar)${OQUE} com ${AS_MAOS}|(?:ver|olhar|seguir|usar) ${AS_MAOS})$`);
+const DESLIGA = new RegExp(`^(?:pode )?${PARAR}(?: (?:d|com )?(?:o|a|as|de|do|da)?)? ?(?:${CONTROLE}|(?:controlar|mexer|mover|arrastar)${OQUE} com ${AS_MAOS}|(?:ver|olhar|seguir|usar) ${AS_MAOS})$`);
 const RAPIDEZ = new RegExp(`^(?:(?:deixa|deixe|coloca|quero) )?(?:o cursor d)?${AS_MAOS} ((?:um pouco |bem |muito )?mais (?:rapida|devagar|lenta|sensivel)|(?:um pouco )?menos sensivel|na velocidade normal|normal)$`);
 const TROCA = new RegExp(`^(?:(?:usa|use|usar|troca|troque|trocar|muda|mude|mudar|passa|passe)(?: (?:pra|para))?(?: de)?) (?:a )?(outra ${CAMERA}|${CAMERA}|${CAMERA} \\d|(?:primeira|segunda|terceira) ${CAMERA})$`);
 
