@@ -1,0 +1,8 @@
+// Um aplicativo de mentira para os testes da mãozinha. Nunca é publicado.
+plugins { id 'com.android.application' }
+android {
+    namespace = 'com.vitormenoli.alvo'
+    compileSdk = 36
+    defaultConfig { applicationId = 'com.vitormenoli.alvo'; minSdk = 28; targetSdk = 36; versionCode = 1; versionName = '1' }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}

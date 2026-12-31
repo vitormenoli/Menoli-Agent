@@ -1,0 +1,51 @@
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+def raiz = rootProject.projectDir.parentFile.parentFile
+def versao = new JsonSlurper().parse(new File(raiz, 'package.json')).version
+def (maior, menor, conserto) = versao.tokenize('.-').take(3)*.toInteger()
+def pagina = new File(raiz, 'dist-celular')
+// A chave que assina as versões públicas é do dono do projeto e nunca entra no repositório.
+def chave = System.getenv('MENOLI_ANDROID_CHAVE')
+
+android {
+    namespace = 'com.vitormenoli.menoli'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.vitormenoli.menoli'
+        minSdk = 28
+        targetSdk = 36
+        versionCode = maior * 10000 + menor * 100 + conserto
+        versionName = versao
+    }
+    buildFeatures { buildConfig = true }
+    signingConfigs {
+        if (chave) publica {
+            storeFile = file(chave)
+            storePassword = System.getenv('MENOLI_ANDROID_SENHA')
+            keyAlias = System.getenv('MENOLI_ANDROID_NOME') ?: 'menoli'
+            keyPassword = System.getenv('MENOLI_ANDROID_SENHA')
+        }
+    }
+    buildTypes {
+        release { minifyEnabled = false; if (chave) signingConfig = signingConfigs.publica }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    lint { abortOnError = true; checkReleaseBuilds = false; disable += ['GradleDependency', 'AndroidGradlePluginVersion', 'OldTargetApi'] }
+    // As imagens e fontes já vêm comprimidas.
+    androidResources { noCompress += ['woff2', 'webp'] }
+}
+
+/** A mesma página do computador, montada antes com "npm run build:celular". */
+abstract class LevarPagina extends DefaultTask {
+    @InputDirectory abstract DirectoryProperty getDe()
+    @OutputDirectory abstract DirectoryProperty getPara()
+    @Inject abstract FileSystemOperations getArquivos()
+    @TaskAction void levar() { arquivos.sync { from(de) { exclude 'previas', 'gravador.js' }; into(para.dir('pagina')) } }
+}
+def levar = tasks.register('levarPagina', LevarPagina) {
+    if (!new File(pagina, 'celular.html').exists()) throw new GradleException('Monte a página antes: npm run build:celular')
+    de = pagina
+}
+androidComponents { onVariants(selector().all()) { v -> v.sources.assets.addGeneratedSourceDirectory(levar, { it.para }) } }

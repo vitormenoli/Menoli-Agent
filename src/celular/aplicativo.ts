@@ -36,6 +36,7 @@ import { criarDaApi } from '../../nucleo/provedores/criar';
 import { ErroProvedor, type Provedor } from '../../nucleo/provedores/tipos';
 import { Reuniao } from '../../nucleo/reuniao';
 import type { Config } from '../../nucleo/tipos';
+import { PALETAS } from '../cena/paletas';
 import { ajustesDoCelular, type VozInstalada } from './ajustes';
 import { AparelhoDaPonte } from './aparelho';
 import { cuidarDosAvisos, esquecerMostrados } from './avisos';
@@ -106,7 +107,7 @@ export class AplicativoDoCelular {
     this.copias = new CopiasNoAparelho(ponte, deposito, l.sobre.app, () => this.mandar());
     this.mao = new MaoDoCelular(ponte, {
       cfg: () => this.cfg, estado: () => this.sobre.mao, lembrar: () => void this.configurar({ usarTela: true }), parar: (t) => this.assistente.interromper(t),
-      corpo: () => { const { forma, tema } = this.cfg; return { forma, pecas: deposito.ler().desenhos.find((d) => d.id === forma)?.pecas ?? '', cor: tema }; },
+      corpo: () => { const { forma, tema } = this.cfg; return { forma, pecas: deposito.ler().desenhos.find((d) => d.id === forma)?.pecas ?? '', cor: PALETAS[tema].base }; },
     });
     const temMao = l.sobre.mao !== 'nao_existe';
     this.registro = new Registro([
