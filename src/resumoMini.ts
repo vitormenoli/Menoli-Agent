@@ -17,6 +17,8 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
     frase: cortarFrase((s.escutando && s.parcial) || (s.servidor !== 'dormindo' && s.passo) || ultima?.texto || ''),
     microfone: c?.voz.mutado && c.voz.ouvir !== 'desligado' ? 'mutado' : s.atento ? 'aberto' : 'fechado',
     cor, nome: c?.nome ?? 'Menoli',
+    forma: c?.corpo === 'avatar' ? 'personagem' : c?.forma ?? 'esfera',
+    pecas: (c?.corpo !== 'avatar' && s.retrato?.desenhos.find((x) => x.id === c?.forma)?.pecas) || '',
     cartao: s.confirmacao !== null || r?.etapa === 'pedido' || s.retrato?.legenda?.etapa === 'pedido' || s.retrato?.mao?.etapa === 'pedido', jogo: s.retrato?.jogo?.ligado === true,
     ditado: d?.ligado ? { programa: d.programa, aviso: d.aviso } : null,
     reuniao: r?.etapa === 'anotando' || r?.etapa === 'pausada' ? { tempo: r.tempo, desde: r.desde } : null,

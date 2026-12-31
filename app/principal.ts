@@ -33,7 +33,8 @@ let vendoTela = false;
 let somDoPcAte = 0;
 const registro = new Registro(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'registro'));
 
-app.setAppUserModelId('com.vitormenoli.assistente');
+// Rodando do código, o Electron cria no menu Iniciar um atalho com o nome dele. Com o mesmo id, o Windows chamaria o aplicativo instalado de "Electron".
+app.setAppUserModelId(app.isPackaged ? 'com.vitormenoli.assistente' : 'com.vitormenoli.assistente.dev');
 if (process.env.MENOLI_DADOS) app.setPath('userData', join(process.env.MENOLI_DADOS, 'janela'));
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -141,7 +142,7 @@ async function iniciar(): Promise<void> {
   ipcMain.on('mao-quadro', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.quadro(m); });
   ipcMain.on('legenda-contar', (e, m: unknown) => { if (daPrincipal(e)) legenda?.contar(m); });
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
-  ipcMain.on('mini-contar', (e, m: unknown) => { if (daPrincipal(e)) mini?.contar(m); });
+  ipcMain.on('mini-contar', (e, m: unknown) => { if (!daPrincipal(e) || !mini) return; mini.contar(m); maozinha?.vestir(mini.corpo); });
   criarJanela(url);
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }

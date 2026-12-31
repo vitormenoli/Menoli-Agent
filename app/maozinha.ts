@@ -1,5 +1,8 @@
 import { BrowserWindow, globalShortcut, screen } from 'electron';
 import { join } from 'node:path';
+import { MINI_VAZIA, type EstadoMini } from '../nucleo/mini';
+
+type Corpo = Pick<EstadoMini, 'forma' | 'pecas' | 'cor'>;
 
 interface Fontes {
   raiz: string; origem: string;
@@ -42,6 +45,7 @@ export class Maozinha {
   private emCima = false;
   private temEsc = false;
   private fotos = 0;
+  private corpo: Corpo = MINI_VAZIA;
 
   constructor(private readonly f: Fontes) {}
 
@@ -59,6 +63,15 @@ export class Maozinha {
     else if (p.fazer === 'esc') { this.esc(p.livre !== true); this.f.aoServidor({ fazer: 'ok', n: p.n }); }
     else if (p.fazer === 'fim') this.acabar();
   }
+
+  /** O personagem que a pessoa escolheu aparece junto da mão. */
+  vestir(novo: Corpo): void {
+    const { corpo } = this;
+    if (novo.forma === corpo.forma && novo.pecas === corpo.pecas && novo.cor === corpo.cor) return;
+    this.corpo = novo;
+    this.mostrarCorpo();
+  }
+  private mostrarCorpo(): void { const { forma, pecas, cor } = this.corpo; this.contar({ tipo: 'corpo', forma, pecas, cor }); }
 
   /** A pessoa quis parar: pela faixa, pelo Esc ou pela bandeja. */
   parar(): void { if (this.trabalhando) this.f.aoServidor({ fazer: 'parar' }); }
@@ -108,6 +121,7 @@ export class Maozinha {
   private aparecer(): void {
     this.porAFaixa();
     this.porAMao();
+    this.mostrarCorpo();
     this.contar({ tipo: 'jeito', jeito: 'pensa', texto: 'Olhando a tela' });
     this.faixa!.webContents.send('maozinha', { tipo: 'faixa', nome: this.nome, esc: this.temEsc });
     for (const j of [this.mao!, this.faixa!]) { j.showInactive(); j.setAlwaysOnTop(true, 'screen-saver'); }

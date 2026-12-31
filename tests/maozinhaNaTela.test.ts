@@ -52,6 +52,15 @@ describe('a mãozinha na tela', () => {
     for (const j of falso.janelas) expect(j.o).toMatchObject({ focusable: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
     expect(mudou).toEqual([true]);
   });
+  it('aparece com o personagem que a pessoa escolheu, e troca na hora', () => {
+    m.vestir({ forma: 'personagem', pecas: '', cor: '#ffb347' });
+    comecar(); carregar();
+    const corpos = () => mao().webContents.mandados.filter((x) => x.tipo === 'corpo').map((x) => `${x.forma} ${x.cor}`);
+    expect(corpos()).toEqual(['personagem #ffb347']);
+    m.vestir({ forma: 'personagem', pecas: '', cor: '#ffb347' });
+    m.vestir({ forma: 'gato', pecas: '', cor: '#ffb347' });
+    expect(corpos()).toEqual(['personagem #ffb347', 'gato #ffb347']);
+  });
   it('anda até o ponto e a ponta do dedo para bem em cima dele', () => {
     comecar(); carregar();
     m.receber({ fazer: 'ir', x: 300, y: 200, texto: 'Salvar', ms: 400 });

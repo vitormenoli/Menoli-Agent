@@ -3,11 +3,9 @@ import './mini.css';
 import { MINI_VAZIA, type EstadoMini } from '../../nucleo/mini';
 import { nivelDoLimite, porCento } from '../../nucleo/limites';
 import { tempoDaMarca } from '../../nucleo/gravacao';
-import { desenhar, parado } from './desenho';
+import { pintorDe } from './personagem';
 
 const LADO = 110;
-/** Sem precisar de mais: 30 quadros por segundo. */
-const QUADRO_MS = 1000 / 30;
 const FRASE_MS = 7000;
 
 const pegar = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -18,6 +16,7 @@ const c = tela.getContext('2d')!;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 
 let e: EstadoMini = MINI_VAZIA;
+let pintor = pintorDe(e.forma, e.pecas);
 let volta: ReturnType<typeof setTimeout> | null = null;
 let some: ReturnType<typeof setTimeout> | undefined;
 let relogio: ReturnType<typeof setInterval> | undefined;
@@ -28,9 +27,11 @@ function quadro(): void {
   const pontos = Math.round(LADO * escala);
   if (tela.width !== pontos) tela.width = tela.height = pontos;
   c.setTransform(escala, 0, 0, escala, 0, 0);
-  desenhar(c, LADO, e.estado, e.cor, calmo.matches ? 0 : performance.now() / 1000);
-  // Em espera, escondida ou com movimento reduzido, para de verdade: nenhum relógio fica rodando.
-  if (!parado(e.estado) && !document.hidden && !calmo.matches) volta = setTimeout(quadro, QUADRO_MS);
+  const t = calmo.matches ? 1 : performance.now() / 1000;
+  pintor.pintar(c, LADO, e.estado, e.cor, t);
+  // Escondida ou com movimento reduzido, para de verdade: nenhum relógio fica rodando. Em espera, no máximo pisca.
+  const falta = document.hidden || calmo.matches ? null : pintor.espera(e.estado, t);
+  if (falta !== null) volta = setTimeout(quadro, falta * 1000);
 }
 function animar(): void { if (volta) clearTimeout(volta); quadro(); }
 
@@ -82,7 +83,9 @@ function mostrar(novo: EstadoMini): void {
     clearTimeout(some);
     some = setTimeout(() => faixa.classList.remove('agora'), FRASE_MS);
   }
-  if (e.estado !== antes.estado || e.cor !== antes.cor || !volta) animar();
+  const outroCorpo = e.forma !== antes.forma || e.pecas !== antes.pecas;
+  if (outroCorpo) pintor = pintorDe(e.forma, e.pecas);
+  if (outroCorpo || e.estado !== antes.estado || e.cor !== antes.cor || !volta) animar();
 }
 
 ponte?.aoMudar((m) => mostrar(m as EstadoMini));

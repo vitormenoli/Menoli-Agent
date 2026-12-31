@@ -9,11 +9,9 @@ body { font: 500 14px/1.25 'Space Grotesk Variable', system-ui, sans-serif; colo
 .desenho path { fill: #fff; stroke: #0b120d; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .desenho .traco { fill: none; stroke-width: 2.2; }
 .fechada { display: none; }
-.nucleo { transform-origin: 42px 54px; animation: gira 7s linear infinite; }
-.brilho { fill: #07110a; stroke: var(--cor); stroke-width: 1.4; }
-#pontos circle { fill: var(--cor); }
+#corpo { display: block; width: 50px; height: 50px; }
 
-#texto { position: absolute; left: 212px; top: 62px; max-width: 236px; padding: 6px 11px; border-radius: 9px; background: rgb(7 12 9 / .92); box-shadow: 0 0 0 1px rgb(255 255 255 / .16); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#texto { position: absolute; left: 222px; top: 58px; max-width: 236px; padding: 6px 11px; border-radius: 9px; background: rgb(7 12 9 / .92); box-shadow: 0 0 0 1px rgb(255 255 255 / .16); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #texto:empty { display: none; }
 /* Perto da beirada direita, o texto passa para o outro lado. */
 .esquerda #texto { left: auto; right: 312px; max-width: 146px; }
@@ -27,10 +25,8 @@ body { font: 500 14px/1.25 'Space Grotesk Variable', system-ui, sans-serif; colo
 .segura .desenho { transform: translate(-12px, -14px) scale(.94); }
 .rola .desenho { animation: rola .6s ease-in-out infinite; }
 .escreve .desenho { animation: digita .26s ease-in-out infinite; }
-.pensa .nucleo { animation-duration: 1.5s; }
 .espera #texto { background: #ffd166; color: #201600; box-shadow: none; }
 
-@keyframes gira { to { transform: rotate(360deg); } }
 @keyframes aperta { 40% { transform: scale(.8); } }
 @keyframes onda { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(1); } }
 @keyframes rola { 50% { transform: translateY(9px); } }
@@ -47,4 +43,4 @@ body { font: 500 14px/1.25 'Space Grotesk Variable', system-ui, sans-serif; colo
 .sem-esc #parar kbd { display: none; }
 @keyframes pulsa { 50% { opacity: .35; } }
 
-@media (prefers-reduced-motion: reduce) { .nucleo, #faixa > i, .rola .desenho, .escreve .desenho { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #faixa > i, .rola .desenho, .escreve .desenho { animation: none; } }

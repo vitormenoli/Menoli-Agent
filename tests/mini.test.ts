@@ -7,7 +7,10 @@ import { Deposito } from '../nucleo/deposito';
 import { Registro } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import { cortarFrase, guardarLugar, lerEstadoMini, lerLugar, MINI_VAZIA, ondeFica, quemAparece, type EstadoMini, type Monitor } from '../nucleo/mini';
-import { parado } from '../src/mini/desenho';
+import { FORMAS } from '../nucleo/formas';
+import { resumoMini } from '../src/resumoMini';
+import { configPadrao } from '../nucleo/config';
+import { pintorDe } from '../src/mini/personagem';
 
 const falso = vi.hoisted(() => {
   class Eventos {
@@ -66,7 +69,54 @@ describe('o que ela mostra', () => {
     expect(lerEstadoMini(null)).toEqual(MINI_VAZIA);
     expect(lerEstadoMini({ estado: 'x', frase: 5, cor: 'url(x)', microfone: 'sim', cartao: 'sim', ditado: { programa: 'Word\n', extra: 1 }, token: 'abc' })).toEqual({ ...MINI_VAZIA, ditado: { programa: 'Word', aviso: '' } });
   });
-  it('só fica parada em espera', () => expect((['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro'] as const).filter(parado)).toEqual(['dormindo']));
+  it('o corpo só entra com a forma certa', () => {
+    expect(lerEstadoMini({ forma: 'gato', pecas: 'esfera 0 0 0 1 1 1' })).toMatchObject({ forma: 'gato', pecas: 'esfera 0 0 0 1 1 1' });
+    expect(lerEstadoMini({ forma: '../x', pecas: 'a'.repeat(20_001) })).toMatchObject({ forma: 'esfera', pecas: '' });
+  });
+  it('mostra o corpo que a pessoa escolheu na tela grande', () => {
+    const com = (c: object) => { const m = resumoMini({ falas: [], servidor: 'dormindo', erroAte: 0, confirmacao: null, retrato: { config: { ...configPadrao(), ...c }, desenhos: [{ id: 'd-1', nome: 'dragão', pecas: 'cubo' }], limites: [], provedores: [] } } as never, '#77dd77'); return [m.forma, m.pecas]; };
+    expect(com({})).toEqual(['esfera', '']);
+    expect(com({ corpo: 'avatar', forma: 'd-1' })).toEqual(['personagem', '']);
+    expect(com({ forma: 'gato' })).toEqual(['gato', '']);
+    expect(com({ forma: 'd-1' })).toEqual(['d-1', 'cubo']);
+  });
+});
+
+describe('o personagem em miniatura', () => {
+  const ESTADOS = ['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro'] as const;
+  /** Guarda onde pintou e com que cor. */
+  const papel = () => {
+    const pontos: number[] = []; const cores = new Set<unknown>();
+    const c = new Proxy({} as Record<string, unknown>, {
+      get: (o, k) => (k in o ? o[k as string] : (...a: number[]) => { if (['lineTo', 'moveTo', 'fillRect'].includes(String(k))) pontos.push(a[0]!, a[1]!); return k === 'createRadialGradient' ? { addColorStop: () => undefined } : undefined; }),
+      set: (o, k, v) => { o[k as string] = v; if (k === 'fillStyle') cores.add(v); return true; },
+    });
+    return { c: c as unknown as CanvasRenderingContext2D, pontos, cores };
+  };
+  it.each([...FORMAS.map((f) => [f.id, '']), ['d-1', 'esfera 0 0 0 2 2 2 #ff8800'], ['d-2', 'isto não é desenho']])('%s cabe na janelinha em todos os estados', (forma, pecas) => {
+    const p = pintorDe(forma!, pecas);
+    for (const estado of ESTADOS) for (const t of [1, 1.03, 2.5]) {
+      const { c, pontos } = papel();
+      p.pintar(c, 110, estado, '#77dd77', t);
+      expect(pontos.length).toBeGreaterThan(100);
+      expect(pontos.every((v) => v > -6 && v < 116), `${forma} ${estado}`).toBe(true);
+    }
+  });
+  it('usa a cor do desenho, e fica vermelho no erro', () => {
+    const p = pintorDe('d-1', 'esfera 0 0 0 2 2 2 #ff8800');
+    const [a, b] = [papel(), papel()];
+    p.pintar(a.c, 110, 'falando', '#77dd77', 1); p.pintar(b.c, 110, 'erro', '#77dd77', 2);
+    expect([...a.cores].slice(1)).toEqual(['rgb(255 136 0)']);
+    expect([...b.cores].slice(1)).toEqual(['#ff6b5e']);
+  });
+  it('em espera o personagem só pisca, e as outras formas param', () => {
+    const p = pintorDe('personagem');
+    expect(p.espera('dormindo', 1)).toBeCloseTo(3.01);
+    expect(p.espera('dormindo', 4.05)).toBeCloseTo(0.09);
+    expect(p.espera('falando', 1)).toBeLessThan(0.04);
+    expect(pintorDe('gato').espera('dormindo', 1)).toBeNull();
+    expect(pintorDe('gato').espera('pensando', 1)).toBeLessThan(0.04);
+  });
 });
 
 describe('quem aparece', () => {
@@ -226,6 +276,6 @@ describe('a janelinha no aplicativo', () => {
 });
 
 it('a janelinha não leva React, a cena 3D nem a ligação com o servidor', () => {
-  for (const f of ['mini.ts', 'desenho.ts']) expect(readFileSync(join(import.meta.dirname, '..', 'src', 'mini', f), 'utf8')).not.toMatch(/react|three|ligacao|WebSocket|estado'/i);
+  for (const f of ['mini.ts', 'personagem.ts']) expect(readFileSync(join(import.meta.dirname, '..', 'src', 'mini', f), 'utf8')).not.toMatch(/react|three|ligacao|WebSocket|estado'/i);
   expect(readFileSync(join(import.meta.dirname, '..', 'app', 'ponteMini.ts'), 'utf8').match(/ipcRenderer\.\w+\('[\w-]+'/g)).toHaveLength(5);
 });

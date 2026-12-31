@@ -14,6 +14,10 @@ export interface EstadoMini {
   microfone: 'aberto' | 'mutado' | 'fechado';
   cor: string;
   nome: string;
+  /** O corpo que a pessoa escolheu: "personagem" ou o id de uma forma. */
+  forma: string;
+  /** Só em um desenho do próprio assistente. */
+  pecas: string;
   /** Há um cartão esperando a resposta da pessoa. */
   cartao: boolean;
   jogo: boolean;
@@ -24,7 +28,7 @@ export interface EstadoMini {
   /** Quanto já foi usado, de 0 a 1. Nulo com a bolinha escondida ou sem número nenhum. */
   limites: { nome: string; sessao: number | null; semana: number | null } | null;
 }
-export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', cartao: false, jogo: false, ditado: null, reuniao: null, limites: null };
+export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', forma: 'esfera', pecas: '', cartao: false, jogo: false, ditado: null, reuniao: null, limites: null };
 
 const MAX_FRASE = 90;
 const ESTADOS: ReadonlySet<string> = new Set<EstadoNucleo>(['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro']);
@@ -54,6 +58,9 @@ export function lerEstadoMini(m: unknown): EstadoMini {
     microfone: o.microfone === 'aberto' || o.microfone === 'mutado' ? o.microfone : 'fechado',
     cor: typeof o.cor === 'string' && /^#[\da-f]{6}$/i.test(o.cor) ? o.cor : MINI_VAZIA.cor,
     nome: texto(o.nome, 40) || MINI_VAZIA.nome,
+    forma: typeof o.forma === 'string' && /^[a-z0-9-]{1,40}$/.test(o.forma) ? o.forma : MINI_VAZIA.forma,
+    // As peças são lidas de novo, uma a uma, na hora de desenhar.
+    pecas: typeof o.pecas === 'string' && o.pecas.length <= 20_000 ? o.pecas : '',
     cartao: o.cartao === true, jogo: o.jogo === true,
     ditado: d && { programa: texto(d.programa, 40), aviso: texto(d.aviso, MAX_FRASE) },
     reuniao: r && { tempo: numero(r.tempo), desde: numero(r.desde) },

@@ -73,6 +73,9 @@ export class Mini {
     this.f.aoMudar();
   }
 
+  /** O que a mãozinha precisa para aparecer como o mesmo personagem. */
+  get corpo(): Pick<EstadoMini, 'forma' | 'pecas' | 'cor'> { const { forma, pecas, cor } = this.estado; return { forma, pecas, cor }; }
+
   contar(m: unknown): void {
     this.estado = lerEstadoMini(m);
     if (!this.estado.jogo) this.pedidaNoJogo = false;
