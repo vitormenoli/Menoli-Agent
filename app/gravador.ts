@@ -1,10 +1,10 @@
 import { BrowserWindow, desktopCapturer, ipcMain, powerSaveBlocker, screen, session, type Session } from 'electron';
-import { createWriteStream, type WriteStream } from 'node:fs';
+import { createWriteStream, unlink, type WriteStream } from 'node:fs';
 import { join } from 'node:path';
 
 interface Fontes { raiz: string; origem: string; anotar(linha: string): void; aoServidor(m: unknown): void; aoMudar(): void }
 interface Ordem { n: number; caminho: string; monitor: number; som: boolean; microfone: boolean; qualMicrofone: string; lado: number; quadros: number; taxa: number }
-interface Obra { j: BrowserWindow; o: Ordem; arquivo: WriteStream; bytes: number; abriu: boolean; monitor: number; monitores: number; motivo: string; fechando: boolean; acordado: number; fim: Promise<void>; avisar(): void }
+interface Obra { j: BrowserWindow; o: Ordem; arquivo: WriteStream; bytes: number; abriu: boolean; criou: boolean; monitor: number; monitores: number; motivo: string; fechando: boolean; acordado: number; fim: Promise<void>; avisar(): void }
 
 /** O vídeo que está saindo não pode segurar o aplicativo aberto para sempre. */
 const FECHAR = 3_000;
@@ -55,8 +55,9 @@ export class Gravador {
     });
     let avisar!: () => void;
     const fim = new Promise<void>((ok) => { avisar = ok; });
-    const obra: Obra = { j, o, arquivo: createWriteStream(o.caminho, { flags: 'wx' }), bytes: 0, abriu: false, monitor: telas.indexOf(alvo) + 1, monitores: telas.length, motivo: '', fechando: false, acordado: -1, fim, avisar };
+    const obra: Obra = { j, o, arquivo: createWriteStream(o.caminho, { flags: 'wx' }), bytes: 0, abriu: false, criou: false, monitor: telas.indexOf(alvo) + 1, monitores: telas.length, motivo: '', fechando: false, acordado: -1, fim, avisar };
     this.obra = obra;
+    obra.arquivo.on('open', () => { obra.criou = true; });
     obra.arquivo.on('error', (e: NodeJS.ErrnoException) => { this.f.anotar(`[gravador] O arquivo falhou: ${e.code ?? 'erro'}.`); this.caiu(obra, e.code === 'ENOSPC' ? 'o disco encheu.' : 'não consegui escrever o vídeo no disco.'); });
     j.webContents.on('will-navigate', (e) => e.preventDefault());
     j.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -132,7 +133,8 @@ export class Gravador {
     if (this.obra !== obra) return;
     this.obra = null;
     if (obra.acordado >= 0) powerSaveBlocker.stop(obra.acordado);
-    if (!obra.arquivo.writableEnded) obra.arquivo.end();
+    // Se nem começou, sobra um arquivo vazio que ele mesmo acabou de criar. Qualquer coisa já gravada fica.
+    if (!obra.arquivo.writableEnded) obra.arquivo.end(() => { if (obra.criou && !obra.abriu && !obra.bytes) unlink(obra.o.caminho, () => undefined); });
     if (!obra.j.isDestroyed()) obra.j.destroy();
     obra.avisar();
     this.f.aoMudar();

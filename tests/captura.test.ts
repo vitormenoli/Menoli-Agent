@@ -31,15 +31,17 @@ const OBS = '"obs64.exe","4321","Console","1","300.000 K"';
 describe('frases', () => {
   it.each([
     ['tira um print', {}], ['tire um print da tela', {}], ['print', {}], ['printa a tela', {}], ['bate um print aí', {}], ['faz uma captura de tela', {}], ['salva uma foto da tela', {}], ['tira uma screenshot', {}], ['por favor, tira um print da minha tela', {}],
+    ['printa', {}], ['tira uma foto da tela', {}], ['foto da minha tela', {}], ['salva a tela', {}],
     ['tira um print dessa janela', { alvo: 'janela' }], ['print da janela', { alvo: 'janela' }], ['captura a janela da frente', { alvo: 'janela' }], ['print de todas as telas', { alvo: 'tudo' }], ['tira um print de tudo', { alvo: 'tudo' }], ['tira um print dos dois monitores', { alvo: 'tudo' }],
     ['print do monitor 2', { monitor: 2 }], ['tira um print da tela 2', { monitor: 2 }], ['tira um print do segundo monitor', { monitor: 2 }],
   ])('print: %s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'tirar_print', args }));
   it.each([
     ['grava a tela', {}], ['começa a gravar a tela', {}], ['grave minha tela', {}], ['filma a tela', {}], ['inicia a gravação da tela', {}], ['quero gravar a tela', {}],
+    ['começa a gravar', {}], ['inicia a gravação', {}], ['grava um vídeo da tela', {}], ['grava o jogo', {}], ['grava essa partida', {}], ['grava 5 minutos da tela', { minutos: 5 }], ['grava a tela em alta qualidade', { qualidade: 'alta' }], ['grava a tela em 4k com som', { qualidade: 'alta', som: true }],
     ['grava a tela com o microfone', { microfone: true }], ['grava a tela com a minha voz', { microfone: true }], ['grava a tela com som', { som: true }], ['grava a tela com o som do pc e o microfone', { som: true, microfone: true }], ['grava a tela sem som', { som: false }],
     ['grava a tela por 5 minutos', { minutos: 5 }], ['grava a tela por uma hora', { minutos: 60 }], ['grava o monitor 2', { monitor: 2 }], ['grava a tela do monitor 2 com som por 10 minutos', { monitor: 2, som: true, minutos: 10 }], ['grava o segundo monitor', { monitor: 2 }],
   ])('gravar: %s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'gravar_tela', args }));
-  it.each(['para de gravar', 'para de gravar a tela', 'pode parar de gravar', 'para a gravação', 'termina a gravação da tela', 'parei de gravar a tela', 'finaliza a gravação'])('parar: %s', (frase) => {
+  it.each(['para de gravar', 'para de gravar a tela', 'pode parar de gravar', 'para a gravação', 'termina a gravação da tela', 'parei de gravar a tela', 'finaliza a gravação', 'termina a gravação', 'encerra a gravação', 'cancela a gravação'])('parar: %s', (frase) => {
     // As que já eram do modo gravação continuam dele: ele também para o vídeo da tela.
     expect(['parar_de_gravar', 'modo_gravacao']).toContain(interpretar(frase, new Date())!.acao);
   });
@@ -48,6 +50,10 @@ describe('frases', () => {
     ['grava sempre o monitor 2', 'gravar_monitor', 'monitor 2'], ['não grava mais a tela sem perguntar', 'gravar_tela', 'não'],
   ])('opção: %s', (frase, opcao, valor) => expect(interpretar(frase, new Date())).toEqual({ acao: 'ajustar', args: { opcao, valor } }));
   it.each(['vou gravar', 'liga o microfone', 'desliga o som', 'grava um áudio', 'grava isso na memória', 'para', 'tira um print e borra o e-mail', 'edita esse print', 'imprime o arquivo', 'captura o e-mail do cliente', 'salva a imagem em webp', 'quanto custa gravar um vídeo', 'tira a tela', 'como tira um print no mac'])('não é captura: %s', (frase) => expect(interpretarCaptura(frase)).toBeNull());
+  it.each([
+    ['abre o print', 'print'], ['abre o último print', 'print'], ['mostra o print da tela', 'print'], ['abre o print que você tirou', 'print'], ['abre a gravação', 'gravação'], ['abre a última gravação', 'gravação'], ['abre o vídeo da tela', 'gravação'], ['mostra o vídeo que você gravou', 'gravação'],
+  ])('abrir: %s', (frase, busca) => expect(interpretar(frase, new Date())).toEqual({ acao: 'abrir_criado', args: { busca } }));
+  it.each(['vou começar a gravar', 'tira uma foto', 'tira uma foto minha', 'salva a tela de pintura.png', 'abre o vídeo', 'abre o vídeo da praia', 'abre o vídeo da tela azul', 'grava um vídeo', 'abre o vídeo que você editou', 'grava 5 minutos de podcast', 'começa a gravar um áudio'])('também não é: %s', (frase) => expect(interpretarCaptura(frase)).toBeNull());
   it('sabe se a ideia foi da pessoa', () => {
     expect([pediuPrint('tira um print e borra o e-mail'), pediuPrint('salva uma foto da minha tela'), pediuPrint('olha a tela pra mim')]).toEqual([true, true, false]);
   });
@@ -330,6 +336,13 @@ describe('o caminho inteiro, pelo servidor', () => {
     mandar({ tipo: 'abrir_captura', nome, pasta: false }); mandar({ tipo: 'abrir_captura', nome, pasta: true }); mandar({ tipo: 'abrir_captura', nome: '..\\..\\dados.json', pasta: false });
     await vi.waitFor(() => expect(chegou.some((m) => m.tipo === 'aviso' && m.texto.includes('Não achei'))).toBe(true));
     expect(abertos).toEqual([caminho, join(pasta, 'Imagens', 'Menoli')]);
+    // Um arquivo mais novo com a palavra no nome não é o print. E nenhuma pasta precisou ser liberada.
+    expect(deposito.ler().config.pastasBusca).toEqual([]);
+    const outro = join(pasta, 'Imagens', 'Menoli', 'print antigo.txt'); writeFileSync(outro, 'x');
+    deposito.lembrancas.seguirRastro([{ fez: 'criou', caminho: outro }], 'print antigo');
+    mandar({ tipo: 'falar', id: 'a', texto: 'abre o print' });
+    expect((await resposta('a')).texto).toBe(`Abrindo ${nome}.`);
+    expect(abertos.at(-1)).toBe(caminho);
   });
   it('"grava a tela": cartão, aviso aceso, parar pelo aviso e o vídeo na conversa', async () => {
     mandar({ tipo: 'falar', id: 'g', texto: 'grava a tela' });
@@ -349,5 +362,7 @@ describe('o caminho inteiro, pelo servidor', () => {
     await vi.waitFor(() => expect(retrato().gravador.etapa).toBe('parado'));
     mandar({ tipo: 'abrir_captura', nome, pasta: true });
     await vi.waitFor(() => expect(abertos.at(-1)).toBe(join(pasta, 'Vídeos', 'Menoli')));
+    mandar({ tipo: 'falar', id: 'v', texto: 'abre a gravação' });
+    expect((await resposta('v')).texto).toBe(`Abrindo ${nome}.`);
   });
 });

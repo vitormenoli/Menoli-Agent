@@ -415,8 +415,8 @@ Só no aplicativo, com uma webcam. Diga "o que eu estou segurando?", "essa camis
 Funciona no aplicativo para Windows.
 
 - **Print:** "tira um print", "print dessa janela", "print de todas as telas" ou "print do monitor 2". Ele salva em Imagens, na pasta Menoli, com a data no nome, e copia: é só colar com Ctrl+V. Nunca substitui um print antigo. "Desfaz" manda para a Lixeira.
-- **Vídeo:** "grava a tela", "grava a tela com o som do PC", "grava a tela com o microfone por 5 minutos" ou "grava o monitor 2". "Para de gravar" encerra e salva em Vídeos, na pasta Menoli, em MP4.
-- **Depois:** a miniatura aparece na conversa, com botões para abrir o arquivo ou a pasta. Dá para emendar: "edita esse print", "deixa a imagem em preto e branco".
+- **Vídeo:** "grava a tela", "grava a tela com o som do PC", "grava a tela com o microfone por 5 minutos", "grava a tela em alta qualidade" ou "grava o monitor 2". "Para de gravar" encerra e salva em Vídeos, na pasta Menoli, em MP4.
+- **Depois:** a miniatura aparece na conversa, com botões para abrir o arquivo ou a pasta. "Abre o print" e "abre a gravação" abrem o último. Dá para emendar: "edita esse print", "deixa a imagem em preto e branco".
 
 O print sai sem perguntar, porque foi você quem pediu e ele fica no PC. A IA só vê a imagem se você pedir para ela olhar. Se uma janela de senhas, banco, navegação privada ou da lista "Nunca olhar" estiver no print, ele não é salvo.
 

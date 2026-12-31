@@ -1,4 +1,4 @@
-import { ALVOS_DO_PRINT, MAX_MONITOR, MINUTOS_DO_VIDEO, minutosDitos, pediuGravar, pediuPrint, tamanhoDito, tempoGravado, VIDEO, type AlvoDoPrint, type ConfigGravador, type EstadoGravador } from '../captura';
+import { ALVOS_DO_PRINT, MAX_MONITOR, MINUTOS_DO_VIDEO, minutosDitos, pediuGravar, pediuPrint, QUALIDADES_DO_VIDEO, tamanhoDito, tempoGravado, VIDEO, type AlvoDoPrint, type ConfigGravador, type EstadoGravador } from '../captura';
 import { esquema, type Args } from '../esquema';
 import { gravando } from '../gravacao';
 import type { Foto } from '../midia';
@@ -27,6 +27,7 @@ const comEscolhas = (a: Args, c: Readonly<Config>): ConfigGravador => ({
   ...c.gravador,
   ...(typeof a.microfone === 'boolean' ? { microfone: a.microfone } : {}), ...(typeof a.som === 'boolean' ? { som: a.som } : {}),
   ...(Number(a.monitor) > 0 ? { monitor: Math.min(MAX_MONITOR, Math.ceil(Number(a.monitor))) } : {}), ...(Number(a.minutos) > 0 ? { minutos: Math.min(MINUTOS_DO_VIDEO.max, Math.ceil(Number(a.minutos))) } : {}),
+  ...(QUALIDADES_DO_VIDEO.some((q) => q === a.qualidade) ? { qualidade: a.qualidade as ConfigGravador['qualidade'] } : {}),
 });
 /** O microfone e o som do PC que a pessoa ainda não deixou ligados nas opções. */
 const ouveMais = (o: ConfigGravador, c: Readonly<Config>): string => [o.microfone && !c.gravador.microfone ? 'o microfone' : '', o.som && !c.gravador.som ? 'o som do PC' : ''].filter(Boolean).join(' e ');
@@ -40,7 +41,7 @@ export function detalheDaGravacao(o: ConfigGravador, primeira: boolean): string 
 }
 
 /** A resposta de um vídeo pronto. Serve para quem mandou parar e para quando ele para sozinho. */
-export const contarGravado = (g: Gravado): string => `${g.motivo ? `Parei de gravar: ${g.motivo}` : 'Pronto, parei de gravar.'} Salvei ${g.nome}, com ${tempoGravado(g.ms)} e ${tamanhoDito(g.bytes)}, na pasta Menoli, dentro de Vídeos.`;
+export const contarGravado = (g: Gravado): string => `${g.motivo ? `Parei de gravar: ${g.motivo}` : 'Pronto, parei de gravar.'} Salvei ${g.nome}, com ${tempoGravado(g.ms)}${g.bytes ? ` e ${tamanhoDito(g.bytes)}` : ''}, na pasta Menoli, dentro de Vídeos.`;
 export const resultadoDoGravado = (g: Gravado): Resultado => ({ texto: contarGravado(g), fala: `Parei de gravar. O vídeo ficou com ${tempoGravado(g.ms)}.`, resumo: g.nome, rastro: [{ fez: 'criou', caminho: g.caminho }], ...(g.foto ? { fotos: [g.foto] } : {}) });
 
 export function ferramentasDeCaptura(o: { impressora: Impressora; gravador: GravadorDeTela; /** A pessoa clicou na primeira gravação. */ lembrar(): void; lixeira(caminhos: string[]): Promise<void> }): Ferramenta[] {
@@ -65,10 +66,10 @@ export function ferramentasDeCaptura(o: { impressora: Impressora; gravador: Grav
     },
     {
       nome: 'gravar_tela', titulo: 'Gravar a sua tela', grupo: 'tela', nivel: 'confirmar', nivelMinimo: 'confirmar',
-      descricao: 'Começa a gravar a tela em vídeo, no PC da pessoa. Só quando ela pedir para gravar ou filmar a tela. Para parar, parar_de_gravar. Som, microfone e tempo só se ela disser: sem isso, valem as opções dela.',
+      descricao: 'Começa a gravar a tela em vídeo, no PC da pessoa. Só quando ela pedir para gravar ou filmar a tela. Para parar, parar_de_gravar. Som, microfone, tempo e qualidade só se ela disser: sem isso, valem as opções dela.',
       parametros: esquema({
         microfone: { type: 'boolean', description: 'Gravar também o microfone' }, som: { type: 'boolean', description: 'Gravar também o som do PC' }, monitor,
-        minutos: { type: 'number', description: 'Parar sozinho depois deste tempo' },
+        minutos: { type: 'number', description: 'Parar sozinho depois deste tempo' }, qualidade: { type: 'string', enum: [...QUALIDADES_DO_VIDEO], description: 'Só se ela disser' },
       }),
       liberada: (a, c, { ia, pedido }) => c.gravarTela && !ouveMais(comEscolhas(a, c), c) && (!ia || pediuGravar(pedido)),
       // Vale também com "Permitir tudo": a tela nunca é gravada pela primeira vez, nem por ideia da IA, sem um clique.

@@ -31,6 +31,12 @@ export const nomeDaCaptura = (tipo: 'Print' | 'Gravação', d: Date, fim: string
 
 export const tamanhoDito = (bytes: number): string => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
 export const minutosDitos = (m: number): string => (m === 1 ? '1 minuto' : m % 60 ? `${m} minutos` : m === 60 ? '1 hora' : `${m / 60} horas`);
+/** "print" ou "gravação" pedem o último que ele tirou, e não um arquivo com essa palavra no nome. */
+export function ehACaptura(busca: string): ((nome: string) => boolean) | null {
+  const n = normalizar(busca).trim();
+  const tipo = /^(?:o |a )?(?:ultim[oa] )?(?:(print|screenshot)|gravacao)(?: d[ae] tela)?$/.exec(n);
+  return tipo ? (nome) => (tipo[1] ? /^Print \d{4}-/ : /^Gravação \d{4}-/).test(nome.normalize('NFC')) : null;
+}
 export const tempoGravado = (ms: number): string => tempoDaMarca(ms);
 
 const PRINT = '(?:prints?(?: ?screen)?|printscreen|screenshot|screen shot|captura de tela)';
@@ -48,9 +54,11 @@ export const pediuPrint = (texto: string): boolean => new RegExp(`\\b${PRINT}\\b
 /** A pessoa falou de gravar a tela ou de filmar o que está nela. */
 export const pediuGravar = (texto: string): boolean => /\b(?:grav|film)\w*\b/.test(normalizar(texto));
 
+type EscolhasDoVideo = { microfone?: boolean; som?: boolean; monitor?: number; minutos?: number; qualidade?: QualidadeDoVideo };
 type PedidoDeCaptura =
   | { acao: 'tirar_print'; args: { alvo?: AlvoDoPrint; monitor?: number } }
-  | { acao: 'gravar_tela'; args: { microfone?: boolean; som?: boolean; monitor?: number; minutos?: number } }
+  | { acao: 'gravar_tela'; args: EscolhasDoVideo }
+  | { acao: 'abrir_criado'; args: { busca: 'print' | 'gravação' } }
   | { acao: 'parar_de_gravar'; args: Record<string, never> }
   | { acao: 'ajustar'; args: { opcao: 'gravar_microfone' | 'gravar_som' | 'gravar_monitor' | 'gravar_qualidade' | 'gravar_minutos' | 'gravar_tela'; valor: string } };
 
@@ -61,10 +69,11 @@ const TUDO = /^(?:de tudo|tudo|(?:d?(?:e|as|os|e todas as|e todos os)) (?:telas|
 const TELA = /^(?:(?:(?:d?a )?minha|d?a|d?essa|d?esta|nessa|nesta|de)? ?tela(?: (?:toda|inteira|agora))?|(?:da )?area de trabalho|d?isso|d?aqui)$/;
 
 function interpretarPrint(n: string): PedidoDeCaptura | null {
+  if (/^(?:printa(?: (?:agora|ai|pra mim|para mim))?|(?:(?:tira|tire|bate|bata|faz|faca) )?(?:uma |a )?foto d(?:a|essa|esta) (?:minha )?tela(?: (?:agora|ai|pra mim|para mim))?|(?:salva|salve) (?:a |essa )?(?:minha )?tela)$/.test(n)) return { acao: 'tirar_print', args: {} };
   const m = SO_PRINT.exec(n);
   if (!m) return null;
   const resto = m[1]!.replace(/ (?:e salva|e guarda|e copia|agora|ai|pra mim|para mim)$/, '').trim();
-  if (!resto) return /^(?:printar?|captur\w+|salv\w+ (?:uma |a )?(?:foto|imagem))$/.test(n) ? null : { acao: 'tirar_print', args: {} };
+  if (!resto) return /^(?:printar|captur\w+|salv\w+ (?:uma |a )?(?:foto|imagem))$/.test(n) ? null : { acao: 'tirar_print', args: {} };
   if (JANELA.test(resto)) return { acao: 'tirar_print', args: { alvo: 'janela' } };
   if (TUDO.test(resto)) return { acao: 'tirar_print', args: { alvo: 'tudo' } };
   if (TELA.test(resto)) return { acao: 'tirar_print', args: {} };
@@ -72,13 +81,14 @@ function interpretarPrint(n: string): PedidoDeCaptura | null {
   return null;
 }
 
-const GRAVA = /^(?:(?:comeca|comece|comecar|inicia|inicie|iniciar) (?:a |uma |)(?:gravar|gravacao)(?: d)?|grava|grave|gravar|filma|filme|filmar|faz uma gravacao|faca uma gravacao|quero gravar) ?(?:a |o |da |do |d?essa |d?esse )?(?:minha |meu )?(?:tela|monitor)$/;
+const GRAVA = /^(?:(?:comeca|comece|comecar|inicia|inicie|iniciar) (?:a |uma |)(?:gravar|gravacao)(?: d)?|grava|grave|gravar|filma|filme|filmar|faz uma gravacao|faca uma gravacao|quero gravar) ?(?:(?:um |o )?video )?(?:a |o |da |do |d?essa |d?esse )?(?:minha |meu )?(?:tela|monitor|jogo|partida|gameplay|jogatina)$|^(?:comeca|comece|inicia|inicie) (?:a gravar|(?:a |uma )?gravacao)$/;
 const MIC = '(?:o |a |meu |minha |o meu |a minha )?(?:microfone|mic|voz)';
 const SOM = '(?:o )?(?:som|audio)(?: d[oa] (?:pc|computador|jogo|sistema|tela))?';
 
+const TEMPO = '(\\d{1,3}|um|uma|dois|duas|tres|cinco|dez|quinze|vinte|trinta) (minutos?|horas?)';
 /** Tira do pedido os "com microfone", "por 5 minutos" e "do monitor 2", e o que sobra tem que ser só "grava a tela". */
 function interpretarGravarTela(n: string): PedidoDeCaptura | null {
-  const args: { microfone?: boolean; som?: boolean; monitor?: number; minutos?: number } = {};
+  const args: EscolhasDoVideo = {};
   let t = ` ${n.replace(/,/g, ' ').replace(/\s+/g, ' ')} `;
   const tirar = (re: RegExp, f: (m: RegExpExecArray) => void) => { const m = re.exec(t); if (m) { f(m); t = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`.replace(/\s+/g, ' '); } };
   tirar(new RegExp(` sem ${MIC}(?= )`), () => { args.microfone = false; });
@@ -87,17 +97,20 @@ function interpretarGravarTela(n: string): PedidoDeCaptura | null {
   tirar(new RegExp(` (?:com|e) ${MIC} e (?:com )?${SOM}(?= )`), () => { args.som = args.microfone = true; });
   tirar(new RegExp(` com ${MIC}(?= )`), () => { args.microfone = true; });
   tirar(new RegExp(` com ${SOM}(?= )`), () => { args.som = true; });
-  tirar(/ (?:por|durante) (\d{1,3}|um|uma|dois|duas|tres|cinco|dez|quinze|vinte|trinta) (minutos?|horas?)(?= )/, (m) => {
+  tirar(/ (?:em|com|na) (?:qualidade )?(leve|baixa|normal|alta|maxima|720p|1080p|4k)(?: qualidade)?(?= )/, (m) => { args.qualidade = lerQualidade(m[1]!)!; });
+  const tempo = (m: RegExpExecArray) => {
     const v = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, cinco: 5, dez: 10, quinze: 15, vinte: 20, trinta: 30 }[m[1]!] ?? Number(m[1]);
     args.minutos = Math.min(MINUTOS_DO_VIDEO.max, Math.max(MINUTOS_DO_VIDEO.min, v * (m[2]!.startsWith('hora') ? 60 : 1)));
-  });
+  };
+  tirar(new RegExp(` (?:por|durante) ${TEMPO}(?= )`), tempo);
+  tirar(new RegExp(` ${TEMPO}(?= d[aeo] )`), tempo);
   const monitor = monitorDito(t);
   if (monitor) { args.monitor = monitor; t = t.replace(new RegExp(`(?:tela )?(?:d[oa] |n[oa] |o |a )?(?:${MONITOR})`), 'tela'); }
   t = t.replace(/ (?:agora|ai|pra mim|para mim|toda|inteira) /g, ' ').trim();
   return GRAVA.test(t) ? { acao: 'gravar_tela', args } : null;
 }
 
-const PARA = /^(?:(?:pode )?(?:para|pare|parar|termina|termine|terminar|encerra|encerre|encerrar|finaliza|finalize|finalizar) (?:de gravar|(?:a |essa )?gravacao da)(?: (?:a |minha |a minha )?tela| (?:o )?video)?|(?:pode )?(?:para|pare|parar|finaliza|finalize) (?:a |essa |com a )?gravacao|(?:parei|terminei|acabei) (?:de|a) gravar a (?:minha )?tela|salva (?:a |essa )gravacao)$/;
+const PARA = /^(?:(?:pode )?(?:para|pare|parar|termina|termine|terminar|encerra|encerre|encerrar|finaliza|finalize|finalizar) (?:de gravar|(?:a |essa )?gravacao da)(?: (?:a |minha |a minha )?tela| (?:o )?video)?|(?:pode )?(?:para|pare|parar|finaliza|finalize|termina|termine|encerra|encerre|cancela|cancele) (?:a |essa |com a )?gravacao|(?:parei|terminei|acabei) (?:de|a) gravar a (?:minha )?tela|salva (?:a |essa )gravacao)$/;
 
 const LIGA = '(?:liga|ligue|ligar|ativa|ative|ativar|coloca|coloque|poe|ponha|quero|grava|grave|gravar)';
 const DESLIGA = '(?:desliga|desligue|desligar|desativa|desative|tira|tire|tirar|nao grava|nao grave|nao quero)';
@@ -120,11 +133,17 @@ function interpretarOpcao(n: string): PedidoDeCaptura | null {
   return null;
 }
 
+/** "abre o print" e "mostra a gravação": o último que ele salvou. */
+const ABRE = /^(?:abre|abra|abrir|mostra|mostre|mostrar) (?:o |a |esse |essa |meu |minha )?(?:ultim[oa] )?(?:(print|screenshot|captura)|(?:gravacao|video)(?= (?:d[ae] |que |gravado)|$))(?: d[ae] (?:minha )?tela| gravado| que (?:voce|vc|eu) (?:acabou de |acabei de )?(?:tirou|tirar|tirei|salvou|salvar|gravou|gravar|gravei|fez|fazer))?$/;
+
 /** "printa a tela", "grava a tela com microfone por 5 minutos", "para de gravar". O que tiver mais coisa na frase fica para a IA. */
 export function interpretarCaptura(texto: string): PedidoDeCaptura | null {
   const n = normalizar(semGentileza(limparPontas(texto.normalize('NFC')), true)).replace(/\s+/g, ' ').trim();
   if (!n || n.length > 120) return null;
   if (PARA.test(n)) return { acao: 'parar_de_gravar', args: {} };
+  const abre = ABRE.exec(n);
+  // "abre o vídeo" sozinho pode ser qualquer um.
+  if (abre && (abre[1] || !/ video$/.test(n))) return { acao: 'abrir_criado', args: { busca: abre[1] ? 'print' : 'gravação' } };
   return interpretarPrint(n) ?? interpretarOpcao(n) ?? interpretarGravarTela(n);
 }
 
