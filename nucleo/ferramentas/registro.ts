@@ -95,6 +95,8 @@ export interface Ferramenta {
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
+  /** Texto do botão de aceitar quando o clique vale também para as próximas vezes. Sem isto, "Autorizar uma vez". */
+  botao?(args: Args, config: Readonly<Config>): string | undefined;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'agentes' | 'memoria' | 'plugins';

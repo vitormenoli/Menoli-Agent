@@ -743,9 +743,10 @@ export class Assistente {
     }
     if (nivel === 'confirmar' || suspeita || exigencia || extra) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
+      const botao = extra?.botao ?? f.botao?.(v.args, config);
       const aceita = await this.pedirConfirmacao(turno, {
         titulo: extra?.titulo ?? f.titulo,
-        ...(extra?.botao ? { botao: extra.botao } : {}),
+        ...(botao ? { botao } : {}),
         detalhe: detalhe + (f.sigilosa && turno.fila ? `\nO conteúdo será enviado para: ${this.d.nomeProvedor(turno.fila[0]!)}` : ''),
         ...(exigencia ? { motivo: exigencia } : suspeita && nivel === 'livre' ? { motivo: 'Esta conversa tem conteúdo de fora (arquivo ou internet), então confirme antes.' } : {}),
       });

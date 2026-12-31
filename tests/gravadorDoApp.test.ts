@@ -95,6 +95,7 @@ it('a sessão só libera a tela pedida, uma vez, e o microfone só quando a pess
   expect(await pedir()).toEqual({ video: { id: 'screen:5', display_id: '5' } });
   expect(await pedir()).toEqual({});
   g.receber({ fazer: 'desistir', n: 1 });
+  caminho = join(pasta, 'outra.mp4');
   await gravar({ n: 2, microfone: true, som: true });
   expect([pode(falso.sessoes[1]!, j().webContents, 'media', ['audio']), pode(falso.sessoes[1]!, j().webContents, 'media', ['audio', 'video'])]).toEqual([true, false]);
 });

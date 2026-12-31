@@ -50,6 +50,7 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
     parametros: esquema({ objetivo: { type: 'string', description: 'O que deve estar feito no fim, com todos os detalhes que a pessoa deu', maxLength: 1500 } }, ['objetivo']),
     liberada: (_a, c, { pedido }) => c.usarTela && pediuMaozinha(pedido),
     // A primeira vez pergunta sempre, até com "Permitir tudo": é o mouse e o teclado da pessoa.
+    botao: (_a, c) => (c.usarTela ? undefined : 'Permitir usar'),
     exigeSempre: (a, c, { ia, externo, pedido }) => {
       conferir(c, String(a.objetivo));
       return !c.usarTela ? 'É a primeira vez que eu uso o seu mouse e teclado.' : ia && externo && !pediuMaozinha(pedido) ? 'Você não pediu para eu mexer na tela: a ideia foi minha.' : null;
