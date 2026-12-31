@@ -158,8 +158,9 @@ export interface Config {
   teleprompter: ConfigTeleprompter;
   /** Entrar sozinho no modo jogo quando houver um jogo em tela cheia. */
   jogoSozinho: boolean;
-  /** Guardar na memória do programa os últimos textos copiados. Só liga com clique. */
+  /** Rodar comandos como administrador, pelo ajudante que o Windows autoriza. Só liga com clique. */
   administrador: boolean;
+  /** Guardar na memória do programa os últimos textos copiados. Só liga com clique. */
   guardarCopiados: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
   diario: boolean;
