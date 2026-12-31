@@ -119,6 +119,15 @@ describe('mover, copiar, renomear e apagar', () => {
   it('copia pasta inteira e não deixa colocar dentro dela mesma', async () => {
     mkdirSync(join(docs, 'P', 'Q'), { recursive: true }); por('Documents/P/Q/x.txt', 'oi');
     await fazer('copiar_arquivo', { origem: 'P', destino: 'Desktop' });
+    por('Downloads/contrato.txt', 'c'); por('Downloads/LICENSE', 'l');
+    const copia = await fazer('copiar_arquivo', { origem: 'Downloads/contrato.txt', destino: 'Downloads/backup' });
+    expect(ler('Downloads/backup/contrato.txt')).toBe('c');
+    await copia.desfazer!();
+    expect(existsSync(join(casa, 'Downloads/backup/contrato.txt'))).toBe(false);
+    await fazer('copiar_arquivo', { origem: 'Downloads/LICENSE', destino: 'Downloads/COPIA' });
+    expect(ler('Downloads/COPIA')).toBe('l');
+    await fazer('copiar_arquivo', { origem: 'P', destino: 'P2' });
+    expect(existsSync(join(casa, 'P2', 'P'))).toBe(false);
     expect(ler('Desktop/P/Q/x.txt')).toBe('oi');
     await expect(fazer('mover_arquivo', { origem: 'P', destino: 'P/Q' })).rejects.toThrow('dentro dela mesma');
   });
