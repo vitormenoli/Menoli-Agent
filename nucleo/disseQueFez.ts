@@ -26,15 +26,24 @@ const CURTA = 280;
  * Vale o que ela diz ("mudei") e também o que foi pedido: um pedido de ação que termina sem ação, sem pergunta e sem recusa.
  */
 export function disseQueFez(resposta: string, pedido: string): boolean {
-  const r = normalizar(resposta).trim().replace(RABICHO, '.');
+  // Os dois-pontos de "D:\\fotos" não são os de quem vai mostrar alguma coisa.
+  const r = normalizar(resposta).trim().replace(RABICHO, '.').replace(/\b[a-z]:(?=[\\/])/g, '');
   const p = normalizar(pedido).trim();
   if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
   if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
   return p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r) && !/[:"“]/.test(r);
 }
 
+const SALVOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:salvei|gravei|atualizei|editei|criei|escrevi|reescrevi|apliquei|foi salv[oa]|foram salv[oa]s|esta salv[oa])\\b[^.!?\\n]{0,70}(?:\\barquivos?\\b|[\\w)-]\\.(?:${'txt|md|csv|html?|css|[jt]sx?|json|py|docx|xlsx|pdf'})\\b)`);
+/** "Fiz a revisão e salvei no arquivo", em uma resposta de qualquer tamanho. Serve para quando ele só leu. */
+export const disseQueSalvou = (resposta: string, pedido: string): boolean => !SOBRE_ANTES.test(normalizar(pedido)) && SALVOU.test(normalizar(resposta.replace(/```[\s\S]*?```/g, '')));
+export const SO_LEU = '(Aviso do app, que a pessoa não vê: neste pedido você só leu, e nenhum arquivo mudou. Se ela pediu para mudar o arquivo, mude agora com editar_arquivo ou criar_arquivo. Se não pediu, diga em uma frase que o arquivo ficou como estava.)';
+export const SO_LI = 'Corrigindo: eu só li. Nenhum arquivo mudou.';
+
 /** Vai como fala da pessoa, porque é ela que os modelos seguem. */
 export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se ela não pediu uma ação, responda só OK.)';
+/** O mesmo aviso, já com o nome da ferramenta quando dá para saber qual é: um modelo pequeno repetia que tinha salvado. */
+export const nadaFeito = (certa: string | undefined): string => (certa ? `${NADA_FEITO.slice(0, -1)} A ferramenta para este pedido é ${certa}: chame agora.)` : NADA_FEITO);
 export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizendo só o que mudar.';
 
 /** O que ainda falta dizer depois da conferência. Vazio quando a primeira resposta já ficou certa. */

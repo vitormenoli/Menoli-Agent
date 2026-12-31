@@ -28,6 +28,8 @@ Em preparação: ainda não dá para baixar.
 - **Word, Excel, PowerPoint e PDF.** "Faz uma planilha com esses gastos", "monta 6 slides da aula", "gera um PDF da proposta": sai o documento de verdade, com contas que funcionam, sem precisar do Office. Ele também lê e muda os que você já tem, só no pedaço que você pediu, e guarda a versão anterior. Arraste um para a conversa e pergunte sobre ele.
 - **PDF com tabela sai certo.** Ele lia cada palavra em uma linha, ou letra por letra. Agora respeita as linhas e as colunas.
 - **Um arquivo só.** Quando a IA refaz o que acabou de criar, ela muda o mesmo arquivo, e a versão anterior fica guardada. Antes sobravam notas (2), notas (3) e assim por diante.
+- **O que mudou hoje.** "O que eu baixei hoje?", "quais arquivos mudaram ontem na pasta site?": ele lista o que foi criado, baixado ou mudado, do mais novo para o mais antigo.
+- **Vários lembretes de uma vez.** "Me lembra em 2 minutos de beber água e daqui a 3 horas de almoçar" são dois, e "às 9h e às 18h de tomar o remédio" também.
 - **Mais leve parado.** Com a janela aberta e ele em espera, o desenho 3D gasta menos processador e placa de vídeo. Depois de 10 minutos sem mouse nem teclado, ou com a tela bloqueada, gasta bem menos ainda, e volta ao normal quando você volta.
 - **Compromisso que avisa.** Ele fala 10 minutos antes do que está na agenda. Quer outro tempo? "Marca dentista terça às 14h e me avisa uma hora antes", ou depois: "me avisa meia hora antes do dentista". Antes, no PC, o compromisso ficava só na lista e a hora passava em silêncio.
 - **Hora em outro lugar e sorteio.** "Que horas são em Tóquio?", "joga uma moeda", "sorteia entre Ana, Bia e Caio": na hora e sem IA, e o sorteio é de verdade.

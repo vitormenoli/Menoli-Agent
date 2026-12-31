@@ -162,7 +162,7 @@ export const SEM_PC: EstadoDoMeuPc = { situacao: 'sem_pc', nome: '', numero: '',
 /** Quem está longe tem o PC inteiro para trabalhar, mas os ajustes dele, as chaves, os plugins e quem ele deixa entrar só mudam na frente dele. */
 const NO_PC = new Set([
   'abrir_programa', 'fechar_programa', 'abrir_site', 'abrir_endereco', 'pesquisar', 'abrir_mapa', 'abrir_painel', 'listar_janelas', 'mexer_janela', 'minimizar_tudo', 'mudar_aba', 'fechar_aba', 'controlar_musica',
-  'assistir_youtube', 'abrir_teleprompter', 'abrir_criado', 'abrir_arquivo', 'abrir_achado', 'buscar_arquivos', 'achar_por_assunto', 'listar_pasta', 'ler_arquivo', 'arquivos_grandes', 'ver_imagem', 'assistir_video',
+  'assistir_youtube', 'abrir_teleprompter', 'abrir_criado', 'abrir_arquivo', 'abrir_achado', 'buscar_arquivos', 'achar_por_assunto', 'listar_pasta', 'ler_arquivo', 'arquivos_grandes', 'arquivos_recentes', 'ver_imagem', 'assistir_video',
   'criar_arquivo', 'editar_arquivo', 'criar_pasta', 'mover_arquivo', 'copiar_arquivo', 'renomear_arquivo', 'organizar_arquivos', 'apagar_arquivo', 'editar_imagem',
   'cortar_silencios', 'medir_silencios', 'parar_corte', 'marcar_gravacao', 'ver_marcas', 'criar_alarme', 'cronometro', 'rodar_rotina', 'parar_de_gravar', 'parar_de_ver', 'ver_limites', 'marcar_etapas',
 ]);

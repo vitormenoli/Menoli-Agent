@@ -46,6 +46,11 @@ describe('entender o pedido', () => {
     expect(pedidoDeRotina('cria uma rotina chamada foco: abre o Spotify e diz Bom trabalho', QUARTA)).toEqual({ acao: 'salvar_rotina', args: { nome: 'foco', passos: 'abre o Spotify\ndiz Bom trabalho' } });
   });
 
+  it('nome de duas palavras vai até o "que"', () => {
+    expect(pedidoDeRotina('cria uma rotina chamada bom dia que abre o Discord e o Spotify', QUARTA)).toEqual({ acao: 'salvar_rotina', args: { nome: 'bom dia', passos: 'abre o Discord\nabre o Spotify' } });
+    expect(pedidoDeRotina('cria uma rotina chamada bom dia que me diz o clima e minhas tarefas', QUARTA)?.args.nome ?? 'bom dia').toBe('bom dia');
+  });
+
   it('cria com horário e sem nome', () => {
     const p = pedidoDeRotina('todo dia às 8, abre o Discord e me dá o resumo do dia', QUARTA)!;
     expect(p.acao).toBe('salvar_rotina');

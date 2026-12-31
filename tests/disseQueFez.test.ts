@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
-import { depoisDeConferir, disseQueFez, NADA_FEITO, NAO_FIZ } from '../nucleo/disseQueFez';
+import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, NADA_FEITO, NAO_FIZ, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
+import { ferramentaDoPedido } from '../nucleo/escolha';
 import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
@@ -31,6 +32,15 @@ describe('a resposta diz que fez?', () => {
     ['Que tal Bolota?', 'cria um nome pro meu gato'],
   ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
+  it('repetir que salvou, com o caminho, continua sendo dizer que fez', () => {
+    const p = 'salva essas ideias em ideias.txt';
+    expect(depoisDeConferir('Pronto, você pode abrir pelo caminho `D:\\projeto\\ideias.txt`.', p, false, false)).toBe(NAO_FIZ);
+    expect(ferramentaDoPedido(p, ['ler_arquivo', 'criar_arquivo'])).toBe('criar_arquivo');
+    expect(ferramentaDoPedido(p, ['ler_arquivo'])).toBeUndefined();
+    expect(ferramentaDoPedido('lê o ideias.txt', ['ler_arquivo', 'criar_arquivo'])).toBeUndefined();
+    expect(nadaFeito('criar_arquivo')).toContain('é criar_arquivo: chame agora.)');
+    expect(nadaFeito(undefined)).toBe(NADA_FEITO);
+  });
   it('o que falta dizer depois', () => {
     expect(depoisDeConferir('Mudei para verde.', PEDIDO, true, false)).toBe('');
     expect(depoisDeConferir('São 3 tarefas para hoje.', PEDIDO, true, false)).toBe('São 3 tarefas para hoje.');
@@ -64,6 +74,7 @@ describe('na conversa', () => {
       deposito, nomeProvedor: (id) => id, prazoConfirmacaoMs: 20, emitir: (m) => saiu.push(m), agora: () => new Date(2026, 11, 30, 21, 5),
       registro: new Registro([
         { nome: 'pintar', titulo: 'Pintar', grupo: 'pc', nivel: 'livre', descricao: 'Muda a cor', parametros: esquema(), executar: () => { cor = 'verde'; return { texto: 'Cor: verde.' }; } },
+        { nome: 'ler', titulo: 'Ler', grupo: 'pc', nivel: 'livre', soLeitura: true, descricao: 'Lê', parametros: esquema(), executar: () => ({ texto: 'um texto' }) },
         { nome: 'quebrar', titulo: 'Quebrar', grupo: 'pc', nivel: 'livre', descricao: 'Falha', parametros: esquema(), executar: () => { throw new ErroFerramenta('Não deu.'); } },
       ]),
       provedor: async (id) => cerebro(id), semCensura: () => cerebro('sem-censura'),
@@ -83,6 +94,17 @@ describe('na conversa', () => {
     expect(falado()).toBe(`Pronto, agora estou verde.\n\n${NAO_FIZ}`);
     expect(pedidos).toHaveLength(2);
   });
+  it('só leu e disse que salvou: ganha uma chance, e se insistir a pessoa fica sabendo', async () => {
+    const claro = 'O texto está bom. Fiz a revisão e salvei a versão revisada no arquivo.';
+    passos = [usar('ler'), dizer(claro), usar('pintar'), dizer('Salvei no arquivo.')];
+    expect(await falar('revisa o churrasco.txt')).toBe(claro);
+    expect(pedidos[2]!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', texto: SO_LEU });
+    passos = [usar('ler'), dizer(claro), dizer('Pronto, está salvo no arquivo.')];
+    expect(await falar('revisa o churrasco.txt')).toBe(`${claro}\n\n${SO_LI}`);
+    passos = [usar('ler'), dizer(claro), dizer('O arquivo ficou como estava.')];
+    expect(await falar('revisa o churrasco.txt')).toBe(`${claro}\n\nO arquivo ficou como estava.`);
+  });
+  it.each([['Salvei em D:\\x\\notas.csv.', true], ['Não salvei nada no arquivo.', false], ['Li o arquivo e está tudo certo.', false], ['Quer que eu salve no arquivo?', false], ['```\nsalvei no arquivo\n```', false]])('disse que salvou? %s', (t, sim) => expect(disseQueSalvou(t, 'revisa')).toBe(sim));
   it('se a ferramenta falha, conta o que houve', async () => {
     passos = [dizer('Pronto, agora estou verde.'), usar('quebrar'), dizer('Não consegui mudar a cor.')];
     expect(await falar()).toBe('Pronto, agora estou verde.\n\nNão consegui mudar a cor.');

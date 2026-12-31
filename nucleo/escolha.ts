@@ -61,6 +61,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt|pdf|docx?|xlsx?|pptx?)\b|\b(?:planilhas?|pdf|word|excel|power ?point|slides?|apresentac(?:ao|oes)|documento|curriculo|contrato|orcamento|proposta|recibo|relatorio)\b)/, 'criar_arquivo'],
   [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula)\b)/, 'editar_arquivo ler_arquivo'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
+  [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
   [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b|\bduplic\w+\b/, 'copiar_arquivo'],
   [/\bjog(?:a|ar|ue) fora\b.*\b(?:arquivos?|fotos?|imagens|videos?|pasta|repetid\w+)\b/, 'apagar_arquivo'],
   [/\barquivos?\b.*\b(?:pesad\w+|maiores|grandes)\b/, 'arquivos_grandes'],
@@ -73,6 +74,11 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];
+/** A ferramenta que faz o que foi pedido, quando a frase deixa claro. As que só leem não contam. */
+export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): string | undefined => {
+  const n = normalizar(texto);
+  return PELO_TIPO.find(([r, quem]) => /^(?:criar|copiar)_/.test(quem) && abertas.includes(quem) && r.test(n))?.[1];
+};
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
 /** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
