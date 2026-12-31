@@ -35,6 +35,14 @@ export function soOSite(url: string, pedido: string): boolean {
   return limpo.length > 2 && resto.length > 0 && resto.length < 3 && resto.every((r) => r.length < 7) && normalizar(pedido).replace(/[^a-z0-9]/g, '').includes(limpo);
 }
 
+/** Tudo que vai para fora ou abre veio da boca da pessoa, e não de algo que a IA leu. */
+export function foiDito(texto: string, pedido: string): boolean {
+  const palavras = (t: string) => normalizar(t).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const dito = new Set(palavras(pedido));
+  const quer = palavras(texto).filter((p) => !/^(?:de|da|do|das|dos|e|o|a|os|as|em|no|na|para|pra|com|um|uma)$/.test(p));
+  return quer.length > 0 && quer.every((p) => dito.has(p));
+}
+
 /** Só avisa quando falta pouco de verdade. */
 export function discoCheio(e: EstadoPc): string {
   const cheios = e.discos.filter((d) => d.total > 32 * 1024 ** 3 && d.livre < Math.min(20 * 1024 ** 3, d.total * 0.05));
@@ -54,12 +62,14 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
       nome: 'abrir_programa', titulo: 'Abrir programa', grupo: 'pc', nivel: 'livre',
       descricao: 'Abre um programa instalado, pelo nome que aparece no menu Iniciar.',
       parametros: esquema({ nome: { type: 'string', description: 'Nome do programa', maxLength: 100 } }, ['nome']),
+      liberada: (a, _config, { pedido }) => foiDito(String(a.nome), pedido),
       executar: async (a) => ({ texto: `Abrindo ${await pc.abrirPrograma(String(a.nome))}.` }),
     },
     {
       nome: 'abrir_site', titulo: 'Abrir site conhecido', sai: true, grupo: 'pc', nivel: 'livre',
       descricao: `Abre um destes sites no navegador: ${Object.keys(SITES).join(', ')}.`,
       parametros: esquema({ site: { type: 'string', description: 'Nome do site', maxLength: 60 } }, ['site']),
+      liberada: (a, _config, { pedido }) => foiDito(String(a.site), pedido),
       executar: async (a) => {
         const nome = normalizar(String(a.site));
         if (!Object.hasOwn(SITES, nome)) throw new ErroFerramenta('Esse site não está na lista dos conhecidos. Use o endereço completo.');
@@ -91,6 +101,7 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
         termo: { type: 'string', description: 'O que pesquisar', maxLength: 300 },
         onde: { type: 'string', description: 'Onde pesquisar', enum: ['google', 'youtube'] },
       }, ['termo']),
+      liberada: (a, _config, { pedido }) => foiDito(String(a.termo), pedido),
       executar: async (a) => {
         const q = encodeURIComponent(String(a.termo));
         await pc.abrirEndereco(a.onde === 'youtube' ? `https://www.youtube.com/results?search_query=${q}` : `https://www.google.com/search?q=${q}`);

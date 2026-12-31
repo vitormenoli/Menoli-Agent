@@ -56,12 +56,13 @@ export function lerEstadoMini(m: unknown): EstadoMini {
   };
 }
 
-/** Quem aparece agora. `grande` nulo deixa a janela principal como a pessoa deixou. */
-export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado' | 'reuniao'>, pedidaNoJogo = false): { grande: boolean | null; mini: boolean } {
+/** Quem aparece agora. `grande` nulo deixa a janela principal como a pessoa deixou. `naTela`: a mãozinha está trabalhando, e ela já é o Menoli em miniatura. */
+export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado' | 'reuniao'>, pedidaNoJogo = false, naTela = false): { grande: boolean | null; mini: boolean } {
   // Ninguém aprova nada sem ler: o cartão só existe na janela grande.
-  if (modo !== 'grande' && e.cartao) return { grande: true, mini: false };
+  // Com a mãozinha em outro programa, a janela grande pode estar atrás dele.
+  if ((modo !== 'grande' || naTela) && e.cartao) return { grande: true, mini: false };
   // O ditado escreve em outro programa e a reunião anota o que se fala: a faixa deles precisa estar sempre à vista.
-  const mini = e.ditado !== null || e.reuniao !== null || (modo === 'mini' && (!e.jogo || pedidaNoJogo));
+  const mini = e.ditado !== null || e.reuniao !== null || (modo === 'mini' && !naTela && (!e.jogo || pedidaNoJogo));
   return { grande: modo === 'grande' ? null : false, mini };
 }
 

@@ -378,10 +378,8 @@ public static partial class MDitado {
  }
 }`;
 
-/** O PowerShell lê a entrada na página de código antiga, e um "ã" viraria duas letras: as buscas por "cartão" e "código" vão escritas em \\uXXXX. */
-const semAcento = (t: string): string => t.replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 /** A classe do ditado aceita a segunda parte, com a mesma lista de terminais e a mesma conferência de campo. */
-export const CODIGO_DA_MAO = (janelas = CSHARP): string => semAcento(janelas + DITADO_CSHARP.replace('public static class MDitado {', 'public static partial class MDitado {') + MAOZINHA_CSHARP);
+export const CODIGO_DA_MAO = (janelas = CSHARP): string => (janelas + DITADO_CSHARP.replace('public static class MDitado {', 'public static partial class MDitado {') + MAOZINHA_CSHARP);
 
 const SCRIPT = `$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
 Add-Type -TypeDefinition (ConvertFrom-Json ([Console]::In.ReadLine())) -ReferencedAssemblies System.Core,System.Drawing,UIAutomationClient,UIAutomationTypes,WindowsBase

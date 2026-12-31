@@ -713,7 +713,8 @@ export class Assistente {
     const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
     const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos };
     const pedida = !turno.separado && f.liberada?.(v.args, config, quando) === true;
-    if (nivel === 'confirmar' && (solta || pedida)) nivel = 'livre';
+    // Se a pessoa mudou uma ferramenta livre para perguntar, ela quer ver o cartão sempre.
+    if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
     const suspeita = externo && !f.soLeitura && !solta && !pedida;
     const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
     let exigencia: string | null;

@@ -175,6 +175,16 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
 
+  // "Mexe na minha tela" é um pedido; "pode mexer na minha tela" é uma permissão.
+  const MEXER = '(?:usar|mexer|controlar|use|mexa|controle)(?: (?:com|em|n?[oa]s?|minha|meu))* (?:tela|mouse|cursor|teclado|mouse e (?:o )?teclado|teclado e (?:o )?mouse|maozinha|setinha|sua mao)(?: agora| por favor)?';
+  // O "pode" e o "quero que você" já saíram do começo.
+  if (new RegExp(`^${MEXER}$`).test(n)) return ajuste('usar_tela', 'sim');
+  const usarTela = new RegExp(`^(?:nao )?(\\p{L}+)(?: (?:a opcao de|a funcao de|o|a|que|voce|vc|pra|para|poder))*(?: ${MEXER}| (?:a )?(?:sua )?(?:maozinha|setinha))$`, 'u').exec(n);
+  if (usarTela) {
+    if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(usarTela[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(usarTela[1]!)) return ajuste('usar_tela', 'não');
+    if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo)$/.test(usarTela[1]!)) return ajuste('usar_tela', 'sim');
+  }
+
   if (/\bsegunda opiniao\b/.test(n)) {
     const quem = new RegExp(`^${MUDA} (?:o |a )?(.{2,24}?) (?:pra|para|como|na|de|para dar|pra dar) (?:a |uma |minha |sua )?segunda opiniao$`).exec(n)?.[1]
       ?? new RegExp(`^(?:${MUDA} )?(?:a |sua |minha )?segunda opiniao (?:agora |sempre )*(?:e|vem|vai ser|fica|para|pra|pro|vira)(?: sempre)? (?:com )?(?:d[oae] |[oa] )?(.{2,24})$`).exec(n)?.[1];
@@ -221,12 +231,6 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (verCamera) {
     if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(verCamera[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(verCamera[1]!)) return ajuste('ver_camera', 'não');
     if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo)$/.test(verCamera[1]!)) return ajuste('ver_camera', 'sim');
-  }
-  // "Mexe na minha tela" é um pedido; "pode mexer na minha tela" é uma permissão.
-  const usarTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|que|voce|vc|pra|para|poder))*(?: (?:usar|mexer|controlar|use|mexa|controle)(?: (?:com|em|n?[oa]s?|minha|meu))* (?:tela|mouse|cursor|teclado|mouse e (?:o )?teclado|teclado e (?:o )?mouse|maozinha|setinha|sua mao)| (?:a )?(?:sua )?(?:maozinha|setinha))(?: agora| por favor)?$/u.exec(n);
-  if (usarTela) {
-    if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(usarTela[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(usarTela[1]!)) return ajuste('usar_tela', 'não');
-    if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo|pode)$/.test(usarTela[1]!) || !/^nao /.test(n) && /^quero que /.test(n)) return ajuste('usar_tela', 'sim');
   }
   const verTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|voce|vc|pra|para|poder))*(?: (?:ver|veja|enxergar|olhar)(?: (?:a|minha))* tela| (?:visao|acesso) (?:da|a)(?: minha)? tela)(?: agora| por favor)?$/u.exec(n);
   if (verTela) {

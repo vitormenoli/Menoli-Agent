@@ -22,7 +22,7 @@ const GENERICO = /^(?:ok|sim|yes|confirmar?|continuar?|avancar|prosseguir|proxim
 const NUNCA = /\bcaptcha\b|\bnao sou (?:um )?robo\b|\bnot a robot\b|\bverif\w+ (?:que )?(?:voce e|you are|se voce e) (?:um )?human\w*\b/;
 
 /** "Como comprar um PC barato" é o título de um vídeo. "Comprar agora por R$ 199" é um botão: o verbo vem no começo. */
-const enxuto = (t: string): string => { const p = normalizar(t).trim().split(/\s+/); return p.length <= 5 ? p.join(' ') : p.slice(0, 2).join(' '); };
+const enxuto = (t: string): string => { const p = normalizar(t).trim().split(/\s+/); return p.length <= 5 ? p.join(' ') : /^(?:como|por|porque|quando|onde|qual|quais|quem|how|why|what|when|where)$/.test(p[0]!) ? '' : p.slice(0, 2).join(' '); };
 
 const qual = (n: string): Cuidado | null => LISTA.find(([, r]) => r.test(n))?.[0] ?? null;
 

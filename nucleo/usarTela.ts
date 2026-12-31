@@ -10,8 +10,8 @@ export type Jeito = 'aponta' | 'toque' | 'dois' | 'segura' | 'escreve' | 'rola' 
 
 /** A mãozinha que a pessoa vê. Só desenha: quem mexe é o `Mexedor`. */
 export interface Mostrador {
-  /** `area`: a janela em que ela vai trabalhar. */
-  comecar(area: Area): void;
+  /** `area`: a janela em que ela vai trabalhar. Volta quando a mãozinha e o botão de parar estão à vista. */
+  comecar(area: Area): Promise<void>;
   /** Leva a mãozinha até o ponto. Volta quando ela chega. */
   ir(p: Lugar, texto: string): Promise<void>;
   jeito(j: Jeito, texto?: string): void;
@@ -119,7 +119,7 @@ function temCartao(texto: string): boolean {
 export type Direto = { fazer: 'clicar'; nome: string; jeito: Clique } | { fazer: 'rolar'; para: 'baixo' | 'cima'; quanto: number };
 export function interpretarDireto(texto: string): Direto | null {
   const n = normalizar(texto).replace(/[\s.!?]+$/, '').replace(/^(?:por favor|menoli|ai|entao),? /, '').replace(/,? por favor$/, '');
-  const rola = /^(?:rol[ae]|rolar|desc[ea]|descer|sob[ea]|subir)(?: (?:um pouco|mais|ai|so|a|essa|esta|n?essa|a tela|a pagina|pagina|tela|a lista|tudo|ate|o|fim|final|comeco|topo|pra|para|baixo|cima|um pouquinho|bastante|mais um pouco))*$/.exec(n);
+  const rola = /^(?:rol[ae]|rolar|desc[ea]|descer|sob[ea]|subir)(?: (?:um pouco|mais|ai|so|a|d[aeo]|essa|esta|n?essa|a tela|a pagina|pagina|tela|a lista|tudo|ate|o|fim|final|comeco|topo|pra|para|baixo|cima|um pouquinho|bastante|mais um pouco))*$/.exec(n);
   // "Sobe mais" pode ser o volume: sem falar da tela, só "rola" é rolar.
   if (rola && (n.startsWith('rol') || /\b(?:tela|pagina|lista|fim|final|topo|comeco|baixo|cima)\b/.test(n))) {
     const cima = /^sob|^subir|\bcima\b|\btopo\b|\bcomeco\b/.test(n);
@@ -136,7 +136,7 @@ export function interpretarDireto(texto: string): Direto | null {
 /** A pessoa pediu, com as palavras dela, para alguém fazer algo na tela. */
 export const pediuMaozinha = (texto: string): boolean => {
   const n = normalizar(texto);
-  return /\b(?:clic\w+|clique|apert[ae]r?|digit\w+|preench\w+|arrast\w+|rol[ae]r?|naveg\w+|selecion\w+|pression\w+|mex[ea]r?|maozinha|setinha|mouse|cursor|teclado|jog[ae]r?|jogue|pesquis\w+|procur\w+|busc\w+|respond\w+|envi\w+|mand[ae]r?|post[ae]r?|public\w+|coment\w+|curt[ei]r?|segue|seguir|inscrev\w+|toc[ae]r?|toque|paus\w+|assist\w+|coloc\w+|bot[ae]r?|poe|escrev\w+|edit\w+|troc\w+|mud[ae]r?|configur\w+|ajust\w+|organiz\w+|arrum\w+|baix[ae]r?|salv\w+|copi\w+|col[ae]r?|marc\w+|desmarc\w+|adicion\w+|entr[ae]r?|acess\w+|abr[aei]r?|fech\w+|continu\w+|termin\w+|faz|faca|fazer|us[ae]r?|control\w+|test\w+|navegador|cri[ae]r?|mont[ae]r?|desenh\w+|resolv\w+|complet\w+)\b/.test(n);
+  return interpretarDireto(texto) !== null || /\b(?:clic\w+|clique|apert[ae]r?|digit\w+|preench\w+|arrast\w+|rol[ae]r?|naveg\w+|selecion\w+|pression\w+|mex[ea]r?|maozinha|setinha|mouse|cursor|teclado|jog[ae]r?|jogue|pesquis\w+|procur\w+|busc\w+|respond\w+|envi\w+|mand[ae]r?|post[ae]r?|public\w+|coment\w+|curt[ei]r?|segue|seguir|inscrev\w+|toc[ae]r?|toque|paus\w+|assist\w+|coloc\w+|bot[ae]r?|poe|escrev\w+|edit\w+|troc\w+|mud[ae]r?|configur\w+|ajust\w+|organiz\w+|arrum\w+|baix[ae]r?|salv\w+|copi\w+|col[ae]r?|marc\w+|desmarc\w+|adicion\w+|entr[ae]r?|acess\w+|abr[aei]r?|fech\w+|continu\w+|termin\w+|faz|faca|fazer|us[ae]r?|control\w+|test\w+|navegador|cri[ae]r?|mont[ae]r?|desenh\w+|resolv\w+|complet\w+)\b/.test(n);
 };
 
 /** O pedido inteiro já é para a tela: nem precisa perguntar à IA qual ferramenta usar. */
@@ -166,6 +166,7 @@ export function acharAlvo(nome: string, alvos: readonly Alvo[]): Alvo | null {
 /** Quem pensa é a IA que a pessoa escolheu; quem confere cada ação é este código, na hora de agir. */
 export class Operador {
   private vista!: Vista;
+  private visivel: Promise<void> = Promise.resolve();
   private alvos: Alvo[] = [];
   private janelas: JanelaVista[] = [];
   private acoes = 0;
@@ -183,7 +184,8 @@ export class Operador {
     try {
       await this.olhar();
       const frente = this.frente();
-      t.mostrar.comecar(frente?.area ?? this.vista.area);
+      this.visivel = t.mostrar.comecar(frente?.area ?? this.vista.area);
+      this.visivel.catch(() => undefined);
       // Quem estava na frente era o Menoli, com a pessoa escrevendo o pedido.
       if (frente) await this.trazer(frente.id);
       const direto = interpretarDireto(t.objetivo) ?? interpretarDireto(t.pedido);
@@ -212,7 +214,7 @@ export class Operador {
       try { return await f(); } catch (e) {
         this.vivo();
         if (!(e instanceof ErroDaMao) || e.motivo !== 'ocupado' || i >= 4) throw e;
-        this.t.mostrar.jeito('espera', 'Esperando você soltar o mouse');
+        this.t.mostrar.jeito('espera', 'Solte o mouse um instante');
         await this.t.dormir(900);
       }
     }
@@ -335,6 +337,7 @@ export class Operador {
 
   private async fazer(nome: string, a: Args): Promise<{ texto: string; erro?: boolean; fim?: boolean; calma?: number }> {
     const { t } = this;
+    await this.visivel;
     try {
       switch (nome) {
         case 'clicar': { await this.clicar(this.lugar(a), (a.jeito as Clique | undefined) ?? 'um', String(a.o_que)); return { texto: 'Clicado.' }; }
@@ -567,6 +570,7 @@ export class Operador {
 
   /** Nulo: não deu para ter certeza, e quem resolve é a IA. */
   private async direto(d: Direto): Promise<string | null> {
+    await this.visivel;
     if (d.fazer === 'rolar') {
       for (let falta = d.quanto; falta > 0; falta -= 10) await this.rolar(meio(this.frente()?.area ?? this.vista.area), d.para, Math.min(10, falta));
       return 'Pronto.';
