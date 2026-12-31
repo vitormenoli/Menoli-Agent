@@ -144,6 +144,7 @@ export class Conversas {
     );
     c.mudadaEm = quando;
     if (p.externo) c.externo = true;
+    if (p.projeto) c.projeto = p.projeto;
     if (!c.renomeada && c.falas.length <= 6) c.titulo = tituloDe(c.falas);
     if (this.ligado()) this.gravar(c);
     this.eventos.emitir('mudou', null);

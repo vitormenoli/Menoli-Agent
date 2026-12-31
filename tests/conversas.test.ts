@@ -248,7 +248,7 @@ describe('com o assistente', () => {
     await tela({ tipo: 'conversa', fazer: 'apagar', id });
     expect(saidas.at(-1)).toEqual({ tipo: 'conversa_limpa' });
     await tela({ tipo: 'conversas', busca: '' });
-    expect(saidas.at(-1)).toEqual({ tipo: 'conversas', busca: '', itens: [], total: 0, atual: '' });
+    expect(saidas.at(-1)).toEqual({ tipo: 'conversas', busca: '', projeto: '', itens: [], total: 0, atual: '' });
     expect(await a.desfazer()).toMatch(/voltou para o histórico/);
     expect(await conversas.quantas()).toBe(1);
     await tela({ tipo: 'conversa', fazer: 'abrir', id: '../../x' });

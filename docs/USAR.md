@@ -261,6 +261,18 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 
 Para não guardar mais nada, diga "para de guardar as conversas" ou desligue em **Configurações > Memória**, onde também fica o botão que apaga todas.
 
+### Projetos
+
+Um projeto junta as conversas de um mesmo assunto e tem instruções que valem em todas elas.
+
+- "Cria um projeto chamado Site da padaria" ou, na janela **Conversas**, **Novo projeto**. "Abre o projeto site da padaria" começa uma conversa nele, e "sai do projeto" volta ao normal. O nome dele fica em cima do campo de escrever enquanto vale.
+- **Instruções:** o que ele precisa saber e como deve trabalhar, como "respostas curtas, o site é de uma padaria de bairro".
+- **Pasta**, no PC: os pedidos e os comandos do projeto usam ela. Salvar a pasta já libera os arquivos dela para o Menoli.
+- **Seguir o AGENTS.md:** se a pasta tem um `MENOLI.md`, `AGENTS.md` ou `CLAUDE.md`, dá para mandar ele seguir. Vem desligado, porque o arquivo pode ter sido escrito por outra pessoa: leia antes. Ele vale para o jeito de trabalhar e não libera permissão nenhuma.
+- Para levar a conversa de agora para um projeto, escolha ele embaixo dela, na janela **Conversas**.
+
+Apagar um projeto não apaga as conversas nem os arquivos. O backup não leva os projetos.
+
 ### Memória e backup
 
 Ele guarda o que vale para depois: preferências, regras, decisões, projetos e **cada arquivo que criou**, com o caminho e o seu pedido. Nada expira. Em cada conversa a IA recebe só um resumo curto, e procura o resto quando precisa.
@@ -352,10 +364,13 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `menoli` | Abre uma conversa. `/nova` recomeça, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
 | `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
+| `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
 
-A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, que acaba quando você fecha.
+A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
+
+**Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 
 **Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: só `s` autoriza, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
