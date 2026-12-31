@@ -153,7 +153,7 @@ export function horaDita(pedido: string, agora: Date): Date | null {
   return q?.comHora && !extrairQuando(q.resto, agora) ? q.quando : null;
 }
 
-const EMPURRA = new RegExp(`^(?:em |por |mais )?(?:(meia hora)|${NUM} ?(minutos?|min|horas?|h|dias?|semanas?)( e meia)?)(?: (?:mais |para |pra )(cedo|tarde|frente|depois|antes))?$`);
+const EMPURRA = new RegExp(`^(?:em |por |mais )?(?:(meia hora)|${NUM} ?(minutos?|min|horas?|h|dias?|semanas?)( e meia)?)(?: (?:mais |para |pra )?(cedo|tarde|frente|depois|antes))?$`);
 /** O novo horário de algo que já está marcado. "16h" fica no mesmo dia, "sexta" fica na mesma hora, e "uma hora" empurra. Nulo se não entender. */
 export function novoHorario(marcado: Date, dito: string, agora: Date, antecipar = false): Date | null {
   const n = normalizar(dito).trim().replace(/[.!?]+$/, '');

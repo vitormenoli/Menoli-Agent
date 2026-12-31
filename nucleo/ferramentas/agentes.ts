@@ -14,6 +14,8 @@ export const fichaDoAgente = (a: AgenteNovo): string => [
   `IA: ${a.cerebro || 'a mesma que eu uso'}${a.modelo ? `, ${a.modelo}` : ''}`, `Pasta: ${a.pasta || 'a que você disser no pedido'}`, ...(a.instrucoes ? ['', a.instrucoes] : []),
 ].join('\n');
 
+const DE_ARQUIVO = /\b(?:arquivos?|pastas?)\b|\w\.(?:txt|md|csv|docx?|pdf|xlsx?|json|html?|css|jsx?|tsx?|py|srt)\b/;
+
 export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Agentes; pasta(dita: string): Promise<string>; cerebros(): Array<{ id: string; nome: string; pronto: boolean }>; mostrar(): void }): Ferramenta[] {
   const { deposito } = d;
   const todos = () => deposito.ler().agentes;
@@ -40,7 +42,7 @@ export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Ag
         nome: { type: 'string', description: 'Nome curto e fácil de falar, como "Revisor"', maxLength: 40 },
         faz: { type: 'string', description: 'O que ele faz, em uma frase', maxLength: 200 },
         instrucoes: { type: 'string', description: 'Como ele deve trabalhar, escrito por você a partir do pedido', maxLength: 6000 },
-        pode_usar: { type: 'string', description: `O mínimo que ele precisa, separado por vírgula: ${GRUPOS.join(', ')}`, maxLength: 120 },
+        pode_usar: { type: 'string', description: `O que ele precisa, separado por vírgula: ${GRUPOS.join(', ')}. Para ler ou revisar textos, arquivos`, maxLength: 120 },
         pasta: { type: 'string', description: 'Só se a pessoa disser', maxLength: 500 },
         ia: { type: 'string', description: 'Só se a pessoa disser qual IA', maxLength: 60 },
       }, ['nome', 'faz']),
@@ -68,6 +70,8 @@ export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Ag
       detalhe: async (a) => { const x = achar(a.agente); return `${x.nome}: ${x.faz}\nPasta: ${a.pasta ? await d.pasta(String(a.pasta)) : x.pasta || 'nenhuma'}\n\n${String(a.pedido)}`; },
       executar: async (a, ctx) => {
         const x = achar(a.agente);
+        // Sem isso ele tentaria de tudo por vários minutos, sem nunca conseguir abrir o arquivo.
+        if (!x.grupos.some((g) => g === 'arquivos' || g === 'terminal') && DE_ARQUIVO.test(normalizar(`${a.pedido} ${ctx.pedido}`))) throw new ErroFerramenta(`O agente ${x.nome} não pode mexer em arquivos. Na janela Agentes, edite o ${x.nome} e marque "${GRUPOS_DO_AGENTE.arquivos}".`);
         const pasta = a.pasta ? await d.pasta(String(a.pasta)) : ctx.pasta ?? '';
         const t = d.agentes().mandar(x.id, String(a.pedido), { pessoa: ctx.pedido, ...(pasta ? { pasta } : {}), externo: ctx.externo === true, semTotal: acessoTotal(deposito.ler().config) && !ctx.total });
         return { texto: `Mandei para o agente ${x.nome}. Ele trabalha em segundo plano, e eu aviso quando terminar.`, fala: `Mandei para o ${x.nome}. Te aviso quando terminar.`, resumo: `${x.nome}: ${t.pedido}`, desfazer: () => (d.agentes().parar(x.id).length ? `Parei o ${x.nome}. O que ele já tinha mudado continua: desfaça em "O que eu fiz".` : `O ${x.nome} já tinha terminado.`) };
