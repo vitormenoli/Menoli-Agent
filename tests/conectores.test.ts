@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { valorDeCabecalho } from '../nucleo/conectores/cliente';
 import { conferirDeFora, limparEsquema, nomeParaIa } from '../nucleo/conectores/esquema';
@@ -99,7 +100,8 @@ describe('o esquema que vem de fora', () => {
 let pasta: string;
 let fechar: Array<() => unknown> = [];
 beforeEach(() => { pasta = mkdtempSync(join(tmpdir(), 'menoli-mcp-')); });
-afterEach(async () => { for (const f of fechar) await f(); fechar = []; rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
+// No Windows, a pasta de um programa só sai depois que ele fecha, e o rmSync não deixa o tempo passar para isso.
+afterEach(async () => { for (const f of fechar) await f(); fechar = []; await vi.waitFor(() => rm(pasta, { recursive: true, force: true }), { timeout: 20_000, interval: 200 }); }, 30_000);
 
 function montar(config: Record<string, unknown> = {}, deposito = new Deposito()) {
   deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', ...config }); });
