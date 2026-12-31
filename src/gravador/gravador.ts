@@ -57,7 +57,9 @@ async function gravar(o: OrdemDeGravar): Promise<void> {
     const audio = juntar([...(o.som ? [new MediaStream(tela.getAudioTracks())] : []), ...(mic ? [mic] : [])]);
     const formato = FORMATOS(audio.trilhas.length > 0).find((f) => MediaRecorder.isTypeSupported(f));
     if (!formato) throw new Error('Este PC não sabe gravar vídeo em MP4.');
-    const r = new MediaRecorder(new MediaStream([imagem, ...audio.trilhas]), { mimeType: formato, videoBitsPerSecond: o.taxa, audioBitsPerSecond: 160_000 });
+    // O MP4 só solta um pedaço a cada quadro completo. Sem pedir, com a placa de vídeo o Chromium segura a gravação inteira na memória até parar, e uma queda perderia tudo.
+    const opcoes: MediaRecorderOptions & { videoKeyFrameIntervalDuration: number } = { mimeType: formato, videoBitsPerSecond: o.taxa, audioBitsPerSecond: 160_000, videoKeyFrameIntervalDuration: 2000 };
+    const r = new MediaRecorder(new MediaStream([imagem, ...audio.trilhas]), opcoes);
     // Um pedaço só vai depois do outro, senão o arquivo sai embaralhado.
     let fila = Promise.resolve();
     let motivo = '';

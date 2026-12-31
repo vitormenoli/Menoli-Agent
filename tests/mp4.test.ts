@@ -123,6 +123,11 @@ it('passa de 4 GB sem ler o vídeo inteiro', async (ctx) => {
   } finally { closeSync(l); }
 }, 60_000);
 
+it('pede um quadro completo a cada 2 segundos, para o vídeo ir ao disco durante a gravação', () => {
+  // Medido no aplicativo: sem isto, 25 segundos de gravação ficavam em 0 byte até parar.
+  expect(readFileSync(join(import.meta.dirname, '..', 'src', 'gravador', 'gravador.ts'), 'utf8')).toMatch(/videoKeyFrameIntervalDuration: 2000/);
+});
+
 it('o gravador indexa antes de entregar, e termina na próxima abertura o que ficou no meio', async () => {
   const anotacao = join(pasta, 'gravando.json');
   const ordens: Array<Record<string, unknown>> = [];
