@@ -6,6 +6,7 @@ import type { Args, Esquema } from '../esquema';
 import type { Habilidade } from '../habilidades';
 import type { Fonte } from '../internet';
 import type { Rastro } from '../lembrancas';
+import type { Foto } from '../midia';
 import { limparPontas, normalizar } from '../texto';
 import type { Config, Nivel, Origem, Rotina } from '../tipos';
 
@@ -32,6 +33,8 @@ export interface Contexto {
   chamar?(nome: string, args: Args): Promise<{ texto: string; erro: boolean }>;
   /** Conta na tela em que parte está. */
   contar?(titulo: string): void;
+  /** As imagens que a pessoa mandou neste pedido. Sem nenhuma, as últimas desta conversa. */
+  coladas?(): { imagens: Imagem[]; agora: boolean };
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
 }
@@ -49,6 +52,8 @@ export interface Resultado {
   externo?: boolean;
   /** De onde veio: aparece como link na tela e nunca é lido em voz alta. */
   fontes?: Fonte[];
+  /** Miniaturas do que nasceu agora: só a pessoa vê, na conversa. */
+  fotos?: Foto[];
   /** O que cada IA respondeu: aparece lado a lado na tela e não é lido em voz alta. */
   opinioes?: Opiniao[];
   /** O que as IAs chamadas pela ferramenta gastaram. */

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { contar, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGENS } from '../../nucleo/anexos';
 import { contarVisto, IMAGENS, MAX_FOLHAS, relogio, SONS, VIDEOS } from '../../nucleo/midia';
 import type { Enviado } from '../estado';
-import { assistir, ErroMidia, prepararImagem } from '../midia';
+import { ErroMidia, prepararImagem } from '../imagem';
+import { assistir } from '../midia';
 import { Icone } from './Icones';
 import { Janela } from './Pecas';
 

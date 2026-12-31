@@ -1,6 +1,7 @@
 import { extrairQuando } from './datas';
 import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
+import { interpretarEdicao } from './edicao';
 import { interpretarMini } from './mini';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
@@ -250,6 +251,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const mini = interpretarMini(texto);
   if (mini) return mini;
+
+  const edicao = interpretarEdicao(texto);
+  if (edicao) return edicao;
 
   const silencio = interpretarSilencios(texto);
   if (silencio) return silencio;

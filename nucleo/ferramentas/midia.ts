@@ -1,5 +1,5 @@
 import { AVISO_IMAGEM } from '../anexos';
-import { esquema } from '../esquema';
+import { esquema, type Args } from '../esquema';
 import { contarVisto, emSegundos, LEGENDA_VIDEO, SONS, videoDoYoutube, VIDEOS, type Visto } from '../midia';
 import type { Config } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
@@ -21,7 +21,15 @@ function conferirIa({ deposito, origem }: Contexto): void {
   if (deposito.ler().config.cerebro === 'opencode') throw new ErroFerramenta('O OpenCode não recebe imagens por aqui. Escolha outra IA em Configurações, na aba Cérebro.');
 }
 
-export function ferramentasDeMidia(olhos: OlhosDeArquivo): Ferramenta[] {
+/** Lembra o que esta IA já viu e qual foi a última imagem salva. */
+export interface ImagensVistas { viu(c: Pick<Contexto, 'conversa' | 'deposito'>, caminho: string): void; ultima(config: Readonly<Config>): Promise<string> }
+
+export function ferramentasDeMidia(olhos: OlhosDeArquivo, imagens?: ImagensVistas): Ferramenta[] {
+  const qualImagem = async (a: Args, c: Readonly<Config>): Promise<string> => {
+    const pedida = String(a.caminho ?? '').trim();
+    if (!pedida && !imagens) throw new ErroFerramenta('Faltou dizer qual imagem.');
+    return pedida ? olhos.achar(pedida, 'imagem', c) : imagens!.ultima(c);
+  };
   // Igual a ler um arquivo: o conteúdo vai para a IA, então a pessoa diz sim antes.
   const base = { grupo: 'arquivos' as const, nivel: 'confirmar' as const, nivelMinimo: 'confirmar' as const, soLeitura: true, sigilosa: true, autonoma: 'sempre' as const };
   const caminho = { type: 'string' as const, description: 'Caminho do arquivo, como a pessoa disse ou como veio da busca', maxLength: 1000 };
@@ -31,12 +39,13 @@ export function ferramentasDeMidia(olhos: OlhosDeArquivo): Ferramenta[] {
     {
       ...base, soImagem: true, nome: 'ver_imagem', titulo: 'Ver uma imagem',
       descricao: 'Abre uma foto, print ou imagem do PC e mostra para você.',
-      parametros: esquema({ caminho }, ['caminho']),
-      detalhe: (a, c) => olhos.achar(String(a.caminho), 'imagem', c),
+      parametros: esquema({ caminho: { ...caminho, description: `${caminho.description}. Vazio: a última imagem que você salvou, como um print` } }),
+      detalhe: qualImagem,
       executar: async (a, ctx) => {
         conferirIa(ctx);
-        const real = await olhos.achar(String(a.caminho), 'imagem', ctx.deposito.ler().config);
+        const real = await qualImagem(a, ctx.deposito.ler().config);
         const v = await olhos.ver(real, 'imagem', {}, ctx.sinal);
+        imagens?.viu(ctx, real);
         return { externo: true, imagens: v.imagens, legenda: `Imagem ${nomeDe(real)}. ${AVISO_IMAGEM}`, resumo: nomeDe(real), texto: `Imagem ${nomeDe(real)}, ${v.largura}x${v.altura}. Ela vem na próxima mensagem.` };
       },
     },

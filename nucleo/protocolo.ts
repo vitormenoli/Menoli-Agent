@@ -1,3 +1,5 @@
+import type { Edicao } from './edicao';
+import type { Foto } from './midia';
 import type { PedidoDaMini } from './mini';
 import type { EstadoAprender } from './aprender';
 import type { ResumoCopiado } from './copiados';
@@ -158,6 +160,8 @@ export type DoServidor =
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'fontes'; id: string; fontes: Fonte[] }
+  /** Miniaturas do que ele fez neste pedido, para aparecer na conversa. */
+  | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
@@ -182,7 +186,7 @@ export type DoServidor =
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
-  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number }
+  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao }
   | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }

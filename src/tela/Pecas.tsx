@@ -1,3 +1,4 @@
+import type { Foto } from '../../nucleo/midia';
 import type { Fonte } from '../../nucleo/internet';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -60,6 +61,12 @@ export function Escolha<T extends string>({ valor, opcoes, aoMudar, nome }: { va
 export function Fontes({ lista }: { lista: Fonte[] | undefined }) {
   if (!lista?.length) return null;
   return <ul className="fontes" aria-label="Fontes">{lista.map((f) => <li key={f.endereco}><a href={f.endereco} target="_blank" rel="noreferrer" title={f.endereco}><span>{f.titulo}</span><small>{new URL(f.endereco).hostname.replace(/^www\./, '')}</small></a></li>)}</ul>;
+}
+
+/** O que ele acabou de salvar, para conferir sem abrir o arquivo. */
+export function Fotos({ lista }: { lista: Foto[] | undefined }) {
+  if (!lista?.length) return null;
+  return <div className="fotos">{lista.map((f, i) => <img key={i} src={`data:image/jpeg;base64,${f.mini}`} alt={f.nome} title={f.nome} />)}</div>;
 }
 
 /** As respostas inteiras, lado a lado, embaixo da comparação. */

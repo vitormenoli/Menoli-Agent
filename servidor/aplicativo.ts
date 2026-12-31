@@ -54,6 +54,7 @@ import { ferramentasDeJanelas, type Janelas } from '../nucleo/ferramentas/janela
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
 import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
+import { MAX_IMAGEM_PRONTA } from '../nucleo/edicao';
 import { ferramentasDeMidia } from '../nucleo/ferramentas/midia';
 import { VigiaDoEscritorio } from '../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../nucleo/ferramentas/escritorio';
@@ -70,6 +71,7 @@ import { Ditado, type Escritor } from './ditado';
 import { EscritorDoWindows } from './escritorWindows';
 import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
+import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { lerPagina } from './pagina';
 import { baixar } from './rede';
 import { Copias, MAX_COPIA } from './copias';
@@ -351,6 +353,7 @@ export class Aplicativo {
     this.vigiaDeCopia = o.areaDeCopia?.vigia(aoCopiar) ?? new VigiaDeCopia(aoCopiar);
     this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
     this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
+    const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
     this.aprendiz = new Aprendiz({
       mudou: () => this.agendarRetrato(),
@@ -379,7 +382,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -776,6 +779,11 @@ export class Aplicativo {
         const visto = /^\/api\/midia\/([\w-]{20,64})$/.exec(caminho);
         if (visto) {
           if (!this.midia.receber(visto[1]!, JSON.parse((await corpo(req, MAX_VISTO)).toString('utf8')))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
+          return json(200, {});
+        }
+        const editada = /^\/api\/imagem\/([\w-]{20,64})$/.exec(caminho);
+        if (editada) {
+          if (!this.midia.esperaImagem(editada[1]!) || !this.midia.receberImagem(editada[1]!, await corpo(req, MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
