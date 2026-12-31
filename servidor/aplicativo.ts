@@ -41,8 +41,10 @@ import { arquivosDeReuniao, ReuniaoDoPc } from './reuniao';
 import { ferramentasDeLegenda } from '../nucleo/ferramentas/legenda';
 import { SISTEMA_DA_LEGENDA } from '../nucleo/legenda';
 import { LegendaDoPc } from './legenda';
+import { ferramentasDaCamera } from '../nucleo/ferramentas/camera';
 import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
 import { MaoDoPc } from './mao';
+import { WebcamDoPc } from './webcam';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
@@ -126,7 +128,7 @@ export interface Opcoes {
   /** O aplicativo de janela esconde a janelinha antes de cada foto da tela. */
   semMini?: (sim: boolean) => Promise<void>;
   /** A parte do aplicativo que abre a câmera para o controle com a mão. Fora do aplicativo para Windows, não existe. */
-  camera?: { mandar(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
+  camera?: { mandar(m: unknown): void; /** Pede uma foto da webcam à janelinha do aplicativo. */ foto(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
   pastaWeb: string;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
@@ -245,6 +247,7 @@ export class Aplicativo {
   private readonly legenda: LegendaDoPc;
   private somDaLegenda: WebSocket | null = null;
   private readonly mao: MaoDoPc;
+  private readonly webcam: WebcamDoPc;
   private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
 
@@ -301,7 +304,8 @@ export class Aplicativo {
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Controlar com a mão', texto, falar: false, tom }),
     });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
-    this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), ...(o.semMini ? { semMini: o.semMini } : {}) });
+    this.olhos = new OlhosDoPc({ cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });
+    this.webcam = new WebcamDoPc({ ...(o.camera ? { pedir: (m: unknown) => o.camera!.foto(m) } : {}), qual: () => deposito.ler().config.mao.camera });
     this.midia = new MidiaDoPc({
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
@@ -346,7 +350,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -375,7 +379,7 @@ export class Aplicativo {
       pequeno: () => this.aparelhos.pequeno === true,
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
       cerebros: () => this.cerebros(),
-      telaAgora: async () => { this.olhos.conferir(); return this.olhos.estado().ate ? (await this.olhos.ver()).imagem : null; },
+      telaAgora: (texto) => this.olhos.junto(texto),
       semCensura: () => {
         if (this.semCensura.estado !== 'ligado') throw new ErroProvedor('config', 'O modo sem censura foi desligado.');
         return this.livre.provedor(this.semCensura.modelo, this.semCensura.ferramentas);
@@ -499,6 +503,7 @@ export class Aplicativo {
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
       donoDoCelular: () => this.celular.estado().dono,
+      temCamera: () => this.webcam.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -851,6 +856,7 @@ export class Aplicativo {
 
   /** O que a parte do aplicativo com a câmera conta. */
   daCamera(m: unknown): void { this.mao.receber(m); }
+  daWebcam(m: unknown): void { this.webcam.receber(m); }
   private semMao(): string { return this.o.camera ? '' : 'Controlar com a mão funciona no aplicativo para Windows.'; }
 
   /** Por que não dá para ligar a legenda agora. Vazio quando dá. */

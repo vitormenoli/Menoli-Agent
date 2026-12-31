@@ -183,6 +183,10 @@ export interface Config {
   pastasBusca: string[];
   /** Permite olhar a tela. Só liga com um clique, também quando a pessoa pede falando. */
   verTela: boolean;
+  /** Olha a tela sem perguntar a cada foto, sempre que o pedido for sobre ela. Só vale com `verTela`. */
+  telaSempre: boolean;
+  /** Já houve um clique que deixa abrir a webcam quando a pessoa pedir. */
+  verCamera: boolean;
   nuncaVer: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];

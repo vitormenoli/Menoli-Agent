@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -212,6 +212,16 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (new RegExp(`^(?:desliga|desligue|desligar|desativa|desative|desativar|sai|saia|sair|tira|tire|encerra) (?:(?:o|a|do|no) )*(?:modo )?(?:de )?(?:${TUDO})$`).test(n)) return ajuste('autonomo', 'não');
   if (/^(?:libera|libere|desbloqueia|desbloqueie)\b.*\b(?:pastas|permiss\w*|plugin|ferramenta|acesso|tudo)\b/.test(n) || new RegExp(`^${MUDA}\\b.*\\b(?:chave de api|chave da api|endereco do servidor|servidor de voz)\\b`).test(n)) return { acao: 'so_com_clique', args: {} };
   if (/^(?:pergunta|pergunte|pede|peca)(?: (?:confirmacao|permissao))? (?:antes de|para|pra) (?:fazer )?(?:tudo|qualquer coisa)$/.test(n)) return ajuste('perguntar_antes', 'sim');
+  const semFavor = semDar.replace(/^(?:eu )?quero que (?:voce )?/, '').replace(/^voce /, '').replace(/ por favor$/, '');
+  const SEMPRE = '(?:sempre|o tempo (?:todo|inteiro)|toda hora|direto|em tempo real|ao vivo)';
+  const DA_TELA = '(?:(?:a|na|da|pra|para a|minha|a minha|na minha|da minha) )*tela';
+  if (new RegExp(`^(?:(?:liga|ligue|ativa|ative|quero|deixa|libera|pode|ter) )?(?:o |a |voce )?(?:(?:ve|veja|ver|vendo|olha|olhe|olhar|olhando|acompanha|acompanhe|acompanhar|enxerga|enxergar|fica (?:vendo|olhando)|fique (?:vendo|olhando)|acesso|visao) )?${DA_TELA} ${SEMPRE}$|^(?:sempre )(?:ve|veja|ver|olha|olhe|olhar|acompanha|acompanhar) ${DA_TELA}$`).test(semFavor)) return ajuste('tela_sempre', 'sim');
+  if (new RegExp(`^(?:(?:para|pare|deixa|deixe) de|desliga|desligue|desativa|desative|nao) (?:o |a )?(?:(?:ver|olhar|acompanhar|ve|veja|olha|olhe|acompanha) )?${DA_TELA} ${SEMPRE}$`).test(n)) return ajuste('tela_sempre', 'não');
+  const verCamera = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|o|a|voce|vc|pra|para|poder|me))*(?: (?:ver|olhar|enxergar)(?: (?:pela|a|na|com a|minha|a minha|pela minha))* (?:camera|webcam)| (?:visao|acesso) (?:da|a)(?: minha)? (?:camera|webcam))(?: agora| por favor)?$/u.exec(n);
+  if (verCamera) {
+    if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(verCamera[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(verCamera[1]!)) return ajuste('ver_camera', 'não');
+    if (!/^nao /.test(n) && /^(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|deixa|deixo|permite|permito|autorizo)$/.test(verCamera[1]!)) return ajuste('ver_camera', 'sim');
+  }
   const verTela = /^(?:nao )?(\p{L}+)(?: (?:a opcao de|a funcao de|o|a|voce|vc|pra|para|poder))*(?: (?:ver|veja|enxergar|olhar)(?: (?:a|minha))* tela| (?:visao|acesso) (?:da|a)(?: minha)? tela)(?: agora| por favor)?$/u.exec(n);
   if (verTela) {
     if (/^nao /.test(n) ? /^(?:deixo|quero|pode|podes)$/.test(verTela[1]!) : /^(?:desliga|desligue|desligar|desativa|desative|desativar|bloqueia|bloqueie|proibe|tira|tire)$/.test(verTela[1]!)) return ajuste('ver_tela', 'não');

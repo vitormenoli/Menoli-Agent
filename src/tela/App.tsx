@@ -397,6 +397,9 @@ export function App({ voz }: { voz: ControleDeVoz }) {
                 <i className={retrato.semCensura.estado === 'ligado' ? 'local' : cerebro?.cobranca ?? 'local'} />{retrato.demonstracao ? 'Cérebro simulado' : retrato.semCensura.estado === 'ligado' ? 'Modelo local' : cerebro?.nome ?? 'Só comandos'}{gasto > 0 && <span>US$ {gasto.toFixed(3)}</span>}
               </button>
               <BotaoAutonomo />
+              {retrato.config.verTela && retrato.config.telaSempre && !retrato.demonstracao && retrato.semCensura.estado === 'desligado' && (
+                <button className="olhando" aria-label="Vejo a sua tela quando o assunto é ela. Clique para desligar" title="Vejo a sua tela quando o assunto é ela. Clique para desligar" onClick={() => enviar({ tipo: 'parar_de_ver' })}><Icone n="olho" /></button>
+              )}
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
               <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>

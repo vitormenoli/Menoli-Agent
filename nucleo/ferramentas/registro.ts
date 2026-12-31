@@ -98,6 +98,8 @@ export interface Ferramenta {
   pronta?(): boolean;
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
+  /** A pessoa já deixou, com um clique, para este tipo de pedido: não pergunta de novo. O que ela bloqueou continua bloqueado. */
+  liberada?(args: Args, config: Readonly<Config>, quando: Quando): boolean;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
   exige?(args: Args, config: Readonly<Config>, quando?: Quando): string | null | Promise<string | null>;
   /** O mesmo, mas vale até com "Permitir tudo" ligado. Só para o que um site ou arquivo poderia usar contra a pessoa. */

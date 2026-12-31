@@ -1,7 +1,8 @@
 import { tudoLiberado } from '../nucleo/autonomo';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { conferirIa, type EstadoTela, type Olhar, type Olhos } from '../nucleo/ferramentas/tela';
+import { conferirIa, falaDaTela, telaSempre, type EstadoTela, type Olhar, type Olhos } from '../nucleo/ferramentas/tela';
 import { normalizar } from '../nucleo/texto';
+import type { Imagem } from '../nucleo/provedores/tipos';
 import type { Config } from '../nucleo/tipos';
 import { powershell } from './processos';
 import { guardaSegredo } from './segredo';
@@ -73,7 +74,7 @@ export class OlhosDoPc implements Olhos {
   private ia = '';
   private relogio: NodeJS.Timeout | null = null;
 
-  constructor(private readonly o: { cfg(): Readonly<Config>; aoMudar(): void; tirar?: Fotografar; /** Tira a janelinha do Menoli da frente da foto. */ semMini?: (sim: boolean) => Promise<void>; sistema?: NodeJS.Platform }) {}
+  constructor(private readonly o: { cfg(): Readonly<Config>; aoMudar(): void; tirar?: Fotografar; /** Desliga o "sempre". */ esquecerSempre?: () => void; /** Tira a janelinha do Menoli da frente da foto. */ semMini?: (sim: boolean) => Promise<void>; sistema?: NodeJS.Platform }) {}
 
   podeVer(c: Readonly<Config>): void {
     if ((this.o.sistema ?? process.platform) !== 'win32') throw new ErroFerramenta('Por enquanto eu só vejo a tela no Windows.');
@@ -94,16 +95,34 @@ export class OlhosDoPc implements Olhos {
     return { imagem: { tipo: 'image/jpeg', dados: r.foto }, monitor: r.monitor, monitores: r.monitores, ...(frente ? { frente } : {}) };
   }
 
+  /** A foto que vai junto com um pedido. `nao` diz à IA por que ela não veio, quando a pessoa não está olhando para um aviso. */
+  async junto(texto: string): Promise<{ imagem: Imagem } | { nao: string } | null> {
+    this.conferir();
+    if (this.estado().ate) return { imagem: (await this.ver()).imagem };
+    const c = this.o.cfg();
+    if (!telaSempre(c) || !falaDaTela(texto)) return null;
+    try { this.podeVer(c); return { imagem: (await this.ver()).imagem }; } catch (e) {
+      if (e instanceof ErroFerramenta) return { nao: e.message };
+      throw e;
+    }
+  }
+
   acompanhar(minutos: number): void {
-    this.parar();
+    this.largar();
     this.ate = Date.now() + minutos * 60_000;
     this.ia = this.o.cfg().cerebro;
-    this.relogio = setTimeout(() => this.parar(), minutos * 60_000);
+    this.relogio = setTimeout(() => this.largar(), minutos * 60_000);
     this.relogio.unref();
     this.o.aoMudar();
   }
 
   parar(): boolean {
+    const sempre = telaSempre(this.o.cfg());
+    if (sempre) this.o.esquecerSempre?.();
+    return this.largar() || sempre;
+  }
+
+  private largar(): boolean {
     if (this.relogio) clearTimeout(this.relogio);
     this.relogio = null;
     const estava = this.ate > Date.now();
@@ -112,6 +131,6 @@ export class OlhosDoPc implements Olhos {
   }
 
   /** O ok vale para a IA que estava em uso. Trocar de IA ou desligar a opção encerra. */
-  conferir(): void { if (this.ate && (this.o.cfg().cerebro !== this.ia || !(this.o.cfg().verTela || tudoLiberado(this.o.cfg())))) this.parar(); }
+  conferir(): void { if (this.ate && (this.o.cfg().cerebro !== this.ia || !(this.o.cfg().verTela || tudoLiberado(this.o.cfg())))) this.largar(); }
   estado(): EstadoTela { return this.ate > Date.now() ? { ate: this.ate, ia: this.ia } : { ate: 0, ia: '' }; }
 }
