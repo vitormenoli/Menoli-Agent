@@ -3,7 +3,7 @@ import { existsSync, renameSync, rmSync } from 'node:fs';
 import { Diario, SEM_DIARIO, type Foco, type ResumoDiario } from '../nucleo/diario';
 import { gravarCifrado, lerCifrado } from './cofre';
 import { CSHARP } from './ferramentas/janelasWindows';
-import { ambienteLimpo, linhas } from './processos';
+import { jsonParaPowerShell, ambienteLimpo, linhas } from './processos';
 import { proibida } from './tela';
 
 const DE_QUANTO_EM_QUANTO = 10_000;
@@ -55,7 +55,7 @@ Add-Type -TypeDefinition (ConvertFrom-Json ([Console]::In.ReadLine())) -Referenc
 export function abrirOlheiro(codigo = CODIGO_DIARIO(process.pid, process.execPath), csharp = CSHARP + DIARIO_CSHARP): ChildProcess {
   const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(codigo, 'utf16le').toString('base64')], { windowsHide: true, env: ambienteLimpo(), stdio: ['pipe', 'pipe', 'ignore'] });
   p.stdin!.on('error', () => undefined);
-  p.stdin!.end(`${JSON.stringify(csharp)}\n`);
+  p.stdin!.end(`${jsonParaPowerShell(csharp)}\n`);
   return p;
 }
 

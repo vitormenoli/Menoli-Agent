@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { ErroFerramenta } from '../../nucleo/ferramentas/registro';
 import type { AcaoAba, AcaoJanela, Janela, Janelas, LugarDaJanela } from '../../nucleo/ferramentas/janelas';
-import { ambienteLimpo, encerrar, linhas } from '../processos';
+import { jsonParaPowerShell, ambienteLimpo, encerrar, linhas } from '../processos';
 import { CODIGO_WINDOWS, CSHARP } from './janelasWindows';
 
 const ERROS: Record<string, string> = {
@@ -42,7 +42,7 @@ export class JanelasDoPc implements Janelas {
     p.once('exit', caiu);
     p.stdin!.on('error', () => undefined);
     p.stderr!.resume();
-    p.stdin!.write(`${JSON.stringify(CSHARP)}\n`);
+    p.stdin!.write(`${jsonParaPowerShell(CSHARP)}\n`);
     void (async () => {
       for await (const l of linhas(p)) {
         try { const r = JSON.parse(l) as Resposta; this.esperando.get(r.n)?.(r); } catch { /* aviso do PowerShell */ }
@@ -68,7 +68,7 @@ export class JanelasDoPc implements Janelas {
         falha(new ErroFerramenta((r.erro && Object.hasOwn(ERROS, r.erro) && ERROS[r.erro]) || 'O Windows não respondeu ao pedido sobre as janelas.'));
       };
       this.esperando.set(n, fim);
-      this.ligar().stdin!.write(`${JSON.stringify({ n, op, ...(j ? { id: j.id, pid: j.pid } : {}), ...mais })}\n`);
+      this.ligar().stdin!.write(`${jsonParaPowerShell({ n, op, ...(j ? { id: j.id, pid: j.pid } : {}), ...mais })}\n`);
     });
   }
 

@@ -16,6 +16,9 @@ export function rodar(programa: string, args: string[], o: { entrada?: string; p
   });
 }
 
+/** Um JSON só com ASCII: o PowerShell 5 lê a entrada na página de código antiga, e um "ã" viraria duas letras. */
+export const jsonParaPowerShell = (v: unknown): string => JSON.stringify(v).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export function powershell(script: string, entrada?: string, prazoMs = 20_000): Promise<string> {
   const cabeca = "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);";
   return rodar('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(cabeca + script, 'utf16le').toString('base64')], { ...(entrada === undefined ? {} : { entrada }), prazoMs });
