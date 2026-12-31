@@ -79,7 +79,7 @@ interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBas
 
 /** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
 /** Mais o tempo até a tela virar, dá uns 30 quadros por segundo. */
-const COCHILO = 22;
+const COCHILO = 26;
 /** Sem ninguém por perto, uns 12. */
 const COCHILO_LONGO = 70;
 
