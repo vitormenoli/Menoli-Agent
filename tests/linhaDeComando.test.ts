@@ -6,7 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { disseSim, lerArgumentos, semComandos, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
 import { juntarConfig } from '../nucleo/config';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
@@ -38,6 +38,25 @@ describe('o que a pessoa escreveu depois de menoli', () => {
     expect(lerArgumentos(['-c', 'agentes'])).toMatchObject({ fazer: 'erro' });
     expect(lerArgumentos(['--apaga'])).toMatchObject({ fazer: 'erro' });
     expect(lerArgumentos(['-'])).toMatchObject({ fazer: 'erro' });
+  });
+  it('--json vem antes, ou depois de um pedido entre aspas', () => {
+    const pedido = { fazer: 'pedido', texto: 'conta algo', entrada: false, json: true };
+    expect(lerArgumentos(['--json', 'conta algo'])).toEqual(pedido);
+    expect(lerArgumentos(['conta algo', '--json'])).toEqual(pedido);
+    expect(lerArgumentos(['conta algo', '-', '--json'])).toEqual({ ...pedido, entrada: true });
+    expect(lerArgumentos(['--json', '-c', 'conta', 'algo'])).toEqual({ ...pedido, continuar: true });
+    expect(lerArgumentos(['-c', '--json', 'conta algo'])).toEqual({ ...pedido, continuar: true });
+    expect(lerArgumentos(['roda', 'npm', 'audit', '--json'])).toEqual({ fazer: 'pedido', texto: 'roda npm audit --json', entrada: false });
+    for (const f of ['agentes', 'conversas']) expect(lerArgumentos(['--json', f])).toEqual({ fazer: f, json: true });
+    expect(lerArgumentos(['--json'])).toMatchObject({ fazer: 'erro', json: true });
+  });
+  it('o JSON sai só com letras simples e volta igual', () => {
+    const v = { ok: true, resposta: 'Ação “feita” 🚀\n\u2028fim' };
+    expect(emJson(v)).toMatch(/^[\x20-\x7e]+$/);
+    expect(JSON.parse(emJson(v))).toEqual(v);
+  });
+  it('entende o que procurar nas conversas', () => {
+    expect(['/conversas', '/conversas todas', '/Conversas  nota fiscal ', '/conversa', 'conversas', '/conversando'].map(buscaDeConversas)).toEqual([{}, { todas: true }, { busca: 'nota fiscal' }, {}, null, null]);
   });
   it('só um s escrito vale como sim', () => {
     for (const s of ['s', 'S', ' sim ']) expect(disseSim(s)).toBe(true);
@@ -171,6 +190,20 @@ describe('a conversa pelo terminal', () => {
     expect((await app.conversas.listar({ pasta: trabalho }))[0]).toMatchObject({ falas: 4, projeto: p!.id });
     expect(app.conversas.aberta).toBeNull();
     b.ws.close();
+  }, 30_000);
+
+  it('mostra as conversas da pasta, procura em todas e abre a escolhida', async () => {
+    const c = await entrar();
+    const pedir = async (m: DoTerminal) => { const antes = c.chegou.length; c.mandar(m); await esperar(() => expect(c.chegou.length).toBeGreaterThan(antes)); return c.chegou.at(-1)!; };
+    const lista = await pedir({ tipo: 'conversas' });
+    if (lista.tipo !== 'achadas') throw new Error(lista.tipo);
+    expect(lista).not.toHaveProperty('todas');
+    expect(lista.conversas.every((x) => x.pasta === trabalho)).toBe(true);
+    expect(await pedir({ tipo: 'conversas', busca: 'carro azul' })).toMatchObject({ todas: true, conversas: [{ titulo: 'Cria uma tarefa lavar o carro azul' }] });
+    const id = lista.conversas.find((x) => x.titulo.includes('carro azul'))!.id;
+    expect(await pedir({ tipo: 'abrir', id })).toMatchObject({ tipo: 'aberta', continua: { titulo: 'Cria uma tarefa lavar o carro azul' } });
+    expect(await pedir({ tipo: 'abrir', id: '../../dados' })).toEqual({ tipo: 'aberta', continua: null });
+    c.ws.close();
   }, 30_000);
 
   it('uma pasta que não existe não derruba a conversa, e tem um limite de terminais', async () => {

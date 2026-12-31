@@ -461,12 +461,23 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
+| `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
+| `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
 **Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
+
+**Em um script.** `menoli --json` escreve uma linha só, com `ok`, `resposta`, `passos` (o que ele fez), `negados` (o que ficou sem fazer porque pedia a sua autorização) e `por` (a IA que respondeu). Quando nem dá para começar, vem `erro` no lugar da resposta. No PowerShell:
+
+```powershell
+$r = menoli --json "resume o que mudou hoje neste projeto" | ConvertFrom-Json
+if ($r.ok) { $r.resposta } else { $r.erro; $r.negados }
+```
+
+O pedido usa a IA que está em uso no aplicativo, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
 
 **Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` libera a leitura da pasta inteira quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
