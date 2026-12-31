@@ -127,7 +127,8 @@ describe('com o assistente', () => {
     aceitar = false;
     await a.falar('1', 'grava a tela');
     expect(cartoes()[0]!.detalhe).toMatch(/Microfone: não[\s\S]*Paro sozinho em 30 minutos[\s\S]*inclusive mensagens, senhas/);
-    expect([gravou.length, config().gravarTela]).toEqual([0, false]);
+    // O clique vale para as próximas, então o botão não pode dizer "uma vez".
+    expect([cartoes()[0]!.botao, gravou.length, config().gravarTela]).toEqual(['Permitir gravar', 0, false]);
     aceitar = true;
     await a.falar('2', 'grava a tela');
     expect([gravou, config().gravarTela]).toEqual([[GRAVADOR_PADRAO], true]);
@@ -146,6 +147,7 @@ describe('com o assistente', () => {
     await a.falar('1', 'grava a tela');
     expect(cartoes().at(-1)!.motivo).toContain('primeira vez');
     await a.falar('2', 'grava a tela com o microfone');
+    expect(cartoes().at(-1)!.botao).toBeUndefined();
     expect(cartoes().at(-1)!.motivo).toBe('Desta vez, o microfone também entra no vídeo.');
     expect(gravou.at(-1)).toMatchObject({ microfone: true });
     expect(config().gravador.microfone).toBe(false);

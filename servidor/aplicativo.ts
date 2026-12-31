@@ -29,7 +29,7 @@ import { ModoJogo } from '../nucleo/jogo';
 import { CortadorDeSilencios } from './silencios';
 import { duracaoFalada, ferramentasDeSilencio } from './ferramentas/silencios';
 import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
-import { ferramentasDeCaptura, contarGravado, resultadoDoGravado } from '../nucleo/ferramentas/captura';
+import { ferramentasDeCaptura, resultadoDoGravado } from '../nucleo/ferramentas/captura';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
@@ -359,7 +359,7 @@ export class Aplicativo {
         // Sem voz: ninguém pediu agora, e a pessoa pode estar em outra gravação.
         this.emitir({ tipo: 'resposta', id, texto: r.texto, fala: ' ' });
         if (r.fotos) this.emitir({ tipo: 'fotos', id, fotos: r.fotos });
-        this.emitir({ tipo: 'aviso', titulo: 'Gravação da tela', texto: contarGravado(g), falar: false, tom: g.motivo ? 'info' : 'ok' });
+        this.emitir({ tipo: 'aviso', titulo: 'Gravação da tela', texto: `${g.motivo ? `Parei: ${g.motivo} ` : ''}O vídeo está salvo na pasta Menoli, dentro de Vídeos.`, falar: false, tom: g.motivo ? 'info' : 'ok' });
       },
     });
     this.olhos = new OlhosDoPc({ ...(o.maozinha ? { rapida: this.maozinha.fotografar } : {}), cfg: () => deposito.ler().config, aoMudar: () => this.agendarRetrato(), esquecerSempre: () => void this.naFila(() => this.configurar({ telaSempre: false })), ...(o.semMini ? { semMini: o.semMini } : {}) });

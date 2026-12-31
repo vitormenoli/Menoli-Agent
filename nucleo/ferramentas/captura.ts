@@ -77,6 +77,7 @@ export function ferramentasDeCaptura(o: { impressora: Impressora; gravador: Grav
         const mais = ouveMais(comEscolhas(a, c), c);
         return !c.gravarTela ? 'É a primeira vez que eu gravo a sua tela.' : mais ? `Desta vez, ${mais} também entra${mais.includes(' e ') ? 'm' : ''} no vídeo.` : ia && !pediuGravar(pedido) ? 'Você não falou em gravar: a ideia foi minha.' : null;
       },
+      botao: (_a, c) => (c.gravarTela ? undefined : 'Permitir gravar'),
       detalhe: async (a, c) => { await g.conferir(); return detalheDaGravacao(comEscolhas(a, c), !c.gravarTela); },
       executar: async (a, { deposito }) => {
         const c = deposito.ler().config;
