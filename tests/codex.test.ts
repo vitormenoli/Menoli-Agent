@@ -57,7 +57,7 @@ process.stdin.resume().on('end',()=>{const f=a.filter(x=>x.startsWith('--image='
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:f.map(x=>fs.readFileSync(x,'utf8')).join('+')+' '+f.join(' ')}}));console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}))});`);
     if (process.platform === 'win32') writeFileSync(join(p, 'codex.cmd'), `@"${process.execPath}" "%~dp0codex.mjs" %*\r\n`);
     else { writeFileSync(join(p, 'codex'), `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); chmodSync(join(p, 'codex'), 0o755); }
-    vi.stubEnv('PATH', `${p}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('PATH', process.platform === 'win32' ? p : `${p}${delimiter}${process.env.PATH}`);
     vi.stubEnv('MENOLI_DADOS', join(p, 'dados'));
     vi.resetModules();
     const { prepararPastas, PASTA_VAZIA } = await import('../servidor/caminhos');

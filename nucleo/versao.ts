@@ -102,7 +102,7 @@ export class Versoes {
 /** O recado do botão "Procurar agora". */
 export const contarVersao = (v: Awaited<ReturnType<Versoes['perguntar']>>): { titulo: string; texto: string; tom: 'ok' | 'erro' } => (v.nova
   ? { titulo: `Saiu a versão ${v.nova.versao}`, texto: 'O botão para baixar está no alto da tela.', tom: 'ok' }
-  : v.olhou ? { titulo: 'Tudo em dia', texto: `A ${v.atual} é a versão mais nova.`, tom: 'ok' } : { titulo: 'Não consegui olhar', texto: 'Confira a sua internet e tente de novo.', tom: 'erro' });
+  : v.olhou ? { titulo: 'Tudo em dia', texto: `A ${v.atual} é a versão mais nova.`, tom: 'ok' } : { titulo: 'Não consegui olhar', texto: 'Confira a sua internet. Se ela estiver boa, o GitHub pediu para esperar: tente daqui a uma hora.', tom: 'erro' });
 
 const QUAL = /^(?:em )?(?:qual|que) (?:e )?(?:a )?(?:sua )?versao(?: (?:e )?(?:a sua|voce (?:esta|ta)(?: usando| rodando)?|(?:e|do) (?:esta|este|esse|voce|menoli|aplicativo|app)|instalada|atual))?$/;
 const TEM = /^(?:(?:ja )?(?:tem|saiu|existe|ha)|procura|procure|busca|veja? se (?:tem|saiu)|confere se (?:tem|saiu)|olha se (?:tem|saiu)) (?:por )?(?:alguma |uma |a )?(?:versao nova|nova versao|atualizacao(?: nova)?|versao mais nova|update)(?: sua| do menoli| do aplicativo| do app| pra voce| para voce| disponivel)?$/;
