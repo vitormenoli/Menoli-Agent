@@ -50,6 +50,8 @@ const { pedir, enviar, dizer, respostas, respondeu, pronta, abrirConfiguracoes }
 
 const abrir = async () => {
   execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}` }, timeout: 120_000 });
+  // O aplicativo que acabou de fechar ainda parece estar esperando um pedido: o que fosse para ele se perderia.
+  livre?.destroy(); livre = null;
   await pronta();
 };
 const voltar = () => simctl('launch', eu.udid, APP);

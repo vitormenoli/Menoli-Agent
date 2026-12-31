@@ -323,8 +323,9 @@ export class Elo {
     if ((await this.abrirLinha(visita, corpo.linha) as { tipo?: unknown } | null)?.tipo !== 'ouvir') throw new ErroDoElo('forma');
     if (conversa.visita !== visita) throw new Recusa(410);
     visita.saida?.end();
-    r.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
-    r.flushHeaders();
+    // Com text/plain, o iPhone segura a resposta até juntar 512 bytes, para adivinhar o tipo dela, e a conexão nunca abria.
+    r.writeHead(200, { 'content-type': 'application/x-ndjson', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
+    r.write('\n');
     r.on('error', () => undefined);
     visita.saida = r;
     if (visita.fim) { clearTimeout(visita.fim); visita.fim = null; }
