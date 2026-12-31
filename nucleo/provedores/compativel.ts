@@ -158,6 +158,9 @@ async function mensagemDeErro(r: Response, chave?: string): Promise<string> {
   return esconderChaves(msg, chave);
 }
 
+/** Troca o que tem cara de chave de API, sem mexer no resto do texto. Exige um número no meio: "skateboarding" não é chave. */
+export const tirarChaves = (texto: string): string => texto.replace(/\b(?:sk|gsk|nvapi|xai|AIza|gh[opsu]|github_pat|glpat|xox[abps]|pk)[-_]?[A-Za-z0-9_-]{16,}/g, (t) => (/\d/.test(t) ? '[chave]' : t));
+
 /** Alguns provedores repetem parte da chave no erro. Ela não pode chegar à tela nem ao registro. */
 export function esconderChaves(texto: string, chave?: string): string {
   const semChave = chave && chave.length > 5 ? texto.replaceAll(chave, '[chave]') : texto;

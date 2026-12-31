@@ -2,7 +2,9 @@ import type { WebSocket } from 'ws';
 import type { Agentes } from '../nucleo/agentes';
 import { conferirAnexos, MAX_ESCRITO } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
+import type { Conversas } from '../nucleo/conversas';
 import { semConversa } from '../nucleo/erro';
+import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import type { DoTerminal, ParaTerminal } from '../nucleo/linhaDeComando';
 import type { DoServidor } from '../nucleo/protocolo';
 import { tokenCerto } from './seguranca';
@@ -14,7 +16,17 @@ const GUARDADAS = 6;
 export interface PartesDosTerminais {
   token: string;
   /** Uma conversa à parte para cada terminal, com as mesmas permissões da tela. */
-  assistente(emitir: (m: DoServidor) => void, pasta: () => string): Assistente;
+  assistente(emitir: (m: DoServidor) => void, pasta: () => string, conversas: Conversas): Assistente;
+  /** O histórico é o mesmo da janela, com outra conversa aberta. */
+  conversas(): Conversas;
+  projeto: {
+    /** O nome do projeto em que a pasta está. */
+    de(pasta: string): string;
+    /** O arquivo de instruções que a pasta tem. */
+    guia(pasta: string): Promise<string>;
+    /** Só com o `/projeto` que a pessoa escreveu. Devolve o que dizer. */
+    criar(pasta: string): Promise<string>;
+  };
   agentes(): Agentes;
   quem(): { nome: string; ia: string };
   /** Confere se a pasta existe. */
@@ -26,6 +38,7 @@ export interface PartesDosTerminais {
 /** Quem está usando o comando `menoli`. */
 export class Terminais {
   private readonly abertos = new Map<WebSocket, Assistente>();
+  private readonly historicos = new Map<WebSocket, { conversas: Conversas; pasta: string }>();
   private readonly fechados: Assistente[] = [];
 
   constructor(private readonly p: PartesDosTerminais) {}
@@ -42,6 +55,8 @@ export class Terminais {
       if (!a) return;
       this.abertos.delete(s);
       a.cancelar();
+      this.historicos.get(s)?.conversas.soltar();
+      this.historicos.delete(s);
       this.fechados.unshift(a);
       this.fechados.length = Math.min(this.fechados.length, GUARDADAS);
     });
@@ -57,8 +72,15 @@ export class Terminais {
         // Uma pasta do sistema não vira pasta de trabalho, mas a conversa funciona de qualquer lugar.
         const pasta = typeof m.pasta === 'string' && m.pasta.length <= 1000 ? await this.p.pasta(m.pasta).catch(() => '') : '';
         if (s.readyState !== s.OPEN) return;
-        this.abertos.set(s, this.p.assistente(mandar, () => pasta));
-        return mandar({ tipo: 'pronto', ...this.p.quem() });
+        const conversas = this.p.conversas();
+        const a = this.p.assistente(mandar, () => pasta, conversas);
+        this.abertos.set(s, a);
+        this.historicos.set(s, { conversas, pasta });
+        const ultima = m.continuar === true ? (await conversas.listar({ pasta })).sort((x, y) => y.mudadaEm.localeCompare(x.mudadaEm))[0] : undefined;
+        const continua = ultima && !this.p.impede() ? await a.retomar(ultima.id) : null;
+        const projeto = pasta ? this.p.projeto.de(pasta) : '';
+        const guia = pasta && !projeto ? await this.p.projeto.guia(pasta) : '';
+        return mandar({ tipo: 'pronto', ...this.p.quem(), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: continua ? { titulo: continua.titulo, ultima: continua.falas.at(-1)?.texto.slice(-1500) ?? '' } : null } : {}) });
       }
       const a = this.abertos.get(s);
       if (!a) return;
@@ -72,6 +94,12 @@ export class Terminais {
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true);
       if (m.tipo === 'nova') return a.novaConversa();
+      if (m.tipo === 'projeto') {
+        const { pasta } = this.historicos.get(s)!;
+        const ja = pasta ? this.p.projeto.de(pasta) : '';
+        const texto = !pasta ? 'Esta pasta não pode ser de um projeto.' : ja ? `Esta pasta já é do projeto "${ja}".` : await this.p.projeto.criar(pasta).catch((e: unknown) => { if (e instanceof ErroFerramenta) return e.message; throw e; });
+        return mandar({ tipo: 'projeto', texto });
+      }
       if (m.tipo === 'agentes') {
         const { trabalhos, lista } = this.p.agentes();
         mandar({ tipo: 'agentes', agentes: lista().map((x) => { const t = trabalhos.find((y) => y.agente === x.id); return { nome: x.nome, faz: x.faz, estado: t?.estado ?? '', andamento: t?.andamento ?? '', pedido: t?.pedido ?? '' }; }) });

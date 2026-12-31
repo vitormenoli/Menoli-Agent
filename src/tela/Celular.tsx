@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SituacaoCelular } from '../../nucleo/celular';
 import { configurar, enviar, useEstado } from '../estado';
+import { AplicativoDoCelular } from './MeuPc';
 import { Campo, Chave } from './Pecas';
 
 const DITO: Record<SituacaoCelular, string> = {
@@ -41,7 +42,7 @@ function Codigo({ codigo, bot, ate }: { codigo: string; bot: string; ate: number
   return (
     <section className="fatos conectar"><h3>Conectar o celular</h3>
       <p>No Telegram do celular, procure {bot ? <a href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">@{bot}</a> : 'o seu bot'}, toque em Começar e mande este código:</p>
-      <output className="codigo">{codigo}</output>
+      <output className="numero-do-par">{codigo}</output>
       <p className="dica">Vale por {minutos === 1 ? '1 minuto' : `${minutos} minutos`}. Depois eu mostro aqui quem mandou, e você confirma.</p>
       <span className="junto"><button onClick={() => enviar({ tipo: 'celular', fazer: 'parar' })}>Cancelar</button></span>
     </section>
@@ -54,6 +55,9 @@ export function Celular() {
   const semBot = e.situacao === 'sem_bot';
   return (
     <div className="grade">
+      <h3>Pelo aplicativo do Menoli</h3>
+      <AplicativoDoCelular />
+      <h3>Pelo Telegram</h3>
       <p className="dica">Fale comigo de qualquer lugar pelo Telegram: texto, áudio ou foto. Eu respondo daqui, com o PC ligado e o aplicativo aberto, nem que seja na bandeja.</p>
       {e.erro && <p className="alerta" role="status">{e.erro}</p>}
       {e.pedido ? <Pedido nome={e.pedido} /> : e.codigo ? <Codigo codigo={e.codigo} bot={e.bot} ate={e.ate} /> : semBot ? <>
@@ -79,7 +83,7 @@ export function Celular() {
         {!demonstracao && <Bot trocar />}
         <span className="junto"><button onClick={() => enviar({ tipo: 'celular', fazer: 'apagar_bot' })}>Apagar o código do bot deste PC</button></span>
       </>}
-      <p className="dica">As mensagens passam pelos servidores do Telegram, e conversa com bot não tem a criptografia de ponta a ponta. Não mande senhas por lá. Pelo celular eu não abro programas, não mexo em janelas, não mostro a tela e não mudo ajustes, nem com o "Permitir tudo" ligado.</p>
+      <p className="dica">As mensagens passam pelos servidores do Telegram, e conversa com bot não tem a criptografia de ponta a ponta. Não mande senhas por lá. Pelo Telegram eu não abro programas, não mexo em janelas, não mostro a tela e não mudo ajustes, nem com o "Permitir tudo" ligado.</p>
     </div>
   );
 }

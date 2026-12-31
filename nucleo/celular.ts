@@ -47,12 +47,12 @@ export const pareceToken = (t: string): boolean => /^\d{6,12}:[A-Za-z0-9_-]{30,6
 export const codigoBonito = (c: string): string => c.replace(/^(\d{4})(\d{4})$/, '$1 $2');
 
 /** Tudo que o celular pode usar. Ferramenta nova, plugin e o que mexe no PC ficam de fora até alguém pôr aqui. */
-const DO_CELULAR = new Set([
+export const DO_CELULAR: ReadonlySet<string> = new Set([
   'quem_me_criou', 'video_do_criador',
-  'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'listar_rotinas',
+  'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'remarcar', 'listar_rotinas',
   'anotar', 'ler_notas', 'lembrar_fato', 'buscar_memoria', 'ver_criados', 'esquecer_fato', 'o_que_eu_fiz', 'onde_parei',
   'estado_pc', 'medico_pc', 'analisar_espaco', 'ver_lixeira', 'vigiar', 'ver_vigias', 'parar_de_vigiar',
-  'pesquisar_na_web', 'ler_pagina', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades',
+  'pesquisar_na_web', 'ler_pagina', 'previsao_do_tempo', 'cotacao', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades',
 ]);
 const DE_ARQUIVO = new Set(['buscar_arquivos', 'achar_por_assunto', 'ler_arquivo', 'mandar_para_o_celular']);
 
@@ -101,6 +101,8 @@ export function interpretarCelular(original: string): Pedido | null {
   const ajuste = (opcao: string, valor: string): Pedido => ({ acao: 'ajustar', args: { opcao, valor } });
   const avisos = new RegExp(`^(?:(nao|para de|pare de|deixa de) )?(?:me )?(?:manda|mande|mandar|avisa|avise|avisar) (?:(?:os |meus |seus )?(?:avisos|lembretes)(?: e (?:os )?(?:avisos|lembretes))? )?(?:tambem )?(?:no|pelo|pro|para o|pra o) (?:meu )?${CELULAR}(?: tambem)?$`).exec(n);
   if (avisos) return ajuste('avisos_no_celular', avisos[1] ? 'não' : 'sim');
+  const tela = /^(?:me )?(deixa|deixe|libera|libere|liga|ligue|desliga|desligue|bloqueia|bloqueie) (?:eu )?(?:ver |mexer n?)?(?:a )?tela (?:do|deste|desse) (?:meu )?(?:pc|computador) (?:pelo|no) (?:meu )?(?:celular|telefone)$/.exec(n);
+  if (tela) return ajuste('tela_pelo_celular', /^(?:desl|bloq)/.test(tela[1]!) ? 'não' : 'sim');
   const chave = new RegExp(`^(\\p{L}+) (?:(o|os|a) )?(?:(avisos|lembretes|arquivos)(?: (?:no|do|pelo|para o|pro))? |(?:conversa|acesso)(?: (?:no|do|pelo))? )?(?:o )?(?:meu )?${CELULAR}$`, 'u').exec(n);
   const liga = chave && (/^(?:liga|ligue|ligar|ativa|ative|ativar)$/.test(chave[1]!) ? 'sim' : /^(?:desliga|desligue|desligar|desativa|desative|desativar|desconecta|desconecte|desconectar)$/.test(chave[1]!) ? 'não' : null);
   if (liga) return ajuste(chave[3] === 'arquivos' ? 'arquivos_no_celular' : chave[3] ? 'avisos_no_celular' : 'celular', liga);

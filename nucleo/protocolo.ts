@@ -1,4 +1,7 @@
+import type { Achado } from './atalhos';
 import type { Agente, TrabalhoDeAgente } from './agentes';
+import type { GuiaDaPasta, Projeto } from './projetos';
+import type { FalaGuardada, ResumoDeConversa } from './conversas';
 import type { EstadoGravador } from './captura';
 import type { Edicao } from './edicao';
 import type { Foto } from './midia';
@@ -8,6 +11,7 @@ import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
 import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
+import type { EstadoDoMeuPc, EstadoElo } from './elo';
 import type { EstadoJogo } from './jogo';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
 import type { Limite } from './limites';
@@ -19,10 +23,13 @@ import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
 import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
+import type { Etapa } from './etapas';
 import type { Opiniao } from './opinioes';
+import type { Previa } from './previa';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
+import type { Ligacao } from './conectores/ligacao';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
 import type { Lembranca } from './lembrancas';
@@ -45,9 +52,25 @@ export interface ResumoPlugin { id: string; nome: string; descricao: string; ori
 export interface EstadoVozes { instaladas: boolean; pasta: string; etapa: 'parado' | 'baixando' | 'abrindo'; feito: number; /** O que falta baixar ou, se já está instalado, o que ocupa. */ total: number; /** Quanto de um download parado já está guardado. */ parcial: number; erro?: string }
 export type EstadoEstudio = Partial<Record<PacoteId, EstadoVozes>>;
 
+export type PermissaoDoCelular = 'microfone' | 'avisos' | 'hora_certa' | 'mao' | 'restritas';
+/** O celular onde ele roda, e o que já foi liberado nele. */
+export interface EsteCelular {
+  sistema: 'android' | 'iphone';
+  /** Como "Android 16". */
+  versao: string;
+  microfone: boolean;
+  avisos: boolean;
+  /** Avisa na hora certa mesmo fechado. */
+  horaCerta: boolean;
+  /** Ver a tela e tocar nela. `nao_existe`: o sistema não deixa nenhum aplicativo fazer isso. `antigo`: precisa de um Android mais novo. */
+  mao: 'ligada' | 'desligada' | 'nao_existe' | 'antigo';
+}
+
 export interface Retrato {
   versao: string;
   demonstracao: boolean;
+  /** Só existe no aplicativo do celular. No computador, vazio. */
+  aparelho?: EsteCelular;
   config: Config;
   /** Formas que ele mesmo desenhou. */
   desenhos: Desenho[];
@@ -70,6 +93,10 @@ export interface Retrato {
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
   celular: EstadoCelular;
+  /** Os aplicativos do celular que mandam neste PC. */
+  elo: EstadoElo;
+  /** Só no aplicativo do celular: o PC em que ele manda. */
+  meuPc?: EstadoDoMeuPc;
   jogo: EstadoJogo & { /** Este sistema sabe quando há um jogo em tela cheia. */ percebe: boolean };
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
@@ -78,6 +105,9 @@ export interface Retrato {
   atividades: Atividade[];
   servicos: Servico[];
   /** Os agentes que a pessoa criou e o que cada um fez desde que o app abriu. */
+  projetos: Projeto[];
+  /** O projeto da conversa da janela. Vazio quando ela não é de nenhum. */
+  projeto: string;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
   /** O comando `menoli` no terminal da pessoa. */
   comandoMenoli: { existe: boolean; ligado: boolean };
@@ -88,6 +118,7 @@ export interface Retrato {
   provedores: ResumoProvedor[];
   ferramentas: ResumoFerramenta[];
   plugins: ResumoPlugin[];
+  conectores: Record<string, EstadoDoConector>;
   pastaDados: string;
   /** Onde está o programa de cada agente. Nulo quando não está instalado. */
   agentes: Array<{ id: AgenteId; nome: string; caminho: string | null }>;
@@ -105,7 +136,16 @@ export interface Retrato {
   busca: EstadoBusca;
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
+export interface EstadoDoConector {
+  /** `pronto`: abre sozinho no primeiro uso. `entrar`: o conector quer que a pessoa se identifique. */
+  situacao: 'desligado' | 'abrindo' | 'pronto' | 'aberto' | 'erro' | 'entrar';
+  erro?: string;
+  acoes: Array<{ nome: string; titulo: string; descricao: string; soLe: boolean }>;
+  /** Os nomes das chaves guardadas. Os valores nunca saem do cofre. */
+  campos: string[];
+}
+
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -121,6 +161,9 @@ export type DoCliente =
   | { tipo: 'abrir_captura'; nome: string; pasta: boolean }
   /** Abriram a lista de limites: pergunta de novo a quem responde sem gastar uso. */
   | { tipo: 'olhar_limites' }
+  /** O que tem um nome parecido, para o @ do campo. */
+  | { tipo: 'procurar_nomes'; busca: string }
+  | { tipo: 'previa'; fazer: 'internet' | 'sem_internet' | 'navegador' | 'pasta'; id: string }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
   | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }
@@ -138,9 +181,27 @@ export type DoCliente =
   | { tipo: 'legenda'; fazer: 'parar' }
   /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
+  /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'conector'; fazer: 'adicionar'; nome: string; ligacao: Ligacao }
+  | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar'; id: string }
+  | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }
+  | { tipo: 'conector'; fazer: 'valores'; id: string; valores: Record<string, string> }
+  /** Olha a configuração do Claude Desktop neste PC. */
+  | { tipo: 'conector'; fazer: 'procurar' }
+  | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
+  /** O histórico. Sem busca, vêm as mais novas. */
+  | { tipo: 'conversas'; busca: string; projeto?: string }
+  | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
+  | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
+  /** Salvar em um arquivo de texto. */
+  | { tipo: 'conversa'; fazer: 'exportar'; id: string }
+  /** Só sai do segundo clique, que diz que não tem volta. */
+  | { tipo: 'conversa'; fazer: 'apagar_todas' }
+  /** Tira o último pedido, para mandar de novo. `id`: o do pedido, ou vazio logo depois de reabrir uma conversa. */
+  | { tipo: 'conversa'; fazer: 'voltar_um'; id: string }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
   | { tipo: 'desfazer'; id: string }
   | { tipo: 'configurar'; config: unknown }
@@ -155,6 +216,8 @@ export type DoCliente =
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
   | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean; pequeno?: boolean }
   | { tipo: 'procurar_memoria'; busca: string }
+  /** Só no aplicativo do celular: abre o pedido de permissão ou a tela do sistema em que a pessoa liga. */
+  | { tipo: 'permitir'; qual: PermissaoDoCelular }
   | { tipo: 'copia'; fazer: 'criar' }
   | { tipo: 'copia'; fazer: 'baixar'; nome: string }
   /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */
@@ -164,6 +227,11 @@ export type DoCliente =
   /** Todos vêm de um clique. Com `id` em `salvar`, muda o que já existe. */
   | { tipo: 'comando_menoli'; ligar: boolean }
   | { tipo: 'fechar_administrador' }
+  | { tipo: 'projeto'; fazer: 'salvar'; id?: string; projeto: unknown }
+  /** `levar` põe a conversa de agora no projeto. `entrar` começa uma nova nele. */
+  | { tipo: 'projeto'; fazer: 'apagar' | 'entrar' | 'levar'; id: string }
+  | { tipo: 'projeto'; fazer: 'sair' }
+  | { tipo: 'projeto'; fazer: 'olhar'; pasta: string }
   | { tipo: 'agente'; fazer: 'salvar'; id?: string; agente: unknown }
   | { tipo: 'agente'; fazer: 'apagar' | 'parar'; id: string }
   | { tipo: 'agente'; fazer: 'mandar'; id: string; pedido: string }
@@ -173,7 +241,13 @@ export type DoCliente =
   | { tipo: 'habilidade'; fazer: 'soltar' }
   /** Todos vêm de um clique em Configurações, na aba Celular. */
   | { tipo: 'celular'; fazer: 'bot'; codigo: string }
-  | { tipo: 'celular'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' | 'esquecer' | 'apagar_bot' };
+  | { tipo: 'celular'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' | 'esquecer' | 'apagar_bot' }
+  /** No PC. Cada um destes vem de um clique: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'elo'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' }
+  | { tipo: 'elo'; fazer: 'esquecer'; id: string }
+  /** No celular. */
+  | { tipo: 'meu_pc'; fazer: 'procurar' | 'parar' | 'confere' | 'esquecer' | 'conversar' | 'voltar' | 'chamar' }
+  | { tipo: 'meu_pc'; fazer: 'conectar'; endereco: string };
 
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
@@ -182,11 +256,19 @@ export type DoServidor =
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }
   | { tipo: 'fontes'; id: string; fontes: Fonte[] }
+  | { tipo: 'conectores_achados'; achados: Array<{ nome: string; resumo: string; /** Já está na lista dele aqui. */ tem: boolean }> }
   /** Miniaturas do que ele fez neste pedido, para aparecer na conversa. */
   | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
+  /** Uma página para ver aqui dentro. `id` é a resposta em que ela nasceu. `abrir` já mostra. */
+  | { tipo: 'nomes'; busca: string; itens: Achado[] }
+  | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
+  | { tipo: 'previa_mudou'; previa: string }
+  | { tipo: 'previa_fim' }
+  /** A lista inteira, cada vez que muda. */
+  | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano: a tela oferece fazer. */ plano?: true }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
   | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
@@ -209,6 +291,14 @@ export type DoServidor =
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
+  /** `inicio`: a página acabou de abrir, e só mostra se ainda não tiver nada. */
+  | { tipo: 'conversa_aberta'; titulo: string; falas: FalaGuardada[]; inicio?: true }
+  | { tipo: 'guia_da_pasta'; pasta: string; existe: boolean; guia: GuiaDaPasta | null }
+  | { tipo: 'conversas'; busca: string; /** Só as deste projeto. */ projeto: string; itens: ResumoDeConversa[]; total: number; /** A que está aberta agora. */ atual: string }
+  /** Algo mudou no histórico: quem está com ele aberto pergunta de novo. */
+  | { tipo: 'conversas_mudaram' }
+  /** Abre o histórico na tela, já com a busca. */
+  | { tipo: 'mostrar_conversas'; busca: string }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
   | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
   | { tipo: 'soltar_midia'; id: string }

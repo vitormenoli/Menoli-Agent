@@ -1,7 +1,8 @@
 import type { Foto } from '../../nucleo/midia';
 import type { Fonte } from '../../nucleo/internet';
+import { andamento, type Etapa } from '../../nucleo/etapas';
 import type { Opiniao } from '../../nucleo/opinioes';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SEM_CENSURA } from '../../nucleo/semCensura';
 import { enviar, useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
@@ -49,6 +50,19 @@ export function Texto({ valor, aoSalvar, ...resto }: { valor: string; aoSalvar: 
   return <input ref={ref} defaultValue={valor} {...resto} onBlur={(e) => { if (e.target.value !== valor) aoSalvar(e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 
+/** Uma lista de textos que a pessoa aumenta e diminui. */
+export function Lista({ titulo, dica, valor, aoMudar, exemplo = 'Cole o caminho completo da pasta', botao = 'Liberar' }: { titulo: string; dica: string; valor: string[]; aoMudar: (v: string[]) => void; exemplo?: string; botao?: string }) {
+  const [nova, setNova] = useState('');
+  return (
+    <div className="campo"><span>{titulo}</span><small>{dica}</small>
+      <ul className="pastas">{valor.map((p) => <li key={p}><code>{p}</code><button aria-label={`Tirar ${p}`} onClick={() => aoMudar(valor.filter((x) => x !== p))}><Icone n="fechar" /></button></li>)}</ul>
+      <form className="junto" onSubmit={(e) => { e.preventDefault(); if (nova.trim()) { aoMudar([...valor, nova.trim().replace(/^"|"$/g, '')]); setNova(''); } }}>
+        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder={exemplo} spellCheck={false} aria-label={`Novo item em ${titulo}`} /><button disabled={!nova.trim()}>{botao}</button>
+      </form>
+    </div>
+  );
+}
+
 export function Escolha<T extends string>({ valor, opcoes, aoMudar, nome }: { valor: T; opcoes: ReadonlyArray<readonly [T, string]>; aoMudar: (v: T) => void; nome: string }) {
   return (
     <div className="escolha" role="radiogroup" aria-label={nome}>
@@ -83,6 +97,16 @@ export function Fotos({ lista }: { lista: Foto[] | undefined }) {
 export function Opinioes({ lista }: { lista: Opiniao[] | undefined }) {
   if (!lista?.length) return null;
   return <div className="opinioes">{lista.map((o) => <section key={o.id} aria-label={`Resposta de ${o.nome}`} tabIndex={0}><h4>{o.nome}</h4><Resposta texto={o.texto.replace(/\*\*/g, '')} /></section>)}</div>;
+}
+
+/** O que ele se propôs a fazer em um pedido comprido, riscado conforme termina. */
+export function Etapas({ lista, andando }: { lista: Etapa[] | undefined; andando: boolean }) {
+  if (!lista?.length) return null;
+  return (
+    <ol className={`etapas${andando ? ' andando' : ''}`} aria-label={`Etapas: ${andamento(lista)} prontas`}>
+      {lista.map((e, i) => <li key={i} className={e.estado}><i aria-hidden="true" /><span>{e.texto}</span>{e.estado === 'feita' && <small className="so-leitor">feita</small>}</li>)}
+    </ol>
+  );
 }
 
 export function Chave({ ligada, aoMudar, nome, dica }: { ligada: boolean; aoMudar: (v: boolean) => void; nome: string; dica?: string }) {

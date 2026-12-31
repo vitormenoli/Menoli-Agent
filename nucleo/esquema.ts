@@ -13,6 +13,14 @@ export interface Esquema {
   additionalProperties: false;
 }
 
+/** O que um conector pede: pode ter listas e objetos dentro. Já chega aqui limpo por `conectores/esquema.ts`. */
+export interface EsquemaDeFora {
+  type: 'object';
+  properties: Record<string, unknown>;
+  required?: string[];
+  additionalProperties?: boolean;
+}
+
 export type Args = Record<string, string | number | boolean>;
 
 export function esquema(properties: Record<string, Campo> = {}, required: string[] = []): Esquema {
