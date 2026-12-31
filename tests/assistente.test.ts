@@ -208,6 +208,24 @@ describe('com IA', () => {
     await a.falar('2', 'monta aquilo');
     expect(criar).toHaveBeenCalledTimes(2);
   });
+  it('leu e mandou criar com o mesmo nome: avisa uma vez, e o arquivo da pessoa fica como está', async () => {
+    usar('ollama');
+    const criar = vi.fn(() => ({ texto: 'Criei.' }));
+    const texto = { type: 'string' as const, description: '' };
+    const f = (nome: string, executar: () => { texto: string }) => ({ nome, titulo: nome, grupo: 'arquivos' as const, nivel: 'livre' as const, descricao: '', parametros: esquema({ caminho: texto }, ['caminho']), executar });
+    const r = new Registro([f('ler_arquivo', () => ({ texto: 'um' })), f('criar_arquivo', criar), f('editar_arquivo', () => ({ texto: 'Editei.' }))]);
+    const vistos: string[] = [];
+    let n = 0;
+    const roteiro = [chamar('ler_arquivo', { caminho: 'D:/x/Notas.csv' }), chamar('criar_arquivo', { caminho: 'D:/x/outro.csv' }), chamar('criar_arquivo', { caminho: 'd:/x/notas.csv' }), chamar('criar_arquivo', { caminho: 'D:/x/Notas.csv' }), dizer('Pronto.')];
+    const a = new Assistente({ deposito, registro: r, agora: () => hora, nomeProvedor: (id) => id, emitir: () => undefined, provedor: async (id): Promise<Provedor> => ({ id, listarModelos: async () => [], passo: async (p) => {
+      const m = p.mensagens.at(-1)!;
+      if (m.papel === 'ferramentas') vistos.push(m.resultados[0]!.texto);
+      return roteiro[n++]!;
+    } }) });
+    await a.falar('1', 'deixa a terceira mais curta');
+    expect(vistos[2]).toContain('use editar_arquivo');
+    expect(criar).toHaveBeenCalledTimes(2);
+  });
   it('no mesmo erro pela segunda vez, a IA é avisada para tentar outra coisa', async () => {
     usar('ollama');
     const vistos: string[] = [];
