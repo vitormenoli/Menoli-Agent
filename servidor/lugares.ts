@@ -115,7 +115,8 @@ export class Lugares {
     const alvo = this.absoluto(pedido, acesso);
     if (soPastas(acesso)) {
       if (!acesso.pastasBusca.length) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações, em Arquivos e agentes.');
-      if (!acesso.pastasBusca.some((p) => estaDentro(p, alvo))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
+      // Os caminhos que ele devolve são os de verdade. Se a pasta foi liberada por um atalho ou nome curto, o de verdade também vale.
+      if (!acesso.pastasBusca.some((p) => estaDentro(p, alvo)) && !(await this.reais(acesso)).some((p) => estaDentro(p, alvo))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
     }
     let base = alvo;
     let real: string | null = null;
@@ -130,11 +131,14 @@ export class Lugares {
     const caminho = join(real, relative(base, alvo));
     if (/^[\\/]{2}/.test(caminho)) throw new ErroFerramenta('Não mexo em pastas de rede.');
     if (soPastas(acesso)) {
-      const reais = await Promise.all(acesso.pastasBusca.map((p) => realpath(p).catch(() => null)));
-      if (!reais.some((p) => p && estaDentro(p, caminho))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
+      if (!(await this.reais(acesso)).some((p) => estaDentro(p, caminho))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
     }
     if (this.fechado(caminho)) throw new ErroFerramenta('Esse lugar é do sistema ou guarda senhas e perfis, então eu não mexo.');
     return { caminho, existe: base === alvo };
+  }
+
+  private async reais(acesso: Acesso): Promise<string[]> {
+    return (await Promise.all(acesso.pastasBusca.map((p) => realpath(p).catch(() => null)))).filter((p) => p !== null);
   }
 
   dentro(pai: string, filho: string): boolean { return estaDentro(pai, filho); }
