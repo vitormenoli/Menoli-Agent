@@ -47,7 +47,7 @@ export const pareceToken = (t: string): boolean => /^\d{6,12}:[A-Za-z0-9_-]{30,6
 export const codigoBonito = (c: string): string => c.replace(/^(\d{4})(\d{4})$/, '$1 $2');
 
 /** Tudo que o celular pode usar. Ferramenta nova, plugin e o que mexe no PC ficam de fora até alguém pôr aqui. */
-const DO_CELULAR = new Set([
+export const DO_CELULAR: ReadonlySet<string> = new Set([
   'quem_me_criou', 'video_do_criador',
   'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'listar_rotinas',
   'anotar', 'ler_notas', 'lembrar_fato', 'buscar_memoria', 'ver_criados', 'esquecer_fato', 'o_que_eu_fiz', 'onde_parei',

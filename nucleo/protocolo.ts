@@ -7,6 +7,7 @@ import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
 import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
+import type { EstadoDoMeuPc, EstadoElo } from './elo';
 import type { EstadoJogo } from './jogo';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
 import type { Limite } from './limites';
@@ -85,6 +86,10 @@ export interface Retrato {
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;
   celular: EstadoCelular;
+  /** Os aplicativos do celular que mandam neste PC. */
+  elo: EstadoElo;
+  /** Só no aplicativo do celular: o PC em que ele manda. */
+  meuPc?: EstadoDoMeuPc;
   jogo: EstadoJogo & { /** Este sistema sabe quando há um jogo em tela cheia. */ percebe: boolean };
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
@@ -175,7 +180,13 @@ export type DoCliente =
   | { tipo: 'habilidade'; fazer: 'soltar' }
   /** Todos vêm de um clique em Configurações, na aba Celular. */
   | { tipo: 'celular'; fazer: 'bot'; codigo: string }
-  | { tipo: 'celular'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' | 'esquecer' | 'apagar_bot' };
+  | { tipo: 'celular'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' | 'esquecer' | 'apagar_bot' }
+  /** No PC. Cada um destes vem de um clique: nenhuma ferramenta e nenhuma frase chegam aqui. */
+  | { tipo: 'elo'; fazer: 'comecar' | 'parar' | 'aceitar' | 'recusar' }
+  | { tipo: 'elo'; fazer: 'esquecer'; id: string }
+  /** No celular. */
+  | { tipo: 'meu_pc'; fazer: 'procurar' | 'parar' | 'confere' | 'esquecer' | 'conversar' | 'voltar' | 'chamar' }
+  | { tipo: 'meu_pc'; fazer: 'conectar'; endereco: string };
 
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }

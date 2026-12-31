@@ -7,6 +7,7 @@ import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
+import type { ConfigElo } from './elo';
 import type { Paciencia } from './turno';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
@@ -161,6 +162,8 @@ export interface Config {
   diario: boolean;
   /** Conversa pelo Telegram. A chave do bot e quem está conectado ficam no cofre, não aqui. */
   celular: ConfigCelular;
+  /** O aplicativo do celular mandando neste PC. */
+  elo: ConfigElo;
   /** O Escritório 3D deste PC. O endereço só muda com clique. */
   escritorio: { endereco: string; avisar: boolean };
   /** O que o cartão da reunião já traz ligado. */

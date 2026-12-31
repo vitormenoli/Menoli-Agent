@@ -33,6 +33,7 @@ export function configPadrao(): Config {
     guardarCopiados: false,
     diario: false,
     celular: { ligado: false, avisos: true, arquivos: false },
+    elo: { ligado: false, tela: false },
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     reuniao: { mic: true, pc: true },
     legenda: { ...LEGENDA },
@@ -94,6 +95,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const k = objeto(m.copias);
   const tp = objeto(m.teleprompter);
   const cel = objeto(m.celular);
+  const elo = objeto(m.elo);
   const leg = objeto(m.legenda);
   const mao = objeto(m.mao);
   const gr = objeto(m.gravador);
@@ -166,6 +168,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     diario: sim(m.diario, atual.diario),
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
+    elo: { ligado: sim(elo.ligado, atual.elo.ligado), tela: sim(elo.tela, atual.elo.tela) },
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
     reuniao: { mic: sim(objeto(m.reuniao).mic, atual.reuniao.mic), pc: sim(objeto(m.reuniao).pc, atual.reuniao.pc) },
     legenda: {
