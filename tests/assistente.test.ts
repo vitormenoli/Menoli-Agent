@@ -169,6 +169,20 @@ describe('com IA', () => {
     expect(vezes.ollama).toBe(8);
     expect(resposta().texto).toContain('dando voltas');
   });
+  it('no mesmo erro pela segunda vez, a IA é avisada para tentar outra coisa', async () => {
+    usar('ollama');
+    const vistos: string[] = [];
+    provedores.ollama = (p, n) => {
+      const m = p.mensagens.at(-1)!;
+      if (m.papel === 'ferramentas') vistos.push(m.resultados[0]!.texto);
+      return n < 4 ? chamar('concluir_tarefa', { texto: 'não existe' }) : dizer('Não achei essa tarefa.');
+    };
+    await assistente.falar('1', 'resolve aquilo');
+    expect(vistos).toHaveLength(3);
+    expect(vistos[0]).not.toContain('repetir não adianta');
+    expect(vistos[1]).toContain('repetir não adianta');
+    expect(vistos[2]).toContain('repetir não adianta');
+  });
   it('cancelar interrompe e não responde mais', async () => {
     usar('ollama');
     provedores.ollama = (p) => new Promise((_r, rejeitar) => p.sinal.addEventListener('abort', () => rejeitar(new Error('abortado'))));

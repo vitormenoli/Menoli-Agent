@@ -145,6 +145,13 @@ describe('as ferramentas de verdade', () => {
   });
   afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });
 
+  it('arquivo citado pelo nome leva quem abre aquele tipo', () => {
+    for (const [texto, precisa] of [
+      ['qual é a multa por atraso no contrato.txt?', 'ler_arquivo'], ['soma quanto eu gastei com farinha no gastos.csv', 'ler_arquivo'], ['o que o Relatório Final.PDF diz do prazo?', 'ler_arquivo'],
+      ['cadê a planilha de gastos de novembro', 'ler_arquivo'], ['quantas pessoas tem em praia.jpg?', 'ver_imagem'], ['do que fala o aula.mp4?', 'assistir_video'],
+    ] as const) for (const local of [true, false]) expect(escolherFerramentas(todas, { texto, local }).abertas.map((f) => f.nome), texto).toContain(precisa);
+  });
+
   it('pedido de código e de agente leva sempre o que precisa, também em modelo local e no meio da conversa', () => {
     const DE_CODIGO: string[][] = [
       ['roda o node teste.js e me diz se passou', 'rodar_comando'],

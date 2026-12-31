@@ -29,7 +29,8 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 /** Quem precisa de quem para dar conta do pedido. */
 const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
-  [/^editar_arquivo$/, ['ler_arquivo']],
+  // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
+  [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
   [/^(?:procurar_texto|achar_por_padrao)$/, ['ler_arquivo']],
   [/^editar_imagem$/, ['ver_imagem']],
@@ -51,6 +52,12 @@ const EH_CODIGO = [
   /[\w)-]\.(?:[cm]?[jt]sx?|py|css|scss|html?|json|ya?ml|toml|sh|ps1|bat|php|rb|go|rs|java|kt|cs|cpp|c|h|sql|vue|svelte|ipynb)\b/,
   /\b(?:codigo|codar|programar|refator\w*|compil\w*|bug|bugs|css|html|javascript|typescript|python|react|node|npm|npx|pnpm|yarn|pip|git|commit|repositorio|backend|frontend|endpoint|api|deploy|lint|sql|regex|terminal|powershell|cmd|bash)\b/,
   /\b(?:conserta\w*|corrig\w+|arruma\w*|cria\w*|faz|implementa\w*|instala\w*|atualiza\w*|muda\w*|roda\w*|testa\w*|adiciona\w*|onde|explica\w*)\b.*\b(?:projeto|funcao|funcoes|componente|script|testes|biblioteca|dependencia\w*|pacotes?|classe|variavel|modulo)\b/,
+];
+/** O nome do arquivo veio no pedido: vai junto quem abre aquele tipo, mesmo que a frase não diga "lê". */
+const PELO_TIPO: Array<[RegExp, string]> = [
+  [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
+  [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
+  [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
@@ -151,7 +158,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const cita = [p.citadas ?? '', ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : [])].join(' ');
+  const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : [])].join(' ');
   const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
