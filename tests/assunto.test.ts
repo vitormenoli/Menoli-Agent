@@ -8,7 +8,7 @@ import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import { Assistente } from '../nucleo/assistente';
 import { Registro } from '../nucleo/ferramentas/registro';
-import { interpretar } from '../nucleo/intencoes';
+import { interpretar, interpretarVarios } from '../nucleo/intencoes';
 import type { DoServidor } from '../nucleo/protocolo';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { acharPorAssunto, ferramentasDeAssunto, ListaVista } from '../servidor/ferramentas/assunto';
@@ -75,6 +75,8 @@ describe('entender o pedido', () => {
   it('nome certo continua na busca por nome, e internet não entra', () => {
     expect(interpretar('acha o arquivo contrato', AGORA)?.acao).toBe('buscar_arquivos');
     expect(interpretar('procura um contrato de aluguel no google', AGORA)?.acao).not.toBe('achar_por_assunto');
+    for (const t of ['acha o contrato de aluguel e me diz o valor', 'procura a planilha de gastos e soma novembro', 'acha o arquivo notas.txt e resume', 'encontra o relatório de vendas, depois compara com o do mês passado', 'acha o boleto do condomínio e abre']) expect(interpretarVarios(t, AGORA), t).toBeNull();
+    expect(interpretar('acha o contrato de compra e venda', AGORA)).toEqual({ acao: 'achar_por_assunto', args: { assunto: 'o contrato de compra e venda' } });
   });
   it.each([['abre o segundo', 2], ['abre o 3', 3], ['abre a primeira', 1], ['abre o número 5', 5]])('%s', (fala, numero) => expect(interpretar(fala, AGORA)).toEqual({ acao: 'abrir_achado', args: { numero } }));
   it('outros nomes não viram número', () => { for (const t of ['11', '7zip', 'obs', 'segunda tela', '1password']) expect(numeroDito(t)).toBeNull(); });
