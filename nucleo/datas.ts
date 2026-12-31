@@ -8,7 +8,20 @@ const NUMEROS: Record<string, number> = {
 const NUM = `(\\d{1,3}|${Object.keys(NUMEROS).sort((a, b) => b.length - a.length).join('|')})`;
 const DIAS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 
+const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
 const paraNumero = (t: string) => (/^\d+$/.test(t) ? Number(t) : NUMEROS[t] ?? NaN);
+
+/** O próximo dia que bate com o que a pessoa disse. Nulo para 31 de fevereiro. Sem mês, vale o próximo mês que tem esse dia. */
+function proximaData(agora: Date, dia: number, mes?: number, ano?: number): Date | null {
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  // Até oito anos, por causa do 29 de fevereiro.
+  for (let i = 0; i < (ano !== undefined ? 1 : mes !== undefined ? 9 : 12); i++) {
+    const d = mes !== undefined ? new Date(ano ?? agora.getFullYear() + i, mes, dia) : new Date(agora.getFullYear(), agora.getMonth() + i, dia);
+    if (d.getDate() === dia && (mes === undefined || d.getMonth() === mes) && (ano !== undefined || d >= hoje)) return d;
+  }
+  return null;
+}
 
 export interface Quando {
   quando: Date;
@@ -17,6 +30,8 @@ export interface Quando {
   repetir?: 'diario' | 'semanal';
   /** A pessoa disse a que horas. Sem isto, só disse o dia. */
   comHora?: true;
+  /** Disse uma data do calendário, como "dia 5" ou "5 de março". */
+  data?: true;
 }
 
 /** Entende "daqui a 10 minutos", "amanhã às 9", "sexta às 15h30", "meio-dia"... Devolve null se não achar horário. */
@@ -56,7 +71,20 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
     repetir = 'semanal';
     achar(/\b(?:toda|todo)(?= )/);
   }
-  if (achar(/\bdepois de amanha\b/)) somaDias = 2;
+  const porExtenso = achar(new RegExp(`\\b(?:n?o )?(?:dia )?(\\d{1,2}|primeiro) de (${MESES.join('|')})(?: de (\\d{4}))?\\b`));
+  const comBarra = porExtenso ? null : achar(/\b(?:(?:n?o )?dia (\d{1,2})\/(\d{1,2})|(\d{2})\/(\d{2}))(?:\/(\d{4}|\d{2}))?\b/);
+  const soODia = porExtenso || comBarra ? null : achar(/\b(?:n?o )?dia (\d{1,2}|primeiro)\b(?! ?(?:h|horas?)\b)/);
+  let data: Date | null = null;
+  if (porExtenso ?? comBarra ?? soODia) {
+    const dia = (t: string) => (t === 'primeiro' ? 1 : Number(t));
+    data = porExtenso ? proximaData(agora, dia(porExtenso[1]!), MESES.indexOf(porExtenso[2]!), porExtenso[3] ? Number(porExtenso[3]) : undefined)
+      : comBarra ? proximaData(agora, Number(comBarra[1] ?? comBarra[3]), Number(comBarra[2] ?? comBarra[4]) - 1, comBarra[5] ? Number(comBarra[5].padStart(4, '20')) : undefined)
+        : proximaData(agora, dia(soODia![1]!));
+    if (!data) return null;
+    // "Sexta, dia 8": o número manda.
+    achar(/\b(?:n[ao] |ess[ae] |proxim[ao] )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?\b/);
+    somaDias = Math.round((Date.UTC(data.getFullYear(), data.getMonth(), data.getDate()) - Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())) / 86_400_000);
+  } else if (achar(/\bdepois de amanha\b/)) somaDias = 2;
   else if (achar(/\bamanha\b/)) somaDias = 1;
   else if (achar(/\bhoje\b/)) somaDias = 0;
   else {
@@ -87,7 +115,34 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
   quando.setDate(quando.getDate() + (somaDias ?? 0));
   quando.setHours(hora ?? 9, minuto, 0, 0);
   if (somaDias === null && quando.getTime() <= agora.getTime()) quando.setDate(quando.getDate() + 1);
-  return { quando, resto: montarResto(), ...(repetir ? { repetir } : {}), ...(hora === null ? {} : { comHora: true as const }) };
+  return { quando, resto: montarResto(), ...(repetir ? { repetir } : {}), ...(hora === null ? {} : { comHora: true as const }), ...(data ? { data: true as const } : {}) };
+}
+
+export interface Periodo { de: Date; /** Já fora do período. */ ate: Date; nome: string }
+
+const TRECHO = `(?:hoje|(?:depois de )?amanha|(?:proxim[ao] )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?(?: que vem)?|dia (?:\\d{1,2}|primeiro)(?: de (?:${MESES.join('|')})|/\\d{1,2})?|\\d{1,2} de (?:${MESES.join('|')})|\\d{2}/\\d{2}|(?:proxima )?semana(?: que vem)?|(?:fim|final) de semana|mes)`;
+/** Para montar frases como "o que eu tenho na sexta". */
+export const PERIODO_DITO = `(?:(?:para|pra|pro|de|da|do|em|n?a|n?o|n?es[st][ae])(?: (?:a|o|es[st][ae]))? )?${TRECHO}`;
+
+/** "amanhã", "sexta", "dia 5", "semana que vem", "2027-01-05". Nulo se não for um dia nem um período. */
+export function lerPeriodo(texto: string, agora: Date): Periodo | null {
+  const n = normalizar(texto);
+  const dia = (soma: number, base = agora) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + soma);
+  const hoje = dia(0);
+  if (/\b(?:fim|final) de semana\b/.test(n)) {
+    const sabado = dia(agora.getDay() === 0 ? -1 : 6 - agora.getDay());
+    return { de: sabado < hoje ? hoje : sabado, ate: dia(2, sabado), nome: 'No fim de semana' };
+  }
+  if (/\bsemana\b/.test(n)) {
+    const segunda = dia(agora.getDay() === 0 ? 1 : 8 - agora.getDay());
+    return /\bproxima\b|\bque vem\b/.test(n) ? { de: segunda, ate: dia(7, segunda), nome: 'Na semana que vem' } : { de: hoje, ate: segunda, nome: 'Até domingo' };
+  }
+  if (/\bmes\b/.test(n)) return { de: hoje, ate: new Date(agora.getFullYear(), agora.getMonth() + 1, 1), nome: 'Até o fim do mês' };
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(n);
+  const de = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])) : extrairQuando(texto, agora)?.quando;
+  if (!de || Number.isNaN(de.getTime())) return null;
+  const nome = falarQuando(dia(0, de), agora).replace(/,? às 0h$/, '');
+  return { de: dia(0, de), ate: dia(1, de), nome: nome[0]!.toUpperCase() + nome.slice(1) };
 }
 
 /** A hora que a própria pessoa disse, quando só há uma e ela é o horário do pedido. Em "uma hora antes do jogo das 21h" quem faz a conta é a IA. */
