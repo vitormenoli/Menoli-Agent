@@ -105,7 +105,8 @@ export async function mandarNoPc(js, c, endereco, foto) {
     await ate('confirmar no celular', () => clicar('É igual'));
     pc.aceitar();
     await ate('a conexão', () => js(`menoliTeste.estado().retrato.meuPc?.situacao === 'ligado'`));
-    igual(pc.elo().celulares.map((x) => x.aqui), [true]);
+    // O celular sabe antes: o PC conta para a tela dele um instante depois.
+    await ate('o PC ver o celular', () => pc.elo().celulares.length === 1 && pc.elo().celulares[0].aqui);
     await foto('pc-conectado');
     await js('document.querySelector("dialog[open]").dispatchEvent(new Event("cancel", { cancelable: true }))');
     await c.dizer('abre o discord');

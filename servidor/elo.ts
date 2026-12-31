@@ -312,7 +312,7 @@ export class Elo {
       }
       case 'confirmar': if (curto(m.id)) assistente.confirmar(m.id, m.aceita === true); return;
       case 'cancelar': assistente.cancelar(); return;
-      case 'nova_conversa': assistente.novaConversa(); return;
+      case 'nova_conversa': assistente.novaConversa(m.temporaria === true); return;
       default: throw new ErroDoElo('forma');
     }
   }

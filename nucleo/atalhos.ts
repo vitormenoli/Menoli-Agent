@@ -5,7 +5,7 @@ import { normalizar } from './texto';
 export type FazAtalho =
   | { tipo: 'escrever'; texto: string }
   | { tipo: 'pedir'; texto: string }
-  | { tipo: 'nova' }
+  | { tipo: 'nova'; temporaria?: true }
   | { tipo: 'conversas' }
   | { tipo: 'ajustes'; aba: string }
   | { tipo: 'projeto'; id: string };
@@ -25,6 +25,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
   const lista: Atalho[] = [
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
+    { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
     { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },

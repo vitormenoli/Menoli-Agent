@@ -207,7 +207,7 @@ function interpretarCriado(texto: string): Pedido | null {
   return onde ? { acao: 'ver_criados', args: { busca: onde[1]! } } : null;
 }
 
-const COISA = 'arquivo|documento|pdf|planilha|pagina|site|html|texto|roteiro|foto|imagem|video|audio|musica|projeto|pasta|coisa|negocio|link';
+const COISA = 'arquivo|documento|pdf|planilha|apresentacao|pagina|site|html|texto|roteiro|foto|imagem|video|audio|musica|projeto|pasta|coisa|negocio|link';
 const DELE = '(?:(?:o|a|os|as|esse|essa|este|esta|aquele|aquela|meu|minha|ultimo|ultima|novo|nova|proprio|propria) )*';
 const CRIADO_POR_ELE = new RegExp(`^${DELE}(?:(${COISA})\\b)?(.*?),? ?\\b(?:que|q) (?:foi )?(?:voce|vc|tu) (?:(?:mesmo|mesma|proprio|propria|ja|me|que|acabou de|acaba de|tinha|agora) )*(?:criou|criar|criado|fez|fazer|feito|gerou|gerar|escreveu|escrever|montou|montar|salvou|salvar)\\b(.*)$`);
 /** O que o pedido de abrir quer, quando não é programa. Nulo: a IA entende melhor. Indefinido: segue como programa ou site. */
@@ -224,10 +224,10 @@ function abrirArquivo(aberto: string): Pedido | null | undefined {
   const comFim = new RegExp(`^${DELE}(?:(?:${COISA}) (?:chamad[oa] )?)?(?=\\S)`).exec(n);
   const nome = comFim ? aberto.slice(comFim[0].length) : aberto;
   if (/^[^\\/:*?"<>|,]{1,120}\.(?:html?|txt|md|pdf|csv|json|docx|xlsx|pptx|png|jpe?g|webp|gif|svg|mp4|mov|webm|mkv|mp3|wav|m4a|bat|ps1|py|js|css)$/i.test(nome)) return { acao: 'abrir_arquivo', args: { caminho: nome } };
-  const so = /^(?:arquivo|documento) (?:chamad[oa] )?(?=\S)/.exec(n.replace(/^(?:o|a) /, ''));
+  const so = /^(?:arquivo|documento|planilha|apresentacao|pdf|word|excel) (?:chamad[oa] )?(?=\S)/.exec(n.replace(/^(?:o|a) /, ''));
   if (so && !/[,.]/.test(nome) && nome.split(/\s+/).length <= 5 && !/^(?:que|d[aeo]s?|no|na|em|com|aqui|ai|la|sim|novo|nova)\b/.test(normalizar(nome))) return { acao: 'abrir_arquivo', args: { caminho: nome } };
   // "ele", "isso", "o arquivo, sim": só a conversa diz do que se trata.
-  return new RegExp(`^(?:(?:isso|isto|el[ea]|este|esse|essa|esta)(?: (?:aqui|ai|la))?|${DELE}(?:arquivo|documento|pdf|planilha|pagina|html|texto|roteiro|foto|imagem|video|audio))(?:$|[,.;]| (?:que|d[aeo]s?|no|na|em|aqui|ai|la|sim|pra|para|com)\\b)`).test(n) ? null : undefined;
+  return new RegExp(`^(?:(?:isso|isto|el[ea]|este|esse|essa|esta)(?: (?:aqui|ai|la))?|${DELE}(?:arquivo|documento|pdf|planilha|apresentacao|slides?|pagina|html|texto|roteiro|foto|imagem|video|audio))(?:$|[,.;]| (?:que|d[aeo]s?|no|na|em|aqui|ai|la|sim|pra|para|com)\\b)`).test(n) ? null : undefined;
 }
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 

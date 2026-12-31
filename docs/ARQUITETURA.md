@@ -63,6 +63,8 @@ Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tem
 
 O cliente tenta primeiro a versão de 28/07/2026, que não guarda conversa entre um pedido e outro, e cai para as anteriores, com `initialize`. Qual delas funcionou fica guardado. A lista de ações também fica: o app abre com ela, e o programa só abre quando uma ação é usada. Depois de 30 minutos parado, ele fecha.
 
+`conta.ts` é o login pelo navegador (OAuth 2.1 com PKCE). O conector responde 401, ele diz quem cuida do login, e esse serviço diz onde entrar. Cada endereço é conferido: só https, nunca a rede de casa, a não ser que o próprio conector seja daqui. O serviço conhece o Menoli pelo documento público `public/conector.json`, que lista as portas 4720 a 4730, ou por um cadastro feito na hora. A volta chega em `/conector/volta`, sem o token do aplicativo: quem prova que ela é nossa é o `state`, que vale uma vez e por 15 minutos. O acesso fica no cofre, em `conta-do-conector:<id>`, e uma renovação de cada vez, porque muitos serviços trocam o código a cada uso.
+
 O nome que a IA vê é `mcp_<conector>_<ação>`. Os argumentos chegam como a IA mandou, conferidos por `conferirDeFora`, e aparecem inteiros no cartão.
 
 ## Dados
@@ -72,6 +74,8 @@ Ficam em `.menoli`, na sua pasta de usuário, ou em `MENOLI_DADOS`. A gravação
 As conversas são um arquivo por conversa em `conversas/`. As regras ficam em `nucleo/conversas.ts`, que não sabe onde elas moram: o PC usa `servidor/conversas.ts`, e o celular, `src/celular/conversas.ts`. A janela e cada terminal têm uma conversa aberta no mesmo histórico: `Conversas.irma()` abre outra que divide a lista e a vez de gravar.
 
 A prévia (`servidor/previa.ts`) serve a página do disco em `/previa/<id sorteado>/`, dentro de um `iframe` com `sandbox` e sem `allow-same-origin`. A política de conteúdo da resposta repete o `sandbox`, para valer também fora do quadro. Um script posto no começo da página conta os erros e os sites que ela pede por `postMessage`; a tela só aceita mensagem daquele quadro e mostra tudo como texto.
+
+Os documentos ficam em `nucleo/documentos/`, escritos do zero e sem saber de Node, para a mesma leitura valer no PC, no celular e no anexo: `zip.ts`, `inflar.ts` e `xml.ts` são a base; `word.ts`, `excel.ts` (com `contas.ts`, que calcula o valor de cada fórmula) e `slides.ts` criam; `ler.ts` e `pdf.ts` leem; `mudar.ts` troca só o pedaço pedido dentro do XML, sem remontar o arquivo. Tudo que vem de fora tem teto de tamanho e de tempo. O PDF é uma página (`pagina.ts`) impressa por uma janela escondida do Electron (`app/impressora.ts`), sem scripts, sem imagens e sem internet. Sem o aplicativo, como no `npm run dev`, ele avisa que PDF só sai por lá.
 
 A lista de etapas (`nucleo/etapas.ts`) é uma ferramenta que só escreve na tela. Ela não entra no registro nem conta como ação, e o `Assistente` cobra uma vez se a IA parar com a lista aberta.
 

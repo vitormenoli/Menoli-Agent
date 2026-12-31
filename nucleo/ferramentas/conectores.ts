@@ -22,7 +22,7 @@ export function ferramentasDosConectores(d: { estado(): Record<string, EstadoDoC
         const { conectores } = deposito.ler().config;
         if (!conectores.length) return { texto: 'Você ainda não tem conectores. Adicione um em Configurações, na aba Conectores.' };
         const e = d.estado();
-        return { texto: conectores.map((c) => { const x = e[c.id]; return `${c.nome}: ${!c.ligado ? 'desligado' : x?.erro ? 'ligado, com erro' : `ligado, ${x?.acoes.length === 1 ? '1 ação' : `${x?.acoes.length ?? 0} ações`}`}`; }).join('\n') };
+        return { texto: conectores.map((c) => { const x = e[c.id]; return `${c.nome}: ${!c.ligado ? 'desligado' : x?.situacao === 'entrar' ? 'ligado, mas falta entrar com a conta em Configurações, na aba Conectores' : x?.erro ? 'ligado, com erro' : `ligado, ${x?.acoes.length === 1 ? '1 ação' : `${x?.acoes.length ?? 0} ações`}`}`; }).join('\n') };
       },
     },
     {

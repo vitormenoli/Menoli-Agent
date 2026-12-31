@@ -129,6 +129,8 @@ interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo c
 
 /** O que cabe em um pedido de plano. Riscar etapas é coisa de quem está fazendo. */
 const soOlha = (f: Ferramenta): boolean => f.soLeitura === true && f.nome !== MARCAR_ETAPAS;
+/** Numa conversa temporária, a memória fica de fora nos dois sentidos. Notas, tarefas e arquivos que a pessoa pede são dela, e ficam. */
+const DA_MEMORIA = new Set(['lembrar_fato', 'buscar_memoria', 'procurar_conversas', 'ler_conversa']);
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'conectores', 'tela'].includes(f.grupo);
 
 /** O programa e a chave da mesma empresa: quem fala "Claude" ou "ChatGPT" não separa os dois. */
@@ -258,7 +260,7 @@ export class Assistente {
     const ouvindo = () => { if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'ouvindo' }); };
     ouvindo();
     return {
-      sistema: `${instrucoes(deposito.ler(), this.agora())}\n${escreverNota(novoMomento(this.agora(), deposito.lembrancas.resumo(), [], []), deposito.lembrancas.linhas())}\n${AO_VIVO}`,
+      sistema: `${instrucoes(deposito.ler(), this.agora())}\n${escreverNota(novoMomento(this.agora(), this.temporaria ? [] : deposito.lembrancas.resumo(), [], []), this.temporaria ? new Set() : deposito.lembrancas.linhas())}\n${AO_VIVO}`,
       // A foto só chega às IAs da conversa escrita: por aqui ela seria tirada à toa.
       ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && f.grupo !== 'conectores' && !f.soImagem).map(descrever),
       sinal: turno.controle.signal,
@@ -445,10 +447,12 @@ export class Assistente {
     for (const fim of [...this.esperando.values()]) fim(false);
   }
 
-  novaConversa(): void {
+  /** `temporaria`: ela não entra no histórico, e a memória fica de fora. */
+  novaConversa(temporaria = false): void {
     this.cancelar();
-    this.esquecerConversa();
+    this.esquecerConversa(temporaria);
   }
+  get temporaria(): boolean { return !this.semCensura && this.d.conversas?.temporaria === true; }
 
   get emUso(): string { return this.habilidade?.nome ?? ''; }
 
@@ -463,8 +467,8 @@ export class Assistente {
     return havia;
   }
 
-  /** Começa do zero sem interromper o pedido em andamento, para quando ele mesmo trocou a IA. */
-  esquecerConversa(): void {
+  /** Começa do zero sem interromper o pedido em andamento, para quando ele mesmo trocou a IA. Trocar de IA não tira a pessoa da conversa temporária. */
+  esquecerConversa(temporaria = this.temporaria): void {
     this.historico = [];
     this.antigas = [];
     this.soltarHabilidade();
@@ -482,7 +486,7 @@ export class Assistente {
     this.conversa = outraConversa();
     this.guia = null;
     // O modo sem censura começa do zero sem fechar a conversa normal, que espera ele acabar.
-    if (!this.semCensura) this.d.conversas?.nova();
+    if (!this.semCensura) this.d.conversas?.nova(temporaria);
   }
 
   // -------------------------------------------------------------- projetos
@@ -516,7 +520,7 @@ export class Assistente {
   irParaProjeto(id: string): boolean {
     if (id && !this.d.deposito.ler().projetos.some((p) => p.id === id)) return false;
     if (this.semCensura) throw new ErroFerramenta('Desligue o modo sem censura antes de abrir um projeto.');
-    this.esquecerConversa();
+    this.esquecerConversa(false);
     this.definirProjeto(id);
     return true;
   }
@@ -536,7 +540,7 @@ export class Assistente {
     if (this.semCensura) throw new ErroFerramenta('Desligue o modo sem censura antes de abrir uma conversa guardada.');
     const c = await conversas.ver(id);
     if (!c || this.semCensura) return null;
-    this.esquecerConversa();
+    this.esquecerConversa(false);
     await conversas.abrir(id);
     this.historico = paraAIa(c, FICAM);
     this.antigas = apertar(emLinhasCurtas(paraAIa({ ...c, falas: c.falas.slice(0, -2 * FICAM) }, c.falas.length)), MAX_ANTIGAS);
@@ -748,13 +752,13 @@ export class Assistente {
   /** Conversa com a IA até ela terminar. Nulo quando o pedido foi cancelado no meio. */
   private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
     const config = this.d.deposito.ler().config;
-    const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)));
+    const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)));
     const projeto = turno.separado ? null : this.projetoDeAgora();
     const extras = (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.plano ? `\n${MODO_PLANO}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
-    turno.momento = novoMomento(this.agora(), turno.separado || this.d.agente?.memoria() === false ? [] : lembrancas.resumo(texto), [...this.jaFeito, ...turno.feito], this.historico);
+    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? [] : lembrancas.resumo(texto), [...this.jaFeito, ...turno.feito], this.historico);
     if (this.retomada) turno.momento.retomada = horaPorExtenso(new Date(this.retomada));
     const aberta = porFazer(this.etapas).length ? emLinhas(this.etapas) : '';
     if (aberta && !this.historico.some((m) => m.papel === 'usuario' && m.momento?.etapas === aberta)) turno.momento.etapas = aberta;
@@ -768,9 +772,9 @@ export class Assistente {
     turno.fila = fila;
     const ehLocal = (id: string): boolean => id === SEM_CENSURA || provedorPorId(id)?.grupo === 'local';
     const local = ehLocal(fila[0]!);
-    const comeco = comecoResumido(local ? apertar(this.antigas, MAX_ANTIGAS_LOCAL) : this.antigas, !turno.separado && Boolean(this.d.conversas?.aberta));
+    const comeco = comecoResumido(local ? apertar(this.antigas, MAX_ANTIGAS_LOCAL) : this.antigas, !turno.separado && !this.temporaria && Boolean(this.d.conversas?.aberta));
     const cruas: Mensagem[] = [...comeco, ...this.historico, { papel: 'usuario', texto, momento: turno.momento, anexos: turno.anexos, ...(turno.imagens.length ? { imagens: turno.imagens } : {}) }];
-    const conversa = comNotas(abrirAnexos(cruas), cruas, turno.separado ? new Set() : lembrancas.linhas());
+    const conversa = comNotas(abrirAnexos(cruas), cruas, turno.separado || this.temporaria ? new Set() : lembrancas.linhas());
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Só um pedido de verdade leva foto: rotina e fala que talvez nem fosse com ele, não.
     const levaFoto = !turno.separado && !turno.rotina && !turno.solto;
@@ -1010,6 +1014,7 @@ export class Assistente {
       // Estes modelos obedecem mais fácil a uma ordem escondida, então tudo que muda algo pergunta antes.
       if ((!f.soLeitura || f.sai) && !(turno.origem === 'comando' && f.grupo === 'ajustes')) nivel = 'confirmar';
     }
+    if (this.temporaria && DA_MEMORIA.has(f.nome)) return { texto: 'Esta conversa é temporária, então eu não leio nem guardo nada na memória. Diga "conversa nova" para voltar ao normal.', erro: true };
     if (nivel === 'bloqueada') {
       this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado, turno.id);
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
@@ -1064,7 +1069,7 @@ export class Assistente {
     if (!f.quieta) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null) => { turno.trocou = true; if (c === null) { this.esquecerConversa(); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
         perguntar: (p) => this.pedirConfirmacao(turno, p),
         coladas: () => this.coladas(turno),
@@ -1091,7 +1096,7 @@ export class Assistente {
       const criou = f.nome === 'criar_arquivo' ? r.rastro?.find((x) => x.fez === 'criou') : undefined;
       if (f.nome === 'ler_arquivo') turno.lidos.add(normalizar(String(v.args.caminho)));
       if (criou) turno.criados.set(normalizar(String(v.args.caminho)), { caminho: criou.caminho, refez: 0 });
-      if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
+      if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, this.temporaria ? '' : turno.pedido, this.agora());
       return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));

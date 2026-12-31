@@ -93,6 +93,7 @@ import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos, procurarNomes } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
 import { ferramentasDePrevia } from './ferramentas/previa';
+import type { Imprimir } from './documentos';
 import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira, tamanhoDaLixeira } from './lixeira';
 import { ListaVista } from './ferramentas/assunto';
@@ -109,7 +110,8 @@ import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { ferramentasDeCodigo } from './ferramentas/codigo';
 import { ferramentasDeTerminal } from './ferramentas/terminal';
 import { Terminal } from './terminal';
-import { Conectores, mexerNosConectores } from './conectores';
+import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
+import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
 import { Plugins } from './plugins';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
@@ -183,6 +185,8 @@ export interface Opcoes {
   gravador?: (m: unknown) => void;
   /** Põe um print na área de transferência. Só o aplicativo faz. */
   copiarImagem?: (caminho: string) => Promise<boolean>;
+  /** Transforma uma página em PDF. Só o aplicativo sabe. */
+  imprimir?: Imprimir;
   /** Mexe na janela do próprio Menoli. Só o aplicativo sabe. */
   minhaJanela?: (acao: AcaoDaMinhaJanela) => Promise<RespostaDaMinhaJanela>;
   /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
@@ -444,9 +448,10 @@ export class Aplicativo {
     this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
     this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
     this.conversas = new Conversas(new ConversasNaPasta(join(o.pastaDados, 'conversas')), () => deposito.ler().config.guardarConversas);
-    this.conversas.eventos.em('mudou', () => this.emitir({ tipo: 'conversas_mudaram' }));
+    let temporaria = false;
+    this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
-    const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
+    const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'), o.imprimir);
     this.aprendiz = new Aprendiz({
       mudou: () => this.agendarRetrato(),
       // O que a pessoa pediu para nunca olhar perde o nome e o título aqui, antes de chegar em quem anota.
@@ -515,6 +520,7 @@ export class Aplicativo {
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.conectores = new Conectores({
       deposito, registro: this.registro, cofre, pasta: o.pastaDados, versao: o.versao, mudou: () => this.agendarRetrato(),
+      abrirNavegador: (url) => this.pc.abrirEndereco(url), porta: () => this.porta,
       avisar: (t) => this.emitir({ tipo: 'aviso', titulo: 'Conectores', texto: t, falar: false, tom: 'info' }),
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
@@ -995,6 +1001,11 @@ export class Aplicativo {
       const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
       if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
       if (caminho.startsWith('/previa/')) { if (!await this.previas.servir(new URL(req.url ?? '/', 'http://x').pathname, req, res, this.porta, this.o.origemDev)) throw new PedidoRuim(404, 'Não existe.'); return; }
+      if (caminho === CAMINHO_DA_VOLTA && req.method === 'GET') {
+        const r = await this.conectores.volta(new URL(req.url ?? '/', 'http://x').searchParams);
+        res.writeHead(r.certo ? 200 : 400, { ...cab, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return void res.end(paginaDaVolta(r));
+      }
       if (caminho === '/mao/modelo') return this.enviar(join(this.o.pastaDados, 'modelos', MODELO_MAO.precisa[0]!), 'no-cache', req, res, cab);
       this.arquivoWeb(caminho, req, res, cab);
     } catch (e) {
@@ -1381,7 +1392,7 @@ export class Aplicativo {
         if (m.maior === true && texto(m.modelo) && m.modelo) await this.ligarSemCensura(m.modelo);
         return;
       case 'preparar_voz': return this.aquecerVoz();
-      case 'nova_conversa': this.equipe.recomecar(); return this.assistente.novaConversa();
+      case 'nova_conversa': this.equipe.recomecar(); return this.assistente.novaConversa(m.temporaria === true);
       case 'fechar_administrador': return this.administrador.fechar();
       case 'comando_menoli':
         if (typeof m.ligar !== 'boolean' || !this.o.comando) return;
@@ -1526,7 +1537,7 @@ export class Aplicativo {
     for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
     if ((['falar', 'vozGoogle', 'modeloGoogle'] as const).some((k) => depois.voz[k] !== antes.voz[k])) this.soltarGoogle();
-    if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(); }
+    if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(this.assistente.temporaria); }
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
@@ -1562,7 +1573,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
