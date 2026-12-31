@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Liga um celular simulado no GitHub Actions. Uso: emulador.sh <versão da API>
+# Liga um celular simulado no GitHub Actions. Uso: emulador.sh <versão da API> [quem desenha a tela]
 set -euo pipefail
 api="$1"
+gpu="${2:-swiftshader_indirect}"
 imagem="system-images;android-$api;google_apis;x86_64"
 ferramentas="$ANDROID_HOME/cmdline-tools/latest/bin"
 # Sem isto, quem cria o celular e quem liga procuram em pastas diferentes.
@@ -15,7 +16,8 @@ sudo udevadm trigger --name-match=kvm
 
 yes | "$ferramentas/sdkmanager" --install platform-tools emulator "$imagem" >/dev/null || true
 echo no | "$ferramentas/avdmanager" create avd --force --name menoli --package "$imagem" --device pixel_7 >/dev/null
-nohup "$ANDROID_HOME/emulator/emulator" -avd menoli -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -camera-back none -camera-front none -memory 4096 >/tmp/emulador.log 2>&1 &
+# O fim dele fica anotado: um emulador que cai sozinho parece um celular mudo.
+nohup bash -c '"$@"; echo "O emulador saiu com $?."' _ "$ANDROID_HOME/emulator/emulator" -avd menoli -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu "$gpu" -camera-back none -camera-front none -memory 4096 >/tmp/emulador.log 2>&1 &
 emulador=$!
 
 for _ in $(seq 1 150); do
