@@ -154,7 +154,7 @@ async function main(): Promise<void> {
     if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
     if (uso.fazer === 'pedido') return sair(await pedir(uso.texto) ? 0 : 1);
     linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}${projeto ? `, no projeto ${semComandos(projeto)}` : ''}`)}`);
-    linha(fraco('Escreva o pedido. /nova recomeça, /planejar só planeja, /revisar revisa o código que mudou, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
+    linha(fraco('Escreva o pedido. /nova recomeça, /planejar só planeja, /pensar pensa com calma, /revisar revisa o código que mudou, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
     if (guia) linha(fraco(`Esta pasta tem um ${semComandos(guia)}. Para eu seguir as instruções dele, escreva /projeto.`));
     if (continua) linha(`\n${fraco(`Continuando "${semComandos(continua.titulo)}". O último trecho:`)}\n${semComandos(continua.ultima).trim()}`);
     else if (continua === null) linha(fraco('Não achei uma conversa desta pasta, então esta é nova.'));

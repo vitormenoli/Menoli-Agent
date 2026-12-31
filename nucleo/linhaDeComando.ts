@@ -27,8 +27,8 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /temporaria, /planejar, /iniciar, /revisar, /pesquisar, /desfazer, /projeto, /agentes, /ajuda e /sair.
-/planejar e o pedido mostram o plano sem mexer em nada.
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /temporaria, /planejar, /pensar, /iniciar, /revisar, /pesquisar, /desfazer, /projeto, /agentes, /ajuda e /sair.
+/planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.

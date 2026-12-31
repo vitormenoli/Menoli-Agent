@@ -26,6 +26,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
   const noProjeto = (id: string): FazAtalho => (r.projetos.some((p) => p.id === r.projeto && p.pasta !== '') ? pedir(`/${id}`) : { tipo: 'escrever', texto: `/${id} ` });
   const lista: Atalho[] = [
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
+    { id: 'pensar', dica: 'Pensa com calma antes de responder', faz: { tipo: 'escrever', texto: '/pensar ' } },
     { id: 'pesquisar', dica: 'Lê várias páginas e escreve um relatório com as fontes', faz: { tipo: 'escrever', texto: 'Pesquisa a fundo sobre ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },

@@ -1,3 +1,4 @@
+import { comEsforco } from '../pensar';
 import { conversaPorTexto } from '../vozGoogle';
 import { lerSse } from './sse';
 import { erroPorStatus, ErroProvedor, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './tipos';
@@ -40,7 +41,14 @@ export class ProvedorCompativel implements Provedor {
   }
 
   async passo(p: PedidoPasso): Promise<Passo> {
-    if (!this.o.modelo) throw new ErroProvedor('config', 'Escolha um modelo para esse provedor nas configurações.');
+    const { id, url, modelo } = this.o;
+    if (!modelo) throw new ErroProvedor('config', 'Escolha um modelo para esse provedor nas configurações.');
+    if (!p.pensar) return this.pedir(p, {});
+    const effort = p.pensar === 'muito' ? 'high' : 'low';
+    return comEsforco(`${id}|${url}|${modelo}|${effort}`, [id === 'openrouter' ? { reasoning: { effort } } : { reasoning_effort: effort }, {}], (extra) => this.pedir(p, extra), (e) => e instanceof ErroProvedor && e.codigo === 'config');
+  }
+
+  private async pedir(p: PedidoPasso, extra: object): Promise<Passo> {
     const temImagem = p.mensagens.some((m) => m.papel === 'usuario' && m.imagens?.length);
     const r = await this.chamar('/chat/completions', {
       method: 'POST',
@@ -49,6 +57,7 @@ export class ProvedorCompativel implements Provedor {
         model: this.o.modelo,
         stream: true,
         stream_options: { include_usage: true },
+        ...extra,
         messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.flatMap((m) => this.converter(m))],
         ...(p.ferramentas.length
           ? { tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })) }

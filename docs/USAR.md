@@ -831,6 +831,18 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv ou do Docker instalado. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
 
+### Pensar mais ou responder mais rápido
+
+Para um pedido difícil, comece com "pensa com calma" ou termine com "pensa bem antes de responder". No teclado, `/pensar` e o pedido. Vale só para aquele pedido: a IA raciocina mais, confere as contas e compara caminhos.
+
+Para valer sempre, use **Quanto pensar antes de responder**, em Configurações, na aba Cérebro, ou diga "pensa mais sempre", "pensa menos" e "volta a pensar normal".
+
+- **Pouco:** responde mais rápido e gasta menos. Bom para conversa por voz. Em conta e código, pode errar mais.
+- **Normal:** o que cada modelo já faz sozinho.
+- **Bastante:** acerta mais em pedido difícil, demora mais e gasta mais do limite ou do crédito da IA.
+
+Funciona com Claude Code, ChatGPT (Codex), a API do Claude, o Ollama e os serviços no padrão da OpenAI, quando o modelo tem essa opção. Se ele não tiver, o "Bastante" ainda pede para ele conferir com calma, e o "Pouco" não muda nada. No modo sem censura não vale.
+
 ### Modo direto
 
 Desligado por padrão. Ligado, ele vai direto à resposta, dá opinião franca e não repete aviso. Vale para qualquer IA e muda só o estilo: o que cada IA aceita ou recusa continua igual. Diga "ativa o modo direto" ou use a chave em Configurações, na aba Cérebro.

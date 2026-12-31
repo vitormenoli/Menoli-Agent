@@ -12,6 +12,7 @@ import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
 import type { ConfigElo } from './elo';
 import type { Paciencia } from './turno';
+import type { Pensar } from './pensar';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
 export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
@@ -157,6 +158,8 @@ export interface Config {
   avisarVersao: boolean;
   /** Responde sem rodeio nem sermão. É só o jeito de falar: não muda o que cada IA aceita fazer. */
   direto: boolean;
+  /** Quanto a IA raciocina antes de responder. */
+  pensar: Pensar;
   /** Só o tom das palavras. `jeitoMeu` é a descrição da pessoa, usada quando o jeito é 'meu'. */
   jeito: Jeito;
   jeitoMeu: string;

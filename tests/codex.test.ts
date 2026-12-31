@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -81,4 +81,29 @@ console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',tex
     expect(readdirSync(PASTA_VAZIA)).toContain('outra.txt');
     expect(readdirSync(PASTA_VAZIA)).not.toContain('imagem-abc.jpg');
   }, 20_000);
+});
+
+describe('Claude Code e quanto pensar', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('pede mais ou menos esforço, e uma versão antiga responde sem a opção', async () => {
+    const p = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-claude-')));
+    const js = join(p, 'claude.mjs');
+    writeFileSync(js, `import fs from 'node:fs';
+const a=process.argv.slice(2),e=a.indexOf('--effort');
+fs.appendFileSync(${JSON.stringify(join(p, 'pedidos.txt'))},(e<0?'nada':a[e+1])+'\\n');
+if(e>=0&&a[e+1]==='low'){console.error("error: unknown option '--effort'");process.exit(1)}
+process.stdin.resume().on('end',()=>console.log(JSON.stringify({type:'result',result:'oi',is_error:false})));`);
+    if (process.platform === 'win32') writeFileSync(join(p, 'claude.cmd'), `@"${process.execPath}" "%~dp0claude.mjs" %*\r\n`);
+    else { writeFileSync(join(p, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); chmodSync(join(p, 'claude'), 0o755); }
+    vi.stubEnv('PATH', `${p}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('MENOLI_DADOS', join(p, 'dados'));
+    vi.resetModules();
+    (await import('../servidor/caminhos')).prepararPastas();
+    const { ProvedorAgente } = await import('../servidor/provedores/agentes');
+    const falar = async (pensar?: 'rapido' | 'muito') => (await new ProvedorAgente('claude-code', '').passo({ sistema: 's', ferramentas: [], mensagens: [{ papel: 'usuario', texto: 'oi' }], sinal: new AbortController().signal, aoTexto: () => undefined, ...(pensar ? { pensar } : {}) })).texto;
+    expect([await falar(), await falar('muito'), await falar('rapido'), await falar('rapido')]).toEqual(['oi', 'oi', 'oi', 'oi']);
+    expect(readFileSync(join(p, 'pedidos.txt'), 'utf8').trim().split('\n')).toEqual(['nada', 'xhigh', 'low', 'nada', 'nada']);
+    rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }, 30_000);
+  it('o Codex também', () => expect(travarCodex(RECURSOS, AJUDA, [], 'high').join(' ')).toContain('--effort high'));
 });

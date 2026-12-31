@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -346,6 +346,11 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
     if (/^(?:nao (?:abre|abra|inicia|inicie|liga|ligue)|(?:para|pare) de (?:abrir|iniciar|ligar))(?: mais)?(?: sozinho| junto)?(?: com| quando) (?:o |eu ligar o )?(?:windows|computador|pc|sistema|mac)(?: ligar| iniciar)?$/.test(n)) return ajuste('iniciar_com_o_sistema', 'não');
     if (/^(?:abre|abra|inicia|inicie|liga|ligue|comeca)(?: sozinho| junto| voce)*(?: com| quando) (?:o |eu ligar o )?(?:windows|computador|pc|sistema|mac)(?: ligar| iniciar)?$/.test(n)) return ajuste('iniciar_com_o_sistema', 'sim');
   }
+
+  // Sem "sempre", "pensa mais" é só para aquele pedido.
+  if (/^(?:por favor )?(?:sempre (?:pens[ae]|raciocin[ae])|(?:pens[ae]|raciocin[ae]) sempre) (?:muito |mais |bem )?(?:bem|bastante|muito|mais|melhor|com (?:mais )?calma)(?: antes(?: de (?:me )?responder)?)?$|^(?:pens[ae]|raciocin[ae]) (?:muito |mais |bem )?(?:bem|bastante|muito|mais|melhor|com (?:mais )?calma)(?: antes de (?:me )?responder)? (?:sempre|daqui (?:para|pra) frente|a partir de agora)$/.test(n)) return ajuste('pensar', 'muito');
+  if (/^(?:pens[ae]|raciocin[ae]) (?:menos|mais rapido|pouco)(?: antes de (?:me )?responder)?(?: sempre)?$|^nao (?:precisa |precisar )?(?:pens[ae]r?|raciocin[ae]r?) tanto(?: (?:para|pra|antes de) (?:me )?responder)?$/.test(n)) return ajuste('pensar', 'rápido');
+  if (/^(?:volta|volte) a (?:pensar|raciocinar) (?:no )?normal(?:mente)?$|^(?:pens[ae]|raciocin[ae]) (?:no )?normal(?:mente)?$/.test(n)) return ajuste('pensar', 'normal');
 
   const direto = /^(\p{L}+)(?: (?:o|no|do|em))? modo direto$/u.exec(n)?.[1];
   if (direto && /^(?:liga|ligue|ativa|ative|entra|entre|usa|use|quero|coloca)$/.test(direto)) return ajuste('modo_direto', 'sim');

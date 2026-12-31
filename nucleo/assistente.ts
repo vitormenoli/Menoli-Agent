@@ -12,6 +12,7 @@ import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Rastro } from './lembrancas';
 import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
+import { pedidoDePensar, PENSE } from './pensar';
 import { MODO_PLANO, pedidoDePlano } from './plano';
 import type { Deposito } from './deposito';
 import { escolherFerramentas, ferramentaDoPedido, PEGAR, pedidas, pegarFerramentas } from './escolha';
@@ -126,7 +127,7 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
-interface Turno { id: string; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 /** O que cabe em um pedido de plano. Riscar etapas é coisa de quem está fazendo. */
 const soOlha = (f: Ferramenta): boolean => f.soLeitura === true && f.nome !== MARCAR_ETAPAS;
@@ -295,9 +296,10 @@ export class Assistente {
     const { chamou, resto } = separarAtivacao(entrada.slice(0, MAX_ESCRITO), this.d.deposito.ler().config.nome);
     const plano = pedidoDePlano(resto);
     const noProjeto = plano === null ? pedidoNoProjeto(resto) : null;
-    const texto = plano ?? (noProjeto ? falaDoPedido(noProjeto) : resto);
+    const comCalma = pedidoDePensar(plano ?? resto);
+    const texto = noProjeto ? falaDoPedido(noProjeto) : comCalma ?? plano ?? resto;
     const trouxe = colados.length + imagens.length > 0;
-    if (!texto && !chamou && !trouxe && plano === null) return;
+    if (!texto && !chamou && !trouxe && plano === null && comCalma === null) return;
     const turno = this.comecar(id, 'comando', texto);
     turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
     turno.imagens = imagens;
@@ -305,12 +307,14 @@ export class Assistente {
     if (trouxe) this.temExterno = true;
     try {
       if (plano === '' && !trouxe) return this.responder(turno, 'O que você quer que eu planeje? Escreva junto, como "/planejar organizar a pasta Downloads".');
+      if (!texto && !trouxe && comCalma !== null) return this.responder(turno, 'Pensar em quê? Escreva junto, como "/pensar qual desses dois planos vale mais a pena".');
       if (!texto && !trouxe) return this.responder(turno, 'Oi! Pode falar.');
       const config = this.d.deposito.ler().config;
       const temIa = config.cerebro !== 'comandos' || this.semCensura;
       // Com anexo, o pedido é sobre ele, e só a IA consegue ler. Um texto enorme também não é um comando.
       if (plano !== null && !temIa) return this.responder(turno, 'Para fazer um plano eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
       if (plano !== null) turno.plano = true;
+      if (comCalma !== null) turno.pensar = 'muito';
       if (noProjeto) {
         if (!this.d.registro.obter('ver_mudancas')) return this.responder(turno, 'Isso eu faço na janela do computador, em uma pasta de projeto.');
         if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -771,7 +775,8 @@ export class Assistente {
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)));
     const projeto = turno.separado ? null : this.projetoDeAgora();
     const extras = (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras;
+    const pensar = turno.pensar ?? config.pensar;
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? [] : lembrancas.resumo(texto), [...this.jaFeito, ...turno.feito], this.historico);
@@ -859,7 +864,7 @@ export class Assistente {
     for (let n = 0; n < passos && iguais < MESMA_ACAO; n++) {
       const abertas = [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map(descrever)];
       caber(conversa, atual, Math.min(teto, orcamento(ehLocal(fila[0]!), sistema.length + JSON.stringify(abertas).length)));
-      const { passo, id } = await this.passoComReserva(turno, fila, { sistema, mensagens: conversa, ferramentas: abertas }, dito !== null, () => {
+      const { passo, id } = await this.passoComReserva(turno, fila, { sistema, mensagens: conversa, ferramentas: abertas, ...(pensar === 'normal' ? {} : { pensar }) }, dito !== null, () => {
         teto = conversa.reduce((t, m) => t + tamanho(m), 0) / 2;
         return encolhidas++ < 3 && caber(conversa, atual, teto);
       });
@@ -945,7 +950,7 @@ export class Assistente {
   }
 
   /** Tenta o cérebro principal e, se falhar antes de falar algo, passa para o próximo da reserva. */
-  private async passoComReserva(turno: Turno, fila: string[], pedido: { sistema: string; mensagens: Mensagem[]; ferramentas: Parameters<Provedor['passo']>[0]['ferramentas'] }, mudo = false, encolher: () => boolean = () => false): Promise<{ passo: Passo; id: string }> {
+  private async passoComReserva(turno: Turno, fila: string[], pedido: Pick<PedidoPasso, 'sistema' | 'mensagens' | 'ferramentas' | 'pensar'>, mudo = false, encolher: () => boolean = () => false): Promise<{ passo: Passo; id: string }> {
     for (;;) {
       const id = fila[0]!;
       let falou = false;

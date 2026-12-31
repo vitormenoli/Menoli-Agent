@@ -1,5 +1,6 @@
 import { doEventoDoClaude, type Limite } from '../../nucleo/limites';
 import { APELIDOS_DO_CLAUDE } from '../../nucleo/modelos';
+import { comEsforco } from '../../nucleo/pensar';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -52,15 +53,15 @@ const MAOS_DO_CODEX = /^(?:shell_tool|unified_exec|apps|browser_use\w*|computer_
 const EXTRAS_DO_CODEX = ['approval_policy=never', 'model_instructions_file=papel.txt', 'include_permissions_instructions=false', 'include_environment_context=false', 'include_apps_instructions=false', 'skills.include_instructions=false', 'project_doc_max_bytes=0'];
 
 /** Opções novas do Codex, usadas só quando a ajuda da versão instalada mostra que existem. */
-const OPCOES_DO_CODEX = [['--web-search', 'disabled'], ['--no-subagents'], ['--no-read-memories'], ['--effort', 'low']];
+const OPCOES_DO_CODEX = [['--web-search', 'disabled'], ['--no-subagents'], ['--no-read-memories']];
 
 /** Cada versão do Codex tem a sua lista de recursos e recusa nome que não conhece, então a trava sai da lista dela. */
-export function travarCodex(recursos: string, ajuda: string, semEstes: readonly string[] = []): string[] {
+export function travarCodex(recursos: string, ajuda: string, semEstes: readonly string[] = [], esforco: 'low' | 'high' = 'low'): string[] {
   const nomes = recursos.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).filter((c) => /^[a-z0-9_]+$/.test(c[0]!) && c.at(-1) !== undefined && c[1] !== 'removed').map((c) => c[0]!);
   if (!nomes.includes('shell_tool')) throw new ErroProvedor('config', 'Esta versão do Codex não deixa desligar os comandos dela. Atualize o Codex.');
   const tem = (o: string) => new RegExp(`(?:^|\\s)${o}(?:\\s|$)`, 'm').test(ajuda);
   const extras = [...(tem('--web-search') ? [] : ['web_search=disabled']), ...EXTRAS_DO_CODEX];
-  return ['--sandbox', 'read-only', ...OPCOES_DO_CODEX.filter((o) => tem(o[0]!)).flat(), ...[...nomes.filter((n) => MAOS_DO_CODEX.test(n)).map((n) => `features.${n}=false`), ...extras.filter((x) => !semEstes.includes(x.split('=')[0]!))].flatMap((x) => ['-c', x])];
+  return ['--sandbox', 'read-only', ...[...OPCOES_DO_CODEX, ['--effort', esforco]].filter((o) => tem(o[0]!)).flat(), ...[...nomes.filter((n) => MAOS_DO_CODEX.test(n)).map((n) => `features.${n}=false`), ...extras.filter((x) => !semEstes.includes(x.split('=')[0]!))].flatMap((x) => ['-c', x])];
 }
 
 export interface EventoAgente { texto?: string; ferramenta?: string; final?: { texto: string; erro: boolean; negadas: number }; uso?: Uso; limites?: Limite[] }
@@ -196,8 +197,10 @@ export class ProvedorAgente implements Provedor {
       ? ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--tools=', '--strict-mcp-config', '--setting-sources=', '--no-session-persistence', '--system-prompt-file', PAPEL, ...(this.modelo ? ['--model', this.modelo] : [])]
       : ['run', ...trava.args, '--format', 'json', ...(this.modelo ? ['-m', this.modelo] : [])];
     if (imagens.length) args.push('--input-format', 'stream-json');
-    const proc = iniciar(programa, args, PASTA_VAZIA, this.id === 'opencode' ? trava.env : {});
-    return this.ouvir(proc, comImagens(entrada, imagens), p);
+    const tentar = (extra: string[]) => this.ouvir(iniciar(programa, [...args, ...extra], PASTA_VAZIA, this.id === 'opencode' ? trava.env : {}), comImagens(entrada, imagens), p);
+    if (!p.pensar || this.id === 'opencode') return tentar([]);
+    // Uma versão antiga do Claude Code não conhece a opção e fecha antes de ler o pedido.
+    return comEsforco(`claude-code|${p.pensar}`, [['--effort', p.pensar === 'muito' ? 'xhigh' : 'low'], []], tentar, (e) => e instanceof ErroProvedor && /unknown option|--effort/i.test(e.message));
   }
 
   /** As travas saem da lista de recursos da versão instalada. Uma opção que ela não conhece sai, menos as que travam. */
@@ -221,7 +224,7 @@ export class ProvedorAgente implements Provedor {
 
   private async tentarCodex(programa: string, entrada: string, p: PedidoPasso, pronto: { recursos: string; ajuda: string; sem: string[] }, fotos: string[]): Promise<Passo> {
     for (;;) {
-      const args = ['exec', ...fotos, '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...travarCodex(pronto.recursos, pronto.ajuda, pronto.sem), ...(this.modelo ? ['--model', this.modelo] : []), '-'];
+      const args = ['exec', ...fotos, '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...travarCodex(pronto.recursos, pronto.ajuda, pronto.sem, p.pensar === 'muito' ? 'high' : 'low'), ...(this.modelo ? ['--model', this.modelo] : []), '-'];
       try {
         const passo = await this.ouvir(iniciar(programa, args, PASTA_VAZIA, SEM_CHAVE_PAGA), entrada, p);
         codexPronto.set(programa, pronto);

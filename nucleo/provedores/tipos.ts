@@ -28,6 +28,8 @@ export interface PedidoPasso {
   ferramentas: DescricaoFerramenta[];
   /** Trabalho curto e repetido: raciocinar antes só atrasa. Quem não tem essa opção ignora. */
   semPensar?: true;
+  /** Raciocinar menos ou mais do que o modelo já faz. Quem não tem essa opção ignora. */
+  pensar?: 'rapido' | 'muito';
   sinal: AbortSignal;
   aoTexto(trecho: string): void;
 }
