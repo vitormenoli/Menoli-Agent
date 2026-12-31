@@ -56,7 +56,7 @@ describe('como o anexo chega na IA', () => {
   const agir = vi.fn(() => ({ texto: 'Fiz.' }));
   beforeEach(() => {
     saidas = []; pedidos = []; mudar.mockClear(); agir.mockClear();
-    responder = () => ({ texto: 'Pronto.', chamadas: [] });
+    responder = () => ({ texto: 'Entendi.', chamadas: [] });
     deposito = new Deposito();
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama' }); });
     const registro = new Registro([
@@ -69,7 +69,8 @@ describe('como o anexo chega na IA', () => {
       provedor: async (id) => ({ id, listarModelos: async () => [], passo: async (p) => { pedidos.push(structuredClone({ ...p, sinal: undefined, aoTexto: undefined }) as unknown as PedidoPasso); return responder(); } }),
     });
   });
-  const ultima = () => (pedidos.at(-1)!.mensagens.at(-1) as Extract<Mensagem, { papel: 'usuario' }>).texto;
+  /** Sem a nota do app, que vem antes da fala. */
+  const ultima = () => (pedidos.at(-1)!.mensagens.at(-1) as Extract<Mensagem, { papel: 'usuario' }>).texto.replace(/^<nota_do_app>[\s\S]*?<\/nota_do_app>\n\n/, '');
   const resposta = () => (saidas.filter((s) => s.tipo === 'resposta').at(-1) as Extract<DoServidor, { tipo: 'resposta' }>).texto;
   /** Pede uma ferramenta na primeira ida e responde na segunda. */
   const chamando = (nome: string) => { let n = 0; responder = () => (n++ ? { texto: 'Certo.', chamadas: [] } : { texto: '', chamadas: [{ id: 'c', nome, args: {} }] }); };
@@ -84,7 +85,7 @@ describe('como o anexo chega na IA', () => {
   it('só colou: o anexo é o pedido', async () => {
     await assistente.falar('1', '', false, ['me explica o que é um buraco negro']);
     expect(ultima()).toMatch(/^A pessoa colou o texto abaixo sem escrever mais nada, então ele é o pedido dela/);
-    expect(resposta()).toBe('Pronto.');
+    expect(resposta()).toBe('Entendi.');
   });
   it('frase que seria comando vai para a IA quando tem anexo', async () => {
     await assistente.falar('1', 'cria uma tarefa de revisar o texto', false, ['texto']);

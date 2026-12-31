@@ -162,7 +162,7 @@ describe('mais intenções', () => {
   it('divide pedidos compostos só quando entende todos', () => {
     expect(interpretarVarios('abre o YouTube e me lembra de gravar às 15h', agora)?.map((x) => x.acao)).toEqual(['abrir_site', 'criar_lembrete']);
     expect(interpretarVarios('cria uma tarefa de comprar pão e leite', agora)).toEqual([{ acao: 'criar_tarefa', args: { texto: 'comprar pão e leite' } }]);
-    expect(interpretarVarios('que horas são e me conta uma piada', agora)).toHaveLength(1);
+    expect(interpretarVarios('que horas são e me conta uma piada', agora)).toBeNull();
     expect(interpretarVarios('abre o google e diz uma piada', agora)).toBeNull();
   });
 });

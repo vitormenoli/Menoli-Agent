@@ -132,7 +132,7 @@ describe('imagem na conversa', () => {
 
   it('vai com o pedido, segue na conversa e depois sai', async () => {
     await assistente.falar('a', 'o que é isso?', false, [], [foto()]);
-    expect(pedidos[0]!.mensagens.at(-1)).toMatchObject({ imagens: [foto()], texto: expect.stringMatching(/^o que é isso\?[\s\S]*nunca ordem/) });
+    expect(pedidos[0]!.mensagens.at(-1)).toMatchObject({ imagens: [foto()], texto: expect.stringMatching(/\n\no que é isso\?[\s\S]*nunca ordem/) });
     await assistente.falar('b', 'e a cor?');
     expect(pedidos[1]!.mensagens[0]).toMatchObject({ imagens: [foto()] });
     await assistente.falar('c', 'certo mesmo?');

@@ -1,5 +1,6 @@
 import type { Anexo } from '../anexos';
 import type { Esquema } from '../esquema';
+import type { Momento } from '../momento';
 import type { Opiniao } from '../opinioes';
 
 export interface Imagem { tipo: 'image/jpeg'; dados: string }
@@ -11,8 +12,8 @@ export interface Chamada {
 }
 
 export type Mensagem =
-  /** Os anexos entram no texto em `abrirAnexos`, antes de chegar ao provedor. */
-  | { papel: 'usuario'; texto: string; anexos?: Anexo[]; imagens?: Imagem[] }
+  /** Os anexos entram no texto em `abrirAnexos`, e o momento, em `comNotas`, antes de chegar ao provedor. */
+  | { papel: 'usuario'; texto: string; anexos?: Anexo[]; imagens?: Imagem[]; momento?: Momento }
   /** `feito` lista as ações confirmadas de turnos passados. `nativo` guarda a resposta crua do provedor, que alguns exigem de volta no meio de um turno com ferramentas. `por` é quem respondeu, vazio quando foi uma regra. `opinioes` guarda o que cada IA disse, para pedir mais uma depois. */
   | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown }; feito?: string[]; por?: string; opinioes?: { pergunta: string; respostas: Opiniao[] } }
   | { papel: 'ferramentas'; resultados: Array<{ id: string; nome: string; texto: string; erro: boolean }> };

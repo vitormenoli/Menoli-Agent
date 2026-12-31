@@ -128,9 +128,11 @@ const linhaDe = (l: Lembranca): string => {
 };
 const GRUPOS: ReadonlyArray<readonly [TipoDeLembranca, string]> = [['regra', 'Regras da pessoa'], ['preferencia', 'Preferências'], ['tarefa', 'Em aberto'], ['decisao', 'Decisões'], ['fato', 'Fatos'], ['erro', 'Problemas já resolvidos']];
 
-export function montarResumo(itens: readonly Lembranca[], pedido = '', max = LIMITE_DO_RESUMO): string {
+/** Um pedaço do resumo. Sem nome, é um recado solto. */
+export interface ParteDaMemoria { nome: string; linhas: string[] }
+
+export function partesDoResumo(itens: readonly Lembranca[], pedido = '', max = LIMITE_DO_RESUMO): ParteDaMemoria[] {
   const vivas = itens.filter((l) => !l.trocada);
-  if (!vivas.length) return '';
   const peso = (l: Lembranca) => (l.fixa ? 3 : l.tipo === 'regra' || l.tipo === 'preferencia' ? 2 : l.tipo === 'tarefa' ? 1 : 0);
   const dentro = new Map<number, string>();
   let gasto = 0;
@@ -141,14 +143,14 @@ export function montarResumo(itens: readonly Lembranca[], pedido = '', max = LIM
     gasto += linha.length + 1;
     dentro.set(l.id, linha);
   }
-  const lista = (l: Lembranca[]) => l.map((x) => dentro.get(x.id)).filter(Boolean).join('\n');
-  const partes = GRUPOS.flatMap(([tipo, nome]) => { const t = lista(vivas.filter((l) => l.tipo === tipo).sort((a, b) => b.id - a.id)); return t ? [`${nome}:\n${t}`] : []; });
-  if (criados.length) partes.push(`O que você criou por último:\n${lista(criados)}`);
+  const lista = (l: Lembranca[]) => l.flatMap((x) => dentro.get(x.id) ?? []);
+  const partes: ParteDaMemoria[] = GRUPOS.map(([tipo, nome]) => ({ nome, linhas: lista(vivas.filter((l) => l.tipo === tipo).sort((a, b) => b.id - a.id)) }));
+  partes.push({ nome: 'O que você criou por último', linhas: lista(criados) });
   const combinam = pedido ? buscarLembrancas(vivas, pedido, 4).filter((l) => !dentro.has(l.id)) : [];
-  if (combinam.length) partes.push(`Lembranças que podem ter a ver com este pedido:\n${combinam.map(linhaDe).join('\n')}`);
+  partes.push({ nome: 'Lembranças que podem ter a ver com este pedido', linhas: combinam.map(linhaDe) });
   const fora = vivas.length - dentro.size - combinam.length;
-  if (fora > 0) partes.push(`E mais ${fora} ${fora === 1 ? 'guardada' : 'guardadas'}, que você acha com buscar_memoria.`);
-  return partes.join('\n');
+  if (fora > 0) partes.push({ nome: '', linhas: [`E mais ${fora} ${fora === 1 ? 'guardada' : 'guardadas'}, que você acha com buscar_memoria.`] });
+  return partes.filter((p) => p.linhas.length);
 }
 
 // ---------- arquivos criados ----------
@@ -234,7 +236,9 @@ export class Lembrancas {
     return entram.length;
   }
 
-  resumo(pedido = ''): string { return montarResumo(this.todas(), pedido); }
+  resumo(pedido = ''): ParteDaMemoria[] { return partesDoResumo(this.todas(), pedido); }
+  /** As linhas de tudo que ainda vale, escritas como no resumo. */
+  linhas(): Set<string> { return new Set(this.todas().filter((l) => !l.trocada).map(linhaDe)); }
   buscar(pergunta: string, n = 5): Lembranca[] { return buscarLembrancas(this.todas(), pergunta, n); }
 
   /** O que ele criou, do mais novo para o mais velho. */

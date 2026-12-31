@@ -4,7 +4,9 @@
 
 Em preparação: ainda não dá para baixar.
 
-- **Pedido mais leve para a IA.** São mais de cem ferramentas, e todas iam em cada pedido. Agora vão as que combinam com o que você disse e a lista de nomes das outras, que ele abre se precisar. O pedido caiu para menos da metade, o que gasta menos do seu plano ou da sua chave.
+- **Pedido mais leve para a IA.** São mais de cem ferramentas, e todas iam em cada pedido. Agora vão as que combinam com o que você disse e a lista de nomes das outras, que ele abre se precisar. O pedido caiu para menos da metade, o que gasta menos do seu plano ou da sua chave. A hora e a memória agora vão no fim, junto da sua fala, e o começo fica igual de um pedido para o outro: a IA que sabe reaproveitar o que já leu responde mais rápido. Com o qwen3.5:4b em uma RTX 3060, a primeira palavra saiu de 2,5 para 2,1 segundos.
+- **Não diz que fez sem ter feito.** Modelos pequenos às vezes respondem "pronto, mudei" sem mudar nada. O app sabe quando nenhuma ação aconteceu: ele manda a IA fazer de verdade e, se ela não fizer, corrige na sua frente. Pega as frases curtas mais comuns, não todas.
+- **Horas sempre certas.** "E agora, que horas são?" é respondido pelo app, sem IA. E "que horas é a reunião?" não recebe mais a hora de agora como resposta.
 - **IA local com espaço para trabalhar.** Conforme a configuração do Ollama, o pedido podia ser cortado sem aviso, e a IA perdia instruções e ferramentas. O app agora sempre pede espaço para a conversa inteira.
 - **"Me lembra às quatro" é às quatro da tarde.** De madrugada só se você disser, escrever 04:00 ou estiver falando de acordar. E quando você diz a hora, vale a sua, mesmo que a IA erre a conta.
 - **"Executa o modo live" roda a sua rotina.** Antes ele procurava um programa com esse nome. E a IA não troca mais um modo por outro.

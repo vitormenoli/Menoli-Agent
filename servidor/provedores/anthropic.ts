@@ -29,6 +29,8 @@ export class ProvedorAnthropic implements Provedor {
       const fluxo = this.cliente.messages.stream({
         model: this.modelo,
         max_tokens: 16_000,
+        // O começo igual ao do pedido anterior sai mais rápido e bem mais barato.
+        cache_control: { type: 'ephemeral' },
         system: p.sistema,
         messages: p.mensagens.map((x) => this.converter(x)),
         ...(p.ferramentas.length ? { tools: p.ferramentas.map((f) => ({ name: f.nome, description: f.descricao, input_schema: { ...f.parametros } })) } : {}),

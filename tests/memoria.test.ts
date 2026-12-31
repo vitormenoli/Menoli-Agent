@@ -12,7 +12,7 @@ import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
 import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
-import { buscarLembrancas, escreverMemoria, Lembrancas, lerMemoria, montarResumo } from '../nucleo/lembrancas';
+import { buscarLembrancas, escreverMemoria, Lembrancas, lerMemoria, partesDoResumo } from '../nucleo/lembrancas';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
@@ -45,15 +45,17 @@ describe('lembranças', () => {
     expect(l.guardar({ tipo: 'preferencia', texto: 'Prefere café sem açúcar' }, HOJE).repetida).toBe(true);
     l.guardar({ tipo: 'preferencia', texto: 'Agora toma café com leite', troca: 3 }, HOJE);
     expect(l.todas()).toHaveLength(4);
-    expect([l.resumo().includes('com leite'), l.resumo().includes('sem açúcar')]).toEqual([true, false]);
+    const r = JSON.stringify(l.resumo());
+    expect([r.includes('com leite'), r.includes('sem açúcar')]).toEqual([true, false]);
   });
   it('com milhares guardadas, o resumo continua curto e ainda acha o assunto do pedido', () => {
     const l = new Lembrancas();
     l.substituir(Array.from({ length: 5000 }, (_, i) => ({ id: i + 1, tipo: 'fato' as const, titulo: `Fato ${i}`, quando: '2026-01-01 10:00', resumo: `Detalhe comum número ${i}`, fixa: false, trocada: null, texto: i === 7 ? 'O fornecedor da impressora é a Papelaria Zênite' : `Detalhe comum número ${i}` })));
-    const r = montarResumo(l.todas(), 'quem é o fornecedor da impressora?');
+    const r = JSON.stringify(partesDoResumo(l.todas(), 'quem é o fornecedor da impressora?'));
     expect(r.length).toBeLessThan(6500);
     expect(r).toContain('Lembranças que podem ter a ver');
     expect(r).toContain('#8 ');
+    expect(r).toContain('guardadas, que você acha com buscar_memoria');
   });
   it('segue o arquivo criado quando ele, ou a pasta dele, muda de lugar', () => {
     const l = new Lembrancas();
@@ -122,7 +124,7 @@ describe('conversando', () => {
     assistente.novaConversa();
     ia = () => ({ texto: 'ok', chamadas: [] });
     await falar('me fala algo sobre aquela página');
-    expect(pedidos.at(-1)!.sistema).toContain('D:\\site\\barbearia.html');
+    expect(pedidos.at(-1)!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', texto: expect.stringContaining('D:\\site\\barbearia.html') as string });
   });
   it('desligado o aprender sozinho, só guarda quando a pessoa pede', async () => {
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { aprender: false }); });

@@ -292,6 +292,7 @@ export class Aplicativo {
     this.legenda = new LegendaDoPc({
       escutar: () => this.motor.legendar(), mutado: () => deposito.ler().config.voz.mutado, mudou: () => this.agendarRetrato(), escreveu: (t) => this.emitir({ tipo: 'legenda', ...t }),
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Legenda', texto, falar: false, tom }),
+      local: (para) => { try { return !this.iaDoClique(para, 'traduzir').nuvem; } catch { return false; } },
       traduzir: async (pedido, para, sinal) => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema: SISTEMA_DA_LEGENDA, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto,
     });
     this.modeloMao = new InstaladorDeVozes(() => join(o.pastaDados, 'modelos'), () => this.agendarRetrato(), [MODELO_MAO]);
