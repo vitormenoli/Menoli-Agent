@@ -286,8 +286,11 @@ if (sdk >= 30) {
     sh(`am start -W -n ${ALVO}/.Secreto`);
     await dormir(700);
     await abrirMenoli();
+    // Se uma foto escapar, ela vai para o registro: mostra o que a IA veria.
+    ia.roteiro = [({ texto, imagem }) => { if (imagem) writeFileSync(join(fotos, 'falha-escapou.png'), Buffer.from(imagem, 'base64')); console.log(`      Chegou na IA: ${texto.slice(0, 300)}`); return { fazer: [['pronto', { resumo: 'Vi a tela.', conseguiu: true }]] }; }];
     await dizer('usa a tela e me diz o saldo');
-    await respondeu(/não deixa ninguém ver a tela/);
+    await respondeu(/não deixa ninguém ver a tela|Vi a tela/);
+    ia.roteiro = [];
     igual(ia.pedidos.slice(ja).filter((p) => p.corpo.includes('images')).length, 0, 'Uma foto saiu do celular.');
   });
 
