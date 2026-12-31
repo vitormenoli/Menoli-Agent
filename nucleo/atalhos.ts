@@ -1,4 +1,5 @@
 import type { Retrato } from './protocolo';
+import { emBarra, prontosDe, type ProntoDoConector } from './conectores/prontos';
 import { LOJA } from './lojaDeHabilidades';
 import { normalizar } from './texto';
 
@@ -7,6 +8,7 @@ export type FazAtalho =
   | { tipo: 'pedir'; texto: string }
   | { tipo: 'nova'; temporaria?: true }
   | { tipo: 'conversas' }
+  | { tipo: 'pronto'; p: ProntoDoConector }
   | { tipo: 'ajustes'; aba: string }
   | { tipo: 'projeto'; id: string };
 export interface Atalho { id: string; dica: string; faz: FazAtalho }
@@ -15,12 +17,11 @@ export interface Citado { id: string; nome: string; dica: string; texto: string 
 export interface Achado { caminho: string; pasta: boolean }
 
 const MAX_NA_LISTA = 40;
-const emBarra = (nome: string): string => normalizar(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const pedir = (texto: string): FazAtalho => ({ tipo: 'pedir', texto });
 const ajustes = (aba: string): FazAtalho => ({ tipo: 'ajustes', aba });
 
 /** O que aparece quando a pessoa digita uma barra no começo do campo. */
-export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'>): Atalho[] {
+export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'> & Partial<Pick<Retrato, 'config' | 'conectores'>>): Atalho[] {
   const pc = r.aparelho === undefined;
   // Em um projeto com pasta o pedido já está completo. Fora dele falta dizer onde.
   const noProjeto = (id: string): FazAtalho => (r.projetos.some((p) => p.id === r.projeto && p.pasta !== '') ? pedir(`/${id}`) : { tipo: 'escrever', texto: `/${id} ` });
@@ -49,6 +50,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     ...(r.projeto ? [{ id: 'projeto-sair', dica: 'Sai do projeto e começa outra conversa', faz: { tipo: 'projeto' as const, id: '' } }] : []),
     ...r.rotinas.map((x): Atalho => ({ id: emBarra(x.nome), dica: 'Roda esta rotina', faz: pedir(`roda a rotina ${x.nome}`) })),
     ...[...LOJA, ...r.habilidades.suas].filter((h) => r.habilidades.ligadas.includes(h.id)).map((h): Atalho => ({ id: emBarra(h.nome), dica: h.descricao, faz: pedir(`usa a habilidade ${h.nome}`) })),
+    ...(pc ? prontosDe(r.config?.conectores ?? [], (id) => r.conectores?.[id]?.prontos) : []).map((p): Atalho => ({ id: p.barra, dica: `${p.conector.nome}: ${p.descricao || p.titulo}`, faz: { tipo: 'pronto', p } })),
   ];
   const vistos = new Set<string>();
   return lista.filter((a) => a.id !== '' && !vistos.has(a.id) && vistos.add(a.id));
@@ -68,7 +70,7 @@ export function filtrar<T extends { id: string; dica: string }>(lista: readonly 
 /** O que a pessoa está digitando onde o cursor está: uma barra no começo do campo, ou um @ no começo de uma palavra. */
 export function digitando(texto: string, cursor: number): { tipo: '/' | '@'; termo: string; de: number } | null {
   const ate = texto.slice(0, cursor);
-  const barra = /^\/([\p{L}\p{N}-]{0,40})$/u.exec(ate);
+  const barra = /^\/([\p{L}\p{N}-]{0,80})$/u.exec(ate);
   if (barra && !/^\S/.test(texto.slice(cursor))) return { tipo: '/', termo: barra[1]!, de: 0 };
   const arroba = /(?:^|[\s(])@([^\s@"]{0,60})$/.exec(ate);
   return arroba ? { tipo: '@', termo: arroba[1]!, de: cursor - arroba[1]!.length - 1 } : null;

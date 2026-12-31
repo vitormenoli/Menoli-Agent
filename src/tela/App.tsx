@@ -372,6 +372,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
         aoEditar={(x) => { tirarDaFila(x.id); setAnexos([...anexos, ...x.anexos]); const novo = [texto.trim(), x.texto].filter(Boolean).join('\n\n'); trocar(novo, novo.length); }}
         aoMandar={(x) => { tirarDaFila(x.id); useEstado.setState({ filaParada: '' }); pedir(x.texto, x.anexos, x.vistos); }} />
       {soltando && <div className="soltar"><b>Solte aqui</b><span>Imagem, vídeo, áudio ou texto</span></div>}
+      {menu.janela}
       <form onSubmit={(e) => { e.preventDefault(); mandar(); }}>
         <MenuDoCampo m={menu} />
         <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />

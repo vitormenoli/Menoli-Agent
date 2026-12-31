@@ -8,6 +8,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
 import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
+import { prontosDe } from '../nucleo/conectores/prontos';
 import { juntarConfig } from '../nucleo/config';
 import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
@@ -542,7 +543,7 @@ export class Aplicativo {
     });
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
-      mexeuEm: (rastro, pedido) => void this.mostrarPaginas(rastro, pedido),
+      mexeuEm: (rastro, pedido) => void this.mostrarPaginas(rastro, pedido), prontos: this.conectores.prontos(),
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
@@ -579,10 +580,15 @@ export class Aplicativo {
           return `Pronto, esta pasta agora é o projeto "${projeto.nome}".${guia ? ` Vou seguir o ${guia.arquivo} dela.` : ''} As instruções dele ficam em Conversas, na janela do Menoli.`;
         },
       },
-      quem: () => { const c = deposito.ler().config; return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro }; },
+      quem: () => {
+        const c = deposito.ler().config;
+        const estado = this.conectores.estado();
+        const barras = prontosDe(c.conectores, (id) => estado[id]?.prontos).map((p) => ({ barra: p.barra, faz: `${p.conector.nome}: ${p.descricao || p.titulo}`, falta: p.campos.some((x) => x.precisa) }));
+        return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro, ...(barras.length ? { barras } : {}) };
+      },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
       assistente: (emitir, pasta, conversas) => new Assistente({
-        deposito, registro: this.registro, emitir, terminal: { pasta }, conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
+        deposito, registro: this.registro, emitir, terminal: { pasta }, prontos: this.conectores.prontos(), conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
         nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id),
       }),
     });

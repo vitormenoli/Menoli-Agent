@@ -32,6 +32,7 @@ import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
 import type { CampoDaExtensao, Valores } from './conectores/extensao';
 import type { Ligacao } from './conectores/ligacao';
+import type { ComandoPronto } from './conectores/prontos';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
 import type { Lembranca } from './lembrancas';
@@ -147,6 +148,8 @@ export interface EstadoDoConector {
   situacao: 'desligado' | 'abrindo' | 'pronto' | 'aberto' | 'erro' | 'entrar';
   erro?: string;
   acoes: Array<{ nome: string; titulo: string; descricao: string; soLe: boolean }>;
+  /** Pedidos que ele já traz escritos. */
+  prontos?: ComandoPronto[];
   /** Os nomes das chaves guardadas. Os valores nunca saem do cofre. */
   campos: string[];
   /** Com a conta da pessoa: `dentro`, ou `esperando` ela terminar no navegador. */

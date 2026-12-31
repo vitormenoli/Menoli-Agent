@@ -27,7 +27,7 @@ export class CanalHttp implements Canal {
       ...await this.o.cabecalhos(), 'content-type': 'application/json', accept: 'application/json, text/event-stream',
       ...(metodo === 'initialize' ? {} : { 'mcp-protocol-version': this.versao }),
       ...(nova && metodo ? { 'mcp-method': metodo } : {}),
-      ...(nova && metodo === 'tools/call' ? { 'mcp-name': valorDeCabecalho(String(params?.name ?? '')) } : {}),
+      ...(nova && ['tools/call', 'prompts/get', 'resources/read'].includes(metodo) ? { 'mcp-name': valorDeCabecalho(String(params?.name ?? params?.uri ?? '')) } : {}),
       ...(!nova && this.sessao ? { 'mcp-session-id': this.sessao } : {}),
       ...extras,
     };

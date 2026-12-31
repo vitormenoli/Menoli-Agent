@@ -8,6 +8,7 @@ import { nomeParaIa, semControle } from '../nucleo/conectores/esquema';
 import { camposCom, comandoDaExtensao, conferirValores, ligacaoDaExtensao, type Extensao, type LugaresDaExtensao, type Valores } from '../nucleo/conectores/extensao';
 import { montarFerramenta } from '../nucleo/conectores/ferramenta';
 import { CanalHttp, responderAo, resposta } from '../nucleo/conectores/http';
+import { acharPronto, oQueFalta, prontosDe, type ComandoPronto, type ProntoDoConector } from '../nucleo/conectores/prontos';
 import { ErroDeLigacao, idDoConector, lerConectores, lerLigacao, MAX_CONECTORES, resumir, type Conector, type ConectorNovo, type Ligacao } from '../nucleo/conectores/ligacao';
 import type { Deposito } from '../nucleo/deposito';
 import { ErroFerramenta, type Registro, type Resultado } from '../nucleo/ferramentas/registro';
@@ -211,7 +212,7 @@ export function juntarArquivosDele(texto: string, pasta: string): string {
 
 // ------------------------------------------------------------------ todos eles
 
-interface Lembrado { epoca?: Epoca; acoes: AcaoDoConector[] }
+interface Lembrado { epoca?: Epoca; acoes: AcaoDoConector[]; prontos?: ComandoPronto[] }
 interface Vivo { cliente: ClienteMcp; canal: Canal; usadoEm: number; rodando: number }
 /** A pessoa está no navegador. */
 interface Entrando { estado: string; prova: string; servico: Servico; conta: Conta; quando: number }
@@ -306,6 +307,7 @@ export class Conectores {
         situacao: !c.ligado ? 'desligado' : !l ? 'erro' : this.vivos.has(c.id) ? 'aberto' : e?.situacao ?? (this.lembrados[c.id] ? 'pronto' : 'abrindo'),
         ...(c.ligado && !l ? { erro: 'Não achei os dados deste conector neste PC. Apague e adicione de novo.' } : e?.erro ? { erro: e.erro } : {}),
         acoes: this.lembrados[c.id]?.acoes.map((a, i) => ({ nome: this.nomes.get(c.id)?.[i] ?? '', titulo: a.titulo, descricao: a.descricao.slice(0, 200), soLe: a.soLe })) ?? [],
+        ...(this.lembrados[c.id]?.prontos?.length ? { prontos: this.lembrados[c.id]!.prontos! } : {}),
         campos: l && !x ? Object.keys(l.tipo === 'programa' ? l.ambiente : l.cabecalhos) : [],
         ...(x ? { extensao: { versao: x.e.versao, ...this.paraVer(x) } } : {}),
         ...(this.esperando(c.id) ? { conta: 'esperando' as const } : this.conta(c.id)?.acesso ? { conta: 'dentro' as const } : {}),
@@ -640,11 +642,11 @@ export class Conectores {
   }
 
   /** A lista chegou. Uma ação que mudou por dentro perde o "livre" que a pessoa tinha dado: ela liberou outra coisa. */
-  private anotar(id: string, epoca: Epoca, acoes: AcaoDoConector[]): void {
+  private anotar(id: string, epoca: Epoca, { acoes, prontos }: Pick<Lembrado, 'acoes' | 'prontos'>): void {
     const antes = new Map((this.lembrados[id]?.acoes ?? []).map((a, i) => [a.nome, { marca: impressao(a), ia: this.nomes.get(id)?.[i] }]));
     const { niveis } = this.o.deposito.ler().config;
     const voltam = acoes.flatMap((a) => { const v = antes.get(a.nome); return v?.ia && v.marca !== impressao(a) && niveis[v.ia] === 'livre' ? [v.ia] : []; });
-    this.lembrados[id] = { epoca, acoes };
+    this.lembrados[id] = { epoca, acoes, ...(prontos?.length ? { prontos } : {}) };
     if (this.achar(id)?.ligado) this.registrar(id);
     this.guardar();
     if (!voltam.length) return;
@@ -678,14 +680,14 @@ export class Conectores {
       if (canal instanceof CanalPrograma) canal.abrir();
       await cliente.ligar(sinal, this.lembrados[id]?.epoca);
       let mudou = false;
-      const reler = () => { void cliente.acoes(AbortSignal.timeout(PRAZO_DO_ENDERECO)).then((a) => { if (this.vivos.get(id)?.cliente === cliente) { this.anotar(id, cliente.epoca, a); this.o.mudou(); } }, () => undefined); };
+      const reler = () => { void lerTudo(cliente, AbortSignal.timeout(PRAZO_DO_ENDERECO)).then((a) => { if (this.vivos.get(id)?.cliente === cliente) { this.anotar(id, cliente.epoca, a); this.o.mudou(); } }, () => undefined); };
       cliente.aoMudar = () => { if (this.vivos.get(id)?.cliente === cliente) reler(); else mudou = true; };
-      const acoes = await cliente.acoes(sinal);
+      const tudo = await lerTudo(cliente, sinal);
       if (!vale()) throw new ErroDoConector('cancelado', 'Cancelado.');
       const vivo: Vivo = { cliente, canal, usadoEm: Date.now(), rodando: 0 };
       this.vivos.set(id, vivo);
       if (canal instanceof CanalPrograma) canal.aoCair = () => { if (this.vivos.get(id) === vivo) { this.vivos.delete(id); this.situar(id, 'pronto'); } };
-      this.anotar(id, cliente.epoca, acoes);
+      this.anotar(id, cliente.epoca, tudo);
       this.situar(id, 'pronto');
       if (mudou) reler();
       return vivo;
@@ -705,7 +707,30 @@ export class Conectores {
     return e.message;
   }
 
-  private async usar(id: string, a: AcaoDoConector, args: Record<string, unknown>, sinal: AbortSignal): Promise<Resultado> {
+  /** "/github-code-review 12": o texto do comando, pedido na hora, como o conector manda. */
+  prontos(): { achar(texto: string): { p: ProntoDoConector; falta?: string; abrir(sinal: AbortSignal): Promise<string> } | null } {
+    return { achar: (texto) => {
+      const x = acharPronto(texto, prontosDe(this.lista(), (id) => this.lembrados[id]?.prontos));
+      if (!x) return null;
+      const { p, valores, faltam } = x;
+      return { p, ...(faltam.length ? { falta: oQueFalta(p, faltam) } : {}), abrir: (sinal) => this.falarCom(p.conector.id, sinal, async (vivo, junto) => (await vivo.cliente.pronto(p.nome, valores, junto)).slice(0, MAX_TEXTO)) };
+    } };
+  }
+
+  private usar(id: string, a: AcaoDoConector, args: Record<string, unknown>, sinal: AbortSignal): Promise<Resultado> {
+    const nome = this.achar(id)?.nome ?? id;
+    return this.falarCom<Resultado>(id, sinal, async (vivo, junto) => {
+      const r = await vivo.cliente.usar(a, args, junto);
+      const imagens = (await Promise.all(r.imagens.map((i) => this.o.imagem(Buffer.from(i.dados, 'base64')).catch(() => null)))).filter((i) => i !== null);
+      const disse = vivo.canal instanceof CanalPrograma ? juntarArquivosDele(r.texto, this.pastaDele(id)) : r.texto;
+      const texto = disse.slice(0, MAX_TEXTO) || (imagens.length ? 'O conector mandou imagens.' : r.erro ? 'Sem explicação.' : 'Feito.');
+      return { texto: r.erro ? `Não deu certo. O conector disse: ${texto}` : texto, resumo: `${nome}: ${a.titulo}${r.erro ? ', com erro' : ''}`, externo: true, ...(imagens.length ? { imagens, legenda: `O que o conector ${nome} mandou` } : {}) };
+      // A explicação do conector vem de fora, e a IA precisa dela para consertar o pedido.
+    }, (disse) => ({ texto: `Não deu certo. O conector disse: ${disse}`, resumo: `${nome}: ${a.titulo}, com erro`, externo: true }));
+  }
+
+  /** Abre o conector se precisar, pergunta e traduz o que der errado. `recusou`: o que fazer quando ele entende e diz não. */
+  private async falarCom<T>(id: string, sinal: AbortSignal, perguntar: (vivo: Vivo, sinal: AbortSignal) => Promise<T>, recusou?: (disse: string) => T): Promise<T> {
     const nome = this.achar(id)?.nome ?? id;
     const prazo = AbortSignal.timeout(PRAZO_DA_ACAO);
     const junto = AbortSignal.any([sinal, prazo, this.corte.signal]);
@@ -714,13 +739,7 @@ export class Conectores {
         const vivo = await comSinal(this.conectar(id), junto);
         vivo.usadoEm = Date.now();
         vivo.rodando++;
-        try {
-          const r = await vivo.cliente.usar(a, args, junto);
-          const imagens = (await Promise.all(r.imagens.map((i) => this.o.imagem(Buffer.from(i.dados, 'base64')).catch(() => null)))).filter((i) => i !== null);
-          const disse = vivo.canal instanceof CanalPrograma ? juntarArquivosDele(r.texto, this.pastaDele(id)) : r.texto;
-          const texto = disse.slice(0, MAX_TEXTO) || (imagens.length ? 'O conector mandou imagens.' : r.erro ? 'Sem explicação.' : 'Feito.');
-          return { texto: r.erro ? `Não deu certo. O conector disse: ${texto}` : texto, resumo: `${nome}: ${a.titulo}${r.erro ? ', com erro' : ''}`, externo: true, ...(imagens.length ? { imagens, legenda: `O que o conector ${nome} mandou` } : {}) };
-        } catch (e) {
+        try { return await perguntar(vivo, junto); } catch (e) {
           // Ele esqueceu a conversa antes de fazer qualquer coisa, então repetir não faz duas vezes.
           if (!(e instanceof ErroDoConector) || e.motivo !== 'sessao' || n > 0) throw e;
           this.soltar(id);
@@ -731,8 +750,11 @@ export class Conectores {
       if (prazo.aborted) throw new ErroFerramenta(`O conector ${nome} demorou demais e eu parei de esperar.`);
       if (!(e instanceof ErroDoConector)) throw e;
       if (e.motivo === 'entrar') { this.soltar(id); this.situar(id, 'entrar', e.message); }
-      // A explicação do conector vem de fora, e a IA precisa dela para consertar o pedido.
-      if (e.motivo === 'recusou') return { texto: `Não deu certo. O conector disse: ${esconderChaves(e.message)}`, resumo: `${nome}: ${a.titulo}, com erro`, externo: true };
+      if (e.motivo === 'recusou') {
+        const disse = esconderChaves(e.message);
+        if (recusou) return recusou(disse);
+        throw new ErroFerramenta(`O conector ${nome} não aceitou. Ele disse: ${disse}`);
+      }
       throw new ErroFerramenta(`${nome}: ${this.explicar(e)}`);
     }
   }
@@ -754,6 +776,12 @@ export class Conectores {
     for (const v of this.vivos.values()) if (v.canal instanceof CanalPrograma) v.canal.matar(); else v.cliente.fechar();
     this.vivos.clear();
   }
+}
+
+/** As ações e os comandos. Quem falha nos comandos ainda serve pelas ações. */
+async function lerTudo(c: ClienteMcp, sinal: AbortSignal): Promise<Required<Pick<Lembrado, 'acoes' | 'prontos'>>> {
+  const acoes = await c.acoes(sinal);
+  return { acoes, prontos: await c.prontos(AbortSignal.any([sinal, AbortSignal.timeout(10_000)])).catch(() => []) };
 }
 
 /** Para de esperar quando a pessoa cancela, sem cortar a conexão que outro pedido também espera. */

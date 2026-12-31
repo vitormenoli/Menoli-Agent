@@ -32,7 +32,7 @@ export interface PartesDosTerminais {
     criar(pasta: string): Promise<string>;
   };
   agentes(): Agentes;
-  quem(): { nome: string; ia: string };
+  quem(): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
   /** Confere se a pasta existe. */
   pasta(dita: string): Promise<string>;
   /** Motivo para não atender agora, como o modo sem censura ligado. */

@@ -183,7 +183,7 @@ async function main(): Promise<void> {
     if (c) await listar({ tipo: 'abrir', id: c.id });
   };
 
-  const conversar = async ({ nome, ia, projeto, guia, continua }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
+  const conversar = async ({ nome, ia, projeto, guia, continua, barras = [] }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
     if (uso.fazer === 'agentes') { await listar({ tipo: 'agentes' }); return sair(0); }
     if (uso.fazer === 'conversas' && !comPessoa) { await listar({ tipo: 'conversas' }); return sair(0); }
     if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
@@ -207,8 +207,8 @@ async function main(): Promise<void> {
       if (/^\/projeto$/i.test(l)) { await listar({ tipo: 'projeto' }); continue; }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
-      if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };

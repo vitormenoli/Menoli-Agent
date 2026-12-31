@@ -11,6 +11,7 @@ import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } fr
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Rastro } from './lembrancas';
+import type { ProntoDoConector } from './conectores/prontos';
 import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
 import { MODO_PLANO, pedidoDePlano, SO_PLANEJE } from './plano';
@@ -70,6 +71,8 @@ export interface Dependencias {
   registro: Registro;
   /** O histórico. O modo sem censura e a conversa de longe não entram nele. */
   conversas?: Conversas;
+  /** Os comandos que os conectores trazem escritos. `abrir` pede o texto na hora, já com o que a pessoa preencheu. */
+  prontos?: { achar(texto: string): { p: ProntoDoConector; falta?: string; abrir(sinal: AbortSignal): Promise<string> } | null };
   /** Os projetos da pessoa. `guia` lê o arquivo de instruções da pasta, quando ela deixou. */
   projetos?: { guia(pasta: string): Promise<GuiaDaPasta | null>; mudou?(): void; /** No Windows e no Mac, maiúscula e minúscula são o mesmo nome. */ mesmoNome?(a: string, b: string): boolean };
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -299,8 +302,9 @@ export class Assistente {
     const plano = pedidoDePlano(resto);
     const noProjeto = plano === null ? pedidoNoProjeto(resto) : null;
     const comCalma = pedidoDePensar(plano ?? resto);
-    const texto = noProjeto ? falaDoPedido(noProjeto) : comCalma ?? plano ?? resto;
-    const trouxe = colados.length + imagens.length > 0;
+    const pronto = resto.startsWith('/') && plano === null && !noProjeto && comCalma === null ? this.d.prontos?.achar(resto) ?? null : null;
+    const texto = pronto ? `Faz o que pede o comando "${pronto.p.titulo}", do conector ${pronto.p.conector.nome}.` : noProjeto ? falaDoPedido(noProjeto) : comCalma ?? plano ?? resto;
+    const trouxe = colados.length + imagens.length > 0 || pronto !== null;
     if (!texto && !chamou && !trouxe && plano === null && comCalma === null) return;
     const turno = this.comecar(id, 'comando', texto);
     turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
@@ -317,6 +321,14 @@ export class Assistente {
       if (plano !== null && !temIa) return this.responder(turno, 'Para fazer um plano eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
       if (plano !== null) turno.plano = true;
       if (comCalma !== null) turno.pensar = 'muito';
+      if (pronto) {
+        if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+        if (turno.separado) return this.responder(turno, 'No modo sem censura eu não uso conectores. Desligue e peça de novo.');
+        if (pronto.falta) return this.responder(turno, pronto.falta);
+        this.d.emitir({ tipo: 'passo', id, ferramenta: '', titulo: `Abrindo o comando do ${pronto.p.conector.nome}` });
+        turno.anexos.unshift({ id: novoId(), texto: await pronto.abrir(turno.controle.signal), pronto: pronto.p.conector.nome });
+        if (turno.controle.signal.aborted) return;
+      }
       if (noProjeto) {
         if (!this.d.registro.obter('ver_mudancas')) return this.responder(turno, 'Isso eu faço na janela do computador, em uma pasta de projeto.');
         if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -327,7 +339,7 @@ export class Assistente {
       }
       const porComando = plano === null && !noProjeto && texto.length <= 8000 && !(trouxe && temIa);
       let pedidos = porComando && texto ? this.porRegras(texto) : null;
-      const erro = turno.separado || turno.plano ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
+      const erro = turno.separado || turno.plano || pronto ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
       this.erroAberto = Math.max(0, this.erroAberto - 1);
       // "Pesquisa esse erro" não é uma pesquisa pelas palavras "esse erro".
       if (erro && (!pedidos || pedidos.every((p) => p.acao.startsWith('pesquisar')))) {
