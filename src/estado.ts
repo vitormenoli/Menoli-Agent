@@ -3,6 +3,7 @@ import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
 import { contar } from '../nucleo/anexos';
 import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
+import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
 import type { Foto } from '../nucleo/midia';
 import type { Lembranca } from '../nucleo/lembrancas';
@@ -11,7 +12,7 @@ import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
 /** Uma imagem, um vídeo ou um áudio que a pessoa mandou, já preparado. */
 export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
-export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; por?: string; custo?: number; pronta: boolean }
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
 export type Janela = 'nenhuma' | 'config' | 'conversa';
 
@@ -64,13 +65,21 @@ interface Estado {
   textoDaLegenda: TextoDaLegenda;
   /** O texto de uma habilidade que a pessoa pediu para ver. */
   habilidade: { id: string; texto: string } | null;
+  /** O histórico, com a busca que trouxe esta lista. Nulo enquanto ela não chegou. */
+  conversas: { busca: string; itens: ResumoDeConversa[]; total: number; atual: string } | null;
+  /** Muda quando algo muda no histórico: a lista aberta pede de novo. */
+  conversasMudaram: number;
+  /** Pedido por voz: abre o histórico já com esta busca. */
+  buscaDeConversas: string | null;
+  /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
+  rascunho: { texto: string; anexos: string[] } | null;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
 }
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, semCensura: null,
+  falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -79,6 +88,9 @@ export const definirEnvio = (fn: (m: DoCliente) => void): void => { enviarReal =
 export const enviar = (m: DoCliente): void => enviarReal(m);
 export const configurar = (config: Record<string, unknown>): void => enviar({ tipo: 'configurar', config });
 export const acao = (nome: string, args: Record<string, unknown>): void => enviar({ tipo: 'acao', nome, args });
+
+/** O mesmo tanto que cabe em uma conversa guardada. */
+const MAX_NA_TELA = 400;
 
 let contador = 0;
 export function recado(titulo: string, texto: string, tom: Recado['tom'] = 'info'): void {
@@ -93,19 +105,61 @@ export function dizer(texto: string, solto = false, anexos: string[] = [], visto
   const limpo = texto.trim();
   if (!limpo && !anexos.length && !vistos.length) return;
   const id = crypto.randomUUID();
-  mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(contar) } : {}), ...(vistos.length ? { vistos: vistos.map(({ nome, mini }) => ({ nome, mini })) } : {}) }], parcial: '', passo: '' }));
+  ultimo = { id, texto: limpo, anexos, vistos };
+  mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(contar) } : {}), ...(vistos.length ? { vistos: vistos.map(({ nome, mini }) => ({ nome, mini })) } : {}) }], parcial: '', passo: '' }));
   const textos = [...anexos, ...vistos.flatMap((v) => (v.texto ? [v.texto] : []))];
   const imagens = vistos.flatMap((v) => v.imagens);
   enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}), ...(textos.length ? { anexos: textos } : {}), ...(imagens.length ? { imagens } : {}) });
 }
 
+/** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
+let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } | null = null;
+const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, ouviu: '', passo: '' };
+export const conversaNova = (): void => { enviar({ tipo: 'nova_conversa' }); mudar({ ...LIMPA, gasto: 0 }); };
+
+/** O último pedido da tela e o que dá para fazer com ele. */
+export function ultimoPedido(falas: readonly Fala[]): { fala: Fala; refazer: boolean; corrigir: boolean } | null {
+  const fala = falas.findLast((f) => f.de === 'voce');
+  if (!fala) return null;
+  const tenho = ultimo !== null && fala.id === `${ultimo.id}v`;
+  const sozinha = !fala.colados?.length && !fala.vistos?.length && !fala.faltou;
+  return { fala, refazer: tenho || sozinha, corrigir: tenho ? !ultimo!.vistos.length : sozinha };
+}
+
+/** Tira o último pedido e a resposta dele. `corrigir` devolve o texto para o campo; sem ele, o pedido vai de novo igual. */
+export function refazer(corrigir: boolean): void {
+  const { falas } = ler();
+  const u = ultimoPedido(falas);
+  if (!u || !(corrigir ? u.corrigir : u.refazer)) return;
+  const id = u.fala.id.startsWith(GUARDADA) ? '' : u.fala.id.slice(0, -1);
+  const veio = ultimo && u.fala.id === `${ultimo.id}v` ? ultimo : { texto: u.fala.texto, anexos: [], vistos: [] };
+  enviar({ tipo: 'conversa', fazer: 'voltar_um', id });
+  mudar({ falas: falas.slice(0, falas.indexOf(u.fala)) });
+  if (corrigir) mudar({ rascunho: { texto: veio.texto, anexos: veio.anexos }, janela: 'nenhuma' });
+  else dizer(veio.texto, false, veio.anexos, veio.vistos);
+}
+
+const GUARDADA = 'guardada-';
+let reabertas = 0;
+function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'ouviu' | 'passo'> {
+  const n = ++reabertas;
+  const fontes: Record<string, Fonte[]> = {};
+  const falas = guardadas.map((f, i): Fala => {
+    const id = `${GUARDADA}${n}-${i}`;
+    if (f.fontes?.length) fontes[id] = [...f.fontes];
+    const faltou = oQueFaltou(f);
+    return { id, de: f.de, texto: f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) };
+  });
+  return { ...LIMPA, falas, fontes };
+}
+
 /** Na conversa ao vivo o texto chega aos pedaços, dos dois lados. */
 export const falaAoVivo = (id: string, de: Fala['de'], texto: string): void => mudar((s) => (s.falas.some((f) => f.id === id)
   ? { falas: s.falas.map((f) => (f.id === id ? { ...f, texto: f.texto + texto } : f)) }
-  : { falas: [...s.falas.slice(-60), { id, de, texto: texto.trimStart(), pronta: true, ...(de === 'assistente' ? { por: 'Google, ao vivo' } : {}) }], passo: '' }));
+  : { falas: [...s.falas.slice(-MAX_NA_TELA), { id, de, texto: texto.trimStart(), pronta: true, ...(de === 'assistente' ? { por: 'Google, ao vivo' } : {}) }], passo: '' }));
 
 function salvarArquivo(nome: string, conteudo: string): void {
-  const url = URL.createObjectURL(new Blob([conteudo], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([conteudo], { type: nome.endsWith('.md') ? 'text/markdown' : 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: nome }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
@@ -119,7 +173,11 @@ export function receber(m: DoServidor): void {
     case 'legenda': return mudar({ textoDaLegenda: { falas: m.falas, parcial: m.parcial, original: m.original } });
     case 'texto_da_reuniao': return mudar({ textoDaReuniao: m.texto });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
-    case 'conversa_limpa': return mudar({ falas: [], fontes: {}, fotos: {}, opinioes: {}, ouviu: '', passo: '' });
+    case 'conversa_limpa': return mudar(LIMPA);
+    case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(reabrir(m.falas));
+    case 'conversas': return mudar({ conversas: { busca: m.busca, itens: m.itens, total: m.total, atual: m.atual } });
+    case 'conversas_mudaram': return mudar((s) => ({ conversasMudaram: s.conversasMudaram + 1 }));
+    case 'mostrar_conversas': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'conversa', buscaDeConversas: m.busca });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'habilidade': return mudar({ habilidade: { id: m.id, texto: m.texto } });
     case 'lembrancas': return mudar({ lembrancas: { busca: m.busca, itens: m.itens } });
@@ -132,20 +190,20 @@ export function receber(m: DoServidor): void {
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
     // O relógio ou o botão chamou uma rotina: ela entra na conversa como se a pessoa tivesse pedido.
-    case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-60), { id: `${m.id}v`, de: 'voce', texto: `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
+    case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${m.id}v`, de: 'voce', texto: `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
     case 'fontes': return mudar((s) => {
       const todas = [...(s.fontes[m.id] ?? []), ...m.fontes];
       const fontes = { ...s.fontes, [m.id]: todas.filter((f, i) => todas.findIndex((x) => x.endereco === f.endereco) === i) };
       // Na conversa ao vivo, a fala dele tem outro id: os links entram como uma linha própria.
-      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fontes, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'O que eu achei:', pronta: true }] } : { fontes };
+      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fontes, falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: 'O que eu achei:', pronta: true }] } : { fontes };
     });
     case 'fotos': return mudar((s) => {
       const fotos = { ...s.fotos, [m.id]: [...(s.fotos[m.id] ?? []), ...m.fotos].slice(-6) };
-      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fotos, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'Salvei:', pronta: true }] } : { fotos };
+      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { fotos, falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: 'Salvei:', pronta: true }] } : { fotos };
     });
     case 'opinioes': return mudar((s) => {
       const opinioes = { ...s.opinioes, [m.id]: m.opinioes };
-      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { opinioes, falas: [...s.falas.slice(-60), { id: m.id, de: 'assistente', texto: 'O que cada uma respondeu:', pronta: true }] } : { opinioes };
+      return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { opinioes, falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: 'O que cada uma respondeu:', pronta: true }] } : { opinioes };
     });
     case 'trecho': return mudar((s) => {
       const i = s.falas.findIndex((f) => f.id === m.id);

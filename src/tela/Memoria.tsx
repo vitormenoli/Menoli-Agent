@@ -136,12 +136,32 @@ function HistoricoDoCopiar() {
   );
 }
 
+function Conversas() {
+  const { config, aparelho } = useEstado((s) => s.retrato)!;
+  const total = useEstado((s) => s.conversas?.total ?? 0);
+  const mudaram = useEstado((s) => s.conversasMudaram);
+  const [certeza, setCerteza] = useState(false);
+  useEffect(() => { enviar({ tipo: 'conversas', busca: '' }); }, [mudaram]);
+  return (
+    <section className="fatos"><h3>Conversas</h3>
+      <Chave nome="Guardar as conversas" dica={`Ficam só ${aparelho ? 'neste celular' : 'neste PC'}, com o texto e os links. Imagens e textos colados não entram, e o que parece chave de acesso é apagado antes. A do modo sem censura nunca é guardada.`} ligada={config.guardarConversas} aoMudar={(guardarConversas) => configurar({ guardarConversas })} />
+      {total > 0 && <span className="junto">
+        <button onClick={() => useEstado.setState({ janela: 'conversa', buscaDeConversas: '' })}>Ver {total === 1 ? 'a conversa guardada' : `as ${total} conversas`}</button>
+        {certeza
+          ? <><button onClick={() => { enviar({ tipo: 'conversa', fazer: 'apagar_todas' }); setCerteza(false); }}>Apagar {total === 1 ? 'a conversa' : `as ${total}`} de vez</button><button autoFocus onClick={() => setCerteza(false)}>Cancelar</button></>
+          : <button onClick={() => setCerteza(true)}>Apagar todas</button>}
+      </span>}
+    </section>
+  );
+}
+
 export function Memoria() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
       <Backup />
       <OQueEleSabe />
+      <Conversas />
       <MemoriaDoDia />
       <HistoricoDoCopiar />
       <section className="fatos"><h3>Notas</h3>

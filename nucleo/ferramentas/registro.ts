@@ -1,6 +1,7 @@
 import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
 import type { Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
+import type { ConversaGuardada } from '../conversas';
 import type { Deposito } from '../deposito';
 import type { Args, Esquema } from '../esquema';
 import type { Habilidade } from '../habilidades';
@@ -25,6 +26,8 @@ export interface Contexto {
   habilidade?(h: Habilidade | null): boolean;
   /** O "Acesso total" vale neste pedido: nada de cartão no meio do trabalho, fora os freios. */
   total?: true;
+  /** Abre uma conversa guardada, ou começa uma nova quando é nulo. Este pedido não entra em nenhuma das duas. */
+  trocarConversa?(id: string | null): Promise<Readonly<ConversaGuardada> | null>;
   /** O pedido veio do celular: não adianta mostrar nada na tela do PC. */
   deLonge?: true;
   /** Uma ida e volta à IA em uso, para uma ferramenta que trabalha olhando. Sem reserva: o ok da pessoa foi para esta IA. */

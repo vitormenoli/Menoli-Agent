@@ -14,7 +14,10 @@ import { SEM_CELULAR, type EstadoCelular } from '../../nucleo/celular';
 import { SEM_ELO, type EstadoElo } from '../../nucleo/elo';
 import { aplicarCopia, falarContagem, lerCopia, montarCopia, type ModoDeVolta } from '../../nucleo/copia';
 import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } from '../../nucleo/ferramentas/copias';
+import { Conversas, PrateleiraNaMemoria } from '../../nucleo/conversas';
+import { ferramentasDeConversas } from '../../nucleo/ferramentas/conversas';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
+import { mexerNasConversas } from '../../nucleo/telaDeConversas';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { SEM_DITADO } from '../../nucleo/ditado';
@@ -175,6 +178,8 @@ export function ligarDemo(): void {
   // Uma pessoa de mentira faz a tarefa: abre o editor, um texto e um site.
   const cenas: Array<[string, string, string]> = [['obs64', 'OBS Studio', 'OBS 31 - Perfil: Aula'], ['winword', 'Microsoft Word', 'roteiro da aula.docx - Word'], ['chrome', 'Google Chrome', 'YouTube Studio - Google Chrome'], ['chrome', 'Google Chrome', 'Painel do curso - Google Chrome']];
   let leituras = 0;
+  const conversas = new Conversas(new PrateleiraNaMemoria(), () => deposito.ler().config.guardarConversas);
+  conversas.eventos.em('mudou', () => entregar({ tipo: 'conversas_mudaram' }));
   const aprendiz = new Aprendiz({
     listar: async () => cenas.slice(0, Math.floor(leituras++ / 2)).map(([processo, nome, titulo], i) => ({ id: String(i + 1), pid: i + 1, processo, nome, titulo, minimizada: false, protegida: false, ocupada: false })).reverse(),
     mudou: () => { if (aprendiz.estado().etapa === 'pedido') leituras = 0; mandar(); },
@@ -304,7 +309,7 @@ export function ligarDemo(): void {
         return soltas.length;
       },
     }),
-    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
+    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(conversas, (busca) => entregar({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
@@ -346,7 +351,7 @@ export function ligarDemo(): void {
   ]);
   const cerebro = new CerebroSimulado();
   const outro = new CerebroSimulado(true);
-  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
+  const assistente = new Assistente({ deposito, conversas, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
   // Na demonstração, alguém de mentira manda o código depois de uns segundos.
   let celular: EstadoCelular = { ...SEM_CELULAR };
@@ -407,6 +412,7 @@ export function ligarDemo(): void {
       case 'confirmar': return assistente.confirmar(m.id, m.aceita);
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();
+      case 'conversas': case 'conversa': return mexerNasConversas(m, { conversas, assistente, nome: deposito.ler().config.nome, responder: entregar, emitir: entregar, salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) });
       case 'habilidade': {
         if (m.fazer === 'soltar') assistente.soltarHabilidade();
         const r = mexerNasHabilidades(deposito, m, new Date());

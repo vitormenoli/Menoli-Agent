@@ -1,3 +1,4 @@
+import type { FalaGuardada, ResumoDeConversa } from './conversas';
 import type { EstadoGravador } from './captura';
 import type { Edicao } from './edicao';
 import type { Foto } from './midia';
@@ -155,6 +156,16 @@ export type DoCliente =
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
   | { tipo: 'nova_conversa' }
+  /** O histórico. Sem busca, vêm as mais novas. */
+  | { tipo: 'conversas'; busca: string }
+  | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
+  | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
+  /** Salvar em um arquivo de texto. */
+  | { tipo: 'conversa'; fazer: 'exportar'; id: string }
+  /** Só sai do segundo clique, que diz que não tem volta. */
+  | { tipo: 'conversa'; fazer: 'apagar_todas' }
+  /** Tira o último pedido, para mandar de novo. `id`: o do pedido, ou vazio logo depois de reabrir uma conversa. */
+  | { tipo: 'conversa'; fazer: 'voltar_um'; id: string }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
   | { tipo: 'desfazer'; id: string }
   | { tipo: 'configurar'; config: unknown }
@@ -223,6 +234,13 @@ export type DoServidor =
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */
   | { tipo: 'conversa_limpa' }
+  /** `inicio`: a página acabou de abrir, e só mostra se ainda não tiver nada. */
+  | { tipo: 'conversa_aberta'; titulo: string; falas: FalaGuardada[]; inicio?: true }
+  | { tipo: 'conversas'; busca: string; itens: ResumoDeConversa[]; total: number; /** A que está aberta agora. */ atual: string }
+  /** Algo mudou no histórico: quem está com ele aberto pergunta de novo. */
+  | { tipo: 'conversas_mudaram' }
+  /** Abre o histórico na tela, já com a busca. */
+  | { tipo: 'mostrar_conversas'; busca: string }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
   | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao }
   | { tipo: 'soltar_midia'; id: string }

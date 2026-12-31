@@ -120,6 +120,10 @@ import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../
 import { pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
+import { Conversas } from '../nucleo/conversas';
+import { ferramentasDeConversas } from '../nucleo/ferramentas/conversas';
+import { mexerNasConversas } from '../nucleo/telaDeConversas';
+import { ConversasNaPasta } from './conversas';
 import { ENDERECO_AO_VIVO, podeAoVivo, PROVEDOR_AO_VIVO } from '../nucleo/aoVivo';
 import { PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../nucleo/vozGoogle';
 import { ENDERECO_GOOGLE, falarGoogle, modelosDeVozGoogle, TAXA_GOOGLE } from './voz/google';
@@ -261,6 +265,7 @@ export class Aplicativo {
   private readonly microfone = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   /** Uma por vez: duas conversas juntas gastariam em dobro. */
   private aoVivo: ConversaAoVivo | null = null;
+  readonly conversas: Conversas;
   /** Depois de uma falha, a voz do PC assume e o Google só é tentado de novo mais tarde. */
   private googleParadoAte = 0;
   private googleAvisado = false;
@@ -406,6 +411,8 @@ export class Aplicativo {
     this.vigiaDeCopia = o.areaDeCopia?.vigia(aoCopiar) ?? new VigiaDeCopia(aoCopiar);
     this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
     this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
+    this.conversas = new Conversas(new ConversasNaPasta(join(o.pastaDados, 'conversas')), () => deposito.ler().config.guardarConversas);
+    this.conversas.eventos.em('mudou', () => this.emitir({ tipo: 'conversas_mudaram' }));
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'));
     this.aprendiz = new Aprendiz({
@@ -415,7 +422,7 @@ export class Aplicativo {
     });
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares), ...ferramentasDeCodigo(lugares), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -456,7 +463,7 @@ export class Aplicativo {
     });
     this.plugins = new Plugins(this.registro, o.pastasPlugins);
     this.assistente = new Assistente({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m),
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas,
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
@@ -821,6 +828,7 @@ export class Aplicativo {
     await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
     await diario;
     await reuniao;
+    await this.conversas.assentar();
   }
 
   private origemOk(req: IncomingMessage): boolean {
@@ -1110,6 +1118,8 @@ export class Aplicativo {
         this.verAgentes();
         s.send(JSON.stringify({ tipo: 'retrato', retrato: this.retrato() } satisfies DoServidor));
         void this.mandarPc();
+        const { aberta } = this.conversas;
+        if (aberta && this.semCensura.estado === 'desligado') s.send(JSON.stringify({ tipo: 'conversa_aberta', titulo: aberta.titulo, falas: aberta.falas, inicio: true } satisfies DoServidor));
         return;
       }
       this.receber(m, (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }).catch((e: unknown) => console.error('[mensagem]', semConversa(e)));
@@ -1240,6 +1250,8 @@ export class Aplicativo {
         return;
       case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': return this.assistente.novaConversa();
+      case 'conversas': case 'conversa':
+        return mexerNasConversas(m, { conversas: this.conversas, assistente: this.assistente, nome: deposito.ler().config.nome, responder, emitir: (r) => this.emitir(r), salvar: (nome, conteudo) => responder({ tipo: 'copia', nome, conteudo }) });
       case 'habilidade': {
         if (m.fazer === 'soltar') this.assistente.soltarHabilidade();
         const r = mexerNasHabilidades(this.o.deposito, m, new Date());

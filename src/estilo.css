@@ -299,6 +299,21 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .fatos > .junto { margin: 12px 0; } .fatos > input[type='search'] { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; margin: 12px 0 4px; } .fatos .chave { margin: 12px 0 0; } .fatos li .junto { flex: none; align-items: center; }
 .conversa { display: grid; gap: 14px; align-content: start; } .conversa article b { color: var(--cor); font-size: 14px; font-weight: 500; } .conversa .voce b { color: var(--suave); } .conversa article p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rodape { padding: 14px 24px; border-top: 1px solid var(--linha); }
+.conversas { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px 1fr; } .conversas > .escolha { display: none; }
+.conversas .atual { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.anteriores { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 10px 0 14px; border-right: 1px solid var(--linha); }
+.miolo .anteriores .nova { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px; } .anteriores input { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 8px 12px; width: 100%; min-width: 0; }
+.anteriores .lista { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: var(--linha2) transparent; }
+.anteriores h3 { font-size: 13px; color: var(--suave); font-weight: 500; margin: 12px 0 3px 10px; }
+.anteriores li { position: relative; display: flex; align-items: center; border-radius: 9px; } .anteriores li:hover, .anteriores li:focus-within { background: color-mix(in srgb, var(--cor) 7%, transparent); } .anteriores li.aberta { background: color-mix(in srgb, var(--cor) 15%, transparent); }
+.anteriores .abrir { flex: 1; min-width: 0; text-align: left; padding: 8px 10px; } .anteriores .abrir b { display: block; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .anteriores .abrir small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--suave); font-size: 12.5px; }
+.anteriores .mexer { display: none; flex: none; padding-right: 4px; } .anteriores li:hover .mexer, .anteriores li:focus-within .mexer { display: flex; } .anteriores .mexer button { padding: 5px; color: var(--suave); } .anteriores .mexer button:hover, .anteriores .mexer [aria-pressed='true'] { color: var(--cor); } .anteriores .mexer .icone { width: 16px; height: 16px; }
+.conversa .acoes { display: flex; gap: 14px; margin-top: 6px; } .miolo .conversa .acoes button { border: 0; padding: 0; font-size: 13px; color: var(--suave); } .miolo .conversa .acoes button:hover { color: var(--texto); }
+@media (hover: none) { .anteriores .mexer { display: flex; } }
+@media (max-width: 760px) {
+  .conversas { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .conversas > .escolha { display: flex; margin: 12px 14px 0; } .conversas > .escolha button { flex: 1; }
+  .conversas .anteriores { display: none; border: 0; padding-right: 14px; } .conversas.na-lista .anteriores { display: flex; } .conversas.na-lista .atual { display: none; }
+}
 
 .teleprompter { position: fixed; inset: 0; z-index: 8; background: #000; color: #fff; overflow: hidden; }
 .teleprompter.quieto { cursor: none; }

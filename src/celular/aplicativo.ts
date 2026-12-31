@@ -17,7 +17,11 @@ import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferr
 import { ferramentasDaInternet } from '../../nucleo/ferramentas/internet';
 import { ferramentasDeLimites } from '../../nucleo/ferramentas/limites';
 import { ferramentasDaMaozinha } from '../../nucleo/ferramentas/maozinha';
+import { Conversas } from '../../nucleo/conversas';
+import { ferramentasDeConversas } from '../../nucleo/ferramentas/conversas';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
+import { mexerNasConversas } from '../../nucleo/telaDeConversas';
+import { ConversasNoAparelho } from './conversas';
 import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
 import { ErroFerramenta, Registro } from '../../nucleo/ferramentas/registro';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
@@ -93,6 +97,7 @@ export class AplicativoDoCelular {
   private readonly aparelho: AparelhoDaPonte;
   private readonly mao: MaoDoCelular;
   private readonly copias: CopiasNoAparelho;
+  private readonly conversas: Conversas;
   private readonly registro: Registro;
   readonly assistente: Assistente;
   private readonly pc: MeuPc;
@@ -110,13 +115,15 @@ export class AplicativoDoCelular {
     this.guardaLimites = new Escritor(ponte, LIMITES, () => this.limites.paraGuardar(), 5000);
     this.aparelho = new AparelhoDaPonte(ponte, l.sobre.sistema);
     this.copias = new CopiasNoAparelho(ponte, deposito, l.sobre.app, () => this.mandar());
+    this.conversas = new Conversas(new ConversasNoAparelho(ponte), () => this.cfg.guardarConversas);
+    this.conversas.eventos.em('mudou', () => this.emitir({ tipo: 'conversas_mudaram' }));
     this.mao = new MaoDoCelular(ponte, {
       cfg: () => this.cfg, estado: () => this.sobre.mao, lembrar: () => void this.configurar({ usarTela: true }), parar: (t) => this.assistente.interromper(t),
       corpo: () => { const { forma, tema } = this.cfg; return { forma, pecas: deposito.ler().desenhos.find((d) => d.id === forma)?.pecas ?? '', cor: PALETAS[tema].base }; },
     });
     const temMao = l.sobre.mao !== 'nao_existe';
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
+      ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDaInternet({
@@ -131,7 +138,7 @@ export class AplicativoDoCelular {
       ...(temMao ? [...ferramentasDaMaozinha(this.mao), ...ferramentasDeTela(this.mao).filter((f) => f.nome === 'ver_tela')] : []),
     ]);
     this.assistente = new Assistente({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m), trocouHabilidade: () => this.mandar(),
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, trocouHabilidade: () => this.mandar(),
       provedor: async (id) => this.criar(id), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
       aparelho: { sistema: l.sobre.sistema, ajuda: ajudaDo(l.sobre), comando: (t, agora) => interpretarAparelho(t, agora, l.sobre.sistema) },
     });
@@ -291,6 +298,13 @@ export class AplicativoDoCelular {
       case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita); return;
       case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
       case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa();
+      case 'conversas': case 'conversa':
+        // As conversas guardadas são as daqui: abrir uma delas é voltar a falar com o celular.
+        if (m.tipo === 'conversa' && m.fazer === 'abrir') this.pc.conversar(false);
+        return mexerNasConversas(m, {
+          conversas: this.conversas, assistente: this.assistente, nome: this.cfg.nome, responder: (r) => this.emitir(r), emitir: (r) => this.emitir(r),
+          salvar: (nome, conteudo) => this.l.ponte.pedir('salvar_arquivo', { nome, tipo: 'text/markdown', texto: conteudo }),
+        });
       case 'meu_pc': return this.mexerNoPc(m);
       case 'habilidade': {
         if (m.fazer === 'soltar') this.assistente.soltarHabilidade();

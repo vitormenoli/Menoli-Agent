@@ -17,7 +17,8 @@ import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
-import { Fontes, Fotos, Janela, Medidor, Opinioes } from './Pecas';
+import { JanelaDeConversas } from './Conversas';
+import { Fontes, Fotos, Medidor, Opinioes } from './Pecas';
 import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
@@ -273,6 +274,15 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     if (anexos.length) useEstado.setState({ colado: { texto: anexos.join('\n\n'), aqui: true } });
     else if (colado?.aqui) useEstado.setState({ colado: { ...colado, aqui: false } });
   }, [anexos]);
+  // "Corrigir" devolve o último pedido para cá.
+  const rascunho = useEstado((s) => s.rascunho);
+  useEffect(() => {
+    if (!rascunho) return;
+    setTexto(rascunho.texto); setAnexos(rascunho.anexos);
+    useEstado.setState({ rascunho: null });
+    // Depois que a janela da conversa fecha: enquanto ela está aberta, o campo não recebe o foco.
+    setTimeout(() => campo.current?.focus());
+  }, [rascunho]);
   const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     // O Word e o Excel copiam o texto e uma foto dele: quando tem texto, é o texto que vale.
     if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); return arquivos.receber(e.clipboardData.files); }
@@ -359,27 +369,6 @@ function Confirmacao() {
   );
 }
 
-function Conversa() {
-  const falas = useEstado((s) => s.falas);
-  const fontes = useEstado((s) => s.fontes);
-  const fotos = useEstado((s) => s.fotos);
-  const opinioes = useEstado((s) => s.opinioes);
-  const nome = useEstado((s) => s.retrato?.config.nome);
-  const fim = useRef<HTMLDivElement>(null);
-  // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
-  useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length]);
-  return (
-    <Janela titulo="Conversa" estreita>
-      <div className="rolar conversa">
-        {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
-        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}<Opinioes lista={opinioes[f.id]} /><Fotos lista={fotos[f.id]} /><Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}{f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}</article>)}
-        <div ref={fim} />
-      </div>
-      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], fontes: {}, fotos: {}, opinioes: {}, gasto: 0 }); }}>Começar conversa nova</button></footer>
-    </Janela>
-  );
-}
-
 function Recados() {
   const recados = useEstado((s) => s.recados);
   return (
@@ -438,7 +427,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <AvisoDoVideo />
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
-              <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
+              <button aria-label="Conversas" title="Conversas" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
               {window.menoliApp?.mini && <button aria-label="Modo mini" title="Modo mini: fico pequeno no canto da tela" onClick={() => window.menoliApp!.mini!('mini')}><Icone n="mini" /></button>}
               <button aria-label="Configurações" title="Configurações" onClick={() => useEstado.setState({ janela: 'config' })}><Icone n="ajustes" /></button>
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
@@ -466,7 +455,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
         </div>
       )}
       {janela === 'config' && <Configuracoes />}
-      {janela === 'conversa' && <Conversa />}
+      {janela === 'conversa' && <JanelaDeConversas />}
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />

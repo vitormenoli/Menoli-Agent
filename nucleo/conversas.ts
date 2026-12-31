@@ -1,0 +1,282 @@
+import { Eventos } from './eventos';
+import type { Fonte } from './internet';
+import { palavrasDe } from './lembrancas';
+import { tirarChaves } from './provedores/compativel';
+import type { Mensagem } from './provedores/tipos';
+import { normalizar } from './texto';
+
+/** Uma fala como a tela mostra. O que a pessoa colou, as imagens e as miniaturas não ficam guardados: só a conta de quantos eram. */
+export interface FalaGuardada { de: 'voce' | 'assistente'; texto: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[] }
+
+export interface ConversaGuardada {
+  id: string;
+  titulo: string;
+  /** A pessoa deu o nome, então ele não muda mais sozinho. */
+  renomeada?: true;
+  fixa?: true;
+  /** Teve conteúdo de fora: ao reabrir, a IA volta a pedir confirmação. */
+  externo?: true;
+  criadaEm: string;
+  mudadaEm: string;
+  falas: FalaGuardada[];
+}
+
+export interface ResumoDeConversa { id: string; titulo: string; mudadaEm: string; falas: number; fixa?: true; /** Onde a busca bateu. */ trecho?: string; externo?: true }
+
+/** Onde as conversas moram: uma pasta no PC, um arquivo por conversa no celular. */
+export interface Prateleira {
+  ids(): Promise<string[]>;
+  ler(id: string): Promise<string | null>;
+  guardar(id: string, texto: string): Promise<void>;
+  apagar(id: string): Promise<void>;
+}
+
+/** Depois disso, a conversa continua em uma nova: um arquivo sem fim deixaria tudo lento. */
+const MAX_FALAS = 400;
+const MAX_FALA = 60_000;
+const MAX_TITULO = 60;
+/** Quantos arquivos ler ao mesmo tempo. */
+const JUNTOS = 16;
+const ID = /^\d{8}-\d{6}-[a-z0-9]{4}$/;
+export const ehIdDeConversa = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
+
+const dois = (n: number): string => String(n).padStart(2, '0');
+const novoIdDeConversa = (d: Date): string => `${d.getFullYear()}${dois(d.getMonth() + 1)}${dois(d.getDate())}-${dois(d.getHours())}${dois(d.getMinutes())}${dois(d.getSeconds())}-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
+
+const CUMPRIMENTO = /^(?:(?:oi+|ola|opa|e ai|eai|fala|salve|hey|bom dia|boa tarde|boa noite|tudo bem|beleza|blz)\b[\s,.!?]*)+/i;
+/** O começo do primeiro pedido que diz alguma coisa. "Oi, tudo bem?" não diz do que é a conversa. */
+export function tituloDe(falas: readonly FalaGuardada[]): string {
+  const minhas = falas.filter((f) => f.de === 'voce').slice(0, 3).map((f) => f.texto.replace(/\s+/g, ' ').trim());
+  const limpas = minhas.map((t) => { const r = t.slice(CUMPRIMENTO.exec(normalizar(t).length === t.length ? normalizar(t) : t)?.[0].length ?? 0).trim(); return r.length > 3 ? r : ''; });
+  const t = limpas.find((x) => x.split(' ').length > 2) ?? limpas.find(Boolean) ?? minhas.find(Boolean) ?? 'Conversa';
+  const curto = t.length <= MAX_TITULO ? t : `${t.slice(0, MAX_TITULO).replace(/\s+\S*$/, '')}…`;
+  return curto.charAt(0).toUpperCase() + curto.slice(1);
+}
+
+const frase = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+const conta = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 100 ? v : 0);
+const data = (v: unknown): string => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : '');
+
+/** Aceita só o que tem a forma certa. O arquivo é da pessoa, e ela pode ter mexido nele. */
+export function lerConversa(cru: string, id: string): ConversaGuardada | null {
+  let j: Partial<ConversaGuardada>;
+  try { j = JSON.parse(cru) as Partial<ConversaGuardada>; } catch { return null; }
+  if (!j || typeof j !== 'object' || !Array.isArray(j.falas)) return null;
+  const falas = j.falas.slice(0, MAX_FALAS + 2).flatMap((f): FalaGuardada[] => {
+    if (!f || (f.de !== 'voce' && f.de !== 'assistente') || typeof f.texto !== 'string') return [];
+    const fontes = (Array.isArray(f.fontes) ? f.fontes : []).slice(0, 8).filter((x) => typeof x?.titulo === 'string' && /^https?:\/\//.test(String(x.endereco))).map((x) => ({ titulo: x.titulo.slice(0, 200), endereco: x.endereco.slice(0, 2000) }));
+    return [{ de: f.de, texto: f.texto.slice(0, MAX_FALA), quando: data(f.quando), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}) }];
+  });
+  if (!falas.length) return null;
+  const mudadaEm = data(j.mudadaEm) || falas.at(-1)!.quando || new Date(0).toISOString();
+  return {
+    id, titulo: frase(j.titulo, 120).trim() || tituloDe(falas), criadaEm: data(j.criadaEm) || mudadaEm, mudadaEm, falas,
+    ...(j.renomeada === true ? { renomeada: true as const } : {}), ...(j.fixa === true ? { fixa: true as const } : {}), ...(j.externo === true ? { externo: true as const } : {}),
+  };
+}
+
+const resumir = (c: ConversaGuardada, trecho?: string): ResumoDeConversa => ({
+  id: c.id, titulo: c.titulo, mudadaEm: c.mudadaEm, falas: c.falas.length, ...(c.fixa ? { fixa: true as const } : {}), ...(c.externo ? { externo: true as const } : {}), ...(trecho ? { trecho } : {}),
+});
+const maisNovas = (a: ResumoDeConversa, b: ResumoDeConversa): number => Number(b.fixa ?? 0) - Number(a.fixa ?? 0) || b.mudadaEm.localeCompare(a.mudadaEm);
+
+/** Umas palavras em volta de onde a busca bateu. Nulo quando falta alguma palavra na conversa inteira. */
+function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; pontos: number } | null {
+  const titulo = normalizar(c.titulo);
+  const textos = c.falas.map((f) => normalizar(f.texto));
+  if (!palavras.every((p) => titulo.includes(p) || textos.some((t) => t.includes(p)))) return null;
+  let melhor = -1;
+  let tem = 0;
+  textos.forEach((t, i) => { const n = palavras.filter((p) => t.includes(p)).length; if (n > tem) { tem = n; melhor = i; } });
+  const pontos = palavras.filter((p) => titulo.includes(p)).length * 2 + tem;
+  if (melhor < 0) return { trecho: '', pontos };
+  // Sem acento e em minúsculas o texto pode mudar de tamanho: o lugar é aproximado, e basta.
+  const cru = c.falas[melhor]!.texto.replace(/\s+/g, ' ');
+  const onde = Math.max(0, normalizar(cru).indexOf(palavras.find((p) => textos[melhor]!.includes(p))!) - 40);
+  const pedaco = cru.slice(onde, onde + 140).trim();
+  return { trecho: `${onde > 0 ? '…' : ''}${pedaco}${onde + 140 < cru.length ? '…' : ''}`, pontos };
+}
+
+export interface Par { voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; externo?: boolean }
+
+/** O histórico: cada conversa em um arquivo, só neste aparelho. A que está aberta também fica na memória. */
+export class Conversas {
+  readonly eventos = new Eventos<{ mudou: null }>();
+  private resumos: Map<string, ResumoDeConversa> | null = null;
+  private lendo: Promise<Map<string, ResumoDeConversa>> | null = null;
+  private atual: ConversaGuardada | null = null;
+  private fila: Promise<unknown> = Promise.resolve();
+
+  /** `ligado`: a pessoa quer que as conversas fiquem guardadas. */
+  constructor(private readonly onde: Prateleira, private readonly ligado: () => boolean) {}
+
+  /** A conversa de agora, com o que já foi dito. Nula quando ela ainda não começou. */
+  get aberta(): Readonly<ConversaGuardada> | null { return this.atual; }
+
+  private naVez<T>(fn: () => Promise<T>): Promise<T> { const p = this.fila.then(fn, fn); this.fila = p.catch(() => undefined); return p; }
+  /** Espera o que ainda está indo para o disco. */
+  async assentar(): Promise<void> { await this.fila; }
+
+  nova(): void { if (this.atual) { this.atual = null; this.eventos.emitir('mudou', null); } }
+
+  /** Um pedido e a resposta dele. Só existe depois dos dois: um pedido cancelado não entra. */
+  anotar(p: Par): void {
+    const quando = p.quando.toISOString();
+    const antes = this.atual;
+    if (!antes || antes.falas.length >= MAX_FALAS) {
+      this.atual = { id: novoIdDeConversa(p.quando), titulo: '', criadaEm: quando, mudadaEm: quando, falas: [], ...(antes ? { titulo: `${antes.titulo.slice(0, 100)} (continuação)`, renomeada: true as const, ...(antes.externo ? { externo: true as const } : {}) } : {}) };
+    }
+    const c = this.atual!;
+    c.falas.push(
+      { de: 'voce', texto: tirarChaves(p.voce).slice(0, MAX_FALA), quando, ...(p.colados ? { colados: p.colados } : {}), ...(p.imagens ? { imagens: p.imagens } : {}) },
+      { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}) },
+    );
+    c.mudadaEm = quando;
+    if (p.externo) c.externo = true;
+    if (!c.renomeada && c.falas.length <= 6) c.titulo = tituloDe(c.falas);
+    if (this.ligado()) this.gravar(c);
+    this.eventos.emitir('mudou', null);
+  }
+
+  /** Tira o último pedido e a resposta, para a pessoa pedir de novo de outro jeito. */
+  tirarUltimo(): void {
+    const c = this.atual;
+    if (!c || c.falas.length < 2) return;
+    c.falas.splice(-2);
+    if (!c.falas.length) { this.atual = null; void this.sumir(c.id); } else if (this.ligado()) this.gravar(c);
+    this.eventos.emitir('mudou', null);
+  }
+
+  private gravar(c: ConversaGuardada): void {
+    const texto = JSON.stringify(c, null, 1);
+    this.resumos?.set(c.id, resumir(c));
+    void this.naVez(() => this.onde.guardar(c.id, texto)).catch((e: unknown) => console.error('[conversas] Não consegui guardar:', e instanceof Error ? e.name : 'erro'));
+  }
+  private async sumir(id: string): Promise<void> {
+    this.resumos?.delete(id);
+    await this.naVez(() => this.onde.apagar(id));
+  }
+
+  private async ler(id: string): Promise<ConversaGuardada | null> {
+    if (!ehIdDeConversa(id)) return null;
+    if (this.atual?.id === id) return this.atual;
+    const cru = await this.naVez(() => this.onde.ler(id));
+    return cru === null ? null : lerConversa(cru, id);
+  }
+
+  private async cada(fn: (c: ConversaGuardada) => void): Promise<void> {
+    await this.fila;
+    const ids = (await this.onde.ids()).filter(ehIdDeConversa);
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(JUNTOS, ids.length) }, async () => {
+      while (i < ids.length) {
+        const id = ids[i++]!;
+        const cru = await this.onde.ler(id).catch(() => null);
+        const c = cru === null ? null : lerConversa(cru, id);
+        if (c) fn(c);
+      }
+    }));
+  }
+
+  private indice(): Promise<Map<string, ResumoDeConversa>> {
+    if (this.resumos) return Promise.resolve(this.resumos);
+    // Duas telas abrindo o histórico ao mesmo tempo leem a pasta uma vez só.
+    this.lendo ??= (async () => {
+      const m = new Map<string, ResumoDeConversa>();
+      await this.cada((c) => m.set(c.id, resumir(c)));
+      if (this.atual && this.ligado()) m.set(this.atual.id, resumir(this.atual));
+      this.resumos = m;
+      return m;
+    })().finally(() => { this.lendo = null; });
+    return this.lendo;
+  }
+
+  async quantas(): Promise<number> { return (await this.indice()).size; }
+
+  /** `dia`, como "2026-12-30", no horário de quem usa. Com busca, as que mais combinam primeiro; sem ela, as fixas e depois as mais novas. */
+  async listar({ busca = '', dia = '', max = 200 }: { busca?: string; dia?: string; max?: number } = {}): Promise<ResumoDeConversa[]> {
+    const doDia = (r: ResumoDeConversa): boolean => { if (!dia) return true; const d = new Date(r.mudadaEm); return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}` === dia; };
+    // Sem o fim da palavra, "reuniões" acha "reunião".
+    const palavras = [...new Set(palavrasDe(busca).map((p) => (p.length > 6 ? p.slice(0, -2) : p)))];
+    if (!palavras.length) return busca.trim() ? [] : [...(await this.indice()).values()].filter(doDia).sort(maisNovas).slice(0, max);
+    await this.indice();
+    const achadas: Array<{ r: ResumoDeConversa; pontos: number }> = [];
+    await this.cada((c) => { const a = procurar(c, palavras); if (a) achadas.push({ r: resumir(c, a.trecho), pontos: a.pontos }); });
+    return achadas.filter((x) => doDia(x.r)).sort((a, b) => b.pontos - a.pontos || maisNovas(a.r, b.r)).slice(0, max).map((x) => x.r);
+  }
+
+  /** Só lê, sem mudar qual está aberta. */
+  async ver(id: string): Promise<Readonly<ConversaGuardada> | null> { return this.ler(id); }
+
+  /** Volta para uma conversa guardada: o que for dito daqui para a frente entra nela. */
+  async abrir(id: string): Promise<Readonly<ConversaGuardada> | null> {
+    const c = await this.ler(id);
+    if (!c) return null;
+    this.atual = c;
+    this.eventos.emitir('mudou', null);
+    return c;
+  }
+
+  private async mexer(id: string, fn: (c: ConversaGuardada) => void): Promise<boolean> {
+    const c = await this.ler(id);
+    if (!c) return false;
+    fn(c);
+    // Com o histórico desligado, a conversa de agora só existe na memória: dar nome a ela não a leva para o disco.
+    if (this.ligado() || (await this.indice()).has(id)) this.gravar(c);
+    this.eventos.emitir('mudou', null);
+    return true;
+  }
+  renomear(id: string, titulo: string): Promise<boolean> {
+    const t = titulo.replace(/\s+/g, ' ').trim().slice(0, 120);
+    return t ? this.mexer(id, (c) => { c.titulo = t; c.renomeada = true; }) : Promise.resolve(false);
+  }
+  fixar(id: string, sim: boolean): Promise<boolean> { return this.mexer(id, (c) => { if (sim) c.fixa = true; else delete c.fixa; }); }
+
+  /** Devolve como voltar atrás. Nulo quando ela não existe. */
+  async apagar(id: string): Promise<(() => void) | null> {
+    const c = await this.ler(id);
+    if (!c) return null;
+    if (this.atual?.id === id) this.atual = null;
+    await this.sumir(id);
+    this.eventos.emitir('mudou', null);
+    return () => { this.gravar(c); this.eventos.emitir('mudou', null); };
+  }
+
+  /** Sem volta: só sai de um clique que diz isso. */
+  async apagarTodas(): Promise<number> {
+    const ids = (await this.naVez(() => this.onde.ids())).filter(ehIdDeConversa);
+    this.atual = null;
+    for (const id of ids) await this.sumir(id);
+    this.eventos.emitir('mudou', null);
+    return ids.length;
+  }
+}
+
+/** Guarda só enquanto o programa está aberto, para a demonstração e os testes. */
+export class PrateleiraNaMemoria implements Prateleira {
+  readonly tudo = new Map<string, string>();
+  async ids(): Promise<string[]> { return [...this.tudo.keys()]; }
+  async ler(id: string): Promise<string | null> { return this.tudo.get(id) ?? null; }
+  async guardar(id: string, texto: string): Promise<void> { this.tudo.set(id, texto); }
+  async apagar(id: string): Promise<void> { this.tudo.delete(id); }
+}
+
+/** O que a pessoa mandou junto e não ficou guardado, como "um texto colado e 2 imagens". */
+export const oQueFaltou = (f: Pick<FalaGuardada, 'colados' | 'imagens'>): string =>
+  [f.colados ? `${f.colados === 1 ? 'um texto colado' : `${f.colados} textos colados`}` : '', f.imagens ? `${f.imagens === 1 ? 'uma imagem' : `${f.imagens} imagens`}` : ''].filter(Boolean).join(' e ');
+
+/** O título como nome de arquivo, em qualquer sistema. */
+export const nomeDeArquivo = (titulo: string): string => titulo.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '') || 'conversa';
+
+/** As últimas falas do jeito que a IA lê. Ela fica sabendo do que não foi guardado, para não fingir que ainda vê. */
+export function paraAIa(c: Readonly<ConversaGuardada>, pedidos: number): Mensagem[] {
+  return c.falas.slice(-2 * pedidos).map((f): Mensagem => (f.de === 'assistente'
+    ? { papel: 'assistente', texto: f.texto, chamadas: [], ...(f.por ? { por: f.por } : {}) }
+    : { papel: 'usuario', texto: oQueFaltou(f) ? `${f.texto}\n\n(Aqui a pessoa mandou ${oQueFaltou(f)}, que não ficou guardado nesta conversa.)`.trim() : f.texto }));
+}
+
+/** A conversa em um texto que abre em qualquer lugar. */
+export function emTexto(c: Pick<ConversaGuardada, 'titulo' | 'falas'>, nome: string): string {
+  const linhas = c.falas.flatMap((f) => [`**${f.de === 'voce' ? 'Você' : nome}**${f.quando ? `, ${new Date(f.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}`, '', f.texto, ...(f.fontes?.length ? ['', ...f.fontes.map((x) => `- [${x.titulo.replace(/[[\]]/g, '')}](${x.endereco})`)] : []), '']);
+  return `# ${c.titulo}\n\n${linhas.join('\n')}`;
+}
