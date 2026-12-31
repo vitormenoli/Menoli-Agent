@@ -33,6 +33,9 @@ describe('o que a pessoa escreveu depois de menoli', () => {
     expect(lerArgumentos(['agentes parados?'])).toMatchObject({ fazer: 'pedido' });
     for (const a of ['--ajuda', '--help', '-h', '/?']) expect(lerArgumentos([a])).toEqual({ fazer: 'ajuda' });
     expect(lerArgumentos(['--versao'])).toEqual({ fazer: 'versao' });
+    expect(lerArgumentos(['-c'])).toEqual({ fazer: 'conversa', continuar: true });
+    expect(lerArgumentos(['--continuar', 'e', 'agora'])).toEqual({ fazer: 'pedido', texto: 'e agora', entrada: false, continuar: true });
+    expect(lerArgumentos(['-c', 'agentes'])).toMatchObject({ fazer: 'erro' });
     expect(lerArgumentos(['--apaga'])).toMatchObject({ fazer: 'erro' });
     expect(lerArgumentos(['-'])).toMatchObject({ fazer: 'erro' });
   });
@@ -73,11 +76,11 @@ describe('a conversa pelo terminal', () => {
     const fechou = new Promise<number>((ok) => ws.on('close', ok));
     return { ws, chegou, abriu, fechou, mandar: (m: DoTerminal) => ws.send(JSON.stringify(m)) };
   };
-  const entrar = async () => {
+  const entrar = async (mais: { continuar?: true } = {}) => {
     const c = ligar();
     await c.abriu;
-    c.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho });
-    await esperar(() => expect(c.chegou[0]).toMatchObject({ tipo: 'pronto' }));
+    c.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho, ...mais });
+    await esperar(() => expect(c.chegou.find((m) => m.tipo === 'pronto')).toBeDefined());
     return c;
   };
 
@@ -142,6 +145,32 @@ describe('a conversa pelo terminal', () => {
     await esperar(() => { const r = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 's'); expect(r?.tipo === 'resposta' && r.texto).toMatch(/código 0[^]*oi/); });
     expect(instrucoes[0]).toContain(`Ela está na pasta ${trabalho}`);
     c.ws.close(); outro.ws.close();
+  }, 30_000);
+
+  it('continua a última conversa da pasta, e /projeto faz ela seguir o AGENTS.md', async () => {
+    writeFileSync(join(trabalho, 'AGENTS.md'), 'Fale sempre dos testes antes.');
+    const falou = async (c: Awaited<ReturnType<typeof entrar>>, id: string, texto: string) => { c.mandar({ tipo: 'falar', id, texto }); await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === id)).toBe(true)); };
+    const pronto = (c: Awaited<ReturnType<typeof entrar>>) => c.chegou.find((m) => m.tipo === 'pronto');
+    const a = await entrar();
+    expect(pronto(a)).toMatchObject({ guia: 'AGENTS.md' });
+    expect(pronto(a)).not.toHaveProperty('continua');
+    await falou(a, 'c1', 'cria uma tarefa lavar o carro azul');
+    a.mandar({ tipo: 'projeto' });
+    await esperar(() => expect(a.chegou.at(-1)).toMatchObject({ tipo: 'projeto', texto: expect.stringContaining('Vou seguir o AGENTS.md') as string }));
+    const [p] = deposito.ler().projetos;
+    expect(p).toMatchObject({ pasta: trabalho, seguirGuia: true });
+    expect(deposito.ler().config.pastasBusca).toContain(trabalho);
+    a.mandar({ tipo: 'projeto' });
+    await esperar(() => expect(a.chegou.at(-1)).toMatchObject({ texto: expect.stringContaining('já é do projeto') as string }));
+    a.ws.close();
+    await a.fechou;
+    const b = await entrar({ continuar: true });
+    expect(pronto(b)).toMatchObject({ projeto: p!.nome, continua: { titulo: 'Cria uma tarefa lavar o carro azul' } });
+    expect(pronto(b)).not.toHaveProperty('guia');
+    await falou(b, 'c2', 'cria uma tarefa encher o pneu');
+    expect((await app.conversas.listar({ pasta: trabalho }))[0]).toMatchObject({ falas: 4, projeto: p!.id });
+    expect(app.conversas.aberta).toBeNull();
+    b.ws.close();
   }, 30_000);
 
   it('uma pasta que não existe não derruba a conversa, e tem um limite de terminais', async () => {

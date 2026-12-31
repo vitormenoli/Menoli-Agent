@@ -54,6 +54,15 @@ describe('datas', () => {
   });
 });
 
+describe('conectores', () => {
+  it.each([
+    ['desliga o conector Contas', 'mudar_conector', { nome: 'Contas', ligar: false }],
+    ['liga o conector do GitHub', 'mudar_conector', { nome: 'GitHub', ligar: true }],
+    ['quais conectores eu tenho?', 'ver_conectores', {}],
+  ])('%s', (t, acao, args) => { expect(p(t)).toEqual({ acao, args }); });
+  it('o que vem depois de ligar é para a IA', () => { expect(interpretarVarios('liga o conector do Notion e cria uma nota de comprar tinta', agora)).toBeNull(); });
+});
+
 describe('intenções', () => {
   it.each([
     ['abre o YouTube', 'abrir_site', { site: 'youtube' }],

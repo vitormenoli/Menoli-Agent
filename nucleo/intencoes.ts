@@ -26,6 +26,7 @@ import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
 import { interpretarConsulta } from './consultas';
+import { interpretarPrevia } from './previa';
 import { interpretarInternet } from './internet';
 import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
@@ -230,6 +231,9 @@ const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para)
 /** "Meu aniversário é dia 5 de março" é um fato: só a hora, ou um "amanhã", faz disso um lembrete. */
 const temPrazo = (t: string, agora: Date): boolean => { const q = extrairQuando(t, agora); return !!q && (!q.data || !!q.comHora); };
 /** "O que eu tenho amanhã", "minha agenda da semana que vem". "O que tem amanhã" sozinho pode ser na TV, então não entra. */
+const QUE_EU_FIZ = '(?:(?:voce|vc|tu) )?(?:fez|mudou|mexeu|criou)(?: (?:agora|ai|nisso|nesse pedido|no (?:ultimo|meu) pedido))?';
+/** O pedido inteiro, e não só a última ação dele. */
+const DESFAZ_TUDO = new RegExp(`^(?:(?:desfaz|desfaca|desfazer|reverte|reverta|volta|volte|volta atras)(?: (?:em|com))? tudo(?: isso| atras)?(?: (?:o )?que ${QUE_EU_FIZ})?|(?:desfaz|desfaca|desfazer|reverte|reverta) (?:o que ${QUE_EU_FIZ}|(?:todas )?(?:as|essas|suas|as suas) (?:mudancas|alteracoes)(?: que ${QUE_EU_FIZ})?|(?:o|esse|meu|o meu) (?:ultimo )?pedido(?: (?:inteiro|todo))?))$`);
 const AGENDA_DE = new RegExp(`^(?:(?:e|ei|oi|entao|me (?:diz|fala|mostra)|diz|fala|mostra|ve|olha)[, ]+)*(?:(?:o que|oq|que|quais compromissos|qual compromisso) (?:e que )?(?:(?:eu|a gente) )?(?:(?:tenho|temos|vou ter)(?: (?:marcado|agendado|na agenda|de compromisso|(?:pra|para) fazer))*|(?:tem|ta|esta) (?:marcado|agendado|na (?:minha )?agenda))|(?:(?:eu )?tenho )(?:algo|alguma coisa|algum compromisso|compromisso)(?: (?:marcado|marcada))?|(?:(?:como|qual|quais) (?:ta|esta|e|fica) )?(?:a )?minha agenda) (${PERIODO_DITO})$`);
 const HORAS = /^(?:(?:e|ei|oi|opa|mas|entao|agora|ai|vc|voce|sabe|ve|olha|me|pode|consegue|diz|dizer|fala|falar|conta|contar|informa|por favor|pfv)[, ]+)*(?:que horas? (?:ja )?(?:sao|e|tem|deu)|que horas|quantas horas sao|as horas|a hora(?: certa| exata)?|que dia (?:da semana )?(?:e|eh) hoje|hoje e que dia(?: da semana)?)(?:[, ]+(?:agora|hoje|mesmo|ai|aqui|ja|por favor|pfv|exatamente|certinho|nesse momento|neste momento))*$/;
 
@@ -258,6 +262,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (outroDia) return { acao: 'meu_dia', args: /\bhoje$/.test(outroDia) ? {} : { quando: outroDia } };
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
+  if (DESFAZ_TUDO.test(n)) return { acao: 'desfazer', args: { tudo: 'sim' } };
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
 
   const gravacao = interpretarGravacao(texto);
@@ -265,6 +270,11 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const captura = interpretarCaptura(texto);
   if (captura) return captura;
+
+  // Direto, porque a IA não pode mexer nisso depois de ler algo de fora, e a resposta de um conector é de fora.
+  const conector = /^(des)?(?:liga|ligue|ligar|ativa|ative|ativar) (?:o |meu |o meu )?conector (?:d[oae] )?/.exec(n);
+  if (conector) { const nome = limparPontas(texto.slice(conector[0].length)); if (nome && nome.length <= 60) return { acao: 'mudar_conector', args: { nome, ligar: !conector[1] } }; }
+  if (/^(?:quais|que|mostra|lista) (?:sao )?(?:os |meus |os meus )?conectores(?: (?:que )?(?:eu )?(?:tenho|estao ligados))?$/.test(n)) return { acao: 'ver_conectores', args: {} };
 
   const ditado = interpretarDitado(texto);
   if (ditado) return ditado;
@@ -379,6 +389,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const daVigia = interpretarVigia(texto, n);
   if (daVigia) return daVigia;
+  const daPrevia = interpretarPrevia(texto);
+  if (daPrevia) return daPrevia;
   const daJanela = interpretarJanela(texto, n);
   if (daJanela) return daJanela;
 
@@ -470,9 +482,13 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
  * são entendidas por regra; se sobrar alguma, a frase inteira vai para a IA.
  */
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
-  const pedidos = varios(entrada, agora, recente);
+  // "Usa a tela: escreve Ana no nome, pesquisa e marca a caixa": as partes só fazem sentido juntas.
+  const pedidos = varios(entrada, agora, recente) ?? [interpretarMaozinha(entrada)].filter((p) => p !== null);
+  if (!pedidos.length) return null;
+  // "Liga o conector do Notion e cria uma nota": a nota é lá, e só a IA sabe chamar as ações dele.
+  if (pedidos.length > 1 && pedidos.some((p) => p.acao === 'mudar_conector')) return null;
   // "Abre o YouTube e pausa o vídeo": nenhum programa se chama assim. O pedido inteiro é para a mãozinha.
-  return pedidos?.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos?.flatMap(comSites) ?? null;
+  return pedidos.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos.flatMap(comSites);
 }
 const DEPOIS_DE_ABRIR = /(?:,| e| depois) (?:clica|clique|aperta|aperte|pausa|pause|despausa|escreve|escreva|digita|digite|rola|role|arrasta|arraste|preenche|preencha|seleciona|selecione|curte|curta|joga|jogue|da (?:um )?(?:play|clique|duplo clique)|faz|faca)\b/;
 

@@ -1,21 +1,30 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { enterManda, lerColagem, MAX_ESCRITO } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
-import { comecoParecido } from '../../nucleo/texto';
+import { comecoParecido, ordemDeFala } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
+import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
-import { acao, configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
+import { Voltar } from './Voltar';
+import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, fecharRecado, mudarPlano, recado, useEstado, type Enviado } from '../estado';
+import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
 import { Configuracoes } from './Configuracoes';
+import { Paginas, PreviaAoLado } from './Previa';
 import { Icone } from './Icones';
+import { PainelCelular } from './EsteCelular';
+import { ComQuem } from './MeuPc';
 import { PainelDia, PainelPc, PainelRegistro } from './Paineis';
 import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
-import { Fontes, Fotos, Janela, Medidor, Opinioes } from './Pecas';
+import { JanelaDeConversas } from './Conversas';
+import { Fila, MenuDoCampo, useMenuDoCampo } from './Atalhos';
+import { Etapas, Fontes, Fotos, Medidor, Opinioes } from './Pecas';
+import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
@@ -95,21 +104,30 @@ function Legenda() {
   const fontes = useEstado((s) => (resposta ? s.fontes[resposta.id] : undefined));
   const fotos = useEstado((s) => (resposta ? s.fotos[resposta.id] : undefined));
   const opinioes = useEstado((s) => (resposta ? s.opinioes[resposta.id] : undefined));
+  const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
+  const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
+  const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
+  const andando = resposta?.pronta === false && servidor !== 'dormindo';
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes ? ' longa' : ''}`} ref={caixa} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} role="status">
           <Fotos lista={fotos} />
-          <Texto texto={resposta.texto.replace(/\*\*/g, '')} />
+          <Etapas lista={etapas} andando={andando} />
+          <Texto texto={resposta.texto} />
+          <Paginas lista={paginas} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} />
+          {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={aprovarPlano}>Pode fazer</button><button onClick={mudarPlano}>Mudar o plano</button></p>}
+          {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
         : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}
       {microfoneMudo && servidor === 'dormindo' && <div className="mic-mudo" role="status"><b>Seu microfone está no mudo</b>{microfoneMudo}. Ligue o som nele para eu te ouvir.</div>}
       {carregandoVoz && <p className="autor" role="status">Carregando a voz…</p>}
+      {resposta?.pronta && <Voltar id={resposta.id} />}
       {resposta?.por && <p className="autor">{resposta.por}{resposta.custo ? `, US$ ${resposta.custo.toFixed(4)}` : ''}</p>}
     </div>
   );
@@ -118,6 +136,7 @@ function Legenda() {
 /** Só existe quando ele ouve de algum jeito. */
 const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado === true && s.retrato.config.voz.ouvir !== 'desligado');
 
+const NO_CELULAR = ['Resumo do meu dia', 'Abre o YouTube', 'Me lembra de beber água daqui a 1 hora', 'Como está a bateria?'];
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
 /** Fica na tela enquanto o modo gravação está ligado, com o tempo que vai para as marcas. */
@@ -197,10 +216,11 @@ function FaixaJogo() {
 
 function FaixaLeitura({ voz }: { voz: ControleDeVoz }) {
   const l = useEstado((s) => s.leitura);
+  const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
   if (!l) return null;
   return (
     <div className="lendo" role="region" aria-label="Leitura em voz alta">
-      <span><b>{l.titulo}</b>{l.fora && !l.lendo ? 'Com esta voz, o texto sai do seu PC.' : `${l.lendo ? 'Lendo' : 'Em pausa'}, ${Math.min(100, Math.round((l.feito / l.total) * 100))}%`}</span>
+      <span><b>{l.titulo}</b>{l.fora && !l.lendo ? `Com esta voz, o texto sai do seu ${noCelular ? 'celular' : 'PC'}.` : `${l.lendo ? 'Lendo' : 'Em pausa'}, ${Math.min(100, Math.round((l.feito / l.total) * 100))}%`}</span>
       <button onClick={() => (l.lendo ? voz.pausarLeitura() : voz.continuarLeitura(true))}>{l.lendo ? 'Pausar' : l.fora ? 'Ler assim mesmo' : 'Continuar'}</button>
       <button onClick={() => voz.pararLeitura()}>Parar</button>
       <i style={{ transform: `scaleX(${l.feito / l.total})` }} />
@@ -235,6 +255,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const [texto, setTexto] = useState('');
   const estado = useEstado(estadoVisual);
   const escutando = useEstado((s) => s.escutando);
+  const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
   const semFalas = useEstado((s) => s.falas.length === 0);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
@@ -245,6 +266,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const [anexos, setAnexos] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null);
+  const [cursor, setCursor] = useState(0);
   const [soltando, setSoltando] = useState(false);
   const seletor = useRef<HTMLInputElement>(null);
   const token = useMemo(() => (__DEMO__ ? 'demo' : pegarToken()), []);
@@ -252,14 +274,34 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const podeMandar = texto.trim() !== '' || anexos.length > 0 || arquivos.prontos.length > 0;
   // O campo cresce com o texto. O limite de altura fica no estilo.
   useLayoutEffect(() => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; }, [texto]);
+  const pedir = (escrito: string, junto: string[] = [], vistos: Enviado[] = []) => {
+    const { leitura } = useEstado.getState();
+    if (!leitura) voz.falante.calar();
+    if (!voz.pedir(escrito, false, junto, vistos) && leitura) voz.falante.calar();
+  };
+  const trocar = (novo: string, onde: number) => {
+    setTexto(novo); setCursor(onde);
+    requestAnimationFrame(() => { campo.current?.focus(); campo.current?.setSelectionRange(onde, onde); });
+  };
+  const menu = useMenuDoCampo(texto, cursor, trocar, (t) => mandarOuEsperar(t));
+  const mandando = useRef(pedir);
+  mandando.current = pedir;
+  useEffect(() => { const largar = cuidarDaFila((x) => mandando.current(x.texto, x.anexos, x.vistos)); return largar; }, []);
+  /** Escrever não interrompe: o pedido novo espera a vez dele. Falar por cima continua interrompendo. */
+  const mandarOuEsperar = (escrito: string, junto: string[] = [], vistos: Enviado[] = []): boolean => {
+    const s = useEstado.getState();
+    if (!trabalhando(s) || s.leitura) { pedir(escrito, junto, vistos); return true; }
+    if (!junto.length && !vistos.length && ordemDeFala(escrito) === 'parar') { voz.interromper(); return true; }
+    if (porNaFila(escrito, junto, vistos)) return true;
+    setAviso(`Já tem ${MAX_NA_FILA} pedidos na fila. Tire um ou espere eu terminar.`);
+    return false;
+  };
   const mandar = () => {
     if (!podeMandar) return;
     // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
     if (useEstado.getState().ligado !== 'sim') return setAviso('Estou sem conexão com o programa. Tente de novo em instantes.');
     if (arquivos.andando) return setAviso('Ainda estou vendo o que você mandou. Espere só um pouco.');
-    const { leitura } = useEstado.getState();
-    if (!leitura) voz.falante.calar();
-    if (!voz.pedir(texto, false, anexos, arquivos.prontos) && leitura) voz.falante.calar();
+    if (!mandarOuEsperar(texto, anexos, arquivos.prontos)) return;
     setTexto(''); setAnexos([]); arquivos.limpar(); setAviso('');
   };
   // "Lê o que eu colei" também vale falando, com o texto ainda no campo ou já mandado.
@@ -268,6 +310,15 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     if (anexos.length) useEstado.setState({ colado: { texto: anexos.join('\n\n'), aqui: true } });
     else if (colado?.aqui) useEstado.setState({ colado: { ...colado, aqui: false } });
   }, [anexos]);
+  // "Corrigir" devolve o último pedido para cá.
+  const rascunho = useEstado((s) => s.rascunho);
+  useEffect(() => {
+    if (!rascunho) return;
+    setTexto(rascunho.texto); setAnexos(rascunho.anexos);
+    useEstado.setState({ rascunho: null });
+    // Depois que a janela da conversa fecha: enquanto ela está aberta, o campo não recebe o foco.
+    setTimeout(() => campo.current?.focus());
+  }, [rascunho]);
   const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     // O Word e o Excel copiam o texto e uma foto dele: quando tem texto, é o texto que vale.
     if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); return arquivos.receber(e.clipboardData.files); }
@@ -309,19 +360,26 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   }, [voz]);
   return (
     <div className="comando">
-      {semFalas && <div className="sugestoes">{SUGESTOES.map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
+      {noCelular && <ComQuem />}
+      <NoProjeto />
+      {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
       {arquivos.lista.length > 0 && <Arquivos lista={arquivos.lista} aoTirar={arquivos.tirar} />}
+      <Fila aoTirar={(x) => tirarDaFila(x.id)}
+        aoEditar={(x) => { tirarDaFila(x.id); setAnexos([...anexos, ...x.anexos]); const novo = [texto.trim(), x.texto].filter(Boolean).join('\n\n'); trocar(novo, novo.length); }}
+        aoMandar={(x) => { tirarDaFila(x.id); useEstado.setState({ filaParada: '' }); pedir(x.texto, x.anexos, x.vistos); }} />
       {soltando && <div className="soltar"><b>Solte aqui</b><span>Imagem, vídeo, áudio ou texto</span></div>}
       <form onSubmit={(e) => { e.preventDefault(); mandar(); }}>
+        <MenuDoCampo m={menu} />
         <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
-        <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
-          onKeyDown={(e) => { if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+        <textarea ref={campo} rows={1} value={texto} onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} {...menu.campo} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
+          onKeyDown={(e) => { if (menu.tecla(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
         {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
+        {ocupado && podeMandar && estado !== 'falando' && <button className="enviar" aria-label="Pôr na fila" title="Mando quando terminar este"><Icone n="enviar" /></button>}
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
           : <button className="enviar" aria-label="Enviar" disabled={!podeMandar}><Icone n="enviar" /></button>}
@@ -343,6 +401,7 @@ function Confirmacao() {
     <div className="veu forte" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); responder(false); } }}>
       <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
         <h2 id="conf-t">{p.titulo}?</h2>
+        {p.onde && <p className="onde">No seu PC, {p.onde}</p>}
         {p.motivo && <p className="motivo">{p.motivo}</p>}
         <pre id="conf-d">{p.detalhe}</pre>
         <footer>
@@ -353,27 +412,6 @@ function Confirmacao() {
         {!p.agente && <i className="prazo" key={p.id} />}
       </section>
     </div>
-  );
-}
-
-function Conversa() {
-  const falas = useEstado((s) => s.falas);
-  const fontes = useEstado((s) => s.fontes);
-  const fotos = useEstado((s) => s.fotos);
-  const opinioes = useEstado((s) => s.opinioes);
-  const nome = useEstado((s) => s.retrato?.config.nome);
-  const fim = useRef<HTMLDivElement>(null);
-  // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
-  useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length]);
-  return (
-    <Janela titulo="Conversa" estreita>
-      <div className="rolar conversa">
-        {!falas.length && <p className="nada">Nada por aqui ainda. O que vocês conversarem aparece nesta janela.</p>}
-        {falas.map((f) => <article key={f.id} className={f.de}><b>{f.de === 'voce' ? 'Você' : nome}</b>{f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}<Opinioes lista={opinioes[f.id]} /><Fotos lista={fotos[f.id]} /><Fontes lista={fontes[f.id]} />{f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}{f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}</article>)}
-        <div ref={fim} />
-      </div>
-      <footer className="rodape"><button onClick={() => { enviar({ tipo: 'nova_conversa' }); useEstado.setState({ falas: [], fontes: {}, fotos: {}, opinioes: {}, gasto: 0 }); }}>Começar conversa nova</button></footer>
-    </Janela>
   );
 }
 
@@ -396,6 +434,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const gasto = useEstado((s) => s.gasto);
   const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const mutado = useMutado();
+  const previa = useEstado((s) => s.previa);
   const [gaveta, setGaveta] = useState(false);
   const [passosEscondidos, esconderPassos] = useState(false);
   const [reuniaoEscondida, esconderReuniao] = useState(false);
@@ -417,7 +456,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {!roteiro && <Palco />}
       {!retrato && <Espera />}
       {retrato && (
-        <div className={`tela${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
+        <div className={`tela${previa ? ' com-previa' : ''}${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
           <header className="topo">
             <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
@@ -435,7 +474,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <AvisoDoVideo />
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
-              <button aria-label="Conversa" title="Conversa" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
+              <button aria-label="Conversas" title="Conversas" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
               {window.menoliApp?.mini && <button aria-label="Modo mini" title="Modo mini: fico pequeno no canto da tela" onClick={() => window.menoliApp!.mini!('mini')}><Icone n="mini" /></button>}
               <button aria-label="Configurações" title="Configurações" onClick={() => useEstado.setState({ janela: 'config' })}><Icone n="ajustes" /></button>
               <button className="so-celular" aria-label="Painéis" aria-expanded={gaveta} onClick={() => setGaveta(!gaveta)}><Icone n="painel" /></button>
@@ -457,13 +496,14 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
-          <aside className="lado direito"><PainelPc /><PainelRegistro /></aside>
+          {previa && <PreviaAoLado p={previa} />}
+          <aside className="lado direito">{retrato.aparelho ? <PainelCelular /> : <PainelPc />}<PainelRegistro /></aside>
           <BolinhaDosLimites />
           {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="../#baixar">Baixe o aplicativo</a> para usar de verdade.</p>}
         </div>
       )}
       {janela === 'config' && <Configuracoes />}
-      {janela === 'conversa' && <Conversa />}
+      {janela === 'conversa' && <JanelaDeConversas />}
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />

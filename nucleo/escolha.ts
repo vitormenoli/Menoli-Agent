@@ -1,4 +1,5 @@
 import type { Ferramenta } from './ferramentas/registro';
+import { MARCAR_ETAPAS } from './etapas';
 import type { DescricaoFerramenta } from './provedores/tipos';
 import { normalizar } from './texto';
 
@@ -64,6 +65,9 @@ const PELO_TIPO: Array<[RegExp, string]> = [
 ];
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
+/** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
+const VARIAS_PARTES = /\b(?:depois|em seguida|por fim|passo a passo|etapas?|para cada|cada (?:um|uma)|todos os|todas as)\b/;
+const COMPRIDO = 220;
 const DE_AGENTE = /\b(?:cri\w+|faz\w*|fac\w+|mont\w+|nov[oa]|quero|adiciona\w*)\b[^.]{0,30}\bagentes?\b/;
 
 const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
@@ -103,6 +107,8 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:maos?|webcam|cameras?|gestos?)\b/, 'mao camera'],
   [/\b(?:me ve|me vendo|me olha|me enxerga|olha (?:pra|para) mim|segurando|mostrando|minha (?:cara|roupa|camisa|camiseta|aparencia|mesa)|meu (?:rosto|cabelo|look|quarto|cenario|setup))\b/, 'camera webcam olhar'],
   [/\b(?:reuniao|reunioes|call|chamada|ligacao|aula|palestra|entrevista)\b/, 'reuniao anotar escrito'],
+  [/\b(?:tir(?:a|e|ar)|desmarca\w*|remove\w*)\b.*\b(?:reuniao|consulta|compromisso|agenda|lembrete|alarme)\b/, 'cancelar compromisso lembrete'],
+  [/\b(?:decidid\w+|combinad\w+|ficou de|falaram|disseram)\b/, 'ler reuniao'],
   [/\b(?:afazer\w*|pendencia\w*|lista de compras|comprar)\b/, 'tarefa'],
   [/\b(?:modo|atalhos?|rotinas?)\b/, 'rotina rodar apagar listar'],
   [/\b(?:jogar fora|joga fora|sujeira|limpeza|geral|ench\w+|ocupa\w*|vazias)\b/, 'faxina espaco apagar'],
@@ -142,7 +148,12 @@ function ficha(f: Ferramenta): Map<string, number> {
   return m;
 }
 
-const tamanho = (f: DescricaoFerramenta): number => JSON.stringify({ n: f.nome, d: f.descricao, p: f.parametros }).length;
+const tamanhos = new WeakMap<object, number>();
+const tamanho = (f: DescricaoFerramenta): number => {
+  let n = tamanhos.get(f);
+  if (n === undefined) tamanhos.set(f, (n = JSON.stringify({ n: f.nome, d: f.descricao, p: f.parametros }).length));
+  return n;
+};
 
 /** As ferramentas de um pedido e as que ficaram guardadas. `abertas` é a lista do pedido anterior da mesma conversa; `usadas`, as que a IA chamou, da mais nova para a mais antiga; `citadas`, um texto que manda usar alguma pelo nome. */
 export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; antes?: string; abertas?: readonly string[]; usadas?: readonly string[]; citadas?: string; local?: boolean }): { abertas: Ferramenta[]; guardadas: Ferramenta[] } {
@@ -164,7 +175,9 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : [])].join(' ');
+  const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
+    // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
+    ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
   const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);
@@ -172,13 +185,18 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
 
   // A IA reaproveita o que já leu enquanto o começo do pedido é igual. Então a conversa segue com a mesma lista, e o que falta entra no fim, de uma vez.
   if (p.abertas?.length) {
-    const vai = new Set(pelosNomes(p.abertas));
-    const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, notas[0]!.nota * minimo);
+    // Com muitos conectores a conta de cada palavra sobe, e uma só, perdida na descrição de duas ferramentas, não pode bastar.
+    const umaPalavra = Math.log(1 + todas.length / 2) + 0.01;
+    const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, umaPalavra, notas[0]!.nota * minimo);
     // Se as duas que mais combinam já estão abertas, a lista fica como está: mudar uma só já faz muito modelo local reler tudo.
-    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !vai.has(x.f));
-    const fortes = falta ? notas.slice(0, FORTES).filter(forte(0.35)).map((x) => x.f) : [];
-    for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
-    if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
+    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !p.abertas!.includes(x.f.nome));
+    // Perto do limite, entram só as que mais combinam: ainda é bem melhor do que recomeçar.
+    for (const quantasFortes of falta ? [FORTES, 4, 2] : [0]) {
+      const vai = new Set(pelosNomes(p.abertas));
+      const fortes = notas.slice(0, quantasFortes).filter(forte(0.35)).map((x) => x.f);
+      for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
+      if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
+    }
   }
 
   const vai = new Set([...pelosNomes(SEMPRE), ...pelosNomes(p.usadas?.slice(0, 8) ?? []), ...citadas]);
@@ -194,13 +212,24 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   return separar(comPares(vai));
 }
 
-const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins' };
+const GRUPOS: Record<Ferramenta['grupo'], string> = { dia: 'dia e rotinas', arquivos: 'arquivos e mídia', pc: 'PC e internet', tela: 'tela', ajustes: 'ajustes', terminal: 'terminal', memoria: 'memória e habilidades', agentes: 'agentes e outras IAs', plugins: 'plugins', conectores: 'conectores' };
+
+/** Até aqui, as ações dos conectores vão pelo nome. Mais que isso pesaria em todo pedido, então vai um resumo e a IA busca por palavras. */
+const NOMES_DE_CONECTOR = 5000;
+const inteira = (f: Ferramenta): string => `${f.nome} (${f.titulo.slice(0, 60)})`;
+function listarConectores(fs: Ferramenta[]): string {
+  const nomes = fs.map(inteira).join(', ');
+  if (nomes.length <= NOMES_DE_CONECTOR) return nomes;
+  const quantas = new Map<string, { nome: string; n: number }>();
+  for (const f of fs) { const c = f.conector ?? { id: f.nome, nome: f.titulo }; quantas.set(c.id, { nome: c.nome, n: (quantas.get(c.id)?.n ?? 0) + 1 }); }
+  return `${[...quantas].map(([id, c]) => `mcp_${id}_* (${c.nome}, ${c.n} ações)`).join(', ')}. Nos que terminam em *, peça com o começo e o que quer fazer em inglês, como "mcp_${[...quantas.keys()][0]} create issue"`;
+}
 
 /** A ferramenta que abre as outras. A descrição tem o nome de todas, abertas ou não, para não mudar no meio da conversa. */
 export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {
   const lista = (Object.keys(GRUPOS) as Array<Ferramenta['grupo']>).flatMap((g) => {
     const fs = todas.filter((f) => f.grupo === g && !SEMPRE.includes(f.nome));
-    return fs.length ? [`${GRUPOS[g]}: ${fs.map((f) => (g === 'plugins' ? `${f.nome} (${f.titulo.slice(0, 60)})` : f.nome)).join(', ')}`] : [];
+    return fs.length ? [`${GRUPOS[g]}: ${g === 'conectores' ? listarConectores(fs) : fs.map((f) => (g === 'plugins' ? inteira(f) : f.nome)).join(', ')}`] : [];
   });
   return {
     nome: PEGAR,
@@ -211,7 +240,20 @@ export function pegarFerramentas(todas: Ferramenta[]): DescricaoFerramenta {
 
 /** Quais a IA pediu. Aceita texto ou lista, porque cada modelo escreve de um jeito. */
 export function pedidas(args: unknown, todas: Ferramenta[]): Ferramenta[] {
-  const cru = args && typeof args === 'object' ? Object.values(args).flat().join(' ') : String(args ?? '');
-  const nomes = new Set(cru.toLowerCase().slice(0, 2000).split(/[^a-z0-9_]+/));
-  return todas.filter((f) => nomes.has(f.nome)).slice(0, 12);
+  const cru = (args && typeof args === 'object' ? Object.values(args).flat().join(',') : String(args ?? '')).toLowerCase().slice(0, 2000);
+  const nomes = new Set(cru.split(/[^a-z0-9_]+/));
+  return [...new Set([...todas.filter((f) => nomes.has(f.nome)), ...cru.split(/[,;\n]+/).flatMap((parte) => noConector(parte, todas))])].slice(0, 12);
+}
+
+/** "mcp_github create issue": o começo diz o conector, e o resto, o que ela quer fazer. */
+function noConector(parte: string, todas: Ferramenta[]): Ferramenta[] {
+  const comeco = /\bmcp_[a-z0-9_]+/.exec(parte)?.[0];
+  if (!comeco || todas.some((f) => f.nome === comeco)) return [];
+  const ids = [...new Set(todas.flatMap((f) => f.conector?.id ?? []))].filter((id) => `${comeco}_`.startsWith(`mcp_${id}_`));
+  const id = ids.sort((a, b) => b.length - a.length)[0];
+  if (!id) return [];
+  const dele = todas.filter((f) => f.conector?.id === id);
+  const palavras = new Set(raizes(parte.replace(`mcp_${id}`, ' ').replace(/_/g, ' ')));
+  const notas = dele.map((f) => ({ f, nota: [...ficha(f)].reduce((s, [r, peso]) => s + (palavras.has(r) ? peso : 0), 0) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
+  return (notas.length ? notas.map((x) => x.f) : dele).slice(0, 8);
 }

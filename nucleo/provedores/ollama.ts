@@ -1,5 +1,5 @@
-import { esconderChaves, ProvedorCompativel } from '../../nucleo/provedores/compativel';
-import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
+import { esconderChaves, ProvedorCompativel } from './compativel';
+import { ErroProvedor, erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './tipos';
 
 /**
  * Cabe a conversa com as ferramentas sem ocupar a placa à toa. Alguns modelos pedem 64 mil por conta própria.
@@ -103,13 +103,19 @@ function converter(m: Mensagem): object[] {
 }
 
 async function* linhas(corpo: ReadableStream<Uint8Array>): AsyncGenerator<Trecho> {
+  const leitor = corpo.getReader();
   const ler = new TextDecoder();
   let resto = '';
-  for await (const b of corpo as unknown as AsyncIterable<Uint8Array>) {
-    resto += ler.decode(b, { stream: true });
-    const partes = resto.split('\n');
-    resto = partes.pop()!;
-    for (const x of partes) if (x.trim()) yield JSON.parse(x) as Trecho;
-  }
+  try {
+    // Sem "for await": o navegador do iPhone não percorre um corpo assim.
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      resto += ler.decode(value, { stream: true });
+      const partes = resto.split('\n');
+      resto = partes.pop()!;
+      for (const x of partes) if (x.trim()) yield JSON.parse(x) as Trecho;
+    }
+  } finally { await leitor.cancel().catch(() => undefined); }
   if (resto.trim()) yield JSON.parse(resto) as Trecho;
 }

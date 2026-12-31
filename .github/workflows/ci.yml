@@ -87,6 +87,129 @@ jobs:
       - name: Build (demo)
         run: npm run build:pages
 
+  # Monta o aplicativo do Android e faz pedidos inteiros em um celular simulado. Nada é publicado.
+  android:
+    name: android (${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the page
+        run: npm run build:celular
+
+      - name: Build the app
+        working-directory: celular/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon :app:assembleDebug :alvo:assembleDebug
+
+      - name: Start the emulator
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          bash celular/android/emulador.sh ${{ matrix.api }} swangle_indirect
+
+      - name: Test on the emulator
+        timeout-minutes: 12
+        env:
+          SEM_3D: ${{ matrix.api == 34 && '1' || '' }}
+        run: node celular/android/testar.mjs fotos-android
+
+      - name: Pictures
+        if: always()
+        run: |
+          command -v convert || sudo apt-get install -y -q --no-install-recommends imagemagick >/dev/null
+          node celular/fotos.mjs fotos-android
+
+      - name: Lint
+        if: always() && matrix.api == 36
+        working-directory: celular/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon :app:lintDebug || { cat app/build/reports/lint-results-debug.txt; exit 1; }
+
+      - name: Device log
+        if: failure()
+        timeout-minutes: 4
+        run: |
+          tail -40 /tmp/emulador.log
+          free -m
+          pgrep -a qemu | cut -c1-120 || true
+          timeout 30 adb devices
+          timeout 60 adb logcat -d '*:E' Menoli:V MenoliPagina:V AndroidRuntime:V ActivityTaskManager:I ActivityManager:I chromium:V cr_:V | grep -v Chimera | tail -250
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-${{ matrix.api }}
+          path: |
+            fotos-android
+            celular/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # O .ipa sai sem assinatura: quem instala assina com a própria conta. O teste roda em um iPhone simulado.
+  iphone:
+    name: iphone
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the page
+        run: npm run build:celular
+
+      - name: Build for the simulator
+        run: xcodebuild -version && bash celular/ios/montar.sh simulador
+
+      - name: Build the unsigned package
+        run: bash celular/ios/montar.sh aparelho
+
+      - name: Test on the simulator
+        timeout-minutes: 15
+        run: node celular/ios/testar.mjs fotos-iphone
+
+      - name: Pictures
+        if: always()
+        run: node celular/fotos.mjs fotos-iphone
+
+      - name: Device log
+        if: failure()
+        timeout-minutes: 5
+        run: |
+          xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "Menoli"' | tail -200 || true
+          cat ~/Library/Logs/DiagnosticReports/Menoli*.ips 2>/dev/null | head -150 || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone
+          path: |
+            fotos-iphone
+            celular/ios/saida/*.ipa
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Monta o aplicativo dos três sistemas e abre cada um. Nada é publicado.
   pacote:
     name: pacote (${{ matrix.os }})

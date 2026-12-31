@@ -11,13 +11,17 @@ describe('enganos de uma IA de verdade', () => {
 
   it('endereço chutado pela IA mostra o cartão com o aviso', async () => {
     const pedido = 'abre o site do banco do brasil';
-    expect(await abrir.exigeSempre!({ url: 'https://www.bbb.com.br' }, config, quando(pedido))).toContain('posso ter errado');
+    expect(await abrir.exige!({ url: 'https://www.bbb.com.br' }, config, quando(pedido))).toContain('posso ter errado');
+    // Com "Permitir tudo", só o que pode ter vindo de fora ainda pergunta.
+    expect(await abrir.exigeSempre!({ url: 'https://www.bbb.com.br' }, config, quando(pedido))).toBeNull();
     expect(await abrir.exigeSempre!({ url: 'https://www.bbb.com.br' }, config, quando(pedido, { externo: true }))).toContain('não veio da pesquisa');
   });
 
   it('endereço dito pela pessoa, ou clicado por ela, não ganha aviso', async () => {
-    expect(await abrir.exigeSempre!({ url: 'https://bb.com.br' }, config, quando('abre bb.com.br'))).toBeNull();
-    expect(await abrir.exigeSempre!({ url: 'https://www.bbb.com.br' }, config, quando('', { ia: false }))).toBeNull();
+    for (const f of ['exige', 'exigeSempre'] as const) {
+      expect(await abrir[f]!({ url: 'https://bb.com.br' }, config, quando('abre bb.com.br'))).toBeNull();
+      expect(await abrir[f]!({ url: 'https://www.bbb.com.br' }, config, quando('', { ia: false }))).toBeNull();
+    }
   });
 
   it('link do YouTube em assistir_video manda para a ferramenta certa, antes do cartão', async () => {

@@ -1,4 +1,4 @@
-import type { Esquema } from './esquema';
+import type { Esquema, EsquemaDeFora } from './esquema';
 import type { DescricaoFerramenta } from './provedores/tipos';
 import type { ConfigVoz, Dados } from './tipos';
 
@@ -30,8 +30,9 @@ export function somarUso(d: Dados, segundos: number, agora: Date): void {
 }
 
 /** O Google não aceita todos os campos do nosso esquema. O que falta aqui é conferido de novo antes de executar. */
-function parametros(e: Esquema): object | undefined {
-  const campos = Object.entries(e.properties);
+function parametros(e: Esquema | EsquemaDeFora): object | undefined {
+  // Uma ação de conector não vem para cá, então todo campo é simples.
+  const campos = Object.entries((e as Esquema).properties);
   if (!campos.length) return undefined;
   return {
     type: 'OBJECT', ...(e.required?.length ? { required: e.required } : {}),

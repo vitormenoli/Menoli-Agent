@@ -1,5 +1,6 @@
-import type { Pagina } from '../nucleo/internet';
-import type { Baixado } from './rede';
+import type { Pagina } from './internet';
+
+export interface Baixado { endereco: string; tipo: string; dados: Uint8Array; cortado: boolean }
 
 /** Cabe no limite do que a IA lê de uma vez. */
 const MAX_TEXTO = 11_000;
@@ -102,9 +103,9 @@ export function textoDoHtml(h: string, tudo = false, prazoMs = PRAZO_MS): { titu
   return { titulo, texto };
 }
 
-function decodificar(b: Buffer, tipo: string): string {
-  const nome = /charset\s*=\s*["']?([\w-]+)/i.exec(tipo)?.[1] ?? /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(b.subarray(0, 4096).toString('latin1'))?.[1] ?? 'utf-8';
-  try { return new TextDecoder(nome).decode(b); } catch { return b.toString('utf8'); }
+function decodificar(b: Uint8Array, tipo: string): string {
+  const nome = /charset\s*=\s*["']?([\w-]+)/i.exec(tipo)?.[1] ?? /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(b.subarray(0, 4096)))?.[1] ?? 'utf-8';
+  try { return new TextDecoder(nome).decode(b); } catch { return new TextDecoder().decode(b); }
 }
 
 export function lerPagina(b: Baixado): Pagina {

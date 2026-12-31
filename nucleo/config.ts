@@ -3,6 +3,7 @@ import { MAX_MONITOR } from './monitores';
 import { IDS_JEITO, limparJeito } from './personalidades';
 import { ehModeloDeVoz, MODELO_VOZ_GOOGLE, VOZ_GOOGLE_PADRAO, VOZES_GOOGLE } from './vozGoogle';
 import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
+import { lerListaDeConectores } from './conectores/ligacao';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
 import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
@@ -32,8 +33,10 @@ export function configPadrao(): Config {
     teleprompter: { ...TELEPROMPTER },
     administrador: false,
     guardarCopiados: false,
+    guardarConversas: true,
     diario: false,
     celular: { ligado: false, avisos: true, arquivos: false },
+    elo: { ligado: false, tela: false },
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     reuniao: { mic: true, pc: true },
     legenda: { ...LEGENDA },
@@ -56,11 +59,12 @@ export function configPadrao(): Config {
     nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
+    conectores: [],
   };
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, agentes: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], agentes: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>
@@ -95,6 +99,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const k = objeto(m.copias);
   const tp = objeto(m.teleprompter);
   const cel = objeto(m.celular);
+  const elo = objeto(m.elo);
   const leg = objeto(m.legenda);
   const mao = objeto(m.mao);
   const gr = objeto(m.gravador);
@@ -166,8 +171,10 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     internet: typeof m.internet === 'boolean' ? m.internet : atual.internet,
     administrador: sim(m.administrador, atual.administrador),
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
+    guardarConversas: sim(m.guardarConversas, atual.guardarConversas),
     diario: sim(m.diario, atual.diario),
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
+    elo: { ligado: sim(elo.ligado, atual.elo.ligado), tela: sim(elo.tela, atual.elo.tela) },
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
     reuniao: { mic: sim(objeto(m.reuniao).mic, atual.reuniao.mic), pc: sim(objeto(m.reuniao).pc, atual.reuniao.pc) },
     legenda: {
@@ -212,5 +219,6 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
       modo: um(t.modo, ['analisar', 'editar'], atual.trabalhador.modo),
     },
     plugins: lista(m.plugins, atual.plugins).filter((p) => /^[a-z0-9-]{1,40}$/.test(p)),
+    conectores: lerListaDeConectores(m.conectores, atual.conectores),
   };
 }

@@ -181,6 +181,10 @@ export function paraFalar(texto: string): string {
     .replace(/```[\s\S]*?(?:```|$)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, 'o link na tela')
+    // De uma tabela, lê as células. A linha de traços e as caixinhas de uma lista não são para falar.
+    .replace(/^(?=.*--)[|:\- \t]{3,}$/gm, '')
+    .replace(/^([ \t]*[-*+•])[ \t]+\[[ xX]\]/gm, '$1')
+    .replace(/^[ \t]*\|(.*)$/gm, (_l, c: string) => c.split('|').map((x) => x.trim()).filter(Boolean).join(', '))
     .replace(/[*_`#>|~]+/g, '')
     .replace(/^\s*[-•]\s+/gm, '')
     .replace(/\s*\n+\s*/g, '. ')

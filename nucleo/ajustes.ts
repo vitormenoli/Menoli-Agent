@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'modo_direto', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -214,7 +214,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   // Pode querer dizer ligar ou desligar: não mexe em nada e mostra onde fica.
   if (/^(?:des)?(?:lig|ativ)\p{L}+ (?:a |essa )?censura$/u.test(n) || /^(?:tira|tire|remove|remova) (?:a |essa )?censura$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'sem_censura' } };
   if (/^(?:o que|quais coisas|quais ajustes|quais configuracoes)\b.*\b(?:mudar|ajustar|configurar)\b(?: (?:em voce|sozinho|por voz))?$/.test(n) && /\b(?:voce|da)\b/.test(n)) return { acao: 'ver_ajustes', args: {} };
-  if (/^(?:volta|deixa|volte) (?:a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.test(n)) return { acao: 'desfazer', args: {} };
+  const comoEstava = /^(?:volta|deixa|volte) (a voz |tudo )?como (?:estava|tava|era)(?: antes)?$/.exec(n);
+  if (comoEstava) return { acao: 'desfazer', args: comoEstava[1] === 'tudo ' ? { tudo: 'sim' } : {} };
   if (/^quem (?:e que |foi que )?(?:te |foi que te )?(?:criou|fez|programou|desenvolveu)(?: (?:voce|vc))?$/.test(n) && /\b(?:te|voce|vc)\b/.test(n) || /^quem (?:e|foi) (?:o )?seu (?:criador|dono|desenvolvedor|programador)$/.test(n)) return { acao: 'quem_me_criou', args: {} };
   // O "Acesso total" nunca liga por voz: a frase só mostra onde fica.
   if (/^(?:(?:eu )?quero |(?:me )?da |(?:liga|ligue|ligar|ativa|ative|ativar|libera|libere|liberar|usa|entra (?:no|em)|coloca|coloque|bota|muda para|muda pra) )?(?:o |a |no |em |ter )?(?:modo )?(?:de )?(?:acesso|controle|permissao|permissoes) (?:total|totais)$/.test(n)) return { acao: 'so_com_clique', args: { assunto: 'acesso_total' } };
@@ -238,7 +239,7 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (new RegExp(`^(?:liga|ligue|ligar|ativa|ative|ativar|abre|abra|abrir) ${A_CAMERA}(?: ${SEMPRE})?$|^(?:deixa|deixe|deixar|mantem|mantenha|manter|quero|fica|fique) ${A_CAMERA} (?:sempre )?(?:ligada|aberta|ativa|ativada)(?: ${SEMPRE})?$|^${A_CAMERA} sempre(?: (?:ligada|aberta|ativa))?$`
     + `|^(?:(?:quero|deixa|libera|pode|ter) )?(?:o |a |voce )?(?:${ME_VER}(?: ${A_CAMERA})?|${VER} ${A_CAMERA}) ${SEMPRE}$|^sempre (?:${ME_VER}(?: ${A_CAMERA})?|${VER} ${A_CAMERA})$`).test(semFavor)) return ajuste('camera_sempre', 'sim');
   // A imagem dela no canto da tela, como um espelho. "Tira a câmera" desliga; "tira a câmera da tela" só esconde.
-  const IMAGEM = '(?:(?:a|minha|a minha|da|da minha|na|na minha|a imagem da|a imagem da minha|imagem da|minha imagem da|minha imagem na|a previa da|previa da|a janelinha da|janelinha da) )*(?:camera|webcam)|(?:a )?minha imagem|(?:o )?espelho|(?:a )?previa';
+  const IMAGEM = '(?:(?:a|minha|a minha|da|da minha|na|na minha|a imagem da|a imagem da minha|imagem da|minha imagem da|minha imagem na|a previa da|previa da|a janelinha da|janelinha da) )*(?:camera|webcam)|(?:a )?minha imagem|(?:o )?espelho';
   const NO_CANTO = '(?: (?:(?:n[oa]|em(?: algum| um| outro)?) )?(?:canto|cantinho|tela)(?: da tela)?)';
   const semPode = semFavor.replace(/^(?:voce )?pode /, '');
   if (new RegExp(`^(?:(?:me )?(?:mostra|mostre|mostrar|exibe|exiba|exibir)|(?:quero|deixa eu|deixe eu|posso) ver) (?:${IMAGEM})${NO_CANTO}?$|^(?:coloca|coloque|colocar|bota|bote|botar|poe|ponha|por|deixa|deixe|deixar) (?:${IMAGEM})${NO_CANTO}$|^(?:quero|deixa eu|deixe eu) me ver(?: (?:na|pela) (?:camera|webcam))?${NO_CANTO}?$`).test(semPode)) return ajuste('camera_na_tela', 'sim');
@@ -267,6 +268,8 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const copiaSozinha = /^(\p{L}+)(?: (?:o|de))? backup (?:automatico|sozinho|todo dia|diario)$/u.exec(n)?.[1];
   if (copiaSozinha && /^(?:desliga|desligue|desativa|desative|para|pare|tira|tire)$/.test(copiaSozinha)) return ajuste('backup_automatico', 'não');
   if (copiaSozinha && /^(?:liga|ligue|ativa|ative|faz|faca|quero)$/.test(copiaSozinha)) return ajuste('backup_automatico', 'sim');
+  if (/^(?:(?:para|pare) de|nao) (?:guardar?|guarde|salvar?|salve|gravar?|grave) (?:as |nossas |minhas )*conversas?$|^(?:desliga|desligue|desativa|desative) (?:o )?historico (?:de|das) conversas$/.test(n)) return ajuste('guardar_conversas', 'não');
+  if (/^(?:volta a |volte a |pode )?(?:guardar?|guarde|salvar?|salve) (?:as |nossas |minhas )*conversas$|^(?:liga|ligue|ativa|ative) (?:o )?historico (?:de|das) conversas$/.test(n)) return ajuste('guardar_conversas', 'sim');
   if (/^(?:(?:para|pare) de|nao) (?:aprender?|aprenda|guardar?|guarde) (?:nada |as coisas |coisas )?(?:sobre mim |de mim )?(?:sozinho|por conta propria|sem eu pedir)$/.test(n)) return ajuste('aprender', 'não');
   if (/^(?:(?:volta|volte|pode) (?:a )?)?(?:aprender?|aprenda) (?:as coisas |coisas )?(?:sobre mim )?(?:sozinho|por conta propria)$/.test(n)) return ajuste('aprender', 'sim');
 

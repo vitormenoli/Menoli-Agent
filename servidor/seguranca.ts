@@ -24,6 +24,8 @@ export function cabecalhos(porta: number, camera = false): Record<string, string
     'content-security-policy': [
       "default-src 'self'", `script-src 'self'${camera ? " 'wasm-unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:",
       "font-src 'self' data:", camera ? "connect-src 'self'" : `connect-src 'self' ws://127.0.0.1:${porta} ws://localhost:${porta}`,
+      // Só a prévia usa quadro: uma página da pessoa, presa (servidor/previa.ts), ou um servidor que ela roda neste PC.
+      camera ? "frame-src 'none'" : 'frame-src http://127.0.0.1:* http://localhost:*',
       "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
     ].join('; '),
     'permissions-policy': camera ? 'microphone=(), camera=(self), geolocation=()' : 'microphone=(self), camera=(), geolocation=()',

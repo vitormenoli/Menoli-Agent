@@ -57,6 +57,7 @@ describe('regras do celular', () => {
     ['liga o celular', 'celular', 'sim'], ['desliga o telegram', 'celular', 'não'], ['desconecta o meu celular', 'celular', 'não'],
     ['me avisa no celular', 'avisos_no_celular', 'sim'], ['para de me avisar no telegram', 'avisos_no_celular', 'não'], ['manda os lembretes pro meu celular', 'avisos_no_celular', 'sim'],
     ['desliga os avisos no celular', 'avisos_no_celular', 'não'], ['liga os arquivos no celular', 'arquivos_no_celular', 'sim'],
+    ['deixa ver a tela do pc pelo celular', 'tela_pelo_celular', 'sim'], ['libera a tela do meu computador no celular', 'tela_pelo_celular', 'sim'], ['bloqueia a tela do pc pelo celular', 'tela_pelo_celular', 'não'],
   ])('%s', (frase, opcao, valor) => { expect(interpretarVarios(frase, new Date())).toEqual([{ acao: 'ajustar', args: { opcao, valor } }]); });
 
   it('pede um arquivo com o nome do jeito que foi escrito', () => {

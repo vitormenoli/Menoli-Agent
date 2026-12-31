@@ -4,8 +4,10 @@ import type { EstadoNucleo } from '../../nucleo/tipos';
 import type { Jeito } from '../../nucleo/usarTela';
 import { pintorDe } from '../mini/personagem';
 
+declare global { interface Window { /** No celular quem fala com esta página é o aplicativo, por esta função. */ maozinhaRecebe?: (m: ParaAMaozinha) => void } }
+
 /** O mesmo arquivo desenha as duas janelinhas: a mãozinha que anda e a faixa com o botão de parar. */
-export type ParaAMaozinha = { tipo: 'jeito'; jeito: Jeito; texto?: string } | { tipo: 'lado'; esquerda: boolean } | { tipo: 'faixa'; nome: string; esc: boolean } | { tipo: 'corpo'; forma: string; pecas: string; cor: string };
+export type ParaAMaozinha = { tipo: 'jeito'; jeito: Jeito; texto?: string } | { tipo: 'lado'; esquerda: boolean; /** Quanto o texto pode ocupar daquele lado, em pontos. */ cabe?: number } | { tipo: 'faixa'; nome: string; esc: boolean } | { tipo: 'corpo'; forma: string; pecas: string; cor: string };
 
 const mao = document.getElementById('mao')!;
 const faixa = document.getElementById('faixa')!;
@@ -36,11 +38,14 @@ if (!naFaixa) quadro();
 
 document.getElementById('parar')!.addEventListener('click', () => window.menoliMaozinha?.parar());
 
-window.menoliMaozinha?.aoMudar((m: ParaAMaozinha) => {
+function receber(m: ParaAMaozinha): void {
   if (m.tipo === 'faixa') {
     document.getElementById('quem')!.textContent = m.nome;
     faixa.classList.toggle('sem-esc', !m.esc);
-  } else if (m.tipo === 'lado') mao.classList.toggle('esquerda', m.esquerda);
+  } else if (m.tipo === 'lado') {
+    mao.classList.toggle('esquerda', m.esquerda);
+    if (m.cabe) mao.style.setProperty('--cabe', `${m.cabe}px`);
+  }
   else if (m.tipo === 'corpo') {
     pintor = pintorDe(m.forma, m.pecas);
     cor = m.cor;
@@ -56,4 +61,5 @@ window.menoliMaozinha?.aoMudar((m: ParaAMaozinha) => {
     estado = m.jeito === 'pensa' ? 'pensando' : m.jeito === 'espera' ? 'ouvindo' : 'trabalhando';
     if (!naFaixa) quadro();
   }
-});
+}
+if (window.menoliMaozinha) window.menoliMaozinha.aoMudar(receber); else window.maozinhaRecebe = receber;
