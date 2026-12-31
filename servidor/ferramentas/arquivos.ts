@@ -1,3 +1,4 @@
+import type { Achado } from '../../nucleo/atalhos';
 import type { DoServidor } from '../../nucleo/protocolo';
 import { ferramentasDeLeitura } from './leitura';
 import { open, opendir, stat } from 'node:fs/promises';
@@ -89,6 +90,13 @@ export async function buscar(termo: string, pastas: string[], sinal: AbortSignal
     } catch { /* sem permissão ou sumiu no meio */ }
   }
   return { achados: achados.sort((a, b) => b.quando - a.quando).slice(0, 10).map((a) => a.caminho), completo };
+}
+
+/** Para o @ do campo: o que tem um nome parecido, sem mostrar o que guarda senha. */
+export async function procurarNomes(busca: string, pastas: string[], lugares: Lugares, sinal: AbortSignal): Promise<Achado[]> {
+  await lugares.preparar();
+  const { achados } = await buscar(busca, pastas, sinal, 1500);
+  return achados.filter((c) => !guardaSegredo(c) && !lugares.fechado(c)).map((c) => ({ caminho: c.endsWith(sep) ? c.slice(0, -1) : c, pasta: c.endsWith(sep) }));
 }
 
 export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => []): Ferramenta[] {

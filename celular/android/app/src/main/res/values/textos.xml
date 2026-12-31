@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Menoli</string>
+    <string name="canal_lembretes">Lembretes e respostas</string>
+    <string name="mao_resumo">Ver a tela e tocar nela quando você pedir</string>
+    <string name="mao_descricao">Com isto ligado, o Menoli consegue ver a tela e tocar nela por você, só quando você pede. Uma mãozinha mostra onde ele está mexendo e o botão Parar fica sempre no alto da tela. As teclas de volume também param tudo.\n\nEle não preenche senhas nem cartões, e pergunta antes de enviar, comprar, apagar ou instalar.</string>
+    <string name="usando_a_tela">está usando a tela</string>
+    <string name="parar">Parar</string>
+    <string name="navegador_velho">Para abrir, o Menoli precisa de uma versão mais nova do "Android System WebView". Ela vem de graça pela Play Store.</string>
+    <string name="atualizar">Atualizar</string>
+</resources>

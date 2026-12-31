@@ -19,6 +19,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build && node scripts/build-server.mjs",
     "build:pages": "node scripts/montar-docs.mjs && vite build -c vite.site.config.ts && vite build --mode pages --outDir dist-pages/demo",
+    "build:celular": "vite build --mode celular",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run test && npm run build && npm run build:pages",

@@ -3,27 +3,34 @@ import type { DoServidor } from './protocolo';
 
 /** O que o comando `menoli` manda para o app aberto. */
 export type DoTerminal =
-  | { tipo: 'entrar'; token: string; pasta: string }
+  | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true }
   | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean }
   | { tipo: 'nova' }
+  /** A pasta em que o terminal está vira um projeto. */
+  | { tipo: 'projeto' }
   | { tipo: 'agentes' };
 
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
-export type ParaTerminal = DoServidor | { tipo: 'pronto'; nome: string; ia: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+export type ParaTerminal = DoServidor | { tipo: 'pronto'; nome: string; ia: string; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: { titulo: string; ultima: string } | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
-export type Uso = { fazer: 'conversa' } | { fazer: 'pedido'; texto: string; entrada: boolean } | { fazer: 'agentes' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string };
+export type Uso = { fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string };
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
   menoli "faz tal coisa"     faz uma vez e sai (0: deu certo, 1: não deu)
   menoli "explica isto" -    lê também o que vier por |, como em: git diff | menoli "explica" -
+  menoli -c                  continua a última conversa desta pasta
+  menoli -c "e agora isto"   faz mais um pedido na última conversa e sai
   menoli agentes             mostra os seus agentes e o que cada um está fazendo
   menoli --ajuda             mostra esta ajuda
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /agentes, /ajuda e /sair.`;
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /planejar, /desfazer, /projeto, /agentes, /ajuda e /sair.
+/planejar e o pedido mostram o plano sem mexer em nada.
+/desfazer volta tudo que o último pedido mudou.
+/projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
 
 export function lerArgumentos(args: readonly string[]): Uso {
   const a = args.map((x) => x.trim()).filter(Boolean);
@@ -32,6 +39,10 @@ export function lerArgumentos(args: readonly string[]): Uso {
     if (/^(?:--?ajuda|--?help|-h|-\?|\/\?|ajuda|help)$/i.test(a[0]!)) return { fazer: 'ajuda' };
     if (/^(?:--?vers[aã]o|--?version|-v)$/i.test(a[0]!)) return { fazer: 'versao' };
     if (/^agentes$/i.test(a[0]!)) return { fazer: 'agentes' };
+  }
+  if (/^(?:-c|--?continuar|--?continue)$/i.test(a[0]!)) {
+    const resto = lerArgumentos(a.slice(1));
+    return resto.fazer === 'conversa' || resto.fazer === 'pedido' ? { ...resto, continuar: true } : resto.fazer === 'erro' ? resto : { fazer: 'erro', porque: 'Depois de -c vem só o pedido. Use menoli --ajuda.' };
   }
   if (/^--?[a-zà-ú]/i.test(a[0]!)) return { fazer: 'erro', porque: `Não conheço a opção ${a[0]}. Use menoli --ajuda.` };
   const entrada = a.at(-1) === '-';

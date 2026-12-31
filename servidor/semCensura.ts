@@ -1,6 +1,6 @@
 import { SEM_CENSURA, soDestePc, type ModeloSemCensura } from '../nucleo/semCensura';
 import { ErroProvedor, erroPorStatus, type Provedor } from '../nucleo/provedores/tipos';
-import { CONTEXTO, passoNoOllama } from './provedores/ollama';
+import { CONTEXTO, passoNoOllama } from '../nucleo/provedores/ollama';
 
 const FICA = '20m';
 const TIRADOS = /ablit|heretic/i;

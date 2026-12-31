@@ -9,3 +9,4 @@ instalador/
 .env*
 .DS_Store
 .claude/
+dist-celular/

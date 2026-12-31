@@ -1,3 +1,4 @@
+import type { Conector } from './conectores/ligacao';
 import type { Agente } from './agentes';
 import type { ConfigGravador } from './captura';
 import type { ConfigLimites } from './limites';
@@ -6,8 +7,10 @@ import type { ConfigLegenda } from './legenda';
 import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
+import type { Projeto } from './projetos';
 import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
+import type { ConfigElo } from './elo';
 import type { Paciencia } from './turno';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
@@ -40,6 +43,8 @@ export interface Rotina {
 
 export interface Atividade {
   id: string;
+  /** O pedido que levou a isso, para desfazer tudo dele de uma vez. */
+  pedido?: string;
   /** Nome do agente que fez, quando não foi ele mesmo. */
   agente?: string;
   quando: string;
@@ -75,6 +80,8 @@ export interface EstadoPc {
   discos: Array<{ nome: string; livre: number; total: number }>;
   gpu: { nome: string; uso: number; memoriaUsada: number; memoriaTotal: number; temperatura: number } | null;
   ligadoHa: number;
+  /** Só no celular, no lugar do processador: ele não conta esse número para os aplicativos. */
+  bateria?: { nivel: number; carregando: boolean; rede: string };
 }
 
 export type AgenteId = 'claude-code' | 'opencode';
@@ -162,10 +169,14 @@ export interface Config {
   administrador: boolean;
   /** Guardar na memória do programa os últimos textos copiados. Só liga com clique. */
   guardarCopiados: boolean;
+  /** Deixar as conversas no histórico deste aparelho. As do modo sem censura nunca ficam. */
+  guardarConversas: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
   diario: boolean;
   /** Conversa pelo Telegram. A chave do bot e quem está conectado ficam no cofre, não aqui. */
   celular: ConfigCelular;
+  /** O aplicativo do celular mandando neste PC. */
+  elo: ConfigElo;
   /** O Escritório 3D deste PC. O endereço só muda com clique. */
   escritorio: { endereco: string; avisar: boolean };
   /** O que o cartão da reunião já traz ligado. */
@@ -210,6 +221,8 @@ export interface Config {
   nuncaVer: string[];
   trabalhador: { agente: AgenteId; pastas: string[]; modo: ModoAgente };
   plugins: string[];
+  /** Como chegar a cada um fica no cofre. Aqui, só o que serve para mostrar. Só os cliques da aba Conectores mudam isto. */
+  conectores: Conector[];
 }
 
 /** Uma forma que o próprio assistente desenhou. As peças são texto, conferido de novo a cada uso. */
@@ -231,6 +244,7 @@ export interface Dados {
   habilidades: Habilidades;
   /** Os ajudantes que a pessoa criou. */
   agentes: Agente[];
+  projetos: Projeto[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

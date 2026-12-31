@@ -1,0 +1,6 @@
+/* A tela do celular encosta no recorte da câmera e na barra de gestos. */
+body.no-celular { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.nao-abriu { display: grid; place-content: center; height: 100dvh; padding: 24px; text-align: center; }
+.passos-do-sistema { display: grid; gap: 12px; margin: 8px 0 0; padding-left: 20px; }
+.passos-do-sistema li { display: list-item; }
+.passos-do-sistema small { display: block; margin-top: 6px; }

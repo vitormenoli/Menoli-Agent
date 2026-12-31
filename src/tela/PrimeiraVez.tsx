@@ -11,12 +11,13 @@ const PASSOS = [
 export function PrimeiraVez() {
   const [n, setN] = useState(0);
   const nome = useEstado((s) => s.retrato!.config.nome);
+  const noCelular = useEstado((s) => s.retrato!.aparelho !== undefined);
   const [titulo, sub, Conteudo] = PASSOS[n]!;
   const fim = n === PASSOS.length - 1;
   return (
     <div className="veu">
       <section className="primeira" role="dialog" aria-modal="true" aria-labelledby="pv-t">
-        <header><h2 id="pv-t">{titulo}</h2><p>{sub}</p></header>
+        <header><h2 id="pv-t">{titulo}</h2><p>{noCelular && Conteudo === Cerebro ? 'Posso funcionar só com comandos ou com uma IA na internet. O Google Gemini tem uso grátis: é só criar a chave.' : sub}</p></header>
         <div className="rolar" key={n}><Conteudo simples /></div>
         <footer>
           <span aria-label={`Passo ${n + 1} de ${PASSOS.length}`}>{PASSOS.map((_, i) => <i key={i} className={i <= n ? 'feito' : ''} />)}</span>

@@ -1,0 +1,97 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { atalhosDaBarra, citados, digitando, filtrar, type FazAtalho } from '../../nucleo/atalhos';
+import { conversaNova, enviar, useEstado } from '../estado';
+import { trabalhando, type NaFila } from '../fila';
+import { Icone } from './Icones';
+
+interface Item { id: string; nome: string; dica: string; escolher(): void }
+const LISTA = 'lista-de-atalhos';
+
+/** O menu que abre com / no começo do campo e com @ em qualquer lugar dele. */
+export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: string, cursor: number) => void, pedir: (texto: string) => void) {
+  const [fechado, setFechado] = useState('');
+  const [onde, setOnde] = useState(0);
+  const retrato = useEstado((s) => s.retrato);
+  const nomes = useEstado((s) => s.nomes);
+  const d = useMemo(() => digitando(texto, cursor), [texto, cursor]);
+  const chave = d ? `${d.tipo}${d.de}` : '';
+  const arquivos = d?.tipo === '@' && retrato?.aparelho === undefined;
+  const termo = d?.termo ?? '';
+  useEffect(() => { if (!chave) setFechado(''); }, [chave]);
+  useEffect(() => { setOnde(0); }, [chave, termo]);
+  useEffect(() => {
+    if (!arquivos) return;
+    const espera = setTimeout(() => enviar({ tipo: 'procurar_nomes', busca: termo }), 140);
+    return () => clearTimeout(espera);
+  }, [arquivos, termo]);
+  const fazer = (faz: FazAtalho): void => {
+    trocar(faz.tipo === 'escrever' ? faz.texto : '', faz.tipo === 'escrever' ? faz.texto.length : 0);
+    if (faz.tipo === 'pedir') pedir(faz.texto);
+    else if (faz.tipo === 'nova') conversaNova();
+    else if (faz.tipo === 'conversas') useEstado.setState({ janela: 'conversa' });
+    else if (faz.tipo === 'ajustes') useEstado.setState({ janela: 'config', aba: faz.aba });
+    else if (faz.tipo === 'projeto') enviar(faz.id ? { tipo: 'projeto', fazer: 'entrar', id: faz.id } : { tipo: 'projeto', fazer: 'sair' });
+  };
+  const itens: Item[] = !d || !retrato || fechado === chave ? []
+    : d.tipo === '/' ? filtrar(atalhosDaBarra(retrato), d.termo).map((a) => ({ id: a.id, nome: `/${a.id}`, dica: a.dica, escolher: () => fazer(a.faz) }))
+      : citados(retrato.equipe.agentes, arquivos && nomes?.busca === d.termo ? nomes.itens : [], d.termo, d.de === 0 && cursor === texto.length)
+        .map((c) => ({ ...c, escolher: () => trocar(texto.slice(0, d.de) + c.texto + texto.slice(cursor).trimStart(), d.de + c.texto.length) }));
+  const atual = Math.min(onde, itens.length - 1);
+  const aberto = itens.length > 0;
+  return {
+    itens, atual, setOnde,
+    campo: aberto ? { 'aria-expanded': true, 'aria-controls': LISTA, 'aria-activedescendant': `${LISTA}-${atual}` } as const : {},
+    /** Devolve verdadeiro quando a tecla era do menu. */
+    tecla(e: React.KeyboardEvent): boolean {
+      if (!aberto || e.nativeEvent.isComposing) return false;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') setOnde((atual + (e.key === 'ArrowDown' ? 1 : itens.length - 1)) % itens.length);
+      else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') itens[atual]!.escolher();
+      // Só fecha a lista: o Esc que interrompe é o próximo.
+      else if (e.key === 'Escape') { setFechado(chave); e.nativeEvent.stopImmediatePropagation(); }
+      else return false;
+      e.preventDefault(); e.stopPropagation();
+      return true;
+    },
+  };
+}
+
+export function MenuDoCampo({ m }: { m: ReturnType<typeof useMenuDoCampo> }) {
+  const lista = useRef<HTMLUListElement>(null);
+  useEffect(() => { lista.current?.children[m.atual]?.scrollIntoView({ block: 'nearest' }); }, [m.atual]);
+  if (!m.itens.length) return null;
+  return (
+    <ul className="menu-do-campo" id={LISTA} role="listbox" aria-label="Atalhos" ref={lista}>
+      {m.itens.map((x, i) => (
+        <li key={x.id} id={`${LISTA}-${i}`} role="option" aria-selected={i === m.atual} onPointerMove={() => i !== m.atual && m.setOnde(i)}
+          onMouseDown={(e) => e.preventDefault()} onClick={x.escolher}><b>{x.nome}</b><small>{x.dica}</small></li>
+      ))}
+    </ul>
+  );
+}
+
+const PARADA = { '': 'Na fila', interrompido: 'Fila parada, porque você me interrompeu', erro: 'Fila parada, porque o último pedido deu erro' } as const;
+
+export function Fila({ aoEditar, aoMandar, aoTirar }: { aoEditar(x: NaFila): void; aoMandar(x: NaFila): void; aoTirar(x: NaFila): void }) {
+  const fila = useEstado((s) => s.fila);
+  const parada = useEstado((s) => s.filaParada);
+  const ocupado = useEstado(trabalhando);
+  if (!fila.length) return null;
+  return (
+    <section className="fila" aria-label="Pedidos na fila">
+      <p role="status">{PARADA[parada]}</p>
+      <ul>
+        {fila.map((x) => {
+          const junto = x.anexos.length + x.vistos.length;
+          return (
+            <li key={x.id}>
+              <span>{x.texto || x.vistos[0]?.nome || 'Texto colado'}{x.texto && junto > 0 && <small>{junto === 1 ? '1 anexo' : `${junto} anexos`}</small>}</span>
+              <button title={ocupado ? 'Interrompe o que estou fazendo e manda este' : 'Manda este agora'} onClick={() => aoMandar(x)}>Mandar agora</button>
+              {!x.vistos.length && <button title="Volta para o campo" onClick={() => aoEditar(x)}>Editar</button>}
+              <button className="tirar" aria-label="Tirar da fila" title="Tirar da fila" onClick={() => aoTirar(x)}><Icone n="fechar" /></button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

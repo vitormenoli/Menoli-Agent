@@ -13,7 +13,7 @@ import type { DoServidor } from '../nucleo/protocolo';
 import { ErroProvedor, type Passo, type PedidoPasso } from '../nucleo/provedores/tipos';
 import { paraFalar } from '../nucleo/texto';
 import { OlhosDoPc, type Janela } from '../servidor/tela';
-import { pedacos } from '../src/tela/Texto';
+import { partes } from '../nucleo/marcas';
 
 describe('o que é pedido de erro', () => {
   it.each(['que erro é esse?', 'Que erro é esse aqui na minha tela?', 'resolve esse erro', 'me ajuda com esse erro que apareceu', 'me ajuda a resolver esse erro, por favor', 'olha esse erro na minha tela', 'o que significa esse erro', 'como eu resolvo esse erro?', 'apareceu um erro aqui', 'deu erro', 'por que tá dando esse erro?', 'explica essa mensagem de erro', 'pesquisa esse erro'])('"%s" olha a tela', (t) => expect(pedidoDeErro(t)).toBe('tela'));
@@ -196,8 +196,9 @@ describe('na conversa', () => {
 
 it('o comando vira um bloco para copiar e não é lido em voz alta', () => {
   const t = 'Instale de novo.\n\n```powershell\nnpm install\nnpm start\n```\n\nDepois me conte.';
-  expect(pedacos(t)).toEqual([{ codigo: false, texto: 'Instale de novo.' }, { codigo: true, texto: 'npm install\nnpm start' }, { codigo: false, texto: 'Depois me conte.' }]);
-  expect(pedacos('Rode:\n```\nnpm i')).toEqual([{ codigo: false, texto: 'Rode:' }, { codigo: true, texto: 'npm i' }]);
-  expect(pedacos('use ```npm i``` aqui')[1]).toEqual({ codigo: true, texto: 'npm i' });
+  const p = (texto: string) => ({ tipo: 'paragrafo', trechos: [{ tipo: 'texto', texto }] });
+  expect(partes(t)).toEqual([p('Instale de novo.'), { tipo: 'codigo', texto: 'npm install\nnpm start' }, p('Depois me conte.')]);
+  expect(partes('Rode:\n```\nnpm i')).toEqual([p('Rode:'), { tipo: 'codigo', texto: 'npm i' }]);
+  expect(partes('use ```npm i``` aqui')).toEqual([p('use'), { tipo: 'codigo', texto: 'npm i' }, p('aqui')]);
   expect(paraFalar(t)).toBe('Instale de novo. Depois me conte.');
 });

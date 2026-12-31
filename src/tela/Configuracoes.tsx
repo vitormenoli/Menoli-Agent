@@ -22,11 +22,15 @@ import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
 import { Memoria } from './Memoria';
 import { Celular } from './Celular';
+import { Conectores } from './Conectores';
 import { Equipe } from './Equipe';
 import { Habilidades } from './Habilidades';
 import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
-import { Campo, Chave, Escolha, Janela, Medidor, megas, Texto } from './Pecas';
+import { Campo, Chave, Escolha, Janela, Lista, Medidor, megas, Texto } from './Pecas';
+import { EsteCelular, VozDoCelular } from './EsteCelular';
+import { MeuPcAba } from './MeuPc';
+import { useVozes } from './vozes';
 
 const Controle = createContext<ControleDeVoz | null>(null);
 export const ComVoz = Controle.Provider;
@@ -38,6 +42,8 @@ const COBRANCA = {
   assinatura: 'Usa a assinatura que você já tem e gasta do limite dela.',
   local: 'Local: roda no seu PC, sem custo por uso.',
 };
+const NA_ORDEM_DO_CELULAR = ['nuvem', 'roteador', 'local', 'agente'];
+const LOCAL_NO_CELULAR = 'Local: roda no seu PC, sem custo por uso. O celular precisa estar na mesma rede, então troque o endereço pelo do PC, como http://192.168.0.10:11434.';
 const GRUPOS = { local: 'No seu PC', agente: 'Agentes que você já usa', roteador: 'Roteadores', nuvem: 'Na nuvem' };
 
 function ChaveDoProvedor({ p }: { p: ResumoProvedor }) {
@@ -60,6 +66,7 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
   const modelos = useEstado((s) => s.modelos[p.id]);
   const teste = useEstado((s) => s.testes[p.id]);
   const demo = useEstado((s) => s.retrato!.demonstracao);
+  const noCelular = useEstado((s) => s.retrato!.aparelho !== undefined);
   const salvar = (v: { modelo?: string; url?: string }) => configurar({ provedores: { [p.id]: v } });
   const buscar = () => {
     useEstado.setState((s) => ({ modelos: { ...s.modelos, [p.id]: { lista: modelos?.lista ?? [], carregando: true } } }));
@@ -70,10 +77,10 @@ export function AjusteProvedor({ p }: { p: ResumoProvedor }) {
   useEffect(() => { if (pronto && p.instalado && !modelos) buscar(); }, [p.id, pronto]);
   return (
     <div className="ajuste">
-      <p className={`cobranca ${p.cobranca}`}>{COBRANCA[p.cobranca]}</p>
+      <p className={`cobranca ${p.cobranca}`}>{noCelular && p.cobranca === 'local' ? LOCAL_NO_CELULAR : COBRANCA[p.cobranca]}</p>
       <p className="dica">{p.dica}{p.grupo !== 'local' && p.grupo !== 'agente' && ' O que você conversar é enviado para esse serviço.'}</p>
       {!p.instalado && <p className="alerta">Não achei este programa no PC. Instale e faça login nele antes.</p>}
-      {p.urlEditavel && <Campo nome="Endereço" dica={p.temChave ? 'Se mudar o servidor, a chave guardada é apagada.' : 'http só vale para este PC e para a rede de casa.'}><Texto valor={p.url} aoSalvar={(url) => salvar({ url })} spellCheck={false} /></Campo>}
+      {p.urlEditavel && <Campo nome="Endereço" dica={p.temChave ? 'Se mudar o servidor, a chave guardada é apagada.' : `http só vale para ${noCelular ? 'a rede de casa' : 'este PC e para a rede de casa'}.`}><Texto valor={p.url} aoSalvar={(url) => salvar({ url })} spellCheck={false} /></Campo>}
       {p.chave !== 'nao' && <ChaveDoProvedor p={p} />}
       <Campo nome="Modelo" dica={modelos?.erro ? <em className="ruim">{modelos.erro}</em> : modelos?.carregando ? 'Buscando a lista…' : quantos ? `${quantos === 1 ? '1 modelo disponível' : `${quantos} modelos disponíveis`}.` : undefined}>
         <EscolherModelo key={p.id} valor={p.modelo} lista={modelos?.lista ?? []} vazio={p.grupo === 'agente' ? 'Padrão do programa' : 'Escolha um modelo'} aoMudar={(modelo) => salvar({ modelo })} />
@@ -104,19 +111,22 @@ export function Cerebro({ simples }: { simples?: boolean }) {
   const [visto, setVisto] = useState(r.config.cerebro);
   const p = r.provedores.find((x) => x.id === visto);
   const usando = r.config.cerebro === visto;
+  const detalhe = useRef<HTMLDivElement>(null);
+  // Em tela estreita o detalhe fica embaixo da lista: quem escolhe precisa ver que algo abriu.
+  const escolher = (id: string) => { setVisto(id); if (matchMedia('(max-width: 720px)').matches) requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
   return (
     <div className="cerebros">
       <div className="lista-prov">
-        <button aria-current={visto === 'comandos'} onClick={() => setVisto('comandos')}><b>Só comandos</b><span>sem IA</span></button>
-        {(Object.keys(GRUPOS) as Array<keyof typeof GRUPOS>).map((g) => (
+        <button aria-current={visto === 'comandos'} onClick={() => escolher('comandos')}><b>Só comandos</b><span>sem IA</span></button>
+        {(Object.keys(GRUPOS) as Array<keyof typeof GRUPOS>).filter((g) => r.provedores.some((x) => x.grupo === g)).sort((a, b) => (r.aparelho ? NA_ORDEM_DO_CELULAR.indexOf(a) - NA_ORDEM_DO_CELULAR.indexOf(b) : 0)).map((g) => (
           <div key={g}><h3>{GRUPOS[g]}</h3>
-            {r.provedores.filter((x) => x.grupo === g).map((x) => <button key={x.id} aria-current={visto === x.id} onClick={() => setVisto(x.id)}><b>{x.nome}</b>{r.config.cerebro === x.id ? <span className="bom">em uso</span> : r.config.opiniao === x.id ? <span>2ª opinião</span> : r.config.reserva.includes(x.id) ? <span>reserva</span> : x.grupo === 'agente' && x.instalado ? <span>instalado</span> : null}</button>)}
+            {r.provedores.filter((x) => x.grupo === g).map((x) => <button key={x.id} aria-current={visto === x.id} onClick={() => escolher(x.id)}><b>{x.nome}</b>{r.config.cerebro === x.id ? <span className="bom">em uso</span> : r.config.opiniao === x.id ? <span>2ª opinião</span> : r.config.reserva.includes(x.id) ? <span>reserva</span> : x.grupo === 'agente' && x.instalado ? <span>instalado</span> : null}</button>)}
           </div>
         ))}
       </div>
-      <div className="detalhe">
+      <div className="detalhe" ref={detalhe}>
         <h3>{p?.nome ?? 'Só comandos'}</h3>
-        {p ? <AjusteProvedor key={p.id} p={p} /> : <p className="dica">Funciona sem internet e sem conta: programas, sites, tarefas, lembretes, agenda, notas, arquivos e estado do PC. Para conversar livremente, escolha uma IA.</p>}
+        {p ? <AjusteProvedor key={p.id} p={p} /> : <p className="dica">Funciona sem internet e sem conta: {r.aparelho ? 'aplicativos, tarefas, lembretes, alarmes, agenda e notas' : 'programas, sites, tarefas, lembretes, agenda, notas, arquivos e estado do PC'}. Para conversar livremente, escolha uma IA.</p>}
         <div className="usar">
           {usando ? <p className="bom">É o cérebro em uso.</p> : <button className="principal" onClick={() => configurar({ cerebro: visto })}>Usar {p?.nome ?? 'só comandos'}</button>}
           {!simples && r.config.cerebro !== 'comandos' && <Chave nome="Modo direto" dica="Sem rodeio, sem sermão e com opinião franca. Vale para qualquer IA." ligada={ehDireto(r.config)} aoMudar={(direto) => configurar({ direto, ...(!direto && r.config.jeito === 'direto' ? { jeito: 'padrao' } : {}) })} />}
@@ -127,18 +137,6 @@ export function Cerebro({ simples }: { simples?: boolean }) {
       </div>
     </div>
   );
-}
-
-function useVozes(): SpeechSynthesisVoice[] {
-  const [v, setV] = useState<SpeechSynthesisVoice[]>([]);
-  useEffect(() => {
-    if (!('speechSynthesis' in window)) return;
-    const ler = () => setV(speechSynthesis.getVoices().filter((x) => /^pt/i.test(x.lang)));
-    ler();
-    speechSynthesis.addEventListener('voiceschanged', ler);
-    return () => speechSynthesis.removeEventListener('voiceschanged', ler);
-  }, []);
-  return v;
 }
 
 /** Lista os microfones. Os nomes só aparecem depois que o navegador libera o microfone. */
@@ -451,6 +449,10 @@ function AoVivo() {
 }
 
 export function Voz({ simples }: { simples?: boolean }) {
+  return useEstado((s) => s.retrato!.aparelho !== undefined) ? <VozDoCelular {...(simples ? { simples } : {})} /> : <VozNoPc {...(simples ? { simples } : {})} />;
+}
+
+function VozNoPc({ simples }: { simples?: boolean }) {
   const r = useEstado((s) => s.retrato)!;
   const v = r.config.voz;
   const vozes = useVozes();
@@ -528,7 +530,7 @@ export function Voz({ simples }: { simples?: boolean }) {
 }
 
 const NIVEIS: ReadonlyArray<readonly [Nivel, string]> = [['livre', 'Livre'], ['confirmar', 'Pergunta antes'], ['bloqueada', 'Bloqueada']];
-const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', terminal: 'Terminal', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins' };
+const TITULOS: Record<string, string> = { ajustes: 'Meus ajustes', dia: 'Seu dia', pc: 'Computador', tela: 'Sua tela', arquivos: 'Arquivos', terminal: 'Terminal', agentes: 'Agentes', memoria: 'Memória e notas', plugins: 'Plugins', conectores: 'Conectores' };
 
 function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[number]; tem: boolean }) {
   const [chave, setChave] = useState('');
@@ -544,14 +546,14 @@ function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[numbe
 }
 
 function Internet() {
-  const { config, busca, demonstracao } = useEstado((s) => s.retrato)!;
+  const { config, busca, demonstracao, aparelho } = useEstado((s) => s.retrato)!;
   return (
     <>
       <Chave nome="Usar a internet" dica='Pesquisar na web e ler páginas para te responder. Também dá para falar: "desliga a internet" ou "pode usar a internet".' ligada={config.internet} aoMudar={(internet) => configurar({ internet })} />
       {config.internet && !demonstracao && (
         <>
           <p className="dica">{config.cerebro === 'comandos' ? 'Sem uma IA ligada, eu só abro a pesquisa no seu navegador.'
-            : `Quem pesquisa agora: ${NOMES_BUSCADORES[busca.quem]}. As palavras pesquisadas vão para esse serviço.${busca.quem === 'claude-code' ? ' Gasta um pouco do limite do seu plano.' : busca.quem === 'wikipedia' ? ' Ela não tem notícias nem preços. Para pesquisar na web inteira, use o Claude Code como cérebro ou cole uma chave abaixo.' : ''}`}</p>
+            : `Quem pesquisa agora: ${NOMES_BUSCADORES[busca.quem]}. As palavras pesquisadas vão para esse serviço.${busca.quem === 'claude-code' ? ' Gasta um pouco do limite do seu plano.' : busca.quem === 'wikipedia' ? ` Ela não tem notícias nem preços. Para pesquisar na web inteira, ${aparelho ? '' : 'use o Claude Code como cérebro ou '}cole uma chave abaixo.` : ''}`}</p>
           {BUSCADORES_COM_CHAVE.map((q) => <ChaveDeBusca key={q} quem={q} tem={busca.chaves.includes(q)} />)}
         </>
       )}
@@ -591,23 +593,11 @@ function Permissoes() {
       {Object.keys(TITULOS).map((g) => {
         const lista = r.ferramentas.filter((f) => f.grupo === g);
         return lista.length > 0 && (
-          <section key={g} className="permissoes"><h3>{TITULOS[g]}</h3>
+          <section key={g} className="permissoes"><h3>{g === 'pc' && r.aparelho ? 'Celular' : TITULOS[g]}</h3>
             {lista.map((f) => <div key={f.nome} title={f.descricao}><span>{f.titulo}</span><Escolha nome={f.titulo} valor={f.nivel} opcoes={f.piso === 'confirmar' ? NIVEIS.slice(1) : NIVEIS} aoMudar={(n) => configurar({ niveis: { [f.nome]: n } })} /></div>)}
           </section>
         );
       })}
-    </div>
-  );
-}
-
-function Pastas({ titulo, dica, valor, aoMudar, exemplo = 'Cole o caminho completo da pasta', botao = 'Liberar' }: { titulo: string; dica: string; valor: string[]; aoMudar: (v: string[]) => void; exemplo?: string; botao?: string }) {
-  const [nova, setNova] = useState('');
-  return (
-    <div className="campo"><span>{titulo}</span><small>{dica}</small>
-      <ul className="pastas">{valor.map((p) => <li key={p}><code>{p}</code><button aria-label={`Tirar ${p}`} onClick={() => aoMudar(valor.filter((x) => x !== p))}><Icone n="fechar" /></button></li>)}</ul>
-      <form className="junto" onSubmit={(e) => { e.preventDefault(); if (nova.trim()) { aoMudar([...valor, nova.trim().replace(/^"|"$/g, '')]); setNova(''); } }}>
-        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder={exemplo} spellCheck={false} aria-label={`Novo item em ${titulo}`} /><button disabled={!nova.trim()}>{botao}</button>
-      </form>
     </div>
   );
 }
@@ -660,8 +650,8 @@ function ArquivosEAgentes() {
       <div className="campo"><span>Onde eu mexo em arquivos</span><Escolha nome="Onde eu mexo em arquivos" valor={c.acessoArquivos} opcoes={[['pastas', 'Só nas pastas escolhidas'], ['pc', 'PC inteiro']]} aoMudar={(acessoArquivos) => configurar({ acessoArquivos })} />
         {tudoLiberado(c) && <small>O "{acessoTotal(c) ? 'Acesso total' : 'Permitir tudo'}" está ligado: até você desligar, vale o PC inteiro.</small>}
         <small>{c.acessoArquivos === 'pc' ? 'Fico fora do Windows, dos programas instalados, das senhas e dos perfis.' : 'Fora delas eu não enxergo nada.'} Nunca substituo um arquivo, e apagar vai sempre para a Lixeira. O que pede confirmação você escolhe em Permissões.</small></div>
-      {c.acessoArquivos === 'pastas' && <Pastas titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
-      <Pastas titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
+      {c.acessoArquivos === 'pastas' && <Lista titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
+      <Lista titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
       <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} />
         {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
@@ -738,7 +728,7 @@ function TelaAba() {
       <OpcoesDoGravador />
       <OpcoesDaLegenda />
       <OpcoesDaMao />
-      <Pastas titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />
+      <Lista titulo="Nunca olhar" dica="Se uma destas janelas estiver aberta na tela, eu não fotografo. Senhas, bancos e navegação privada já entram quando dá para reconhecer pelo título. Alguns navegadores não mostram isso no título, então minimize antes." exemplo="Parte do título ou nome do programa" botao="Incluir" valor={c.nuncaVer} aoMudar={(nuncaVer) => configurar({ nuncaVer })} />
     </div>
   );
 }
@@ -814,7 +804,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
-      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo.</small></div>}
+      {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo. Se a tela engasgar, eu diminuo sozinho.</small></div>}
       {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}
       {!simples && <Chave nome="Mostrar os limites de uso" dica="Uma bolinha no canto com quanto você já usou da sessão e da semana da IA. Aparece quando uma das suas IAs informar o limite." ligada={c.limites.mostrar} aoMudar={(mostrar) => configurar({ limites: { mostrar } })} />}
       {!simples && c.limites.mostrar && <div className="campo"><span>Canto dos limites</span><Escolha nome="Canto dos limites" valor={c.limites.canto} opcoes={[['cima-esquerda', 'Em cima, à esquerda'], ['cima-direita', 'Em cima, à direita'], ['baixo-esquerda', 'Embaixo, à esquerda'], ['baixo-direita', 'Embaixo, à direita']]} aoMudar={(canto) => configurar({ limites: { canto } })} /></div>}
@@ -918,15 +908,19 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], conectores: ['Conectores', Conectores], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
+/** O que é do computador não aparece no celular. */
+const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], meu_pc: ['Meu PC', MeuPcAba], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
 
 export function Configuracoes() {
-  const aba = useEstado((s) => s.aba) as keyof typeof ABAS;
-  const Conteudo = (ABAS[aba] ?? ABAS.cerebro)[1];
+  const aba = useEstado((s) => s.aba);
+  const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
+  const abas: Partial<Record<string, readonly [string, React.ComponentType]>> = noCelular ? NO_CELULAR : ABAS;
+  const Conteudo = (abas[aba] ?? ABAS.cerebro)[1];
   return (
     <Janela titulo="Configurações">
       <div className="config">
-        <nav>{(Object.keys(ABAS) as Array<keyof typeof ABAS>).map((id) => <button key={id} aria-current={aba === id} onClick={() => useEstado.setState({ aba: id })}>{ABAS[id][0]}</button>)}</nav>
+        <nav>{Object.entries(abas).map(([id, a]) => <button key={id} aria-current={aba === id} onClick={() => useEstado.setState({ aba: id })}>{a![0]}</button>)}</nav>
         <div className="rolar" key={aba}><Conteudo /></div>
       </div>
     </Janela>

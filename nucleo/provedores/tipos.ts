@@ -1,5 +1,5 @@
 import type { Anexo } from '../anexos';
-import type { Esquema } from '../esquema';
+import type { Esquema, EsquemaDeFora } from '../esquema';
 import type { Momento } from '../momento';
 import type { Opiniao } from '../opinioes';
 
@@ -18,7 +18,7 @@ export type Mensagem =
   | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown }; feito?: string[]; por?: string; opinioes?: { pergunta: string; respostas: Opiniao[] } }
   | { papel: 'ferramentas'; resultados: Array<{ id: string; nome: string; texto: string; erro: boolean }> };
 
-export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema }
+export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema | EsquemaDeFora }
 
 export interface Uso { entrada: number; saida: number; custoUsd?: number }
 
