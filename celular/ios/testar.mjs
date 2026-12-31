@@ -38,7 +38,7 @@ const posto = createServer((req, res) => {
   req.on('end', () => { res.end(); const r = JSON.parse(corpo); esperando.get(r.id)?.(r); esperando.delete(r.id); });
 });
 await new Promise((ok) => posto.listen(0, '127.0.0.1', ok));
-/** Na primeira vez que abre, o iPhone simulado passa minutos montando o desenho 3D sem placa de vídeo. */
+/** Na primeira vez que abre, o iPhone simulado demora. */
 const js = (expressao) => new Promise((ok, nao) => {
   const id = ++numero;
   const prazo = setTimeout(() => { esperando.delete(id); const i = fila.findIndex((p) => p.id === id); if (i >= 0) fila.splice(i, 1); nao(new Error('A página não respondeu.')); }, 300_000);
@@ -49,7 +49,7 @@ const js = (expressao) => new Promise((ok, nao) => {
 const { pedir, enviar, dizer, respostas, respondeu, pronta, abrirConfiguracoes } = conversa(js);
 
 const abrir = async () => {
-  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}` }, timeout: 120_000 });
+  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}` }, timeout: 120_000 });
   await pronta();
 };
 const voltar = () => simctl('launch', eu.udid, APP);
@@ -57,13 +57,15 @@ const pasta = () => join(simctl('get_app_container', eu.udid, APP, 'data'), 'Lib
 
 // ------------------------------------------------------------ os testes
 
+/** A biblioteca do desenho 3D reclama antes de o Menoli trocar para o desenho simples. */
+const ERROS = 'errosDoTeste.filter((e) => !e.includes("THREE.WebGLRenderer"))';
 const { teste, sair } = contagem(async (n) => {
   foto(`falha-${n}`);
-  console.log(`      Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Erros: ${JSON.stringify(await js('errosDoTeste'))}`);
+  console.log(`      Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Erros: ${JSON.stringify(await js(ERROS))}`);
   ia.roteiro = [];
   await enviar({ tipo: 'cancelar' });
 });
-const semErros = async () => igual(await js('errosDoTeste'), []);
+const semErros = async () => igual(await js(ERROS), []);
 
 try { simctl('uninstall', eu.udid, APP); } catch { /* não estava lá */ }
 simctl('install', eu.udid, resolve('celular/ios/saida/simulador/Menoli.app'));
