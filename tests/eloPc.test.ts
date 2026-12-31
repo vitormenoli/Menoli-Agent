@@ -134,6 +134,21 @@ describe('o celular mandando no PC, pela rede', { timeout: 30_000 }, () => {
     await ate(() => /não reconhece mais/.test(cel.estado().erro));
   });
 
+  it('com o disco lento, conecta logo depois de uma recusa, e quem foi esquecido não volta enquanto grava', async () => {
+    vi.spyOn(Cofre.prototype, 'definir').mockImplementation(() => new Promise((ok) => setTimeout(ok, 800)));
+    try {
+      clicar({ tipo: 'elo', fazer: 'comecar' });
+      await ate(() => retrato().elo.situacao === 'ligado');
+      void cel.conectar(`127.0.0.1:${porta}`);
+      await ate(() => retrato().elo.pedido);
+      clicar({ tipo: 'elo', fazer: 'recusar' });
+      await ate(() => cel.estado().situacao === 'sem_pc' && retrato().elo.situacao === 'desligado');
+      await conectar();
+      clicar({ tipo: 'elo', fazer: 'esquecer', id: retrato().elo.celulares[0]!.id });
+      await ate(() => /não reconhece mais/.test(cel.estado().erro), 700);
+    } finally { vi.restoreAllMocks(); }
+  });
+
   it('volta sozinho quando o PC reabre, e guarda o segredo nos dois', async () => {
     await conectar();
     expect(disco).not.toContain('Permitir');
