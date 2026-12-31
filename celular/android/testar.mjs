@@ -361,6 +361,8 @@ if (sdk >= 30) {
   });
 }
 
+// O teste de antes termina em outro aplicativo, e o Android segura a página de quem não está na frente.
+await abrirMenoli();
 await teste('conecta no PC e manda nele', () => mandarNoPc(js, conversa(js), '10.0.2.2', foto));
 
 await teste('nenhum erro na página até aqui', async () => { igual(erros, []); });

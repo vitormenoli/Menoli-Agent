@@ -98,7 +98,8 @@ export async function mandarNoPc(js, c, endereco, foto) {
     await ate('a aba Meu PC', () => clicar('Meu PC'));
     await ate('o campo do endereço', () => js(`(() => { const i = document.querySelector('[aria-label="Endereço do PC"]'); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(endereco)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`));
     await ate('o botão de conectar', () => clicar('Conectar'));
-    const numero = await ate('o número no celular', () => js(`document.querySelector('dialog output.codigo')?.textContent ?? ''`));
+    const numero = await ate('o número no celular', () => js(`document.querySelector('dialog output.codigo')?.textContent ?? ''`))
+      .catch(async (e) => { throw new Error(`${e.message}. PC: ${JSON.stringify(pc.elo())}. Na tela: ${await js(`document.querySelector('dialog[open]')?.innerText ?? ''`)}`.slice(0, 1500)); });
     igual((await ate('o número no PC', () => pc.elo()?.pedido)).numero, numero, 'Os números não batem.');
     await foto('pc-numero');
     await ate('confirmar no celular', () => clicar('É igual'));
