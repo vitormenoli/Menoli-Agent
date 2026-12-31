@@ -19,7 +19,7 @@ button:disabled { cursor: default; opacity: .45; }
 ul { list-style: none; padding: 0; }
 a { color: var(--cor); }
 code, pre, .medidor b, .relogio b, .registro time { font-family: 'JetBrains Mono Variable', monospace; }
-code, pre { font-variant-ligatures: none; }
+code, pre, code * { font-variant-ligatures: none !important; } /* o atalho `font` volta a ligar */
 .icone { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .bom { color: var(--cor); } .ruim { color: var(--ruim); font-style: normal; }
 
