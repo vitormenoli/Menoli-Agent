@@ -39,7 +39,8 @@ public static partial class MDitado {
  [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT v, int n);
 
  static readonly HashSet<string> Fundo = new HashSet<string> { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow" };
- static readonly System.Text.RegularExpressions.Regex Cartao = new System.Text.RegularExpressions.Regex(@"cart[aã]o|\b(card|cc|credit card)[ -]?(number|num|no|exp|csc|holder)|\bvalidade\b|expir(y|ation)|\biban\b|c[oó]digo (de|do) \d|\b\d[ -]?(digit|d[ií]gitos?)\b.*(code|c[oó]digo)|one.?time|(c[oó]digo|code).{0,20}(sms|e-?mail|autentica|verif)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+ // "Título do cartão", de um quadro de tarefas, não é segredo: só o que identifica um cartão de pagamento.
+ static readonly System.Text.RegularExpressions.Regex Cartao = new System.Text.RegularExpressions.Regex(@"n[uú]mero d[oe] cart[aã]o|cart[aã]o de (cr[eé]dito|d[eé]bito)|(nome|validade|vencimento|c[oó]digo).{0,20}cart[aã]o|\b(card|cc|credit card)[ -]?(number|num|exp|csc|holder)|(validade|vencimento|expir\w+).{0,12}\bmm\b|^\s*mm ?/ ?(aa|yy)|\biban\b|c[oó]digo de \d|\b\d[ -]?(digit|d[ií]gitos?)\b.*(code|c[oó]digo)|one.?time|(c[oó]digo|code).{0,20}(sms|e-?mail|autentica|verif)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
  static readonly System.Text.RegularExpressions.Regex Numero = new System.Text.RegularExpressions.Regex(@"^\s*(\d[ -]?){13,19}\s*$");
 
  // ---- janelas ----
