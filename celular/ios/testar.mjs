@@ -30,9 +30,13 @@ const fila = [];
 const esperando = new Map();
 let livre = null;
 let numero = 0;
+/** Quantas vezes o aplicativo foi aberto. Cada vez tem o próprio endereço. */
+let abertura = 0;
 const mandar = () => { if (livre && fila.length) { livre.end(JSON.stringify(fila.shift())); livre = null; } };
 const posto = createServer((req, res) => {
-  if (req.url === '/proximo') { livre?.end(); livre = res; res.on('close', () => { if (livre === res) livre = null; }); mandar(); return; }
+  // O último pedido do aplicativo que acabou de ser fechado pode chegar depois do novo já estar aberto, e o que fosse para ele se perderia.
+  if (!req.url.startsWith(`/${abertura}/`)) { res.destroy(); return; }
+  if (req.url.endsWith('/proximo')) { livre?.end(); livre = res; res.on('close', () => { if (livre === res) livre = null; }); mandar(); return; }
   let corpo = '';
   req.on('data', (d) => { corpo += d; });
   req.on('end', () => { res.end(); const r = JSON.parse(corpo); esperando.get(r.id)?.(r); esperando.delete(r.id); });
@@ -49,9 +53,9 @@ const js = (expressao) => new Promise((ok, nao) => {
 const { pedir, enviar, dizer, respostas, respondeu, pronta, abrirConfiguracoes } = conversa(js);
 
 const abrir = async () => {
-  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}` }, timeout: 120_000 });
-  // O aplicativo que acabou de fechar ainda parece estar esperando um pedido: o que fosse para ele se perderia.
   livre?.destroy(); livre = null;
+  abertura++;
+  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 120_000 });
   await pronta();
 };
 const voltar = () => simctl('launch', eu.udid, APP);
