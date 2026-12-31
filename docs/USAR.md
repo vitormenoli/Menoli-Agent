@@ -339,7 +339,27 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 **Pergunta sempre.** O cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Só o **Acesso total** dispensa. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
 
+**Como administrador, no Windows.** Vem desligado. Ligue em **Configurações > Permissões > Comandos como administrador**. Quando um comando exigir, o cartão diz "COMO ADMINISTRADOR" e o Windows mostra o aviso dele, com o nome Windows PowerShell: quem aceita é você. Vale até você clicar em **Encerrar**, no painel **Terminal**, ou fechar o Menoli, e no dia seguinte o Windows pergunta de novo. Com o "Acesso total", o aviso do Windows é a única pergunta. Se você recusar, ele não insiste no mesmo pedido. Precisa que a sua conta do Windows seja administradora, e só funciona no PowerShell e no cmd. O aviso pode aparecer só como um ícone piscando na barra de tarefas.
+
 Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
+
+### O comando menoli
+
+No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configurações > Arquivos e agentes > Usar o comando menoli** e abra um terminal novo.
+
+| Comando | O que faz |
+| --- | --- |
+| `menoli` | Abre uma conversa. `/nova` recomeça, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
+| `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
+| `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
+| `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
+| `menoli --ajuda` | Mostra a ajuda |
+
+A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, que acaba quando você fecha.
+
+**Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: só `s` autoriza, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
+
+**Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Mac e Linux ainda não têm o comando. Desligar a chave tira o comando do PATH da sua conta.
 
 ### Seus agentes
 

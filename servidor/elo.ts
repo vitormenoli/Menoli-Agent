@@ -105,7 +105,7 @@ export class Elo {
 
   private escutar(): void {
     const s = createServer({ headersTimeout: 10_000, requestTimeout: 60_000, maxHeaderSize: 8192 }, (q, r) => {
-      this.atender(q, r).catch((e: unknown) => {
+      this.atender(q, r, () => this.servidor === s).catch((e: unknown) => {
         const codigo = e instanceof Recusa ? e.codigo : e instanceof ErroDoElo ? (e.motivo === 'forma' ? 400 : 403) : e instanceof SyntaxError ? 400 : 500;
         if (codigo === 500) console.error('[elo]', semConversa(e));
         if (codigo === 403) this.erros.push(this.agora());
@@ -169,14 +169,16 @@ export class Elo {
 
   async esquecer(id: string): Promise<void> {
     if (!this.celulares.some((c) => c.id === id)) return;
-    this.largar(id);
     await this.guardar(this.celulares.filter((c) => c.id !== id));
     if (!this.celulares.length) await this.o.ligar(false);
     this.ajustar();
   }
 
   private async guardar(lista: Guardado[]): Promise<void> {
-    for (const c of this.celulares) if (!lista.some((x) => x.id === c.id)) this.largar(c.id);
+    // Quem sai deixa de valer já. Gravar demora no Windows, e nesse meio tempo ele tentaria voltar.
+    const saem = this.celulares.filter((c) => !lista.some((x) => x.id === c.id));
+    this.celulares = this.celulares.filter((c) => !saem.includes(c));
+    for (const c of saem) this.largar(c.id);
     await this.o.cofre.definir(GUARDADO, lista.length ? JSON.stringify(lista) : '');
     this.celulares = lista;
   }
@@ -191,12 +193,14 @@ export class Elo {
 
   // ---------------------------------------------------------------- o que chega
 
-  private async atender(q: IncomingMessage, r: ServerResponse): Promise<void> {
+  /** `aberta`: a porta por onde este pedido entrou continua aberta. */
+  private async atender(q: IncomingMessage, r: ServerResponse, aberta: () => boolean): Promise<void> {
     const de = q.socket.remoteAddress ?? '';
     // Um site aberto no navegador sempre diz de onde vem; o aplicativo, nunca. E ninguém de fora da casa entra, nem com a porta aberta no roteador.
     if (q.headers.origin !== undefined || q.headers['sec-fetch-site'] !== undefined || ipPublico(de)) throw new Recusa(404);
     const caminho = q.url ?? '';
-    const responder = (dados: unknown) => r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(dados));
+    // Com a porta já fechada, esta é a última resposta: sem dizer isso, o celular faria o próximo pedido por uma conexão que vai cair.
+    const responder = (dados: unknown) => r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', ...(aberta() ? {} : { connection: 'close' }) }).end(JSON.stringify(dados));
     if (q.method === 'GET' && caminho === '/elo') return void responder({ menoli: VERSAO_DO_ELO });
     if (q.method !== 'POST') throw new Recusa(404);
     const umMinuto = this.agora() - 60_000;

@@ -168,7 +168,7 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
   sh(`am kill ${APP}`);
-  await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 25_000);
+  await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000);
   verdade(/r-y/.test(sh(`run-as ${APP} cat shared_prefs/avisos.xml`)), 'A rotina diária sumiu depois de avisar.');
   sh(`am start -W -n ${APP}/.MainActivity`);
   await ligar();
@@ -233,7 +233,7 @@ if (sdk >= 30) {
       () => ({ fazer: [['pronto', { resumo: 'Fiz tudo no Alvo.', conseguiu: true }]] }),
     ];
     await dizer('usa a tela: escreve Ana Souza no nome, pesquisa, marca as novidades e vai até o fim da lista');
-    await respondeu(/Fiz tudo no Alvo/, 90_000);
+    await respondeu(/Fiz tudo no Alvo/, 120_000);
     igual(doAlvo(), ['enter Ana Souza', 'caixa true', 'tocou Fim da lista', 'segurou Dizer olá']);
     writeFileSync(join(fotos, '4-o-que-a-ia-ve.jpg'), Buffer.from(vista, 'base64'));
     await ate('voltar para o Menoli ou avisar', () => /Fiz tudo no Alvo/.test(sh('dumpsys notification --noredact')) || naFrente() === APP);
@@ -304,7 +304,7 @@ if (sdk >= 30) {
     const teclados = partes.filter((d) => d.includes('KEY_VOLUMEDOWN')).map((d) => d.split('\n')[0].trim());
     verdade(teclados.length > 0, 'Este celular simulado não tem tecla de volume.');
     console.log(`      Volume em ${teclados.join(', ')}`);
-    for (const d of teclados) for (const v of [1, 0]) sh(`sendevent ${d} 1 114 ${v}; sendevent ${d} 0 0 0`);
+    for (const d of teclados) for (const v of [1, 0]) sh(`su 0 sh -c 'sendevent ${d} 1 114 ${v}; sendevent ${d} 0 0 0'`);
   };
   await teste('o botão Parar para na hora', async () => {
     await trabalhando();

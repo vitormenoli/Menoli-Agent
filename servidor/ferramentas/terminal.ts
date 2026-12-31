@@ -4,6 +4,7 @@ import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
 import { comandoGrave } from '../../nucleo/perigo';
+import type { Administrador } from '../administrador';
 import type { Lugares } from '../lugares';
 import { TERMINAIS, type Comando, type QualTerminal, type Terminal } from '../terminal';
 
@@ -20,7 +21,19 @@ const curto = (c: string): string => { const t = esconderChaves(c); return t.len
 const estado = (c: Comando): string => c.fim === undefined ? `rodando há ${quanto(Date.now() - c.inicio)}`
   : c.parado === 'prazo' ? `parei no prazo, depois de ${quanto(c.fim - c.inicio)}` : c.parado ? 'parado' : `terminou com o código ${c.codigo}, em ${quanto(c.fim - c.inicio)}`;
 
-export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares, 'conferir'>): Ferramenta[] {
+/** Os comandos como administrador, que a pessoa liga em Configurações. */
+export interface ComAdministrador { ligado(): boolean; ajudante: Administrador }
+
+export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares, 'conferir'>, adm?: ComAdministrador): Ferramenta[] {
+  /** O pedido em que a pessoa recusou o aviso do Windows: nele, o aviso não volta. */
+  let recusou: { pedido: string; ate: number } | null = null;
+  const comoAdministrador = (a: Args): Administrador | undefined => {
+    if (a.administrador !== true) return undefined;
+    if (!adm?.ajudante.existe) throw new ErroFerramenta('Rodar como administrador só existe no Windows.');
+    if (!adm.ligado()) throw new ErroFerramenta('Os comandos como administrador estão desligados. A pessoa liga em Configurações, na aba Permissões.');
+    if (qual(a) !== 'powershell' && qual(a) !== 'cmd') throw new ErroFerramenta('Como administrador, só rodo no PowerShell ou no cmd do Windows.');
+    return adm.ajudante;
+  };
   const qual = (a: Args): QualTerminal => (a.terminal as QualTerminal | undefined) ?? TERMINAIS[0];
   const comandoDe = (a: Args): string => {
     const c = String(a.comando).replace(/\r\n?/g, '\n').trim();
@@ -47,19 +60,26 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
         pasta: { type: 'string', description: 'Caminho completo da pasta em que ele roda. Sem isto, a pasta da pessoa', maxLength: 1000 },
         terminal: { type: 'string', description: `Qual terminal. Sem isto, ${NOMES[TERMINAIS[0]]}`, enum: [...TERMINAIS] },
         prazo: { type: 'number', description: `Em segundos, até ${PRAZO_MAX}. Passou disso, ele é parado. Sem isto, ${PRAZO}` },
+        administrador: { type: 'boolean', description: 'Verdadeiro só quando o comando exige administrador' },
         deixar_rodando: { type: 'boolean', description: 'Verdadeiro para servidor e o que fica aberto: devolve o número dele e não espera acabar' },
       }, ['comando']),
-      detalhe: async (a) => `${comandoDe(a)}\n\nNo ${NOMES[qual(a)]}, na pasta ${await pastaDe(a)}${a.deixar_rodando === true ? '\nFica rodando até você mandar parar.' : ''}`,
+      detalhe: async (a) => `${comandoDe(a)}\n\n${comoAdministrador(a) ? `COMO ADMINISTRADOR. ${adm!.ajudante.aberto ? '' : 'O Windows vai perguntar também, com o nome Windows PowerShell.'}\n` : ''}No ${NOMES[qual(a)]}, na pasta ${await pastaDe(a)}${a.deixar_rodando === true ? '\nFica rodando até você mandar parar.' : ''}`,
       botao: () => 'Rodar uma vez',
-      exigeSempre: (_a, _c, q) => (q.externo
+      exigeSempre: (a, _c, q) => (q.externo
         ? 'A conversa tem conteúdo de fora, que pode ter pedido este comando. Confira se foi você que quis.'
-        : 'Um comando pode mudar ou apagar qualquer coisa neste computador, e não dá para desfazer.'),
+        : a.administrador === true ? 'Como administrador, um comando pode mudar o Windows inteiro, e não dá para desfazer.'
+          : 'Um comando pode mudar ou apagar qualquer coisa neste computador, e não dá para desfazer.'),
       freio: async (a) => comandoGrave(comandoDe(a), await pastaDe(a), homedir()),
-      executar: async (a, { sinal }) => {
+      executar: async (a, { sinal, pedido }) => {
         const comando = comandoDe(a);
         const pasta = await pastaDe(a);
+        const ajudante = comoAdministrador(a);
         if (sinal.aborted) throw new ErroFerramenta('Cancelado.');
-        const c = terminal.abrir(comando, qual(a), pasta);
+        if (ajudante && !ajudante.aberto) {
+          if (recusou && recusou.pedido === pedido && Date.now() < recusou.ate) throw new ErroFerramenta('A pessoa já recusou o aviso do Windows neste pedido.');
+          try { await ajudante.abrir(sinal); recusou = null; } catch (e) { recusou = { pedido, ate: Date.now() + 120_000 }; throw e; }
+        }
+        const c = terminal.abrir(comando, qual(a), pasta, ajudante);
         const fica = a.deixar_rodando === true;
         const prazo = Math.min(PRAZO_MAX, Math.max(1, Number(a.prazo ?? PRAZO))) * 1000;
         if (!await terminal.esperar(c.numero, fica ? COMECO_MS : prazo, sinal) && (!fica || sinal.aborted)) await terminal.parar(c.numero, sinal.aborted ? 'pessoa' : 'prazo');

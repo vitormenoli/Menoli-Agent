@@ -560,11 +560,33 @@ function Internet() {
   );
 }
 
+function ComoAdministrador() {
+  const ligado = useEstado((s) => s.retrato!.config.administrador);
+  const { existe, aberto } = useEstado((s) => s.retrato!.administrador);
+  const [confirmar, setConfirmar] = useState(false);
+  if (!existe) return null;
+  return (
+    <div className="campo"><span>Comandos como administrador</span>
+      <Chave nome="Rodar como administrador quando o comando exigir" ligada={ligado || confirmar} aoMudar={(sim) => { setConfirmar(sim && !ligado); if (!sim) configurar({ administrador: false }); }} />
+      {confirmar && (
+        <div className="alerta permitir-tudo total" role="group" aria-label="Ligar os comandos como administrador">
+          <p>Um comando como administrador muda qualquer coisa no Windows: programas, serviços, contas e arquivos do sistema. O que ele estraga pode não ter volta.</p>
+          <p>O Windows mostra o aviso dele na primeira vez que eu precisar, com o nome Windows PowerShell. Quem aceita é você, e vale até você encerrar ou fechar o Menoli.</p>
+          <p>Com o "Acesso total" ligado, depois desse aviso eu não pergunto mais nada. Se alguém me enganar com um site ou arquivo, o estrago é maior.</p>
+          <span className="junto"><button className="principal" onClick={() => { configurar({ administrador: true }); setConfirmar(false); }}>Ligar</button><button autoFocus onClick={() => setConfirmar(false)}>Cancelar</button></span>
+        </div>
+      )}
+      {!confirmar && <small>{ligado ? `O Windows pergunta uma vez a cada vez que você abre o Menoli. ${aberto ? 'Agora está aberto: para encerrar, use o painel Terminal.' : 'Agora está fechado.'}` : 'Desligado, eu rodo comandos só com a sua conta comum.'}</small>}
+    </div>
+  );
+}
+
 function Permissoes() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
       <EscolherAutonomo />
+      <ComoAdministrador />
       <Internet />
       <p className="dica">{tudoLiberado(r.config) ? `Com o "${acessoTotal(r.config) ? 'Acesso total' : 'Permitir tudo'}" ligado, só vale aqui o que você marcar como bloqueado.` : 'Aqui você decide ação por ação.'} Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {
@@ -597,6 +619,16 @@ function EscritorioDosAgentes() {
   );
 }
 
+function ComandoNoTerminal() {
+  const c = useEstado((s) => s.retrato!.comandoMenoli);
+  if (!c.existe) return null;
+  return (
+    <div className="campo"><span>Menoli no terminal</span>
+      <Chave nome="Usar o comando menoli" ligada={c.ligado} aoMudar={(ligar) => enviar({ tipo: 'comando_menoli', ligar })} />
+      <small>Abra um terminal em qualquer pasta e escreva <code>menoli</code> para conversar, ou <code>menoli "faz tal coisa"</code> para um pedido só. Eu trabalho na pasta em que você está, com as mesmas permissões daqui, e este aplicativo precisa estar aberto. Muda só o PATH da sua conta, e desligar tira.</small></div>
+  );
+}
+
 function OpcoesDaReuniao() {
   const r = useEstado((s) => s.retrato!.config.reuniao);
   return (
@@ -623,6 +655,7 @@ function ArquivosEAgentes() {
         {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
+      <ComandoNoTerminal />
       <OpcoesDaReuniao />
       <EscritorioDosAgentes />
     </div>

@@ -112,6 +112,9 @@ import { LimitesDoPc, type LigacoesDosLimites } from './limites';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
+import { Administrador } from './administrador';
+import type { ComandoNoPc } from './comandoNoPc';
+import { Terminais } from './linhaDeComando';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
 import { MAX_FOLHAS } from '../nucleo/midia';
 import { semConversa } from '../nucleo/erro';
@@ -139,6 +142,10 @@ export interface Opcoes {
   token: string;
   versao: string;
   pastaDados: string;
+  /** Só os testes trocam, para o Windows não mostrar o aviso. */
+  administrador?: Administrador;
+  /** Põe e tira o comando `menoli` do terminal da pessoa. */
+  comando?: ComandoNoPc;
   /** Trocado nos testes, que rodam sem os modelos de voz. */
   trabalhadorDeVoz?: URL;
   /** Trocado nos testes: há um jogo em tela cheia agora? */
@@ -237,6 +244,9 @@ export class Aplicativo {
   private readonly equipe: Agentes;
   private readonly pastaDoAgente: (dita: string) => Promise<string>;
   private readonly terminal = new Terminal(() => this.agendarRetrato());
+  private readonly administrador: Administrador;
+  /** Quem está usando o comando `menoli`. */
+  private readonly terminais: Terminais;
   private readonly busca: Busca;
   private readonly midia: MidiaDoPc;
   private readonly plugins: Plugins;
@@ -431,8 +441,9 @@ export class Aplicativo {
       return caminho;
     };
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
+    this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
@@ -495,6 +506,15 @@ export class Aplicativo {
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'No modo sem censura os agentes não trabalham, porque a IA deles pode ser de fora deste PC.'),
       terminou: (t, { externo, uso }) => this.agenteTerminou(t, externo, uso),
     });
+    this.terminais = new Terminais({
+      token: o.token, agentes: () => this.equipe, pasta: this.pastaDoAgente,
+      quem: () => { const c = deposito.ler().config; return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro }; },
+      impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
+      assistente: (emitir, pasta) => new Assistente({
+        deposito, registro: this.registro, emitir, terminal: { pasta }, nomesPrivados: nomesDestePc(),
+        nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id),
+      }),
+    });
     this.celular = new Celular({
       cofre, endereco: o.enderecoTelegram, config: () => deposito.ler().config.celular, mudou: () => this.agendarRetrato(),
       ligar: (ligado) => this.naFila(() => this.configurar({ celular: { ligado } })),
@@ -527,13 +547,13 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = ['/ws', '/voz', '/ao-vivo', '/reuniao', '/legenda'].includes(req.url ?? '') && this.origemOk(req);
+      const certo = ['/ws', '/terminal', '/voz', '/ao-vivo', '/reuniao', '/legenda'].includes(req.url ?? '') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
       if (req.url === '/legenda') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirLegenda(s));
       if (req.url === '/reuniao') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirReuniao(s));
       if (req.url === '/ao-vivo') return this.microfone.handleUpgrade(req, socket, head, (s) => this.conversarAoVivo(s));
-      this.ws.handleUpgrade(req, socket, head, (s) => this.conectar(s));
+      this.ws.handleUpgrade(req, socket, head, (s) => (req.url === '/terminal' ? this.terminais.conectar(s) : this.conectar(s)));
     });
   }
 
@@ -651,6 +671,8 @@ export class Aplicativo {
     this.desligarSemCensura();
     this.olhos.parar();
     this.equipe.parar();
+    this.terminais.parar();
+    this.administrador.fechar();
     const corte = new AbortController();
     this.ligandoLivre = corte;
     this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
@@ -827,8 +849,10 @@ export class Aplicativo {
     this.maozinha.fechar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.equipe.parar();
+    this.terminais.fechar();
     this.servicos.cancelarTodos();
     this.terminal.fechar();
+    this.administrador.fechar();
     this.vozes.cancelar();
     this.modeloDono.cancelar();
     this.modeloMao.cancelar();
@@ -1270,6 +1294,17 @@ export class Aplicativo {
         return;
       case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': this.equipe.recomecar(); return this.assistente.novaConversa();
+      case 'fechar_administrador': return this.administrador.fechar();
+      case 'comando_menoli':
+        if (typeof m.ligar !== 'boolean' || !this.o.comando) return;
+        try {
+          await this.o.comando.mudar(m.ligar);
+          responder({ tipo: 'aviso', titulo: 'Comando menoli', texto: m.ligar ? 'Pronto. Abra um terminal novo e escreva menoli.' : 'Tirei o comando do terminal.', falar: false, tom: 'ok' });
+        } catch (e) {
+          console.error('[comando]', semConversa(e));
+          responder({ tipo: 'aviso', titulo: 'Comando menoli', texto: 'Não consegui mudar o PATH da sua conta. Nada mais foi mexido.', falar: false, tom: 'erro' });
+        }
+        return this.agendarRetrato();
       case 'agente': {
         const r = await mexerNosAgentes({ deposito, agentes: this.equipe, pasta: this.pastaDoAgente }, m, new Date());
         if (r) responder(r);
@@ -1284,7 +1319,7 @@ export class Aplicativo {
         return this.agendarRetrato();
       }
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
-      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.elo.donoDaVolta(m.id) ?? this.equipe.quemDesfaz(m.id) ?? this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.elo.donoDaVolta(m.id) ?? this.equipe.quemDesfaz(m.id) ?? this.terminais.quemDesfaz(m.id) ?? this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
       case 'vozes':
         if (m.pacote !== undefined) {
           const p = PACOTES.find((x) => x.id === m.pacote)?.id;
@@ -1414,6 +1449,7 @@ export class Aplicativo {
     if (depois.celular.ligado !== antes.celular.ligado) this.celular.ajustar();
     if (depois.elo.ligado !== antes.elo.ligado) this.elo.ajustar();
     if (JSON.stringify(depois.mao) !== JSON.stringify(antes.mao)) this.mao.ajustar();
+    if (!depois.administrador) this.administrador.fechar();
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.webcam.ajustar();
@@ -1432,7 +1468,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
@@ -1450,7 +1486,9 @@ export class Aplicativo {
   /** O relatório aparece na conversa e fica na memória dela, para a pessoa perguntar "o que ele achou?". */
   private agenteTerminou(t: Readonly<TrabalhoDeAgente>, externo: boolean, uso?: Uso): void {
     const erro = t.estado === 'erro';
-    this.emitir({ tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(erro ? { erro: true } : {}), ...(uso ? { uso } : {}) });
+    const relatorio = { tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(erro ? { erro: true } : {}), ...(uso ? { uso } : {}) } as const;
+    this.emitir(relatorio);
+    this.terminais.relatorio(relatorio, (a) => { if (!erro) a.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo); });
     this.emitir({ tipo: 'aviso', titulo: `Agente ${t.nome}`, texto: erro ? `${t.nome} parou com erro.` : `${t.nome} terminou. O relatório está na conversa.`, falar: true, tom: erro ? 'erro' : 'ok' });
     if (!erro) this.assistente.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo);
   }

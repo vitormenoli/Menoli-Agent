@@ -72,7 +72,7 @@ export function paraOCelular(c: Config): Config {
     ...c,
     cerebro: c.cerebro === 'comandos' || existe(c.cerebro) ? c.cerebro : 'comandos', reserva: c.reserva.filter(existe), opiniao: existe(c.opiniao) ? c.opiniao : '',
     voz: { ...c.voz, ouvir: c.voz.ouvir === 'desligado' ? 'desligado' : 'navegador', falar: c.voz.falar === 'desligado' ? 'desligado' : 'navegador', aoVivo: false, soMinha: false, semprePronta: false },
-    autonomo: c.autonomo === 'total' ? '' : c.autonomo, celular: { ...c.celular, ligado: false }, elo: { ligado: false, tela: false }, escritorio: { ...c.escritorio, avisar: false },
+    autonomo: c.autonomo === 'total' ? '' : c.autonomo, administrador: false, celular: { ...c.celular, ligado: false }, elo: { ligado: false, tela: false }, escritorio: { ...c.escritorio, avisar: false },
     jogoSozinho: false, guardarCopiados: false, diario: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: false, gravarTela: false, plugins: [],
   };
 }
@@ -410,7 +410,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      servicos: [], comandos: [], plugins: [], agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
+      servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

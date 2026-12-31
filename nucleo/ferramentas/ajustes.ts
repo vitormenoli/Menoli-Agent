@@ -81,12 +81,14 @@ const SEM_GRAVADOR = 'Gravar a tela funciona no aplicativo para Windows.';
 /** O degrau acima do modo autônomo. */
 const SO_COM_CLIQUE_TOTAL = 'O "Acesso total" só liga com um clique seu, em Configurações, na aba Permissões. Para desligar, basta dizer "desliga o acesso total".';
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'gravarTela', 'gravador', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'guardarConversas', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'direto', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'gravarTela', 'gravador', 'administrador', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'guardarConversas', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela, o histórico do copiar e a memória do dia só ligam depois do clique na confirmação. */
 export function soPermitido(m: Mudanca): Mudanca {
   const certo = Object.keys(m).every((k) => RAIZ.includes(k))
+    // Falando, só desliga.
+    && !m.administrador
     && Object.keys((m.voz ?? {}) as Mudanca).every((k) => DA_VOZ.includes(k))
     && Object.keys((m.teleprompter ?? {}) as Mudanca).every((k) => k in TELEPROMPTER)
     && Object.keys((m.escritorio ?? {}) as Mudanca).every((k) => k === 'avisar')
@@ -422,8 +424,8 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         const quantas = await p.apertar();
         const eraAutonomo = c.autonomo !== '';
         if (eraAutonomo) await p.mudar({ autonomo: '' });
-        const olhava = c.telaSempre || c.verCamera || c.usarTela || c.gravarTela;
-        if (olhava) await p.mudar({ telaSempre: false, verCamera: false, cameraSempre: false, usarTela: false, gravarTela: false });
+        const olhava = c.telaSempre || c.verCamera || c.usarTela || c.gravarTela || c.administrador;
+        if (olhava) await p.mudar({ telaSempre: false, verCamera: false, cameraSempre: false, usarTela: false, gravarTela: false, administrador: false });
         return semMudar(quantas || eraAutonomo || olhava ? 'Certo, agora pergunto antes de mudar qualquer coisa. Para soltar de novo, só com um clique em Configurações, na aba Permissões.' : 'Já pergunto antes de mudar qualquer coisa.');
       }
       case 'ver_tela': {
