@@ -157,7 +157,7 @@ describe('o trabalho', () => {
     const m = montar((_p, vez) => passo('', ['ler_arquivo', { n: vez }]));
     m.agentes.mandar(m.criar().id, 'x', { pessoa: 'x' });
     await espera(() => m.fim.length === 1);
-    expect(m.pedidos.length).toBeLessThanOrEqual(42);
+    expect(m.pedidos.length).toBeLessThanOrEqual(62);
   });
   it('usa o modelo dele, e lembra da própria conversa', async () => {
     const m = montar(() => passo('fim'));

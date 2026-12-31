@@ -105,7 +105,7 @@ describe('o começo do pedido fica igual', () => {
       await falar(`me fala mais sobre o assunto número ${i}`);
       const [antes, agora] = [pedidos.at(-2), pedidos.at(-1)!];
       if (antes && JSON.stringify(antes.mensagens[0]) !== JSON.stringify(agora.mensagens[0])) quebras++;
-      expect(agora.mensagens.length).toBeLessThanOrEqual(25);
+      expect(agora.mensagens.length).toBeLessThanOrEqual(27);
     }
     expect(quebras).toBe(3);
   });

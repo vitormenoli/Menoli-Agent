@@ -813,6 +813,7 @@ export class Assistente {
     /** A última ação com a resposta dela, e quantas vezes seguidas veio igual. */
     let ultima = '';
     let iguais = 0;
+    const repetiu = (esta: string) => { iguais = esta === ultima ? iguais + 1 : 1; ultima = esta; };
     /** Só diminui: quem disse que não coube não muda de ideia no mesmo pedido. */
     let teto = Infinity;
     let encolhidas = 0;
@@ -869,6 +870,7 @@ export class Assistente {
         if (c.nome === PEGAR || comoHabilidade) {
           const fs = pedidas(c.args, ferramentas);
           abrir(fs);
+          repetiu(JSON.stringify([c.nome, c.args]));
           resultados.push({ id: c.id, nome: c.nome, erro: !fs.length, texto: fs.length ? `Abertas: ${fs.map((f) => f.nome).join(', ')}. Use agora.` : 'Nenhuma ferramenta tem esse nome. Use um nome da lista, ou uma das que já estão abertas.' });
           continue;
         }
@@ -882,9 +884,8 @@ export class Assistente {
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
         const texto = semNota(this.paraIa(r));
-        const esta = JSON.stringify([c.nome, c.args, r.texto]);
-        iguais = esta === ultima ? iguais + 1 : 1;
-        ultima = esta;
+        // Descer a página dez vezes é repetir de propósito. Ler a mesma coisa, ou errar igual, não.
+        if (r.erro || pedida?.soLeitura) repetiu(JSON.stringify([c.nome, c.args, r.texto])); else iguais = 0;
         const chave = `${c.nome}|${r.texto}`;
         const vezes = r.erro ? (erros.get(chave) ?? 0) + 1 : 0;
         if (vezes) erros.set(chave, vezes);
