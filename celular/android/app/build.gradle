@@ -32,7 +32,7 @@ android {
         release { minifyEnabled = false; if (chave) signingConfig = signingConfigs.publica }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    lint { abortOnError = true; checkReleaseBuilds = false; disable += ['GradleDependency', 'AndroidGradlePluginVersion', 'OldTargetApi'] }
+    lint { abortOnError = true; textReport = true; checkReleaseBuilds = false; disable += ['GradleDependency', 'AndroidGradlePluginVersion', 'OldTargetApi'] }
     // As imagens e fontes já vêm comprimidas.
     androidResources { noCompress += ['woff2', 'webp'] }
 }

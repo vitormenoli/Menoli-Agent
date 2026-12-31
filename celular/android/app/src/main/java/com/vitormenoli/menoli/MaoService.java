@@ -3,6 +3,7 @@ package com.vitormenoli.menoli;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
+import android.annotation.TargetApi;
 import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -37,8 +38,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A mão. Vê a tela e toca nela só quando a pessoa pede, e só com a mãozinha e o botão de parar à vista.
+ * Antes do Android 11 não existe foto da tela para um serviço destes, e a página nem oferece a mão.
  * Quem decide o que fazer é a página; quem confere, na hora de tocar, é este serviço: o aplicativo na frente tem que ser o que ela viu.
  */
+@TargetApi(30)
 public final class MaoService extends AccessibilityService {
     static volatile MaoService atual;
     private static final ExecutorService LINHA = Executors.newSingleThreadExecutor((r) -> new Thread(r, "mao"));

@@ -114,13 +114,20 @@ jobs:
         working-directory: celular/android
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew --no-daemon :app:assembleDebug :app:lintDebug :alvo:assembleDebug
+          ./gradlew --no-daemon :app:assembleDebug :alvo:assembleDebug
 
       - name: Start the emulator
         run: bash celular/android/emulador.sh ${{ matrix.api }}
 
       - name: Test on the emulator
         run: node celular/android/testar.mjs fotos-android
+
+      - name: Lint
+        if: always() && matrix.api == 36
+        working-directory: celular/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon :app:lintDebug || { cat app/build/reports/lint-results-debug.txt; exit 1; }
 
       - name: Device log
         if: failure()
