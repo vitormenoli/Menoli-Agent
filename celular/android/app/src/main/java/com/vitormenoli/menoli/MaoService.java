@@ -45,6 +45,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class MaoService extends AccessibilityService {
     static volatile MaoService atual;
     private static final ExecutorService LINHA = Executors.newSingleThreadExecutor((r) -> new Thread(r, "mao"));
+    /** Em um celular lento, o aplicativo de baixo percebe o dedo tarde: soltando logo, segurar virava um toque. */
+    private static final int SOBRA_MS = 700;
     private static final int LADO_DA_FOTO = 1568, DESCANSO_MS = 8_000, FREIO_MS = 130;
 
     private Tela tela;
@@ -205,7 +207,7 @@ public final class MaoService extends AccessibilityService {
             Bitmap foto = estava ? fotoParada() : fotografar();
             Tela.Janela j = frente();
             int largura = foto.getWidth(), altura = foto.getHeight();
-            if (todaPreta(foto, j.area)) throw new Falha("tela_segura");
+            if (proibida(foto, j)) throw new Falha("tela_segura");
             boolean mexe = comAlvos && !Tela.protegida(j.pacote) && !tela.eu(j.pacote);
             JSONArray alvos = mexe ? tela.alvos(j) : new JSONArray();
             // Um aplicativo que acabou de abrir demora um pouco para contar os botões dele. Um jogo não conta nunca.
@@ -274,14 +276,29 @@ public final class MaoService extends AccessibilityService {
         } finally { luva.esconder(false); }
     }
 
-    /** Aplicativo que proíbe foto da própria tela sai como um retângulo todo preto. */
-    private static boolean todaPreta(Bitmap b, Rect area) {
+    /** Aplicativo que proíbe foto da própria tela sai como um retângulo preto. Um aviso por cima dele deixa de ser todo preto: aí quem responde é o Android. */
+    private boolean proibida(Bitmap foto, Tela.Janela j) {
+        int preto = pretoEm(foto, j.area);
+        if (preto == 100 || preto < 50 || Build.VERSION.SDK_INT < 34) return preto == 100;
+        CountDownLatch chegou = new CountDownLatch(1);
+        AtomicInteger erro = new AtomicInteger();
+        takeScreenshotOfWindow(j.id, Runnable::run, new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult r) { r.getHardwareBuffer().close(); chegou.countDown(); }
+            @Override public void onFailure(int codigo) { erro.set(codigo); chegou.countDown(); }
+        });
+        try { chegou.await(4, TimeUnit.SECONDS); } catch (InterruptedException e) { return true; }
+        return erro.get() == ERROR_TAKE_SCREENSHOT_SECURE_WINDOW;
+    }
+
+    /** De 0 a 100, quanto do aplicativo está totalmente preto. */
+    private static int pretoEm(Bitmap b, Rect area) {
         Rect r = new Rect(area);
         // As beiradas são da barra do alto e da de gestos.
         r.inset(r.width() / 20, r.height() / 8);
-        if (!r.intersect(0, 0, b.getWidth(), b.getHeight()) || r.width() < 40 || r.height() < 40) return false;
-        for (int y = 0; y < 60; y++) for (int x = 0; x < 40; x++) if ((b.getPixel(r.left + r.width() * x / 40, r.top + r.height() * y / 60) & 0xFFFFFF) != 0) return false;
-        return true;
+        if (!r.intersect(0, 0, b.getWidth(), b.getHeight()) || r.width() < 40 || r.height() < 40) return 0;
+        int pretos = 0;
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 40; x++) if ((b.getPixel(r.left + r.width() * x / 40, r.top + r.height() * y / 60) & 0xFFFFFF) == 0) pretos++;
+        return pretos * 100 / 2400;
     }
 
     private static String comprimir(Bitmap b) {
@@ -353,7 +370,7 @@ public final class MaoService extends AccessibilityService {
         switch (jeito) {
             case "um" -> g.addStroke(new GestureDescription.StrokeDescription(p, 0, 60));
             case "dois" -> g.addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).addStroke(new GestureDescription.StrokeDescription(p, 160, 50));
-            case "direito" -> g.addStroke(new GestureDescription.StrokeDescription(p, 0, ViewConfiguration.getLongPressTimeout() + 200L));
+            case "direito" -> g.addStroke(new GestureDescription.StrokeDescription(p, 0, ViewConfiguration.getLongPressTimeout() + SOBRA_MS));
             default -> throw new Falha("acao");
         }
         gesto(g.build(), 1000);
@@ -364,7 +381,7 @@ public final class MaoService extends AccessibilityService {
         // Ícone e item de lista só saem do lugar depois de um toque longo.
         boolean segura = false;
         for (int i = 0; n != null && i < 6 && !segura; i++) { segura = n.isLongClickable(); n = n.getParent(); }
-        passar(x, y, ateX, ateY, Math.max(150, Math.min(4000, ms)), segura ? ViewConfiguration.getLongPressTimeout() + 200 : 0);
+        passar(x, y, ateX, ateY, Math.max(150, Math.min(4000, ms)), segura ? ViewConfiguration.getLongPressTimeout() + SOBRA_MS : 0);
     }
 
     private void rolar(int x, int y, int passos, boolean deLado, String id) throws Falha {
