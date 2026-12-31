@@ -208,7 +208,15 @@ public final class MaoService extends AccessibilityService {
             int largura = foto.getWidth(), altura = foto.getHeight();
             if (todaPreta(foto, j.area)) throw new Falha("tela_segura");
             boolean mexe = comAlvos && !Tela.protegida(j.pacote) && !tela.eu(j.pacote);
-            return new JSONObject().put("largura", largura).put("altura", altura).put("foto", comprimir(foto)).put("janela", tela.contar(j)).put("alvos", mexe ? tela.alvos(j) : new JSONArray());
+            JSONArray alvos = mexe ? tela.alvos(j) : new JSONArray();
+            // Um aplicativo que acabou de abrir demora um pouco para contar os botões dele. Um jogo não conta nunca.
+            for (int i = 0; mexe && alvos.length() == 0 && i < 3; i++) {
+                esperar(200);
+                Tela.Janela agora = frente();
+                if (!agora.pacote.equals(j.pacote)) throw new Falha("mudou");
+                alvos = tela.alvos(agora);
+            }
+            return new JSONObject().put("largura", largura).put("altura", altura).put("foto", comprimir(foto)).put("janela", tela.contar(j)).put("alvos", alvos);
         } finally {
             if (voltar && estava) Menoli.voltar(this);
         }
@@ -233,7 +241,10 @@ public final class MaoService extends AccessibilityService {
                     }
                     @Override public void onFailure(int codigo) { erro.set(codigo); chegou.countDown(); }
                 });
-                try { if (!chegou.await(4, TimeUnit.SECONDS)) throw new Falha("caiu"); } catch (InterruptedException e) { throw new Falha("caiu"); }
+                boolean veio;
+                try { veio = chegou.await(4, TimeUnit.SECONDS); } catch (InterruptedException e) { throw new Falha("caiu"); }
+                // Com o celular muito ocupado, a primeira foto pode não chegar.
+                if (!veio) { if (i > 0) throw new Falha("caiu"); continue; }
                 if (foto.get() != null) return foto.get();
                 // O Android só deixa três fotos por segundo.
                 if (erro.get() != ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) break;

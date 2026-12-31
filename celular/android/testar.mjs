@@ -11,6 +11,9 @@ const MAO = `${APP}/${APP}.MaoService`;
 const fotos = resolve(process.argv[2] ?? 'fotos-android');
 mkdirSync(fotos, { recursive: true });
 
+// O Android 14 simulado cai inteiro quando uma página desenha em 3D. Lá, o teste confere o Menoli sem placa de vídeo.
+const sem3d = process.env.SEM_3D === '1';
+
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180_000 });
 const sh = (c) => adb('shell', c).trim();
 const foto = (nome) => writeFileSync(join(fotos, `${nome}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
@@ -31,6 +34,8 @@ let ws;
 let numero = 0;
 const esperando = new Map();
 const erros = [];
+/** Sem placa de vídeo, a biblioteca do desenho 3D reclama antes de o Menoli trocar para o desenho simples. */
+const anotarErro = (t) => { if (!(sem3d && t.includes('THREE.WebGLRenderer'))) erros.push(t); };
 async function ligar() {
   const pid = await ate('o aplicativo abrir', () => sh(`pidof ${APP}`));
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
@@ -40,9 +45,9 @@ async function ligar() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id) { esperando.get(m.id)?.(m); esperando.delete(m.id); }
-    if (m.method === 'Runtime.exceptionThrown') erros.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') erros.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
-    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') erros.push(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
+    if (m.method === 'Runtime.exceptionThrown') anotarErro(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') anotarErro(m.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') anotarErro(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
   };
   await cdp('Runtime.enable');
   await cdp('Log.enable');
@@ -77,8 +82,6 @@ for (const p of [APP, ALVO]) try { adb('uninstall', p); } catch { /* não estava
 adb('install', '-r', resolve('celular/android/app/build/outputs/apk/debug/app-debug.apk'));
 adb('install', '-r', resolve('celular/android/alvo/build/outputs/apk/debug/alvo-debug.apk'));
 sh('settings put global window_animation_scale 1; settings put system screen_off_timeout 1800000; input keyevent 82; wm dismiss-keyguard');
-// O Android 14 simulado cai inteiro quando uma página desenha em 3D. Lá, o teste confere o Menoli sem placa de vídeo.
-const sem3d = process.env.SEM_3D === '1';
 sh(sem3d ? 'echo "_ --disable-webgl --disable-webgl2" > /data/local/tmp/webview-command-line' : 'rm -f /data/local/tmp/webview-command-line');
 limpar();
 sh(`am start -W -n ${APP}/.MainActivity`);
@@ -253,6 +256,8 @@ if (sdk >= 30) {
     foto('7-cartao');
     await cartao(true);
     await ate('o envio', () => doAlvo().some((l) => l.startsWith('enviou')));
+    // Sem isto, o próximo teste começa com a mãozinha ainda ocupada com este.
+    await respondeu(/Acabei aqui/);
   });
 
   await teste('nunca escreve em um campo de senha', async () => {
@@ -279,7 +284,7 @@ if (sdk >= 30) {
 
   const trabalhando = async () => {
     await arrumar();
-    ia.roteiro = Array.from({ length: 12 }, (_, i) => () => ({ fazer: [['rolar', { para: i % 2 ? 'cima' : 'baixo', quanto: 3 }]] }));
+    ia.roteiro = Array.from({ length: 80 }, (_, i) => () => ({ fazer: [['rolar', { para: i % 2 ? 'cima' : 'baixo', quanto: 3 }]] }));
     await dizer('usa a tela e fica rolando essa lista sem parar');
     await ate('a faixa de parar', () => /Parar o Menoli/.test(sh('dumpsys window windows')));
     await dormir(2500);

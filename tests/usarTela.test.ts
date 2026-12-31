@@ -267,7 +267,7 @@ describe('entender o pedido', () => {
   });
   it('o que é da tela vai para a mão, e o resto segue como era', () => {
     const acao = (t: string) => interpretar(t, new Date())?.acao;
-    for (const t of ['clica no primeiro vídeo e pausa', 'usa a tela para trocar a foto do perfil', 'digita bom dia no campo aberto', 'com a sua mãozinha fecha as abas repetidas']) expect(acao(t), t).toBe('usar_tela');
+    for (const t of ['clica no primeiro vídeo e pausa', 'usa a tela para trocar a foto do perfil', 'digita bom dia no campo aberto', 'com a sua mãozinha fecha as abas repetidas', 'usa a tela: escreve Ana no nome, pesquisa, marca as novidades e vai até o fim da lista']) expect(acao(t), t).toBe('usar_tela');
     expect(acao('abre o youtube')).toBe('abrir_site');
     expect(acao('aumenta o volume')).not.toBe('usar_tela');
     expect(acao('controla a janela com a mão')).not.toBe('usar_tela');
