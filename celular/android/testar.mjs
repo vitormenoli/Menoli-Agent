@@ -11,7 +11,7 @@ const MAO = `${APP}/${APP}.MaoService`;
 const fotos = resolve(process.argv[2] ?? 'fotos-android');
 mkdirSync(fotos, { recursive: true });
 
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 60_000 });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 180_000 });
 const sh = (c) => adb('shell', c).trim();
 const foto = (nome) => writeFileSync(join(fotos, `${nome}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
 const naFrente = () => (/(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:].*?\s([\w.]+)\//.exec(sh('dumpsys activity activities')) ?? [])[1];
