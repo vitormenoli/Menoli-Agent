@@ -24,6 +24,7 @@ import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
 import type { Etapa } from './etapas';
 import type { Opiniao } from './opinioes';
+import type { Previa } from './previa';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
@@ -159,6 +160,7 @@ export type DoCliente =
   | { tipo: 'abrir_captura'; nome: string; pasta: boolean }
   /** Abriram a lista de limites: pergunta de novo a quem responde sem gastar uso. */
   | { tipo: 'olhar_limites' }
+  | { tipo: 'previa'; fazer: 'internet' | 'sem_internet' | 'navegador' | 'pasta'; id: string }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
   | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }
@@ -255,6 +257,10 @@ export type DoServidor =
   /** Miniaturas do que ele fez neste pedido, para aparecer na conversa. */
   | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
+  /** Uma página para ver aqui dentro. `id` é a resposta em que ela nasceu. `abrir` já mostra. */
+  | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
+  | { tipo: 'previa_mudou'; previa: string }
+  | { tipo: 'previa_fim' }
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }

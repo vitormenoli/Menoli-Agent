@@ -10,6 +10,7 @@ import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
 import { Configuracoes } from './Configuracoes';
+import { Paginas, PreviaAoLado } from './Previa';
 import { Icone } from './Icones';
 import { PainelCelular } from './EsteCelular';
 import { ComQuem } from './MeuPc';
@@ -100,16 +101,18 @@ function Legenda() {
   const fotos = useEstado((s) => (resposta ? s.fotos[resposta.id] : undefined));
   const opinioes = useEstado((s) => (resposta ? s.opinioes[resposta.id] : undefined));
   const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
+  const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes || etapas ? ' longa' : ''}`} ref={caixa} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto.replace(/\*\*/g, '')} />
+          <Paginas lista={paginas} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} />
           {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
@@ -398,6 +401,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const gasto = useEstado((s) => s.gasto);
   const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const mutado = useMutado();
+  const previa = useEstado((s) => s.previa);
   const [gaveta, setGaveta] = useState(false);
   const [passosEscondidos, esconderPassos] = useState(false);
   const [reuniaoEscondida, esconderReuniao] = useState(false);
@@ -419,7 +423,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {!roteiro && <Palco />}
       {!retrato && <Espera />}
       {retrato && (
-        <div className={`tela${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
+        <div className={`tela${previa ? ' com-previa' : ''}${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
           <header className="topo">
             <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
@@ -459,6 +463,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
+          {previa && <PreviaAoLado p={previa} />}
           <aside className="lado direito">{retrato.aparelho ? <PainelCelular /> : <PainelPc />}<PainelRegistro /></aside>
           <BolinhaDosLimites />
           {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="../#baixar">Baixe o aplicativo</a> para usar de verdade.</p>}

@@ -24,6 +24,7 @@ import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
+import { interpretarPrevia } from './previa';
 import { interpretarInternet } from './internet';
 import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
@@ -356,6 +357,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const daVigia = interpretarVigia(texto, n);
   if (daVigia) return daVigia;
+  const daPrevia = interpretarPrevia(texto);
+  if (daPrevia) return daPrevia;
   const daJanela = interpretarJanela(texto, n);
   if (daJanela) return daJanela;
 

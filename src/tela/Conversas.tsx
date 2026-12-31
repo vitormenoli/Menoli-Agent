@@ -3,6 +3,8 @@ import type { ResumoDeConversa } from '../../nucleo/conversas';
 import type { Fonte } from '../../nucleo/internet';
 import type { Foto } from '../../nucleo/midia';
 import type { Etapa } from '../../nucleo/etapas';
+import type { Previa } from '../../nucleo/previa';
+import { Paginas } from './Previa';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
 import { Icone } from './Icones';
@@ -77,7 +79,7 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
 }
 
 /** Uma fala da tela. Só redesenha quando ela mesma muda: a conversa pode ter centenas. */
-const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, andando, acoes }: { f: Fala; nome: string; fontes: Fonte[] | undefined; fotos: Foto[] | undefined; opinioes: Opiniao[] | undefined; etapas: Etapa[] | undefined; andando: boolean; /** O que dá para fazer com o último pedido. */ acoes: '' | 'corrigir' | 'refazer' }) {
+const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, paginas, andando, acoes }: { f: Fala; nome: string; fontes: Fonte[] | undefined; fotos: Foto[] | undefined; opinioes: Opiniao[] | undefined; etapas: Etapa[] | undefined; paginas: Previa[] | undefined; andando: boolean; /** O que dá para fazer com o último pedido. */ acoes: '' | 'corrigir' | 'refazer' }) {
   const [copiado, setCopiado] = useState(false);
   const copiar = () => {
     if (!copiarTexto(f.texto)) return recado('Não copiei', 'Selecione o texto e use Ctrl+C.', 'erro');
@@ -89,7 +91,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, andand
       <b>{f.de === 'voce' ? 'Você' : nome}</b>
       <Etapas lista={etapas} andando={andando} />
       {f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}
-      <Opinioes lista={opinioes} /><Fotos lista={fotos} /><Fontes lista={fontes} />
+      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Fotos lista={fotos} /><Fontes lista={fontes} />
       {f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
       {f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}
@@ -108,6 +110,7 @@ function Atual() {
   const fotos = useEstado((s) => s.fotos);
   const opinioes = useEstado((s) => s.opinioes);
   const etapas = useEstado((s) => s.etapas);
+  const paginas = useEstado((s) => s.paginas);
   const trabalhando = useEstado((s) => s.servidor !== 'dormindo');
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   // Com o celular mandando no PC, a conversa é de lá, e não dá para voltar um pedido daqui.
@@ -121,7 +124,7 @@ function Atual() {
   return (
     <div className="rolar conversa">
       {!falas.length && <p className="nada">O que vocês conversarem aparece aqui.</p>}
-      {falas.map((f) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} andando={!f.pronta && trabalhando}
+      {falas.map((f) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
         acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : ''} />)}
       <div ref={fim} />
     </div>

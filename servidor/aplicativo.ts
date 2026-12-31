@@ -21,13 +21,14 @@ import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
 import { DiarioDoPc } from './diario';
 import { AJUDA_NO_CELULAR, instrucaoDoCelular, naoTemNoCelular } from '../nucleo/celular';
-import { AJUDA_PELO_ELO, instrucaoDoElo, naoTemPeloElo } from '../nucleo/elo';
+import { AJUDA_PELO_ELO, instrucaoDoElo, naoTemPeloElo, PORTA_DO_ELO } from '../nucleo/elo';
 import { Celular, DepositoDoCelular, RegistroDoCelular } from './celular';
 import { Elo, RegistroDoElo } from './elo';
 import { ferramentaDeMandar } from './ferramentas/celular';
 import { ouvirRecado, SEM_AUDIO } from './voz/recado';
 import { ferramentasDeMemoria } from '../nucleo/ferramentas/memoria';
-import { caminhosDaLembranca, resumirMemoria } from '../nucleo/lembrancas';
+import { caminhosDaLembranca, resumirMemoria, type Rastro } from '../nucleo/lembrancas';
+import { daParaVer } from '../nucleo/previa';
 import { ModoJogo } from '../nucleo/jogo';
 import { CortadorDeSilencios } from './silencios';
 import { duracaoFalada, ferramentasDeSilencio } from './ferramentas/silencios';
@@ -89,6 +90,7 @@ import { baixar } from './rede';
 import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
+import { ferramentasDePrevia } from './ferramentas/previa';
 import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira, tamanhoDaLixeira } from './lixeira';
 import { ListaVista } from './ferramentas/assunto';
@@ -112,6 +114,7 @@ import { criarProvedor } from './provedores/criar';
 import { textoDoAviso } from '../nucleo/limites';
 import { ferramentasDeLimites } from '../nucleo/ferramentas/limites';
 import { LimitesDoPc, type LigacoesDosLimites } from './limites';
+import { Previas } from './previa';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
@@ -314,6 +317,7 @@ export class Aplicativo {
   private somDaLegenda: WebSocket | null = null;
   private readonly mao: MaoDoPc;
   private readonly webcam: WebcamDoPc;
+  private readonly previas = new Previas((previa) => this.emitir({ tipo: 'previa_mudou', previa }));
   private readonly maozinha: MaozinhaDoPc;
   private readonly gravador: GravadorDaTela;
   /** Prints e vídeos salvos desde que ele abriu, pelo nome: é o que os botões da conversa podem abrir. */
@@ -475,7 +479,8 @@ export class Aplicativo {
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer, ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler(), async () => { const g = await this.gravador.parar(); return g && resultadoDoGravado(g); }),
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer,
+      ...ferramentasDePrevia({ previas: this.previas, lugares, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), minhas: () => [this.porta, PORTA_DO_ELO] }), ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler(), async () => { const g = await this.gravador.parar(); return g && resultadoDoGravado(g); }),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeDiario({
         diario: this.diario.diario, existe: this.diario.existe, ligado: () => deposito.ler().config.diario,
@@ -510,6 +515,7 @@ export class Aplicativo {
     });
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
+      mexeuEm: (rastro, pedido) => void this.mostrarPaginas(rastro, pedido),
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
@@ -877,6 +883,7 @@ export class Aplicativo {
     const diario = this.diario.fechar();
     this.resumindo?.abort();
     this.legenda.parar();
+    this.previas.fecharTodas();
     this.mao.parar();
     this.webcam.fechar();
     this.gravador.fechar();
@@ -973,6 +980,7 @@ export class Aplicativo {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new PedidoRuim(405, 'Não permitido.');
       const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
       if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
+      if (caminho.startsWith('/previa/')) { if (!await this.previas.servir(new URL(req.url ?? '/', 'http://x').pathname, req, res, this.porta, this.o.origemDev)) throw new PedidoRuim(404, 'Não existe.'); return; }
       if (caminho === '/mao/modelo') return this.enviar(join(this.o.pastaDados, 'modelos', MODELO_MAO.precisa[0]!), 'no-cache', req, res, cab);
       this.arquivoWeb(caminho, req, res, cab);
     } catch (e) {
@@ -982,6 +990,14 @@ export class Aplicativo {
       if (e instanceof SyntaxError) return json(400, { erro: 'Pedido inválido.' });
       console.error('[http]', semConversa(e));
       json(500, { erro: 'Erro interno.' });
+    }
+  }
+
+  /** A página que ele acabou de criar aparece ao lado da conversa. */
+  private async mostrarPaginas(rastro: readonly Rastro[], id: string): Promise<void> {
+    for (const r of rastro) {
+      if (r.pasta || !daParaVer(r.caminho) || (r.fez !== 'criou' && r.fez !== 'editou')) continue;
+      try { this.emitir({ tipo: 'previa', id, previa: await this.previas.abrir(r.caminho), abrir: r.fez === 'criou' }); } catch { /* sumiu nesse meio tempo */ }
     }
   }
 
@@ -1231,6 +1247,13 @@ export class Aplicativo {
         const caminho = texto(m.nome) ? this.capturas.get(m.nome) : undefined;
         if (!caminho || !existsSync(caminho)) return responder({ tipo: 'aviso', titulo: 'Abrir', texto: 'Não achei mais esse arquivo.', falar: false, tom: 'erro' });
         return this.pc.abrirArquivo(m.pasta === true ? dirname(caminho) : caminho).catch(() => responder({ tipo: 'aviso', titulo: 'Abrir', texto: 'O sistema não deixou abrir.', falar: false, tom: 'erro' }));
+      }
+      case 'previa': {
+        const p = texto(m.id) ? this.previas.ver(m.id) : null;
+        if (!p) return responder({ tipo: 'aviso', titulo: 'Prévia', texto: 'Esta prévia já fechou. Peça para eu mostrar de novo.', falar: false, tom: 'erro' });
+        if (m.fazer === 'internet' || m.fazer === 'sem_internet') { const nova = this.previas.internet(p.id, m.fazer === 'internet'); if (nova) responder({ tipo: 'previa', id: '', previa: nova, abrir: true }); return; }
+        const alvo = p.endereco ?? (m.fazer === 'pasta' ? dirname(p.caminho) : p.caminho);
+        return (p.endereco ? this.pc.abrirEndereco(p.endereco) : this.pc.abrirArquivo(alvo)).catch(() => responder({ tipo: 'aviso', titulo: 'Prévia', texto: 'O sistema não deixou abrir.', falar: false, tom: 'erro' }));
       }
       case 'olhar_limites': return this.semCensura.estado === 'desligado' ? this.limites.olhar(['claude-code', 'codex']) : undefined;
       case 'aprender':

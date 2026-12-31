@@ -349,6 +349,25 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .fora { height: 100%; display: grid; place-content: center; justify-items: center; text-align: center; gap: 12px; padding: 24px; } .fora code { background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 10px; padding: 10px 18px; }
 
 /* Sem os painéis dos lados, o canto de baixo é da caixa de escrever. */
+/* A página ao lado da conversa. */
+.paginas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; } .mensagens .paginas { justify-content: flex-start; }
+.paginas button { display: flex; align-items: center; gap: 9px; max-width: 340px; padding: 8px 12px; border: 1px solid var(--linha2); border-radius: 10px; background: var(--chapa); font-size: 14px; font-weight: 500; text-shadow: none; }
+.paginas button:hover { border-color: var(--cor); } .paginas span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .paginas small { color: var(--cor); font-size: 13px; white-space: nowrap; }
+.previa { grid-column: 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--linha2); border-radius: 12px; overflow: hidden; background: var(--chapa2); pointer-events: auto; }
+.previa header { display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 14px; border-bottom: 1px solid var(--linha); } .previa header b { flex: 1; min-width: 0; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.previa header button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--suave); } .previa header button:hover { color: var(--texto); background: var(--linha); } .previa header button[aria-pressed='true'] { color: var(--cor); }
+.previa .faixa { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-bottom: 1px solid var(--linha); font-size: 13.5px; } .previa .faixa span { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.previa .faixa button { color: var(--cor); padding: 4px 8px; border-radius: 6px; white-space: nowrap; } .previa .faixa button:hover { background: var(--linha); }
+.previa .moldura { flex: 1; min-height: 0; display: flex; justify-content: center; } .previa iframe { flex: 1; min-width: 0; border: 0; background: #fff; color-scheme: normal; } .previa .estreita { background: var(--fundo); } .previa .estreita iframe { flex: 0 1 390px; }
+.previa .sumiu { margin: auto; max-width: 34ch; text-align: center; color: var(--suave); }
+.previa footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 9px 9px 9px 14px; border-top: 1px solid var(--linha); font-size: 13.5px; } .previa details { flex: 1; min-width: 0; } .previa summary { cursor: pointer; padding: 5px 0; color: var(--ruim); }
+.previa details ul { max-height: 130px; overflow-y: auto; scrollbar-width: thin; } .previa details li { padding: 3px 0; overflow-wrap: anywhere; color: var(--suave); } .previa footer .principal { white-space: nowrap; }
+@media (min-width: 1081px) {
+  .tela.com-previa { grid-template-columns: clamp(330px, 30vw, 460px) minmax(0, 1fr); } .com-previa .lado { display: none; } .com-previa .topo { grid-column: 1 / -1; }
+  .com-previa .faixas { left: calc(22px + clamp(330px, 30vw, 460px) / 2); max-width: clamp(330px, 30vw, 460px); }
+  body:has(.com-previa) .palco { right: auto; width: calc(clamp(330px, 30vw, 460px) + 44px); } .com-previa .legenda { text-align: left; }
+}
+@media (max-width: 1080px) { .previa { position: fixed; inset: 0; z-index: 5; border: 0; border-radius: 0; background: var(--chapa2); } }
 @media (max-width: 1080px) { .limites[class*='baixo'] { top: 82px; bottom: auto; } .limites .lista-de-limites { top: 100%; bottom: auto; } }
 @media (max-width: 1080px) {
   .tela { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 24px; }

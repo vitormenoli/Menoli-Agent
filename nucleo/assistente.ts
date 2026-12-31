@@ -8,6 +8,7 @@ import { interpretarReuniao } from './reuniao';
 import { depoisDeConferir, disseQueFez, NADA_FEITO } from './disseQueFez';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
+import type { Rastro } from './lembrancas';
 import type { Deposito } from './deposito';
 import { escolherFerramentas, PEGAR, pedidas, pegarFerramentas } from './escolha';
 import { conferirArgs, descrever, ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
@@ -35,6 +36,8 @@ import { normalizar, separarAtivacao } from './texto';
 import { novoId, type Atividade, type Origem, type Rotina } from './tipos';
 
 export interface Dependencias {
+  /** Um arquivo nasceu ou mudou neste pedido. */
+  mexeuEm?(rastro: readonly Rastro[], pedido: string): void;
   /** Foto da tela para este pedido, só quando a pessoa deixou acompanhar. Sem foto, `nao` conta o motivo só para a IA. */
   telaAgora?(texto: string): Promise<{ imagem: Imagem } | { nao: string } | null>;
   /** O mesmo com a câmera, só quando a pessoa deixou ela ligada e falou de si ou do que está mostrando. */
@@ -961,6 +964,7 @@ export class Assistente {
       }
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       if (!f.quieta) this.registrar(f, r, turno.origem, 'ok', turno.separado);
+      if (r.rastro) this.d.mexeuEm?.(r.rastro, turno.id);
       if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, turno.pedido, this.agora());
       return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
