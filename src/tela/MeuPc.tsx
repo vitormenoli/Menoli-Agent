@@ -15,7 +15,7 @@ function Chegou({ nome, numero }: { nome: string; numero: string }) {
   return (
     <section className="fatos conectar" role="alertdialog" aria-labelledby="elo-t" aria-describedby="elo-d"><h3 id="elo-t">Este é o seu celular?</h3>
       <p id="elo-d"><b>{nome}</b> quer mandar neste PC. Confira se o número é o mesmo na tela dele:</p>
-      <output className="codigo">{numero}</output>
+      <output className="numero-do-par">{numero}</output>
       <p className="dica">Número diferente, ou não foi você? Recuse.</p>
       <span className="junto"><button ref={nao} onClick={() => pc('recusar')}>Recusar</button><button className="principal" onClick={() => pc('aceitar')}>É igual, conectar</button></span>
     </section>
@@ -94,7 +94,7 @@ export function MeuPcAba() {
       {e.erro && <p className="alerta" role="status">{e.erro}</p>}
       {e.situacao === 'conferindo' || e.situacao === 'esperando_pc' ? (
         <section className="fatos conectar"><h3>O número é igual no PC?</h3>
-          <output className="codigo">{e.numero}</output>
+          <output className="numero-do-par">{e.numero}</output>
           <p className="dica">{e.situacao === 'conferindo' ? 'Olhe as duas telas. Se forem diferentes, cancele: alguém está no meio do caminho.' : 'Agora clique em "É igual, conectar" no PC.'}</p>
           <span className="junto"><button onClick={() => eu('parar')}>Cancelar</button>{e.situacao === 'conferindo' && <button className="principal" onClick={() => eu('confere')}>É igual</button>}</span>
         </section>

@@ -12,6 +12,7 @@ Em preparação: ainda não dá para baixar.
 - **Só o plano, antes de fazer.** `/planejar` ou "só planeja a mudança do site": ele olha tudo, não mexe em nada e responde com os passos. O botão **Pode fazer** começa.
 - **Atalhos com / e @.** No campo de escrever, `/` abre projetos, rotinas, habilidades e configurações, e `@` acha um arquivo ou um agente pelo nome.
 - **Pedidos na fila.** Escreva o próximo pedido enquanto ele trabalha: vai sozinho quando o atual terminar. Antes, escrever cortava o que ele estava fazendo.
+- **Respostas organizadas.** Títulos, listas, tabelas, links e código aparecem formatados, no centro e na janela **Conversas**. Antes os sinais do Markdown apareciam crus. A voz lê sem os sinais.
 - **Etapas na tela.** Em um pedido comprido, ele mostra a lista do que vai fazer e risca cada parte que termina. Se parar no meio, o próximo pedido sabe o que ficou faltando: diga "continua".
 - **Leve em qualquer aparelho.** O desenho 3D mede o próprio ritmo: se a tela engasgar, ele diminui o que desenha e volta quando sobrar. Em um computador sem placa de vídeo, isso levou a tela de 7 para 60 quadros por segundo. A qualidade que você escolheu continua sendo o máximo.
 - **Terminal.** "Roda os testes do projeto", "faz o commit", "liga o servidor": ele roda comandos no PowerShell, no cmd ou no bash, lê o resultado e continua o trabalho, sem precisar do Claude Code. Cada comando aparece inteiro e só roda com o seu clique. Também acha arquivos por padrão, procura texto dentro de um projeto e lê um arquivo grande por partes.

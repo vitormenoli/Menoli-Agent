@@ -42,7 +42,7 @@ function Codigo({ codigo, bot, ate }: { codigo: string; bot: string; ate: number
   return (
     <section className="fatos conectar"><h3>Conectar o celular</h3>
       <p>No Telegram do celular, procure {bot ? <a href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">@{bot}</a> : 'o seu bot'}, toque em Começar e mande este código:</p>
-      <output className="codigo">{codigo}</output>
+      <output className="numero-do-par">{codigo}</output>
       <p className="dica">Vale por {minutos === 1 ? '1 minuto' : `${minutos} minutos`}. Depois eu mostro aqui quem mandou, e você confirma.</p>
       <span className="junto"><button onClick={() => enviar({ tipo: 'celular', fazer: 'parar' })}>Cancelar</button></span>
     </section>

@@ -28,8 +28,9 @@ flowchart LR
 |---|---|
 | `nucleo/` | Conversa, comandos, datas, ferramentas, permissões, provedores compatíveis e protocolo |
 | `app/` | Janela do aplicativo e bandeja (Electron) |
+| `celular/` | Os aplicativos de Android (Java) e de iPhone (Swift): uma janela com a mesma tela, e a ponte para voz, avisos, contatos e a tela do celular. Quem os testa é o GitHub Actions, em `testar.mjs` |
 | `servidor/` | HTTP, WebSocket, cofre, arquivos, processos, agentes, voz local e plugins |
-| `src/` | Tela, voz no navegador, cena 3D e demonstração |
+| `src/` | Tela, voz no navegador, cena 3D e demonstração. Em `src/celular/`, o que faz o `nucleo/` rodar dentro do celular, sem servidor |
 | `plugins/` | Dois exemplos |
 | `tests/` | Testes |
 
@@ -39,6 +40,7 @@ flowchart LR
 2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Durante a conversa a lista só muda quando falta o que o pedido precisa, e cresce no fim: a maioria das IAs reaproveita o que já leu até ali, mas alguns modelos locais (como o `qwen3.5`) releem tudo a cada mudança. Comprida demais, ela recomeça. Pelo mesmo motivo, o que muda a cada pedido (hora, memória e ações já feitas) não fica nas instruções: vai em uma `<nota_do_app>` antes da fala (`nucleo/momento.ts`). A nota só traz o que as anteriores ainda não disseram, e o que a pessoa manda esquecer sai também das antigas. Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
    Se a pessoa pediu uma ação, ou a IA diz que fez uma ("pronto, mudei"), e nenhuma ferramenta rodou, `nucleo/disseQueFez.ts` manda um aviso só para ela, uma vez, e o app fala o que faltar. As permissões são as mesmas nessa segunda tentativa.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta. Com "Acesso total", só `freio`.
+   Em um pedido de plano (`nucleo/plano.ts`), só as ferramentas com `soLeitura` são oferecidas, e a trava recusa o resto antes de olhar qualquer permissão.
 4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
 5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista. O aplicativo do celular (`servidor/elo.ts`) segue a mesma ideia, com outra lista (`podePeloElo`, em `nucleo/elo.ts`), uma conversa por celular e o que conversa pela rede cifrado de ponta a ponta.
 6. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.

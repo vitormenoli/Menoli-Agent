@@ -1,10 +1,6 @@
-import { useState } from 'react';
+import { Fragment, memo, useMemo, useState } from 'react';
+import { partes, type Trecho } from '../../nucleo/marcas';
 import { recado } from '../estado';
-
-/** O texto de uma resposta em pedaços. O que está entre três crases vira um bloco, mesmo antes de terminar de chegar. */
-export function pedacos(texto: string): Array<{ codigo: boolean; texto: string }> {
-  return texto.split(/```/).map((t, i) => (i % 2 ? { codigo: true, texto: t.replace(/^[ \t]*[\w+#.-]*[ \t]*\r?\n/, '').trim() } : { codigo: false, texto: t.trim() })).filter((p) => p.texto);
-}
 
 /** Só no clique da pessoa. Pela seleção, porque o aplicativo não libera a área de transferência para páginas. */
 export function copiarTexto(texto: string): boolean {
@@ -32,8 +28,32 @@ function Bloco({ texto }: { texto: string }) {
   return <div className="codigo"><pre tabIndex={0}>{texto}</pre><button onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button></div>;
 }
 
-/** Comando é para copiar: nada daqui roda sozinho. */
-export function Texto({ texto }: { texto: string }) {
-  if (!texto.includes('```')) return <p>{texto}</p>;
-  return <>{pedacos(texto).map((p, i) => (p.codigo ? <Bloco key={i} texto={p.texto} /> : <p key={i}>{p.texto}</p>))}</>;
+function Trechos({ lista }: { lista: Trecho[] }) {
+  return <>{lista.map((t, i) => {
+    switch (t.tipo) {
+      case 'texto': return <Fragment key={i}>{t.texto}</Fragment>;
+      case 'codigo': return <code key={i}>{t.texto}</code>;
+      case 'forte': return <strong key={i}><Trechos lista={t.dentro} /></strong>;
+      case 'inclinado': return <em key={i}><Trechos lista={t.dentro} /></em>;
+      case 'riscado': return <s key={i}><Trechos lista={t.dentro} /></s>;
+      // O endereço de verdade aparece ao passar o mouse, porque o texto do link é a IA quem escolhe.
+      case 'link': return <a key={i} href={t.endereco} title={t.endereco} target="_blank" rel="noreferrer"><Trechos lista={t.dentro} /></a>;
+    }
+  })}</>;
 }
+
+/** Uma resposta com títulos, listas, tabelas e código. Comando é para copiar: nada daqui roda sozinho. */
+export const Texto = memo(function Texto({ texto }: { texto: string }) {
+  const lista = useMemo(() => partes(texto), [texto]);
+  return <>{lista.map((p, i) => {
+    switch (p.tipo) {
+      case 'paragrafo': return <p key={i}><Trechos lista={p.trechos} /></p>;
+      case 'citacao': return <blockquote key={i}><Trechos lista={p.trechos} /></blockquote>;
+      case 'titulo': return <p key={i} className={`titulo t${Math.min(p.nivel, 3)}`} role="heading" aria-level={Math.min(p.nivel + 2, 6)}><Trechos lista={p.trechos} /></p>;
+      case 'codigo': return <Bloco key={i} texto={p.texto} />;
+      case 'linha': return <hr key={i} />;
+      case 'lista': return <ul key={i} className="lista">{p.itens.map((x, k) => <li key={k} style={x.nivel ? { marginLeft: `${x.nivel * 1.3}em` } : undefined}><span className="marca" role="img" aria-label={x.feito === undefined ? undefined : x.feito ? 'Feito' : 'Falta'}>{x.feito === undefined ? x.numero === undefined ? '•' : `${x.numero}.` : x.feito ? '✓' : '○'}</span><span><Trechos lista={x.trechos} /></span></li>)}</ul>;
+      case 'tabela': return <div key={i} className="tabela" tabIndex={0}><table><thead><tr>{p.cabeca.map((c, k) => <th key={k}><Trechos lista={c} /></th>)}</tr></thead><tbody>{p.linhas.map((l, k) => <tr key={k}>{l.map((c, j) => <td key={j}><Trechos lista={c} /></td>)}</tr>)}</tbody></table></div>;
+    }
+  })}</>;
+});

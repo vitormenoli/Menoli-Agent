@@ -4,6 +4,7 @@ import { Cena } from '../cena/Cena';
 import { comecoParecido, ordemDeFala } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
+import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, fecharRecado, mudarPlano, recado, useEstado, type Enviado } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
@@ -104,16 +105,17 @@ function Legenda() {
   const opinioes = useEstado((s) => (resposta ? s.opinioes[resposta.id] : undefined));
   const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
   const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
+  const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
-          <Texto texto={resposta.texto.replace(/\*\*/g, '')} />
+          <Texto texto={resposta.texto} />
           <Paginas lista={paginas} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} />

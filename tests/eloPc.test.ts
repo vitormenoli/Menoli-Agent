@@ -1,6 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +14,15 @@ import { Lugares } from '../servidor/lugares';
 import { lerEndereco, MeuPc } from '../src/celular/pc';
 import WebSocket from 'ws';
 
-const livre = async (): Promise<number> => { const s: Server = createServer(); await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok)); const { port } = s.address() as AddressInfo; await new Promise((ok) => s.close(ok)); return port; };
+/** Fora da faixa que o sistema sorteia: lá, outro teste ou o próprio aplicativo poderia pegar a mesma porta antes. */
+const livre = async (): Promise<number> => {
+  for (;;) {
+    const porta = 20_000 + Math.floor(Math.random() * 10_000);
+    const s: Server = createServer();
+    const foi = await new Promise<boolean>((ok) => { s.once('error', () => ok(false)); s.listen(porta, '127.0.0.1', () => ok(true)); });
+    if (foi) { await new Promise((ok) => s.close(ok)); return porta; }
+  }
+};
 
 describe('regras do elo', () => {
   it('ajustes, chaves, plugins e agentes ficam só na frente do PC', () => {
