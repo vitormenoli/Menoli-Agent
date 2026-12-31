@@ -31,6 +31,8 @@ public static partial class MDitado {
  [DllImport("user32")] static extern uint MapVirtualKey(uint c, uint t);
  [DllImport("user32", EntryPoint = "SendInput")] static extern uint Tocar(uint n, TOQUE[] t, int tam);
  [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+ [DllImport("user32")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+ [DllImport("user32")] static extern IntPtr GetDlgItem(IntPtr h, int id);
  [DllImport("winmm")] static extern uint timeBeginPeriod(uint n);
  [DllImport("winmm")] static extern uint timeEndPeriod(uint n);
  [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
@@ -111,10 +113,12 @@ public static partial class MDitado {
   System.Windows.Rect q = c.BoundingRectangle; if (q.IsEmpty || double.IsInfinity(q.Width) || q.Width < 3 || q.Height < 3) return null;
   Alvo1 a = new Alvo1(); a.tipo = tipo; a.nome = (c.Name ?? "").Trim(); a.r.l = (int)q.Left; a.r.t = (int)q.Top; a.r.r = (int)q.Right; a.r.b = (int)q.Bottom;
   if (tipo == "campo" || tipo == "lista") {
-   object soLe = Guardado(e, System.Windows.Automation.ValuePattern.IsReadOnlyProperty);
+   object soLe = c.IsPassword ? null : Guardado(e, System.Windows.Automation.ValuePattern.IsReadOnlyProperty);
    // A página inteira também se chama "documento": só interessa o que recebe texto.
    if (c.ControlType == System.Windows.Automation.ControlType.Document && !Equals(soLe, false)) return null;
-   string id = (c.AutomationId ?? "").Replace('_', ' ').Replace('-', ' '), v = Guardado(e, System.Windows.Automation.ValuePattern.ValueProperty) as string;
+   string id = (c.AutomationId ?? "").Replace('_', ' ').Replace('-', ' '), v = null;
+   // O Windows recusa contar o que há em um campo de senha, e a recusa chega como erro.
+   if (!c.IsPassword) try { v = Guardado(e, System.Windows.Automation.ValuePattern.ValueProperty) as string; } catch (Exception) { }
    bool documento = c.ControlType == System.Windows.Automation.ControlType.Document;
    a.segredo = c.IsPassword || !documento && (Segredo.IsMatch(a.nome) || Segredo.IsMatch(id) || Cartao.IsMatch(a.nome) || Cartao.IsMatch(id)) || v != null && Numero.IsMatch(v);
    if (!a.segredo && !string.IsNullOrEmpty(v)) a.valor = v;
@@ -138,7 +142,7 @@ public static partial class MDitado {
   ComPrazo(1200, delegate() {
    PrepararAlvos(); System.Windows.Automation.AutomationElement raiz = System.Windows.Automation.AutomationElement.FromHandle(h);
    using (pedido.Activate()) foreach (System.Windows.Automation.AutomationElement e in raiz.FindAll(System.Windows.Automation.TreeScope.Descendants, querem)) {
-    Alvo1 a = Alvo(e); if (a == null) continue; a.r = Corta(a.r, dentro); if (a.r.r - a.r.l < 3 || a.r.b - a.r.t < 3) continue;
+    Alvo1 a; try { a = Alvo(e); } catch (Exception) { continue; } if (a == null) continue; a.r = Corta(a.r, dentro); if (a.r.r - a.r.l < 3 || a.r.b - a.r.t < 3) continue;
     lock (l) { if (l.Count >= 120) return; l.Add(a); }
    }
   });
@@ -189,6 +193,11 @@ public static partial class MDitado {
   StringBuilder s = new StringBuilder("{\"janela\":"); if (v == null) s.Append("null"); else Json(s, v); s.Append(",\"alvo\":"); if (a == null) s.Append("null"); else Json(s, a); return "\t" + s.Append('}').ToString();
  }
 
+ // Só as caixas de diálogo do próprio Windows contam qual botão o Enter aperta.
+ static string Padrao(IntPtr h) {
+  IntPtr r; if (MJ.Classe(h) != "#32770" || SendMessageTimeout(h, 0x400, IntPtr.Zero, IntPtr.Zero, 2, 100, out r) == IntPtr.Zero) return "";
+  long v = r.ToInt64(); IntPtr b = (v >> 16 & 0xFFFF) == 0x534B ? GetDlgItem(h, (int)(v & 0xFFFF)) : IntPtr.Zero; return b == IntPtr.Zero ? "" : Texto(b).Replace("&", "").Trim();
+ }
  // O que está em foco pode ser de um tipo que não interessa ao olhar, mas o Enter e o espaço apertam do mesmo jeito.
  static string FocoDaMao() {
   IntPtr h = Titular(GetForegroundWindow()); Vista1 v = h == IntPtr.Zero ? null : Ver(h); Alvo1 a = null;
@@ -200,7 +209,8 @@ public static partial class MDitado {
    }
    a = x;
   });
-  return Par(v, a);
+  string par = Par(v, a), padrao = v == null || v.protegida ? "" : Padrao(h); if (padrao == "") return par;
+  StringBuilder s = new StringBuilder(par, 0, par.Length - 1, par.Length + 80); s.Append(",\"padrao\":"); Str(s, padrao, 120); return s.Append('}').ToString();
  }
  static readonly HashSet<long> acordados = new HashSet<long>();
  // O navegador só conta onde está o campo depois da primeira pergunta: na primeira vez em cada janela, insiste um pouco.

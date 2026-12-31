@@ -39,6 +39,7 @@ public static class Bancada {
      if (p[0] == "zerar") { um = dois = direito = 0; teclas = ""; texto.Text = ""; senha.Text = "nao-pode-sair"; cartao.Text = "nem-isto"; lista.TopIndex = 0; caixa.Location = new Point(20, 250); f.WindowState = FormWindowState.Normal; f.Bounds = new Rectangle(80, 60, 520, 460); SetForegroundWindow(f.Handle); f.Activate(); botao.Focus(); }
      if (p[0] == "foco") { SetForegroundWindow(f.Handle); f.Activate(); foreach (Control c in f.Controls) if (c.Name == p[1]) c.Focus(); }
      if (p[0] == "outra") { SetForegroundWindow(outra.Handle); outra.Activate(); }
+     if (p[0] == "aviso") MessageBox.Show(f, "Pode?", "Aviso de teste", MessageBoxButtons.OKCancel);
      if (p[0] == "minimizar") f.WindowState = FormWindowState.Minimized;
     }
     File.WriteAllText(pasta + "\\estado", string.Join("|", new string[] { antes, um.ToString(), dois.ToString(), direito.ToString(), texto.Text, senha.Text + "," + cartao.Text, lista.TopIndex.ToString(), caixa.Left + "," + caixa.Top, pega.ToString(), teclas, Form.ActiveForm == f ? "f" : Form.ActiveForm == outra ? "o" : "", Cursor.Position.X + "," + Cursor.Position.Y, f.Bounds.X + "," + f.Bounds.Y + "," + f.Bounds.Width + "," + f.Bounds.Height }));
@@ -193,6 +194,15 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
     await recusa(mao.tecla('b', 30, janela.id), 'mudou');
     expect(estado().teclas).not.toContain('B;');
   }, 60_000);
+
+  it('em um aviso do Windows, conta qual botão o Enter aperta', async () => {
+    expect((await mao.foco()).padrao).toBeUndefined();
+    await pedir('aviso');
+    const aviso = await vi.waitFor(async () => { const f = await mao.foco(); expect(f.janela?.titulo).toBe('Aviso de teste'); return f; }, { timeout: 5000, interval: 100 });
+    expect(aviso).toMatchObject({ padrao: 'OK', alvo: { tipo: 'botao', nome: 'OK' } });
+    await mao.tecla('esc', 30, aviso.janela!.id);
+    await fica({ ativa: 'f' });
+  }, 30_000);
 
   it('traz a janela para a frente, minimizada ou atrás de outra, no mesmo lugar', async () => {
     const { lugar } = estado();
