@@ -24,6 +24,8 @@ import { ferramentasDeGravacao } from '../../nucleo/ferramentas/gravacao';
 import { ferramentasDeRotinas } from '../../nucleo/ferramentas/rotinas';
 import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
+import { Agentes } from '../../nucleo/agentes';
+import { ferramentasDosAgentes, mexerNosAgentes } from '../../nucleo/ferramentas/agentes';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
 import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
@@ -304,6 +306,7 @@ export function ligarDemo(): void {
       },
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
+    ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
@@ -345,7 +348,15 @@ export function ligarDemo(): void {
   ]);
   const cerebro = new CerebroSimulado();
   const outro = new CerebroSimulado(true);
-  const assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: async (id) => (id === 'ollama' ? cerebro : outro), nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
+  const provedorDaDemo = async (id: string) => (id === 'ollama' ? cerebro : outro);
+  const equipe: Agentes = new Agentes({
+    deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado',
+    terminou: (t, { externo }) => {
+      entregar({ tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(t.estado === 'erro' ? { erro: true } : {}) });
+      assistente.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo);
+    },
+  });
+  const assistente: Assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: provedorDaDemo, nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
   // Na demonstração, alguém de mentira manda o código depois de uns segundos.
   let celular: EstadoCelular = { ...SEM_CELULAR };
@@ -371,7 +382,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, comandos: [], camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, comandos: [], equipe: { agentes: d.agentes, trabalhos: equipe.trabalhos }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -389,7 +400,8 @@ export function ligarDemo(): void {
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
-      case 'confirmar': return assistente.confirmar(m.id, m.aceita);
+      case 'confirmar': equipe.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita);
+      case 'agente': return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa();
       case 'habilidade': {
@@ -418,7 +430,7 @@ export function ligarDemo(): void {
         else if (m.fazer === 'tarefas') for (const i of m.quais) { const t = reuniao.estado().resumo?.tarefas[i]; if (t) { const d = destinoDaTarefa(t, reuniao.comeco, new Date()); await assistente.acaoDoPainel(d.acao, d.args); } }
       })().catch((e: unknown) => entregar({ tipo: 'aviso', titulo: 'Reunião', texto: e instanceof Error ? e.message : 'Não deu certo.', falar: false, tom: 'erro' }));
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
-      case 'desfazer': return void assistente.desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
+      case 'desfazer': return void (equipe.quemDesfaz(m.id) ?? assistente).desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
       case 'celular': return mexerNoCelular(m.fazer);

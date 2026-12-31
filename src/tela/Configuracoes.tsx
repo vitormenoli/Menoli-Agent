@@ -22,6 +22,7 @@ import { pedirFala, pegarPrevia, tocarSom, type Som } from '../voz/fala';
 import { EscolherModelo } from './EscolherModelo';
 import { Memoria } from './Memoria';
 import { Celular } from './Celular';
+import { Equipe } from './Equipe';
 import { Habilidades } from './Habilidades';
 import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
@@ -884,7 +885,7 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
 
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba) as keyof typeof ABAS;
