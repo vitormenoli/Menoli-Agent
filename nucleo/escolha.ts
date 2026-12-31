@@ -74,6 +74,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:grav(?:a|ar|ando|acao)|video|teleprompter|obs)\b/, 'gravacao video'],
   [/\b(?:fez|criou|criar|salvou|fizemos)\b/, 'criado criados arquivo'],
   [/\b(?:cade|acha|achar|encontra|procura|onde)\b/, 'buscar achar arquivo'],
+  [/\b(?:amanha|semana)\b/, 'compromissos dia'],
   [/\b(?:terminei|ja fiz|conclui|feito)\b/, 'concluir tarefa'],
   [/\b(?:google|site|internet|noticia)\b/, 'pesquisar site'],
   [/\b(?:libera\w*|permiss\w*|acesso)\b/, 'pasta alcance acesso clique'],

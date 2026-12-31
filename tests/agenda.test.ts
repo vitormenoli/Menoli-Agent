@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { extrairQuando, lerPeriodo } from '../nucleo/datas';
+import { Deposito } from '../nucleo/deposito';
+import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
+import { interpretar } from '../nucleo/intencoes';
+
+// Quarta-feira.
+const AGORA = new Date(2026, 11, 30, 10, 0);
+const dia = (d: Date | undefined) => d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()} ${d.getHours()}h`;
+
+describe('datas do calendário', () => {
+  it.each([
+    ['me lembra dia 5 às 10h de pagar o boleto', '2027-1-5 10h', 'me lembra de pagar o boleto'],
+    ['dentista dia 31 às 15h', '2026-12-31 15h', 'dentista'],
+    ['prova 5 de março às 8h', '2027-3-5 8h', 'prova'],
+    ['prova dia primeiro de fevereiro às 8h', '2027-2-1 8h', 'prova'],
+    ['viagem 12/02 às 7h', '2027-2-12 7h', 'viagem'],
+    ['viagem dia 1/2 às 7h', '2027-2-1 7h', 'viagem'],
+    ['festa 10/08/2028 às 20h', '2028-8-10 20h', 'festa'],
+    ['festa dia 10/08/28 às 20h', '2028-8-10 20h', 'festa'],
+    ['reunião sexta, dia 8 às 9h', '2027-1-8 9h', 'reunião'],
+    ['aula 29 de fevereiro às 9h', '2028-2-29 9h', 'aula'],
+  ])('%s', (t, quando, resto) => {
+    const q = extrairQuando(t, AGORA)!;
+    expect(dia(q.quando)).toBe(quando);
+    expect(q.resto.replace(/\s*,\s*$/, '').replace(/\s+/g, ' ')).toBe(resto);
+  });
+  it('data que não existe não vira hoje', () => { for (const t of ['dentista 31 de fevereiro às 9h', 'dentista dia 40 às 9h', 'dentista 10/13 às 9h']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
+  it('número que não é data fica no texto', () => { for (const t of ['funciona 24/7', 'comprar 1/2 quilo de farinha', 'fazer os 5 de ontem']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
+  it('aniversário continua sendo um fato, e não um lembrete', () => {
+    expect(interpretar('lembra que meu aniversário é dia 5 de março', AGORA)).toEqual({ acao: 'lembrar_fato', args: { texto: 'meu aniversário é dia 5 de março' } });
+  });
+});
+
+describe('agenda de outros dias', () => {
+  it.each([
+    ['o que eu tenho amanhã?', 'amanha'], ['o que tenho marcado para sexta?', 'para sexta'], ['minha agenda da semana que vem', 'da semana que vem'],
+    ['como tá minha agenda de amanhã', 'de amanha'], ['tenho algum compromisso no fim de semana?', 'no fim de semana'], ['o que eu tenho dia 5?', 'dia 5'], ['o que tem marcado nessa semana', 'nessa semana'],
+  ])('%s', (t, quando) => {
+    expect(interpretar(t, AGORA)).toEqual({ acao: 'meu_dia', args: { quando } });
+    expect(lerPeriodo(quando, AGORA), quando).not.toBeNull();
+  });
+  it('hoje é o resumo de sempre, e o resto da conversa não entra', () => {
+    expect(interpretar('o que eu tenho hoje?', AGORA)).toEqual({ acao: 'meu_dia', args: {} });
+    for (const t of ['o que tem amanhã na tv', 'o que eu tenho que estudar amanhã', 'tenho medo de amanhã']) expect(interpretar(t, AGORA)?.acao, t).not.toBe('meu_dia');
+  });
+  it.each([
+    ['amanhã', '2026-12-31 0h', '2027-1-1 0h'], ['semana que vem', '2027-1-4 0h', '2027-1-11 0h'], ['essa semana', '2026-12-30 0h', '2027-1-4 0h'],
+    ['fim de semana', '2027-1-2 0h', '2027-1-4 0h'], ['esse mês', '2026-12-30 0h', '2027-1-1 0h'], ['2027-01-05', '2027-1-5 0h', '2027-1-6 0h'],
+  ])('período: %s', (t, de, ate) => { const p = lerPeriodo(t, AGORA)!; expect([dia(p.de), dia(p.ate)]).toEqual([de, ate]); });
+  it('no domingo, o fim de semana é o de agora', () => { const p = lerPeriodo('fim de semana', new Date(2027, 0, 3, 9))!; expect([dia(p.de), dia(p.ate)]).toEqual(['2027-1-3 0h', '2027-1-4 0h']); });
+
+  describe('meu_dia', () => {
+    let deposito: Deposito;
+    const usar = async (args: Record<string, string>) => (await ferramentasDoDia().find((f) => f.nome === 'meu_dia')!.executar(args, { deposito, agora: () => AGORA, origem: 'ia', pedido: '' } as never)).texto;
+    beforeEach(() => {
+      deposito = new Deposito();
+      deposito.mudar((d) => {
+        d.compromissos = [{ id: 'a', titulo: 'Dentista', inicio: new Date(2026, 11, 31, 14).toISOString() }, { id: 'b', titulo: 'Reunião', inicio: new Date(2027, 0, 5, 9).toISOString() }];
+        d.lembretes = [
+          { id: 'c', texto: 'tomar remédio', quando: new Date(2026, 11, 30, 21).toISOString(), avisado: false, repetir: 'diario' },
+          { id: 'd', texto: 'ligar para o Moinho', quando: new Date(2026, 11, 31, 9).toISOString(), avisado: false },
+        ];
+      });
+    });
+    it('um dia', async () => {
+      expect(await usar({ quando: 'amanhã' })).toBe('Amanhã: lembrete de ligar para o Moinho às 9h, Dentista às 14h e lembrete de tomar remédio às 21h.');
+      expect(await usar({ quando: '10/02' })).toContain('lembrete de tomar remédio às 21h');
+      deposito.mudar((d) => { d.lembretes = []; });
+      expect(await usar({ quando: 'sexta' })).toBe('Sexta, 01/01: nada marcado.');
+    });
+    it('vários dias dizem de qual é cada um', async () => {
+      deposito.mudar((d) => { d.lembretes = []; });
+      expect(await usar({ quando: 'semana que vem' })).toBe('Na semana que vem: Reunião, terça, 05/01, às 9h.');
+    });
+    it('hoje, ou nada, é o resumo de sempre, e o que não é dia vira erro', async () => {
+      expect(await usar({})).toContain('Bom dia!');
+      expect(await usar({ quando: 'hoje' })).toBe(await usar({}));
+      await expect(usar({ quando: 'banana' })).rejects.toThrow('Não entendi o dia');
+    });
+  });
+});
