@@ -152,7 +152,7 @@ export interface EstadoDoConector {
   conta?: 'dentro' | 'esperando';
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -160,7 +160,7 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
-  | { tipo: 'confirmar'; id: string; aceita: boolean }
+  | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
   | { tipo: 'parar_de_gravar' }
@@ -276,7 +276,7 @@ export type DoServidor =
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano: a tela oferece fazer. */ plano?: true }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao' }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
   | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */

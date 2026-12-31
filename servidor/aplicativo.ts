@@ -1278,7 +1278,7 @@ export class Aplicativo {
         this.maozinha.aquecer();
         return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
-      case 'confirmar': if (texto(m.id)) { this.assistente.confirmar(m.id, m.aceita === true); this.equipe.confirmar(m.id, m.aceita === true); } return;
+      case 'confirmar': if (texto(m.id)) { this.assistente.confirmar(m.id, m.aceita === true, m.sempre === true); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); } return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();

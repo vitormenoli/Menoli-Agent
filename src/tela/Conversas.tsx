@@ -112,7 +112,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       {f.pronta && <span className="acoes">
         {f.texto && <button onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button>}
         {acoes === 'corrigir' && <button title="Volta para o campo, e a resposta sai da conversa" onClick={() => refazer(true)}>Corrigir</button>}
-        {acoes === 'refazer' && f.plano && <button title="Eu começo a fazer o que está no plano" onClick={aprovarPlano}>Pode fazer</button>}
+        {acoes === 'refazer' && f.plano && <button title={f.plano === 'revisao' ? 'Eu arrumo o que apontei' : 'Eu começo a fazer o que está no plano'} onClick={() => aprovarPlano(f.plano)}>{f.plano === 'revisao' ? 'Corrigir o código' : 'Pode fazer'}</button>}
         {acoes === 'refazer' && <button title="Manda o último pedido de novo" onClick={() => refazer(false)}>Refazer</button>}
         {f.de === 'assistente' && <Voltar id={f.id} />}
       </span>}

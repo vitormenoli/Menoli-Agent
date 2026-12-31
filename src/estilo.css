@@ -257,6 +257,7 @@ dialog.veu { width: 100%; max-width: none; height: 100dvh; max-height: none; mar
 .resumo-reuniao { margin-top: 18px; } .resumo-reuniao ul { display: grid; gap: 6px; margin: 0 0 10px; padding-left: 20px; } .resumo-reuniao .caixinhas { padding: 0; list-style: none; } .aprendidos .caixinhas li { display: block; } .aprendidos .caixinhas li input { flex: none; width: auto; margin: 0; padding: 0; accent-color: var(--cor); } .revisar-reuniao .resumo-reuniao ul:not(.caixinhas) li { display: list-item; }
 .caixinhas label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; } .caixinhas small { display: block; color: var(--suave); font-size: 13.5px; }
 .confirmar pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--fundo); border-radius: 10px; padding: 12px 14px; margin: 14px 0 18px; max-height: 40vh; overflow: auto; }
+.confirmar .sempre { display: grid; justify-items: start; gap: 6px; margin: -4px 0 18px; } .confirmar .sempre small { color: var(--suave); overflow-wrap: anywhere; }
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }
 @keyframes prazo { to { transform: scaleX(0); } }

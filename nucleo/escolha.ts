@@ -33,7 +33,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
   [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
-  [/^(?:procurar_texto|achar_por_padrao)$/, ['ler_arquivo']],
+  [/^(?:procurar_texto|achar_por_padrao|ver_mudancas)$/, ['ler_arquivo']],
   [/^editar_imagem$/, ['ver_imagem']],
   [/^tirar_print$/, ['ver_imagem', 'editar_imagem']],
   [/^gravar_tela$/, ['parar_de_gravar']],
@@ -61,6 +61,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt|pdf|docx?|xlsx?|pptx?)\b|\b(?:planilhas?|pdf|word|excel|power ?point|slides?|apresentac(?:ao|oes)|documento|curriculo|contrato|orcamento|proposta|recibo|relatorio)\b)/, 'criar_arquivo'],
   [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula)\b)/, 'editar_arquivo ler_arquivo'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
+  [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
   [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b|\bduplic\w+\b/, 'copiar_arquivo'],
   [/\bjog(?:a|ar|ue) fora\b.*\b(?:arquivos?|fotos?|imagens|videos?|pasta|repetid\w+)\b/, 'apagar_arquivo'],

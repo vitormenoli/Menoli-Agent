@@ -252,7 +252,7 @@ export class Agentes {
   /** Os cartões que ainda esperam resposta, para uma tela que acabou de abrir. */
   cartoes(): PedidoConfirmacao[] { return [...this.conversas.values()].flatMap((c) => c.cartao ?? []); }
 
-  confirmar(id: string, aceita: boolean): void { for (const c of this.conversas.values()) c.assistente.confirmar(id, aceita); }
+  confirmar(id: string, aceita: boolean, sempre = false): void { for (const c of this.conversas.values()) c.assistente.confirmar(id, aceita, sempre); }
 
   /** Sem nome, para todos. Devolve quais pararam. */
   parar(agente?: string): string[] {

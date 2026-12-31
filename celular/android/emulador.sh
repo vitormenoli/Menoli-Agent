@@ -15,7 +15,12 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=kvm
 
-yes | "$ferramentas/sdkmanager" --install platform-tools emulator "$imagem" >/dev/null || true
+# O download do Google às vezes corta no meio, e o sdkmanager não avisa: sem a pasta, tenta de novo.
+for vez in 1 2 3; do
+  yes 2>/dev/null | "$ferramentas/sdkmanager" --install platform-tools emulator "$imagem" >/dev/null || true
+  [ -f "$ANDROID_HOME/${imagem//;//}/package.xml" ] && break
+  echo "A imagem do Android não chegou inteira (tentativa $vez)."; sleep 10
+done
 echo no | "$ferramentas/avdmanager" create avd --force --name menoli --package "$imagem" --device pixel_7 >/dev/null
 # O fim dele fica anotado: um emulador que cai sozinho parece um celular mudo.
 nohup bash -c '"$@"; echo "O emulador saiu com $?."' _ "$ANDROID_HOME/emulator/emulator" -avd menoli -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu "$gpu" -camera-back none -camera-front none -memory 4096 >/tmp/emulador.log 2>&1 &

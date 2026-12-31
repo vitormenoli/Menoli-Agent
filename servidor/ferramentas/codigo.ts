@@ -3,6 +3,8 @@ import { basename, join, relative, sep } from 'node:path';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import type { Acesso, Lugares } from '../lugares';
+import { leituraDe } from '../leituras';
+import { Mudancas, type QualMudanca } from '../mudancas';
 import { guardaSegredo } from '../segredo';
 import { PULAR } from './arquivos';
 import { tamanho } from './mexer';
@@ -59,6 +61,7 @@ export function lerPeriodoDosArquivos(qual: string, agora: Date): [number, numbe
 
 export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
   const pastaDe = async (a: Args, acesso: Acesso): Promise<string> => {
+    if (!a.pasta) throw new ErroFerramenta('Faltou a pasta do projeto.');
     const { caminho, existe } = await lugares.conferir(String(a.pasta), acesso);
     if (!existe || !(await stat(caminho)).isDirectory()) throw new ErroFerramenta(`Não achei a pasta ${caminho}.`);
     return caminho;
@@ -135,12 +138,29 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
       },
     },
     {
+      nome: 'ver_mudancas', titulo: 'Ver o que mudou no código', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre', naPasta: true,
+      descricao: 'Mostra o que mudou no código de um projeto com Git, linha por linha: o que está sem commit, o último commit ou a branch inteira. Só lê. Para revisar código, explicar uma mudança ou escrever a mensagem de um commit.',
+      parametros: esquema({
+        pasta, qual: { type: 'string', description: 'agora: sem commit ainda (padrão). commit: o último commit. branch: tudo que a branch mudou', enum: ['agora', 'commit', 'branch'] },
+        arquivo: { type: 'string', description: 'Só este arquivo, como veio na lista', maxLength: 1000 },
+      }),
+      leitura: async (a, c, trabalho) => leituraDe(await pastaDe(a, c), trabalho),
+      detalhe: async (a, c) => `${a.arquivo ? `${String(a.arquivo)}\nem ` : ''}${await pastaDe(a, c)}`,
+      executar: async (a, { deposito, sinal }) => {
+        const raiz = await pastaDe(a, deposito.ler().config);
+        const r = await (await Mudancas.abrir(raiz, sinal)).ver((a.qual ?? 'agora') as QualMudanca, a.arquivo ? String(a.arquivo) : undefined);
+        const fala = r.quantos ? `${r.quantos === 1 ? '1 arquivo mudou' : `${r.quantos} arquivos mudaram`}.` : 'Nada mudou.';
+        return { externo: true, resumo: `${basename(raiz) || raiz}: ${fala.toLowerCase()}`, fala, texto: r.texto };
+      },
+    },
+    {
       nome: 'procurar_texto', titulo: 'Procurar texto dentro dos arquivos', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
       descricao: 'Procura um texto exato dentro dos arquivos de uma pasta e devolve arquivo, linha e o trecho. Para código.',
       parametros: esquema({
         texto: { type: 'string', description: 'O texto exato, sem diferença entre maiúscula e minúscula', maxLength: 300 }, pasta,
         arquivos: { type: 'string', description: 'Só nos que combinam com este padrão, como *.ts', maxLength: 200 },
       }, ['texto', 'pasta']),
+      leitura: async (a, c, trabalho) => leituraDe(await pastaDe(a, c), trabalho),
       detalhe: async (a, c) => `"${String(a.texto)}"\nnos arquivos ${a.arquivos ? `${String(a.arquivos)} ` : ''}de ${await pastaDe(a, c)}`,
       executar: async (a, { deposito, sinal }) => {
         const raiz = await pastaDe(a, deposito.ler().config);

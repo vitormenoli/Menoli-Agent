@@ -104,6 +104,9 @@ export interface Quando {
   conversas?: Conversas;
 }
 
+/** O que vai ser lido, e a pasta que a pessoa pode liberar inteira. Sem `pasta`, só dá para autorizar uma vez. */
+export interface Leitura { pasta: string | null; dentro(pasta: string): boolean }
+
 export interface Ferramenta {
   nome: string;
   titulo: string;
@@ -132,6 +135,8 @@ export interface Ferramenta {
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
   /** Texto do botão de aceitar quando o clique vale também para as próximas vezes. Sem isto, "Autorizar uma vez". */
   botao?(args: Args, config: Readonly<Config>): string | undefined;
+  /** Só para quem lê arquivos: de onde vem. Com isto, um clique libera as próximas leituras da mesma pasta, nesta conversa e para a mesma IA. */
+  leitura?(args: Args, config: Readonly<Config>, trabalho?: string): Promise<Leitura>;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
   grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins' | 'conectores';

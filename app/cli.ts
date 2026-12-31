@@ -7,6 +7,7 @@ import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import { emLinhas } from '../nucleo/etapas';
 import { AJUDA, disseSim, lerArgumentos, semComandos, type AgenteNoTerminal, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
 
@@ -94,15 +95,17 @@ async function main(): Promise<void> {
     if (!comPessoa) { negou = true; aviso('Não fiz: sem uma pessoa no terminal, a resposta é não.'); return mandar({ tipo: 'confirmar', id: p.id, aceita: false }); }
     cartao = p.id;
     const desde = Date.now();
-    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? (s/N) `);
+    if (p.sempre) linha(fraco(semComandos(`${p.sempre.botao}: responda t. ${p.sempre.dica}`)));
+    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? ${p.sempre ? '(s/t/N)' : '(s/N)'} `);
     let resposta = await proximaLinha();
     // O que já estava sendo digitado quando a pergunta apareceu não é resposta para ela.
     while (cartao === p.id && resposta !== null && Date.now() - desde < 400) { escrever('(s/N) '); resposta = await proximaLinha(); }
     if (cartao !== p.id) return;
     cartao = '';
-    const aceita = resposta !== null && disseSim(resposta);
+    const sempre = p.sempre !== undefined && /^\s*t(?:udo)?\s*$/i.test(resposta ?? '');
+    const aceita = sempre || (resposta !== null && disseSim(resposta));
     if (!aceita) { negou = true; linha(fraco('Não autorizado.')); }
-    mandar({ tipo: 'confirmar', id: p.id, aceita });
+    mandar({ tipo: 'confirmar', id: p.id, aceita, ...(sempre ? { sempre: true as const } : {}) });
   };
 
   s.on('message', (cru) => {
@@ -133,7 +136,7 @@ async function main(): Promise<void> {
         else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${texto}`);
         else if (!saiu.endsWith('\n')) linha();
         saiu = '';
-        if (m.plano && comPessoa) linha(fraco('\nNão mexi em nada. Para eu começar, escreva: pode fazer'));
+        if (m.plano && comPessoa) linha(fraco(`\nNão mexi em nada. ${m.plano === 'revisao' ? 'Para eu arrumar, escreva: corrige' : 'Para eu começar, escreva: pode fazer'}`));
         return acabou?.(m.erro === true);
       }
       case 'calado': return acabou?.(false);
@@ -151,7 +154,7 @@ async function main(): Promise<void> {
     if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
     if (uso.fazer === 'pedido') return sair(await pedir(uso.texto) ? 0 : 1);
     linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}${projeto ? `, no projeto ${semComandos(projeto)}` : ''}`)}`);
-    linha(fraco('Escreva o pedido. /nova recomeça, /planejar só planeja, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
+    linha(fraco('Escreva o pedido. /nova recomeça, /planejar só planeja, /revisar revisa o código que mudou, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
     if (guia) linha(fraco(`Esta pasta tem um ${semComandos(guia)}. Para eu seguir as instruções dele, escreva /projeto.`));
     if (continua) linha(`\n${fraco(`Continuando "${semComandos(continua.titulo)}". O último trecho:`)}\n${semComandos(continua.ultima).trim()}`);
     else if (continua === null) linha(fraco('Não achei uma conversa desta pasta, então esta é nova.'));
@@ -166,7 +169,7 @@ async function main(): Promise<void> {
       if (/^\/projeto$/i.test(l)) { await listar('projeto'); continue; }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };

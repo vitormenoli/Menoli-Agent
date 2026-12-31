@@ -8,6 +8,7 @@ import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucle
 import type { Achado } from '../nucleo/atalhos';
 import type { Etapa } from '../nucleo/etapas';
 import type { NaFila } from './fila';
+import { CORRIJA } from '../nucleo/noProjeto';
 import { APROVEI } from '../nucleo/plano';
 import type { Previa } from '../nucleo/previa';
 import type { Foto } from '../nucleo/midia';
@@ -17,7 +18,7 @@ import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
 /** Uma imagem, um vídeo ou um áudio que a pessoa mandou, já preparado. */
 export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
-export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: boolean; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: true | 'revisao'; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
 export type Janela = 'nenhuma' | 'config' | 'conversa';
 
@@ -138,7 +139,7 @@ export function dizer(texto: string, solto = false, anexos: string[] = [], visto
 /** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
 let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } | null = null;
 const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, ouviu: '', passo: '' };
-export const aprovarPlano = (): void => dizer(APROVEI);
+export const aprovarPlano = (qual?: true | 'revisao'): void => dizer(qual === 'revisao' ? CORRIJA : APROVEI);
 export const mudarPlano = (): void => mudar({ rascunho: { texto: '/planejar ', anexos: [] }, janela: 'nenhuma' });
 export const mostrarPrevia = (previa: Previa): void => mudar({ previa, janela: 'nenhuma' });
 export const fecharPrevia = (): void => mudar({ previa: null });
@@ -261,7 +262,7 @@ export function receber(m: DoServidor): void {
       return { falas: s.falas.map((f, k) => (k === i ? { ...f, texto: f.texto + m.texto } : f)) };
     });
     case 'resposta': return mudar((s) => {
-      const f: Fala = { id: m.id, de: 'assistente', texto: m.texto, pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.plano ? { plano: true } : {}), ...(m.por ? { por: m.por } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) };
+      const f: Fala = { id: m.id, de: 'assistente', texto: m.texto, pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.plano ? { plano: m.plano } : {}), ...(m.por ? { por: m.por } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) };
       return { falas: [...s.falas.filter((x) => x.id !== m.id), f], gasto: s.gasto + (m.uso?.custoUsd ?? 0), ...(m.erro ? { erroAte: Date.now() + 2500 } : {}) };
     });
     case 'calado': return mudar((s) => ({ falas: s.falas.filter((f) => f.id !== `${m.id}v` && f.id !== m.id) }));

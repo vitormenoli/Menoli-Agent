@@ -174,6 +174,9 @@ describe('ponte com o sistema', () => {
       expect(lista.every((x) => /^\d+$/.test(x.id) && typeof x.titulo === 'string' && typeof x.protegida === 'boolean')).toBe(true);
       for (const id of ['1', 'abc']) await expect(pc.mover({ ...j('1', 'x', 'x'), id }, 'minimizar')).rejects.toThrow('não está mais aberta');
       expect(erros).not.toHaveBeenCalled();
+    } catch (e) {
+      // Sem o motivo do PowerShell, uma falha só no servidor de testes não dá para entender.
+      throw new Error(`${String(e)} ${JSON.stringify(erros.mock.calls.map((c) => c.map(String)))}`);
     } finally { erros.mockRestore(); pc.encerrar(); }
   }, 40_000);
 });

@@ -5,7 +5,7 @@ import type { DoServidor } from './protocolo';
 export type DoTerminal =
   | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true }
   | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
-  | { tipo: 'confirmar'; id: string; aceita: boolean }
+  | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
   | { tipo: 'nova'; temporaria?: true }
   /** A pasta em que o terminal está vira um projeto. */
   | { tipo: 'projeto' }
@@ -27,8 +27,9 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /temporaria, /planejar, /pesquisar, /desfazer, /projeto, /agentes, /ajuda e /sair.
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /temporaria, /planejar, /iniciar, /revisar, /pesquisar, /desfazer, /projeto, /agentes, /ajuda e /sair.
 /planejar e o pedido mostram o plano sem mexer em nada.
+/iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.
 /desfazer volta tudo que o último pedido mudou.

@@ -120,7 +120,7 @@ function Legenda() {
           <Paginas lista={paginas} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} texto={resposta.texto} />
-          {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={aprovarPlano}>Pode fazer</button><button onClick={mudarPlano}>Mudar o plano</button></p>}
+          {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={() => aprovarPlano(resposta.plano)}>{resposta.plano === 'revisao' ? 'Corrigir' : 'Pode fazer'}</button>{resposta.plano === true && <button onClick={mudarPlano}>Mudar o plano</button>}</p>}
           {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
@@ -397,7 +397,7 @@ function Confirmacao() {
   useEffect(() => { desde.current = Date.now(); nao.current?.focus(); }, [p?.id]);
   if (!p) return null;
   // Um cartão pode entrar no lugar do outro bem na hora do clique: o sim só vale depois de dar tempo de ler.
-  const responder = (aceita: boolean) => { if (!aceita || Date.now() - desde.current > 700) enviar({ tipo: 'confirmar', id: p.id, aceita }); };
+  const responder = (aceita: boolean, sempre = false) => { if (!aceita || Date.now() - desde.current > 700) enviar({ tipo: 'confirmar', id: p.id, aceita, ...(sempre ? { sempre: true as const } : {}) }); };
   return (
     <Veu aoSair={() => responder(false)}>
       <section className="confirmar" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
@@ -405,6 +405,7 @@ function Confirmacao() {
         {p.onde && <p className="onde">No seu PC, {p.onde}</p>}
         {p.motivo && <p className="motivo">{p.motivo}</p>}
         <pre id="conf-d">{p.detalhe}</pre>
+        {p.sempre && <p className="sempre"><button onClick={() => responder(true, true)}>{p.sempre.botao}</button><small>{p.sempre.dica}</small></p>}
         <footer>
           {quantos > 0 && <small className="mais">{quantos === 1 ? 'Mais 1 pedido depois deste' : `Mais ${quantos} pedidos depois deste`}</small>}
           <button ref={nao} onClick={() => responder(false)}>Não</button>

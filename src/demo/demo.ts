@@ -468,7 +468,7 @@ export function ligarDemo(): void {
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
-      case 'confirmar': equipe.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita);
+      case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); return assistente.confirmar(m.id, m.aceita, m.sempre);
       case 'agente': return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa(m.temporaria === true);
