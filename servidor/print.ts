@@ -39,7 +39,7 @@ if(!$g){
   $l=@(($todas+(Read-Janelas))|?{$_.r.IntersectsWith($b)})
 }
 $o=New-Object IO.MemoryStream; $g.Save($o,[Drawing.Imaging.ImageFormat]::Png)
-$e=[Math]::Min(1,480/[Math]::Max($g.Width,$g.Height)); $m=New-Object Drawing.Bitmap $g,([Math]::Max(1,[int]($g.Width*$e))),([Math]::Max(1,[int]($g.Height*$e)))
+$e=[Math]::Min(1.0,480/[Math]::Max($g.Width,$g.Height)); $m=New-Object Drawing.Bitmap $g,([Math]::Max(1,[int]($g.Width*$e))),([Math]::Max(1,[int]($g.Height*$e)))
 $c=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq 'image/jpeg'}; $q=New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),([long]75)
 $k=New-Object IO.MemoryStream; $m.Save($k,$c,$q)
 $x=@{largura=$g.Width;altura=$g.Height;janelas=@($l|%{@{titulo=$_.titulo;programa=$_.programa}});mini=[Convert]::ToBase64String($k.ToArray())}|ConvertTo-Json -Compress -Depth 4

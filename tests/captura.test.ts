@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -176,7 +176,7 @@ describe('o print no PC', () => {
   let pediu: unknown[];
   let minis: boolean[];
   const impressora = (m: object = {}) => new ImpressoraDoPc({ nuncaVer: () => ['WhatsApp'], pasta: async () => join(pasta, 'Menoli'), semMini: async (s) => { minis.push(s); }, tirar: async (...p) => { pediu.push(p); return r; }, sistema: 'win32', agora: () => new Date(2026, 11, 31, 2, 5, 7), copiar: async () => true, ...m });
-  beforeEach(() => { pasta = mkdtempSync(join(tmpdir(), 'menoli-print-')); r = cru(); pediu = []; minis = []; return () => rmSync(pasta, { recursive: true, force: true }); });
+  beforeEach(() => { pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-print-'))); r = cru(); pediu = []; minis = []; return () => rmSync(pasta, { recursive: true, force: true }); });
   it('salva inteiro e nunca por cima de outro', async () => {
     const p = await impressora().tirar({ alvo: 'janela', monitor: 0 });
     await impressora().tirar({ alvo: 'tela', monitor: 2 });
@@ -214,7 +214,7 @@ describe('o serviço que grava', () => {
   const abrir = async (o = {}) => { const p = g.comecar({ ...GRAVADOR_PADRAO, ...o }); await vi.waitFor(() => expect(ordens.at(-1)).toMatchObject({ fazer: 'gravar' })); g.receber({ n: ordens.at(-1)!.n, abriu: { monitor: 1, monitores: 2 } }); return p; };
   const acabar = (m = {}) => g.receber({ n: ordens.at(-1)!.n, fim: { bytes: 5e6, mini: MINI, motivo: '', ...m } });
   beforeEach(() => {
-    pasta = mkdtempSync(join(tmpdir(), 'menoli-video-')); ordens = []; programas = ''; livre = 50e9; hora = new Date(2026, 11, 31, 2, 5, 7).getTime(); sozinhos = [];
+    pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-video-'))); ordens = []; programas = ''; livre = 50e9; hora = new Date(2026, 11, 31, 2, 5, 7).getTime(); sozinhos = [];
     g = new GravadorDaTela({ pedir: (m) => { ordens.push(m as Record<string, unknown>); }, pasta: async () => join(pasta, 'Menoli'), programas: async () => programas, livre: async () => livre, agora: () => hora, sozinho: (x) => { sozinhos.push(x); }, nomeDoMicrofone: () => 'fifine' });
     return () => { g.fechar(); rmSync(pasta, { recursive: true, force: true }); };
   });
@@ -275,12 +275,17 @@ describe('o serviço que grava', () => {
   });
 });
 
+it('a conta de reduzir a imagem não vira número inteiro no PowerShell', () => {
+  // [Math]::Min(1, 0.25) dá 0 no PowerShell 5: a miniatura saía com 1 ponto e a foto de um monitor 4K falhava.
+  for (const f of ['print.ts', 'tela.ts']) expect(readFileSync(join(import.meta.dirname, '..', 'servidor', f), 'utf8')).not.toMatch(/\[Math\]::Min\(1,/);
+});
+
 it('a janelinha recebe quando o vídeo começou', () => {
   expect([lerEstadoMini({ gravando: 5 }).gravando, lerEstadoMini({ gravando: 'x' }).gravando]).toEqual([5, 0]);
 });
 
 describe('o caminho inteiro, pelo servidor', () => {
-  const pasta = mkdtempSync(join(tmpdir(), 'menoli-captura-'));
+  const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-captura-')));
   const TOKEN = 'token-de-teste';
   const abertos: string[] = [];
   const ordens: Array<Record<string, unknown>> = [];

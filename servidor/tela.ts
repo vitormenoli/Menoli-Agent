@@ -53,7 +53,7 @@ if($i -lt 0){
 if($i -ge $telas.Count){ ConvertTo-Json -Compress @{erro='monitor';monitores=$telas.Count}; exit }
 $b=$telas[$i].Bounds
 $g=New-Object Drawing.Bitmap $b.Width,$b.Height; $d=[Drawing.Graphics]::FromImage($g); $d.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $d.Dispose()
-$e=[Math]::Min(1,1600/[Math]::Max($b.Width,$b.Height)); $m=New-Object Drawing.Bitmap $g,([int]($b.Width*$e)),([int]($b.Height*$e))
+$e=[Math]::Min(1.0,1600/[Math]::Max($b.Width,$b.Height)); $m=New-Object Drawing.Bitmap $g,([int]($b.Width*$e)),([int]($b.Height*$e))
 $c=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq 'image/jpeg'}; $q=New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),([long]80)
 $o=New-Object IO.MemoryStream; $m.Save($o,$c,$q); $foto=[Convert]::ToBase64String($o.ToArray()); $g.Dispose(); $m.Dispose()
 $todas=$todas+(Read-Janelas)
