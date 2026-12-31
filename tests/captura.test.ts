@@ -302,6 +302,7 @@ describe('o caminho inteiro, pelo servidor', () => {
     override async abrirArquivo(c: string) { abertos.push(c); }
     override async estado() { return { cpu: 1, ramUsada: 1, ramTotal: 2, discos: [], gpu: null, ligadoHa: 1 }; }
   }
+  // Sem a lista de lugares fechados: no Windows e no Mac, a pasta temporária fica dentro de um deles.
   class LugaresFalsos extends Lugares {
     override async deCostume() { return ['Documentos', 'Imagens', 'Vídeos', 'Downloads'].map((nome) => ({ nome, caminho: join(pasta, nome) })); }
   }
@@ -317,7 +318,7 @@ describe('o caminho inteiro, pelo servidor', () => {
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
     app = new Aplicativo({
       deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: join(pasta, 'dados'), pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(), jogoAberto: () => false,
-      areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, lugares: new LugaresFalsos(), sistema: 'win32', programas: async () => '',
+      areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, lugares: new LugaresFalsos(pasta, [], false), sistema: 'win32', programas: async () => '',
       tirarPrint: async () => cru(), copiarImagem: async (c) => { copiados.push(c); return true; }, gravador: (m) => { ordens.push(m as Record<string, unknown>); },
     });
     const porta = await app.iniciar(0);
