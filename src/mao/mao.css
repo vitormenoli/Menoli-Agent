@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+
+/* O cursor fica por cima de qualquer coisa: miolo claro com contorno escuro aparece em fundo branco e em fundo preto. */
+#cursor { position: fixed; inset: 0; margin: auto; width: 46px; height: 46px; border-radius: 50%; border: 4px solid #fff; background: rgb(255 255 255 / .16); box-shadow: 0 0 0 2px rgb(6 8 7 / .7), inset 0 0 0 2px rgb(6 8 7 / .5); transition: width .12s, height .12s, background .12s, border-color .12s; }
+#cursor.fechada { width: 28px; height: 28px; background: #fff; }
+#cursor.levando { width: 32px; height: 32px; border-color: #77dd77; background: #77dd77; }
+#cursor.recusou { border-color: #ff8a80; background: #ff8a80; }
+
+#camera { display: flex; align-items: center; gap: 14px; width: 100%; height: 100%; padding: 10px 14px 10px 10px; border-radius: 16px; background: rgb(6 8 7 / .92); color: #fff; font: 400 13.5px/1.35 'Space Grotesk Variable', system-ui, sans-serif; -webkit-app-region: drag; }
+#mao { flex: none; width: 72px; height: 54px; border-radius: 8px; background: rgb(255 255 255 / .07); }
+#camera p { flex: 1; min-width: 0; margin: 0; }
+#camera b { display: flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 600; }
+#camera b i { width: 9px; height: 9px; border-radius: 50%; background: #ff5a4f; }
+#estado { display: block; color: rgb(255 255 255 / .78); }
+#desligar { flex: none; padding: 8px 14px; border: 1px solid rgb(255 255 255 / .32); border-radius: 10px; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; -webkit-app-region: no-drag; }
+#desligar:hover { background: rgb(255 255 255 / .12); }
+#desligar:focus-visible { outline: 2px solid #77dd77; outline-offset: 2px; }

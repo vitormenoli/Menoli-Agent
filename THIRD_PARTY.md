@@ -9,6 +9,7 @@
 | @anthropic-ai/sdk | Apache-2.0 | API do Claude |
 | sherpa-onnx-node | Apache-2.0 | Motor da voz embutida |
 | Electron | MIT | Janela do aplicativo |
+| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) | Apache-2.0 | Achar a mão na imagem da câmera. A licença e os avisos vão no instalador, em `dist/licencas` |
 | Space Grotesk, JetBrains Mono (Fontsource) | OFL-1.1 | Fontes |
 
 O texto completo de cada licença fica em `node_modules/<pacote>` depois do `npm install`. O núcleo, o personagem e o ícone foram feitos para este projeto.
@@ -34,5 +35,9 @@ Os modelos de estúdio foram convertidos pelo projeto [audio.cpp](https://huggin
 **Restrições do Supertonic 3.** Quem usa ou repassa o modelo precisa cumprir o Anexo A da licença. Em resumo, ele proíbe usar o modelo para violar a lei, explorar menores, enganar ou prejudicar pessoas, expor dados pessoais, difamar ou assediar, se passar por alguém sem consentimento, discriminar, dar conselho médico, decidir sozinho sobre direitos de alguém ou apoiar decisões de justiça, polícia e imigração. Também pede avisar que um conteúdo foi gerado por máquina. Vale o [texto completo](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE).
 
 O programa das vozes de estúdio, [audio.cpp](https://github.com/0xShug0/audio.cpp), usa a licença Apache-2.0 e também é baixado só quando você pede. Os áudios em `vozes/` e `public/previas/` foram gerados com esses modelos para este projeto.
+
+## Modelo da mão
+
+O controle com a mão usa o [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), do Google, licença Apache-2.0. São 8 MB, baixados só quando você clica, e ele roda neste PC.
 
 Nenhum modelo de IA vem junto. Cada serviço que você ligar tem os próprios termos.

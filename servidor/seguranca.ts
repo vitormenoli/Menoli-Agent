@@ -18,14 +18,15 @@ export function origemCerta(req: IncomingMessage, porta: number, extra?: string)
   return o === `http://127.0.0.1:${porta}` || o === `http://localhost:${porta}` || (extra !== undefined && o === extra);
 }
 
-export function cabecalhos(porta: number): Record<string, string> {
+/** `camera` é só para a página que lê a mão: ela pode pedir a câmera e rodar o modelo, mas não fala com nenhum outro endereço. */
+export function cabecalhos(porta: number, camera = false): Record<string, string> {
   return {
     'content-security-policy': [
-      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:",
-      "font-src 'self' data:", `connect-src 'self' ws://127.0.0.1:${porta} ws://localhost:${porta}`,
+      "default-src 'self'", `script-src 'self'${camera ? " 'wasm-unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:",
+      "font-src 'self' data:", camera ? "connect-src 'self'" : `connect-src 'self' ws://127.0.0.1:${porta} ws://localhost:${porta}`,
       "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
     ].join('; '),
-    'permissions-policy': 'microphone=(self), camera=(), geolocation=()',
+    'permissions-policy': camera ? 'microphone=(), camera=(self), geolocation=()' : 'microphone=(self), camera=(), geolocation=()',
     'cross-origin-opener-policy': 'same-origin',
     'cross-origin-resource-policy': 'same-origin',
     'referrer-policy': 'no-referrer',

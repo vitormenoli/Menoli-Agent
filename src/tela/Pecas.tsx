@@ -85,3 +85,5 @@ export function useDestino(oque: string): { id: string; dica: string; /** O text
   const fica = p.grupo === 'local' && /^https?:\/\/(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?:[:/]|$)/i.test(url);
   return { id: p.id, fica, dica: fica ? `${p.nome} roda neste PC: o texto não sai daqui.` : `${oque} sai deste PC e vai para: ${p.nome}.` };
 }
+
+export const megas = (b: number): string => `${Math.round(b / 1e6)} MB`;

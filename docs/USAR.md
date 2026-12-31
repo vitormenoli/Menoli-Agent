@@ -163,6 +163,21 @@ A legenda fica por cima dos outros programas, até de vídeo em tela cheia, e o 
 
 Ele escreve no idioma do vídeo e entende 25 línguas europeias, como inglês, espanhol, francês e alemão. Japonês, chinês e coreano não. Música com letra e várias pessoas falando juntas costumam sair erradas. Depois de uma hora sem ninguém falar, ela desliga sozinha. Não funciona junto com a anotação de reunião.
 
+### Controlar com a mão
+
+Experimental, e só no aplicativo para Windows, com uma webcam. Diga "quero controlar com a mão". Aparece um cartão, e a câmera só abre quando você clica em **Ligar a câmera**. Na primeira vez, ele pede para baixar o modelo que enxerga a mão, de 8 MB.
+
+- **Mão aberta:** só aponta. Aparece uma bolinha na tela.
+- **Mão fechada em cima de uma janela:** pega. Leve para onde quiser, até para o outro monitor, e abra a mão para soltar.
+- **As duas mãos fechadas:** afaste para aumentar a janela e aproxime para diminuir.
+- **Mão fechada em cima do núcleo do Menoli:** gira o núcleo.
+
+A mão não clica, não digita e não fecha nada. Ele não pega janela em tela cheia, do sistema nem de programa aberto como administrador.
+
+Enquanto a câmera estiver ligada, uma janelinha no canto da tela mostra o desenho da mão e o botão **Desligar**. Também dá para dizer "desliga a câmera" ou usar o menu do ícone perto do relógio. Sem ver nenhuma mão por 10 minutos, ela desliga sozinha.
+
+Fique de frente, com a mão inteira na imagem e bem iluminada. Se o cursor andar pouco ou demais, diga "mão mais rápida" ou "mão mais devagar". Com mais de uma câmera, diga "usa a outra câmera". Se o OBS já estiver usando a webcam, ligue a câmera virtual dele e troque para ela. Tudo isso fica em **Configurações**, na aba **Tela**.
+
 ### Cortar silêncios
 
 Tira as pausas de um vídeo ou áudio e salva em um arquivo novo, na mesma pasta. O original não muda.
