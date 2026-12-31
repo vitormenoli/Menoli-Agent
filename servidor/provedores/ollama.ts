@@ -14,7 +14,7 @@ type Pedir = (caminho: string, corpo: unknown, sinal: AbortSignal) => Promise<Re
 /** Um passo pela API do próprio Ollama. A que imita a OpenAI não aceita o tamanho do contexto. */
 export async function passoNoOllama(pedir: Pedir, opcoes: { think?: false; keep_alive?: string }, modelo: string, comFerramentas: boolean, p: PedidoPasso): Promise<Passo> {
   const r = await pedir('/api/chat', {
-    model: modelo, stream: true, ...opcoes, options: { num_ctx: CONTEXTO },
+    model: modelo, stream: true, ...(p.semPensar ? { think: false } : {}), ...opcoes, options: { num_ctx: CONTEXTO },
     messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.flatMap(converter)],
     ...(comFerramentas && p.ferramentas.length ? { tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })) } : {}),
   }, p.sinal);

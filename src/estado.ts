@@ -2,6 +2,7 @@ import type { Fonte } from '../nucleo/internet';
 import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
 import { contar } from '../nucleo/anexos';
+import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
 import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
@@ -57,6 +58,7 @@ interface Estado {
   lembrancas: { busca: string; itens: Lembranca[] } | null;
   /** O texto inteiro da reunião, só com a tela de revisão aberta. */
   textoDaReuniao: string;
+  textoDaLegenda: TextoDaLegenda;
   /** O texto de uma habilidade que a pessoa pediu para ver. */
   habilidade: { id: string; texto: string } | null;
   /** Nulo enquanto a lista não chegou. */
@@ -65,7 +67,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  falas: [], fontes: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, semCensura: null,
+  falas: [], fontes: {}, opinioes: {}, passo: '', confirmacao: null, recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -111,6 +113,7 @@ export function receber(m: DoServidor): void {
     case 'vozes': return mudar((s) => ({ retrato: s.retrato && { ...s.retrato, vozes: m.vozes, estudio: m.estudio } }));
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
+    case 'legenda': return mudar({ textoDaLegenda: { falas: m.falas, parcial: m.parcial, original: m.original } });
     case 'texto_da_reuniao': return mudar({ textoDaReuniao: m.texto });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'conversa_limpa': return mudar({ falas: [], fontes: {}, opinioes: {}, ouviu: '', passo: '' });

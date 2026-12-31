@@ -1,11 +1,9 @@
 import type { Canal } from '../../nucleo/reuniao';
 import { enviar, recado, useEstado } from '../estado';
 import { abrirMicrofone, gravarFluxo } from './audio';
+import { abrirSomDoPc, em16Bits } from './somDoPc';
 
 interface Fonte { fechar(): void }
-
-/** O Windows deixa ouvir o que o PC toca. No navegador e nos outros sistemas, só dá para usar o microfone. */
-export const temSomDoPc = (): boolean => __DEMO__ || typeof window.menoliApp?.somDoPc === 'function';
 
 /**
  * O som da reunião. A aba em que a pessoa clicou em Começar abre o microfone e o som do PC e manda os dois, em conexões
@@ -79,9 +77,7 @@ export class SomDaReuniao {
     const l = this.linhas[canal];
     // Pausada, o som é jogado fora aqui mesmo.
     if (!l || l.readyState !== l.OPEN || l.bufferedAmount > 640_000 || this.etapa !== 'anotando') return;
-    const pcm = new Int16Array(bloco.length);
-    for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, bloco[i]!)) * 0x7fff;
-    l.send(pcm.buffer);
+    l.send(em16Bits(bloco));
   }
 
   private contexto(): AudioContext {
@@ -106,12 +102,8 @@ export class SomDaReuniao {
 
   private async abrirPc(): Promise<void> {
     const falhou = new ErroDeSom('Não consegui ouvir o som do PC. Desligue a chave "O som do PC" para anotar só o microfone.');
-    if (!(await window.menoliApp?.somDoPc?.())) throw falhou;
-    const fluxo = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).catch(() => { throw falhou; });
-    // A imagem só veio porque o pedido exige. Para de chegar já.
-    for (const v of fluxo.getVideoTracks()) { v.stop(); fluxo.removeTrack(v); }
-    const trilha = fluxo.getAudioTracks()[0];
-    if (!trilha) throw falhou;
+    const fluxo = await abrirSomDoPc().catch(() => { throw falhou; });
+    const trilha = fluxo.getAudioTracks()[0]!;
     if (!this.usando) { trilha.stop(); return; }
     trilha.addEventListener('ended', () => {
       if (!this.usando || !this.ativa()) return;

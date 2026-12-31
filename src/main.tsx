@@ -6,11 +6,13 @@ import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
 import { acao, enviar, useEstado } from './estado';
 import { atenderPedidos } from './midia';
+import { contarParaLegenda } from './resumoLegenda';
 import { contarParaMini } from './resumoMini';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
 import { ControleDeVoz } from './voz/controle';
+import { prepararLegenda } from './voz/legenda';
 import { continuarReuniao, prepararReuniao } from './voz/reuniao';
 
 contarAparelhos();
@@ -22,6 +24,8 @@ if (window.menoliApp) {
   let antes = '';
   let via = false;
   if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
+  if (window.menoliApp.contarLegenda) contarParaLegenda(window.menoliApp.contarLegenda);
+  window.menoliApp.aoPararLegenda?.(() => enviar({ tipo: 'legenda', fazer: 'parar' }));
   window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
   window.menoliApp.aoMandarNaReuniao?.((fazer) => {
     if (fazer === 'continuar') return void continuarReuniao();
@@ -40,5 +44,5 @@ if (window.menoliApp) {
   });
 }
 if (__DEMO__) void import('./demo/demo').then((d) => d.ligarDemo());
-else { atenderPedidos(token); prepararReuniao(token); ligar(token); }
+else { atenderPedidos(token); prepararReuniao(token); prepararLegenda(token); ligar(token); }
 createRoot(document.getElementById('raiz')!).render(<Socorro><ComVoz value={voz}><App voz={voz} /></ComVoz></Socorro>);

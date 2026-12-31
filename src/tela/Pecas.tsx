@@ -1,6 +1,7 @@
 import type { Fonte } from '../../nucleo/internet';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { SEM_CENSURA } from '../../nucleo/semCensura';
 import { useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
 import { nivel } from '../voz/audio';
@@ -71,4 +72,16 @@ export function Chave({ ligada, aoMudar, nome, dica }: { ligada: boolean; aoMuda
   return (
     <label className="chave"><span>{nome}{dica && <small>{dica}</small>}</span><input type="checkbox" role="switch" checked={ligada} onChange={(e) => aoMudar(e.target.checked)} /></label>
   );
+}
+
+/** Para qual IA um texto vai, dito antes do clique. Nulo sem IA escolhida. */
+export function useDestino(oque: string): { id: string; dica: string; /** O texto não sai deste PC. */ fica: boolean } | null {
+  const { config, semCensura, provedores } = useEstado((s) => s.retrato!);
+  if (semCensura.estado === 'ligado') return { id: SEM_CENSURA, fica: true, dica: 'O modelo sem censura roda neste PC: o texto não sai daqui.' };
+  const p = provedores.find((x) => x.id === config.cerebro);
+  if (!p || p.id === 'comandos') return null;
+  // O endereço de uma IA local pode ter sido trocado pelo de outro computador.
+  const url = config.provedores[p.id]?.url || p.url;
+  const fica = p.grupo === 'local' && /^https?:\/\/(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?:[:/]|$)/i.test(url);
+  return { id: p.id, fica, dica: fica ? `${p.nome} roda neste PC: o texto não sai daqui.` : `${oque} sai deste PC e vai para: ${p.nome}.` };
 }
