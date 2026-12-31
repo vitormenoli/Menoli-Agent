@@ -14,6 +14,7 @@ import { ferramentasDeCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
+import { ferramentasDeConsulta } from '../../nucleo/ferramentas/consultas';
 import { ferramentasDaInternet } from '../../nucleo/ferramentas/internet';
 import { ferramentasDeLimites } from '../../nucleo/ferramentas/limites';
 import { ferramentasDaMaozinha } from '../../nucleo/ferramentas/maozinha';
@@ -34,7 +35,7 @@ import { Legenda } from '../../nucleo/legenda';
 import { resumirMemoria } from '../../nucleo/lembrancas';
 import { Limites, textoDoAviso } from '../../nucleo/limites';
 import { lerPagina } from '../../nucleo/pagina';
-import { buscarNaWikipedia, buscarNoBrave, buscarNoTavily } from '../../nucleo/pesquisa';
+import { buscarNaWikipedia, buscarNoBrave, buscarNoTavily, pedirJson, QUEM_PEDE } from '../../nucleo/pesquisa';
 import type { DoCliente, DoServidor, EsteCelular, PermissaoDoCelular, Retrato } from '../../nucleo/protocolo';
 import { CATALOGO as TODOS, provedorPorId } from '../../nucleo/provedores/catalogo';
 import { criarDaApi } from '../../nucleo/provedores/criar';
@@ -126,6 +127,7 @@ export class AplicativoDoCelular {
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
+      ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDaInternet({
         ligada: () => this.cfg.internet, comIa: () => this.cfg.cerebro !== 'comandos',
         buscar: (termo, sinal) => this.pesquisar(termo, sinal), ler: async (url, sinal) => lerPagina(await baixarPagina(ponte, url, sinal)),
