@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { enterManda, lerColagem, MAX_ESCRITO } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
-import { comecoParecido } from '../../nucleo/texto';
+import { comecoParecido, ordemDeFala } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
 import { daBolinha } from '../../nucleo/limites';
-import { acao, configurar, dizer, enviar, estadoVisual, fecharRecado, recado, useEstado } from '../estado';
+import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, fecharRecado, mudarPlano, recado, useEstado, type Enviado } from '../estado';
+import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
@@ -19,6 +20,7 @@ import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas } from './Conversas';
+import { Fila, MenuDoCampo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opinioes } from './Pecas';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
@@ -115,6 +117,7 @@ function Legenda() {
           <Paginas lista={paginas} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} />
+          {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={aprovarPlano}>Pode fazer</button><button onClick={mudarPlano}>Mudar o plano</button></p>}
           {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
@@ -259,6 +262,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const [anexos, setAnexos] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null);
+  const [cursor, setCursor] = useState(0);
   const [soltando, setSoltando] = useState(false);
   const seletor = useRef<HTMLInputElement>(null);
   const token = useMemo(() => (__DEMO__ ? 'demo' : pegarToken()), []);
@@ -266,14 +270,34 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const podeMandar = texto.trim() !== '' || anexos.length > 0 || arquivos.prontos.length > 0;
   // O campo cresce com o texto. O limite de altura fica no estilo.
   useLayoutEffect(() => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; }, [texto]);
+  const pedir = (escrito: string, junto: string[] = [], vistos: Enviado[] = []) => {
+    const { leitura } = useEstado.getState();
+    if (!leitura) voz.falante.calar();
+    if (!voz.pedir(escrito, false, junto, vistos) && leitura) voz.falante.calar();
+  };
+  const trocar = (novo: string, onde: number) => {
+    setTexto(novo); setCursor(onde);
+    requestAnimationFrame(() => { campo.current?.focus(); campo.current?.setSelectionRange(onde, onde); });
+  };
+  const menu = useMenuDoCampo(texto, cursor, trocar, (t) => mandarOuEsperar(t));
+  const mandando = useRef(pedir);
+  mandando.current = pedir;
+  useEffect(() => cuidarDaFila((x) => mandando.current(x.texto, x.anexos, x.vistos)), []);
+  /** Escrever não interrompe: o pedido novo espera a vez dele. Falar por cima continua interrompendo. */
+  const mandarOuEsperar = (escrito: string, junto: string[] = [], vistos: Enviado[] = []): boolean => {
+    const s = useEstado.getState();
+    if (!trabalhando(s) || s.leitura) { pedir(escrito, junto, vistos); return true; }
+    if (!junto.length && !vistos.length && ordemDeFala(escrito) === 'parar') { voz.interromper(); return true; }
+    if (porNaFila(escrito, junto, vistos)) return true;
+    setAviso(`Já tem ${MAX_NA_FILA} pedidos na fila. Tire um ou espere eu terminar.`);
+    return false;
+  };
   const mandar = () => {
     if (!podeMandar) return;
     // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
     if (useEstado.getState().ligado !== 'sim') return setAviso('Estou sem conexão com o programa. Tente de novo em instantes.');
     if (arquivos.andando) return setAviso('Ainda estou vendo o que você mandou. Espere só um pouco.');
-    const { leitura } = useEstado.getState();
-    if (!leitura) voz.falante.calar();
-    if (!voz.pedir(texto, false, anexos, arquivos.prontos) && leitura) voz.falante.calar();
+    if (!mandarOuEsperar(texto, anexos, arquivos.prontos)) return;
     setTexto(''); setAnexos([]); arquivos.limpar(); setAviso('');
   };
   // "Lê o que eu colei" também vale falando, com o texto ainda no campo ou já mandado.
@@ -339,14 +363,19 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
       {arquivos.lista.length > 0 && <Arquivos lista={arquivos.lista} aoTirar={arquivos.tirar} />}
+      <Fila aoTirar={(x) => tirarDaFila(x.id)}
+        aoEditar={(x) => { tirarDaFila(x.id); setAnexos([...anexos, ...x.anexos]); const novo = [texto.trim(), x.texto].filter(Boolean).join('\n\n'); trocar(novo, novo.length); }}
+        aoMandar={(x) => { tirarDaFila(x.id); useEstado.setState({ filaParada: '' }); pedir(x.texto, x.anexos, x.vistos); }} />
       {soltando && <div className="soltar"><b>Solte aqui</b><span>Imagem, vídeo, áudio ou texto</span></div>}
       <form onSubmit={(e) => { e.preventDefault(); mandar(); }}>
+        <MenuDoCampo m={menu} />
         <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
-        <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
-          onKeyDown={(e) => { if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+        <textarea ref={campo} rows={1} value={texto} onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} {...menu.campo} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
+          onKeyDown={(e) => { if (menu.tecla(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
         {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
+        {ocupado && podeMandar && estado !== 'falando' && <button className="enviar" aria-label="Pôr na fila" title="Mando quando terminar este"><Icone n="enviar" /></button>}
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
           : <button className="enviar" aria-label="Enviar" disabled={!podeMandar}><Icone n="enviar" /></button>}

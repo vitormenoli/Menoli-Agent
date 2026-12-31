@@ -90,7 +90,7 @@ import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { lerPagina } from '../nucleo/pagina';
 import { baixar } from './rede';
 import { Copias, MAX_COPIA } from './copias';
-import { ferramentasDeArquivos } from './ferramentas/arquivos';
+import { ferramentasDeArquivos, procurarNomes } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
 import { ferramentasDePrevia } from './ferramentas/previa';
 import { ferramentasDeMexer } from './ferramentas/mexer';
@@ -326,6 +326,8 @@ export class Aplicativo {
   private readonly capturas = new Map<string, string>();
   private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
+  private procurandoNomes: AbortController | null = null;
+  private readonly lugares: Lugares;
   private readonly limites: LimitesDoPc;
   private limitesVistos = 0;
 
@@ -368,7 +370,7 @@ export class Aplicativo {
       avisar: (a) => { if (deposito.ler().config.limites.mostrar) this.emitir({ tipo: 'aviso', titulo: 'Limite de uso', texto: textoDoAviso(a, nomeDe(a.limite.provedor), Date.now()), falar: true, tom: 'info' }); },
       ...o.limites,
     });
-    const lugares = o.lugares ?? new Lugares();
+    const lugares = this.lugares = o.lugares ?? new Lugares();
     this.reuniao = new ReuniaoDoPc({
       arquivo: join(o.pastaDados, 'reuniao.bin'), transcrever: () => this.motor.transcrever(), mudou: () => this.agendarRetrato(),
       nome: () => { const c = deposito.ler().config; return { nome: c.nome, grafias: c.voz.grafias }; }, mutado: () => deposito.ler().config.voz.mutado,
@@ -1250,6 +1252,17 @@ export class Aplicativo {
         const caminho = texto(m.nome) ? this.capturas.get(m.nome) : undefined;
         if (!caminho || !existsSync(caminho)) return responder({ tipo: 'aviso', titulo: 'Abrir', texto: 'Não achei mais esse arquivo.', falar: false, tom: 'erro' });
         return this.pc.abrirArquivo(m.pasta === true ? dirname(caminho) : caminho).catch(() => responder({ tipo: 'aviso', titulo: 'Abrir', texto: 'O sistema não deixou abrir.', falar: false, tom: 'erro' }));
+      }
+      case 'procurar_nomes': {
+        if (!texto(m.busca, 60)) return;
+        this.procurandoNomes?.abort();
+        const busca = this.procurandoNomes = new AbortController();
+        const projeto = deposito.ler().projetos.find((p) => p.id === this.assistente.emProjeto)?.pasta;
+        // Sem projeto e sem nada digitado, mostrar o disco inteiro não ajuda: ficam só os agentes.
+        const onde = projeto ? [projeto] : m.busca ? this.lugares.raizes(deposito.ler().config) : [];
+        const itens = onde.length ? await procurarNomes(m.busca, onde, this.lugares, busca.signal).catch(() => []) : [];
+        if (!busca.signal.aborted) responder({ tipo: 'nomes', busca: m.busca, itens });
+        return;
       }
       case 'previa': {
         const p = texto(m.id) ? this.previas.ver(m.id) : null;

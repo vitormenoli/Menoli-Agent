@@ -5,7 +5,10 @@ import { contar } from '../nucleo/anexos';
 import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { Achado } from '../nucleo/atalhos';
 import type { Etapa } from '../nucleo/etapas';
+import type { NaFila } from './fila';
+import { APROVEI } from '../nucleo/plano';
 import type { Previa } from '../nucleo/previa';
 import type { Foto } from '../nucleo/midia';
 import type { Lembranca } from '../nucleo/lembrancas';
@@ -14,7 +17,7 @@ import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
 /** Uma imagem, um vídeo ou um áudio que a pessoa mandou, já preparado. */
 export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
-export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: boolean; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
 export type Janela = 'nenhuma' | 'config' | 'conversa';
 
@@ -84,6 +87,11 @@ interface Estado {
   conversasMudaram: number;
   /** Pedido por voz: abre o histórico já com esta busca. */
   buscaDeConversas: string | null;
+  /** O que a pessoa escreveu enquanto ele trabalhava. Parada, espera ela decidir. */
+  fila: NaFila[];
+  filaParada: '' | 'interrompido' | 'erro';
+  /** O que o @ achou no PC, com a busca que trouxe. */
+  nomes: { busca: string; itens: Achado[] } | null;
   /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
   rascunho: { texto: string; anexos: string[] } | null;
   /** Nulo enquanto a lista não chegou. */
@@ -94,7 +102,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
+  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -130,6 +138,8 @@ export function dizer(texto: string, solto = false, anexos: string[] = [], visto
 /** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
 let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } | null = null;
 const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, ouviu: '', passo: '' };
+export const aprovarPlano = (): void => dizer(APROVEI);
+export const mudarPlano = (): void => mudar({ rascunho: { texto: '/planejar ', anexos: [] }, janela: 'nenhuma' });
 export const mostrarPrevia = (previa: Previa): void => mudar({ previa, janela: 'nenhuma' });
 export const fecharPrevia = (): void => mudar({ previa: null });
 export const conversaNova = (): void => { enviar({ tipo: 'nova_conversa' }); mudar({ ...LIMPA, gasto: 0 }); };
@@ -200,6 +210,7 @@ export function receber(m: DoServidor): void {
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
     case 'conversa_limpa': return mudar(LIMPA);
     case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(reabrir(m.falas));
+    case 'nomes': return mudar({ nomes: { busca: m.busca, itens: m.itens } });
     case 'conversas': return mudar({ conversas: { busca: m.busca, projeto: m.projeto, itens: m.itens, total: m.total, atual: m.atual } });
     case 'guia_da_pasta': return mudar({ guiaDaPasta: m });
     case 'conversas_mudaram': return mudar((s) => ({ conversasMudaram: s.conversasMudaram + 1 }));
@@ -250,7 +261,7 @@ export function receber(m: DoServidor): void {
       return { falas: s.falas.map((f, k) => (k === i ? { ...f, texto: f.texto + m.texto } : f)) };
     });
     case 'resposta': return mudar((s) => {
-      const f: Fala = { id: m.id, de: 'assistente', texto: m.texto, pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.por ? { por: m.por } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) };
+      const f: Fala = { id: m.id, de: 'assistente', texto: m.texto, pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.plano ? { plano: true } : {}), ...(m.por ? { por: m.por } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) };
       return { falas: [...s.falas.filter((x) => x.id !== m.id), f], gasto: s.gasto + (m.uso?.custoUsd ?? 0), ...(m.erro ? { erroAte: Date.now() + 2500 } : {}) };
     });
     case 'calado': return mudar((s) => ({ falas: s.falas.filter((f) => f.id !== `${m.id}v` && f.id !== m.id) }));

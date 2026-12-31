@@ -270,6 +270,22 @@ Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a 
 
 É a IA que escreve e risca a lista. Um modelo pequeno pode marcar algo que não terminou: o que ele fez de verdade está em **O que eu fiz**.
 
+### Só o plano, antes de fazer
+
+Para ver o que ele pretende antes de deixar mexer, escreva `/planejar` e o pedido, ou diga "só planeja a faxina da pasta Downloads" ou "faz um plano para o site novo, sem mexer em nada". Nesse pedido ele pode ler e pesquisar, mas o aplicativo recusa qualquer mudança, mesmo com **Permitir tudo** ou **Acesso total** ligado. A resposta é o plano, com o botão **Pode fazer**. Também dá para responder falando: "pode fazer".
+
+Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
+
+### Atalhos no campo de escrever
+
+- **`/`** no começo abre a lista de atalhos: conversa nova, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
+- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
+- Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
+
+### Pedidos na fila
+
+Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozinho quando o atual terminar. Dá para editar, tirar ou **Mandar agora**, que interrompe o que ele está fazendo. Se você apertar Esc ou se o pedido der erro, a fila para e espera você decidir. Falar por cima dele continua interrompendo na hora.
+
 ### Prévia de páginas
 
 Quando ele cria uma página HTML ou um SVG, ela abre viva ao lado da conversa, e atualiza sozinha quando o arquivo muda. Para ver outra, diga "mostra a prévia do loja.html". Para um projeto que já está rodando no PC, "mostra a prévia do localhost:5173". "Fecha a prévia" guarda.

@@ -1,3 +1,4 @@
+import type { Achado } from './atalhos';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { GuiaDaPasta, Projeto } from './projetos';
 import type { FalaGuardada, ResumoDeConversa } from './conversas';
@@ -160,6 +161,8 @@ export type DoCliente =
   | { tipo: 'abrir_captura'; nome: string; pasta: boolean }
   /** Abriram a lista de limites: pergunta de novo a quem responde sem gastar uso. */
   | { tipo: 'olhar_limites' }
+  /** O que tem um nome parecido, para o @ do campo. */
+  | { tipo: 'procurar_nomes'; busca: string }
   | { tipo: 'previa'; fazer: 'internet' | 'sem_internet' | 'navegador' | 'pasta'; id: string }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
@@ -258,13 +261,14 @@ export type DoServidor =
   | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
   /** Uma página para ver aqui dentro. `id` é a resposta em que ela nasceu. `abrir` já mostra. */
+  | { tipo: 'nomes'; busca: string; itens: Achado[] }
   | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano: a tela oferece fazer. */ plano?: true }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
   | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */

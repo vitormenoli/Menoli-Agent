@@ -10,6 +10,7 @@ import type { ConfigVoz } from '../../nucleo/tipos';
 import { esperarMais, juntarFala } from '../../nucleo/turno';
 import { podeAoVivo } from '../../nucleo/aoVivo';
 import { configurar, dizer, enviar, recado, useEstado, type Enviado } from '../estado';
+import { pararFila } from '../fila';
 import { aoReceber } from '../ligacao';
 import { ordemFalada } from '../../nucleo/reuniao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
@@ -195,6 +196,7 @@ export class ControleDeVoz {
   }
 
   interromper(): void {
+    pararFila('interrompido');
     this.encerrarAoVivo();
     this.falante.calar();
     enviar({ tipo: 'cancelar' });

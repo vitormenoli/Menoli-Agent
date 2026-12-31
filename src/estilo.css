@@ -164,7 +164,16 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .sugestoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .sugestoes button { border: 1px solid var(--linha); background: var(--chapa); border-radius: 9px; padding: 7px 13px; font-size: 14px; color: var(--suave); transition: color .2s, border-color .2s; }
 .sugestoes button:hover { color: var(--texto); border-color: var(--cor); }
-.comando form { display: flex; align-items: flex-end; gap: 8px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 18px; padding: 7px; transition: border-color .2s, box-shadow .2s; }
+.do-plano { display: flex; justify-content: center; gap: 8px; margin: 14px 0 2px; } .com-previa .do-plano { justify-content: flex-start; }
+.do-plano button { padding: 8px 15px; border: 1px solid var(--linha2); border-radius: 10px; background: var(--chapa); font-size: 14.5px; font-weight: 500; text-shadow: none; } .do-plano button:hover { border-color: var(--cor); }
+.do-plano button.principal { background: var(--cor); border-color: var(--cor); color: var(--sobre); font-weight: 600; }
+.menu-do-campo { position: absolute; z-index: 6; left: -1px; right: -1px; bottom: calc(100% + 8px); margin: 0; padding: 6px; list-style: none; max-height: min(300px, 42vh); overflow-y: auto; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 14px; }
+.menu-do-campo li { display: flex; align-items: baseline; gap: 12px; padding: 8px 11px; border-radius: 9px; cursor: pointer; } .menu-do-campo li[aria-selected='true'] { background: color-mix(in srgb, var(--cor) 16%, transparent); }
+.menu-do-campo b { font-weight: 500; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; max-width: 60%; } .menu-do-campo small { flex: 1; min-width: 0; color: var(--suave); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila p { margin: 0 0 6px 4px; color: var(--suave); font-size: 13px; } .fila ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 26vh; overflow-y: auto; }
+.fila li { display: flex; align-items: center; gap: 4px; min-height: 42px; padding: 3px 4px 3px 13px; background: var(--chapa2); border: 1px dashed var(--linha2); border-radius: 12px; font-size: 14.5px; }
+.fila span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fila small { margin-left: 8px; color: var(--suave); } .fila button { flex: none; padding: 7px 9px; font-size: 13px; color: var(--suave); border-radius: 8px; } .fila button:hover { color: var(--texto); } .fila .tirar { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; }
+.comando form { position: relative; display: flex; align-items: flex-end; gap: 8px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 18px; padding: 7px; transition: border-color .2s, box-shadow .2s; }
 .comando form:focus-within { border-color: var(--cor); box-shadow: 0 0 34px -12px var(--cor); }
 .comando textarea { flex: 1; min-width: 0; background: none; border: 0; outline: 0; resize: none; font: inherit; font-size: 16px; line-height: 24px; color: inherit; padding: 10px 4px; max-height: 212px; overflow-y: auto; overflow-wrap: anywhere; }
 .anexos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 30vh; overflow-y: auto; }
