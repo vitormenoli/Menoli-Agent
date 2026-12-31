@@ -33,6 +33,7 @@ import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
 import { Agentes } from '../../nucleo/agentes';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../../nucleo/ferramentas/agentes';
+import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
 import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
@@ -102,6 +103,16 @@ const OPINIOES = {
   outra: ['Exemplo da primeira resposta. No seu PC, aqui aparece o que a sua IA principal respondeu.', 'Exemplo da segunda resposta. No seu PC, aqui aparece o que a outra IA respondeu, sem ter visto a primeira.', 'Na demonstração as respostas são prontas. No seu PC, aqui eu digo em que [1] e [2] concordam, em que discordam e com qual eu ficaria.'],
 };
 
+/** Um pedido com várias partes, para mostrar a lista de etapas. */
+const ETAPAS_DO_VIDEO = ['Escolher o tema e anotar', 'Criar as tarefas da gravação', 'Conferir o que ficou na lista'];
+const ate = (n: number): string => ETAPAS_DO_VIDEO.map((t, i) => `${i < n ? '[x]' : i === n ? '[>]' : '[ ]'} ${t}`).join('\n');
+const PLANO_DO_VIDEO: Array<Array<[string, Record<string, unknown>]>> = [
+  [['marcar_etapas', { etapas: ate(0) }]],
+  [['anotar', { texto: 'Tema do vídeo: um assistente que faz o trabalho comigo' }], ['marcar_etapas', { etapas: ate(1) }]],
+  [['criar_tarefa', { texto: 'Gravar a abertura' }], ['criar_tarefa', { texto: 'Gravar a parte da tela' }], ['marcar_etapas', { etapas: ate(2) }]],
+  [['listar_tarefas', {}], ['marcar_etapas', { etapas: ate(3) }]],
+];
+
 class CerebroSimulado implements Provedor {
   readonly id = 'demo';
   constructor(private readonly segundo = false) {}
@@ -112,6 +123,15 @@ class CerebroSimulado implements Provedor {
     await esperar(1100, p.sinal);
     if (!p.ferramentas.length) return { texto: OPINIOES[/\bplacas?\b/.test(pergunta) ? 'placa' : 'outra'][p.sistema === SISTEMA_DA_COMPARACAO ? 2 : this.segundo ? 1 : 0]!, chamadas: [] };
     if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
+    const pedido = p.mensagens.findLastIndex((m) => m.papel === 'usuario');
+    const falado = p.mensagens[pedido];
+    if (falado?.papel === 'usuario' && /\bplanej\w+\b.*\bvideo\b/.test(normalizar(falado.texto))) {
+      const passo = PLANO_DO_VIDEO[p.mensagens.slice(pedido).filter((m) => m.papel === 'ferramentas').length];
+      if (passo) return { texto: '', chamadas: passo.map(([nome, args]) => ({ id: crypto.randomUUID(), nome, args })) };
+      const pronto = 'O vídeo está planejado: anotei o tema e pus duas gravações nas suas tarefas.';
+      p.aoTexto(pronto);
+      return { texto: pronto, chamadas: [] };
+    }
     if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
     if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
     const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
@@ -329,7 +349,7 @@ export function ligarDemo(): void {
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(conversas, (busca) => entregar({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, pasta: async (p) => p, mostrar: () => entregar({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
-    ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
+    ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     ...ferramentasDeJanelas({

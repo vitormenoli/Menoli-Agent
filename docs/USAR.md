@@ -261,6 +261,12 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 
 Para não guardar mais nada, diga "para de guardar as conversas" ou desligue em **Configurações > Memória**, onde também fica o botão que apaga todas.
 
+### Etapas de um pedido comprido
+
+Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".
+
+É a IA que escreve e risca a lista. Um modelo pequeno pode marcar algo que não terminou: o que ele fez de verdade está em **O que eu fiz**.
+
 ### Projetos
 
 Um projeto junta as conversas de um mesmo assunto e tem instruções que valem em todas elas.

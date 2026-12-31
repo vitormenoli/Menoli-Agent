@@ -39,6 +39,7 @@ import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { Agentes, type TrabalhoDeAgente } from '../nucleo/agentes';
 import { ferramentasDosConectores } from '../nucleo/ferramentas/conectores';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
+import { ferramentaDeEtapas } from '../nucleo/ferramentas/etapas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../nucleo/ferramentas/habilidades';
 import { paraTela } from '../nucleo/habilidades';
 import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
@@ -462,7 +463,7 @@ export class Aplicativo {
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
-      ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
+      ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
         reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),

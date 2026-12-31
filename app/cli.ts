@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
+import { emLinhas } from '../nucleo/etapas';
 import { AJUDA, disseSim, lerArgumentos, semComandos, type AgenteNoTerminal, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
 
@@ -82,6 +83,7 @@ async function main(): Promise<void> {
   let acabou: ((erro: boolean) => void) | null = null;
   let listou: (() => void) | null = null;
   let cartao = '';
+  let etapas: string[] = [];
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
 
@@ -110,6 +112,15 @@ async function main(): Promise<void> {
       case 'projeto': linha(semComandos(m.texto)); return listou?.();
       case 'agentes': mostrarAgentes(m.agentes); return listou?.();
       case 'passo': return aviso(fraco(`· ${semComandos(m.titulo)}`));
+      case 'etapas': {
+        // A primeira vez mostra a lista toda. Depois, só o que mudou.
+        const linhas = emLinhas(m.etapas).split('\n');
+        const novas = linhas.filter((l) => !etapas.includes(l));
+        etapas = linhas;
+        if (!novas.length) return;
+        if (saiu && !saiu.endsWith('\n')) { linha(); saiu += '\n'; }
+        return aviso(novas.map((l) => (l.startsWith('[>]') ? semComandos(l) : fraco(semComandos(l)))).join('\n'));
+      }
       case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
       case 'confirmacao': return void perguntar(m.pedido);
       case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); linhas.pop(); } return;

@@ -18,7 +18,7 @@ import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas } from './Conversas';
-import { Fontes, Fotos, Medidor, Opinioes } from './Pecas';
+import { Etapas, Fontes, Fotos, Medidor, Opinioes } from './Pecas';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { Teleprompter } from './Teleprompter';
@@ -99,16 +99,20 @@ function Legenda() {
   const fontes = useEstado((s) => (resposta ? s.fontes[resposta.id] : undefined));
   const fotos = useEstado((s) => (resposta ? s.fotos[resposta.id] : undefined));
   const opinioes = useEstado((s) => (resposta ? s.opinioes[resposta.id] : undefined));
+  const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
+  const andando = resposta?.pronta === false && servidor !== 'dormindo';
   useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes ? ' longa' : ''}`} ref={caixa} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || opinioes || etapas ? ' longa' : ''}`} ref={caixa} role="status">
           <Fotos lista={fotos} />
+          <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto.replace(/\*\*/g, '')} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} />
+          {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>
         : !pergunta && !parcial && !microfoneMudo && <div className="resposta vazia">Oi, eu sou o {nome}. O que vamos fazer?</div>}

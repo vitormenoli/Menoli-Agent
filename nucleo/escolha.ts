@@ -1,4 +1,5 @@
 import type { Ferramenta } from './ferramentas/registro';
+import { MARCAR_ETAPAS } from './etapas';
 import type { DescricaoFerramenta } from './provedores/tipos';
 import { normalizar } from './texto';
 
@@ -54,6 +55,9 @@ const EH_CODIGO = [
 ];
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
+/** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
+const VARIAS_PARTES = /\b(?:depois|em seguida|por fim|passo a passo|etapas?|para cada|cada (?:um|uma)|todos os|todas as)\b/;
+const COMPRIDO = 220;
 const DE_AGENTE = /\b(?:cri\w+|faz\w*|fac\w+|mont\w+|nov[oa]|quero|adiciona\w*)\b[^.]{0,30}\bagentes?\b/;
 
 const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
@@ -157,7 +161,9 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const cita = [p.citadas ?? '', ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : [])].join(' ');
+  const cita = [p.citadas ?? '', ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
+    // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
+    ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
   const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);

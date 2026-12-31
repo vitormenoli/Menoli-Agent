@@ -3,6 +3,7 @@ import type { Opiniao } from '../opinioes';
 import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
 import type { ConversaGuardada, Conversas } from '../conversas';
 import type { Deposito } from '../deposito';
+import type { Etapa } from '../etapas';
 import { conferirDeFora } from '../conectores/esquema';
 import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
 import type { Habilidade } from '../habilidades';
@@ -72,6 +73,8 @@ export interface Resultado {
   fotos?: Foto[];
   /** O que cada IA respondeu: aparece lado a lado na tela e não é lido em voz alta. */
   opinioes?: Opiniao[];
+  /** A lista de etapas do pedido, que a pessoa acompanha na tela. */
+  etapas?: Etapa[];
   /** O que as IAs chamadas pela ferramenta gastaram. */
   uso?: Uso;
   desfazer?: () => string | Promise<string>;
@@ -117,6 +120,8 @@ export interface Ferramenta {
   naPasta?: true;
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
+  /** Não é uma ação: fica fora do registro de atividades e não conta como trabalho feito. */
+  quieta?: true;
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */

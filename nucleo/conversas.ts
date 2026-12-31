@@ -1,3 +1,4 @@
+import { conferirEtapas, type Etapa } from './etapas';
 import { Eventos } from './eventos';
 import type { Fonte } from './internet';
 import { palavrasDe } from './lembrancas';
@@ -7,7 +8,7 @@ import { ehIdDeProjeto } from './projetos';
 import { normalizar } from './texto';
 
 /** Uma fala como a tela mostra. O que a pessoa colou, as imagens e as miniaturas não ficam guardados: só a conta de quantos eram. */
-export interface FalaGuardada { de: 'voce' | 'assistente'; texto: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[]; /** Não foi a pessoa que falou: um agente com este nome terminou o que ela pediu. A resposta é o relatório dele. */ agente?: string }
+export interface FalaGuardada { de: 'voce' | 'assistente'; texto: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[]; /** Como a lista de etapas ficou no fim deste pedido. */ etapas?: Etapa[]; /** Não foi a pessoa que falou: um agente com este nome terminou o que ela pediu. A resposta é o relatório dele. */ agente?: string }
 
 export interface ConversaGuardada {
   id: string;
@@ -70,7 +71,8 @@ export function lerConversa(cru: string, id: string): ConversaGuardada | null {
   const falas = j.falas.slice(0, MAX_FALAS + 2).flatMap((f): FalaGuardada[] => {
     if (!f || (f.de !== 'voce' && f.de !== 'assistente') || typeof f.texto !== 'string') return [];
     const fontes = (Array.isArray(f.fontes) ? f.fontes : []).slice(0, 8).filter((x) => typeof x?.titulo === 'string' && /^https?:\/\//.test(String(x.endereco))).map((x) => ({ titulo: x.titulo.slice(0, 200), endereco: x.endereco.slice(0, 2000) }));
-    return [{ de: f.de, texto: f.texto.slice(0, MAX_FALA), quando: data(f.quando), ...(f.de === 'voce' && frase(f.agente, 60) ? { agente: frase(f.agente, 60) } : {}), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}) }];
+    const etapas = f.de === 'assistente' ? conferirEtapas(f.etapas) : [];
+    return [{ de: f.de, texto: f.texto.slice(0, MAX_FALA), quando: data(f.quando), ...(f.de === 'voce' && frase(f.agente, 60) ? { agente: frase(f.agente, 60) } : {}), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}), ...(etapas.length ? { etapas } : {}) }];
   });
   if (!falas.length) return null;
   const mudadaEm = data(j.mudadaEm) || falas.at(-1)!.quando || new Date(0).toISOString();
@@ -103,7 +105,7 @@ function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; po
   return { trecho: `${onde > 0 ? '…' : ''}${pedaco}${onde + 140 < cru.length ? '…' : ''}`, pontos };
 }
 
-export interface Par { voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
+export interface Par { voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
 
 /** O que as conversas abertas ao mesmo tempo dividem: a lista e a vez de mexer no disco. */
 interface Comum { eventos: Eventos<{ mudou: null }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
@@ -140,7 +142,7 @@ export class Conversas {
     const c = this.atual!;
     c.falas.push(
       { de: 'voce', texto: tirarChaves(p.voce).slice(0, MAX_FALA), quando, ...(p.agente ? { agente: p.agente } : {}), ...(p.colados ? { colados: p.colados } : {}), ...(p.imagens ? { imagens: p.imagens } : {}) },
-      { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}) },
+      { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}), ...(p.etapas?.length ? { etapas: [...p.etapas] } : {}) },
     );
     c.mudadaEm = quando;
     if (p.externo) c.externo = true;

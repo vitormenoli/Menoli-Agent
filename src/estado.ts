@@ -5,6 +5,7 @@ import { contar } from '../nucleo/anexos';
 import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
+import type { Etapa } from '../nucleo/etapas';
 import type { Foto } from '../nucleo/midia';
 import type { Lembranca } from '../nucleo/lembrancas';
 import type { ModeloSemCensura } from '../nucleo/semCensura';
@@ -38,6 +39,8 @@ interface Estado {
   fotos: Record<string, Foto[]>;
   /** O que cada IA respondeu em uma segunda opinião, pelo id da resposta. */
   opinioes: Record<string, Opiniao[]>;
+  /** A lista de etapas de cada pedido comprido, pelo id da resposta. */
+  etapas: Record<string, Etapa[]>;
   passo: string;
   confirmacao: PedidoConfirmacao | null;
   /** Os outros cartões. Os agentes trabalham juntos, então pode haver mais de um pedido. */
@@ -85,7 +88,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
+  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, passo: '', confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -120,7 +123,7 @@ export function dizer(texto: string, solto = false, anexos: string[] = [], visto
 
 /** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
 let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } | null = null;
-const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, ouviu: '', passo: '' };
+const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, ouviu: '', passo: '' };
 export const conversaNova = (): void => { enviar({ tipo: 'nova_conversa' }); mudar({ ...LIMPA, gasto: 0 }); };
 
 /** O último pedido da tela e o que dá para fazer com ele. */
@@ -151,18 +154,20 @@ export function refazer(corrigir: boolean): void {
 const doAgente = (nome: string, texto: string): string => `Relatório do agente ${nome}:\n\n${texto}`;
 const GUARDADA = 'guardada-';
 let reabertas = 0;
-function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'ouviu' | 'passo'> {
+function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'etapas' | 'ouviu' | 'passo'> {
   const n = ++reabertas;
   const fontes: Record<string, Fonte[]> = {};
+  const etapas: Record<string, Etapa[]> = {};
   const falas = guardadas.flatMap((f, i): Fala[] => {
     if (f.agente) return [];
     const agente = guardadas[i - 1]?.agente;
     const id = `${GUARDADA}${n}-${i}`;
     if (f.fontes?.length) fontes[id] = [...f.fontes];
+    if (f.etapas?.length) etapas[id] = f.etapas;
     const faltou = oQueFaltou(f);
     return [{ id, de: f.de, texto: agente ? doAgente(agente, f.texto) : f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) }];
   });
-  return { ...LIMPA, falas, fontes };
+  return { ...LIMPA, falas, fontes, etapas };
 }
 
 /** Na conversa ao vivo o texto chega aos pedaços, dos dois lados. */
@@ -219,6 +224,8 @@ export function receber(m: DoServidor): void {
       const opinioes = { ...s.opinioes, [m.id]: m.opinioes };
       return s.aoVivo && !s.falas.some((f) => f.id === m.id) ? { opinioes, falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: 'O que cada uma respondeu:', pronta: true }] } : { opinioes };
     });
+    // A lista chega antes de qualquer texto: a resposta nasce vazia, e ela aparece nela.
+    case 'etapas': return mudar((s) => ({ etapas: { ...s.etapas, [m.id]: m.etapas }, ...(s.falas.some((f) => f.id === m.id) ? {} : { falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente' as const, texto: '', pronta: false }] }) }));
     case 'trecho': return mudar((s) => {
       const i = s.falas.findIndex((f) => f.id === m.id);
       if (i < 0) return { falas: [...s.falas, { id: m.id, de: 'assistente', texto: m.texto, pronta: false }] };

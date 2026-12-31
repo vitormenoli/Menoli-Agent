@@ -20,7 +20,7 @@ const ESPERA_MS = 10 * 60_000;
 const MAX_ESPERANDO = 80;
 const MAX_ERROS_POR_MINUTO = 20;
 /** O resto é da tela do PC: retrato com os ajustes, vozes, arquivos de backup. */
-const PARA_O_CELULAR = new Set<DoServidor['tipo']>(['estado', 'trecho', 'fontes', 'fotos', 'opinioes', 'passo', 'resposta', 'calado', 'confirmacao', 'confirmacao_fim', 'aviso', 'conversa_limpa']);
+const PARA_O_CELULAR = new Set<DoServidor['tipo']>(['estado', 'trecho', 'fontes', 'fotos', 'opinioes', 'etapas', 'passo', 'resposta', 'calado', 'confirmacao', 'confirmacao_fim', 'aviso', 'conversa_limpa']);
 
 interface Guardado { id: string; nome: string; segredo: string }
 interface Visita { id: string; tubo: Tubo; entrada: Promise<unknown>; saida: ServerResponse | null; fila: Promise<unknown>; pulso: NodeJS.Timeout | null; fim: NodeJS.Timeout | null }

@@ -13,6 +13,7 @@ import type { Painel } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDeCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
+import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
 import { ferramentasDaInternet } from '../../nucleo/ferramentas/internet';
 import { ferramentasDeLimites } from '../../nucleo/ferramentas/limites';
@@ -125,7 +126,7 @@ export class AplicativoDoCelular {
     const temMao = l.sobre.mao !== 'nao_existe';
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
-      ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
+      ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDaInternet({
         ligada: () => this.cfg.internet, comIa: () => this.cfg.cerebro !== 'comandos',
