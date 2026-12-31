@@ -77,6 +77,8 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:maos?|webcam|cameras?|gestos?)\b/, 'mao camera'],
   [/\b(?:me ve|me vendo|me olha|me enxerga|olha (?:pra|para) mim|segurando|mostrando|minha (?:cara|roupa|camisa|camiseta|aparencia|mesa)|meu (?:rosto|cabelo|look|quarto|cenario|setup))\b/, 'camera webcam olhar'],
   [/\b(?:reuniao|reunioes|call|chamada|ligacao|aula|palestra|entrevista)\b/, 'reuniao anotar escrito'],
+  [/\b(?:tir(?:a|e|ar)|desmarca\w*|remove\w*)\b.*\b(?:reuniao|consulta|compromisso|agenda|lembrete|alarme)\b/, 'cancelar compromisso lembrete'],
+  [/\b(?:decidid\w+|combinad\w+|ficou de|falaram|disseram)\b/, 'ler reuniao'],
   [/\b(?:afazer\w*|pendencia\w*|lista de compras|comprar)\b/, 'tarefa'],
   [/\b(?:modo|atalhos?|rotinas?)\b/, 'rotina rodar apagar listar'],
   [/\b(?:jogar fora|joga fora|sujeira|limpeza|geral|ench\w+|ocupa\w*|vazias)\b/, 'faxina espaco apagar'],
