@@ -3,6 +3,7 @@ import { falarQuando } from '../../nucleo/datas';
 import { agendaDe, falarAgenda } from '../../nucleo/rotinas';
 import type { Rotina } from '../../nucleo/tipos';
 import { acao, enviar, useEstado } from '../estado';
+import { situacao } from './Equipe';
 import { Icone } from './Icones';
 
 const GB = 1024 ** 3;
@@ -107,6 +108,20 @@ export function PainelRegistro() {
   const [aberto, setAberto] = useState('');
   return (
     <>
+      {r.equipe.trabalhos.length > 0 && (
+        <section className="painel">
+          <h2>Seus agentes</h2>
+          <ul className="servicos">
+            {r.equipe.trabalhos.slice(0, 5).map((t) => (
+              <li key={t.id} className={t.estado === 'esperando' ? 'rodando' : t.estado}>
+                <button className="linha" aria-expanded={aberto === t.id} onClick={() => setAberto(aberto === t.id ? '' : t.id)}><b>{t.nome}: {t.pedido}</b><span>{situacao(t)}</span></button>
+                {(t.estado === 'rodando' || t.estado === 'esperando') && <button aria-label={`Parar ${t.nome}`} title="Parar" onClick={() => enviar({ tipo: 'agente', fazer: 'parar', id: t.agente })}><Icone n="parar" /></button>}
+                {aberto === t.id && <pre>{t.resultado ?? t.pedido}</pre>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {r.servicos.length > 0 && (
         <section className="painel">
           <h2>Serviços</h2>
@@ -136,7 +151,7 @@ export function PainelRegistro() {
           {r.atividades.slice(0, 20).map((a) => (
             <li key={a.id} className={a.resultado}>
               <time>{new Date(a.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
-              <div><b>{a.titulo}{a.resultado === 'negada' ? ', não autorizado' : a.resultado === 'erro' ? ', com erro' : a.resultado === 'desfeita' ? ', desfeito' : ''}{a.celular && ', pelo celular'}</b><span>{a.resumo}</span></div>
+              <div><b>{a.titulo}{a.resultado === 'negada' ? ', não autorizado' : a.resultado === 'erro' ? ', com erro' : a.resultado === 'desfeita' ? ', desfeito' : ''}{a.celular && ', pelo celular'}{a.agente && `, pelo ${a.agente}`}</b><span>{a.resumo}</span></div>
               {a.podeDesfazer && <button aria-label={`Desfazer ${a.titulo}`} title="Desfazer" onClick={() => enviar({ tipo: 'desfazer', id: a.id })}><Icone n="voltar" /></button>}
             </li>
           ))}

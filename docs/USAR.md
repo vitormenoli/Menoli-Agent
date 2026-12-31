@@ -328,6 +328,22 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
 
+### Seus agentes
+
+Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só dele. Ele trabalha em segundo plano enquanto você continua conversando, e entrega um relatório no fim.
+
+- "Cria um agente que revisa código": eu monto a ficha, você confere e salva. Dá para criar e editar em **Configurações > Seus agentes**.
+- "Manda o Revisor olhar a pasta D:\site": ele começa. "O que os agentes estão fazendo?", "como está o Revisor?" e "para o Revisor" também funcionam. "Para os agentes" encerra todos.
+- "O que ele achou?": o relatório entra na conversa, então dá para perguntar sobre ele.
+
+**Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 40 passos por pedido (60 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.
+
+**Permissões.** Valem as suas, sempre as de agora. O que eu perguntaria, ele também pergunta, em um cartão com o nome dele, que espera até 10 minutos. Agentes não veem a tela, não usam o mouse, não mudam ajustes e não criam outros agentes.
+
+**Custo.** Cada pedido gasta da IA escolhida, e um agente faz vários passos. Não é o mesmo que o Claude Code em segundo plano ("manda o Claude Code…") nem os agentes do Escritório 3D.
+
+O nome dos agentes, as instruções e o que eles fazem ficam só neste PC, e não entram no backup.
+
 ### Escritório 3D
 
 O [Escritório 3D](https://github.com/vitormenoli/agent-office-3d) é outro programa, que mostra os seus agentes de programação como pessoas em um escritório. Se ele estiver aberto neste PC, o Menoli conversa com ele. Não precisa configurar nada se o endereço for o de costume, `http://127.0.0.1:4317`.

@@ -1,3 +1,4 @@
+import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { EstadoGravador } from './captura';
 import type { Edicao } from './edicao';
 import type { Foto } from './midia';
@@ -76,6 +77,8 @@ export interface Retrato {
   habilidades: HabilidadesNaTela;
   atividades: Atividade[];
   servicos: Servico[];
+  /** Os agentes que a pessoa criou e o que cada um fez desde que o app abriu. */
+  equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
   /** Os comandos que ele deixou rodando no terminal. */
   comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number }>;
   provedores: ResumoProvedor[];
@@ -98,7 +101,7 @@ export interface Retrato {
   busca: EstadoBusca;
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -154,6 +157,10 @@ export type DoCliente =
   | { tipo: 'copia'; fazer: 'restaurar'; modo: ModoDeVolta; nome?: string; conteudo?: string }
   | { tipo: 'cancelar_servico'; id: string }
   | { tipo: 'parar_comando'; numero: number }
+  /** Todos vêm de um clique. Com `id` em `salvar`, muda o que já existe. */
+  | { tipo: 'agente'; fazer: 'salvar'; id?: string; agente: unknown }
+  | { tipo: 'agente'; fazer: 'apagar' | 'parar'; id: string }
+  | { tipo: 'agente'; fazer: 'mandar'; id: string; pedido: string }
   /** `adicionar` só sai do botão que fica embaixo do texto inteiro da habilidade. */
   | { tipo: 'habilidade'; fazer: 'adicionar'; conteudo: string }
   | { tipo: 'habilidade'; fazer: 'ligar' | 'desligar' | 'apagar' | 'ver'; id: string }
@@ -178,6 +185,8 @@ export type DoServidor =
   | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
   | { tipo: 'calado'; id: string }
+  /** O relatório de um agente, que entra na conversa. */
+  | { tipo: 'relatorio'; id: string; nome: string; texto: string; erro?: boolean; uso?: Uso }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro'; /** Lembrete: não espera o fim do jogo. */ urgente?: true }
@@ -200,7 +209,7 @@ export type DoServidor =
   | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
-  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' }
+  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' | 'equipe' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'mini'; pedido: PedidoDaMini }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }
