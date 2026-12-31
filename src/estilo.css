@@ -249,11 +249,11 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .config > nav button:hover { color: var(--texto); }
 .config > nav button[aria-current='true'], .lista-prov button[aria-current='true'] { background: color-mix(in srgb, var(--cor) 15%, transparent); color: var(--texto); }
 .rolar { flex: 1; overflow-y: auto; min-height: 0; padding: 22px 26px; scrollbar-width: thin; scrollbar-color: var(--linha2) transparent; }
-.grade { display: grid; gap: 22px; align-content: start; max-width: 640px; }
-.campo { display: grid; gap: 7px; } .campo > span:first-child { font-weight: 500; }
+.grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; max-width: 640px; }
+.campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; } .campo small code { overflow-wrap: anywhere; } .campo > span:first-child { font-weight: 500; }
 .campo small, .chave small, .dica, small.dica { color: var(--suave); font-size: 13.5px; line-height: 1.45; font-weight: 400; }
 .campo small.ruim { color: var(--ruim); }
-.campo input:not([type='range']), .campo select, .junto input, .aprendidos li input { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; min-width: 0; }
+.campo input:not([type='range'], [role='switch']), .campo select, .junto input, .aprendidos li input { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; min-width: 0; }
 .campo select option { background: var(--chapa2); color: var(--texto); }
 input[type='range'] { accent-color: var(--cor); width: 100%; }
 .junto { display: flex; gap: 8px; }

@@ -328,6 +328,24 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
 
+### O comando menoli
+
+No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configurações > Arquivos e agentes > Usar o comando menoli** e abra um terminal novo.
+
+| Comando | O que faz |
+| --- | --- |
+| `menoli` | Abre uma conversa. `/nova` recomeça, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
+| `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
+| `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
+| `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
+| `menoli --ajuda` | Mostra a ajuda |
+
+A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, que acaba quando você fecha.
+
+**Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: só `s` autoriza, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
+
+**Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Mac e Linux ainda não têm o comando. Desligar a chave tira o comando do PATH da sua conta.
+
 ### Seus agentes
 
 Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só dele. Ele trabalha em segundo plano enquanto você continua conversando, e entrega um relatório no fim.

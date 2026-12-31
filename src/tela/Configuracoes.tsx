@@ -596,6 +596,16 @@ function EscritorioDosAgentes() {
   );
 }
 
+function ComandoNoTerminal() {
+  const c = useEstado((s) => s.retrato!.comandoMenoli);
+  if (!c.existe) return null;
+  return (
+    <div className="campo"><span>Menoli no terminal</span>
+      <Chave nome="Usar o comando menoli" ligada={c.ligado} aoMudar={(ligar) => enviar({ tipo: 'comando_menoli', ligar })} />
+      <small>Abra um terminal em qualquer pasta e escreva <code>menoli</code> para conversar, ou <code>menoli "faz tal coisa"</code> para um pedido só. Eu trabalho na pasta em que você está, com as mesmas permissões daqui, e este aplicativo precisa estar aberto. Muda só o PATH da sua conta, e desligar tira.</small></div>
+  );
+}
+
 function OpcoesDaReuniao() {
   const r = useEstado((s) => s.retrato!.config.reuniao);
   return (
@@ -622,6 +632,7 @@ function ArquivosEAgentes() {
         {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
+      <ComandoNoTerminal />
       <OpcoesDaReuniao />
       <EscritorioDosAgentes />
     </div>
