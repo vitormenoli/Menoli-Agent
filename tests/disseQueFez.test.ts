@@ -32,6 +32,12 @@ describe('a resposta diz que fez?', () => {
     ['Que tal Bolota?', 'cria um nome pro meu gato'],
   ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
+  it('com um arquivo no pedido, as aspas não escondem que nada mudou', () => {
+    const p = 'no solar.pptx, muda o título do slide 2 para Como a luz vira energia';
+    expect(disseQueFez('Vou trocar o título do slide 2.\n\nPronto. O título do slide 2 ficou "Como a luz vira energia".', p)).toBe(true);
+    expect(disseQueFez('Não achei esse arquivo. O título é "Vantagens".', p)).toBe(false);
+    expect(disseQueFez('O slide 2 diz "Vantagens". Quer trocar mesmo?', p)).toBe(false);
+  });
   it('repetir que salvou, com o caminho, continua sendo dizer que fez', () => {
     const p = 'salva essas ideias em ideias.txt';
     expect(depoisDeConferir('Pronto, você pode abrir pelo caminho `D:\\projeto\\ideias.txt`.', p, false, false)).toBe(NAO_FIZ);

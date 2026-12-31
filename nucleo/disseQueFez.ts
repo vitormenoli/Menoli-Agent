@@ -31,10 +31,13 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
   const p = normalizar(pedido).trim();
   if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
   if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
-  return p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r) && !/[:"“]/.test(r);
+  const pediu = p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r);
+  // 'Pronto. O título ficou "Vantagens"': com um arquivo no pedido, as aspas são do que ele diz que mudou.
+  if (pediu && /[\w)-]\.[a-z]{2,4}\b/.test(p) && /\b(?:pronto|prontinho|ficou|ficaram)\b/.test(r)) return true;
+  return pediu && !/[:"“]/.test(r);
 }
 
-const SALVOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:salvei|gravei|atualizei|editei|criei|escrevi|reescrevi|apliquei|foi salv[oa]|foram salv[oa]s|esta salv[oa])\\b[^.!?\\n]{0,70}(?:\\barquivos?\\b|[\\w)-]\\.(?:${'txt|md|csv|html?|css|[jt]sx?|json|py|docx|xlsx|pdf'})\\b)`);
+const SALVOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:salvei|gravei|atualizei|editei|criei|escrevi|reescrevi|apliquei|foi salv[oa]|foram salv[oa]s|esta salv[oa])\\b[^.!?\\n]{0,70}(?:\\barquivos?\\b|[\\w)-]\\.(?:${'txt|md|csv|html?|css|[jt]sx?|json|py|docx|xlsx|pptx|pdf'})\\b)`);
 /** "Fiz a revisão e salvei no arquivo", em uma resposta de qualquer tamanho. Serve para quando ele só leu. */
 export const disseQueSalvou = (resposta: string, pedido: string): boolean => !SOBRE_ANTES.test(normalizar(pedido)) && SALVOU.test(normalizar(resposta.replace(/```[\s\S]*?```/g, '')));
 export const SO_LEU = '(Aviso do app, que a pessoa não vê: neste pedido você só leu, e nenhum arquivo mudou. Se ela pediu para mudar o arquivo, mude agora com editar_arquivo ou criar_arquivo. Se não pediu, diga em uma frase que o arquivo ficou como estava.)';
