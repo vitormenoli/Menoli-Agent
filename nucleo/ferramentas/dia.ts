@@ -1,4 +1,4 @@
-import { extrairQuando, falarQuando, horaDita, lerPeriodo, type Periodo } from '../datas';
+import { extrairQuando, falarQuando, horaDita, lerPeriodo, type Periodo, novoHorario } from '../datas';
 import { esquema } from '../esquema';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
@@ -7,10 +7,16 @@ import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const enumerar = (itens: string[]) => (itens.length < 2 ? itens.join('') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`);
 
+const LIGACAO = new Set('o a os as um uma d de do da dos das com para pra pro no na em meu minha aquele aquela esse essa tarefa lembrete compromisso'.split(' '));
 function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oque: string): T {
   const alvo = limparPontas(normalizar(procurado));
   const exato = lista.filter((t) => limparPontas(normalizar(texto(t))) === alvo);
-  const achados = exato.length ? exato : lista.filter((t) => normalizar(texto(t)).includes(alvo));
+  let achados = exato.length ? exato : lista.filter((t) => normalizar(texto(t)).includes(alvo));
+  if (!achados.length) {
+    // "A da luz" e "reunião da Bia" são "pagar a luz" e "Reunião com a Bia".
+    const palavras = alvo.split(/[^a-z0-9]+/).filter((p) => p && !LIGACAO.has(p));
+    if (palavras.length) achados = lista.filter((t) => { const tem = new Set(normalizar(texto(t)).split(/[^a-z0-9]+/)); return palavras.every((p) => tem.has(p)); });
+  }
   if (!achados.length) throw new ErroFerramenta(`Não achei ${oque} com "${procurado}".`);
   if (achados.length > 1 && !exato.length) throw new ErroFerramenta(`Achei mais de um: ${enumerar(achados.slice(0, 4).map((a) => `"${texto(a)}"`))}. Qual deles?`);
   return achados[0]!;
@@ -172,6 +178,29 @@ export function ferramentasDoDia(): Ferramenta[] {
         const c = parecido(deposito.ler().compromissos, (x) => x.titulo, String(a.titulo), 'compromisso');
         deposito.mudar((d) => { d.compromissos = d.compromissos.filter((x) => x !== c); });
         return { texto: `Desmarquei ${c.titulo}.`, desfazer: () => { deposito.mudar((d) => { d.compromissos.push(c); d.compromissos.sort(ordenar); }); return `${c.titulo} voltou para a agenda.`; } };
+      },
+    },
+    {
+      nome: 'remarcar', titulo: 'Mudar o horário', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
+      descricao: 'Muda o dia ou a hora de um compromisso ou lembrete que já existe.',
+      parametros: esquema({
+        texto: { type: 'string', description: 'Nome ou parte do nome', maxLength: 300 },
+        quando: { type: 'string', description: 'Como "16h", "sexta às 10h" ou "uma hora mais tarde"', maxLength: 80 },
+      }, ['texto', 'quando']),
+      executar: (a, ctx) => {
+        const h = ctx.agora();
+        const { compromissos, lembretes } = ctx.deposito.ler();
+        type Item = { nome: string; antes: string; por(iso: string): void };
+        const itens: Item[] = [
+          ...compromissos.filter((c) => new Date(c.inicio).getTime() > h.getTime() - 12 * 3_600_000).map((c): Item => ({ nome: c.titulo, antes: c.inicio, por: (iso) => ctx.deposito.mudar((d) => { d.compromissos = d.compromissos.map((x) => (x.id === c.id ? { ...x, inicio: iso } : x)).sort(ordenar); }) })),
+          ...lembretes.filter((l) => !l.avisado).map((l): Item => ({ nome: l.texto, antes: l.quando, por: (iso) => ctx.deposito.mudar((d) => { d.lembretes = d.lembretes.map((x) => (x.id === l.id ? { ...x, quando: iso } : x)); }) })),
+        ];
+        const item = parecido(itens, (i) => i.nome, String(a.texto), 'compromisso nem lembrete');
+        const novo = novoHorario(new Date(item.antes), String(a.quando), h, /\b(?:antecip\w+|adiant\w+)\b/.test(normalizar(ctx.pedido)));
+        if (!novo) throw new ErroFerramenta('Não entendi o novo horário. Diga, por exemplo, "para 16h" ou "para sexta às 10h".');
+        if (novo.getTime() < h.getTime() - 60_000) throw new ErroFerramenta(`Assim ficaria ${falarQuando(novo, h)}, e esse horário já passou.`);
+        item.por(novo.toISOString());
+        return { texto: `Mudei ${item.nome}: era ${falarQuando(new Date(item.antes), h)}, agora é ${falarQuando(novo, h)}.`, desfazer: () => { item.por(item.antes); return `${item.nome} voltou para ${falarQuando(new Date(item.antes), ctx.agora())}.`; } };
       },
     },
     {

@@ -170,6 +170,13 @@ describe('mais intenções', () => {
   ])('%s', (t, r) => expect(p(t)).toEqual(r));
   it('divide pedidos compostos só quando entende todos', () => {
     expect(interpretarVarios('abre o YouTube e me lembra de gravar às 15h', agora)?.map((x) => x.acao)).toEqual(['abrir_site', 'criar_lembrete']);
+    const tarefas = (t: string) => interpretarVarios(t, agora)?.map((x) => [x.acao, x.args.texto]);
+    expect(tarefas('cria uma tarefa de ligar pro contador e outra de pagar a luz')).toEqual([['criar_tarefa', 'ligar pro contador'], ['criar_tarefa', 'pagar a luz']]);
+    expect(tarefas('cria uma tarefa de ligar pro contador, outra de pagar a luz e mais uma outra tarefa de lavar o carro')).toEqual([['criar_tarefa', 'ligar pro contador'], ['criar_tarefa', 'pagar a luz'], ['criar_tarefa', 'lavar o carro']]);
+    expect(tarefas('me lembra às 15h de gravar e outro às 18h de editar')).toEqual([['criar_lembrete', 'gravar'], ['criar_lembrete', 'editar']]);
+    expect(tarefas('cria uma tarefa de comprar uma mesa e outra cadeira')).toEqual([['criar_tarefa', 'comprar uma mesa e outra cadeira']]);
+    expect(interpretarVarios('todo dia às 8h me lembra de beber água', agora)).toEqual(interpretarVarios('me lembra todo dia às 8h de beber água', agora));
+    expect(interpretarVarios('amanhã às 9h, me lembra de ligar pro banco', agora)).toEqual(interpretarVarios('me lembra amanhã às 9h de ligar pro banco', agora));
     expect(interpretarVarios('cria uma tarefa de comprar pão e leite', agora)).toEqual([{ acao: 'criar_tarefa', args: { texto: 'comprar pão e leite' } }]);
     expect(interpretarVarios('que horas são e me conta uma piada', agora)).toBeNull();
     expect(interpretarVarios('abre o google e diz uma piada', agora)).toBeNull();

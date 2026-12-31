@@ -19,7 +19,7 @@ const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
 const CRESCE = 26_500;
-const CRESCE_LOCAL = 23_000;
+const CRESCE_LOCAL = 23_500;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
@@ -39,7 +39,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^gravar_tela$/, ['parar_de_gravar']],
   [/^(?:concluir|apagar)_tarefa$/, ['listar_tarefas']],
   [/^cancelar_lembrete$/, ['listar_lembretes']],
-  [/^cancelar_compromisso$/, ['meu_dia']],
+  [/^cancelar_compromisso$/, ['meu_dia', 'remarcar']],
   [/^(?:mexer_janela|mudar_aba|fechar_aba|fechar_programa)$/, ['listar_janelas']],
   [/^(?:rodar|apagar|agendar)_rotina$/, ['listar_rotinas']],
   [/^(?:mudar_forma|ver_formas)$/, ['se_desenhar']],
@@ -70,6 +70,7 @@ const DE_AGENTE = /\b(?:cri\w+|faz\w*|fac\w+|mont\w+|nov[oa]|quero|adiciona\w*)\
 const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
 /** Como as pessoas pedem, no lugar da palavra que está na descrição. */
 const TROCAS: Array<[RegExp, string]> = [
+  [/\b(?:adi[ae]r?|antecip\w+|remar\w+|empurr\w+|(?:mud[ae]r?|pass[ae]r?)\b.*\b(?:reuniao|compromisso|lembrete|consulta|horario|amanha|\d{1,2} ?h)\b)/, 'mudar horario compromisso'],
   [/\b(?:chov\w+|chuva|frio|calor|graus|temperatura|guarda[- ]chuva|casaco|praia)\b/, 'previsao tempo'],
   [/\b(?:dolar(?:es)?|euros?|libras?|bitcoins?|cambio|reais)\b/, 'cotacao moeda'],
   [/\b(?:musica|som|audio|baix\w+|alt\w+|mudo|muta\w*|calad\w+|quiet\w+)\b/, 'volume mutar microfone'],
