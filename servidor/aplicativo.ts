@@ -110,6 +110,7 @@ import { LimitesDoPc, type LigacoesDosLimites } from './limites';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
+import { Administrador } from './administrador';
 import type { ComandoNoPc } from './comandoNoPc';
 import { Terminais } from './linhaDeComando';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
@@ -135,6 +136,8 @@ export interface Opcoes {
   token: string;
   versao: string;
   pastaDados: string;
+  /** Só os testes trocam, para o Windows não mostrar o aviso. */
+  administrador?: Administrador;
   /** Põe e tira o comando `menoli` do terminal da pessoa. */
   comando?: ComandoNoPc;
   /** Trocado nos testes, que rodam sem os modelos de voz. */
@@ -232,6 +235,7 @@ export class Aplicativo {
   private readonly equipe: Agentes;
   private readonly pastaDoAgente: (dita: string) => Promise<string>;
   private readonly terminal = new Terminal(() => this.agendarRetrato());
+  private readonly administrador: Administrador;
   /** Quem está usando o comando `menoli`. */
   private readonly terminais: Terminais;
   private readonly busca: Busca;
@@ -424,8 +428,9 @@ export class Aplicativo {
       return caminho;
     };
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
+    this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares), ...ferramentasDeCodigo(lugares), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
@@ -643,6 +648,7 @@ export class Aplicativo {
     this.olhos.parar();
     this.equipe.parar();
     this.terminais.parar();
+    this.administrador.fechar();
     const corte = new AbortController();
     this.ligandoLivre = corte;
     this.semCensura = { modelo, estado: 'ligando', ferramentas: false };
@@ -821,6 +827,7 @@ export class Aplicativo {
     this.terminais.fechar();
     this.servicos.cancelarTodos();
     this.terminal.fechar();
+    this.administrador.fechar();
     this.vozes.cancelar();
     this.modeloDono.cancelar();
     this.modeloMao.cancelar();
@@ -1259,6 +1266,7 @@ export class Aplicativo {
         return;
       case 'preparar_voz': return this.aquecerVoz();
       case 'nova_conversa': this.equipe.recomecar(); return this.assistente.novaConversa();
+      case 'fechar_administrador': return this.administrador.fechar();
       case 'comando_menoli':
         if (typeof m.ligar !== 'boolean' || !this.o.comando) return;
         try {
@@ -1399,6 +1407,7 @@ export class Aplicativo {
     this.diario.ligar(depois.diario);
     if (depois.celular.ligado !== antes.celular.ligado) this.celular.ajustar();
     if (JSON.stringify(depois.mao) !== JSON.stringify(antes.mao)) this.mao.ajustar();
+    if (!depois.administrador) this.administrador.fechar();
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.webcam.ajustar();
@@ -1417,7 +1426,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),

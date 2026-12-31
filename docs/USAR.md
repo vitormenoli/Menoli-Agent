@@ -326,6 +326,8 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 **Pergunta sempre.** O cartão mostra o comando inteiro, o terminal e a pasta, e só roda com o seu clique, até com o "Permitir tudo". Só o **Acesso total** dispensa. Leia antes: um comando pode mudar ou apagar qualquer coisa que a sua conta alcança, e não tem desfazer.
 
+**Como administrador, no Windows.** Vem desligado. Ligue em **Configurações > Permissões > Comandos como administrador**. Quando um comando exigir, o cartão diz "COMO ADMINISTRADOR" e o Windows mostra o aviso dele, com o nome Windows PowerShell: quem aceita é você. Vale até você clicar em **Encerrar**, no painel **Terminal**, ou fechar o Menoli, e no dia seguinte o Windows pergunta de novo. Com o "Acesso total", o aviso do Windows é a única pergunta. Se você recusar, ele não insiste no mesmo pedido. Precisa que a sua conta do Windows seja administradora, e só funciona no PowerShell e no cmd. O aviso pode aparecer só como um ícone piscando na barra de tarefas.
+
 Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minutos. Ele roda sem janela e ninguém responde perguntas por ele, então programa que pede senha ou confirmação não funciona. Se a saída for enorme, ficam o começo e o fim. O que o comando escreve vai para a IA que você escolheu.
 
 ### O comando menoli
