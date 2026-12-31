@@ -7,7 +7,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { explicarFerramentas, montarConversa, SeparadorDeAcoes } from '../../nucleo/provedores/porTexto';
-import { ErroProvedor, type Imagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
+import { ErroProvedor, naoCoube, type Imagem, type Passo, type PedidoPasso, type Provedor, type Uso } from '../../nucleo/provedores/tipos';
 import type { CerebroAgente, ModoAgente } from '../../nucleo/tipos';
 import { PASTA_VAZIA } from '../caminhos';
 import { acharNoPath, encerrar, iniciar, linhas, powershell, rodar } from '../processos';
@@ -243,7 +243,7 @@ export class ProvedorAgente implements Provedor {
       recebeu = true;
       separador.receber(e.texto);
     });
-    if (fim.erro) throw new ErroProvedor(/login|auth|credential/i.test(fim.texto) ? 'chave' : /limit/i.test(fim.texto) ? 'limite' : 'servidor', esconderChaves(fim.texto) || 'O programa falhou.');
+    if (fim.erro) throw new ErroProvedor(naoCoube(fim.texto) ? 'grande' : /login|auth|credential/i.test(fim.texto) ? 'chave' : /limit/i.test(fim.texto) ? 'limite' : 'servidor', esconderChaves(fim.texto) || 'O programa falhou.');
     if (!recebeu) separador.receber(fim.texto);
     return { ...separador.terminar(), ...(fim.uso ? { uso: fim.uso } : {}) };
   }

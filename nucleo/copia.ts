@@ -1,3 +1,4 @@
+import { MAIOR_ANTES, proximaVez } from './datas';
 import { configPadrao, juntarConfig } from './config';
 import type { Deposito } from './deposito';
 import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
@@ -50,6 +51,13 @@ const MAX_ITENS = 20_000;
 const id = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
 const frase = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
 const data = (v: unknown): v is string => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
+const horaDoDia = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 24;
+const repeticao = (x: Record<string, unknown>): Partial<Lembrete> => ({
+  ...(x.repetir === 'diario' || x.repetir === 'semanal' || x.repetir === 'mensal' ? { repetir: x.repetir } : {}),
+  ...(Number.isInteger(x.noDia) && Number(x.noDia) >= 1 && Number(x.noDia) <= 31 ? { noDia: Number(x.noDia) } : {}),
+  ...(Number.isInteger(x.cada) && Number(x.cada) >= 1 && Number(x.cada) <= 1440 ? { cada: Number(x.cada) } : {}),
+  ...(Array.isArray(x.entre) && x.entre.length === 2 && x.entre.every(horaDoDia) && x.entre[0] !== x.entre[1] ? { entre: [x.entre[0], x.entre[1]] as [number, number] } : {}),
+});
 const lista = <T>(v: unknown, ler: (x: Record<string, unknown>) => T | null): T[] =>
   (Array.isArray(v) ? v.slice(0, MAX_ITENS) : []).flatMap((x) => { const r = x && typeof x === 'object' ? ler(x as Record<string, unknown>) : null; return r ? [r] : []; });
 
@@ -61,8 +69,8 @@ export function lerCopia(texto: string): Copia {
   if (j.formato !== 1) throw new CopiaInvalida('Esse backup é de uma versão mais nova. Atualize o assistente e tente de novo.');
   const partes = {
     tarefas: lista<Tarefa>(j.tarefas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm, feita: x.feita === true, ...(data(x.feitaEm) ? { feitaEm: x.feitaEm } : {}) } : null)),
-    lembretes: lista<Lembrete>(j.lembretes, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.quando) ? { id: x.id, texto: x.texto, quando: x.quando, avisado: x.avisado === true, ...(x.repetir === 'diario' || x.repetir === 'semanal' ? { repetir: x.repetir } : {}) } : null)),
-    compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio } : null)),
+    lembretes: lista<Lembrete>(j.lembretes, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.quando) ? { id: x.id, texto: x.texto, quando: x.quando, avisado: x.avisado === true, ...repeticao(x) } : null)),
+    compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio, ...(Number.isInteger(x.avisar) && Number(x.avisar) >= 0 && Number(x.avisar) <= MAIOR_ANTES ? { avisar: Number(x.avisar) } : {}), ...(x.avisado === true ? { avisado: true as const } : {}) } : null)),
     notas: lista<Nota>(j.notas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm } : null)),
     rotinas: lerRotinas(j.rotinas),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
@@ -81,10 +89,8 @@ export function lerCopia(texto: string): Copia {
 export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, agora: Date, deFora = false): number {
   const lembretes = c.lembretes.map((l) => {
     if (l.avisado || new Date(l.quando) > agora) return l;
-    if (!l.repetir) return { ...l, avisado: true };
-    const q = new Date(l.quando);
-    while (q <= agora) q.setDate(q.getDate() + (l.repetir === 'diario' ? 1 : 7));
-    return { ...l, quando: q.toISOString() };
+    const proxima = proximaVez(l, agora);
+    return proxima ? { ...l, quando: proxima.toISOString() } : { ...l, avisado: true };
   });
   const rotinas = deFora ? c.rotinas.map((r) => ({ ...r, daIa: true as const, ...(r.hora ? { ligada: false } : {}) })) : c.rotinas;
   const memoria = lerMemoria(c.memoria);

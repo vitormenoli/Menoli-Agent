@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AUTONOMO_FAZ, AUTONOMO_PERGUNTA, autonomoLigado, horaDe, TOTAL_FAZ, TOTAL_LIMITE, TOTAL_RISCO, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../../nucleo/autonomo';
+import { autonomoLigado, horaDe, textosDoAutonomo, TOTAL_FAZ, TOTAL_LIMITE, TOTAL_RISCO, tudoLiberado } from '../../nucleo/autonomo';
 import { configurar, useEstado } from '../estado';
 import { Icone } from './Icones';
 import { Escolha } from './Pecas';
@@ -39,6 +39,9 @@ export function EscolherAutonomo() {
   const [confirmar, setConfirmar] = useState<'' | 'tudo' | 'total'>('');
   const agora = total ? 'total' : tudo ? 'tudo' : '';
   const separado = useEstado((s) => s.retrato!.semCensura.estado !== 'desligado');
+  // O "Acesso total" solta o terminal e o mouse, que o celular não tem.
+  const noCelular = useEstado((s) => s.retrato!.aparelho !== undefined);
+  const t = textosDoAutonomo(noCelular);
   const mudar = (v: string) => {
     if (v === 'tudo' || v === 'total') return setConfirmar(v === agora ? '' : v);
     setConfirmar('');
@@ -46,14 +49,14 @@ export function EscolherAutonomo() {
   };
   return (
     <div className="campo"><span>Quando eu pergunto antes de fazer</span>
-      <Escolha nome="Quando eu pergunto antes de fazer" valor={confirmar || agora || (!ligado ? '' : ate ? 'tempo' : 'sempre')} opcoes={[['', 'Pergunto'], ['tempo', ate ? `Autônomo até ${ate}` : 'Autônomo por 1 hora'], ['sempre', 'Autônomo'], ['tudo', 'Permitir tudo'], ['total', 'Acesso total']]} aoMudar={mudar} />
+      <Escolha nome="Quando eu pergunto antes de fazer" valor={confirmar || agora || (!ligado ? '' : ate ? 'tempo' : 'sempre')} opcoes={[['', 'Pergunto'], ['tempo', ate ? `Autônomo até ${ate}` : 'Autônomo por 1 hora'], ['sempre', 'Autônomo'], ['tudo', 'Permitir tudo'], ...(noCelular ? [] : [['total', 'Acesso total'] as const])]} aoMudar={mudar} />
       {confirmar && (
         <div key={confirmar} className={`alerta permitir-tudo${confirmar === 'total' ? ' total' : ''}`} role="group" aria-label={`Ligar o ${NOMES[confirmar]}`}>
-          {(confirmar === 'total' ? [TOTAL_FAZ, TOTAL_RISCO, TOTAL_LIMITE] : [TUDO_FAZ, TUDO_LIMITE]).map((t) => <p key={t}>{t}</p>)}
+          {(confirmar === 'total' ? [TOTAL_FAZ, TOTAL_RISCO, TOTAL_LIMITE] : [t.tudoFaz, t.tudoLimite]).map((x) => <p key={x}>{x}</p>)}
           <span className="junto"><button className="principal" onClick={() => { configurar({ autonomo: confirmar }); setConfirmar(''); }}>{confirmar === 'total' ? 'Ligar o Acesso total' : 'Permitir tudo'}</button><button autoFocus onClick={() => setConfirmar('')}>Cancelar</button></span>
         </div>
       )}
-      {confirmar ? null : total ? <><small>{TOTAL_FAZ}</small><small>{TOTAL_RISCO}</small><small>{TOTAL_LIMITE}</small></> : tudo ? <><small>{TUDO_FAZ}</small><small>{TUDO_LIMITE}</small></> : <><small>{AUTONOMO_FAZ}</small><small>{AUTONOMO_PERGUNTA}</small></>}
+      {confirmar ? null : total ? <><small>{TOTAL_FAZ}</small><small>{TOTAL_RISCO}</small><small>{TOTAL_LIMITE}</small></> : tudo ? <><small>{t.tudoFaz}</small><small>{t.tudoLimite}</small></> : <><small>{t.autonomoFaz}</small><small>{t.autonomoPergunta}</small></>}
       <small>{agora ? `Para desligar, diga "desliga o ${NOMES[agora].toLowerCase()}" ou clique no raio, no alto.` : separado ? 'O autônomo não vale no modo sem censura, que está ligado agora.' : 'Também dá para dizer "ativa o modo autônomo por 2 horas" ou "ativa o permitir tudo".'}</small>
     </div>
   );

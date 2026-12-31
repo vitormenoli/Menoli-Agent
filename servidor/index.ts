@@ -70,6 +70,16 @@ const minhaJanela = (acao: AcaoDaMinhaJanela): Promise<RespostaDaMinhaJanela> =>
   mexidas.set(n, pronto);
   aoPai({ tipo: 'minha-janela', n, m: acao });
 });
+const pdfs = new Map<number, (pdf: Uint8Array | null) => void>();
+let pdf = 0;
+/** Quem transforma a página em PDF é o aplicativo, que já tem o navegador. */
+const imprimir = (html: string): Promise<Uint8Array | null> => new Promise((ok) => {
+  const n = ++pdf;
+  const pronto = (r: Uint8Array | null) => { clearTimeout(prazo); pdfs.delete(n); ok(r); };
+  const prazo = setTimeout(() => pronto(null), 35_000);
+  pdfs.set(n, pronto);
+  aoPai({ tipo: 'pdf', n, m: html });
+});
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
 const token = novoToken();
 // No aplicativo, este processo é o próprio Menoli.exe. Pelo "npm start", é o node.
@@ -79,7 +89,7 @@ const app = new Aplicativo({
   comando,
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
@@ -108,5 +118,6 @@ janela?.on('message', (m) => {
   else if (d?.tipo === 'gravador') app.doGravador(d.m);
   else if (d?.tipo === 'imagem-copiada') copias.get(d.n ?? 0)?.(d.sim === true);
   else if (d?.tipo === 'mexi-na-janela') mexidas.get(d.n ?? 0)?.(RESPOSTAS_DA_MINHA_JANELA.find((r) => r === d.m) ?? 'falhou');
+  else if (d?.tipo === 'pdf-pronto') pdfs.get(d.n ?? 0)?.(d.m instanceof Uint8Array ? d.m : null);
   else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();
 });

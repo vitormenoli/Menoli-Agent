@@ -38,7 +38,7 @@ export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar
     const { caminho, existe } = await lugares.conferir(achado, acesso);
     if (!existe) throw new ErroFerramenta('Não achei esse arquivo.');
     if (guardaSegredo(caminho)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
-    if (!LE.includes(extname(caminho).toLowerCase())) throw new ErroFerramenta('Aqui eu uso só txt, md, csv, docx e pdf.');
+    if (!LE.includes(extname(caminho).toLowerCase())) throw new ErroFerramenta('Aqui eu uso só txt, md, csv, docx, pptx e pdf.');
     const texto = await textoDe(caminho);
     if (sinal.aborted) throw new ErroFerramenta('Cancelado.');
     if (!daParaLer(texto)) throw new ErroFerramenta('Não consegui tirar o texto desse arquivo. Pode estar vazio, protegido por senha ou ser um PDF digitalizado, que é só imagem.');
@@ -47,7 +47,7 @@ export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar
   const qual = { arquivo: { type: 'string', description: 'Nome ou caminho do arquivo', maxLength: 1000 }, numero: { type: 'number', description: 'Posição na última lista mostrada' } } as const;
   return [{
     nome: 'abrir_teleprompter', titulo: 'Abrir o teleprompter', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
-    descricao: 'Abre o teleprompter em tela cheia com um roteiro (txt, md, csv, docx ou pdf). Sem arquivo, a tela pede para a pessoa colar o texto. Você não recebe o conteúdo.',
+    descricao: 'Abre o teleprompter em tela cheia com um roteiro (txt, md, csv, docx, pptx ou pdf). Sem arquivo, a tela pede para a pessoa colar o texto. Você não recebe o conteúdo.',
     parametros: esquema(qual, []),
     executar: async (a, { deposito, sinal }) => {
       if (!String(a.arquivo ?? '').trim() && !Number(a.numero ?? 0)) {
@@ -60,7 +60,7 @@ export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar
     },
   }, {
     nome: 'ler_em_voz_alta', titulo: 'Ler em voz alta', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
-    descricao: 'Lê um arquivo (txt, md, csv, docx ou pdf) em voz alta para a pessoa, quando ela pedir para ouvir. Você não recebe o conteúdo: para resumir ou responder sobre ele, use ler_arquivo.',
+    descricao: 'Lê um arquivo (txt, md, csv, docx, pptx ou pdf) em voz alta para a pessoa, quando ela pedir para ouvir. Você não recebe o conteúdo: para resumir ou responder sobre ele, use ler_arquivo.',
     parametros: esquema(qual, []),
     executar: async (a, { deposito, sinal }) => {
       const config = deposito.ler().config;

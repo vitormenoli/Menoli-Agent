@@ -1,9 +1,10 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { InicioLinux } from './inicio';
 import { Gravador } from './gravador';
+import { imprimir } from './impressora';
 import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
@@ -149,6 +150,7 @@ async function iniciar(): Promise<void> {
   ipcMain.on('mini-pedir', (e, p: unknown) => { if (daPrincipal(e)) mini?.pedir(p); });
   ipcMain.on('mini-contar', (e, m: unknown) => { if (!daPrincipal(e) || !mini) return; mini.contar(m); maozinha?.vestir(mini.corpo); webcam?.liberarATela('jogo', mini.jogo); });
   criarJanela(url);
+  notarSeSaiu();
   if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }
 
@@ -167,6 +169,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'gravador') gravador?.receber(m.m);
       else if (m.tipo === 'minha-janela') void minha.mexer(m.m).catch(() => 'falhou').then((r) => p.postMessage({ tipo: 'mexi-na-janela', n: m.n, m: r }));
+      else if (m.tipo === 'pdf') void imprimir(String(m.m)).then((pdf) => p.postMessage({ tipo: 'pdf-pronto', n: m.n, m: pdf }));
       else if (m.tipo === 'copiar-imagem') {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
         void readFile(String(m.m)).then((b) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(b)], { type: 'image/png' }) })])).then(() => contar(true), () => contar(false));
@@ -237,6 +240,18 @@ function criarJanela(url: string): void {
 function mostrar(): void {
   trazer();
   mini?.abriramGrande();
+}
+
+const LONGE_S = 10 * 60;
+/** Depois de 10 minutos sem mouse nem teclado, ou com a tela bloqueada, o desenho parado gasta menos. Na volta ele nota em dois segundos. */
+function notarSeSaiu(): void {
+  let longe = false;
+  const olhar = (): void => {
+    const agora = powerMonitor.getSystemIdleState(LONGE_S) !== 'active';
+    if (agora !== longe) { longe = agora; if (janela && !janela.isDestroyed()) janela.webContents.send('longe', longe); }
+    setTimeout(olhar, longe ? 2000 : 30_000).unref?.();
+  };
+  setTimeout(olhar, 15_000);
 }
 
 function trazer(): void {

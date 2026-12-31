@@ -1,8 +1,11 @@
 import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
-import type { Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
+import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
+import type { ConversaGuardada, Conversas } from '../conversas';
 import type { Deposito } from '../deposito';
-import type { Args, Esquema } from '../esquema';
+import type { Etapa } from '../etapas';
+import { conferirDeFora } from '../conectores/esquema';
+import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
 import type { Habilidade } from '../habilidades';
 import type { Fonte } from '../internet';
 import type { Rastro } from '../lembrancas';
@@ -25,6 +28,14 @@ export interface Contexto {
   habilidade?(h: Habilidade | null): boolean;
   /** O "Acesso total" vale neste pedido: nada de cartão no meio do trabalho, fora os freios. */
   total?: true;
+  /** Abre uma conversa guardada, ou começa uma nova quando é nulo. Este pedido não entra em nenhuma das duas. */
+  trocarConversa?(id: string | null, temporaria?: boolean): Promise<Readonly<ConversaGuardada> | null>;
+  /** Entra em um projeto, ou sai dele quando é nulo. Começa uma conversa nova, como `trocarConversa`. */
+  trocarProjeto?(id: string | null): void;
+  /** O projeto desta conversa, se houver. */
+  projeto?: string;
+  /** O histórico desta conversa: o terminal tem a conversa dele. */
+  conversas?: Conversas;
   /** A IA está agindo com conteúdo de fora na conversa. */
   externo?: true;
   /** A pasta de trabalho deste pedido, quando há uma. */
@@ -62,6 +73,8 @@ export interface Resultado {
   fotos?: Foto[];
   /** O que cada IA respondeu: aparece lado a lado na tela e não é lido em voz alta. */
   opinioes?: Opiniao[];
+  /** A lista de etapas do pedido, que a pessoa acompanha na tela. */
+  etapas?: Etapa[];
   /** O que as IAs chamadas pela ferramenta gastaram. */
   uso?: Uso;
   desfazer?: () => string | Promise<string>;
@@ -83,13 +96,21 @@ export interface Quando {
   conversa: number;
   /** Endereços que a pesquisa trouxe ou que já foram lidos nesta conversa. */
   vistos: ReadonlySet<string>;
+  /** O histórico desta conversa. */
+  conversas?: Conversas;
 }
 
 export interface Ferramenta {
   nome: string;
   titulo: string;
   descricao: string;
+  /** Por que este pedido não existe neste sistema. Vem antes de conferir os argumentos, para a resposta dizer o motivo. */
+  semEste?(args: unknown): string | null;
   parametros: Esquema;
+  /** Uma ação de conector: a IA vê este esquema, que tem listas e objetos. Para executar, tudo chega como um JSON em `dados`. */
+  deFora?: EsquemaDeFora;
+  /** De qual conector ela veio, e o nome que a pessoa deu a ele. */
+  conector?: { id: string; nome: string };
   nivel: Nivel;
   /** Piso de segurança: a pessoa pode deixar mais rígido que isto, nunca mais solto. */
   nivelMinimo?: 'confirmar';
@@ -99,6 +120,8 @@ export interface Ferramenta {
   naPasta?: true;
   /** Só consulta. Não entra na trava extra de quando a conversa tem conteúdo externo. */
   soLeitura?: boolean;
+  /** Não é uma ação: fica fora do registro de atividades e não conta como trabalho feito. */
+  quieta?: true;
   /** A IA não pode usar enquanto a conversa tiver conteúdo de fora, nem com confirmação. */
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
@@ -107,7 +130,7 @@ export interface Ferramenta {
   botao?(args: Args, config: Readonly<Config>): string | undefined;
   /** Manda algo para fora do PC. No modo sem censura, a IA não usa. */
   sai?: boolean;
-  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins';
+  grupo: 'ajustes' | 'dia' | 'pc' | 'tela' | 'arquivos' | 'terminal' | 'agentes' | 'memoria' | 'plugins' | 'conectores';
   /** O conteúdo só pode ir para a IA mostrada na confirmação, então o turno não troca de cérebro depois. */
   sigilosa?: boolean;
   /**
@@ -120,7 +143,7 @@ export interface Ferramenta {
   /** Falso: a frase que chamou esta ferramenta deve ser outra coisa, então quem responde é a IA, se houver. */
   pronta?(): boolean;
   /** Frase mostrada no pedido de confirmação. */
-  detalhe?(args: Args, config: Readonly<Config>): string | Promise<string>;
+  detalhe?(args: Args, config: Readonly<Config>, quando?: Quando): string | Promise<string>;
   /** A pessoa já deixou, com um clique, e este pedido é dela: não pergunta de novo, nem com conteúdo de fora na conversa. O que ela bloqueou continua bloqueado. */
   liberada?(args: Args, config: Readonly<Config>, quando: Quando): boolean;
   /** Motivo para perguntar mesmo quando a ação está livre, como um lote grande. */
@@ -133,6 +156,16 @@ export interface Ferramenta {
 }
 
 export class ErroFerramenta extends Error {}
+
+/** O que a IA fica sabendo de uma ferramenta. */
+export const descrever = (f: Ferramenta): DescricaoFerramenta => ({ nome: f.nome, descricao: f.descricao, parametros: f.deFora ?? f.parametros });
+
+/** Confere o que a IA mandou, pelo esquema que ela viu. */
+export function conferirArgs(f: Pick<Ferramenta, 'parametros' | 'deFora'>, cru: unknown): ReturnType<typeof validar> {
+  if (!f.deFora) return validar(f.parametros, cru);
+  const v = conferirDeFora(f.deFora, cru);
+  return v.ok ? { ok: true, args: { dados: JSON.stringify(v.args) } } : v;
+}
 
 export class Registro {
   private readonly mapa = new Map<string, Ferramenta>();

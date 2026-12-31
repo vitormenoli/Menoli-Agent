@@ -1,4 +1,7 @@
-import { extrairQuando, PERIODO_DITO } from './datas';
+import { interpretarSorteio } from './acaso';
+import { interpretarCalendario } from './calendario';
+import { interpretarHoraEm } from './fusos';
+import { extrairQuando, lerAntes, lerCada, novoHorario, PERIODO_DITO, proximaVez } from './datas';
 import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
@@ -25,6 +28,7 @@ import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
 import { interpretarConsulta } from './consultas';
+import { interpretarPrevia } from './previa';
 import { interpretarInternet } from './internet';
 import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
@@ -49,6 +53,7 @@ const PELO_ASSUNTO = new RegExp(`^(?:ach[ae]|encontr[ae]|procur[ae]|busca|busque
 
 /** "Acha o contrato e me diz o valor": achar é só o começo, e a IA faz o resto. "Contrato de compra e venda" é um nome só. */
 const E_FAZ_MAIS = /(?:,| e|,? depois| pra| para) (?:depois )?(?:me (?:diz|diga|fala|fale|conta|conte|mostra|mostre|explica|explique|manda|mande|le|leia|resume|resuma|passa|passe|avisa|avise)|(?:ve|veja|olha|olhe|confere|confira|resume|resumir|resuma|le|ler|leia|abre|abrir|abra|edita|editar|edite|soma|somar|some|compara|comparar|compare|explica|explicar|explique|traduz|traduzir|traduza|corrige|corrigir|corrija|copia|copiar|copie|move|mover|mova|renomeia|renomear|renomeie|apaga|apagar|apague|troca|trocar|troque|muda|mudar|mude|coloca|colocar|coloque|poe|escreve|escrever|escreva|cria|criar|crie|faz|fazer|faca|diz|diga|fala|fale|mostra|mostre))(?= |$)/;
+const ME_AVISA = /[, ]+(?:e )?(?:me )?(?:avis[ae]|avisando|lembr[ae]|lembrando|com aviso)(?: me)?(?: de)? /;
 /** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
 function pastaNova(texto: string): string | null {
   let t = texto;
@@ -61,8 +66,9 @@ function pastaNova(texto: string): string | null {
   const fim = lugar ? null : tirar(`^(.+?) ${NO_LUGAR}$`);
   if (fim) { lugar = fim[2]!; t = limparPontas(t.slice(0, fim[1]!.length)); }
   const n = normalizar(t);
+  // Uma vírgula é o começo de outro pedido: "escola, dentro dela cria aluno1.txt".
   // "de backup", "pra colocar as fotos" e "Fotos e move tudo pra lá" não são nomes.
-  if (!t || /[\\/]/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
+  if (!t || /[\\/,]|\bdentro del[ae]\b/.test(t) || (!chamada && /^(?:d[eoa]s?|para|pra|com|dentro|n[oa]s?|em|que|onde|chamada)\b/.test(n)) || /\b(?:e|depois) (?:mov|coloc|cri|bot|poe|jog|pass|copi|mand|organiz|separ|apag)\w*/.test(n)) return null;
   return lugar ? `${lugar}/${t}` : t;
 }
 
@@ -201,7 +207,7 @@ function interpretarCriado(texto: string): Pedido | null {
   return onde ? { acao: 'ver_criados', args: { busca: onde[1]! } } : null;
 }
 
-const COISA = 'arquivo|documento|pdf|planilha|pagina|site|html|texto|roteiro|foto|imagem|video|audio|musica|projeto|pasta|coisa|negocio|link';
+const COISA = 'arquivo|documento|pdf|planilha|apresentacao|pagina|site|html|texto|roteiro|foto|imagem|video|audio|musica|projeto|pasta|coisa|negocio|link';
 const DELE = '(?:(?:o|a|os|as|esse|essa|este|esta|aquele|aquela|meu|minha|ultimo|ultima|novo|nova|proprio|propria) )*';
 const CRIADO_POR_ELE = new RegExp(`^${DELE}(?:(${COISA})\\b)?(.*?),? ?\\b(?:que|q) (?:foi )?(?:voce|vc|tu) (?:(?:mesmo|mesma|proprio|propria|ja|me|que|acabou de|acaba de|tinha|agora) )*(?:criou|criar|criado|fez|fazer|feito|gerou|gerar|escreveu|escrever|montou|montar|salvou|salvar)\\b(.*)$`);
 /** O que o pedido de abrir quer, quando não é programa. Nulo: a IA entende melhor. Indefinido: segue como programa ou site. */
@@ -218,10 +224,10 @@ function abrirArquivo(aberto: string): Pedido | null | undefined {
   const comFim = new RegExp(`^${DELE}(?:(?:${COISA}) (?:chamad[oa] )?)?(?=\\S)`).exec(n);
   const nome = comFim ? aberto.slice(comFim[0].length) : aberto;
   if (/^[^\\/:*?"<>|,]{1,120}\.(?:html?|txt|md|pdf|csv|json|docx|xlsx|pptx|png|jpe?g|webp|gif|svg|mp4|mov|webm|mkv|mp3|wav|m4a|bat|ps1|py|js|css)$/i.test(nome)) return { acao: 'abrir_arquivo', args: { caminho: nome } };
-  const so = /^(?:arquivo|documento) (?:chamad[oa] )?(?=\S)/.exec(n.replace(/^(?:o|a) /, ''));
+  const so = /^(?:arquivo|documento|planilha|apresentacao|pdf|word|excel) (?:chamad[oa] )?(?=\S)/.exec(n.replace(/^(?:o|a) /, ''));
   if (so && !/[,.]/.test(nome) && nome.split(/\s+/).length <= 5 && !/^(?:que|d[aeo]s?|no|na|em|com|aqui|ai|la|sim|novo|nova)\b/.test(normalizar(nome))) return { acao: 'abrir_arquivo', args: { caminho: nome } };
   // "ele", "isso", "o arquivo, sim": só a conversa diz do que se trata.
-  return new RegExp(`^(?:(?:isso|isto|el[ea]|este|esse|essa|esta)(?: (?:aqui|ai|la))?|${DELE}(?:arquivo|documento|pdf|planilha|pagina|html|texto|roteiro|foto|imagem|video|audio))(?:$|[,.;]| (?:que|d[aeo]s?|no|na|em|aqui|ai|la|sim|pra|para|com)\\b)`).test(n) ? null : undefined;
+  return new RegExp(`^(?:(?:isso|isto|el[ea]|este|esse|essa|esta)(?: (?:aqui|ai|la))?|${DELE}(?:arquivo|documento|pdf|planilha|apresentacao|slides?|pagina|html|texto|roteiro|foto|imagem|video|audio))(?:$|[,.;]| (?:que|d[aeo]s?|no|na|em|aqui|ai|la|sim|pra|para|com)\\b)`).test(n) ? null : undefined;
 }
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
@@ -229,6 +235,9 @@ const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para)
 /** "Meu aniversário é dia 5 de março" é um fato: só a hora, ou um "amanhã", faz disso um lembrete. */
 const temPrazo = (t: string, agora: Date): boolean => { const q = extrairQuando(t, agora); return !!q && (!q.data || !!q.comHora); };
 /** "O que eu tenho amanhã", "minha agenda da semana que vem". "O que tem amanhã" sozinho pode ser na TV, então não entra. */
+const QUE_EU_FIZ = '(?:(?:voce|vc|tu) )?(?:fez|mudou|mexeu|criou)(?: (?:agora|ai|nisso|nesse pedido|no (?:ultimo|meu) pedido))?';
+/** O pedido inteiro, e não só a última ação dele. */
+const DESFAZ_TUDO = new RegExp(`^(?:(?:desfaz|desfaca|desfazer|reverte|reverta|volta|volte|volta atras)(?: (?:em|com))? tudo(?: isso| atras)?(?: (?:o )?que ${QUE_EU_FIZ})?|(?:desfaz|desfaca|desfazer|reverte|reverta) (?:o que ${QUE_EU_FIZ}|(?:todas )?(?:as|essas|suas|as suas) (?:mudancas|alteracoes)(?: que ${QUE_EU_FIZ})?|(?:o|esse|meu|o meu) (?:ultimo )?pedido(?: (?:inteiro|todo))?))$`);
 const AGENDA_DE = new RegExp(`^(?:(?:e|ei|oi|entao|me (?:diz|fala|mostra)|diz|fala|mostra|ve|olha)[, ]+)*(?:(?:o que|oq|que|quais compromissos|qual compromisso) (?:e que )?(?:(?:eu|a gente) )?(?:(?:tenho|temos|vou ter)(?: (?:marcado|agendado|na agenda|de compromisso|(?:pra|para) fazer))*|(?:tem|ta|esta) (?:marcado|agendado|na (?:minha )?agenda))|(?:(?:eu )?tenho )(?:algo|alguma coisa|algum compromisso|compromisso)(?: (?:marcado|marcada))?|(?:(?:como|qual|quais) (?:ta|esta|e|fica) )?(?:a )?minha agenda) (${PERIODO_DITO})$`);
 const HORAS = /^(?:(?:e|ei|oi|opa|mas|entao|agora|ai|vc|voce|sabe|ve|olha|me|pode|consegue|diz|dizer|fala|falar|conta|contar|informa|por favor|pfv)[, ]+)*(?:que horas? (?:ja )?(?:sao|e|tem|deu)|que horas|quantas horas sao|as horas|a hora(?: certa| exata)?|que dia (?:da semana )?(?:e|eh) hoje|hoje e que dia(?: da semana)?)(?:[, ]+(?:agora|hoje|mesmo|ai|aqui|ja|por favor|pfv|exatamente|certinho|nesse momento|neste momento))*$/;
 
@@ -244,6 +253,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   if (/^(?:ajuda|me ajuda|o que voce (?:faz|sabe fazer)|quais (?:sao )?(?:os |seus )?comandos)$/.test(n)) return { acao: 'ajuda', args: {} };
   if (HORAS.test(n)) return { acao: 'que_horas', args: {} };
+  const sozinha = interpretarHoraEm(texto) ?? interpretarSorteio(texto);
+  if (sozinha) return sozinha;
   // Antes da agenda: "como foi meu dia" é sobre o que já passou.
   const diario = interpretarDiario(texto);
   if (diario) return diario;
@@ -251,10 +262,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (habilidades) return habilidades;
   const celular = interpretarCelular(texto);
   if (celular) return celular;
+  const calendario = interpretarCalendario(texto, agora);
+  if (calendario) return calendario;
   const outroDia = AGENDA_DE.exec(n)?.[1];
   if (outroDia) return { acao: 'meu_dia', args: /\bhoje$/.test(outroDia) ? {} : { quando: outroDia } };
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
+  if (DESFAZ_TUDO.test(n)) return { acao: 'desfazer', args: { tudo: 'sim' } };
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
 
   const gravacao = interpretarGravacao(texto);
@@ -262,6 +276,11 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const captura = interpretarCaptura(texto);
   if (captura) return captura;
+
+  // Direto, porque a IA não pode mexer nisso depois de ler algo de fora, e a resposta de um conector é de fora.
+  const conector = /^(des)?(?:liga|ligue|ligar|ativa|ative|ativar) (?:o |meu |o meu )?conector (?:d[oae] )?/.exec(n);
+  if (conector) { const nome = limparPontas(texto.slice(conector[0].length)); if (nome && nome.length <= 60) return { acao: 'mudar_conector', args: { nome, ligar: !conector[1] } }; }
+  if (/^(?:quais|que|mostra|lista) (?:sao )?(?:os |meus |os meus )?conectores(?: (?:que )?(?:eu )?(?:tenho|estao ligados))?$/.test(n)) return { acao: 'ver_conectores', args: {} };
 
   const ditado = interpretarDitado(texto);
   if (ditado) return ditado;
@@ -339,12 +358,28 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     }
   }
 
+  const mudar = /^(?:mud[ae]|pass[ae]|adi[ae]|remar(?:ca|que)|tro(?:ca|que)|jog[ae]|antecip[ae]|adiant[ae]|empurr[ae]) (?:(?:a hora|o horario|a data|o dia) d(?=[ao] ))?(?:o |a |meu |minha )?(?:(?:compromisso|lembrete) (?:de |do |da )?)?(.+?) (?:(?:para|pra|pro)(?: (?:as?|o)(?= ))?|(?=(?:em |por )?(?:meia hora|uma? (?:hora|dia|semana)|\d+ (?:min|hora|dia|semana))))\s?(.+)$/.exec(n);
+  if (mudar && novoHorario(agora, mudar[2]!, agora) && !extrairQuando(mudar[2]!, agora)?.resto) {
+    const fim = n.length - mudar[2]!.length;
+    const inicio = n.indexOf(mudar[1]!);
+    return { acao: 'remarcar', args: { texto: limparPontas(texto.slice(inicio, inicio + mudar[1]!.length)), quando: texto.slice(fim) } };
+  }
+
   const marcar = depois(/^(?:marca|marque|marcar|agenda|agende|agendar)\b(?: (?:um|uma|o|a))?(?: compromisso(?: de)?)?/);
   if (marcar) {
-    const q = extrairQuando(marcar, agora);
+    const aviso = ME_AVISA.exec(normalizar(marcar));
+    const antes = aviso && lerAntes(marcar.slice(aviso.index + aviso[0].length));
+    // "E me avisa no Discord" é mais do que marcar: vai para a IA.
+    if (aviso && (!antes || antes.resto)) return null;
+    const q = extrairQuando(aviso ? marcar.slice(0, aviso.index) : marcar, agora);
     const titulo = q && limparPontas(q.resto.replace(/\s+(?:para|pra|às|as|no|na)$/i, ''));
-    if (q && titulo) return { acao: 'criar_compromisso', args: { titulo: titulo[0]!.toUpperCase() + titulo.slice(1), inicio: q.quando.toISOString() } };
+    if (q && titulo) return { acao: 'criar_compromisso', args: { titulo: titulo[0]!.toUpperCase() + titulo.slice(1), inicio: q.quando.toISOString(), ...(antes ? { avisar: antes.minutos } : {}) } };
   }
+  const avisa = depois(/^me (?:avis[ae]|lembr[ae])\b/);
+  const antesDe = avisa && lerAntes(avisa);
+  const doQue = antesDe && /^(?:d[oae]s?|que) (?:(?:meu|minha) )?(.+)$/i.exec(antesDe.resto)?.[1];
+  // Com data dentro, é um lembrete novo, e não um compromisso que já existe.
+  if (doQue && !extrairQuando(doQue, agora)) return { acao: 'remarcar', args: { texto: limparPontas(doQue), avisar: antesDe.minutos } };
 
   // "no Google" e "no Gmail" não são deste computador.
   const maisQueAchar = E_FAZ_MAIS.test(n);
@@ -364,10 +399,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (caminho) return { acao: 'criar_pasta', args: { caminho } };
   }
   const ver = depois(/^(?:(?:o )?que (?:e que )?tem (?:n[oa]s?|em)|list[ae]|mostr[ae])(?: (?:o|a|os|as|meus?|minhas?))* (?:pasta\b(?: d[eoa]s?\b)?|(?=(?:downloads|documentos|area de trabalho|desktop)$))/);
-  if (ver) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
+  // "A pasta do projeto" não é uma pasta chamada "projeto": a IA sabe em qual a conversa está.
+  if (ver && !/^(?:(?:meu|nosso|seu|este|esse) )?(?:projeto|trabalho)(?: atual)?$/.test(normalizar(semGentileza(ver) || ver))) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
 
   const daVigia = interpretarVigia(texto, n);
   if (daVigia) return daVigia;
+  const daPrevia = interpretarPrevia(texto);
+  if (daPrevia) return daPrevia;
   const daJanela = interpretarJanela(texto, n);
   if (daJanela) return daJanela;
 
@@ -401,11 +439,13 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const lembrar = depois(/^(?:me lembr[ae]|lembra(?:-me| me)?|cri[ae] (?:um )?lembrete|lembrete|me avis[ae])\b/);
   if (lembrar !== null) {
-    const q = extrairQuando(lembrar, agora);
+    const vezes = lerCada(lembrar);
+    const dito = extrairQuando(vezes?.resto ?? lembrar, agora);
+    const q = vezes && !(dito?.comHora && !dito.repetir) ? { quando: proximaVez({ quando: agora.toISOString(), ...vezes }, agora)!, resto: vezes.resto, repetir: undefined } : dito;
     const cru = q?.resto ?? lembrar;
     const o = limparPontas(cru.replace(/^(?:(?:de|para|pra|que|do|da)\s+)+/i, '').replace(/\s+(?:de|para|pra|às|as|no|na)$/i, ''));
     // Sem horário a ferramenta pergunta quando: não adianta chutar.
-    return { acao: 'criar_lembrete', args: { texto: o || 'Lembrete', ...(q ? { quando: q.quando.toISOString() } : {}), ...(q?.repetir ? { repetir: q.repetir } : {}) } };
+    return { acao: 'criar_lembrete', args: { texto: o || 'Lembrete', ...(q ? { quando: q.quando.toISOString() } : {}), ...(q?.repetir ? { repetir: q.repetir } : {}), ...(vezes ? { cada: vezes.cada } : {}), ...(vezes?.entre ? { entre: vezes.entre.join('-') } : {}) } };
   }
   if (/\b(?:meus|quais|listar?|mostra)\b.*\blembretes\b/.test(n)) return { acao: 'listar_lembretes', args: {} };
 
@@ -457,9 +497,13 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
  * são entendidas por regra; se sobrar alguma, a frase inteira vai para a IA.
  */
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
-  const pedidos = varios(entrada, agora, recente);
+  // "Usa a tela: escreve Ana no nome, pesquisa e marca a caixa": as partes só fazem sentido juntas.
+  const pedidos = varios(entrada, agora, recente) ?? [interpretarMaozinha(entrada)].filter((p) => p !== null);
+  if (!pedidos.length) return null;
+  // "Liga o conector do Notion e cria uma nota": a nota é lá, e só a IA sabe chamar as ações dele.
+  if (pedidos.length > 1 && pedidos.some((p) => p.acao === 'mudar_conector')) return null;
   // "Abre o YouTube e pausa o vídeo": nenhum programa se chama assim. O pedido inteiro é para a mãozinha.
-  return pedidos?.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos?.flatMap(comSites) ?? null;
+  return pedidos.some((p) => p.acao.startsWith('abrir_') && Object.values(p.args).some((v) => typeof v === 'string' && DEPOIS_DE_ABRIR.test(normalizar(v)))) ? [{ acao: 'usar_tela', args: { objetivo: entrada.trim().slice(0, 1500) } }] : pedidos.flatMap(comSites);
 }
 const DEPOIS_DE_ABRIR = /(?:,| e| depois) (?:clica|clique|aperta|aperte|pausa|pause|despausa|escreve|escreva|digita|digite|rola|role|arrasta|arraste|preenche|preencha|seleciona|selecione|curte|curta|joga|jogue|da (?:um )?(?:play|clique|duplo clique)|faz|faca)\b/;
 
@@ -467,6 +511,9 @@ function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null
   // A pergunta pode ter várias frases e verbos: nada nela é outro pedido.
   const opiniao = interpretarOpiniao(entrada);
   if (opiniao) return [opiniao];
+  // "Marca dentista às 14h, me lembra 30 minutos antes": o aviso é do compromisso, e não outro lembrete.
+  const aviso = /^(?:marca|marque|agenda|agende)\b/.test(normalizar(entrada)) ? ME_AVISA.exec(normalizar(entrada)) : null;
+  if (aviso && lerAntes(entrada.slice(aviso.index + aviso[0].length).replace(/[.!\s]+$/, ''))?.resto === '') { const um = interpretar(entrada, agora, recente); if (um) return [um]; }
   const frases = entrada.split(/(?<=[.?!;])\s+/).filter((f) => f.trim());
   // "Abre o padaria.html que você criou. Ele está na área de trabalho." O resto só diz onde fica.
   const abrir = frases.length > 1 ? interpretar(frases[0]!, agora, recente) : null;
@@ -485,7 +532,29 @@ function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null
   return pedidos;
 }
 
-function juntas(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
+/** "Cria uma tarefa de ligar pro contador e outra de pagar a luz" são duas. O começo do pedido vale para cada uma. */
+const DE_NOVO: Record<string, string> = { criar_tarefa: 'cria uma tarefa', criar_lembrete: 'me lembra', criar_compromisso: 'marca' };
+function eOutra(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
+  const texto = entrada.normalize('NFC');
+  const cortes = [...normalizar(texto).matchAll(/(?:,|,? e)(?:(?: mais)?(?: uma?)? outr[oa]| mais uma?)(?: (?:tarefa|lembrete|compromisso))?(?= (?:de|para|pra|as|amanha|hoje|dia)\b)/g)];
+  if (!cortes.length) return null;
+  const primeiro = interpretar(texto.slice(0, cortes[0]!.index), agora, recente);
+  const comeco = primeiro && DE_NOVO[primeiro.acao];
+  if (!comeco) return null;
+  const resto = cortes.map((c, i) => interpretar(`${comeco}${texto.slice(c.index + c[0].length, cortes[i + 1]?.index)}`, agora, recente));
+  return resto.every((p): p is Pedido => p?.acao === primeiro.acao) ? [primeiro, ...resto] : null;
+}
+
+/** "Todo dia às 8h me lembra de beber água" é o mesmo que "me lembra todo dia às 8h de beber água". */
+function lembreteNaOrdem(entrada: string, agora: Date): string {
+  const texto = entrada.normalize('NFC');
+  const m = /^(.{3,50}?),? (me lembr[ae]|me avis[ae])(?= (?:de|que|pra|para)\b)/.exec(normalizar(texto));
+  const q = m && (lerCada(texto.slice(0, m[1]!.length)) ?? extrairQuando(texto.slice(0, m[1]!.length), agora));
+  return q && !limparPontas(q.resto.replace(/^(?:para|pra|em|n[ao])\b/i, '')) ? `${m[2]!} ${texto.slice(0, m[1]!.length)}${texto.slice(m[0].length)}` : entrada;
+}
+
+function juntas(cru: string, agora: Date, recente: boolean): Pedido[] | null {
+  const entrada = lembreteNaOrdem(cru, agora);
   const n = normalizar(entrada.normalize('NFC'));
   const cortes = [...n.matchAll(new RegExp(`(?:,| e|,? depois|,? e depois) (?=(?:${VERBO})\\b)`, 'g'))];
   const partes: string[] = [];
@@ -495,6 +564,10 @@ function juntas(entrada: string, agora: Date, recente: boolean): Pedido[] | null
     inicio = c.index + c[0].length;
   }
   partes.push(entrada.normalize('NFC').slice(inicio));
+  if (partes.length === 1) {
+    const mais = eOutra(partes[0]!, agora, recente);
+    if (mais) return mais;
+  }
   const pedidos = partes.map((p) => interpretar(p, agora, recente));
   return pedidos.every((p): p is Pedido => p !== null) ? pedidos : null;
 }

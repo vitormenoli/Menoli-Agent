@@ -1,15 +1,15 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { esconderChaves } from '../../nucleo/provedores/compativel';
-import { erroPorStatus, ErroProvedor, type Mensagem, type Passo, type PedidoPasso, type Provedor } from '../../nucleo/provedores/tipos';
+import { esconderChaves } from './compativel';
+import { erroPorStatus, ErroProvedor, type Mensagem, type Passo, type PedidoPasso, type Provedor } from './tipos';
 
 /** Claude pela API oficial, com o SDK da Anthropic. */
 export class ProvedorAnthropic implements Provedor {
   readonly id = 'anthropic';
   private readonly cliente: Anthropic;
 
-  constructor(private readonly chave: string, private readonly modelo: string, baseURL = 'https://api.anthropic.com', private readonly aoResponder?: (ler: (nome: string) => string | null) => void) {
+  constructor(private readonly chave: string, private readonly modelo: string, baseURL = 'https://api.anthropic.com', private readonly aoResponder?: (ler: (nome: string) => string | null) => void, buscar?: typeof fetch) {
     // authToken nulo impede o SDK de pegar outro login do ambiente sem a pessoa saber.
-    this.cliente = new Anthropic({ apiKey: chave, authToken: null, baseURL, maxRetries: 1 });
+    this.cliente = new Anthropic({ apiKey: chave, authToken: null, baseURL, maxRetries: 1, ...(buscar ? { fetch: buscar, dangerouslyAllowBrowser: true } : {}) });
   }
 
   async listarModelos(sinal: AbortSignal): Promise<string[]> {

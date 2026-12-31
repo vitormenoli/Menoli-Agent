@@ -28,8 +28,9 @@ flowchart LR
 |---|---|
 | `nucleo/` | Conversa, comandos, datas, ferramentas, permissões, provedores compatíveis e protocolo |
 | `app/` | Janela do aplicativo e bandeja (Electron) |
+| `celular/` | Os aplicativos de Android (Java) e de iPhone (Swift): uma janela com a mesma tela, e a ponte para voz, avisos, contatos e a tela do celular. Quem os testa é o GitHub Actions, em `testar.mjs` |
 | `servidor/` | HTTP, WebSocket, cofre, arquivos, processos, agentes, voz local e plugins |
-| `src/` | Tela, voz no navegador, cena 3D e demonstração |
+| `src/` | Tela, voz no navegador, cena 3D e demonstração. Em `src/celular/`, o que faz o `nucleo/` rodar dentro do celular, sem servidor |
 | `plugins/` | Dois exemplos |
 | `tests/` | Testes |
 
@@ -39,10 +40,11 @@ flowchart LR
 2. Se as regras não entenderem o pedido **inteiro**, ele vai para o provedor escolhido, com as ferramentas permitidas que combinam com o pedido. As outras vão só pelo nome, e a IA abre com `pegar_ferramentas` (`nucleo/escolha.ts`). Durante a conversa a lista só muda quando falta o que o pedido precisa, e cresce no fim: a maioria das IAs reaproveita o que já leu até ali, mas alguns modelos locais (como o `qwen3.5`) releem tudo a cada mudança. Comprida demais, ela recomeça. Pelo mesmo motivo, o que muda a cada pedido (hora, memória e ações já feitas) não fica nas instruções: vai em uma `<nota_do_app>` antes da fala (`nucleo/momento.ts`). A nota só traz o que as anteriores ainda não disseram, e o que a pessoa manda esquecer sai também das antigas. Escolher não dá permissão nenhuma: toda chamada passa pelo passo 3.
    Se a pessoa pediu uma ação, ou a IA diz que fez uma ("pronto, mudei"), e nenhuma ferramenta rodou, `nucleo/disseQueFez.ts` manda um aviso só para ela, uma vez, e o app fala o que faltar. As permissões são as mesmas nessa segunda tentativa.
 3. Cada chamada de ferramenta tem os argumentos validados e passa pela permissão. A confirmação vale para uma ação e vence em dois minutos. No modo autônomo, as ferramentas com a marca `autonoma` rodam sem ela. Com "Permitir tudo", só `exigeSempre` pergunta. Com "Acesso total", só `freio`.
-4. O resultado volta para a IA, por até oito passos, e a resposta chega aos poucos na tela e na voz.
-5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista.
+   Em um pedido de plano (`nucleo/plano.ts`), só as ferramentas com `soLeitura` são oferecidas, e a trava recusa o resto antes de olhar qualquer permissão.
+4. O resultado volta para a IA, até ela terminar, e a resposta chega aos poucos na tela e na voz. O limite é de 20 passos, 60 no modo autônomo e 150 com o Acesso total, e a mesma ação repetida seis vezes para antes. `nucleo/contexto.ts` faz a conversa caber em cada IA: resume o começo, encurta o que as ferramentas leram antes e, se o provedor disser que não coube, encolhe e tenta de novo.
+5. Uma mensagem do celular entra por este mesmo caminho, em uma conversa separada, com uma lista menor de ferramentas (`podeNoCelular`, em `nucleo/celular.ts`) e sem o modo autônomo. Ferramenta nova só vale lá se entrar nessa lista. O aplicativo do celular (`servidor/elo.ts`) segue a mesma ideia, com outra lista (`podePeloElo`, em `nucleo/elo.ts`), uma conversa por celular e o que conversa pela rede cifrado de ponta a ponta.
 6. Uma rotina é uma lista de frases. Cada passo entra por este mesmo caminho, com as mesmas permissões, e nenhuma rotina mexe em outra.
-7. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto.
+7. A ação entra no registro. Quando existe como voltar atrás, aparece o botão de desfazer, que vale enquanto o app estiver aberto. Cada ação guarda de qual pedido ela veio, e `Assistente.desfazerPedido` volta todas, da última para a primeira. Se uma falha, ele para ali.
 
 Se o provedor falhar antes de dizer qualquer coisa, o reserva assume. Depois que a resposta começou, não há troca, para não repetir ações.
 
@@ -55,9 +57,29 @@ Todos seguem a interface `Provedor`: `listarModelos` e `passo`, com texto em tem
 - **Ollama**: pela API dele, a única que aceita o tamanho do contexto (`servidor/provedores/ollama.ts`). Se quem responde no endereço for outro servidor, o app usa o padrão da OpenAI.
 - **Claude Code e OpenCode**: pelo programa instalado, sem as ferramentas próprias deles. O pedido de ferramenta vem em texto e é conferido como qualquer outro.
 
+## Conectores (MCP)
+
+`nucleo/conectores/` fala o protocolo e não sabe de Node: `cliente.ts` (as mensagens), `http.ts` (endereços), `esquema.ts` (limpa o que o conector diz das ações), `ligacao.ts` (lê o que a pessoa colou) e `ferramenta.ts` (transforma cada ação em uma ferramenta, com as mesmas travas). `servidor/conectores.ts` abre os programas, guarda as chaves no cofre e liga tudo ao registro de ferramentas.
+
+O cliente tenta primeiro a versão de 28/07/2026, que não guarda conversa entre um pedido e outro, e cai para as anteriores, com `initialize`. Qual delas funcionou fica guardado. A lista de ações também fica: o app abre com ela, e o programa só abre quando uma ação é usada. Depois de 30 minutos parado, ele fecha.
+
+`conta.ts` é o login pelo navegador (OAuth 2.1 com PKCE). O conector responde 401, ele diz quem cuida do login, e esse serviço diz onde entrar. Cada endereço é conferido: só https, nunca a rede de casa, a não ser que o próprio conector seja daqui. O serviço conhece o Menoli pelo documento público `public/conector.json`, que lista as portas 4720 a 4730, ou por um cadastro feito na hora. A volta chega em `/conector/volta`, sem o token do aplicativo: quem prova que ela é nossa é o `state`, que vale uma vez e por 15 minutos. O acesso fica no cofre, em `conta-do-conector:<id>`, e uma renovação de cada vez, porque muitos serviços trocam o código a cada uso.
+
+O nome que a IA vê é `mcp_<conector>_<ação>`. Os argumentos chegam como a IA mandou, conferidos por `conferirDeFora`, e aparecem inteiros no cartão.
+
 ## Dados
 
 Ficam em `.menoli`, na sua pasta de usuário, ou em `MENOLI_DADOS`. A gravação usa arquivo temporário e troca de nome, para não deixar o arquivo pela metade.
+
+As conversas são um arquivo por conversa em `conversas/`. As regras ficam em `nucleo/conversas.ts`, que não sabe onde elas moram: o PC usa `servidor/conversas.ts`, e o celular, `src/celular/conversas.ts`. A janela e cada terminal têm uma conversa aberta no mesmo histórico: `Conversas.irma()` abre outra que divide a lista e a vez de gravar.
+
+A prévia (`servidor/previa.ts`) serve a página do disco em `/previa/<id sorteado>/`, dentro de um `iframe` com `sandbox` e sem `allow-same-origin`. A política de conteúdo da resposta repete o `sandbox`, para valer também fora do quadro. Um script posto no começo da página conta os erros e os sites que ela pede por `postMessage`; a tela só aceita mensagem daquele quadro e mostra tudo como texto.
+
+Os documentos ficam em `nucleo/documentos/`, escritos do zero e sem saber de Node, para a mesma leitura valer no PC, no celular e no anexo: `zip.ts`, `inflar.ts` e `xml.ts` são a base; `word.ts`, `excel.ts` (com `contas.ts`, que calcula o valor de cada fórmula) e `slides.ts` criam; `ler.ts` e `pdf.ts` leem; `mudar.ts` troca só o pedaço pedido dentro do XML, sem remontar o arquivo. Tudo que vem de fora tem teto de tamanho e de tempo. O PDF é uma página (`pagina.ts`) impressa por uma janela escondida do Electron (`app/impressora.ts`), sem scripts, sem imagens e sem internet. Sem o aplicativo, como no `npm run dev`, ele avisa que PDF só sai por lá.
+
+A lista de etapas (`nucleo/etapas.ts`) é uma ferramenta que só escreve na tela. Ela não entra no registro nem conta como ação, e o `Assistente` cobra uma vez se a IA parar com a lista aberta.
+
+Um projeto (`nucleo/projetos.ts`) é nome, instruções e uma pasta, guardado com os outros dados. O `Assistente` põe as instruções no começo de cada pedido e usa a pasta como a de trabalho. No terminal, o projeto sai da pasta em que a pessoa está. `servidor/projetos.ts` lê o `AGENTS.md` da pasta, uma vez por conversa.
 
 | Variável | Uso |
 |---|---|
@@ -77,6 +99,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Ajustes e sugestão do criador com uma IA de verdade escolhendo a ferramenta | **Não testado**: só com IA simulada |
 | Claude Code como agente, em "só analisar" | Testado de verdade |
 | Tarefas, agenda, lembrete disparando, estado do PC, abrir programa, plugin de clima | Testado de verdade |
+| Conectores (MCP) | Playwright, arquivos, Context7 e o servidor de exemplo do MCP: abertos de verdade no Linux, com ações rodando. No Windows, no Mac e com a IA escolhendo as ações: testes automáticos com um conector de mentira |
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
 | Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada. Vários arquivos e uma pasta de uma vez na Lixeira, e um arquivo preso em outro programa, testados de verdade no Windows |
@@ -114,6 +137,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Aviso de microfone no mudo | Testado na tela com um microfone simulado |
 | Habilidades | Leitura de arquivos, limites, frases, guia na conversa e permissões testados com IA simulada; a tela, na demonstração. Com um modelo local de 9B de verdade, o treino de entrevista começou, conduziu a primeira pergunta e parou quando pedido. As outras e IA da nuvem: **não testado** |
 | Celular pelo Telegram | Código, clique, estranhos, grupo, lista de ferramentas, cartões, arquivos, avisos, foto e áudio testados com um Telegram simulado em um servidor local, o `ffmpeg` de verdade e a escuta simulada. Com um bot de verdade: **não testado** |
+| Aplicativo do celular mandando no PC | Conectar, recusar, estranhos, repetição, lista de ferramentas, cartões, queda e volta testados pela rede com o servidor de verdade e a parte do celular rodando no Node. As duas telas, em um navegador, uma conversando com a outra. Entre um celular e um PC de verdade, com o firewall do Windows no meio: **não testado** |
 | Anotar reunião | Frases, cartão, dois lados, mudo, pausa, queda, resumo e arquivo testados com escuta e IA simuladas, pelo servidor de verdade. A escuta real (Parakeet) anotou 38 segundos de conversa com duas vozes sintéticas, com o som de uma no canal da outra para imitar a caixa de som. No Windows, uma janela de teste abriu o som do PC só quando liberado, e fechou sem ler nada. Reunião de verdade, com microfone, som do PC e IA reais, ou com horas de duração: **não testado** |
 | Legenda ao vivo | Frases, cartão, tradução, troca de IA no meio, atraso e fechamento testados com escuta e IA simuladas, pelo servidor de verdade. A escuta real (Parakeet) recebeu voz sintética em inglês e português no ritmo normal: no PC de teste com Windows, o texto final saiu de 0,5 a 0,9 segundo depois da fala, sem repetir nem perder palavra, usando quase um núcleo. No Windows, a faixa ficou por cima de uma janela em tela cheia, sem tomar o teclado e com o clique passando por ela, mudou de lugar, de tamanho e de monitor, e sumiu ao desligar. Som do PC de verdade, música ao fundo, jogo em tela cheia e horas de uso: **não testado** |
 | Controlar com a mão | Gestos, tremor, monitores, frases, cartão, desligar e fila de movimentos testados com mãos simuladas, pelo servidor de verdade. A página da câmera, com o modelo real e um vídeo de uma mão no lugar da webcam, pegou, levou e soltou nas horas certas. Pegar, levar, mudar o tamanho e recusar janelas são testados com uma janela de verdade no Windows a cada versão. Em um PC com dois monitores, com mãos simuladas dentro do aplicativo: o cursor caiu no ponto certo, a janela chegou de 0,03 a 0,05 segundo depois da mão e passou para o outro monitor, usando menos de um quarto de um núcleo. Isso não conta a câmera nem o modelo. Com uma webcam e uma pessoa, em monitores com escalas diferentes e por muito tempo: **não testado** |

@@ -8,6 +8,11 @@
 | "marca dentista amanhã às 9" | Coloca na agenda local |
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
+| "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
+| "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
+| "marca dentista terça às 14h e me avisa uma hora antes", "me avisa meia hora antes da reunião" | Compromisso com aviso. Sem dizer nada, ele avisa 10 minutos antes |
+| "que horas são em Tóquio?", "joga uma moeda", "sorteia um número de 1 a 50" | Hora em outra cidade e sorteio, sem IA |
+| "muda a reunião da Bia pra 16h", "adia o dentista para segunda" | Muda o horário de um compromisso ou lembrete |
 | "o que eu tenho amanhã?", "minha agenda da semana que vem" | Diz o que está marcado naquele dia ou período |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
@@ -37,6 +42,7 @@
 | "organiza a pasta Downloads por tipo" | Mostra o plano inteiro, organiza depois do seu ok, e "desfaz" volta tudo |
 | "cria uma pasta Clientes na área de trabalho" | Cria a pasta |
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
+| "faz uma planilha com os gastos de dezembro", "transforma isso em Word", "faz os slides da aula", "gera um PDF" | Cria o documento de verdade, do Office ou em PDF: veja [Documentos](#documentos) |
 | "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
 | "abre o arquivo que você acabou de criar" | Abre o último. Também: "abre o site da padaria que você criou" e "abre o contrato.pdf" |
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
@@ -121,7 +127,7 @@ Jogo em janela sem borda pode não ser reconhecido. Nesse caso, ligue falando. S
 
 ### Teleprompter
 
-- **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx e pdf das pastas liberadas, até 120 mil letras.
+- **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx, pptx e pdf das pastas liberadas, até 120 mil letras.
 - **Teclado:** espaço rola e pausa, ↑ e ↓ mudam a velocidade, ← e → voltam e avançam, + e − mudam a letra, E espelha, Home volta ao começo e Esc fecha.
 - **Por voz, sem o nome dele:** "continua", "pausa", "mais rápido", "mais devagar", "volta um pouco", "volta pro começo", "aumenta a letra", "espelha", "fecha o teleprompter". Se a palavra está escrita naquele trecho do roteiro, ele entende que você está lendo. Para mandar mesmo assim, chame pelo nome: "Menoli, pausa".
 - **Seguir a minha voz:** o texto acompanha a sua fala, espera quando você para ou improvisa e volta se você repetir uma frase. Precisa da escuta do aplicativo, com a opção de ficar ouvindo o nome ligada.
@@ -249,7 +255,86 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 - Nunca substitui: se o nome já existe, cria "nome (2)".
 - Editar guarda a versão anterior, e "desfaz" volta a última ação.
 - Apagar sempre pergunta e só manda para a Lixeira. Sem Lixeira no disco, ou sem espaço nela, ele não apaga.
-- Só escreve arquivos de texto (txt, md, csv, html, código). Word, Excel e PDF, ainda não.
+- Também cria, lê e muda Word, Excel, PowerPoint e PDF: veja [Documentos](#documentos). Imagem e vídeo têm as partes deles.
+
+### Documentos
+
+Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
+
+- **Criar:** "faz uma planilha com esses gastos e o total", "transforma o rascunho.md em Word", "monta 6 slides sobre buracos negros", "gera um PDF da proposta". A planilha sai com contas que continuam funcionando quando você muda um número, e a apresentação aceita anotações do apresentador.
+- **Ler:** "o que diz o contrato.docx?", "soma a coluna de valor do gastos.xlsx", "resume esse PDF". Ou arraste o arquivo para a conversa: Word, Excel, PowerPoint e PDF de até 40 MB viram anexo.
+- **Mudar:** "acrescenta o gás na planilha", "troca o nome do cliente na proposta.docx", "muda o prazo para 45 dias". Ele muda só aquele pedaço e mantém o resto do arquivo como estava. Linha nova entra antes do total, e o total passa a contar com ela. A versão anterior fica guardada, e "desfaz" volta.
+- PDF não se edita: ele faz outro. Em PDF digitalizado, que é só imagem, não há texto para ler, e ele avisa. Arquivo com senha também não abre.
+- Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
+- Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
+- No celular ele lê os documentos que você anexa. Criar é no PC.
+
+### Conversas
+
+O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra a de agora e as anteriores. Fechou o app? Ele abre de volta onde vocês pararam.
+
+- "Conversa nova" começa do zero. "Continua a conversa anterior" e "volta naquele papo do orçamento" reabrem uma antiga, e a IA lembra do que foi dito nela.
+- "Conversa temporária" começa uma que não fica guardada: ela não entra no histórico, a IA não recebe a sua memória nem guarda nada nela, e tudo some quando você começa outra ou fecha o app. Um aviso em cima do campo mostra que ela está ligada. As notas, tarefas e arquivos que você pedir nela continuam seus, e o que ele mudar no PC aparece na lista de atividades, para dar para desfazer. A IA que responde recebe o texto como sempre.
+- "O que a gente decidiu sobre o site semana passada?" procura nas antigas, sem sair desta.
+- **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
+- Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
+- Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
+- O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
+
+Para não guardar mais nada, diga "para de guardar as conversas" ou desligue em **Configurações > Memória**, onde também fica o botão que apaga todas.
+
+### Etapas de um pedido comprido
+
+Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".
+
+É a IA que escreve e risca a lista. Um modelo pequeno pode marcar algo que não terminou: o que ele fez de verdade está em **O que eu fiz**.
+
+### Só o plano, antes de fazer
+
+Para ver o que ele pretende antes de deixar mexer, escreva `/planejar` e o pedido, ou diga "só planeja a faxina da pasta Downloads" ou "faz um plano para o site novo, sem mexer em nada". Nesse pedido ele pode ler e pesquisar, mas o aplicativo recusa qualquer mudança, mesmo com **Permitir tudo** ou **Acesso total** ligado. A resposta é o plano, com o botão **Pode fazer**. Também dá para responder falando: "pode fazer".
+
+Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
+
+### Voltar um pedido inteiro
+
+- Quando um pedido muda alguma coisa, a resposta ganha o botão **Desfazer tudo**. Ele volta tudo daquele pedido, da última ação para a primeira: arquivos, pastas, tarefas, lembretes e ajustes.
+- Falando ou escrevendo: "desfaz tudo", "desfaz o que você fez", "desfaz o último pedido". "Desfaz", sozinho, volta só a última ação.
+- Na janela **Conversas**, o botão aparece em cada resposta que ainda dá para voltar, e também no relatório de um agente.
+- Ele diz o que não tem volta, como um comando que já rodou no terminal ou uma mensagem que já saiu.
+- Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
+- Vale enquanto o Menoli estiver aberto.
+
+### Atalhos no campo de escrever
+
+- **`/`** no começo abre a lista de atalhos: conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
+- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
+- Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
+
+### Pedidos na fila
+
+Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozinho quando o atual terminar. Dá para editar, tirar ou **Mandar agora**, que interrompe o que ele está fazendo. Se você apertar Esc ou se o pedido der erro, a fila para e espera você decidir. Falar por cima dele continua interrompendo na hora.
+
+### Prévia de páginas
+
+Quando ele cria uma página HTML ou um SVG, ela abre viva ao lado da conversa, e atualiza sozinha quando o arquivo muda. Para ver outra, diga "mostra a prévia do loja.html". Para um projeto que já está rodando no PC, "mostra a prévia do localhost:5173". "Fecha a prévia" guarda.
+
+- **Erros:** se a página der erro, ele aparece embaixo, com o botão **Pedir para arrumar**.
+- **Internet:** a página começa sem internet. Se ela precisar, a tela diz de qual site e você decide.
+- **No alto:** largura de celular, recarregar, abrir a pasta e abrir no navegador.
+
+A prévia não tem acesso ao Menoli nem ao resto do PC, só aos arquivos da pasta da própria página. Um servidor local roda com as regras dele, como no navegador.
+
+### Projetos
+
+Um projeto junta as conversas de um mesmo assunto e tem instruções que valem em todas elas.
+
+- "Cria um projeto chamado Site da padaria" ou, na janela **Conversas**, **Novo projeto**. "Abre o projeto site da padaria" começa uma conversa nele, e "sai do projeto" volta ao normal. O nome dele fica em cima do campo de escrever enquanto vale.
+- **Instruções:** o que ele precisa saber e como deve trabalhar, como "respostas curtas, o site é de uma padaria de bairro".
+- **Pasta**, no PC: os pedidos e os comandos do projeto usam ela. Salvar a pasta já libera os arquivos dela para o Menoli.
+- **Seguir o AGENTS.md:** se a pasta tem um `MENOLI.md`, `AGENTS.md` ou `CLAUDE.md`, dá para mandar ele seguir. Vem desligado, porque o arquivo pode ter sido escrito por outra pessoa: leia antes. Ele vale para o jeito de trabalhar e não libera permissão nenhuma.
+- Para levar a conversa de agora para um projeto, escolha ele embaixo dela, na janela **Conversas**.
+
+Apagar um projeto não apaga as conversas nem os arquivos. O backup não leva os projetos.
 
 ### Memória e backup
 
@@ -270,12 +355,12 @@ Ele guarda o que vale para depois: preferências, regras, decisões, projetos e 
 
 ### Achar pelo assunto
 
-"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx e pdf. Mostra até 5, e você diz "abre o 2". Também vale para a busca pelo nome.
+"Acha aquele contrato do aluguel" ou "cadê a planilha de gastos de novembro?". Ele olha o nome, a pasta, o tipo e a data. Se não bastar, procura dentro de txt, md, csv, docx, xlsx, pptx e pdf. Mostra até 5, e você diz "abre o 2". Também vale para a busca pelo nome.
 
 - Só nas pastas que você liberou, e nunca em arquivo com cara de senha ou chave.
 - Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.
 - Para em 9 segundos e avisa se faltou olhar algo.
-- Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem. Planilha do Excel, só pelo nome, pasta e data.
+- Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem.
 
 ### Internet
 
@@ -348,13 +433,16 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 
 | Comando | O que faz |
 | --- | --- |
-| `menoli` | Abre uma conversa. `/nova` recomeça, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
+| `menoli` | Abre uma conversa. `/nova` recomeça, `/temporaria` começa uma que não fica guardada, `/agentes` mostra os seus agentes, `/ajuda` ajuda e `/sair` fecha |
 | `menoli "roda os testes e me diz o que quebrou"` | Faz uma vez e sai com 0 se deu certo, ou 1 se deu erro ou se você não autorizou algo |
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
+| `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
 
-A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, que acaba quando você fecha.
+A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
+
+**Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 
 **Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: só `s` autoriza, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
@@ -368,7 +456,7 @@ Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só del
 - "Manda o Revisor olhar a pasta D:\site": ele começa. "O que os agentes estão fazendo?", "como está o Revisor?" e "para o Revisor" também funcionam. "Para os agentes" encerra todos.
 - "O que ele achou?": o relatório entra na conversa, então dá para perguntar sobre ele.
 
-**Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 40 passos por pedido (60 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.
+**Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 60 passos por pedido (150 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.
 
 **Permissões.** Valem as suas, sempre as de agora. O que eu perguntaria, ele também pergunta, em um cartão com o nome dele, que espera até 10 minutos. Agentes não veem a tela, não usam o mouse, não mudam ajustes e não criam outros agentes.
 
@@ -420,6 +508,8 @@ Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nun
 
 Fale com ele pelo Telegram, de qualquer lugar. O PC precisa estar ligado, com o aplicativo aberto, nem que seja na bandeja.
 
+Este é o Menoli do PC, conversando de longe. Para ter ele rodando no próprio celular, e mandar no PC inteiro pelo Wi-Fi, veja [Menoli no celular](CELULAR.md).
+
 Para conectar, uma vez só:
 
 1. No Telegram, abra a conversa com o [@BotFather](https://t.me/BotFather), mande `/newbot` e escolha um nome e um @.
@@ -437,11 +527,11 @@ Para conectar, uma vez só:
 | "manda o contrato.pdf pro meu celular" | Procura nas pastas liberadas e pede o seu toque antes de mandar. Vem desligado; até 49 MB |
 | `/parar`, `/nova`, `/ajuda` | Para o que está fazendo, começa outra conversa, mostra o que dá para pedir |
 
-**De longe ele pode menos.** Pelo celular ele não abre programas, não mexe em janelas, não vê a tela, não cria nem apaga arquivos, não manda serviço para agentes e não muda ajustes, nem com o "Permitir tudo" ligado. O que pede confirmação aparece como dois botões na conversa.
+**De longe ele pode menos.** Pelo Telegram ele não abre programas, não mexe em janelas, não vê a tela, não cria nem apaga arquivos, não manda serviço para agentes e não muda ajustes, nem com o "Permitir tudo" ligado. O que pede confirmação aparece como dois botões na conversa.
 
 A conversa do celular é separada da que está na tela, mas as ações aparecem em "O que eu fiz", marcadas com "pelo celular". Mensagem com mais de 10 minutos, mandada com o PC desligado, não é executada: ele avisa quando voltar. Mensagem encaminhada é lida como texto de outra pessoa, nunca como pedido seu.
 
-Por voz, no PC: "desliga o celular", "para de me avisar no celular", "liga os arquivos no celular". Se o celular sumir, diga "desliga o celular" ou clique em **Desconectar**.
+Por voz, no PC: "desliga o celular" (fecha o Telegram e o aplicativo), "para de me avisar no celular", "liga os arquivos no celular", "deixa ver a tela do PC pelo celular". Se o celular sumir, diga "desliga o celular" ou clique em **Desconectar**.
 
 ### Ver a sua tela
 
@@ -684,6 +774,31 @@ Dê dez ideias, uma por linha, da mais fácil para a mais trabalhosa de gravar.
 
 Pela descrição ele sabe quando usar. O guia vai até 12 mil letras. Um `SKILL.md` de outro programa também abre, se for um arquivo só: scripts e anexos dele não vêm junto. Habilidade de arquivo não entra no backup.
 
+### Conectores
+
+Um conector me dá ferramentas de outros programas e serviços: usar um navegador, cuidar dos seus repositórios do GitHub, montar uma cena no Blender. Eles seguem o MCP, um padrão aberto que o Claude Desktop, o Claude Code e o Cursor também usam. O que funciona lá costuma funcionar aqui.
+
+Abra Configurações, na aba **Conectores**, e escolha um caminho:
+
+- **Uma sugestão da lista:** Playwright, Context7, DeepWiki, GitHub, Hugging Face, Notion, Linear, Canva, Supabase, Sentry e Blender.
+- **Colar o que a documentação mostra:** um endereço (`https://…`), um comando (`npx …` ou `uvx …`) ou o bloco de JSON com `mcpServers`.
+- **Trazer do Claude Desktop:** eu leio a lista dele só quando você clica, e você marca quais vêm.
+
+Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou falar. Depois é só pedir: "abre o site da prefeitura no navegador e acha o edital", "quais issues estão abertas no meu repositório?". "Quais conectores eu tenho?" e "desliga o conector do GitHub" também funcionam falando. Adicionar, apagar e trocar chave é só na aba.
+
+**Entrar com a conta.** Alguns serviços, como o Notion e o Linear, pedem que você se identifique. Clique em **Entrar com a conta**: o seu navegador abre na página do serviço, você confere o que está liberando e volta para cá. Eu nunca vejo a sua senha. O acesso fica cifrado neste PC, vai só para aquele conector e se renova sozinho. **Sair da conta** apaga o acesso daqui e avisa o serviço. Se um serviço só aceita aplicativos que ele já conhece, crie uma chave no site dele e clique em **Usar uma chave**.
+
+**O que pergunta.** Cada ação mostra um cartão com tudo o que vai ser mandado.
+
+- **Consultar sem perguntar**, em cada conector, libera as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele.
+- Uma ação que pelo nome paga, compra ou apaga pergunta sempre, até com o "Permitir tudo". Com o "Acesso total", só pergunta a que parece mexer com dinheiro.
+- Se a conversa leu algo de fora, a primeira ação que não é só consulta volta a perguntar.
+- Se um conector mudar por dentro uma ação que você tinha deixado livre, ela volta a perguntar, e eu aviso.
+
+**Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
+
+**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv ou do Docker instalado. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+
 ### Modo direto
 
 Desligado por padrão. Ligado, ele vai direto à resposta, dá opinião franca e não repete aviso. Vale para qualquer IA e muda só o estilo: o que cada IA aceita ou recusa continua igual. Diga "ativa o modo direto" ou use a chave em Configurações, na aba Cérebro.
@@ -696,7 +811,7 @@ Muda só o tom das respostas da IA. Permissões e confirmações continuam iguai
 
 ### Ler em voz alta
 
-- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx e pdf das pastas liberadas. PDF digitalizado é só imagem, e ele avisa que não dá.
+- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx, pptx e pdf das pastas liberadas. PDF digitalizado é só imagem, e ele avisa que não dá.
 - Cole um texto grande e diga ou escreva "lê o que eu colei".
 - Durante a leitura: "pausa", "continua", "mais devagar", "mais rápido", "volta um pouco" e "para". Os botões ficam no alto da tela.
 - Qualquer outro pedido pausa a leitura. Diga "continua" para voltar ao mesmo ponto.

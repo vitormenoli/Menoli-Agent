@@ -1,0 +1,79 @@
+import type { Retrato } from './protocolo';
+import { LOJA } from './lojaDeHabilidades';
+import { normalizar } from './texto';
+
+export type FazAtalho =
+  | { tipo: 'escrever'; texto: string }
+  | { tipo: 'pedir'; texto: string }
+  | { tipo: 'nova'; temporaria?: true }
+  | { tipo: 'conversas' }
+  | { tipo: 'ajustes'; aba: string }
+  | { tipo: 'projeto'; id: string };
+export interface Atalho { id: string; dica: string; faz: FazAtalho }
+/** Um nome que entra no meio do texto: um agente ou um arquivo. */
+export interface Citado { id: string; nome: string; dica: string; texto: string }
+export interface Achado { caminho: string; pasta: boolean }
+
+const MAX_NA_LISTA = 40;
+const emBarra = (nome: string): string => normalizar(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const pedir = (texto: string): FazAtalho => ({ tipo: 'pedir', texto });
+const ajustes = (aba: string): FazAtalho => ({ tipo: 'ajustes', aba });
+
+/** O que aparece quando a pessoa digita uma barra no começo do campo. */
+export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'>): Atalho[] {
+  const pc = r.aparelho === undefined;
+  const lista: Atalho[] = [
+    { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
+    { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
+    { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
+    { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
+    { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
+    { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
+    { id: 'modelo', dica: 'Troca a IA ou o modelo', faz: ajustes('cerebro') },
+    { id: 'voz', dica: 'Voz e microfone', faz: ajustes('voz') },
+    { id: 'memoria', dica: 'O que eu lembro de você', faz: ajustes('memoria') },
+    { id: 'habilidades', dica: 'Liga, cria ou apaga habilidades', faz: ajustes('habilidades') },
+    { id: 'permissoes', dica: 'O que eu posso fazer sem perguntar', faz: ajustes('permissoes') },
+    ...(pc ? [
+      { id: 'agentes', dica: 'Os seus agentes', faz: ajustes('equipe') },
+      { id: 'conectores', dica: 'Outros programas ligados a mim', faz: ajustes('conectores') },
+      { id: 'pastas', dica: 'As pastas em que eu mexo', faz: ajustes('agentes') },
+    ] : []),
+    ...r.projetos.filter((p) => p.id !== r.projeto).map((p): Atalho => ({ id: `projeto-${emBarra(p.nome)}`, dica: `Entra no projeto ${p.nome}`, faz: { tipo: 'projeto', id: p.id } })),
+    ...(r.projeto ? [{ id: 'projeto-sair', dica: 'Sai do projeto e começa outra conversa', faz: { tipo: 'projeto' as const, id: '' } }] : []),
+    ...r.rotinas.map((x): Atalho => ({ id: emBarra(x.nome), dica: 'Roda esta rotina', faz: pedir(`roda a rotina ${x.nome}`) })),
+    ...[...LOJA, ...r.habilidades.suas].filter((h) => r.habilidades.ligadas.includes(h.id)).map((h): Atalho => ({ id: emBarra(h.nome), dica: h.descricao, faz: pedir(`usa a habilidade ${h.nome}`) })),
+  ];
+  const vistos = new Set<string>();
+  return lista.filter((a) => a.id !== '' && !vistos.has(a.id) && vistos.add(a.id));
+}
+
+/** Quem começa com o que foi digitado vem antes de quem só tem aquilo no meio. */
+export function filtrar<T extends { id: string; dica: string }>(lista: readonly T[], termo: string): T[] {
+  const t = normalizar(termo).trim();
+  if (!t) return lista.slice(0, MAX_NA_LISTA);
+  const nota = (a: T): number => {
+    const id = normalizar(a.id);
+    return id.startsWith(t) ? 3 : id.includes(t) ? 2 : t.length > 2 && normalizar(a.dica).includes(t) ? 1 : 0;
+  };
+  return lista.map((a) => ({ a, n: nota(a) })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n).slice(0, MAX_NA_LISTA).map((x) => x.a);
+}
+
+/** O que a pessoa está digitando onde o cursor está: uma barra no começo do campo, ou um @ no começo de uma palavra. */
+export function digitando(texto: string, cursor: number): { tipo: '/' | '@'; termo: string; de: number } | null {
+  const ate = texto.slice(0, cursor);
+  const barra = /^\/([\p{L}\p{N}-]{0,40})$/u.exec(ate);
+  if (barra && !/^\S/.test(texto.slice(cursor))) return { tipo: '/', termo: barra[1]!, de: 0 };
+  const arroba = /(?:^|[\s(])@([^\s@"]{0,60})$/.exec(ate);
+  return arroba ? { tipo: '@', termo: arroba[1]!, de: cursor - arroba[1]!.length - 1 } : null;
+}
+
+export const nomeDoCaminho = (caminho: string): string => caminho.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? caminho;
+
+export function citados(agentes: ReadonlyArray<{ id: string; nome: string; funcao?: string }>, achados: readonly Achado[], termo: string, sozinho: boolean): Citado[] {
+  const equipe = filtrar(agentes.map((a) => ({ id: a.nome, nome: a.nome, dica: 'Seu agente', texto: sozinho ? `Pede para o agente ${a.nome}: ` : `o agente ${a.nome} ` })), termo).map((a) => ({ ...a, id: `agente:${a.nome}` }));
+  return [...equipe, ...achados.map((x) => {
+    const nome = nomeDoCaminho(x.caminho);
+    return { id: x.caminho, nome, dica: `${x.pasta ? 'Pasta em ' : ''}${x.caminho.replace(/[\\/]+$/, '').slice(0, -nome.length).replace(/(.)[\\/]$/, '$1')}`, texto: `"${x.caminho.replace(/(.)[\\/]+$/, '$1')}" ` };
+  })];
+}

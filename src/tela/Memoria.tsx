@@ -36,7 +36,7 @@ function Restaurar({ copias, aoFechar }: { copias: ResumoCopia[]; aoFechar: () =
     <div className="restaurar">
       <Campo nome="Qual backup">
         <select value={de?.conteudo ? '' : de?.nome ?? ''} onChange={(e) => { const c = copias.find((x) => x.nome === e.target.value); if (c) setDe(doPc(c)); }}>
-          {(de?.conteudo || !copias.length) && <option value="">{de?.nome ?? 'Nenhum neste PC'}</option>}
+          {(de?.conteudo || !copias.length) && <option value="">{de?.nome ?? 'Nenhum guardado aqui'}</option>}
           {copias.map((c) => <option key={c.nome} value={c.nome}>{quandoFoi(c.criadoEm)} ({DE_ONDE[c.tipo]})</option>)}
         </select>
       </Campo>
@@ -69,10 +69,10 @@ function Backup() {
         <ul>{r.copias.map((c) => <li key={c.nome}><span>{quandoFoi(c.criadoEm)}<small>{DE_ONDE[c.tipo]}, {falarContagem(c.contagem)}</small></span><button onClick={() => enviar({ tipo: 'copia', fazer: 'baixar', nome: c.nome })}>Salvar em outro lugar</button></li>)}</ul>
       </details>}
       {!r.demonstracao && <>
-        <Chave nome="Um backup por dia, sozinho" dica="Ficam os 14 últimos. Os que você pede nunca são apagados." ligada={automatica} aoMudar={(v) => configurar({ copias: { automatica: v } })} />
-        <Campo nome="Guardar outra cópia em" dica="Outro disco ou a pasta do seu OneDrive ou Google Drive. Assim a memória volta mesmo se este PC estragar.">
+        <Chave nome="Um backup por dia, sozinho" dica={r.aparelho ? 'Ficam os 7 últimos, dentro do aplicativo. Se você desinstalar o Menoli, eles somem: de vez em quando, salve um em outro lugar.' : 'Ficam os 14 últimos. Os que você pede nunca são apagados.'} ligada={automatica} aoMudar={(v) => configurar({ copias: { automatica: v } })} />
+        {!r.aparelho && <Campo nome="Guardar outra cópia em" dica="Outro disco ou a pasta do seu OneDrive ou Google Drive. Assim a memória volta mesmo se este PC estragar.">
           <Texto valor={pasta} placeholder="D:\\Backups\\Menoli" aoSalvar={(v) => (v.trim() ? acao('pasta_do_backup', { caminho: v.trim() }) : configurar({ copias: { pasta: '' } }))} />
-        </Campo>
+        </Campo>}
       </>}
     </section>
   );
@@ -136,12 +136,32 @@ function HistoricoDoCopiar() {
   );
 }
 
+function Conversas() {
+  const { config, aparelho } = useEstado((s) => s.retrato)!;
+  const total = useEstado((s) => s.conversas?.total ?? 0);
+  const mudaram = useEstado((s) => s.conversasMudaram);
+  const [certeza, setCerteza] = useState(false);
+  useEffect(() => { enviar({ tipo: 'conversas', busca: '' }); }, [mudaram]);
+  return (
+    <section className="fatos"><h3>Conversas</h3>
+      <Chave nome="Guardar as conversas" dica={`Ficam só ${aparelho ? 'neste celular' : 'neste PC'}, com o texto e os links. Imagens e textos colados não entram, e o que parece chave de acesso é apagado antes. A do modo sem censura nunca é guardada.`} ligada={config.guardarConversas} aoMudar={(guardarConversas) => configurar({ guardarConversas })} />
+      {total > 0 && <span className="junto">
+        <button onClick={() => useEstado.setState({ janela: 'conversa', buscaDeConversas: '' })}>Ver {total === 1 ? 'a conversa guardada' : `as ${total} conversas`}</button>
+        {certeza
+          ? <><button onClick={() => { enviar({ tipo: 'conversa', fazer: 'apagar_todas' }); setCerteza(false); }}>Apagar {total === 1 ? 'a conversa' : `as ${total}`} de vez</button><button autoFocus onClick={() => setCerteza(false)}>Cancelar</button></>
+          : <button onClick={() => setCerteza(true)}>Apagar todas</button>}
+      </span>}
+    </section>
+  );
+}
+
 export function Memoria() {
   const r = useEstado((s) => s.retrato)!;
   return (
     <div className="grade">
       <Backup />
       <OQueEleSabe />
+      <Conversas />
       <MemoriaDoDia />
       <HistoricoDoCopiar />
       <section className="fatos"><h3>Notas</h3>
@@ -149,7 +169,7 @@ export function Memoria() {
         <ul>{r.notas.map((n) => <li key={n.id}><span>{n.texto}</span></li>)}</ul>
       </section>
       <Chave nome="Citar o criador quando fizer sentido" dica="Ele só sugere o canal do Vitor Menoli quando ajuda no que você pediu, sempre com outras opções." ligada={r.config.citarCriador} aoMudar={(citarCriador) => configurar({ citarCriador })} />
-      <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. A memória é um texto que você pode abrir e corrigir: <code>memoria/completa.md</code>.</p>
+      {!r.aparelho && <p className="dica">Tudo fica em <code>{r.pastaDados}</code>. A memória é um texto que você pode abrir e corrigir: <code>memoria/completa.md</code>.</p>}
       {window.menoliApp && <div className="campo"><span>Registro de erros</span><button onClick={() => window.menoliApp!.abrirRegistro()}>Abrir pasta do log</button><small>Só erros do programa. Suas conversas, falas e chaves não entram nele.</small><button onClick={() => window.menoliApp!.sair()}>Fechar o assistente de vez</button></div>}
     </div>
   );

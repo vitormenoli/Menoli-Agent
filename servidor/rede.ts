@@ -5,11 +5,12 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { enderecoSeguro } from '../nucleo/ferramentas/pc';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import type { Baixado } from '../nucleo/pagina';
+import { QUEM_PEDE } from '../nucleo/pesquisa';
 
 const MAXIMO = 2 * 1024 * 1024;
 const PRAZO_MS = 10_000;
 const MAX_DESVIOS = 5;
-export const QUEM_PEDE = 'Menoli-Agent/0.4 (assistente pessoal de codigo aberto)';
 
 const fechados = new BlockList();
 for (const [rede, bits] of [
@@ -35,7 +36,6 @@ export function ipPublico(ip: string): boolean {
 
 const FECHADO = 'Esse endereço fica neste PC ou em uma rede particular, então eu não abro.';
 
-export interface Baixado { endereco: string; tipo: string; dados: Buffer; cortado: boolean }
 /** Trocados nos testes, para falar com um servidor daqui. */
 export interface OpcoesDeRede { publico?: (ip: string) => boolean; resolver?: typeof resolverNome; porta?: (p: string) => boolean; prazoMs?: number }
 

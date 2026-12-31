@@ -8,8 +8,9 @@ import type { Config, Desenho, EstadoNucleo } from '../../nucleo/tipos';
 import { nivel } from '../voz/audio';
 import { Avatar } from './Avatar';
 import { Embalo, giro } from './giro';
+import { Folego, semPlaca, type NivelDaCena } from './folego';
 import { MODOS, PALETAS } from './paletas';
-import { aoMudarTela, telaVisivel } from '../visivel';
+import { aoMudarTela, ninguemPorPerto, telaVisivel } from '../visivel';
 
 const RUIDO = /* glsl */ `
 vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;} vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
@@ -71,9 +72,15 @@ void main(){float f=pow(1.-max(dot(vN,vV),0.),2.2);float veio=smoothstep(.06,0.,
 #include <colorspace_fragment>
 }`;
 
-const PONTOS: Record<Config['qualidade'], number> = { leve: 5000, normal: 14_000, alta: 30_000 };
+const PONTOS: Record<NivelDaCena, number> = { minima: 2200, leve: 5000, normal: 14_000, alta: 30_000 };
+const NITIDEZ: Record<NivelDaCena, number> = { minima: 0.75, leve: 1, normal: 1.5, alta: 2 };
 
 interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBasicMaterial; opacidade: number }
+
+/** Mais o tempo até a tela virar, dá uns 30 quadros por segundo. */
+const COCHILO = 26;
+/** Sem ninguém por perto, uns 12. */
+const COCHILO_LONGO = 70;
 
 /** Cena em tela cheia: núcleo de partículas, anéis e, se a pessoa quiser, o avatar. */
 export class Cena {
@@ -106,14 +113,22 @@ export class Cena {
   private readonly inclina = new THREE.Vector2();
   private antes = 0;
   private quadro = 0;
+  private soneca: ReturnType<typeof setTimeout> | undefined;
+  private cochilou = 0;
   private pararDeOlhar: () => void = () => undefined;
   private entrada = 0;
+  private ultimoAviso = 0;
+  private readonly folego: Folego;
+  private nuvemNova: (() => ReturnType<typeof nuvemDe>) | null = null;
   private readonly calmo = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly observador: ResizeObserver;
 
   constructor(private readonly caixa: HTMLElement) {
     this.render = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
     this.render.toneMapping = THREE.ACESFilmicToneMapping;
+    const gl = this.render.getContext();
+    const placa = gl.getExtension('WEBGL_debug_renderer_info');
+    this.folego = new Folego('normal', semPlaca(String(gl.getParameter(placa ? placa.UNMASKED_RENDERER_WEBGL : gl.RENDERER))));
     this.render.domElement.setAttribute('aria-hidden', 'true');
     caixa.append(this.render.domElement);
     this.camera.position.set(0, 0, 9);
@@ -135,11 +150,23 @@ export class Cena {
   private pausada = false;
   pausar(sim: boolean): void { this.pausada = sim; this.visivel(); }
   private visivel = (): void => {
-    cancelAnimationFrame(this.quadro);
-    if (telaVisivel() && !this.pausada) { this.antes = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
+    this.parar();
+    if (telaVisivel() && !this.pausada) { this.antes = this.ultimoAviso = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
   };
 
-  mostrar(estado: EstadoNucleo): void { this.estado = estado; }
+  mostrar(estado: EstadoNucleo): void {
+    this.estado = estado;
+    // Acorda na hora, sem esperar o fim do cochilo.
+    if (this.soneca && estado !== 'dormindo') { clearTimeout(this.soneca); this.soneca = undefined; this.cochilou = 0; this.ultimoAviso = performance.now(); this.quadro = requestAnimationFrame(this.desenhar); }
+  }
+  private parar(): void { cancelAnimationFrame(this.quadro); clearTimeout(this.soneca); this.soneca = undefined; this.cochilou = 0; }
+  /** Pedir um quadro a cada volta da tela, só para jogar metade fora, já custa processador e placa. Parado, ele cochila entre um e outro. */
+  private proximo(): void {
+    const parado = this.estado === 'dormindo' && !giro.segura && (this.folego.nivel === 'normal' || this.folego.nivel === 'alta');
+    this.cochilou = !parado ? 0 : ninguemPorPerto() ? COCHILO_LONGO : COCHILO;
+    if (!parado) { this.quadro = requestAnimationFrame(this.desenhar); return; }
+    this.soneca = setTimeout(() => { this.soneca = undefined; this.quadro = requestAnimationFrame(this.desenhar); }, this.cochilou);
+  }
 
   configurar(c: Pick<Config, 'tema' | 'corpo' | 'forma' | 'qualidade' | 'tamanho' | 'brilho'>, desenhos: readonly Desenho[]): void {
     const novaQualidade = c.qualidade !== this.config?.qualidade;
@@ -158,14 +185,16 @@ export class Cena {
     const forma = `${c.forma}|${desenhos.find((d) => d.id === c.forma)?.pecas ?? ''}`;
     const novaForma = forma !== this.forma;
     this.forma = forma;
-    if (novaQualidade || novaForma || !this.nuvem) this.nuvem = nuvemDe(c.forma, desenhos, PONTOS[c.qualidade]);
+    if (novaQualidade) this.folego.recomecar(c.qualidade);
+    this.nuvemNova = () => nuvemDe(c.forma, desenhos, PONTOS[this.folego.nivel]);
+    if (novaQualidade || novaForma || !this.nuvem) this.nuvem = this.nuvemNova();
     if (novaQualidade || novoTema) this.montar();
     else if (novaForma) this.transformar();
     this.medir();
   }
 
   private montar(): void {
-    const q = this.config!.qualidade;
+    const q = this.folego.nivel;
     const claro = this.config!.tema === 'claro';
     for (const o of [this.pontos, this.poeira]) if (o) { o.removeFromParent(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
     for (const a of this.aneis) { a.grupo.removeFromParent(); a.grupo.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); a.material.dispose(); }
@@ -187,7 +216,8 @@ export class Cena {
       this.anel(2.72, 260, 0.035, [1.12, 0.42, -0.3], 0.07, 0.42, 0.9),
     ];
 
-    const m = q === 'leve' ? 120 : 360;
+    const simples = q === 'leve' || q === 'minima';
+    const m = simples ? 120 : 360;
     const po = new Float32Array(m * 3);
     for (let i = 0; i < m; i++) po.set([(Math.random() - 0.5) * 20, (Math.random() - 0.5) * 12, -Math.random() * 9 - 1], i * 3);
     const pg = new THREE.BufferGeometry();
@@ -197,7 +227,8 @@ export class Cena {
 
     this.composer?.dispose();
     this.composer = null;
-    if (q !== 'leve' && !claro) {
+    this.bloom = null;
+    if (!simples && !claro) {
       this.composer = new EffectComposer(this.render, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 }));
       this.composer.addPass(new RenderPass(this.cena, this.camera));
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.65, 0.22);
@@ -246,7 +277,7 @@ export class Cena {
   private medir(): void {
     const { clientWidth: w, clientHeight: h } = this.caixa;
     if (!w || !h || !this.config) return;
-    const dpr = Math.min(devicePixelRatio, { leve: 1, normal: 1.5, alta: 2 }[this.config.qualidade]);
+    const dpr = Math.min(devicePixelRatio, NITIDEZ[this.folego.nivel]);
     this.render.setPixelRatio(dpr);
     this.render.setSize(w, h);
     this.composer?.setPixelRatio(dpr);
@@ -260,10 +291,15 @@ export class Cena {
   }
 
   private desenhar = (agora: number): void => {
-    this.quadro = requestAnimationFrame(this.desenhar);
+    // O cochilo foi de propósito: só o que passou dele é falta de fôlego.
+    const mudou = this.folego.passou(Math.max(0, agora - this.ultimoAviso - this.cochilou));
+    this.proximo();
+    this.ultimoAviso = agora;
+    const nivelAgora = this.folego.nivel;
+    if (mudou && this.nuvemNova) { this.nuvem = this.nuvemNova(); this.montar(); this.medir(); }
     // Parado, 30 quadros bastam: sobra placa de vídeo para o resto do PC.
-    if (agora - this.antes < ((this.estado === 'dormindo' && !giro.segura) || this.config?.qualidade === 'leve' ? 31 : 12)) return;
-    const dt = Math.min(0.05, (agora - this.antes) / 1000);
+    if (agora - this.antes < (nivelAgora === 'minima' ? 95 : (this.estado === 'dormindo' && !giro.segura) || nivelAgora === 'leve' ? 31 : 12)) return;
+    const dt = Math.min(nivelAgora === 'minima' || this.cochilou === COCHILO_LONGO ? 0.12 : 0.05, (agora - this.antes) / 1000);
     this.antes = agora;
     const u = this.uni;
     const m = MODOS[this.estado];
@@ -325,7 +361,7 @@ export class Cena {
   };
 
   fechar(): void {
-    cancelAnimationFrame(this.quadro);
+    this.parar();
     this.observador.disconnect();
     removeEventListener('pointermove', this.mover);
     this.pararDeOlhar();

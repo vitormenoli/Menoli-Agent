@@ -25,10 +25,10 @@ export function powershell(script: string, entrada?: string, prazoMs = 20_000, m
 }
 
 /** Procura no PATH só em pastas absolutas, para um programa plantado na pasta do projeto não ser usado. */
-export function acharNoPath(nome: string): string | null {
+export function acharNoPath(nome: string, onde = process.env.PATH ?? ''): string | null {
   const finais = WINDOWS ? ['.exe', '.cmd'] : [''];
   for (const fim of finais) {
-    for (const pasta of (process.env.PATH ?? '').split(delimiter)) {
+    for (const pasta of onde.split(delimiter)) {
       if (!pasta || !/^([a-z]:[\\/]|\/)/i.test(pasta)) continue;
       const caminho = join(pasta, nome + fim);
       try { if (statSync(caminho).isFile()) return caminho; } catch { /* não está aqui */ }

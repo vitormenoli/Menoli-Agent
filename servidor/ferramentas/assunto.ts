@@ -79,7 +79,7 @@ export async function acharPorAssunto(a: Assunto, lugares: Lugares, acesso: Aces
 
   ordenar();
   // Um arquivo que está só na nuvem seria baixado para ler.
-  const paraLer = !raizes.length ? [] : candidatos.filter((c) => cobertas(c) < raizes.length && TEM_TEXTO.has(extname(c.caminho).toLowerCase()) && !c.naNuvem && (c.tamanho <= MAX_ARQUIVO || !/\.(?:pdf|docx)$/i.test(c.caminho)));
+  const paraLer = !raizes.length ? [] : candidatos.filter((c) => cobertas(c) < raizes.length && TEM_TEXTO.has(extname(c.caminho).toLowerCase()) && !c.naNuvem && (c.tamanho <= MAX_ARQUIVO || !/\.(?:pdf|docx|xlsx|pptx)$/i.test(c.caminho)));
   const lerUm = async (c: Candidato): Promise<void> => {
     try {
       const real = (await lugares.conferir(c.caminho, acesso)).caminho;
@@ -135,7 +135,7 @@ export function ferramentasDeAssunto(lugares: Lugares, abrir: (caminho: string, 
   return [
     {
       nome: 'achar_por_assunto', titulo: 'Achar arquivo pelo assunto', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
-      descricao: 'Acha um documento quando a pessoa não sabe o nome: "aquele contrato do aluguel", "a planilha de gastos de novembro". Olha nome, pasta, tipo, data e o texto de dentro (txt, md, csv, docx e pdf), só neste computador. Mostre a lista e pergunte qual abrir.',
+      descricao: 'Acha um documento quando a pessoa não sabe o nome: "aquele contrato do aluguel", "a planilha de gastos de novembro". Olha nome, pasta, tipo, data e o texto de dentro (txt, md, csv, docx, xlsx, pptx e pdf), só neste computador. Mostre a lista e pergunte qual abrir.',
       parametros: esquema({ assunto: { type: 'string', description: 'O pedido como a pessoa disse, com tipo e época', maxLength: 300 } }, ['assunto']),
       executar: async (args, { deposito, sinal }) => {
         const acesso = deposito.ler().config;

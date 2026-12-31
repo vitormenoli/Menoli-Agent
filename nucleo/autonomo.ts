@@ -16,6 +16,15 @@ export const TOTAL_RISCO = 'O risco é real: um site, um arquivo ou uma mensagem
 export const TOTAL_LIMITE = 'Só dois freios ficam, e perguntam: clicar em algo que gasta dinheiro, e um comando que parece apagar ou formatar um disco inteiro, a sua pasta de usuário ou o sistema. Não vale pelo celular, no modo sem censura nem em rotina que a IA montou. Senha, cartão e "não sou um robô" continuam com você, e o aviso de administrador também.';
 export const acessoTotal = (config: { autonomo?: string }): boolean => config.autonomo === 'total';
 
+/** No celular não há arquivos nem programas: o que muda é o que ele faz nos aplicativos. */
+export const NO_CELULAR = {
+  autonomoFaz: 'Crio tarefas, lembretes e rotinas, deixo mensagens prontas, uso a tela nos aplicativos e mudo as suas anotações, sem perguntar. Tudo fica anotado em "O que eu fiz".',
+  autonomoPergunta: 'Continuo perguntando antes de enviar, apagar, comprar, instalar, dar permissão, mexer com uma conta sua e mandar algo para fora depois de ler uma página ou a tela.',
+  tudoFaz: 'Faço tudo sem perguntar: abro aplicativos, olho a tela, toco e escrevo neles, mando a mensagem que você pediu e mudo os meus ajustes. O que eu leio e vejo vai para a IA que você escolheu.',
+  tudoLimite: 'Compra, permissão, instalação e conta sua eu sempre pergunto. Senhas, códigos e aplicativos de banco eu não toco.',
+} as const;
+export const textosDoAutonomo = (noCelular: boolean): Record<keyof typeof NO_CELULAR, string> => (noCelular ? NO_CELULAR : { autonomoFaz: AUTONOMO_FAZ, autonomoPergunta: AUTONOMO_PERGUNTA, tudoFaz: TUDO_FAZ, tudoLimite: TUDO_LIMITE });
+
 export const MAX_HORAS = 12;
 
 export function autonomoLigado(config: Readonly<Pick<Config, 'autonomo'>>, agora: Date): boolean {

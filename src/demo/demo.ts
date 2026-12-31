@@ -1,6 +1,7 @@
 import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { juntarConfig } from '../../nucleo/config';
+import { idDoConector, resumir } from '../../nucleo/conectores/ligacao';
 import { Deposito } from '../../nucleo/deposito';
 import { esquema } from '../../nucleo/esquema';
 import { ferramentasDoCriador } from '../../nucleo/criador';
@@ -11,9 +12,15 @@ import { ferramentaDeOpiniao } from '../../nucleo/ferramentas/opinioes';
 import { SISTEMA_DA_COMPARACAO } from '../../nucleo/opinioes';
 import { Diario } from '../../nucleo/diario';
 import { SEM_CELULAR, type EstadoCelular } from '../../nucleo/celular';
+import { SEM_ELO, type EstadoElo } from '../../nucleo/elo';
 import { aplicarCopia, falarContagem, lerCopia, montarCopia, type ModoDeVolta } from '../../nucleo/copia';
 import { ferramentasDeCopia, quandoFoi, type CofreDeCopias, type ResumoCopia } from '../../nucleo/ferramentas/copias';
+import { Conversas, PrateleiraNaMemoria } from '../../nucleo/conversas';
+import { ferramentasDeConversas } from '../../nucleo/ferramentas/conversas';
 import { ferramentasDeMemoria } from '../../nucleo/ferramentas/memoria';
+import type { GuiaDaPasta } from '../../nucleo/projetos';
+import { mexerNasConversas } from '../../nucleo/telaDeConversas';
+import { ferramentasDosProjetos, mexerNosProjetos } from '../../nucleo/ferramentas/projetos';
 import { ferramentasDeAcesso } from '../../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { SEM_DITADO } from '../../nucleo/ditado';
@@ -26,6 +33,7 @@ import { lerEscritorio, VigiaDoEscritorio } from '../../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
 import { Agentes } from '../../nucleo/agentes';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../../nucleo/ferramentas/agentes';
+import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
 import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
@@ -95,6 +103,16 @@ const OPINIOES = {
   outra: ['Exemplo da primeira resposta. No seu PC, aqui aparece o que a sua IA principal respondeu.', 'Exemplo da segunda resposta. No seu PC, aqui aparece o que a outra IA respondeu, sem ter visto a primeira.', 'Na demonstração as respostas são prontas. No seu PC, aqui eu digo em que [1] e [2] concordam, em que discordam e com qual eu ficaria.'],
 };
 
+/** Um pedido com várias partes, para mostrar a lista de etapas. */
+const ETAPAS_DO_VIDEO = ['Escolher o tema e anotar', 'Criar as tarefas da gravação', 'Conferir o que ficou na lista'];
+const ate = (n: number): string => ETAPAS_DO_VIDEO.map((t, i) => `${i < n ? '[x]' : i === n ? '[>]' : '[ ]'} ${t}`).join('\n');
+const PLANO_DO_VIDEO: Array<Array<[string, Record<string, unknown>]>> = [
+  [['marcar_etapas', { etapas: ate(0) }]],
+  [['anotar', { texto: 'Tema do vídeo: um assistente que faz o trabalho comigo' }], ['marcar_etapas', { etapas: ate(1) }]],
+  [['criar_tarefa', { texto: 'Gravar a abertura' }], ['criar_tarefa', { texto: 'Gravar a parte da tela' }], ['marcar_etapas', { etapas: ate(2) }]],
+  [['listar_tarefas', {}], ['marcar_etapas', { etapas: ate(3) }]],
+];
+
 class CerebroSimulado implements Provedor {
   readonly id = 'demo';
   constructor(private readonly segundo = false) {}
@@ -105,6 +123,15 @@ class CerebroSimulado implements Provedor {
     await esperar(1100, p.sinal);
     if (!p.ferramentas.length) return { texto: OPINIOES[/\bplacas?\b/.test(pergunta) ? 'placa' : 'outra'][p.sistema === SISTEMA_DA_COMPARACAO ? 2 : this.segundo ? 1 : 0]!, chamadas: [] };
     if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
+    const pedido = p.mensagens.findLastIndex((m) => m.papel === 'usuario');
+    const falado = p.mensagens[pedido];
+    if (falado?.papel === 'usuario' && /\bplanej\w+\b.*\bvideo\b/.test(normalizar(falado.texto))) {
+      const passo = PLANO_DO_VIDEO[p.mensagens.slice(pedido).filter((m) => m.papel === 'ferramentas').length];
+      if (passo) return { texto: '', chamadas: passo.map(([nome, args]) => ({ id: crypto.randomUUID(), nome, args })) };
+      const pronto = 'O vídeo está planejado: anotei o tema e pus duas gravações nas suas tarefas.';
+      p.aoTexto(pronto);
+      return { texto: pronto, chamadas: [] };
+    }
     if (/\bdragao\b/.test(pergunta)) return { texto: '', chamadas: [{ id: crypto.randomUUID(), nome: 'se_desenhar', args: { nome: 'Dragão', pecas: DRAGAO } }] };
     if (ultima?.papel === 'ferramentas') { p.aoTexto('Pronto, virei um dragão. Fui eu que me desenhei.'); return { texto: 'Pronto, virei um dragão. Fui eu que me desenhei.', chamadas: [] }; }
     const texto = FALAS.find(([r]) => r.test(pergunta))?.[1] ?? 'Aqui na demonstração eu não tenho uma IA de verdade para responder isso. No seu PC, com uma IA ligada, eu converso sobre qualquer assunto. Tente "me lembra de gravar daqui a 1 minuto" ou "resumo do meu dia".';
@@ -176,6 +203,9 @@ export function ligarDemo(): void {
   // Uma pessoa de mentira faz a tarefa: abre o editor, um texto e um site.
   const cenas: Array<[string, string, string]> = [['obs64', 'OBS Studio', 'OBS 31 - Perfil: Aula'], ['winword', 'Microsoft Word', 'roteiro da aula.docx - Word'], ['chrome', 'Google Chrome', 'YouTube Studio - Google Chrome'], ['chrome', 'Google Chrome', 'Painel do curso - Google Chrome']];
   let leituras = 0;
+  const GUIA_DA_DEMO: GuiaDaPasta = { arquivo: 'AGENTS.md', texto: '# Site da padaria\n\n- Texto de tela em português, curto.\n- Rode os testes antes de dizer que terminou.\n- Preço sempre em centavos.' };
+  const conversas = new Conversas(new PrateleiraNaMemoria(), () => deposito.ler().config.guardarConversas);
+  conversas.eventos.em('mudou', () => { entregar({ tipo: 'conversas_mudaram' }); mandar(); });
   const aprendiz = new Aprendiz({
     listar: async () => cenas.slice(0, Math.floor(leituras++ / 2)).map(([processo, nome, titulo], i) => ({ id: String(i + 1), pid: i + 1, processo, nome, titulo, minimizada: false, protegida: false, ocupada: false })).reverse(),
     mudou: () => { if (aprendiz.estado().etapa === 'pedido') leituras = 0; mandar(); },
@@ -192,6 +222,18 @@ export function ligarDemo(): void {
   const meiaNoite = new Date().setHours(0, 0, 0, 0);
   passeio(meiaNoite - 3 * 3_600_000, 150);
   passeio(Date.now(), Math.max(3, Math.min(130, Math.floor((Date.now() - meiaNoite) / 60_000))));
+  /** Aqui nada abre: o conector entra na lista com as ações que ele costuma ter. */
+  const mexerNosConectores = (m: Extract<DoCliente, { tipo: 'conector' }>) => {
+    if (m.fazer === 'procurar') return entregar({ tipo: 'conectores_achados', achados: [] });
+    deposito.mudar((d) => {
+      const { config: c } = d;
+      if (m.fazer === 'adicionar') c.conectores = [...c.conectores, { id: idDoConector(m.nome, c.conectores.map((x) => x.id)), nome: m.nome, tipo: m.ligacao.tipo, resumo: resumir(m.ligacao), ligado: true, consultas: false }];
+      if (m.fazer === 'apagar') c.conectores = c.conectores.filter((x) => x.id !== m.id);
+      if (m.fazer === 'ligar' || m.fazer === 'desligar') c.conectores = c.conectores.map((x) => (x.id === m.id ? { ...x, ligado: m.fazer === 'ligar' } : x));
+      if (m.fazer === 'consultas') c.conectores = c.conectores.map((x) => (x.id === m.id ? { ...x, consultas: m.sim } : x));
+    });
+    mandar();
+  };
   // Um escritório de mentira: Ada termina pouco depois de os avisos serem ligados.
   const agentes = [
     { key: 'demo:1', provider: 'claude-code', kind: 'main', name: 'Ada', state: 'working', stateSince: 1, stateReason: 'tool.start', currentTool: 'Edit', projectName: 'site-da-padaria' },
@@ -305,9 +347,9 @@ export function ligarDemo(): void {
         return soltas.length;
       },
     }),
-    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
+    ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(conversas, (busca) => entregar({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, pasta: async (p) => p, mostrar: () => entregar({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
-    ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
+    ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     ...ferramentasDeJanelas({
@@ -356,10 +398,11 @@ export function ligarDemo(): void {
       assistente.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo);
     },
   });
-  const assistente: Assistente = new Assistente({ deposito, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: provedorDaDemo, nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
+  const assistente: Assistente = new Assistente({ deposito, conversas, projetos: { guia: async () => GUIA_DA_DEMO, mudou: () => mandar() }, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: provedorDaDemo, nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 
   // Na demonstração, alguém de mentira manda o código depois de uns segundos.
   let celular: EstadoCelular = { ...SEM_CELULAR };
+  let elo: EstadoElo = { ...SEM_ELO };
   const mexerNoCelular = (fazer: string) => {
     if (fazer === 'comecar') {
       const este = celular = { ...celular, situacao: 'conectando', bot: 'exemplo_bot', codigo: '1234 5678', ate: Date.now() + 600_000, pedido: '' };
@@ -367,6 +410,19 @@ export function ligarDemo(): void {
     } else if (fazer === 'aceitar') { celular = { ...SEM_CELULAR, situacao: 'ligado', bot: 'exemplo_bot', dono: celular.pedido }; deposito.mudar((d) => { d.config.celular.ligado = true; }); }
     else if (fazer === 'apagar_bot') celular = { ...SEM_CELULAR };
     else celular = { ...SEM_CELULAR, situacao: 'sem_celular', bot: 'exemplo_bot' };
+    mandar();
+  };
+
+  const mexerNoElo = (m: Extract<DoCliente, { tipo: 'elo' }>) => {
+    if (m.fazer === 'esquecer') elo = { ...elo, celulares: elo.celulares.filter((c) => c.id !== m.id) };
+    else if (m.fazer === 'comecar') {
+      const este = elo = { ...elo, situacao: 'ligado', enderecos: ['192.168.0.10'], ate: Date.now() + 180_000 };
+      setTimeout(() => { if (elo === este) { elo = { ...elo, pedido: { nome: 'Celular de Exemplo', numero: '482 913' } }; mandar(); } }, 4000);
+    } else {
+      const novo = m.fazer === 'aceitar' && elo.pedido ? [{ id: crypto.randomUUID(), nome: elo.pedido.nome, aqui: true }] : [];
+      elo = { ...elo, ate: 0, pedido: null, celulares: [...elo.celulares, ...novo] };
+      if (novo.length) deposito.mudar((d) => { d.config.elo.ligado = true; });
+    }
     mandar();
   };
 
@@ -382,7 +438,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, tela: { ate: 0, ia: '' }, comandos: [], equipe: { agentes: d.agentes, trabalhos: equipe.trabalhos }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: equipe.trabalhos }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -403,7 +459,9 @@ export function ligarDemo(): void {
       case 'confirmar': equipe.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita);
       case 'agente': return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();
-      case 'nova_conversa': return assistente.novaConversa();
+      case 'nova_conversa': return assistente.novaConversa(m.temporaria === true);
+      case 'projeto': return void mexerNosProjetos({ deposito, assistente, pasta: async (p) => p, guia: async () => GUIA_DA_DEMO, responder: entregar, emitir: entregar }, m, new Date()).then(mandar);
+      case 'conversas': case 'conversa': return mexerNasConversas(m, { conversas, assistente, nome: deposito.ler().config.nome, responder: entregar, emitir: entregar, salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) });
       case 'habilidade': {
         if (m.fazer === 'soltar') assistente.soltarHabilidade();
         const r = mexerNasHabilidades(deposito, m, new Date());
@@ -431,9 +489,11 @@ export function ligarDemo(): void {
       })().catch((e: unknown) => entregar({ tipo: 'aviso', titulo: 'Reunião', texto: e instanceof Error ? e.message : 'Não deu certo.', falar: false, tom: 'erro' }));
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
       case 'desfazer': return void (equipe.quemDesfaz(m.id) ?? assistente).desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
+      case 'conector': return mexerNosConectores(m);
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
       case 'celular': return mexerNoCelular(m.fazer);
+      case 'elo': return mexerNoElo(m);
       case 'modelos': return entregar({ tipo: 'modelos', provedor: m.provedor, modelos: ['cerebro-simulado'] });
       case 'testar': return void setTimeout(() => entregar({ tipo: 'teste', provedor: m.provedor, ok: true, texto: `Teste simulado de ${provedorPorId(m.provedor)?.nome ?? m.provedor}.` }), 700);
       case 'procurar_memoria': return entregar({ tipo: 'lembrancas', busca: m.busca, itens: deposito.lembrancas.buscar(m.busca, 40) });

@@ -1,5 +1,5 @@
 import type { Anexo } from '../anexos';
-import type { Esquema } from '../esquema';
+import type { Esquema, EsquemaDeFora } from '../esquema';
 import type { Momento } from '../momento';
 import type { Opiniao } from '../opinioes';
 
@@ -18,7 +18,7 @@ export type Mensagem =
   | { papel: 'assistente'; texto: string; chamadas: Chamada[]; nativo?: { provedor: string; dados: unknown }; feito?: string[]; por?: string; opinioes?: { pergunta: string; respostas: Opiniao[] } }
   | { papel: 'ferramentas'; resultados: Array<{ id: string; nome: string; texto: string; erro: boolean }> };
 
-export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema }
+export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema | EsquemaDeFora }
 
 export interface Uso { entrada: number; saida: number; custoUsd?: number }
 
@@ -46,7 +46,7 @@ export interface Provedor {
   listarModelos(sinal: AbortSignal): Promise<string[]>;
 }
 
-export type CodigoErro = 'chave' | 'credito' | 'limite' | 'modelo' | 'rede' | 'servidor' | 'recusa' | 'config' | 'resposta';
+export type CodigoErro = 'chave' | 'credito' | 'limite' | 'modelo' | 'rede' | 'servidor' | 'recusa' | 'config' | 'resposta' | 'grande';
 
 export class ErroProvedor extends Error {
   constructor(readonly codigo: CodigoErro, mensagem: string) {
@@ -60,8 +60,12 @@ export class ErroProvedor extends Error {
   }
 }
 
+/** Cada provedor diz de um jeito que a conversa não coube. */
+export const naoCoube = (t: string): boolean => /context(?:[ _-]?(?:length|window|size|limit))|maximum context|too long|too large|too many (?:input )?tokens|reduce the length|exceeds?\b.{0,60}\btokens?\b/i.test(t);
+
 export function erroPorStatus(status: number, detalhe: string): ErroProvedor {
   const fim = detalhe ? ` (${detalhe.slice(0, 200)})` : '';
+  if ((status === 400 || status === 413 || status === 422 || status === 429 && /request too large/i.test(detalhe)) && (status === 413 || naoCoube(detalhe))) return new ErroProvedor('grande', `A conversa não coube nesta IA${fim}`);
   if (status === 401 || status === 403) return new ErroProvedor('chave', `A chave não foi aceita${fim}`);
   if (status === 402) return new ErroProvedor('credito', `Sem crédito nesse provedor${fim}`);
   if (status === 404) return new ErroProvedor('modelo', `Modelo ou endereço não encontrado${fim}`);

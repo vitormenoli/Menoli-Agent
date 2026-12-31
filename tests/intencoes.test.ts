@@ -54,6 +54,15 @@ describe('datas', () => {
   });
 });
 
+describe('conectores', () => {
+  it.each([
+    ['desliga o conector Contas', 'mudar_conector', { nome: 'Contas', ligar: false }],
+    ['liga o conector do GitHub', 'mudar_conector', { nome: 'GitHub', ligar: true }],
+    ['quais conectores eu tenho?', 'ver_conectores', {}],
+  ])('%s', (t, acao, args) => { expect(p(t)).toEqual({ acao, args }); });
+  it('o que vem depois de ligar é para a IA', () => { expect(interpretarVarios('liga o conector do Notion e cria uma nota de comprar tinta', agora)).toBeNull(); });
+});
+
 describe('intenções', () => {
   it.each([
     ['abre o YouTube', 'abrir_site', { site: 'youtube' }],
@@ -71,6 +80,7 @@ describe('intenções', () => {
     ['abre o padaria.html', 'abrir_arquivo', { caminho: 'padaria.html' }],
     ['abre o relatório final.pdf', 'abrir_arquivo', { caminho: 'relatório final.pdf' }],
     ['abre o arquivo contrato', 'abrir_arquivo', { caminho: 'contrato' }],
+    ['abre a planilha gastos', 'abrir_arquivo', { caminho: 'gastos' }],
     ['abre OBS', 'abrir_programa', { nome: 'OBS' }],
     ['abre agenda', 'abrir_site', { site: 'agenda' }],
     ['abre o site do YouTube aí', 'abrir_site', { site: 'youtube' }],
@@ -115,7 +125,7 @@ describe('intenções', () => {
     expect(p('me lembra amanhã às 9 de ligar pro banco')).toEqual({ acao: 'criar_lembrete', args: { texto: 'ligar pro banco', quando: em(31, 12, 9) } });
   });
   it('pede horário quando falta', () => expect(p('me lembra de beber água')).toEqual({ acao: 'criar_lembrete', args: { texto: 'beber água' } }));
-  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor', 'abre agora', 'pesquisa pra mim', 'anota pra mim'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
+  it.each(['abre aí pra gente', 'abre pra mim', 'abre aí, por favor', 'abre agora', 'pesquisa pra mim', 'anota pra mim', 'abre a apresentação da aula 3', 'abre a planilha de gastos', 'abre os slides da aula'])('sem dizer o quê, não inventa um programa: %s', (t) => expect(p(t)).toBeNull());
   it('lembrete para a pessoa mantém o texto', () => expect(p('me lembra de comprar presente pra mim às 15h')).toEqual({ acao: 'criar_lembrete', args: { texto: 'comprar presente pra mim', quando: em(30, 12, 15) } }));
   it('deixa conversa livre para a IA', () => {
     for (const t of ['me conta uma piada', 'qual a capital da França', '']) expect(p(t)).toBeNull();
@@ -161,6 +171,13 @@ describe('mais intenções', () => {
   ])('%s', (t, r) => expect(p(t)).toEqual(r));
   it('divide pedidos compostos só quando entende todos', () => {
     expect(interpretarVarios('abre o YouTube e me lembra de gravar às 15h', agora)?.map((x) => x.acao)).toEqual(['abrir_site', 'criar_lembrete']);
+    const tarefas = (t: string) => interpretarVarios(t, agora)?.map((x) => [x.acao, x.args.texto]);
+    expect(tarefas('cria uma tarefa de ligar pro contador e outra de pagar a luz')).toEqual([['criar_tarefa', 'ligar pro contador'], ['criar_tarefa', 'pagar a luz']]);
+    expect(tarefas('cria uma tarefa de ligar pro contador, outra de pagar a luz e mais uma outra tarefa de lavar o carro')).toEqual([['criar_tarefa', 'ligar pro contador'], ['criar_tarefa', 'pagar a luz'], ['criar_tarefa', 'lavar o carro']]);
+    expect(tarefas('me lembra às 15h de gravar e outro às 18h de editar')).toEqual([['criar_lembrete', 'gravar'], ['criar_lembrete', 'editar']]);
+    expect(tarefas('cria uma tarefa de comprar uma mesa e outra cadeira')).toEqual([['criar_tarefa', 'comprar uma mesa e outra cadeira']]);
+    expect(interpretarVarios('todo dia às 8h me lembra de beber água', agora)).toEqual(interpretarVarios('me lembra todo dia às 8h de beber água', agora));
+    expect(interpretarVarios('amanhã às 9h, me lembra de ligar pro banco', agora)).toEqual(interpretarVarios('me lembra amanhã às 9h de ligar pro banco', agora));
     expect(interpretarVarios('cria uma tarefa de comprar pão e leite', agora)).toEqual([{ acao: 'criar_tarefa', args: { texto: 'comprar pão e leite' } }]);
     expect(interpretarVarios('que horas são e me conta uma piada', agora)).toBeNull();
     expect(interpretarVarios('abre o google e diz uma piada', agora)).toBeNull();

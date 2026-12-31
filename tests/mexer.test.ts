@@ -61,8 +61,29 @@ describe('criar e editar', () => {
     expect(await r.desfazer!()).toMatch(/mudou/);
     expect(lixo).toEqual([]);
   });
-  it('não finge criar Word e avisa sobre arquivo que roda', async () => {
-    await expect(fazer('criar_arquivo', { caminho: 'a.docx', conteudo: 'x' })).rejects.toThrow('arquivos de texto');
+  it('Word e Excel: cria, muda, desfaz e guarda a versão de antes', async () => {
+    const r = await fazer('criar_arquivo', { caminho: 'gastos.xls', conteudo: '| Item | Valor |\n|--|--|\n| Luz | R$ 10,00 |\n| Total | =SOMA(B2:B2) |' });
+    const c = r.rastro![0]!.caminho;
+    expect(c).toMatch(/gastos\.xlsx$/);
+    const antes = readFileSync(c);
+    const e = await fazer('editar_arquivo', { caminho: c, modo: 'acrescentar', novo: 'Água;R$ 5,50' });
+    expect(e.texto).toContain('Entrou na linha 3');
+    const f = registro.obter('editar_arquivo')!;
+    expect(await f.detalhe!({ caminho: c, modo: 'trocar_todos', trecho: 'Luz', novo: 'Gás' }, deposito.ler().config)).toContain('Gás');
+    expect(readFileSync(join(casa, 'versoes', readdirSync(join(casa, 'versoes'))[0]!)).equals(antes)).toBe(true);
+    expect(await e.desfazer!()).toContain('Voltei');
+    expect(readFileSync(c).equals(antes)).toBe(true);
+    await expect(fazer('editar_arquivo', { caminho: c, modo: 'trocar', trecho: 'Nada', novo: 'x' })).rejects.toThrow('Não achei isso');
+    await fazer('editar_arquivo', { caminho: c, modo: 'tudo', novo: 'a;b\n1;2' });
+    expect(await r.desfazer!()).toMatch(/mudou/);
+    const w = await fazer('criar_arquivo', { caminho: 'carta.docx', conteudo: '# Oi' });
+    expect(await w.desfazer!()).toContain('Lixeira');
+    await expect(fazer('criar_arquivo', { caminho: 'a.pdf', conteudo: 'x' })).rejects.toThrow('pelo aplicativo');
+    writeFileSync(join(docs, 'velho.doc'), 'x');
+    await expect(fazer('editar_arquivo', { caminho: 'velho.doc', modo: 'acrescentar', novo: 'x' })).rejects.toThrow('formato antigo');
+  });
+  it('não finge criar imagem e avisa sobre arquivo que roda', async () => {
+    await expect(fazer('criar_arquivo', { caminho: 'a.png', conteudo: 'x' })).rejects.toThrow('ainda não crio');
     const f = registro.obter('criar_arquivo')!;
     const c = deposito.ler().config;
     for (const caminho of ['a.ps1', 'a.PS1 ', 'a.ahk', 'a.wsc', 'a.dotm']) expect(await f.exige!({ caminho }, c), caminho).toMatch(/roda/);
@@ -81,6 +102,17 @@ describe('criar e editar', () => {
     expect(readFileSync(join(casa, 'versoes', readdirSync(join(casa, 'versoes'))[0]!), 'utf8')).toBe('casa azul\r\ncasa verde\r\n');
     await r.desfazer!();
     expect(ler('Documents/a.txt')).toBe('casa azul\r\ncasa verde\r\n');
+  });
+  it('troca todas as vezes, e o cartão diz quantas', async () => {
+    por('Documents/a.txt', 'casa azul\r\ncasa verde\r\n');
+    const args = { caminho: 'a.txt', modo: 'trocar_todos', trecho: 'casa', novo: '$& nova' };
+    expect(await registro.obter('editar_arquivo')!.detalhe!(args, deposito.ler().config)).toContain('Sai (2 vezes):\ncasa');
+    const r = await fazer('editar_arquivo', args);
+    expect(ler('Documents/a.txt')).toBe('$& nova azul\r\n$& nova verde\r\n');
+    await r.desfazer!();
+    expect(ler('Documents/a.txt')).toBe('casa azul\r\ncasa verde\r\n');
+    await expect(fazer('editar_arquivo', { ...args, trecho: 'prédio' })).rejects.toThrow('Não achei esse trecho');
+    await expect(fazer('editar_arquivo', { ...args, trecho: '' })).rejects.toThrow('Não achei esse trecho');
   });
   it('não edita arquivo que não é texto nem o que parece guardar senha', async () => {
     writeFileSync(join(docs, 'foto.txt'), Buffer.from([0xff, 0xd8, 0, 1]));
@@ -119,6 +151,15 @@ describe('mover, copiar, renomear e apagar', () => {
   it('copia pasta inteira e não deixa colocar dentro dela mesma', async () => {
     mkdirSync(join(docs, 'P', 'Q'), { recursive: true }); por('Documents/P/Q/x.txt', 'oi');
     await fazer('copiar_arquivo', { origem: 'P', destino: 'Desktop' });
+    por('Downloads/contrato.txt', 'c'); por('Downloads/LICENSE', 'l');
+    const copia = await fazer('copiar_arquivo', { origem: 'Downloads/contrato.txt', destino: 'Downloads/backup' });
+    expect(ler('Downloads/backup/contrato.txt')).toBe('c');
+    await copia.desfazer!();
+    expect(existsSync(join(casa, 'Downloads/backup/contrato.txt'))).toBe(false);
+    await fazer('copiar_arquivo', { origem: 'Downloads/LICENSE', destino: 'Downloads/COPIA' });
+    expect(ler('Downloads/COPIA')).toBe('l');
+    await fazer('copiar_arquivo', { origem: 'P', destino: 'P2' });
+    expect(existsSync(join(casa, 'P2', 'P'))).toBe(false);
     expect(ler('Desktop/P/Q/x.txt')).toBe('oi');
     await expect(fazer('mover_arquivo', { origem: 'P', destino: 'P/Q' })).rejects.toThrow('dentro dela mesma');
   });
@@ -225,6 +266,14 @@ describe('lugares', () => {
     await expect(Promise.resolve(abrir!.executar({ caminho: 'Calc.app' }, ctx))).rejects.toThrow('Permitir tudo');
     await expect(Promise.resolve(abrir!.executar({ caminho: 'inexistente' }, ctx))).rejects.toThrow('Não achei');
   });
+  it('lista uma pasta pelo nome, só no que está liberado', async () => {
+    mkdirSync(join(docs, 'Viagem 2026')); mkdirSync(join(casa, 'Downloads', 'Fotos antigas')); mkdirSync(join(casa, 'Desktop', 'fotos-antigas')); mkdirSync(join(casa, 'Desktop', 'Contas')); por('Documents/Viagem 2026/roteiro.txt');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Downloads'), docs] }); });
+    expect((await fazer('listar_pasta', { caminho: 'viagem 2026' })).texto).toContain('roteiro.txt');
+    await expect(fazer('listar_pasta', { caminho: 'contas' })).rejects.toThrow('Não achei');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Downloads'), docs, join(casa, 'Desktop')] }); });
+    await expect(fazer('listar_pasta', { caminho: 'fotos_antigas' })).rejects.toThrow('mais de uma');
+  });
   it('lista a pasta e acha os maiores', async () => {
     por('Downloads/grande.bin', 'x'.repeat(5000)); por('Downloads/p.txt');
     expect((await fazer('listar_pasta', { caminho: 'Downloads', ordem: 'tamanho' })).texto).toMatch(/0 pastas e 2 arquivos.\ngrande\.bin/);
@@ -258,6 +307,7 @@ describe('confirmação', () => {
 it.each([
   ['cria uma pasta chamada Clientes 2027 na área de trabalho', 'criar_pasta', { caminho: 'area de trabalho/Clientes 2027' }],
   ['o que tem na pasta downloads', 'listar_pasta', { caminho: 'downloads' }],
+  ['o que tem na pasta viagem 2026', 'listar_pasta', { caminho: 'viagem 2026' }],
   ['abre a pasta de documentos', 'abrir_arquivo', { caminho: 'documentos' }],
   ['abre minha área de trabalho', 'abrir_arquivo', { caminho: 'area de trabalho' }],
   ['abre a pasta do projeto menoli', 'abrir_arquivo', { caminho: 'projeto menoli' }],
@@ -353,5 +403,34 @@ describe('abrir o que ele criou', () => {
     expect(abertos).toEqual([fora]);
     await expect(usar('abrir_arquivo', { caminho: por('fechada/dados.json') })).rejects.toThrow();
     await expect(usar('abrir_arquivo', { caminho: por('.ssh/config') })).rejects.toThrow();
+  });
+});
+
+describe('ler documentos', () => {
+  const lerCom = async (args: { caminho: string }) => {
+    const f = ferramentasDeArquivos(async () => undefined, lugares).find((x) => x.nome === 'ler_arquivo')!;
+    return f.executar(args, { deposito, agora: () => new Date(), sinal: new AbortController().signal, origem: 'ia', pedido: '', conversa: [] } as never);
+  };
+
+  it('lê o que acabou de criar, em Word, Excel e PowerPoint, como conteúdo de fora', async () => {
+    for (const [nome, texto, tem] of [
+      ['carta.docx', '# Proposta\n\nPrazo de 30 dias.', ['# Proposta', 'Prazo de 30 dias.']],
+      ['gastos.xlsx', '| Item | Valor |\n|--|--|\n| Luz | 120,50 |\n| Total | =SOMA(B2:B2) |', ['Luz', '120,5']],
+      ['aula.pptx', '# Aula 1\n\n- Começo\n- Fim', ['Aula 1', 'Começo']],
+    ] as const) {
+      const c = await fazer('criar_arquivo', { caminho: nome, conteudo: texto });
+      const r = await lerCom({ caminho: c.texto.match(/Criei (.+)\.$/m)?.[1] ?? nome });
+      expect(r.externo, nome).toBe(true);
+      for (const t of tem) expect(r.texto, nome).toContain(t);
+    }
+  });
+
+  it('diz o que fazer com arquivo antigo, quebrado ou vazio', async () => {
+    for (const [nome, dados] of [['velha.xls', 'x\0\u0001\u0002'], ['quebrada.docx', 'isto não é um zip'], ['vazia.xlsx', ''], ['ruim.pdf', 'nada']] as const) {
+      por(`Documents/${nome}`, dados);
+      const erro = await lerCom({ caminho: join(docs, nome) }).then((r) => r.texto, (e: Error) => e.message);
+      expect(erro, nome).toMatch(/\p{L}{3}.*\./u);
+      expect(erro, nome).not.toMatch(/undefined|TypeError|Error:|inflate|header/i);
+    }
   });
 });

@@ -13,7 +13,7 @@ import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
-import { ProvedorOllama } from '../servidor/provedores/ollama';
+import { ProvedorOllama } from '../nucleo/provedores/ollama';
 
 /** Pedidos que as regras não entendem e chegam à IA, do jeito que as pessoas falam, com o que ela precisa para atender. */
 const PEDIDOS: string[][] = [
@@ -21,6 +21,13 @@ const PEDIDOS: string[][] = [
   ['cria um arquivo com a receita de pão de queijo no meu desktop', 'criar_arquivo'],
   ['troca o título desse html por Barbearia do Zé', 'editar_arquivo'],
   ['me explica o que tem dentro do contrato.pdf', 'ler_arquivo'],
+  ['faz uma planilha com os meus gastos de dezembro', 'criar_arquivo'],
+  ['monta uma apresentação de cinco slides sobre inteligência artificial', 'criar_arquivo'],
+  ['quero um pdf com esse resumo', 'criar_arquivo'],
+  ['escreve um contrato de prestação de serviço em word', 'criar_arquivo'],
+  ['coloca mais uma linha na planilha de gastos com mercado 500', 'editar_arquivo', 'ler_arquivo'],
+  ['muda a célula B5 para 120', 'editar_arquivo'],
+  ['troca o nome do cliente na proposta.docx', 'editar_arquivo', 'ler_arquivo'],
   ['assiste o clipe que gravei ontem e me diz se ficou bom', 'assistir_video'],
   ['olha esse vídeo https://youtu.be/abc e resume', 'assistir_youtube'],
   ['quanto tá o dólar?', 'pesquisar_na_web'],
@@ -130,6 +137,9 @@ const PEDIDOS: string[][] = [
   ['me dá os tempos dos erros que marquei', 'ver_marcas'],
   ['em quais pastas você pode mexer?', 'ver_acessos'],
   ['você consegue usar o computador todo?', 'mudar_alcance'],
+  ['o que a gente decidiu sobre o site naquela conversa da semana passada?', 'procurar_conversas'],
+  ['volta naquele papo de ontem sobre o orçamento', 'abrir_conversa'],
+  ['chama esse papo de Ideias para o canal', 'renomear_conversa'],
 ];
 const tamanho = (fs: Ferramenta[]) => JSON.stringify(fs.map((f) => [f.nome, f.descricao, f.parametros])).length;
 
@@ -307,6 +317,23 @@ describe('na conversa', () => {
     const fs = [falsa('uma_coisa'), falsa('outra_coisa')];
     for (const a of [{ nomes: 'uma_coisa, outra_coisa' }, { nomes: ['uma_coisa', 'outra_coisa'] }, { ferramentas: '"uma_coisa" e "outra_coisa"' }, 'uma_coisa outra_coisa']) expect(pedidas(a, fs)).toEqual(fs);
     for (const a of [null, {}, { nomes: 7 }, 'uma']) expect(pedidas(a, fs)).toEqual([]);
+  });
+
+  it('conector com muitas ações vai em resumo, e a IA acha pelo que quer fazer', () => {
+    const acao = (id: string, nome: string): Ferramenta => falsa(`mcp_${id}_${nome}`, { grupo: 'conectores', conector: { id, nome: id === 'github' ? 'GitHub' : 'Blender' }, titulo: `x: ${nome}`, descricao: nome.replaceAll('_', ' ') });
+    const poucas = [acao('github', 'create_issue'), acao('blender', 'render')];
+    expect(pegarFerramentas(poucas).descricao).toContain('mcp_github_create_issue (x: create_issue)');
+    const fs = [...poucas, acao('github', 'list_pull_requests'), acao('github', 'merge_pull_request'), ...Array.from({ length: 200 }, (_, i) => acao(i % 2 ? 'github' : 'blender_2', `coisa_${i}`))];
+    const { descricao } = pegarFerramentas(fs);
+    expect(descricao).toContain('mcp_github_* (GitHub, 103 ações)');
+    expect(descricao.length).toBeLessThan(1500);
+    const nomes = (t: string) => pedidas({ nomes: t }, fs).map((f) => f.nome);
+    expect(nomes('mcp_github_* create issue')[0]).toBe('mcp_github_create_issue');
+    expect(nomes('mcp_github pull request')).toEqual(['mcp_github_list_pull_requests', 'mcp_github_merge_pull_request']);
+    expect(nomes('mcp_github_create_new_issue, mcp_blender_render')).toEqual(expect.arrayContaining(['mcp_github_create_issue', 'mcp_blender_render']));
+    expect(nomes('mcp_blender_2_*')).toHaveLength(8);
+    expect(nomes('mcp_blender_2_*').every((n) => n.startsWith('mcp_blender_2_'))).toBe(true);
+    expect(nomes('mcp_sumiu_ issue')).toEqual([]);
   });
 });
 

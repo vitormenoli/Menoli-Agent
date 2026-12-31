@@ -1,0 +1,27 @@
+{
+  "client_id": "https://vitormenoli.github.io/Menoli-Agent/conector.json",
+  "client_name": "Menoli",
+  "client_uri": "https://vitormenoli.github.io/Menoli-Agent/",
+  "redirect_uris": [
+    "http://127.0.0.1:4720/conector/volta",
+    "http://127.0.0.1:4721/conector/volta",
+    "http://127.0.0.1:4722/conector/volta",
+    "http://127.0.0.1:4723/conector/volta",
+    "http://127.0.0.1:4724/conector/volta",
+    "http://127.0.0.1:4725/conector/volta",
+    "http://127.0.0.1:4726/conector/volta",
+    "http://127.0.0.1:4727/conector/volta",
+    "http://127.0.0.1:4728/conector/volta",
+    "http://127.0.0.1:4729/conector/volta",
+    "http://127.0.0.1:4730/conector/volta"
+  ],
+  "application_type": "native",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none"
+}

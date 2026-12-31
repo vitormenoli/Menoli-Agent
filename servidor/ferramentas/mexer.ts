@@ -1,10 +1,14 @@
 import { constants } from 'node:fs';
 import { copyFile, cp, lstat, mkdir, opendir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, parse, relative } from 'node:path';
+import { ErroDeDocumento } from '../../nucleo/documentos/erro';
+import { DOCUMENTOS } from '../../nucleo/documentos/ler';
+import { mudarDocumento, type Modo } from '../../nucleo/documentos/mudar';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
 import { novoId } from '../../nucleo/tipos';
 import { estaDentro } from '../caminhos';
+import { comprimir, descomprimir, fazerDocumento, type Imprimir } from '../documentos';
 import type { Acesso, Lugares } from '../lugares';
 import { guardaSegredo, segredoDentro } from '../segredo';
 
@@ -16,7 +20,11 @@ const COMANDA = new Set(['package.json', 'makefile', 'dockerfile', 'justfile', '
 const comanda = (c: string): boolean => c.split(/[\\/]/).some((p) => /^\.[^.]/.test(p)) || COMANDA.has(basename(c).toLowerCase());
 const roda = (c: string): boolean => EXECUTA.has(extname(c).toLowerCase()) || comanda(c);
 /** Formatos que não são texto: escrever letras neles só criaria um arquivo quebrado. */
-const BINARIO = new Set('.docx .xlsx .pptx .pdf .png .jpg .jpeg .webp .gif .bmp .mp4 .mkv .mov .mp3 .wav .zip .rar .7z .exe .com .msi .dll .lnk .iso .jar .docm .xlsm .pptm'.split(' '));
+const BINARIO = new Set('.png .jpg .jpeg .webp .gif .bmp .mp4 .mkv .mov .mp3 .wav .zip .rar .7z .exe .com .msi .dll .lnk .iso .jar .docm .xlsm .pptm'.split(' '));
+const ANTIGO: Record<string, string> = { '.doc': '.docx', '.xls': '.xlsx', '.ppt': '.pptx' };
+const tipoDe = (c: string): string => extname(c).toLowerCase();
+const ehDocumento = (c: string): boolean => (DOCUMENTOS as readonly string[]).includes(tipoDe(c));
+const MAX_DOCUMENTO = 40 * 1024 * 1024;
 const MAX_EDITAR = 2 * 1024 * 1024;
 const LOTE = 10;
 
@@ -38,16 +46,21 @@ export async function nomeLivre(caminho: string): Promise<string> {
   throw new ErroFerramenta('Já existem arquivos demais com esse nome.');
 }
 
-async function lerTexto(caminho: string): Promise<string> {
+async function lerTudo(caminho: string, maximo: number): Promise<Buffer> {
   const s = await stat(caminho);
   if (!s.isFile()) throw new ErroFerramenta('Isso é uma pasta, não um arquivo.');
-  if (s.size > MAX_EDITAR) throw new ErroFerramenta('Esse arquivo é grande demais para eu editar.');
+  if (s.size > maximo) throw new ErroFerramenta('Esse arquivo é grande demais para eu editar.');
+  return readFile(caminho);
+}
+
+function comoTexto(b: Buffer): string {
   try {
-    const t = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(caminho));
+    const t = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b);
     if (!t.includes('\0')) return t;
   } catch { /* não é UTF-8 */ }
   throw new ErroFerramenta('Esse arquivo não é texto simples em UTF-8, então eu poderia estragar.');
 }
+const comDocumento = <T>(e: unknown): T => { if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message); throw e; };
 
 /** Tira a pasta e as de dentro só enquanto estiverem vazias. */
 async function tirarVazias(pasta: string): Promise<void> {
@@ -76,7 +89,7 @@ async function pesar(caminho: string): Promise<{ arquivos: number; bytes: number
   return total;
 }
 
-export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => Promise<void>, pastaVersoes: string): Ferramenta[] {
+export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => Promise<void>, pastaVersoes: string, imprimir?: Imprimir): Ferramenta[] {
   const erroDoDisco = (e: unknown, oQue: string): never => {
     if (e instanceof ErroFerramenta) throw e;
     const c = (e as NodeJS.ErrnoException).code;
@@ -98,7 +111,9 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
     const d = await lugares.conferir(String(a.destino), acesso);
     const pasta = d.existe && (await stat(d.caminho)).isDirectory();
     if (d.existe && !pasta && de.length > 1) throw new ErroFerramenta('O destino precisa ser uma pasta.');
-    const dentro = pasta || de.length > 1 || /[\\/]$/.test(String(a.destino).trim());
+    // "contrato.txt" para "backup", que ainda não existe: é uma pasta nova, e não um arquivo sem extensão que ninguém abre.
+    const pastaNova = !d.existe && !extname(d.caminho) && de.length === 1 && extname(de[0]!) !== '' && (await stat(de[0]!)).isFile();
+    const dentro = pasta || pastaNova || de.length > 1 || /[\\/]$/.test(String(a.destino).trim());
     return de.map((o) => {
       const para = dentro ? join(d.caminho, basename(o)) : d.caminho;
       if (estaDentro(o, para) && o !== para) throw new ErroFerramenta('Não dá para colocar uma pasta dentro dela mesma.');
@@ -108,8 +123,36 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   const novoTexto = async (a: Args, acesso: Acesso): Promise<string> => {
     const { caminho: c } = await lugares.conferir(String(a.caminho), acesso);
     if (guardaSegredo(c)) throw new ErroFerramenta('Esse nome é de arquivo que guarda senha ou chave, então eu não crio.');
-    if (BINARIO.has(extname(c).toLowerCase())) throw new ErroFerramenta(`Eu só escrevo arquivos de texto. ${extname(c)} eu ainda não crio.`);
-    return nomeLivre(extname(c) ? c : `${c}.txt`);
+    if (BINARIO.has(tipoDe(c))) throw new ErroFerramenta(`Eu crio textos, códigos, Word, Excel, PowerPoint e PDF. ${extname(c)} eu ainda não crio.`);
+    // Os nomes antigos abrem com aviso de erro quando o que tem dentro é do formato novo.
+    const novo = ANTIGO[tipoDe(c)];
+    return nomeLivre(novo ? c.slice(0, -4) + novo : extname(c) ? c : `${c}.txt`);
+  };
+  const mudarOTexto = (antes: string, a: Args): Buffer => {
+    const quebra = antes.includes('\r\n') ? '\r\n' : '\n';
+    const ajustar = (v: unknown) => String(v ?? '').replace(/\r?\n/g, quebra);
+    const novo = ajustar(a.novo);
+    const trecho = ajustar(a.trecho);
+    if (a.modo === 'acrescentar') return Buffer.from(antes + (antes && !antes.endsWith('\n') ? quebra : '') + novo);
+    if (a.modo === 'trocar_todos') {
+      if (!trecho || !antes.includes(trecho)) throw new ErroFerramenta('Não achei esse trecho no arquivo.');
+      return Buffer.from(antes.split(trecho).join(novo));
+    }
+    if (a.modo === 'trocar') {
+      const n = trecho ? antes.split(trecho).length - 1 : 0;
+      if (n !== 1) throw new ErroFerramenta(n ? `Esse trecho aparece ${n} vezes. Preciso de um pedaço maior para saber qual é. Para mudar todas, use "trocar_todos".` : 'Não achei esse trecho no arquivo.');
+      const i = antes.indexOf(trecho);
+      return Buffer.from(antes.slice(0, i) + novo + antes.slice(i + trecho.length));
+    }
+    return Buffer.from(novo);
+  };
+  const mudarODocumento = async (alvo: string, antes: Buffer, a: Args): Promise<[Buffer, string]> => {
+    const novo = String(a.novo ?? '');
+    try {
+      if (a.modo === 'tudo') return [Buffer.from(await fazerDocumento(tipoDe(alvo), parse(alvo).name, novo, imprimir)), ''];
+      const r = mudarDocumento(new Uint8Array(antes), tipoDe(alvo), { modo: a.modo as Modo, trecho: String(a.trecho ?? ''), novo }, descomprimir, comprimir);
+      return [Buffer.from(r.dados), r.conta];
+    } catch (e) { return comDocumento(e); }
   };
   const listaCurta = (l: string[]): string => `${l.slice(0, 12).join('\n')}${l.length > 12 ? `\ne mais ${l.length - 12}` : ''}`;
   const detalheDePar = async (a: Args, acesso: Acesso): Promise<string> => {
@@ -210,7 +253,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   return [
     {
       ...base, autonoma: 'sempre', nome: 'criar_arquivo', titulo: 'Criar arquivo',
-      descricao: 'Cria um arquivo de texto (txt, md, csv, html, json, código). Nunca substitui: se o nome existir, usa outro. Não cria Word, Excel nem PDF.',
+      descricao: 'Cria um arquivo de texto, de código, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) ou PDF (.pdf). Nunca substitui: se o nome existir, usa outro. Nesses quatro, escreva o conteúdo em Markdown, sem HTML. Planilha: uma tabela para cada título, que vira uma aba; conta começa com =, como =SOMA(B2:B9). Slides: um título # para cada slide, e "Notas:" para o que só quem apresenta vê.',
       parametros: esquema({ caminho, conteudo: { type: 'string', description: 'Texto completo do arquivo', maxLength: 200_000 } }, ['caminho']),
       exige: executavel('caminho'),
       detalhe: async (a, c) => {
@@ -223,15 +266,16 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       executar: async (a, { deposito }) => {
         const livre = await novoTexto(a, deposito.ler().config);
         const texto = String(a.conteudo ?? '');
+        const dados = ehDocumento(livre) ? await fazerDocumento(tipoDe(livre), parse(livre).name, texto, imprimir).then((d) => Buffer.from(d), comDocumento<Buffer>) : Buffer.from(texto);
         try {
           await mkdir(dirname(livre), { recursive: true });
           // Falha se alguém criar o mesmo nome neste instante.
-          await writeFile(livre, texto, { flag: 'wx' });
+          await writeFile(livre, dados, { flag: 'wx' });
           return {
             texto: `Criei ${livre}.`, rastro: [{ fez: 'criou', caminho: livre }],
             desfazer: async () => {
               if (!(await existe(livre))) return 'Esse arquivo já não está mais lá.';
-              if ((await readFile(livre, 'utf8')) !== texto) return 'O arquivo mudou depois que eu criei, então deixei como está.';
+              if (!dados.equals(await readFile(livre))) return 'O arquivo mudou depois que eu criei, então deixei como está.';
               await lixeira([livre]);
               return `Mandei ${basename(livre)} para a Lixeira.`;
             },
@@ -241,44 +285,35 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
     },
     {
       ...base, autonoma: 'sempre', nome: 'editar_arquivo', titulo: 'Editar arquivo',
-      descricao: 'Muda um arquivo de texto que já existe. "trocar" substitui um trecho que aparece uma única vez; "acrescentar" põe no fim; "tudo" troca o arquivo inteiro. A versão anterior fica guardada.',
+      descricao: 'Muda um arquivo de texto, Word, Excel ou PowerPoint que já existe. "trocar" substitui um trecho que aparece uma única vez; "trocar_todos" muda todas as vezes que ele aparece; "acrescentar" põe no fim; "tudo" troca o arquivo inteiro. Em planilha, trecho pode ser a célula, como B5 ou Gastos!B5, e acrescentar põe linhas novas antes do total. A versão anterior fica guardada.',
       parametros: esquema({
-        caminho, modo: { type: 'string', description: 'O tipo de mudança', enum: ['trocar', 'acrescentar', 'tudo'] },
-        trecho: { type: 'string', description: 'Só em "trocar": o texto exato que sai', maxLength: 50_000 },
+        caminho, modo: { type: 'string', description: 'O tipo de mudança', enum: ['trocar', 'trocar_todos', 'acrescentar', 'tudo'] },
+        trecho: { type: 'string', description: 'Só para trocar: o texto exato que sai, ou a célula', maxLength: 50_000 },
         novo: { type: 'string', description: 'O texto que entra', maxLength: 200_000 },
       }, ['caminho', 'modo']),
       exige: executavel('caminho'),
       detalhe: async (a, c) => {
         const alvo = await achar(String(a.caminho), c);
         const curto = (v: unknown) => { const t = String(v ?? ''); return t.length > 400 && !roda(alvo) ? `${t.slice(0, 400)}…` : t; };
-        return `${alvo}\n\n${a.modo === 'trocar' ? `Sai:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
+        const vezes = a.modo === 'trocar_todos' && !ehDocumento(alvo) ? comoTexto(await lerTudo(alvo, MAX_EDITAR)).split(String(a.trecho ?? '').replace(/\r?\n/g, '\n')).length - 1 : 0;
+        return `${alvo}\n\n${a.modo === 'trocar' || a.modo === 'trocar_todos' ? `Sai${vezes > 1 ? ` (${vezes} vezes)` : ''}:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
       },
       executar: async (a, { deposito }) => {
         const alvo = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(alvo)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não mexo.');
-        const antes = await lerTexto(alvo);
-        const quebra = antes.includes('\r\n') ? '\r\n' : '\n';
-        const ajustar = (v: unknown) => String(v ?? '').replace(/\r?\n/g, quebra);
-        const novo = ajustar(a.novo);
-        let depois = novo;
-        if (a.modo === 'acrescentar') depois = antes + (antes && !antes.endsWith('\n') ? quebra : '') + novo;
-        if (a.modo === 'trocar') {
-          const trecho = ajustar(a.trecho);
-          const n = trecho ? antes.split(trecho).length - 1 : 0;
-          if (n !== 1) throw new ErroFerramenta(n ? `Esse trecho aparece ${n} vezes. Preciso de um pedaço maior para saber qual é.` : 'Não achei esse trecho no arquivo.');
-          const i = antes.indexOf(trecho);
-          depois = antes.slice(0, i) + novo + antes.slice(i + trecho.length);
-        }
-        if (depois === antes) return { texto: 'O arquivo já estava assim.' };
+        if (ANTIGO[tipoDe(alvo)]) throw new ErroFerramenta(`Esse é o formato antigo, e eu só mexo em ${ANTIGO[tipoDe(alvo)]}. Abra o arquivo, salve como ${ANTIGO[tipoDe(alvo)]} e peça de novo.`);
+        const antes = await lerTudo(alvo, ehDocumento(alvo) ? MAX_DOCUMENTO : MAX_EDITAR);
+        const [depois, conta] = ehDocumento(alvo) ? await mudarODocumento(alvo, antes, a) : [mudarOTexto(comoTexto(antes), a), ''];
+        if (depois.equals(antes)) return { texto: 'O arquivo já estava assim.' };
         try {
           await mkdir(pastaVersoes, { recursive: true, mode: 0o700 });
           const copia = join(pastaVersoes, `${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}-${novoId()}-${basename(alvo)}`);
           await writeFile(copia, antes, { flag: 'wx', mode: 0o600 });
           await writeFile(alvo, depois);
           return {
-            texto: `Editei ${basename(alvo)}. A versão anterior ficou guardada.`, resumo: alvo, rastro: [{ fez: 'editou', caminho: alvo }],
+            texto: `Editei ${basename(alvo)}. ${conta ? `${conta} ` : ''}A versão anterior ficou guardada.`, resumo: alvo, rastro: [{ fez: 'editou', caminho: alvo }],
             desfazer: async () => {
-              if (!(await existe(alvo)) || (await readFile(alvo, 'utf8')) !== depois) return `O arquivo mudou depois da minha edição, então não mexi. A versão anterior está em ${copia}.`;
+              if (!(await existe(alvo)) || !depois.equals(await readFile(alvo))) return `O arquivo mudou depois da minha edição, então não mexi. A versão anterior está em ${copia}.`;
               await writeFile(alvo, antes);
               return `Voltei ${basename(alvo)} para como estava.`;
             },
@@ -302,7 +337,13 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
       descricao: 'Lista o que tem em uma pasta, com tamanhos.',
       parametros: esquema({ caminho, ordem: { type: 'string', description: 'Padrão: nome', enum: ['nome', 'tamanho', 'recentes'] } }, ['caminho']),
       executar: async (a, { deposito, sinal }) => {
-        const alvo = await achar(String(a.caminho), deposito.ler().config);
+        const acesso = deposito.ler().config;
+        const alvo = await achar(String(a.caminho), acesso).catch(async (e: unknown) => {
+          // "o que tem na pasta fotos da viagem": a pessoa diz o nome, e não onde ela fica.
+          const achada = await lugares.pastaPeloNome(String(a.caminho), acesso);
+          if (achada) return achada;
+          throw e;
+        });
         const itens: Array<{ nome: string; pasta: boolean; bytes: number; quando: number }> = [];
         let mais = false;
         try {

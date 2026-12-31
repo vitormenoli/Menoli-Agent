@@ -88,3 +88,6 @@ export const TECLAS = [
   'ctrl+a', 'ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'ctrl+f', 'ctrl+s', 'ctrl+tab', 'ctrl+shift+tab',
   ...'abcdefghijklmnopqrstuvwxyz0123456789',
 ] as const;
+
+/** Os botões do Android. `enter` é o botão do teclado: enviar, buscar ou pular de linha. */
+export const TECLAS_DO_CELULAR = ['enter', 'voltar', 'inicio', 'recentes', 'backspace'] as const;

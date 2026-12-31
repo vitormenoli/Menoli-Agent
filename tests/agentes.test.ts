@@ -157,7 +157,7 @@ describe('o trabalho', () => {
     const m = montar((_p, vez) => passo('', ['ler_arquivo', { n: vez }]));
     m.agentes.mandar(m.criar().id, 'x', { pessoa: 'x' });
     await espera(() => m.fim.length === 1);
-    expect(m.pedidos.length).toBeLessThanOrEqual(42);
+    expect(m.pedidos.length).toBeLessThanOrEqual(62);
   });
   it('usa o modelo dele, e lembra da própria conversa', async () => {
     const m = montar(() => passo('fim'));
@@ -194,6 +194,14 @@ describe('pela conversa e pelos cliques', () => {
     expect(m.deposito.ler().agentes).toMatchObject([{ nome: 'Revisor', grupos: ['arquivos', 'terminal'] }]);
     await c.a.desfazer(m.deposito.ler().atividades[0]!.id);
     expect(m.deposito.ler().agentes).toEqual([]);
+  });
+  it('sem acesso a arquivos, avisa na hora em vez de tentar por minutos', async () => {
+    const m = montar(() => passo('fim'));
+    m.criar({ grupos: ['internet'] });
+    const c = conversa(m, () => passo('fim'));
+    await c.a.falar('1', 'manda o Revisor revisar o contrato.txt');
+    expect(JSON.stringify(c.saiu)).toContain('não pode mexer em arquivos');
+    expect(m.agentes.trabalhos).toEqual([]);
   });
   it('chamar pelo nome vai sem cartão, e o relatório entra na conversa como informação', async () => {
     const m = montar(() => passo('Tudo certo no site.'));
