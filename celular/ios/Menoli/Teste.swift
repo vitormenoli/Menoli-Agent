@@ -4,7 +4,9 @@ import WebKit
 
 /// Só no aplicativo montado para testes: o teste automático, no mesmo computador do simulador, manda pedaços de JavaScript e lê a resposta.
 enum Teste {
-    static let espiao = WKUserScript(source: "window.errosDoTeste = []; addEventListener('error', (e) => errosDoTeste.push(String(e.message ?? e.target?.src))); addEventListener('unhandledrejection', (e) => errosDoTeste.push(String(e.reason?.stack ?? e.reason))); addEventListener('securitypolicyviolation', (e) => errosDoTeste.push(`${e.violatedDirective} ${e.blockedURI}`)); { const c = console.error; console.error = (...a) => { errosDoTeste.push(a.map(String).join(' ')); c(...a); }; }", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    /// Sem placa de vídeo, o iPhone simulado passa minutos parado montando o desenho 3D. O Menoli mostra o desenho simples no lugar.
+    private static let sem3d = ProcessInfo.processInfo.environment["MENOLI_SEM_3D"] == nil ? "" : " { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; }"
+    static let espiao = WKUserScript(source: "window.errosDoTeste = []; addEventListener('error', (e) => errosDoTeste.push(String(e.message ?? e.target?.src))); addEventListener('unhandledrejection', (e) => errosDoTeste.push(String(e.reason?.stack ?? e.reason))); addEventListener('securitypolicyviolation', (e) => errosDoTeste.push(`${e.violatedDirective} ${e.blockedURI}`)); { const c = console.error; console.error = (...a) => { errosDoTeste.push(a.map(String).join(' ')); c(...a); }; }" + sem3d, injectionTime: .atDocumentStart, forMainFrameOnly: true)
 
     static func comecar(_ web: WKWebView, _ ponte: Ponte, _ avisos: Avisos) {
         guard let onde = ProcessInfo.processInfo.environment["MENOLI_TESTE"], let u = URL(string: onde) else { return }

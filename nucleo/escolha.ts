@@ -30,7 +30,8 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 /** Quem precisa de quem para dar conta do pedido. */
 const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
-  [/^editar_arquivo$/, ['ler_arquivo']],
+  // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
+  [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
   [/^(?:procurar_texto|achar_por_padrao)$/, ['ler_arquivo']],
   [/^editar_imagem$/, ['ver_imagem']],
@@ -53,6 +54,12 @@ const EH_CODIGO = [
   /\b(?:codigo|codar|programar|refator\w*|compil\w*|bug|bugs|css|html|javascript|typescript|python|react|node|npm|npx|pnpm|yarn|pip|git|commit|repositorio|backend|frontend|endpoint|api|deploy|lint|sql|regex|terminal|powershell|cmd|bash)\b/,
   /\b(?:conserta\w*|corrig\w+|arruma\w*|cria\w*|faz|implementa\w*|instala\w*|atualiza\w*|muda\w*|roda\w*|testa\w*|adiciona\w*|onde|explica\w*)\b.*\b(?:projeto|funcao|funcoes|componente|script|testes|biblioteca|dependencia\w*|pacotes?|classe|variavel|modulo)\b/,
 ];
+/** O nome do arquivo veio no pedido: vai junto quem abre aquele tipo, mesmo que a frase não diga "lê". */
+const PELO_TIPO: Array<[RegExp, string]> = [
+  [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
+  [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
+  [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
+];
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
 /** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
@@ -63,6 +70,8 @@ const DE_AGENTE = /\b(?:cri\w+|faz\w*|fac\w+|mont\w+|nov[oa]|quero|adiciona\w*)\
 const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
 /** Como as pessoas pedem, no lugar da palavra que está na descrição. */
 const TROCAS: Array<[RegExp, string]> = [
+  [/\b(?:chov\w+|chuva|frio|calor|graus|temperatura|guarda[- ]chuva|casaco|praia)\b/, 'previsao tempo'],
+  [/\b(?:dolar(?:es)?|euros?|libras?|bitcoins?|cambio|reais)\b/, 'cotacao moeda'],
   [/\b(?:musica|som|audio|baix\w+|alt\w+|mudo|muta\w*|calad\w+|quiet\w+)\b/, 'volume mutar microfone'],
   [/\b(?:fala|falar|falando|voz|sotaque)\b/, 'voz velocidade jeito'],
   [/\b(?:print|monitor|olha|olhe|enxerga\w*)\b/, 'tela imagem'],
@@ -78,6 +87,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:grav(?:a|ar|ando|acao)|video|teleprompter|obs)\b/, 'gravacao video'],
   [/\b(?:fez|criou|criar|salvou|fizemos)\b/, 'criado criados arquivo'],
   [/\b(?:cade|acha|achar|encontra|procura|onde)\b/, 'buscar achar arquivo'],
+  [/\b(?:amanha|semana)\b/, 'compromissos dia'],
   [/\b(?:terminei|ja fiz|conclui|feito)\b/, 'concluir tarefa'],
   [/\b(?:google|site|internet|noticia)\b/, 'pesquisar site'],
   [/\b(?:libera\w*|permiss\w*|acesso)\b/, 'pasta alcance acesso clique'],
@@ -161,7 +171,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const cita = [p.citadas ?? '', ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
+  const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
     // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
     ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
   const citadas = cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : [];

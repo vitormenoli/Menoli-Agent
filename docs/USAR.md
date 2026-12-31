@@ -4,10 +4,11 @@
 
 | Você fala ou escreve | O que acontece |
 |---|---|
-| "me lembra de alongar daqui a 20 minutos" | Cria o lembrete e avisa na hora |
+| "me lembra de alongar daqui a 20 minutos", "me lembra dia 5 às 10h de pagar o boleto" | Cria o lembrete e avisa na hora |
 | "marca dentista amanhã às 9" | Coloca na agenda local |
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
+| "o que eu tenho amanhã?", "minha agenda da semana que vem" | Diz o que está marcado naquele dia ou período |
 | "como está meu PC?" | Processador, memória, placa de vídeo e discos |
 | "por que meu PC está lento?" | A causa mais provável e os programas mais pesados. Também: "o que mais usa memória?" e "o que abre junto com o Windows?". Só olha, não fecha nada |
 | "que erro é esse?", "resolve esse erro" | Pergunta, tira uma foto da tela e explica o que fazer: veja [Resolver um erro](#resolver-um-erro) |
@@ -21,6 +22,8 @@
 | "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
+| "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
+| "quanto tá o dólar?", "quanto é 50 dólares em reais?" | Diz a cotação ou converte |
 | "abre uma pesquisa de…" | Abre a pesquisa no seu navegador |
 | "abre a calculadora" | Abre o programa |
 | "o que está aberto?" | Diz os programas com janela aberta |
@@ -320,6 +323,15 @@ As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se a sua 
 "Desliga a internet" e "pode usar a internet" mudam isso falando; a chave também fica em Permissões. Desligar não mexe na internet do computador.
 
 Ele não lê páginas que pedem login, PDFs nem as que só aparecem com scripts.
+
+### Tempo e cotação
+
+Funcionam sem IA, sem chave e sem conta.
+
+- **Tempo:** agora, hoje e até 15 dias à frente, em qualquer cidade. Diga o estado ou o país se houver mais de uma com o mesmo nome: "Toledo, Espanha". Se você disser "lembra que eu moro em Curitiba", ele usa essa cidade quando você não falar nenhuma.
+- **Cotação:** real, dólar, euro, libra, peso argentino, iene, yuan, franco suíço, dólar canadense, dólar australiano, bitcoin e ethereum. É a cotação comercial. O seu banco ou cartão cobra outra, com taxa.
+
+O nome da cidade vai para o [Open-Meteo](https://open-meteo.com/) e o código da moeda para a [AwesomeAPI](https://docs.awesomeapi.com.br/). O valor que você converte não sai do PC. Com a internet desligada para ele, nada é enviado.
 
 ### Faxina
 

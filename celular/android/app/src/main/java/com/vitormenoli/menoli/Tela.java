@@ -32,8 +32,10 @@ final class Tela {
         final AccessibilityNodeInfo raiz;
         final String pacote;
         final Rect area = new Rect();
+        final int id;
         Janela(AccessibilityWindowInfo w, AccessibilityNodeInfo raiz) {
             this.raiz = raiz;
+            id = w.getId();
             pacote = String.valueOf(raiz.getPackageName());
             w.getBoundsInScreen(area);
         }

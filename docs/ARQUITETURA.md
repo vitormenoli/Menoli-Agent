@@ -95,7 +95,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Trava do OpenCode contra escrever e usar o terminal | Testado com um modelo simulado |
 | Chamar pelo nome e responder com um servidor de voz local | Testado com reconhecimento e fala reais, mas com voz sintética no lugar do microfone |
 | Arquivos: criar, organizar, desfazer e mandar para a Lixeira | Testado de verdade no Windows, com o Claude Code e o Haiku. Mover entre discos foi testado com uma lixeira simulada. Vários arquivos e uma pasta de uma vez na Lixeira, e um arquivo preso em outro programa, testados de verdade no Windows |
-| Jeitos de falar | Ajuste, voz e instruções testados. O efeito no texto de uma IA de verdade: **não testado** |
+| Jeitos de falar | Ajuste, voz e instruções testados. Com um modelo local de 9B de verdade, o jeito professor mudou a resposta e voltar ao normal a encurtou. Os outros jeitos e IA da nuvem: **não testado** |
 | Ler em voz alta | Testado com arquivos de teste e voz simulada. Com voz de verdade tocando e o microfone aberto: **não testado** |
 | Faxina: analisar e limpar | Testada em pastas de teste no Windows, com uma lixeira simulada. O tamanho da Lixeira e o comando que abre a janela dela: **não testado** |
 | Modo gravação: silêncio, fila de avisos e marcas | Testado com voz e reconhecedor simulados. Durante uma gravação de verdade: **não testado** |
@@ -127,7 +127,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Vozes de estúdio | Testado no Windows com uma RTX 3060; a troca para a voz leve foi vista com a placa ocupada, e interromper a fala foi testado com o Pocket. Soltar a placa para um jogo em tela cheia **não foi testado** |
 | Tom e velocidade | Medidos em três vozes gravadas em arquivo |
 | Aviso de microfone no mudo | Testado na tela com um microfone simulado |
-| Habilidades | Leitura de arquivos, limites, frases, guia na conversa e permissões testados com IA simulada; a tela, na demonstração. Com uma IA de verdade seguindo o guia: **não testado** |
+| Habilidades | Leitura de arquivos, limites, frases, guia na conversa e permissões testados com IA simulada; a tela, na demonstração. Com um modelo local de 9B de verdade, o treino de entrevista começou, conduziu a primeira pergunta e parou quando pedido. As outras e IA da nuvem: **não testado** |
 | Celular pelo Telegram | Código, clique, estranhos, grupo, lista de ferramentas, cartões, arquivos, avisos, foto e áudio testados com um Telegram simulado em um servidor local, o `ffmpeg` de verdade e a escuta simulada. Com um bot de verdade: **não testado** |
 | Aplicativo do celular mandando no PC | Conectar, recusar, estranhos, repetição, lista de ferramentas, cartões, queda e volta testados pela rede com o servidor de verdade e a parte do celular rodando no Node. As duas telas, em um navegador, uma conversando com a outra. Entre um celular e um PC de verdade, com o firewall do Windows no meio: **não testado** |
 | Anotar reunião | Frases, cartão, dois lados, mudo, pausa, queda, resumo e arquivo testados com escuta e IA simuladas, pelo servidor de verdade. A escuta real (Parakeet) anotou 38 segundos de conversa com duas vozes sintéticas, com o som de uma no canal da outra para imitar a caixa de som. No Windows, uma janela de teste abriu o som do PC só quando liberado, e fechou sem ler nada. Reunião de verdade, com microfone, som do PC e IA reais, ou com horas de duração: **não testado** |

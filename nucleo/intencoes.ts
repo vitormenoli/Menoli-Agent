@@ -1,4 +1,4 @@
-import { extrairQuando } from './datas';
+import { extrairQuando, PERIODO_DITO } from './datas';
 import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
@@ -24,6 +24,7 @@ import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
+import { interpretarConsulta } from './consultas';
 import { interpretarPrevia } from './previa';
 import { interpretarInternet } from './internet';
 import { interpretarTeleprompter } from './teleprompter';
@@ -47,6 +48,8 @@ const PAPEIS = 'contratos?|planilhas?|pdfs?|documentos?|apresentac(?:ao|oes)|sli
 /** "acha aquele contrato do aluguel": sabe o assunto, não o nome. "Acha o arquivo X" continua sendo pelo nome. */
 const PELO_ASSUNTO = new RegExp(`^(?:ach[ae]|encontr[ae]|procur[ae]|busca|busque|cade|onde (?:esta|ta|foi parar))(?: (?:pra|para) mim)?(?= (?:(?:o|a|os|as|meus?|minhas?|um|uma|aquel[ea]s?|ess[ea]s?) )*(?:${PAPEIS})\\b| aquel[ea]s? arquivos?\\b| (?:(?:o|um) )?arquivo (?:sobre|que fala)\\b)`);
 
+/** "Acha o contrato e me diz o valor": achar é só o começo, e a IA faz o resto. "Contrato de compra e venda" é um nome só. */
+const E_FAZ_MAIS = /(?:,| e|,? depois| pra| para) (?:depois )?(?:me (?:diz|diga|fala|fale|conta|conte|mostra|mostre|explica|explique|manda|mande|le|leia|resume|resuma|passa|passe|avisa|avise)|(?:ve|veja|olha|olhe|confere|confira|resume|resumir|resuma|le|ler|leia|abre|abrir|abra|edita|editar|edite|soma|somar|some|compara|comparar|compare|explica|explicar|explique|traduz|traduzir|traduza|corrige|corrigir|corrija|copia|copiar|copie|move|mover|mova|renomeia|renomear|renomeie|apaga|apagar|apague|troca|trocar|troque|muda|mudar|mude|coloca|colocar|coloque|poe|escreve|escrever|escreva|cria|criar|crie|faz|fazer|faca|diz|diga|fala|fale|mostra|mostre))(?= |$)/;
 /** "chamada Clientes na área de trabalho" vira "area de trabalho/Clientes". Sem um nome claro, devolve null e a IA entende. */
 function pastaNova(texto: string): string | null {
   let t = texto;
@@ -185,7 +188,7 @@ function interpretarMemoria(texto: string, agora: Date): Pedido | null {
   if (/^o que (?:e que )?(?:voce|vc) (?:ja )?(?:sabe|lembra|guardou|aprendeu)(?: (?:sobre|de) mim)?$|^(?:mostra|abre|le) (?:a )?(?:sua )?memoria$/.test(n)) return { acao: 'buscar_memoria', args: {} };
   const busca = depois(/^(?:o que (?:e que )?(?:voce|vc) (?:(?:ja )?(?:sabe|lembra|guardou|aprendeu)|tem (?:guardado )?na memoria)|(?:voce |vc )?(?:se )?lembra|procur[ae] na (?:sua )?memoria|busc[ae] na (?:sua )?memoria) (?:sobre|d[aeo]s?|daquel[ea]s?|dess[ea]s?|por|pel[ao])\b/);
   // "lembra de gravar às 15h" é um lembrete, e "lembra do que eu falei?" precisa da conversa.
-  if (busca && !extrairQuando(busca, agora) && !/^(?:mim$|que\b|quando\b|como\b|\p{L}+[aei]r\b)/iu.test(busca)) return { acao: 'buscar_memoria', args: { busca } };
+  if (busca && !temPrazo(busca, agora) && !/^(?:mim$|que\b|quando\b|como\b|\p{L}+[aei]r\b)/iu.test(busca)) return { acao: 'buscar_memoria', args: { busca } };
   return null;
 }
 
@@ -224,6 +227,10 @@ function abrirArquivo(aberto: string): Pedido | null | undefined {
 const PODE = '(?:(?:voce )?(?:pode|consegue) |(?:voce )?poderia |da (?:pra|para) )?';
 
 /** A pergunta inteira tem que ser essa: "que horas é a reunião" e "que horas são em Tóquio" são outra coisa. */
+/** "Meu aniversário é dia 5 de março" é um fato: só a hora, ou um "amanhã", faz disso um lembrete. */
+const temPrazo = (t: string, agora: Date): boolean => { const q = extrairQuando(t, agora); return !!q && (!q.data || !!q.comHora); };
+/** "O que eu tenho amanhã", "minha agenda da semana que vem". "O que tem amanhã" sozinho pode ser na TV, então não entra. */
+const AGENDA_DE = new RegExp(`^(?:(?:e|ei|oi|entao|me (?:diz|fala|mostra)|diz|fala|mostra|ve|olha)[, ]+)*(?:(?:o que|oq|que|quais compromissos|qual compromisso) (?:e que )?(?:(?:eu|a gente) )?(?:(?:tenho|temos|vou ter)(?: (?:marcado|agendado|na agenda|de compromisso|(?:pra|para) fazer))*|(?:tem|ta|esta) (?:marcado|agendado|na (?:minha )?agenda))|(?:(?:eu )?tenho )(?:algo|alguma coisa|algum compromisso|compromisso)(?: (?:marcado|marcada))?|(?:(?:como|qual|quais) (?:ta|esta|e|fica) )?(?:a )?minha agenda) (${PERIODO_DITO})$`);
 const HORAS = /^(?:(?:e|ei|oi|opa|mas|entao|agora|ai|vc|voce|sabe|ve|olha|me|pode|consegue|diz|dizer|fala|falar|conta|contar|informa|por favor|pfv)[, ]+)*(?:que horas? (?:ja )?(?:sao|e|tem|deu)|que horas|quantas horas sao|as horas|a hora(?: certa| exata)?|que dia (?:da semana )?(?:e|eh) hoje|hoje e que dia(?: da semana)?)(?:[, ]+(?:agora|hoje|mesmo|ai|aqui|ja|por favor|pfv|exatamente|certinho|nesse momento|neste momento))*$/;
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
@@ -245,6 +252,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (habilidades) return habilidades;
   const celular = interpretarCelular(texto);
   if (celular) return celular;
+  const outroDia = AGENDA_DE.exec(n)?.[1];
+  if (outroDia) return { acao: 'meu_dia', args: /\bhoje$/.test(outroDia) ? {} : { quando: outroDia } };
   if (/\b(?:meu dia|minha agenda|o que (?:eu )?tenho (?:pra|para) (?:hoje|fazer hoje)|resumo do dia)\b/.test(n) && !/^abr/.test(n)) return { acao: 'meu_dia', args: {} };
 
   if (/^(?:desfaz|desfaca|desfazer|volta atras)(?: isso| a ultima)?$/.test(n)) return { acao: 'desfazer', args: {} };
@@ -313,7 +322,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   }
 
   const fato = depois(/^(?:lembra|lembre(?:-se)?|guarda|guarde|memoriza|grava)(?: na memoria)?(?: de)? que\b/);
-  if (fato && !extrairQuando(fato, agora)) return { acao: 'lembrar_fato', args: { texto: fato } };
+  if (fato && !temPrazo(fato, agora)) return { acao: 'lembrar_fato', args: { texto: fato } };
   const esquece = depois(/^(?:esquece|esqueca)(?: que| de que)\b/);
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };
 
@@ -339,11 +348,14 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   }
 
   // "no Google" e "no Gmail" não são deste computador.
+  const maisQueAchar = E_FAZ_MAIS.test(n);
   const papel = /\b(?:google|internet|web|site|youtube|gmail|e-?mail|drive|whatsapp)\b/.test(n) ? null : depois(PELO_ASSUNTO);
+  if (papel && maisQueAchar) return null;
   const assunto = papel && semGentileza(papel, true);
   if (assunto) return { acao: 'achar_por_assunto', args: { assunto } };
 
   const arquivo = depois(/^(?:acha|ache|encontra|encontre|procura|procure|busca|busque)(?: (?:o|a|os|as|meu|minha|um|uma))? (?:arquivo|documento|pdf|planilha|foto|video)s?\b(?: (?:de|do|da|sobre|chamado|chamada))?/);
+  if (arquivo && maisQueAchar) return null;
   const nomeDoArquivo = arquivo && semGentileza(arquivo, true);
   if (nomeDoArquivo) return { acao: 'buscar_arquivos', args: { termo: nomeDoArquivo } };
 
@@ -362,6 +374,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const daJanela = interpretarJanela(texto, n);
   if (daJanela) return daJanela;
 
+  const consulta = interpretarConsulta(texto);
+  if (consulta) return consulta;
   const daInternet = interpretarInternet(texto);
   if (daInternet) return daInternet;
   const paraAbrir = depois(new RegExp(`^${PODE}abr(?:[ae]|ir)(?: ai)? (?:uma |a )?(?:pesquisa|busca)(?: (?:no google|no navegador|na internet))? (?:de|do|da|sobre|por)\\b`));
