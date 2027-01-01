@@ -15,7 +15,7 @@ function comoRodar(comando: string): ReturnType<typeof montar> {
  * O `!comando` do terminal: foi a pessoa que escreveu, então roda na hora, com a conta dela e sem passar pela IA.
  * Mostra enquanto roda e devolve o que a IA vai ler no próximo pedido. Ctrl+C para o comando, e não a conversa.
  */
-export async function rodarNaMao(comando: string, mostrar: (t: string) => void): Promise<string> {
+export async function rodarNaMao(comando: string, mostrar: (t: string) => void, comoParar?: (parar: () => void) => void): Promise<string> {
   const { programa, args } = comoRodar(comando);
   const env = ambienteLimpo();
   delete env.ELECTRON_RUN_AS_NODE;
@@ -28,12 +28,15 @@ export async function rodarNaMao(comando: string, mostrar: (t: string) => void):
     fluxo.on('data', (t: string) => { saida.por(t); ultima = t.at(-1) ?? ultima; mostrar(t); });
   }
   const segue = (): void => undefined;
+  let parou = false;
   const parar = (): void => { if (WINDOWS) encerrar(p); else p.kill(); };
+  // No Windows, o Ctrl+C chega como tecla.
+  comoParar?.(() => { parou = true; parar(); });
   process.on('SIGINT', segue);
   process.once('exit', parar);
   const fim = await new Promise<string>((ok) => {
     p.on('error', () => ok('não abriu'));
-    p.on('close', (codigo, sinal) => ok(sinal || codigo === 130 ? 'parado por ela' : `código ${codigo}`));
+    p.on('close', (codigo, sinal) => ok(parou || sinal || codigo === 130 ? 'parado por ela' : `código ${codigo}`));
   });
   process.off('SIGINT', segue);
   process.off('exit', parar);

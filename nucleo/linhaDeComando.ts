@@ -10,6 +10,8 @@ export type DoTerminal =
   | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true; /** A IA ou o modelo só deste terminal, como a pessoa escreveu. */ modelo?: string }
   | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
+  /** Ctrl+C ou Esc no meio de um pedido. */
+  | { tipo: 'parar' }
   | { tipo: 'nova'; temporaria?: true }
   /** A pasta em que o terminal está vira um projeto. */
   | { tipo: 'projeto' }
@@ -37,6 +39,9 @@ export type ParaTerminal = DoServidor | { tipo: 'ias'; agora: string; ias: IaPro
 
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
+/** O que o Tab completa depois da barra. */
+export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'pesquisar', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'ajuda', 'sair'] as const;
+
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
   menoli "faz tal coisa"     faz uma vez e sai (0: deu certo, 1: não deu)
@@ -51,7 +56,10 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /meta, /iniciar, /revisar, /pesquisar, /mudancas, /desfazer, /voltar, /modelo, /uso, /compactar, /projeto, /agentes, /ajuda e /sair.
+O aplicativo Menoli precisa estar aberto. Na conversa: ${COMANDOS.slice(0, -1).map((c) => `/${c}`).join(', ')} e /sair.
+@ e o nome citam um arquivo desta pasta, como em: resume @notas/reunião.md. O Tab completa o nome, e também os comandos.
+As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e dá para colar um texto com várias linhas.
+Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc param o que estou fazendo, e Ctrl+C duas vezes sai.
 /planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /meta e o que você quer fazem ele trabalhar até conseguir, conferindo a cada volta: /meta os testes passando, por até 2 horas.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
@@ -112,6 +120,33 @@ export function buscaDeConversas(linha: string): { busca?: string; todas?: true 
   if (!m) return null;
   const busca = m[1]?.trim() ?? '';
   return !busca ? {} : /^(?:todas|tudo)$/.test(normalizar(busca)) ? { todas: true } : { busca: busca.slice(0, 200) };
+}
+
+/** Quantas palavras o nome de um arquivo pode ter. */
+const PALAVRAS = 12;
+/**
+ * Cada @arquivo que existe vira o caminho inteiro, entre aspas, como no campo da janela. O nome pode ter espaço: vale o
+ * mais comprido que existir. O que não é arquivo fica como a pessoa escreveu.
+ */
+export function comArquivos(texto: string, achar: (nome: string) => string | null): string {
+  let saida = '', de = 0;
+  for (const m of texto.matchAll(/(?<=^|[\s(])@(?=\S)/g)) {
+    if (m.index < de) continue;
+    const resto = texto.slice(m.index + 1).split('\n', 1)[0]!;
+    const aspas = /^"([^"]+)"/.exec(resto);
+    let achou: { nome: string; caminho: string } | null = null;
+    if (aspas) { const caminho = achar(aspas[1]!); if (caminho) achou = { nome: aspas[0], caminho }; }
+    const fins = aspas ? [] : [...resto.matchAll(/\S(?=\s|$)/g)].slice(0, PALAVRAS).map((x) => x.index + 1).reverse();
+    for (const fim of fins) {
+      const inteiro = resto.slice(0, fim), semPonto = inteiro.replace(/[.,;:!?)]+$/, '');
+      const nome = [inteiro, semPonto].find((n, i) => n && (i === 0 || n !== inteiro) && achar(n));
+      if (nome) { achou = { nome, caminho: achar(nome)! }; break; }
+    }
+    if (!achou) continue;
+    saida += `${texto.slice(de, m.index)}"${achou.caminho}"`;
+    de = m.index + 1 + achou.nome.length;
+  }
+  return saida + texto.slice(de);
 }
 
 /** Só um "s" escrito vale como sim. Enter sozinho é não. */

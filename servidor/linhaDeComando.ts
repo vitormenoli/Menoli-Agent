@@ -138,6 +138,7 @@ export class Terminais {
         try { await a.continuarDe(String(m.id), true); } catch (e) { if (!(e instanceof ErroFerramenta)) throw e; return mandar({ tipo: 'voltou', texto: e.message }); }
         return mandar({ tipo: 'voltou', texto: [...ditas, `Voltei para antes desse pedido.${inteira ? ' A conversa inteira continua no histórico.' : ''}`].join('\n'), pedido });
       }
+      if (m.tipo === 'parar') return a.cancelar();
       if (m.tipo === 'nova') return a.novaConversa(m.temporaria === true);
       if (m.tipo === 'conversas') {
         const { pasta, conversas } = this.historicos.get(s)!;

@@ -13,7 +13,7 @@ exit /b %errorlevel%
 const aspas = (t: string): string => `'${t.replace(/'/g, "''")}'`;
 
 /**
- * O Menoli.exe é um programa de janela, e o Windows não dá console para ele. Então este script lê o teclado e escreve no
+ * O Menoli.exe é um programa de janela, e o Windows não dá console para ele. Então este script lê cada tecla e escreve no
  * terminal, e o Menoli.exe faz o resto por trás, sem janela.
  */
 const console_ = (programa: string, cli: string): string => `$ErrorActionPreference = 'Stop'
@@ -35,22 +35,40 @@ $codigo = 1
 $p = $null
 $antes = [Console]::OutputEncoding
 try {
-  if ($comPessoa) { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false }
+  if ($comPessoa) { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; [Console]::TreatControlCAsInput = $true }
   $p = [Diagnostics.Process]::Start($i)
-  $copias = @($p.StandardOutput.BaseStream.CopyToAsync([Console]::OpenStandardOutput()))
+  $copias = @($p.StandardOutput.BaseStream.CopyToAsync([Console]::OpenStandardOutput()), $p.StandardError.BaseStream.CopyToAsync([Console]::OpenStandardError()))
   $para = $p.StandardInput.BaseStream
   if ($comPessoa) {
-    # O Menoli.exe escreve "?" quando quer uma linha. O resto que vem por ali é erro.
-    while ($null -ne ($veio = $p.StandardError.ReadLine())) {
-      if ($veio -ne '?') { [Console]::Error.WriteLine($veio); continue }
-      $linha = [Console]::In.ReadLine()
-      if ($null -eq $linha) { $para.Close(); continue }
-      $bytes = [Text.Encoding]::UTF8.GetBytes($linha + "\`n")
+    $esc = [string][char]27
+    $setas = @{ UpArrow = 'A'; DownArrow = 'B'; RightArrow = 'C'; LeftArrow = 'D'; End = 'F'; Home = 'H' }
+    $largura = 0
+    while (-not $p.HasExited) {
+      $t = New-Object Text.StringBuilder
+      while ([Console]::KeyAvailable) {
+        $k = [Console]::ReadKey($true)
+        $ctrl = ($k.Modifiers -band 4) -and -not ($k.Modifiers -band 1)
+        $tecla = [string]$k.Key
+        if ($setas.ContainsKey($tecla)) { $e = $esc + '[' + $(if ($ctrl) { '1;5' }) + $setas[$tecla] }
+        elseif ($tecla -eq 'Delete') { $e = $esc + '[3~' }
+        elseif ($tecla -eq 'Backspace') { $e = [string][char]$(if ($ctrl) { 23 } else { 127 }) }
+        elseif ($tecla -eq 'Enter') { $e = $(if ($k.Modifiers) { "\`n" } else { "\`r" }) }
+        elseif ([int]$k.KeyChar -eq 22) { $e = $esc + '[200~' + (Get-Clipboard -Raw) + $esc + '[201~' }
+        elseif ([int]$k.KeyChar) { $e = [string]$k.KeyChar }
+        else { $e = '' }
+        [void]$t.Append($e)
+        # O que foi colado chega tecla por tecla.
+        if ($t.Length -gt 1 -and -not [Console]::KeyAvailable) { Start-Sleep -Milliseconds 5 }
+      }
+      $t = $t.ToString()
+      if ($t -match "\`r[^\`r]" -and -not $t.Contains($esc)) { $t = $esc + '[200~' + $t + $esc + '[201~' }
+      if ([Console]::WindowWidth -ne $largura) { $largura = [Console]::WindowWidth; $t = [char]0 + [string]$largura + [char]0 + $t }
+      if (-not $t) { Start-Sleep -Milliseconds 20; continue }
+      $bytes = [Text.Encoding]::UTF8.GetBytes($t)
       try { $para.Write($bytes, 0, $bytes.Length); $para.Flush() } catch { }
     }
     $p.WaitForExit()
   } else {
-    $copias += $p.StandardError.BaseStream.CopyToAsync([Console]::OpenStandardError())
     if ($env:MENOLI_LINHA -match '\\s"?-"?(\\s+"?--json"?)?\\s*$' -and [Console]::IsInputRedirected) { try { [Console]::OpenStandardInput().CopyTo($para) } catch { } }
     try { $para.Close() } catch { }
     $p.WaitForExit()
@@ -59,7 +77,7 @@ try {
   $codigo = $p.ExitCode
 } finally {
   if ($p -and -not $p.HasExited) { try { $p.Kill() } catch { } }
-  if ($comPessoa) { [Console]::OutputEncoding = $antes }
+  if ($comPessoa) { [Console]::OutputEncoding = $antes; [Console]::TreatControlCAsInput = $false }
 }
 exit $codigo
 `;
