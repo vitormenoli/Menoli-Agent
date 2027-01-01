@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { quemEOQue } from '../../nucleo/andamento';
 import { falarQuando } from '../../nucleo/datas';
 import { contaDaDiferenca } from '../../nucleo/diferenca';
 import { quandoRoda } from '../../nucleo/rotinas';
@@ -130,13 +131,13 @@ export function PainelRegistro() {
     <>
       {r.equipe.trabalhos.length > 0 && (
         <section className="painel">
-          <h2>Seus agentes</h2>
+          <h2>{r.equipe.trabalhos.some((t) => r.equipe.agentes.some((a) => a.id === t.agente)) ? 'Seus agentes' : 'Em segundo plano'}</h2>
           <ul className="servicos">
             {r.equipe.trabalhos.slice(0, 5).map((t) => (
               <li key={t.id} className={t.estado === 'esperando' ? 'rodando' : t.estado}>
-                <button className="linha" aria-expanded={aberto === t.id} onClick={() => setAberto(aberto === t.id ? '' : t.id)}><b>{t.nome}: {t.pedido}</b><span>{situacao(t)}</span></button>
+                <button className="linha" aria-expanded={aberto === t.id} onClick={() => setAberto(aberto === t.id ? '' : t.id)}><b>{quemEOQue(t).quem}: {quemEOQue(t).titulo}</b><span>{situacao(t)}</span></button>
                 {(t.estado === 'rodando' || t.estado === 'esperando') && <button aria-label={`Parar ${t.nome}`} title="Parar" onClick={() => enviar({ tipo: 'agente', fazer: 'parar', id: t.agente })}><Icone n="parar" /></button>}
-                {aberto === t.id && <pre>{t.resultado ?? t.pedido}</pre>}
+                {aberto === t.id && <pre>{t.resultado ?? quemEOQue(t).titulo}</pre>}
               </li>
             ))}
           </ul>

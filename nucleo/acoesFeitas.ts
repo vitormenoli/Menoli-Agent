@@ -46,6 +46,12 @@ export function limparResumo(texto: string): string {
   return t.length > MAX_RESUMO ? `${t.slice(0, MAX_RESUMO - 1)}…` : t;
 }
 
+/** O que as versões de antes guardavam, na forma de agora. Os arquivos mexidos não eram anotados. */
+export const daAtividade = (a: Atividade): AcaoFeita => ({
+  id: a.id, quando: a.quando, ferramenta: a.ferramenta, titulo: a.titulo, resumo: limparResumo(a.resumo), origem: a.origem, resultado: a.resultado === 'desfeita' ? 'ok' : a.resultado,
+  ...(a.agente ? { agente: a.agente } : {}), ...(a.celular ? { celular: true as const } : {}), ...(a.dif ? { onde: [{ fez: a.dif.novo ? 'criou' as const : 'editou' as const, caminho: a.dif.caminho }] } : {}),
+});
+
 export const juntarOnde = (r: readonly Rastro[] | undefined): Pick<AcaoFeita, 'onde'> => (r?.length ? { onde: r.slice(0, MAX_ONDE).map(({ fez, caminho, de }) => ({ fez, caminho, ...(de ? { de } : {}) })) } : {});
 
 const diaDe = (iso: string): string => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

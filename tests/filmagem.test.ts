@@ -26,6 +26,25 @@ describe('a hora de cada palavra', () => {
     expect(p[1]!.de < 1.01 || p[1]!.de >= 3.97).toBe(true);
     expect(p[1]!.ate).toBeCloseTo(6, 1);
   });
+  it.each<[string, string, Array<[number, number]>, string, number]>([
+    // A primeira frase foi dita mais devagar do que a conta pelo tamanho espera: sem prender, "Ele" acendia no meio da pausa.
+    ['ponto', 'Testei ontem. Ele abriu e ficou no lugar.', [[0, 1.5], [2.6, 4.4]], 'Ele', 2.6],
+    ['duas pausas', 'Oi, Beto! Você já testou o programa novo?', [[0, 0.35], [0.55, 1.1], [1.7, 3.6]], 'Você', 1.7],
+    ['número comprido', 'Custa R$ 1.250,00. Achei caro.', [[0, 3.4], [4, 5]], 'Achei', 4],
+    ['sem pontuação na pausa', 'Ele pensou muito antes de abrir', [[0, 1.3], [2.5, 3.5]], 'antes', 2.5],
+  ])('depois da pausa, a palavra só acende quando a voz volta: %s', (_, texto, som, palavra, volta) => {
+    const p = palavrasDe(pronto(6, [[0, som.at(-1)![1], texto]], som)), i = p.findIndex((x) => x.texto === palavra);
+    expect(p[i]!.de).toBeCloseTo(volta, 1);
+    expect(p[i - 1]!.ate).toBeLessThan(volta - 0.5);
+    expect(emOrdem(p)).toBe(true);
+  });
+  it('um silêncio dentro de uma palavra não empurra as outras, e texto grande com muitas pausas é rápido', () => {
+    const p = palavrasDe(pronto(5, [[0, 4, 'extraordinariamente bonito']], [[0, 1.2], [1.38, 4]]));
+    expect(p[1]!.de).toBeGreaterThan(2);
+    const som = Array.from({ length: 300 }, (_, i): [number, number] => [i * 2, i * 2 + 1.7]), t0 = performance.now();
+    expect(palavrasDe(pronto(600, som.map(([a]) => [a, a + 2, 'uma frase de teste, com vírgula. E outra logo depois']), som.flatMap(([a]): Array<[number, number]> => [[a, a + 0.7], [a + 0.9, a + 1.7]]))).length).toBe(3000);
+    expect(performance.now() - t0).toBeLessThan(3000);
+  });
   it('trecho mudo, vazio ou maior do que o som não quebra', () => {
     expect(palavrasDe(pronto(2, [[0, 1, 'oi']], []))).toEqual([]);
     expect(palavrasDe(pronto(2, [[0, 1, '  ']]))).toEqual([]);

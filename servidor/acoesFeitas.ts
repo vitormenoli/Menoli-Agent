@@ -1,7 +1,8 @@
-import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { combina, lerLinha, type AcaoFeita, type GuardaDeAcoes, type PaginaDeAcoes, type PedidoDeAcoes } from '../nucleo/acoesFeitas';
+import { combina, daAtividade, lerLinha, type AcaoFeita, type GuardaDeAcoes, type PaginaDeAcoes, type PedidoDeAcoes } from '../nucleo/acoesFeitas';
+import type { Atividade } from '../nucleo/tipos';
 
 const DO_MES = /^(\d{4}-\d{2})\.jsonl$/;
 /** Um ano inteiro, mais o mês em que estamos. */
@@ -36,6 +37,21 @@ export class AcoesNaPasta implements GuardaDeAcoes {
   private async tirarVelhos(): Promise<void> {
     const d = this.agora(), limite = mesDe(new Date(d.getFullYear(), d.getMonth() - MESES_GUARDADOS + 1, 1));
     await Promise.all(this.meses().filter((m) => m < limite).map((m) => rm(join(this.pasta, `${m}.jsonl`), { force: true }).catch(() => undefined)));
+  }
+
+  /** Na primeira vez, o que a versão antiga guardava em outro lugar entra aqui. Quem apagou o histórico continua sem ele: a pasta fica. */
+  trazer(antigas: readonly Atividade[]): void {
+    if (!antigas.length || !this.ligado() || existsSync(this.pasta)) return;
+    const meses = new Map<string, string>();
+    for (const a of antigas.toSorted((x, y) => x.quando.localeCompare(y.quando))) {
+      if (Number.isNaN(Date.parse(a.quando))) continue;
+      const mes = mesDe(new Date(a.quando));
+      meses.set(mes, `${meses.get(mes) ?? ''}\n${JSON.stringify(daAtividade(a))}${a.resultado === 'desfeita' ? `\n${JSON.stringify({ desfez: a.id, quando: a.quando })}` : ''}`);
+    }
+    try {
+      mkdirSync(this.pasta, { recursive: true, mode: 0o700 });
+      for (const [mes, linhas] of meses) appendFileSync(join(this.pasta, `${mes}.jsonl`), linhas, { mode: 0o600 });
+    } catch (e) { console.error('[histórico] Não consegui trazer o que já existia:', (e as NodeJS.ErrnoException).code ?? ''); }
   }
 
   anotar(a: AcaoFeita): void { if (this.ligado()) this.escrever(a); }

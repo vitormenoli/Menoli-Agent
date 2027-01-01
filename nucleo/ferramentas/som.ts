@@ -90,8 +90,8 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
       modelo: { type: 'string', description: 'Só se ela disser qual, como "ACE-Step"', maxLength: 60 },
     }),
     frases: ['cria uma {tipo:musica} de {descricao}', 'crie uma {tipo:musica} de {descricao}', 'compõe uma {tipo:musica} de {descricao}', 'cria um {tipo:efeito} sonoro de {descricao}', 'crie um {tipo:efeito} sonoro de {descricao}'],
-    // Com uma IA, é ela que escreve a descrição e a letra.
-    pronta: () => f.semIa(),
+    // Com uma IA, é ela que escreve a descrição e a letra. Narrar um arquivo já diz tudo.
+    pronta: (a) => a.tipo === 'narracao' || f.semIa(),
     exigeSempre: async (a) => (f.nuvem && (a.tipo === 'narracao' ? desenha(a) : modeloPara(a)) ? 'Neste servidor isso demora.' : null),
     detalhe: async (a) => {
       if (a.tipo === 'narracao') return `Gravar uma narração${a.video ? ' em vídeo' : ''}${desenha(a) ? `, com ${pedeCenas(String(a.fundo))?.quantas ?? 'as'} cenas desenhadas agora` : ''}${a.arquivo && !a.texto ? ` de ${String(a.arquivo)}` : a.texto ? `:\n${String(a.texto).slice(0, 600)}` : ''}${f.nuvem && desenha(a) ? `\n\n${avisoDaNuvem(await f.medir(), undefined, 'imagem')}` : ''}`;

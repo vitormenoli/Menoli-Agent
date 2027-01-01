@@ -13,6 +13,7 @@ import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas
 import { interpretar } from '../nucleo/intencoes';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo } from '../nucleo/provedores/tipos';
+import type { Atividade } from '../nucleo/tipos';
 import { AcoesNaPasta } from '../servidor/acoesFeitas';
 import { DepositoDoCelular } from '../servidor/celular';
 
@@ -36,6 +37,26 @@ describe('no disco', () => {
     expect((await guarda.procurar(tudo, 5)).itens[0]).toMatchObject({ id: 'um', voltou: hora.toISOString() });
     expect(await ids({ filtro: 'mudancas' })).toEqual([]);
     expect(await ids({ filtro: 'desfeitas' })).toEqual(['um']);
+  });
+  it('na primeira vez traz o que a versão antiga guardava, e só nela', async () => {
+    const antiga = (id: string, quando: string, o: Partial<Atividade> = {}): Atividade => ({ id, quando, ferramenta: 'criar_arquivo', titulo: 'Criar arquivo', resumo: 'nota.txt', origem: 'ia', resultado: 'ok', podeDesfazer: false, ...o });
+    const velhas = [antiga('tres', '2027-01-02T12:00:00.000Z'), antiga('dois', '2026-12-31T15:00:00.000Z', { resultado: 'desfeita' }), antiga('um', '2026-12-30T12:00:00.000Z', { dif: { caminho: '/a/b.txt', mais: 1, menos: 0, novo: true } }), antiga('x', 'ontem')];
+    guarda.trazer(velhas);
+    expect(readdirSync(onde)).toEqual(['2026-12.jsonl', '2027-01.jsonl']);
+    expect(await ids()).toEqual(['tres', 'dois', 'um']);
+    expect(await ids({ filtro: 'desfeitas' })).toEqual(['dois']);
+    expect(await ids({ de: '2026-12-31', ate: '2026-12-31' })).toEqual(['dois']);
+    expect((await guarda.procurar({ ...tudo, busca: 'b.txt' }, 5)).itens[0]!.onde).toEqual([{ fez: 'criou', caminho: '/a/b.txt' }]);
+    guarda.trazer(velhas);
+    expect(await ids()).toHaveLength(3);
+    // Apagou: abrir de novo não pode trazer de volta.
+    await guarda.apagarTudo(); guarda.trazer(velhas);
+    expect(await ids()).toEqual([]);
+  });
+  it('com o histórico desligado, não traz nada', async () => {
+    ligado = false; guarda.trazer([{ id: 'a', quando: hora.toISOString(), ferramenta: 'x', titulo: 'x', resumo: '', origem: 'ia', resultado: 'ok', podeDesfazer: false }]);
+    ligado = true;
+    expect(await ids()).toEqual([]);
   });
   it('uma linha estragada não leva as outras', async () => {
     guarda.anotar(acao({ id: 'um' }));

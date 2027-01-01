@@ -197,7 +197,7 @@ export interface Ferramenta {
   /** Frases que chamam a ferramenta sem IA. "clima em {cidade}" preenche o campo cidade. */
   frases?: string[];
   /** Falso: a frase que chamou esta ferramenta deve ser outra coisa, então quem responde é a IA, se houver. */
-  pronta?(): boolean;
+  pronta?(args: Args): boolean;
   /** Frase mostrada no pedido de confirmação. */
   detalhe?(args: Args, config: Readonly<Config>, quando?: Quando): string | Promise<string>;
   /** A pessoa já deixou, com um clique, e este pedido é dela: não pergunta de novo, nem com conteúdo de fora na conversa. O que ela bloqueou continua bloqueado. */

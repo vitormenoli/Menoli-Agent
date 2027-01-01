@@ -45,7 +45,8 @@ export class CuidarDosPaineis {
   private agora(): Date { return this.p.agora?.() ?? new Date(); }
   get andando(): boolean { return this.bloco !== ''; }
   get buscando(): ReadonlySet<string> { return new Set([...this.buscas, ...this.fila, ...(this.bloco ? [this.bloco] : [])]); }
-  get trabalhos(): readonly TrabalhoDeAgente[] { return this.equipe.trabalhos.filter((t) => t.estado === 'rodando' || t.estado === 'esperando'); }
+  /** O pedido que a IA recebe é comprido e não é da pessoa: quem olha vê só o nome do bloco. */
+  get trabalhos(): readonly TrabalhoDeAgente[] { const x = this.achar(this.bloco); return this.equipe.trabalhos.filter((t) => t.estado === 'rodando' || t.estado === 'esperando').map((t) => ({ ...t, pedido: x ? tituloDe(x.bloco, this.agora()) : '' })); }
   parar(): boolean { const tinha = this.andando || this.fila.length > 0; this.fila.length = 0; this.bloco = ''; this.equipe.parar(); if (tinha) this.p.mudou(); return tinha; }
 
   private achar(id: string): { painel: Painel; bloco: Bloco } | null {

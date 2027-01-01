@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Andamento, interpretarAcompanhar, mexerNoQuadro, quadro, resumoDoQuadro, type DeOnde, type Tarefa } from '../nucleo/andamento';
+import { Andamento, interpretarAcompanhar, mexerNoQuadro, quadro, quemEOQue, resumoDoQuadro, type DeOnde, type Tarefa } from '../nucleo/andamento';
+import { AJUDANTE_DOS_PAINEIS } from '../nucleo/paineis';
+import { AJUDANTE_DA_RONDA } from '../nucleo/ronda';
 import { ferramentaDeAcompanhar } from '../nucleo/ferramentas/acompanhar';
 import type { DoServidor, Retrato } from '../nucleo/protocolo';
 
@@ -124,6 +126,14 @@ describe('o quadro junta tudo', () => {
     expect(t.find((x) => x.id === 's')).toMatchObject({ quem: 'Claude Code', estado: 'erro' });
     expect(t.find((x) => x.id === 'corte')!.agora).toBe('42%');
     expect(resumoDoQuadro(t)).toBe('3 em andamento e 1 esperando você');
+  });
+
+  it('dos ajudantes dele aparece o assunto, e nunca o pedido escrito para a IA', () => {
+    const t = (agente: string, pedido: string) => quemEOQue({ agente, nome: 'Vender o carro', pedido });
+    expect(t('obj-1', 'A pessoa tem este objetivo: "Vender o carro".')).toEqual({ quem: 'Objetivo', titulo: 'Vender o carro' });
+    expect(t(AJUDANTE_DA_RONDA, 'Agora é sexta.')).toEqual({ quem: 'Ronda', titulo: 'Olhando o que mudou' });
+    expect(t(AJUDANTE_DOS_PAINEIS, '')).toEqual({ quem: 'Painel', titulo: 'Buscando uma informação' });
+    expect(t('a1', 'revisa o site')).toEqual({ quem: 'Vender o carro', titulo: 'revisa o site' });
   });
 
   it('o que ficou em uma cópia do projeto fica em análise até a pessoa olhar, e depois sai com a limpeza', () => {

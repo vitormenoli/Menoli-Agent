@@ -341,7 +341,8 @@ it('no aplicativo: a frase narra o arquivo, a tela cria com duas vozes, e a lege
   mkdirSync(docs);
   writeFileSync(join(docs, 'roteiro.txt'), 'Oi, gente.\n\nHoje tem café.');
   const deposito = new DepositoEmArquivo(join(pasta, 'dados.json')), ditas: Array<[string, number]> = [];
-  deposito.mudar((d) => { Object.assign(d.config, { primeiraVez: false, cerebro: 'comandos', pastasBusca: [docs] }); });
+  deposito.mudar((d) => { // Com uma IA ligada, a frase que já diz tudo não passa por ela.
+  Object.assign(d.config, { primeiraVez: false, cerebro: 'ollama', provedores: { ollama: { url: 'http://127.0.0.1:9', modelo: 'x' } }, pastasBusca: [docs] }); });
   const sons = join(pasta, 'Músicas');
   const app = new Aplicativo({
     deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], lugares: new Lugares(pasta, [], false),
