@@ -343,7 +343,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (pedido) return { acao: 'mandar_servico', args: { pedido, agente: agente[1]!.startsWith('claude') ? 'claude-code' : 'opencode' } };
   }
 
-  const fato = depois(/^(?:lembra|lembre(?:-se)?|guarda|guarde|memoriza|grava)(?: na memoria)?(?: de)? que\b/);
+  const fato = depois(/^(?:lembra|lembre(?:-se)?|guarda|guarde|memoriza|grava|nao (?:se )?(?:esquece|esqueca))(?: na memoria)?(?: (?:sobre|de) mim)?(?: de)? que\b/);
   if (fato && !temPrazo(fato, agora)) return { acao: 'lembrar_fato', args: { texto: fato } };
   const esquece = depois(/^(?:esquece|esqueca)(?: que| de que)\b/);
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };

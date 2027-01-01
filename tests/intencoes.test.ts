@@ -162,6 +162,8 @@ describe('mais intenções', () => {
   it.each([
     ['marca dentista amanhã às 9', { acao: 'criar_compromisso', args: { titulo: 'Dentista', inicio: em(31, 12, 9) } }],
     ['lembra que eu prefiro café sem açúcar', { acao: 'lembrar_fato', args: { texto: 'eu prefiro café sem açúcar' } }],
+    ['lembra de mim que eu tenho alergia a camarão', { acao: 'lembrar_fato', args: { texto: 'eu tenho alergia a camarão' } }],
+    ['não esquece que eu sou canhoto', { acao: 'lembrar_fato', args: { texto: 'eu sou canhoto' } }],
     ['me lembra todo dia às 8 de tomar água', { acao: 'criar_lembrete', args: { texto: 'tomar água', quando: em(31, 12, 8), repetir: 'diario' } }],
     ['me lembra toda sexta às 18h de fazer backup', { acao: 'criar_lembrete', args: { texto: 'fazer backup', quando: em(1, 1, 18, 0, 2027), repetir: 'semanal' } }],
     ['acha o arquivo contrato', { acao: 'buscar_arquivos', args: { termo: 'contrato' } }],
