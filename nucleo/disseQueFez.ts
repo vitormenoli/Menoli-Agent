@@ -44,6 +44,13 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
 const SALVOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:salvei|gravei|atualizei|editei|criei|escrevi|reescrevi|apliquei|foi salv[oa]|foram salv[oa]s|esta salv[oa])\\b[^.!?\\n]{0,70}(?:\\barquivos?\\b|[\\w)-]\\.(?:${'txt|md|csv|html?|css|[jt]sx?|json|py|docx|xlsx|pptx|pdf'})\\b)`);
 /** "Fiz a revisão e salvei no arquivo", em uma resposta de qualquer tamanho. Serve para quando ele só leu. */
 export const disseQueSalvou = (resposta: string, pedido: string): boolean => !SOBRE_ANTES.test(normalizar(pedido)) && SALVOU.test(normalizar(resposta.replace(/```[\s\S]*?```/g, '')));
+/** "Muda a porta no config.json" e "coloca mais um gasto": o pedido é mudar um arquivo, e ler não basta. */
+const PEDE_MUDAR = /\b(?:mud[ae]|troc[ae]|troque|coloc[ae]|coloque|poe|bot[ae]|acrescent[ae]|adicion[ae]|inclui|inclua|atualiz[ae]|corrig[ei]|corrija|substitu[ia]|tir[ae]|remov[ae]|deslig[ae]|desligue|lig[ae]|ligue|ativ[ae]|desativ[ae]|escrev[ae]|reescrev[ae])\b/;
+/** Leu o arquivo, não mudou, e respondeu "deixei pronto, a porta ficou 8080". */
+export const disseQueMudou = (resposta: string, pedido: string): boolean => {
+  const [r, p] = [normalizar(resposta.replace(/```[\s\S]*?```/g, '')), normalizar(pedido).trim()];
+  return PEDE_MUDAR.test(p) && !PERGUNTA.test(p) && !SOBRE_ANTES.test(p) && !/\?\s*$/.test(r) && (ACAO.test(r) || PRONTA.test(r) || /\b(?:pronto|prontinho|ficou assim|ficaram assim|agora (?:esta|tem|usa))\b/.test(r));
+};
 export const SO_LEU = '(Aviso do app, que a pessoa não vê: neste pedido você só leu, e nenhum arquivo mudou. Se ela pediu para mudar o arquivo, mude agora com editar_arquivo ou criar_arquivo. Se não pediu, diga em uma frase que o arquivo ficou como estava.)';
 export const SO_LI = 'Corrigindo: eu só li. Nenhum arquivo mudou.';
 
