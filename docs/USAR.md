@@ -697,6 +697,23 @@ O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem cres
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
 
+### De olho em uma página
+
+Ele olha uma página da internet de tempos em tempos e avisa quando acontece o que você espera:
+
+- **Preço:** "me avisa quando loja.com/teclado baixar de 300 reais". Sem o valor, avisa a cada queda.
+- **Estoque:** "me avisa quando loja.com/teclado voltar ao estoque".
+- **Um texto:** "me avisa quando aparecer "Inscrições abertas" em site.com", ou quando sumir.
+- **Qualquer mudança:** "fica de olho em site.com/edital". Ele conta o que entrou e o que saiu.
+
+Com o endereço na frase, funciona até sem IA. Sem ele ("me avisa quando esse teclado baixar de 300 reais"), a IA procura a página antes.
+
+Olha de hora em hora, ou no tempo que você pedir, de 15 minutos a uma semana. São até 15 páginas, e a lista continua depois de fechar e abrir o app. Aberto, o que venceu é olhado em seguida. Antes de avisar, ele lê de novo três minutos depois, porque um preço errado por um instante não é promoção. O mesmo preço não vira aviso duas vezes.
+
+A lista aparece em **De olho**, no painel do dia. "O que você está vigiando?" conta tudo, e "para de vigiar o teclado" tira.
+
+O que não funciona: página que só aparece depois de entrar em uma conta, e loja que só mostra o preço depois de carregar. Ele diz isso na hora. Algumas lojas também recusam leitura automática: depois de oito tentativas, cada vez mais espaçadas, ele para e avisa. Quando o site não declara o preço, vale o primeiro escrito na página, e o aviso diz isso. Confira sempre antes de comprar.
+
 ### No celular
 
 Fale com ele pelo Telegram, de qualquer lugar. O PC precisa estar ligado, com o aplicativo aberto, nem que seja na bandeja.
