@@ -123,7 +123,7 @@ export function escolhaDada(p: Pergunta, { marcadas = [], resposta }: RespostaDa
 }
 
 /** Para a IA deste PC, que não tem a ferramenta. */
-export const TERMINE_COM_OPCOES = 'Quando a decisão for da pessoa e mudar o resultado, não adivinhe: escreva de 2 a 4 opções curtas em uma lista numerada, a que você recomenda primeiro, e termine com a pergunta "Qual você prefere?". Para um detalhe pequeno, escolha você e conte.';
+export const TERMINE_COM_OPCOES = 'Quando a decisão for da pessoa e mudar o resultado, não adivinhe: faça uma pergunta só: escreva de 2 a 4 respostas prontas e curtas em uma lista numerada, sem ponto de interrogação, a que você recomenda primeiro, e termine com a pergunta "Qual você prefere?". Para um detalhe pequeno, escolha você e conte.';
 
 /** O que uma resposta em texto deixou para a pessoa escolher. */
 export interface ParaEscolher { nomes: string[]; /** "Quais você quer?": dá para marcar mais de uma. */ varias?: true }
