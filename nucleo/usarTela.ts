@@ -56,6 +56,7 @@ const MAX_PASSOS = 40;
 const MAX_MS = 6 * 60_000;
 const MAX_CHAMADAS = 6;
 const MAX_ALVOS = 90;
+const SEM_IA_NO_NAVEGADOR = 'Para usar o navegador eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.';
 const CALMA = { clicar: 450, escrever: 250, tecla: 200, rolar: 300, arrastar: 400, trocar_janela: 350, abrir: 1500 } as Record<string, number>;
 
 const dentro = (a: Area, p: Lugar): boolean => p.x >= a.x && p.y >= a.y && p.x < a.x + a.l && p.y < a.y + a.a;
@@ -146,6 +147,8 @@ export class Operador {
     const soltar = () => void t.mexedor.soltar().catch(() => undefined);
     t.sinal.addEventListener('abort', soltar);
     try {
+      // Sem IA e sem um clique claro, a janela nem chega a abrir.
+      if (t.navegador && !t.pensar && !interpretarDireto(t.objetivo) && !interpretarDireto(t.pedido)) throw new ErroFerramenta(SEM_IA_NO_NAVEGADOR);
       await this.olhar();
       const frente = this.frente();
       this.visivel = t.mostrar.comecar(frente?.area ?? this.vista.area);
@@ -155,7 +158,7 @@ export class Operador {
       const direto = interpretarDireto(t.objetivo) ?? interpretarDireto(t.pedido);
       const fez = direto && await this.direto(direto);
       if (fez) return this.acabar(fez, true);
-      if (!t.pensar && t.navegador) throw new ErroFerramenta(direto?.fazer === 'clicar' ? `Não achei "${direto.nome}" na página do meu navegador.` : 'Para usar o navegador eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+      if (!t.pensar && t.navegador) throw new ErroFerramenta(direto?.fazer === 'clicar' ? `Não achei "${direto.nome}" na página do meu navegador.` : SEM_IA_NO_NAVEGADOR);
       if (!t.pensar) throw new ErroFerramenta(direto?.fazer === 'clicar' ? `Não achei "${direto.nome}" na janela da frente. Com uma IA ligada eu consigo procurar pela imagem.` : 'Para mexer na tela eu preciso de uma IA que entenda imagens. Escolha em Configurações, na aba Cérebro.');
       return await this.comIa();
     } catch (e) {
@@ -350,6 +353,7 @@ export class Operador {
         case 'trocar_janela': {
           const j = this.janelas[Math.trunc(Number(a.janela ?? a.aba)) - 1];
           if (!j) return { texto: `Não existe ${t.navegador ? 'aba' : 'janela'} com esse número.`, erro: true };
+          if (t.navegador && j.protegida) return { texto: 'Essa aba é particular da pessoa. Não mexa nela.', erro: true };
           t.contar(`Trocando para ${curto(j.titulo, 50)}`);
           await this.calma(() => t.mexedor.trazer(j.id));
           this.acoes++;

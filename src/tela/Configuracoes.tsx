@@ -733,6 +733,12 @@ function OpcoesDoGravador() {
   );
 }
 
+function BotoesDoNavegador() {
+  const [certeza, setCerteza] = useState(false);
+  if (certeza) return <p className="botoes"><span className="motivo">Saio de todas as contas abertas no meu navegador e apago os dados dos sites de lá. O Chrome e o Edge não mudam.</span><button type="button" autoFocus onClick={() => setCerteza(false)}>Deixar como está</button><button type="button" onClick={() => { acao('mostrar_navegador', { fazer: 'limpar' }); setCerteza(false); }}>Sair e limpar</button></p>;
+  return <p className="botoes"><button type="button" onClick={() => acao('mostrar_navegador', { fazer: 'abrir' })}>Abrir o meu navegador</button><button type="button" onClick={() => setCerteza(true)}>Sair das contas e limpar</button></p>;
+}
+
 function TelaAba() {
   const c = useEstado((s) => s.retrato!.config);
   const ia = useEstado((s) => s.retrato!.provedores.find((p) => p.id === s.retrato!.config.cerebro));
@@ -743,14 +749,14 @@ function TelaAba() {
     <div className="grade">
       <Chave nome="Deixar eu ver sua tela" dica={`${c.verTela && c.telaSempre ? 'Olho quando o assunto é a tela.' : 'Só fotografo quando você pede, e pergunto antes, a não ser com o "Permitir tudo" ligado.'} A foto não é guardada neste PC.`} ligada={c.verTela} aoMudar={(verTela) => configurar({ verTela })} />
       {c.verTela && <Chave nome="Ver sempre, sem perguntar" dica='Fale do que está na tela, como "o que é isso aqui?", e eu já olho. Entre um pedido e outro, não fotografo nada.' ligada={c.telaSempre} aoMudar={(telaSempre) => configurar({ telaSempre })} />}
-      {(c.verTela || c.verCamera || c.usarTela) && <p className="alerta">{ia?.grupo === 'local' ? `A foto vai para ${ia.nome}, no endereço que você configurou.` : `A foto vai para ${ia?.nome ?? 'a IA em uso'}, pela internet. Tudo que aparecer nela vai junto.`}</p>}
+      {(c.verTela || c.verCamera || c.usarTela || (noApp && c.usarNavegador)) && <p className="alerta">{ia?.grupo === 'local' ? `A foto vai para ${ia.nome}, no endereço que você configurou.` : `A foto vai para ${ia?.nome ?? 'a IA em uso'}, pela internet. Tudo que aparecer nela vai junto.`}</p>}
       <p className="dica">Peça "olha esse erro na minha tela" ou "acompanha minha tela", que vale por 10 minutos. "Para de ver a tela" encerra.</p>
       {temCamera && <Chave nome="Deixar eu olhar pela câmera" dica={c.cameraSempre ? 'Olho quando o assunto é você ou o que você mostra. A foto não é guardada neste PC.' : 'Peça "o que eu estou segurando?". Abro uma janelinha com a imagem, tiro uma foto e fecho. A foto não é guardada neste PC.'} ligada={c.verCamera} aoMudar={(verCamera) => configurar({ verCamera })} />}
       {temCamera && c.verCamera && <Chave nome="Deixar a câmera sempre ligada" dica={camera.etapa === 'esperando' ? camera.motivo : 'Fale de você ou do que está mostrando, e eu já vejo. Um aviso fica aceso no alto da janela. Nada é gravado, e entre um pedido e outro nenhuma imagem sai deste PC. Quando o OBS abrir, deixo a câmera para ele.'} ligada={c.cameraSempre} aoMudar={(cameraSempre) => configurar({ cameraSempre })} />}
       {temCamera && c.verCamera && c.cameraSempre && <Chave nome="Mostrar a minha imagem no canto da tela" dica="Como um espelho, por cima dos outros programas. Arraste para mudar de lugar. Ela some no modo jogo e enquanto a mãozinha usa a tela." ligada={c.cameraNaTela} aoMudar={(cameraNaTela) => configurar({ cameraNaTela })} />}
       {temCamera && <Chave nome="Deixar eu usar o mouse e o teclado" dica='Peça "clica em Salvar" ou "abre o YouTube e pausa o vídeo". Minha mãozinha aparece na tela e você vê tudo. Esc para na hora. Antes de enviar, apagar, instalar, comprar ou dar permissão, eu pergunto. Senha, cartão e captcha são sempre com você.' ligada={c.usarTela} aoMudar={(usarTela) => configurar({ usarTela })} />}
       {noApp && <Chave nome="Deixar eu usar o meu navegador" dica='Peça "no seu navegador, compara o preço desse teclado em três lojas". Abro uma janela só minha, e o seu mouse continua livre. Antes de enviar, comprar, baixar ou dar permissão, eu pergunto. Banco, senha, cartão e captcha são sempre com você.' ligada={c.usarNavegador} aoMudar={(usarNavegador) => configurar({ usarNavegador })} />}
-      {noApp && <p className="botoes"><button type="button" onClick={() => acao('mostrar_navegador', { fazer: 'abrir' })}>Abrir o meu navegador</button><button type="button" onClick={() => acao('mostrar_navegador', { fazer: 'limpar' })}>Sair das contas e limpar</button></p>}
+      {noApp && <BotoesDoNavegador />}
       <OpcoesDoGravador />
       <OpcoesDaLegenda />
       <OpcoesDaMao />
