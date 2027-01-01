@@ -6,7 +6,7 @@ import type { Computador } from '../../nucleo/ferramentas/pc';
 import { normalizar } from '../../nucleo/texto';
 import type { EstadoPc } from '../../nucleo/tipos';
 import { iniciar, rodar } from '../processos';
-import { instalados, type Programa } from '../programasInstalados';
+import { ListaDeProgramas, type Programa } from '../programasInstalados';
 import { homedir } from 'node:os';
 
 const REMOVEDOR = /\b(?:uninstall|desinstalar|remover|remove)\b/i;
@@ -67,9 +67,10 @@ export function escolherPrograma(lista: Programa[], pedido: string, onde = 'no m
 }
 
 export class PcDeVerdade implements Computador {
-  private programas: { quando: number; lista: Programa[] } | null = null;
+  private readonly programas: ListaDeProgramas;
   private antes = cpus();
   private semGpu = 0;
+  constructor(ler?: () => Promise<Programa[]>) { this.programas = new ListaDeProgramas(ler); }
 
   /** Entrega ao sistema sem esperar: o explorer.exe devolve código 1 mesmo quando dá certo. */
   private soltar(programa: string, args: string[]): Promise<void> {
@@ -100,10 +101,8 @@ export class PcDeVerdade implements Computador {
     return this.soltar('xdg-open', ['trash:///']);
   }
 
-  private async instalados(): Promise<Programa[]> {
-    if (!this.programas || Date.now() - this.programas.quando > 5 * 60_000) this.programas = { quando: Date.now(), lista: await instalados() };
-    return this.programas.lista;
-  }
+  /** Deixa a lista de programas pronta antes do primeiro "abre o...". */
+  aquecer(): void { this.programas.aquecer(); }
 
   private async abrir(p: Programa): Promise<string> {
     if (process.platform === 'darwin') await rodar('open', [p.id]);
@@ -114,10 +113,10 @@ export class PcDeVerdade implements Computador {
   }
 
   async abrirPrograma(nome: string): Promise<string> {
-    const lista = await this.instalados();
-    if (process.platform !== 'darwin') return this.abrir(escolherPrograma(lista, nome, ONDE));
+    const escolher = (): Promise<Programa> => this.programas.procurar((lista) => escolherPrograma(lista, nome, ONDE));
+    if (process.platform !== 'darwin') return this.abrir(await escolher());
     let p: Programa;
-    try { p = escolherPrograma(lista, nome, ONDE); } catch (e) {
+    try { p = await escolher(); } catch (e) {
       // O Mac ainda acha pelo nome traduzido, e em pastas que eu não olho.
       if (!/^[\p{L}\p{N} ._-]+$/u.test(nome) || nome.startsWith('-')) throw e;
       return rodar('open', ['-a', nome]).then(() => nome, () => { throw e; });
@@ -127,7 +126,7 @@ export class PcDeVerdade implements Computador {
 
   /** "Abre o Spotify" com ele instalado. Só com o nome igual: "Claude" não pode abrir "Claude Code". */
   async abrirInstalado(nome: string): Promise<string | null> {
-    const p = (await this.instalados()).find((x) => simples(x.nome) === simples(nome));
+    const p = await this.programas.seJaSei((x) => simples(x.nome) === simples(nome));
     return p ? this.abrir(p) : null;
   }
 

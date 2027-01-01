@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { interpretar } from '../nucleo/intencoes';
 import { escolherPrograma } from '../servidor/ferramentas/computador';
-import { lerDesktop, noLinux, noMac } from '../servidor/programasInstalados';
+import { lerDesktop, ListaDeProgramas, noLinux, noMac } from '../servidor/programasInstalados';
 
 const raiz = mkdtempSync(join(tmpdir(), 'menoli-programas-'));
 afterAll(() => rmSync(raiz, { recursive: true, force: true }));
@@ -34,6 +34,32 @@ describe('o que está instalado', () => {
     const lista = await noMac([p]);
     expect(escolherPrograma(lista, 'chrome')).toEqual({ nome: 'Google Chrome', id: join(p, 'Google Chrome.app') });
     expect(() => escolherPrograma(lista, 'discorde', 'neste computador')).toThrow('Não achei o programa "discorde" neste computador. Você quis dizer "Discord"?');
+  });
+});
+
+describe('a lista guardada', () => {
+  const spotify = { nome: 'Spotify', id: 's' };
+  const eSpotify = (p: { nome: string }) => p.nome === 'Spotify';
+  it('lê uma vez, e quem chega junto espera a mesma leitura', async () => {
+    const ler = vi.fn(async () => [spotify]);
+    const l = new ListaDeProgramas(ler);
+    l.aquecer();
+    expect(await Promise.all([l.seJaSei(eSpotify), l.procurar((x) => x[0]), l.seJaSei(eSpotify)])).toEqual([spotify, spotify, spotify]);
+    l.aquecer();
+    expect(ler).toHaveBeenCalledTimes(1);
+  });
+  it('sistema lento ou com erro não segura o pedido', async () => {
+    const lento = new ListaDeProgramas(() => new Promise(() => undefined), 20);
+    expect(await lento.seJaSei(eSpotify)).toBeNull();
+    expect(await new ListaDeProgramas(async () => { throw new Error('PowerShell'); }).seJaSei(eSpotify)).toBeNull();
+  });
+  it('o que foi instalado agora aparece: não achou, lê de novo', async () => {
+    let lista = [{ nome: 'OBS', id: 'o' }];
+    const l = new ListaDeProgramas(async () => lista);
+    await l.procurar((x) => escolherPrograma(x, 'obs'));
+    lista = [...lista, spotify];
+    expect(await l.procurar((x) => escolherPrograma(x, 'spotify'))).toEqual(spotify);
+    await expect(l.procurar((x) => escolherPrograma(x, 'xyzabc'))).rejects.toThrow('Não achei');
   });
 });
 

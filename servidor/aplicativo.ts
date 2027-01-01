@@ -365,6 +365,8 @@ export class Aplicativo {
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
     this.pc = o.pc ?? new PcDeVerdade();
+    // No Windows, ler o menu Iniciar leva segundos: melhor já saber quando pedirem o primeiro programa.
+    if (!o.pc && process.platform === 'win32') setTimeout(() => this.pc.aquecer(), 20_000).unref();
     this.escritorio = new EscritorioDoPc({ endereco: () => deposito.ler().config.escritorio.endereco, abrirNavegador: async (url) => { await this.pc.abrirEndereco(url); }, nomes: nomesDestePc() });
     const pastaVozes = () => deposito.ler().config.voz.pastaModelos || join(o.pastaDados, 'vozes');
     const mudou = () => this.emitir({ tipo: 'vozes', vozes: this.vozes.estado(), estudio: this.estadoEstudio() });

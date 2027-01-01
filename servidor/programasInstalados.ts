@@ -52,3 +52,34 @@ function semRepetir<T>(lista: T[], chave: (x: T) => string): T[] {
 }
 
 export const instalados = (): Promise<Programa[]> => (process.platform === 'win32' ? noWindows() : process.platform === 'darwin' ? noMac() : noLinux());
+
+const VALE_MS = 5 * 60_000;
+/** Na primeira vez, o PowerShell pode levar segundos. Quem pediu "abre o YouTube" não espera mais que isto. */
+const ESPERA_MS = 3000;
+
+/** A lista fica guardada e se renova por trás: ler o menu Iniciar leva de um a vários segundos, e abrir um programa não pode esperar. */
+export class ListaDeProgramas {
+  private lista: Programa[] | null = null;
+  private quando = 0;
+  private lendo: Promise<Programa[]> | null = null;
+  constructor(private readonly ler: () => Promise<Programa[]> = instalados, private readonly esperaMs = ESPERA_MS) {}
+
+  private reler(): Promise<Programa[]> {
+    return this.lendo ??= this.ler().then((l) => { this.lista = l; this.quando = Date.now(); return l; }).finally(() => { this.lendo = null; });
+  }
+  aquecer(): void { if (Date.now() - this.quando > VALE_MS) void this.reler().catch(() => undefined); }
+
+  /** Procura no que já sei. Se não está lá, pode ter sido instalado agora: leio de novo e procuro outra vez. */
+  async procurar<T>(achar: (lista: Programa[]) => T): Promise<T> {
+    const tinha = this.lista;
+    if (!tinha) return achar(await this.reler());
+    try { const r = achar(tinha); this.aquecer(); return r; } catch { return achar(await this.reler()); }
+  }
+
+  /** Nulo também quando a lista ainda não chegou: quem chama tem outro caminho. */
+  async seJaSei(serve: (p: Programa) => boolean): Promise<Programa | null> {
+    if (this.lista) this.aquecer();
+    const lista = this.lista ?? await Promise.race([this.reler().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), this.esperaMs).unref?.())]);
+    return lista?.find(serve) ?? null;
+  }
+}
