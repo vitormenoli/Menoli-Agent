@@ -163,6 +163,15 @@ describe('no disco', () => {
     expect(await outro.desfazer!()).toBe('Tirei o miniapp água 2. Mandei a página para a Lixeira.');
     expect([deposito.ler().miniapps.length, lixo]).toEqual([1, [[join(casa, 'Documents', 'Miniapps', 'água 2')]]]);
   });
+  it('página que não roda volta para a IA arrumar, e na terceira entra com o aviso', async () => {
+    const quebrada = { nome: 'Cronômetro', html: '<b id="t">0</b><script>\nlet n = 0;\n<button>Iniciar</button>\n</script>' }, pede = (pedido: string) => fazer('criar_miniapp', quebrada, { origem: 'ia', pedido });
+    for (let i = 0; i < 2; i++) await expect(pede('faz um cronômetro')).rejects.toThrow('Não criei, porque a página não funciona assim:\n- Há HTML dentro do <script>, na linha 3');
+    expect([deposito.ler().miniapps, existsSync(join(casa, 'Documents', 'Miniapps'))]).toEqual([[], false]);
+    const r = await pede('faz um cronômetro');
+    expect(r.texto).toContain('Criei o miniapp Cronômetro. Mas a página tem um defeito que eu não consegui arrumar: Há HTML dentro');
+    expect(r.paraIa).toContain('não diga que está pronto');
+    await expect(pede('outro pedido')).rejects.toThrow('Não criei');
+  });
   it('o que a IA cria aparece pela resposta, e não por cima do que a pessoa faz', async () => {
     await fazer('criar_miniapp', { nome: 'Placar', html: '<b>1</b>' }, { origem: 'ia' });
     expect(emitiu).toEqual([]);
