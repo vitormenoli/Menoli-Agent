@@ -1,5 +1,5 @@
 import { pesquisarAFundo } from '../aFundo';
-import { querComparar } from '../comparar';
+import { escreverOpcoes, MIN_OPCOES, produtosDe, querComparar } from '../comparar';
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Pagina } from '../internet';
 import { videoDoYoutube } from '../midia';
@@ -26,9 +26,13 @@ const nomeDoArquivo = (titulo: string): string => titulo.replace(/[<>:"/\\|?*\u0
 const linha = (t: string, max: number) => t.replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** Um modelo pequeno fica pesquisando de novo no lugar de montar a comparação. */
-const COMPARE = 'A pessoa quer comparar para comprar. Com duas ou mais páginas de produto abaixo, chame comparar_compra agora: ela lê o preço em cada loja e mostra a tabela. Só pesquise de novo se abaixo não houver dois produtos.';
+const COMPARE = 'A pessoa quer comparar para comprar. Com duas ou mais páginas de produto abaixo, chame comparar_compra agora: ela lê o preço em cada loja e mostra a tabela, e você não precisa abrir as lojas. O que a pessoa não disse, como o orçamento, pergunte depois da tabela. Só pesquise de novo se abaixo não houver dois produtos.';
+
+/** Depois de tantas pesquisas para comparar, com produtos na mão, pesquisar mais é dar voltas. */
+const PESQUISAS_PARA_COMPARAR = { local: 2, nuvem: 6 };
 
 export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
+  let compra: { de: string; vezes: number; achados: Array<{ titulo: string; endereco: string }> } = { de: '', vezes: 0, achados: [] };
   /** Endereços que a IA pode abrir sozinha nesta conversa: vieram da pesquisa ou já foram abertos. */
   let conversa = -1;
   let conhecidos = new Set<string>();
@@ -51,16 +55,26 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
           await rede.abrirPesquisa(termo);
           return { texto: `Abri a pesquisa de ${termo} no navegador.` };
         }
+        const comparando = ctx.origem === 'ia' && querComparar(ctx.pedido);
+        if (comparando) {
+          const de = `${ctx.conversa}|${ctx.pedido}`, produtos = compra.de === de ? produtosDe(compra.achados) : [];
+          if (compra.de !== de) compra = { de, vezes: 0, achados: [] };
+          const local = provedorPorId(ctx.deposito.ler().config.cerebro)?.grupo === 'local';
+          const limite = PESQUISAS_PARA_COMPARAR[local ? 'local' : 'nuvem'];
+          if (++compra.vezes > limite * 3) throw new ErroFerramenta('Você já pesquisou demais para esta comparação. Responda agora com o que achou, e diga o que faltou.');
+          if (compra.vezes > limite && produtos.length >= MIN_OPCOES) throw new ErroFerramenta(`Você já pesquisou o bastante para comparar. Chame comparar_compra agora, com estas opções, e escreva bom: e ruim: no fim de cada linha com o que você leu:\n${escreverOpcoes(produtos)}`);
+        }
         const r = await rede.buscar(termo, ctx.sinal);
         const achados = r.achados.filter((x) => enderecoSeguro(x.endereco)).slice(0, 8).map((x) => ({ titulo: linha(x.titulo, 160) || x.endereco, endereco: enderecoSeguro(x.endereco)!.href, resumo: linha(x.resumo, 600) }));
         const nota = r.quem === 'wikipedia' ? `${r.falhou ? `${r.falhou} ` : ''}Procurei só na Wikipédia. Diga isso à pessoa e ofereça abrir a pesquisa no navegador, com a ferramenta pesquisar.` : '';
         if (!achados.length) return { texto: `Não achei nada sobre ${termo}. ${nota}`.trim(), resumo: `Nada sobre ${termo}` };
         conhecer(ctx.conversa, achados.map((x) => x.endereco));
+        if (comparando) compra.achados.push(...achados);
         return {
           texto: [`Resultados de ${NOMES_BUSCADORES[r.quem]} para "${termo}". As fontes já aparecem na tela: não leia endereços em voz alta.`, nota, ...achados.map((x, i) => `${i + 1}. ${x.titulo}\n${x.endereco}\n${x.resumo}`)].filter(Boolean).join('\n\n'),
           fala: `Achei ${achados.length} ${achados.length === 1 ? 'resultado' : 'resultados'}. O primeiro é ${achados[0]!.titulo}. Os links estão na tela.`,
           resumo: `${termo}, com ${NOMES_BUSCADORES[r.quem]}`, externo: true,
-          ...(ctx.origem === 'ia' && querComparar(ctx.pedido) ? { notaDoApp: COMPARE } : {}),
+          ...(comparando ? { notaDoApp: COMPARE } : {}),
           fontes: achados.map(({ titulo, endereco }) => ({ titulo, endereco })),
         };
       },

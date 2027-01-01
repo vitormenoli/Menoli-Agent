@@ -39,7 +39,7 @@ import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
 import { avisoDeAgente, paraAIa, paraATela, somarUso, type ConversaGuardada, type Conversas } from './conversas';
 import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, PERGUNTAR, resumoDaEscolha, semInterrogacao, TERMINE_COM_OPCOES, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
-import type { Comparacao } from './comparar';
+import { escreverOpcoes, MIN_OPCOES, produtosDe, querComparar, tituloDaCompra, type Comparacao } from './comparar';
 import type { Fechamento } from './fechamento';
 import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
@@ -178,7 +178,7 @@ const outraConversa = (): number => ++conversasAteAqui;
 const CHAMADA = 'chamada_por_voz';
 const PRAZO_DO_RESUMO = 180_000;
 
-interface Turno { id: string; /** O que a pessoa acrescentou e a IA ainda não leu. Só existe enquanto ela trabalha e ainda aceita mais. */ recados?: string[]; /** Tudo que ela acrescentou neste pedido. */ juntados?: string[]; /** A última comparação de compra deste pedido. */ comparacao?: Comparacao; fechamento?: Fechamento; /** O que já foi e voltou neste pedido, para a pergunta rápida. */ conversa?: Mensagem[]; /** Começou sozinho, porque um comando acabou. */ depois?: true; /** Quantas perguntas com opções ele já fez neste pedido. */ perguntas?: number; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** Na nuvem, o que este pedido deixou para baixar. */ entregas?: Entrega[]; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** O que a pessoa acrescentou e a IA ainda não leu. Só existe enquanto ela trabalha e ainda aceita mais. */ recados?: string[]; /** Tudo que ela acrescentou neste pedido. */ juntados?: string[]; /** A última comparação de compra deste pedido. */ comparacao?: Comparacao; /** O app já tentou comparar no lugar da IA. */ comparei?: true; fechamento?: Fechamento; /** O que já foi e voltou neste pedido, para a pergunta rápida. */ conversa?: Mensagem[]; /** Começou sozinho, porque um comando acabou. */ depois?: true; /** Quantas perguntas com opções ele já fez neste pedido. */ perguntas?: number; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** Na nuvem, o que este pedido deixou para baixar. */ entregas?: Entrega[]; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 const SEM_MEMORIA = 'Esta conversa é temporária: você não lê nem guarda nada na memória. Se a pessoa perguntar algo sobre ela que não está nesta conversa, diga isso em uma frase e pare. Não procure em arquivos, na tela nem na internet.';
 const PENSOU_DEMAIS = '(Aviso do app, que a pessoa não vê: você pensou até acabar o espaço, e nada saiu. Faça agora o próximo passo do pedido, com a ferramenta certa, ou responda.)';
@@ -1402,6 +1402,16 @@ export class Assistente {
           fala = '';
           continue;
         }
+        // Pesquisou produtos e respondeu sem a tabela. O preço quem lê é o app, então ele mesmo compara.
+        const comparou = dito === null && n < passos - 1 ? await this.compararPorEla(turno, texto, ferramentas) : null;
+        if (turno.controle.signal.aborted) return null;
+        if (comparou) {
+          conversa.push({ papel: 'assistente', texto: passo.texto || 'Pesquisei.', chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: `(Aviso do app, que a pessoa não vê: você pesquisou e não chamou comparar_compra, então eu chamei com os produtos que a pesquisa achou.)\n\n${semNota(this.paraIa(comparou))}` });
+          if (passo.texto.trim() && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
+          feito = comparou.texto;
+          agiu = true;
+          continue;
+        }
         // Os modelos pequenos às vezes dizem "pronto, mudei" sem mudar nada. O app sabe, e dá mais uma chance.
         // Com um anexo, "arruma isso" é sobre o texto, e a resposta já é o que foi pedido.
         if (dito === null && !agiu && !turno.solto && !turno.erro && !turno.plano && disseQueFez(fala, turno.anexos.length || turno.imagens.length ? '' : texto)) {
@@ -1504,6 +1514,9 @@ export class Assistente {
     }
     if (turno.controle.signal.aborted) return null;
     if (fimDaMeta) return { texto: fimDaMeta, por: this.d.nomeProvedor(fila[0]!), quem: fila[0]!, uso };
+    const comparou = await this.compararPorEla(turno, texto, ferramentas);
+    if (turno.controle.signal.aborted) return null;
+    if (comparou) return { texto: [dito, fala, comparou.texto].filter(Boolean).join('\n\n'), por: this.d.nomeProvedor(fila[0]!), quem: fila[0]!, uso };
     return { texto: `${dito || fala ? `${[dito, fala].filter(Boolean).join('\n\n')}\n\n` : ''}Parei aqui para não ficar dando voltas. Quer que eu continue?`, uso };
   }
 
@@ -1594,6 +1607,16 @@ export class Assistente {
     this.guardar(turno, turno.pedido || '(pedido)', texto);
     this.responder(turno, texto);
     this.cancelar();
+  }
+
+  /** A comparação que a IA devia ter montado, com as páginas de produto que a pesquisa achou. Uma vez por pedido. */
+  private async compararPorEla(turno: Turno, pedido: string, podem: readonly Ferramenta[]): Promise<Awaited<ReturnType<Assistente['conferirEUsar']>> | null> {
+    if (turno.comparacao || turno.comparei || turno.plano || turno.solto || turno.negadas.length || !turno.fontes || !querComparar(pedido) || !podem.some((f) => f.nome === 'comparar_compra')) return null;
+    const produtos = produtosDe(turno.fontes).slice(0, 6);
+    if (produtos.length < MIN_OPCOES) return null;
+    turno.comparei = true;
+    const r = await this.usar(turno, 'comparar_compra', { titulo: tituloDaCompra(pedido), opcoes: escreverOpcoes(produtos) });
+    return r.erro ? null : r;
   }
 
   private paraIa(r: { texto: string; paraIa?: string; notaDoApp?: string; externo?: boolean }): string {
