@@ -30,6 +30,7 @@ import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
 import { Bloco } from './Texto';
 import { Campo, Chave, Escolha, Janela, Lista, Medidor, megas, Texto } from './Pecas';
+import { OndeRoda } from './OndeRoda';
 import { Servidor } from './Servidor';
 import { AtalhosDoTeclado } from './Teclas';
 import { EsteCelular, VozDoCelular } from './EsteCelular';
@@ -955,19 +956,22 @@ function SemCensura() {
   );
 }
 
-const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], conectores: ['Conectores', Conectores], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], livre: ['Sem censura', SemCensura] } as const;
+const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['Aparência', Aparencia], permissoes: ['Permissões', Permissoes], agentes: ['Arquivos e agentes', ArquivosEAgentes], equipe: ['Seus agentes', Equipe], conectores: ['Conectores', Conectores], tela: ['Tela', TelaAba], plugins: ['Plugins', PluginsAba], memoria: ['Memória', Memoria], habilidades: ['Habilidades', Habilidades], celular: ['Celular', Celular], onde: ['PC ou nuvem', OndeRoda], livre: ['Sem censura', SemCensura] } as const;
 /** O que é do computador não aparece no celular. */
 const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], meu_pc: ['Meu PC', MeuPcAba], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
 
+/** A demonstração não está em um PC nem em um servidor. */
+const { onde: _ondeDemo, ...NA_DEMONSTRACAO } = ABAS;
 /** Em um servidor não há tela nem câmera, e aparece quem pode entrar. */
-const { tela: _tela, livre: _livre, ...COMUNS } = ABAS;
+const { tela: _tela, livre: _livre, onde: _onde, ...COMUNS } = ABAS;
 const NA_NUVEM = { ...COMUNS, servidor: ['Servidor', Servidor] } as const;
 
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba);
   const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
   const nuvem = useEstado((s) => s.retrato?.nuvem === true);
-  const abas: Partial<Record<string, readonly [string, React.ComponentType]>> = noCelular ? NO_CELULAR : nuvem ? NA_NUVEM : ABAS;
+  const demonstracao = useEstado((s) => s.retrato?.demonstracao === true);
+  const abas: Partial<Record<string, readonly [string, React.ComponentType]>> = noCelular ? NO_CELULAR : nuvem ? NA_NUVEM : demonstracao ? NA_DEMONSTRACAO : ABAS;
   const Conteudo = (abas[aba] ?? ABAS.cerebro)[1];
   return (
     <Janela titulo="Configurações">

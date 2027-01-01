@@ -10,6 +10,7 @@ import { giro } from './cena/giro';
 import { contarParaLegenda } from './resumoLegenda';
 import { ligarBarra } from './resumoBarra';
 import { contarParaMini } from './resumoMini';
+import { contarNuvem } from './nuvem';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
@@ -25,6 +26,7 @@ window.menoliApp?.aoAlternarEscuta(() => voz.alternarEscuta());
 if (window.menoliApp) {
   let antes = '';
   let via = false;
+  if (window.menoliApp.nuvem) contarNuvem(window.menoliApp.nuvem.contar);
   if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
   if (window.menoliApp.barra) ligarBarra(voz, window.menoliApp.barra);
   if (window.menoliApp.contarLegenda) contarParaLegenda(window.menoliApp.contarLegenda);

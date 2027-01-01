@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'letra', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'notificacoes', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'usar_navegador', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela', 'atalho'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'letra', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'notificacoes', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'usar_navegador', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela', 'atalho', 'onde_roda'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -185,6 +185,11 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (jeito) return { acao: 'ajustar', args: { opcao: 'jeito', valor: jeito.slice(0, 120) } };
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
+
+  // "Cria um backup na nuvem" é outra coisa: aqui a frase inteira é sobre onde ele roda.
+  const AQUI = '(?:n?este (?:pc|computador)|(?:n?o|para o|pro) meu (?:pc|computador)|localmente)';
+  if (new RegExp(`^(?:(?:volta|volte|voltar) (?:a (?:rodar|usar) )?(?:para |pra |a )?|(?:rod(?:a|e|ar)|fi(?:ca|que|car)) (?:so )?|us(?:a|e|ar) (?:voce |o menoli )?(?:so )?)${AQUI}$|^(?:desliga|desligue|para de usar|pare de usar) (?:a nuvem|o (?:menoli|assistente) da nuvem)$`).test(n)) return ajuste('onde_roda', 'neste PC');
+  if (/^(?:(?:quero |como )?(?:te )?(?:us(?:a|e|ar|o)|rod(?:a|e|ar|o)|coloc(?:a|ar|o)|hosped(?:a|ar|o)) (?:voce |o menoli )?na nuvem|(?:como )?(?:eu )?(?:te )?hosped(?:ar|o)(?: (?:voce|o menoli))?(?: (?:de graca|na nuvem))*|(?:abre|abra|abrir) o (?:menoli|assistente) da nuvem)$/.test(n)) return ajuste('onde_roda', 'nuvem');
 
   // "Usa o seu navegador e compra pão" é um pedido; "pode usar o seu navegador" é uma permissão.
   const NAVEGADOR = '(?:n?o )?(?:seu (?:proprio )?navegador|navegador d(?:o|a) (?:menoli|assistente))';
