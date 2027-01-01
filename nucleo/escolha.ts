@@ -36,7 +36,6 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:procurar_texto|achar_por_padrao|ver_mudancas)$/, ['ler_arquivo']],
   [/^gravar_commit$/, ['ver_mudancas']],
   [/^editar_imagem$/, ['ver_imagem']],
-  [/^usar_navegador$/, ['mostrar_navegador']],
   [/^tirar_print$/, ['ver_imagem', 'editar_imagem']],
   [/^gravar_tela$/, ['parar_de_gravar']],
   [/^(?:concluir|apagar)_tarefa$/, ['listar_tarefas']],

@@ -48,10 +48,10 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
   };
   return [{
     nome: 'usar_navegador', titulo: 'Usar o navegador do Menoli', grupo: 'tela', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', sigilosa: true, sai: true,
-    descricao: 'Entra em sites e mexe neles em uma janela própria, sem usar o mouse da pessoa: procura, clica, preenche formulário, compara e lê o que só aparece clicando. Prefira a usar_tela para tudo que é em site. Só tem os logins feitos nessa janela. Para só ler uma página ou pesquisar, use ler_pagina e pesquisar_na_web.',
+    descricao: 'Entra em sites em uma janela própria, sem o mouse da pessoa: clica, preenche, compara e lê o que só aparece clicando. Em site, prefira a usar_tela. Só tem os logins feitos nela. Para só ler ou pesquisar, use ler_pagina e pesquisar_na_web.',
     parametros: esquema({
-      objetivo: { type: 'string', description: 'O que deve estar feito ou respondido no fim, com todos os detalhes que a pessoa deu', maxLength: 1500 },
-      endereco: { type: 'string', description: 'Onde começar, se a pessoa disse ou se já apareceu na conversa', maxLength: 2000 },
+      objetivo: { type: 'string', description: 'O resultado esperado, com todos os detalhes que a pessoa deu', maxLength: 1500 },
+      endereco: { type: 'string', description: 'Se ela disse ou já apareceu na conversa', maxLength: 2000 },
     }, ['objetivo']),
     liberada: (_a, c, { pedido, externo }) => c.usarNavegador && (!externo || pediuNavegador(pedido)),
     // A primeira vez pergunta sempre, até com "Permitir tudo": a pessoa precisa saber que esta janela existe e o que sai dela.

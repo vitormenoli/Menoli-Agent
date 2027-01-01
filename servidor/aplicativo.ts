@@ -1002,7 +1002,9 @@ export class Aplicativo {
   /** Com jogo ou gravação, a placa é deles até a pessoa mandar o pedido. */
   private adiantarIa(texto: string): void {
     const { config } = this.o.deposito.ler();
-    if (config.cerebro !== 'ollama' || !soDestePc(config.provedores.ollama?.url || provedorPorId('ollama')!.url)) return;
+    const { url, modelo } = { url: '', modelo: '', ...config.provedores.ollama };
+    // Um modelo "cloud" passa pelo Ollama deste PC, mas roda fora dele e gasta a cota.
+    if (config.cerebro !== 'ollama' || !soDestePc(url || provedorPorId('ollama')!.url) || /[:-]cloud$/.test(modelo)) return;
     this.rascunho = texto;
     // De tempos em tempos, e não depois da última tecla: quem digita sem parar só pararia no Enter.
     this.esperaIa ??= setTimeout(() => {
