@@ -28,22 +28,36 @@ emulador=$!
 
 ligado() { [ "$(timeout 20 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 
+# Ligado e já com quem instala os aplicativos: ele demora mais do que o aviso de que o Android começou.
+pronto() { ligado && timeout 20 "$adb" shell service check package 2>/dev/null | grep -q ': found'; }
+
 # A máquina do GitHub é lenta para desenhar a tela, e em 5 segundos o Android já diz que o aplicativo travou.
 # O aviso cobre a tela no meio do teste. Este número multiplica a espera do sistema, que só o lê ao começar.
+# Virar root derruba a conversa com o celular, às vezes no meio do comando: por isso ele tenta de novo, e o número só
+# entra com o sistema já parado. Com o número lá, falta só ligar.
 com_paciencia() {
-  "$adb" root >/dev/null 2>&1 || return 0
-  sleep 3
-  timeout 30 "$adb" wait-for-device || return 0
-  "$adb" shell 'setprop ro.hw_timeout_multiplier 10; setprop sys.boot_completed 0; stop; start' || return 0
-  for _ in $(seq 1 90); do
-    ligado && break
-    sleep 2
+  "$adb" root >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5; do
+    sleep 3
+    timeout 30 "$adb" wait-for-device || continue
+    timeout 60 "$adb" shell '[ "$(getprop ro.hw_timeout_multiplier)" = 10 ] || { setprop sys.boot_completed 0; stop; setprop ro.hw_timeout_multiplier 10; }; start' && break
   done
-  echo "Paciência do sistema: $("$adb" shell getprop ro.hw_timeout_multiplier | tr -d '\r') vezes. Ligado: $("$adb" shell getprop sys.boot_completed | tr -d '\r')."
+  esperar_pronto
+  echo "Paciência do sistema: $("$adb" shell getprop ro.hw_timeout_multiplier | tr -d '\r') vezes."
   "$adb" unroot >/dev/null 2>&1 || true
   sleep 3
   timeout 30 "$adb" wait-for-device || true
   sleep 10
+  esperar_pronto
+}
+esperar_pronto() {
+  for _ in $(seq 1 90); do
+    pronto && return 0
+    sleep 2
+  done
+  echo "O Android não voltou a ligar."
+  tail -50 /tmp/emulador.log
+  exit 1
 }
 
 for _ in $(seq 1 150); do
