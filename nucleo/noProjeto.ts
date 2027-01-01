@@ -1,10 +1,10 @@
 import { normalizar } from './texto';
 
-/** Dois trabalhos de código que sempre começam do mesmo jeito: conhecer um projeto e escrever o guia dele, e revisar o que mudou. */
-export type FazNoProjeto = 'iniciar' | 'revisar';
+/** Trabalhos de código que sempre começam do mesmo jeito: conhecer um projeto e escrever o guia dele, revisar o que mudou e gravar o commit. */
+export type FazNoProjeto = 'iniciar' | 'revisar' | 'commit';
 export interface PedidoNoProjeto { fazer: FazNoProjeto; /** O que a pessoa disse junto: uma pasta, um foco. */ resto: string }
 
-const BARRA: Array<[RegExp, FazNoProjeto]> = [[/^\s*\/(?:iniciar?|init)(?:\s+([\s\S]*))?$/i, 'iniciar'], [/^\s*\/(?:revisar?|review)(?:\s+([\s\S]*))?$/i, 'revisar']];
+const BARRA: Array<[RegExp, FazNoProjeto]> = [[/^\s*\/(?:iniciar?|init)(?:\s+([\s\S]*))?$/i, 'iniciar'], [/^\s*\/(?:revisar?|review)(?:\s+([\s\S]*))?$/i, 'revisar'], [/^\s*\/commit(?:ar)?(?:\s+([\s\S]*))?$/i, 'commit']];
 const ESCREVE_GUIA = /^(?:por favor )?(?:cri[ae]|criar|faz|faca|fazer|escrev[ae]|escrever|ger[ae]|gerar|mont[ae]|montar|atualiz[ae]|atualizar|melhor[ae]|melhorar) (?:um |o |uma |esse |este )?(?:arquivo )?(?:agents|claude|menoli)\.md(?=[.!?]?$| (?:d[aeo]|dest[ea]|dess[ea]|para|pra|n[ao]|nest[ea]|ness[ea]) )/;
 const REVISA = '(?:revis[ae]|revisar|confer[ei]|confere|conferir|analis[ae]|analisar|da uma (?:olhada|revisada) (?:n[ao]s?|em)|faz (?:um |uma )?(?:code review|revisao)(?: d[aeo]s?)?|procur[ae] (?:erros?|bugs?|problemas?) (?:n[ao]s?|em))';
 const DO_CODIGO = '(?:mudancas?|alteracoes|alteracao|diff|commits?|branch|codigo que (?:eu )?(?:mudei|escrevi|alterei|fiz)|o que (?:eu )?(?:mudei|alterei) (?:no|nesse|neste) (?:codigo|projeto|repositorio)|pull request)';
@@ -24,7 +24,7 @@ export function pedidoNoProjeto(texto: string): PedidoNoProjeto | null {
 
 /** O pedido que a IA lê. O que a pessoa escreveu vai inteiro. */
 export const falaDoPedido = (p: PedidoNoProjeto): string => {
-  const pedido = p.fazer === 'iniciar' ? 'Escreva o AGENTS.md deste projeto.' : 'Revise o que mudou no código deste projeto.';
+  const pedido = { iniciar: 'Escreva o AGENTS.md deste projeto.', revisar: 'Revise o que mudou no código deste projeto.', commit: 'Grave um commit com o que mudou neste projeto.' }[p.fazer];
   return p.resto ? `${pedido} ${p.resto}` : pedido;
 };
 
@@ -34,6 +34,8 @@ export const semPasta = (p: FazNoProjeto): string => `Em qual pasta? Entre em um
 export const NADA_A_CORRIGIR = 'Nada para corrigir';
 export const temOQueCorrigir = (resposta: string): boolean => !normalizar(resposta).replace(/^[^a-z]+/, '').startsWith(normalizar(NADA_A_CORRIGIR));
 export const CORRIJA = 'Corrija no código o que você apontou na revisão.';
+
+export const MODO_COMMIT = `A pessoa quer um commit do que mudou. Neste pedido você só lê o código e grava o commit. Comece por ver_mudancas, sem nada em qual. Se nada mudou, diga isso e pare. Se a lista diz que já há arquivos preparados, o commit é só deles: deixe arquivos vazio. Se não, ponha em arquivos os da mudança, um por linha, e deixe de fora o que parece senha, chave, rascunho ou arquivo gerado. Se ela disse o que entra ou o que escrever, siga. A mensagem segue o idioma e o jeito dos últimos commits: uma linha curta com o que muda e, só se precisar, uma linha vazia e o porquê. Conte só o que está na mudança, sem o seu nome. Depois chame gravar_commit uma vez: o app mostra tudo e espera o sim dela. Se ela disser não, pare e pergunte o que mudar. Você não envia para a internet: se ela pediu isso, diga que o commit está pronto e que ela pode pedir "dá um git push". No fim, diga em até duas frases a mensagem, quantos arquivos entraram e o que ficou de fora.`;
 
 export const MODO_REVISAR = `A pessoa quer uma revisão do código que mudou. Neste pedido você não muda nada: o app recusa. Comece por ver_mudancas: sem nada dito, as mudanças ainda sem commit; se ela falou do commit ou da branch, peça isso. Antes de dizer que algo quebra, abra com ler_arquivo o que está em volta e procure com procurar_texto quem usa o que mudou. Procure, nesta ordem: o que quebra ou dá resultado errado, falha de segurança, dado que pode se perder, caso que ninguém tratou e teste que faltou. Não fale de gosto, de formatação nem do que não mudou. Só afirme o que você conferiu no código, e diga quando for dúvida. Responda com os problemas, do mais grave para o menos grave, cada um com o arquivo e a linha, o que acontece e como arrumar, em uma ou duas frases. Se não houver problema, comece com "${NADA_A_CORRIGIR}" e diga em uma frase o que você olhou. Se ver_mudancas avisar que ficou arquivo de fora, olhe cada um antes de responder, ou diga quais faltaram. Não pergunte se pode corrigir: o app mostra um botão para isso.`;
 
