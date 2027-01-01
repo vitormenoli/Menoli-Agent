@@ -177,6 +177,13 @@ describe('criar pela conversa', () => {
     await m.assistente.falar('a', 'nunca mexa na pasta Fotos'); await m.feito();
     expect(m.pedidos).toHaveLength(0); expect(m.r()).toMatchObject([{ tipo: 'nunca', ligada: true, alvo: { pasta: fotos } }]);
   });
+  it('um não com hora é para sempre; um não solto é só deste momento', async () => {
+    const m = montar([]);
+    await m.assistente.falar('a', 'não mande nada depois das 22h'); await m.feito();
+    expect(m.r()).toMatchObject([{ tipo: 'nunca', alvo: { assunto: 'mandar', das: 1320 } }]);
+    await m.assistente.falar('b', 'não abra o Chrome'); await m.feito(2);
+    expect(m.r()).toHaveLength(1);
+  });
   it('pode só abre a tela: não salva', async () => {
     const m = montar([['regras', { fazer: 'criar', regra: 'pode ler o Gmail sem perguntar' }]]);
     await m.assistente.falar('a', 'queria que você lesse meu correio à vontade'); await m.feito();

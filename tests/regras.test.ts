@@ -49,7 +49,7 @@ describe('o que a pessoa diz', () => {
   it('conta de volta o que entendeu', () => {
     expect(contarRegra(e('nunca mexa em D:\\Fotos')!)).toBe('Nunca vou abrir, ler ou mudar o que está em D:\\Fotos.');
     expect(contarRegra(e('não mande nada depois das 22h')!)).toBe('Nunca vou mandar algo em seu nome, por conector, clique ou terminal, das 22h às 6h.');
-    expect(contarRegra(e('pode ler o Gmail sem perguntar')!)).toBe('Não preciso perguntar para ler no gmail.');
+    expect(contarRegra(e('pode ler o Gmail sem perguntar')!)).toBe('Não preciso perguntar para ler no Gmail.');
   });
 });
 

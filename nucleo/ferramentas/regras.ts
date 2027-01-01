@@ -2,7 +2,7 @@ import type { Deposito } from '../deposito';
 import { esquema } from '../esquema';
 import type { DoCliente, DoServidor, RegraNaTela } from '../protocolo';
 import { contarRegra, entenderRegra, MAX_REGRAS, porRegra, type Entendida } from '../regras';
-import { limparPontas } from '../texto';
+import { limparPontas, normalizar } from '../texto';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 export interface PartesDasRegras {
@@ -14,6 +14,7 @@ export interface PartesDasRegras {
 }
 
 const NAO_ENTENDI = 'Essa eu não consigo garantir: não achei o que conferir nela.';
+const NAO_SOLTA = 'Isso não dá para soltar por uma regra. Comandos do terminal, apagar, pagar, instalar e mexer em conta sempre perguntam. Para o resto, diga com o quê, como "pode ler o Gmail sem perguntar".';
 const CHEIA = `A lista está cheia, com ${MAX_REGRAS} regras. Apague uma em Configurações, na aba Permissões.`;
 const so = (p: PartesDasRegras) => (nome: string): string => p.ferramentas().find((f) => f.nome === nome)?.titulo ?? nome;
 
@@ -42,7 +43,7 @@ export async function mexerNasRegras(p: PartesDasRegras, m: Extract<DoCliente, {
     const frase = typeof m.frase === 'string' ? limparPontas(m.frase).slice(0, 200) : '';
     try {
       const e = await entender(p, frase);
-      if (m.fazer === 'entender') return { tipo: 'regra_entendida', frase: m.frase, diz: e ? contarRegra(e, so(p)) : '', ...(e ? { regra: e.tipo } : {}) };
+      if (m.fazer === 'entender') return { tipo: 'regra_entendida', frase: m.frase, diz: e ? contarRegra(e, so(p)) : '', ...(e ? { regra: e.tipo } : /^(?:voce )?(?:pode|nao precisa)\b/.test(normalizar(frase)) ? { motivo: NAO_SOLTA } : {}) };
       return e ? aviso(salvar(p, frase, e, agora), 'ok') : aviso(NAO_ENTENDI, 'erro');
     } catch (x) {
       if (!(x instanceof ErroFerramenta)) throw x;

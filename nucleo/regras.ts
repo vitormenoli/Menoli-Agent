@@ -360,7 +360,9 @@ export function interpretarRegra(texto: string, conhece: Conhece): { acao: 'regr
   const n = normalizar(limparPontas(texto));
   if (/^(?:(?:quais|me (?:mostra|diz|fala)|mostra|mostre|ver|ve|abre|abra|lista|liste)(?: sao)?(?: quais sao)?(?: as| suas| minhas)* regras|(?:as )?minhas regras)(?: (?:que eu (?:te )?(?:dei|criei)|suas|minhas))?$/.test(n)) return { acao: 'regras', args: { fazer: 'ver' } };
   const certa = /\b(?:nunca|jamais|sempre|proibido|regra)\b|\b(?:a partir de|de) agora\b|\bdaqui (?:para|pra) (?:a )?frente\b|\bsem (?:me )?(?:perguntar|pedir)\b|\bnao precisa (?:mais )?(?:me )?(?:perguntar|pedir)\b/.test(n);
-  if (!certa || !entenderRegra(texto, conhece)) return null;
+  const e = entenderRegra(texto, conhece);
+  // "Não mande nada depois das 22h" tem hora ou dia, então é para sempre.
+  if (!e || !(certa || (e.tipo !== 'pode' && (e.alvo.das !== undefined || (e.alvo.dias && /\b(?:aos|nos|nas|todo|toda|fins? de semana|dias? uteis|dias? de semana)\b|\bde \w+ a \w+/.test(n)))))) return null;
   return { acao: 'regras', args: { fazer: 'criar', regra: limparPontas(texto).slice(0, MAX_FRASE) } };
 }
 

@@ -5,7 +5,6 @@ import { Icone } from './Icones';
 
 const mudar = useEstado.setState;
 const EXEMPLOS = ['nunca mexa na pasta Fotos', 'sempre me pergunte antes de mandar e-mail', 'não mande nada depois das 22h', 'nunca entre no site exemplo.com'];
-const ROTULO = { nunca: 'Nunca', pergunte: 'Perguntar antes', pode: 'Pode sem perguntar' } as const;
 
 /** O que a pessoa diz uma vez e vale para sempre. Aqui ela vê o que o código entendeu antes de salvar. */
 export function Regras() {
@@ -38,10 +37,10 @@ export function Regras() {
         ? <p className="dica">Você ainda não tem nenhuma. Ideias: {EXEMPLOS.map((x, i) => <span key={x}>{i > 0 && ', '}<button type="button" className="link" onClick={() => conferir(x)}>{x}</button></span>)}.</p>
         : <ul>{r.regras.map((x) => (
           <li key={x.id} className={x.ligada ? '' : 'desligada'}>
-            <span>{x.frase}<small>{ROTULO[x.tipo]}. {x.diz}</small><small>{x.vezes === 0 ? 'Ainda não precisou valer.' : x.vezes === 1 ? 'Valeu 1 vez.' : `Valeu ${x.vezes} vezes.`}</small></span>
+            <span>{x.frase}<small>{x.diz}</small><small>{x.vezes === 0 ? 'Ainda não precisou valer.' : x.vezes === 1 ? 'Valeu 1 vez.' : `Valeu ${x.vezes} vezes.`}</small></span>
             {apagar === x.id
               ? <span className="junto"><button autoFocus onClick={() => setApagar('')}>Manter</button><button onClick={() => { enviar({ tipo: 'regra', fazer: 'apagar', id: x.id }); setApagar(''); }}>Apagar a regra</button></span>
-              : <span className="junto"><input type="checkbox" role="switch" aria-label={`Regra ligada: ${x.frase}`} checked={x.ligada} onChange={(ev) => enviar({ tipo: 'regra', fazer: ev.target.checked ? 'ligar' : 'desligar', id: x.id })} /><button aria-label={`Apagar a regra: ${x.frase}`} onClick={() => setApagar(x.id)}><Icone n="lixo" /></button></span>}
+              : <span className="chave"><input type="checkbox" role="switch" aria-label={`Regra ligada: ${x.frase}`} checked={x.ligada} onChange={(ev) => enviar({ tipo: 'regra', fazer: ev.target.checked ? 'ligar' : 'desligar', id: x.id })} /><button aria-label={`Apagar a regra: ${x.frase}`} onClick={() => setApagar(x.id)}><Icone n="lixo" /></button></span>}
           </li>
         ))}</ul>}
     </section>
