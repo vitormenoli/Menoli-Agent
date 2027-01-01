@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Folego, semPlaca } from '../src/cena/folego';
+import { Folego, intervaloMinimo, semPlaca } from '../src/cena/folego';
 
 const correr = (f: Folego, ms: number, segundos: number): number => { let mudou = 0; for (let t = 0; t < segundos * 1000; t += ms) if (f.passou(ms)) mudou++; return mudou; };
 /** Quadros lentos até descer um degrau. */
@@ -57,5 +57,18 @@ describe('fôlego da cena', () => {
     correr(g, 80, 2);
     g.recomecar('normal');
     expect(g.nivel).toBe('normal');
+  });
+});
+
+describe('o que desenhar em cada volta', () => {
+  it('quem cochilou desenha sempre: 30 ms depois do último ainda vale', () => {
+    expect(30).toBeGreaterThanOrEqual(intervaloMinimo('alta', true, true));
+    expect(30).toBeGreaterThanOrEqual(intervaloMinimo('normal', true, true));
+  });
+  it('sem cochilo, cada nível tem o seu limite', () => {
+    expect(intervaloMinimo('minima', true, false)).toBe(95);
+    expect(intervaloMinimo('leve', false, false)).toBe(31);
+    expect(intervaloMinimo('leve', true, false)).toBe(31);
+    expect(intervaloMinimo('alta', false, false)).toBe(12);
   });
 });

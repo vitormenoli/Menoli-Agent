@@ -8,7 +8,7 @@ import type { Config, Desenho, EstadoNucleo } from '../../nucleo/tipos';
 import { nivel } from '../voz/audio';
 import { Avatar } from './Avatar';
 import { Embalo, giro } from './giro';
-import { Folego, semPlaca, type NivelDaCena } from './folego';
+import { Folego, intervaloMinimo, semPlaca, type NivelDaCena } from './folego';
 import { MODOS, PALETAS } from './paletas';
 import { aoMudarTela, emOutroPrograma, ninguemPorPerto, telaVisivel } from '../visivel';
 
@@ -300,7 +300,7 @@ export class Cena {
     const nivelAgora = this.folego.nivel;
     if (mudou && this.nuvemNova) { this.nuvem = this.nuvemNova(); this.montar(); this.medir(); }
     // Parado, 30 quadros bastam: sobra placa de vídeo para o resto do PC.
-    if (agora - this.antes < (nivelAgora === 'minima' ? 95 : (this.estado === 'dormindo' && !giro.segura) || nivelAgora === 'leve' ? 31 : 12)) return;
+    if (agora - this.antes < intervaloMinimo(nivelAgora, this.estado === 'dormindo' && !giro.segura, this.cochilou > 0)) return;
     const dt = Math.min(nivelAgora === 'minima' || this.cochilou > COCHILO ? 0.12 : 0.05, (agora - this.antes) / 1000);
     this.antes = agora;
     const u = this.uni;
