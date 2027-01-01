@@ -117,7 +117,7 @@ export interface OpcoesDoEstudio {
   /** Monta um corte desse vídeo. Nulo quando não há janela aberta. */
   recortar?(caminho: string, recorte: Recorte, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null>;
   /** Um vídeo ou áudio do disco em outro formato ou tamanho. O novo vai direto para `destino`. Nulo quando não há janela aberta. */
-  converter?(caminho: string, conversao: Conversao, destino: Destino, sinal: AbortSignal, andou: (feito: number) => void): Promise<Visto | null>;
+  converter?(caminhos: readonly string[], conversao: Conversao, destino: Destino, sinal: AbortSignal, andou: (feito: number) => void): Promise<Visto | null>;
   /** A IA em uso diz os melhores momentos do que foi dito. Nulo quando não há nenhuma. */
   acharMomentos?(frases: Frase[], quantos: number, assunto: string, sinal: AbortSignal, andou: (feito: number) => void): Promise<Momento[] | null>;
   /** Nulo, em todos, quando não há nenhuma IA ligada. */
@@ -401,7 +401,7 @@ export class EstudioDoPc {
       for (;;) {
         const v = this.vivos.find((x) => x.t.estado === 'esperando' && x.forcar) ?? this.vivos.find((x) => VIVOS.has(x.t.estado));
         if (!v || this.fechado) return;
-        if (!this.o.nuvem && !v.forcar && !(v.p.modelo === 'vozes' && !v.p.cenas && !this.vozesDe(v).some(usaPlaca)) && !(v.p.conversao && ehLeve(v.p.conversao)) && await olharPrograma(this.o.pc)) {
+        if (!this.o.nuvem && !v.forcar && !(v.p.modelo === 'vozes' && !v.p.cenas && !this.vozesDe(v).some(usaPlaca)) && !(v.p.conversao && !v.p.conversao.mais?.length && ehLeve(v.p.conversao)) && await olharPrograma(this.o.pc)) {
           if (!VIVOS.has(v.t.estado)) continue;
           v.t.estado = 'esperando';
           v.t.agora = ESPERA_O_PC;
@@ -613,20 +613,22 @@ export class EstudioDoPc {
 
   /** O arquivo novo nasce com outro nome e só ganha o dele inteiro: quem abre a pasta no meio não pega um vídeo quebrado. O original só é lido. */
   private async converter(v: Vivo, p: PedidoDeConversao): Promise<void> {
-    const { caminho: original, nome, ...conversao } = p, comeco = Date.now(), sinal = v.corte.signal, vivo = (): boolean => VIVOS.has(v.t.estado), tipo: TipoDeCriacao = soSom(p.para) ? 'som' : p.para === 'gif' ? 'imagem' : 'video';
+    const { caminho: original, nome, mais = [], ...conversao } = p, todos = [original, ...mais.map((m) => m.caminho)], comeco = Date.now(), sinal = v.corte.signal, vivo = (): boolean => VIVOS.has(v.t.estado), tipo: TipoDeCriacao = soSom(p.para) ? 'som' : p.para === 'gif' ? 'imagem' : 'video';
     v.t.estado = 'rodando';
-    this.andou(v, 'Abrindo o arquivo', 0);
-    const antes = (await stat(original).catch(() => { throw new ErroFerramenta('Esse arquivo não está mais lá.'); })).size, pasta = await this.o.saida(tipo), base = nomeDoConvertido(basename(nome, extname(nome)).slice(0, 120), p);
+    this.andou(v, mais.length ? 'Abrindo os arquivos' : 'Abrindo o arquivo', 0);
+    let antes = 0;
+    for (const c of todos) antes += (await stat(c).catch(() => { throw new ErroFerramenta(mais.length ? `O ${basename(c)} não está mais lá.` : 'Esse arquivo não está mais lá.'); })).size;
+    const pasta = await this.o.saida(tipo), base = nomeDoConvertido(basename(nome, extname(nome)).slice(0, 120), p, mais.length > 0);
     await mkdir(pasta, { recursive: true });
     const parcial = join(pasta, `${base}.${randomBytes(4).toString('hex')}.parcial`), arquivo = await open(parcial, 'wx+'), destino: Destino = { arquivo, teto: p.ateMb ? p.ateMb * 1_000_000 : Math.max(8 * 1024 ** 3, antes * 2 + 1024 ** 3) };
     try {
-      const visto = await this.o.converter!(original, conversao, destino, sinal, (f) => { if (!vivo()) return; this.andou(v, 'Convertendo', f); v.t.leva = f > 0.03 ? Math.round((Date.now() - comeco) / 1000 / f) : 0; });
+      const visto = await this.o.converter!(todos, conversao, destino, sinal, (f) => { if (!vivo()) return; this.andou(v, mais.length ? 'Juntando' : 'Convertendo', f); v.t.leva = f > 0.03 ? Math.round((Date.now() - comeco) / 1000 / f) : 0; });
       await arquivo.close();
       if (!vivo()) return;
       if (!visto) throw new ErroFerramenta('Para converter eu preciso da janela do Menoli aberta. Abra e peça de novo.');
       const caminho = await salvarSemSubstituir(pasta, (vez) => `${base}${vez > 1 ? ` (${vez})` : ''}.${p.para}`, Buffer.alloc(0));
       await rename(parcial, caminho).catch(async (e: unknown) => { await rm(caminho, { force: true }); throw e; });
-      v.t.convertido = { nome: basename(caminho), para: p.para, antes, depois: destino.inteiro!, dura: visto.duracao, largura: visto.largura, altura: visto.altura, nota: visto.nota ?? '' };
+      v.t.convertido = { nome: basename(caminho), para: p.para, antes, depois: destino.inteiro!, dura: visto.duracao, largura: visto.largura, altura: visto.altura, ...(mais.length ? { juntou: todos.length } : {}), nota: visto.nota ?? '' };
       this.pronto(v, caminho, tipo === 'imagem' ? undefined : tipo, visto.imagens[0]?.dados);
       await this.olharVideos();
       this.acabar(v, 'pronto', visto.nota ?? '');

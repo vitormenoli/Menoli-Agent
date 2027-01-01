@@ -24,17 +24,17 @@ const semFim = (): AbortSignal => new AbortController().signal;
 const visto = (v: object = {}): object => ({ duracao: 90, largura: 640, altura: 360, de: 0, ate: 0, imagens: [], falas: [], semSom: '', ...v });
 
 describe('o arquivo novo chega da janela em pedaços', () => {
-  let casa = '', midia: MidiaDoPc, destino: Destino & { arquivo: Awaited<ReturnType<typeof open>> }, vezes: string[] = [], atender: (id: string, vez: number) => Promise<void> = async () => undefined;
-  const c: Conversao = { para: 'mp4', ateMb: 20 }, rodar = (sinal = semFim(), andou: (f: number) => void = () => undefined) => midia.converter(join(casa, 'live.mkv'), c, destino, sinal, andou);
+  let casa = '', midia: MidiaDoPc, destino: Destino & { arquivo: Awaited<ReturnType<typeof open>> }, vezes: string[] = [], mais: string[] = [], tamanhos: number[] | undefined, atender: (id: string, vez: number) => Promise<void> = async () => undefined;
+  const c: Conversao = { para: 'mp4', ateMb: 20 }, rodar = (sinal = semFim(), andou: (f: number) => void = () => undefined) => midia.converter(['live.mkv', ...mais].map((n) => join(casa, n)), c, destino, sinal, andou);
   const saiu = (): string => readFileSync(join(casa, 'novo'), 'utf8');
   beforeEach(async () => {
-    casa = novaPasta(); vezes = [];
+    casa = novaPasta(); vezes = []; mais = [];
     writeFileSync(join(casa, 'live.mkv'), 'o original');
     destino = { arquivo: await open(join(casa, 'novo'), 'wx+'), teto: 50 };
     midia = new MidiaDoPc({
       lugares: new Lugares(casa, [], false), temTela: () => true, chaveDoGoogle: () => undefined, modeloDoGoogle: () => '', pastaDasVozes: () => casa, transcrever: () => { throw new Error('não'); },
       // Duas janelas abertas: quem já tentou não tenta de novo.
-      pedirATela: (m, foram) => { if (m.tipo !== 'abrir_midia') return true; if ((foram?.size ?? 0) >= 2) return false; foram?.add({}); expect(m.converter).toEqual(c); vezes.push(m.id); void atender(m.id, vezes.length); return true; },
+      pedirATela: (m, foram) => { if (m.tipo !== 'abrir_midia') return true; if ((foram?.size ?? 0) >= 2) return false; foram?.add({}); expect(m.converter).toEqual(c); vezes.push(m.id); tamanhos = m.mais; void atender(m.id, vezes.length); return true; },
     } as OpcoesDeMidia, 300);
   });
   afterEach(async () => { midia.fechar(); await destino.arquivo.close(); rmSync(casa, { recursive: true, force: true }); });
@@ -45,6 +45,29 @@ describe('o arquivo novo chega da janela em pedaços', () => {
     expect(await rodar(semFim(), (f) => andou.push(f))).toMatchObject({ duracao: 90, largura: 640, nota: 'Som em Opus.' });
     expect([saiu(), destino.inteiro, andou, readFileSync(join(casa, 'live.mkv'), 'utf8')]).toEqual(['meioFIM', 7, [0.5], 'o original']);
     expect(await midia.guardarPedaco(vezes[0]!, 0, Buffer.from('tarde'))).toBe(false);
+  });
+  it('com mais de um, a janela sabe o tamanho de cada um e lê o que pedir', async () => {
+    mais = ['meio.webm', 'fim.mp4'];
+    writeFileSync(join(casa, 'meio.webm'), 'o do meio'); writeFileSync(join(casa, 'fim.mp4'), 'fim');
+    const lidos: unknown[] = [];
+    atender = async (id) => {
+      for (const qual of [0, 1, 2, 3]) {
+        const partes: Buffer[] = [], res = { writeHead: () => res, write: (b: Buffer) => { partes.push(b); return true; }, end: (b?: Buffer) => { if (b) partes.push(b); fim(); return res; }, destroy: () => fim(), destroyed: false, once: () => res, on: () => res };
+        let fim = (): void => undefined;
+        const acabou = new Promise<void>((ok) => { fim = ok; }), tem = midia.servir(id, { method: 'GET', headers: {} } as never, res as never, {}, qual);
+        if (tem) await acabou;
+        lidos.push(tem && Buffer.concat(partes).toString());
+      }
+      await midia.guardarPedaco(id, 0, Buffer.from('tudo')); midia.fecharPedacos(id, 4); midia.receber(id, visto());
+    };
+    await rodar();
+    expect([tamanhos, lidos, saiu()]).toEqual([[9, 3], ['o original', 'o do meio', 'fim', false], 'tudo']);
+    expect(midia.servir(vezes[0]!, { method: 'GET', headers: {} } as never, {} as never, {}, 1)).toBe(false);
+  });
+  it('um deles sumiu: não começa', async () => {
+    mais = ['nada.mp4'];
+    await expect(rodar()).rejects.toThrow();
+    expect(vezes).toEqual([]);
   });
   it('a janela que some no meio passa a vez, e o que ela mandou some', async () => {
     atender = async (id, vez) => { await midia.guardarPedaco(id, 0, Buffer.from(vez === 1 ? 'pedaço da primeira' : 'certo')); if (vez === 2) { midia.fecharPedacos(id, 5); midia.receber(id, visto()); } };
@@ -105,6 +128,19 @@ describe('converter no Estúdio', () => {
     expect(w.t.agora).toContain(frase);
     expect(tem('video')).toEqual([]);
   });
+  it('juntar: um nome só, conta todos, e diz qual sumiu', async () => {
+    let caminhos: readonly string[] = [];
+    nova(async (cs, ...resto) => { caminhos = cs; return faz()!(cs, ...resto); });
+    writeFileSync(join(pasta, 'fim.mp4'), 'y'.repeat(50));
+    const mais = [{ caminho: join(pasta, 'fim.mp4'), nome: 'fim.mp4' }], w = await pronto({ mais });
+    expect(w.t.convertido).toMatchObject({ nome: 'live - junto.mp4', antes: 150, juntou: 2 });
+    expect([caminhos, pedidos]).toEqual([[join(pasta, 'live.mkv'), join(pasta, 'fim.mp4')], [{ para: 'mp4' }]]);
+    expect((await pronto({ mais: [{ caminho: join(pasta, 'nada.mp4'), nome: 'nada.mp4' }] })).t).toMatchObject({ estado: 'erro', agora: 'O nada.mp4 não está mais lá.' });
+    // Refaz a imagem de todos: com o OBS gravando, espera.
+    programas = '"obs64.exe","1","Console","1","9.000 K"';
+    const espera = pedir({ mais });
+    await vi.waitFor(() => expect(espera.t.estado).toBe('esperando'));
+  });
   it('o arquivo sumiu', async () => {
     nova(faz());
     expect((await pronto({ caminho: join(pasta, 'nada.mkv') })).t).toMatchObject({ estado: 'erro', agora: 'Esse arquivo não está mais lá.' });
@@ -141,6 +177,9 @@ describe('o último vídeo é o original', () => {
     guardar(join(pasta, 'live.mp4'), 1); guardar(join(pasta, 'Menoli', 'live - menor.mp4'), 2); guardar(join(pasta, 'Menoli', 'live - trecho - sem som (2).mp4'), 3);
     expect(await videos.achar('último vídeo', acesso)).toBe(join(casa, pasta, 'live.mp4'));
     expect(await videos.achar('live - menor.mp4', acesso)).toBe(join(casa, pasta, 'Menoli', 'live - menor.mp4'));
+    guardar(join(pasta, 'parte 2.mkv'), 5); guardar(join(pasta, 'Menoli', 'live - junto.mp4'), 6); guardar(join(pasta, 'parte 3.mp4'), 7); guardar(join('Downloads', 'fala.mp3'), 8);
+    expect((await videos.ultimos(2, false, acesso)).map((c) => c.slice(casa.length + 1))).toEqual([join(pasta, 'parte 2.mkv'), join(pasta, 'parte 3.mp4')]);
+    expect([(await videos.ultimos(9, false, acesso)).length, (await videos.ultimos(9, true, acesso)).length]).toEqual([3, 1]);
     guardar(join(pasta, 'velho.avi'), 4);
     await expect(videos.achar(join(casa, pasta, 'velho.avi'), acesso)).rejects.toThrow('AVI é um formato que eu não consigo abrir. Eu abro MP4');
   });
@@ -151,7 +190,7 @@ describe('a ferramenta', () => {
   const montar = (t: Partial<TrabalhoDoEstudio> = {}, acabou = true) => {
     const feito = { estado: 'pronto', agora: '', feito: 1, imagens: [], convertido: { nome: 'live - menor.mp4', para: 'mp4', antes: 90e6, depois: 18e6, dura: 62, largura: 1280, altura: 720, nota: '' }, ...t };
     const pedir = vi.fn((p: { titulo: string; conversao?: PedidoDeConversao }) => { void p; return { t: feito, caminhos: ['/v/live - menor.mp4'], esperar: async () => acabou }; }), lixeira = vi.fn(async () => undefined);
-    const f = ferramentaDeConversao({ pedir, foto: async () => ({ nome: 'live', mini: 'm' }), lixeira } as never, { achar: async (d) => ({ caminho: `/v/${d}`, nome: d }) });
+    const f = ferramentaDeConversao({ pedir, foto: async () => ({ nome: 'live', mini: 'm' }), lixeira } as never, { achar: async (d) => ({ caminho: `/v/${d}`, nome: d }), ultimos: async (n, som) => ['1', '2', '3'].slice(0, n).map((x) => ({ caminho: `/v/${x}`, nome: `${x}.${som ? 'mp3' : 'mp4'}` })) });
     return { pedir, lixeira, f, rodar: async (a: Record<string, unknown>) => f.executar({ arquivo: 'live.mkv', ...a } as never, ctx) };
   };
   it('junta o que foi pedido, conta o resultado e desfaz pela Lixeira', async () => {
@@ -161,6 +200,17 @@ describe('a ferramenta', () => {
     expect(r).toMatchObject({ fala: 'live - menor.mp4 ficou pronto.', rastro: [{ fez: 'criou', caminho: '/v/live - menor.mp4' }], fotos: [{ nome: 'live' }] });
     expect(await r.desfazer!()).toContain('Lixeira');
     expect(m.lixeira).toHaveBeenCalledWith(['/v/live - menor.mp4']);
+  });
+  it('junta os que foram ditos, na ordem, ou os últimos', async () => {
+    const m = montar({ convertido: { nome: 'live - junto.mp4', para: 'mp4', antes: 9, depois: 9, dura: 9, largura: 640, altura: 360, juntou: 3, nota: '' } }), r = await m.rodar({ juntar: 'meio.webm; fim.mp4' });
+    expect(m.pedir.mock.calls[0]![0]).toMatchObject({ titulo: 'Juntar 3 vídeos, a partir de live.mkv', conversao: { nome: 'live.mkv', para: 'mp4', mais: [{ caminho: '/v/meio.webm', nome: 'meio.webm' }, { caminho: '/v/fim.mp4', nome: 'fim.mp4' }] } });
+    expect(r.texto).toContain('Juntei 3, e eles continuam iguais.');
+    await m.rodar({ arquivo: 'os últimos 2 áudios' });
+    expect(m.pedir.mock.calls[1]![0]).toMatchObject({ titulo: 'Juntar 1.mp3 e 2.mp3', conversao: { caminho: '/v/1', para: 'mp3', mais: [{ nome: '2.mp3' }] } });
+    expect([m.f.detalhe!({ arquivo: 'a.mp4', juntar: 'b.mp4' } as never, {} as never), m.f.detalhe!({ arquivo: 'últimos 2 vídeos' } as never, {} as never)]).toEqual(['Juntar a.mp4 e b.mp4', 'Juntar últimos 2 vídeos']);
+    await expect(m.rodar({ arquivo: 'últimos 5 vídeos' })).rejects.toThrow('Só achei 3');
+    await expect(m.rodar({ juntar: 'fala.mp3' })).rejects.toThrow('Junte só vídeos, ou só áudios.');
+    expect((await montar({ estado: 'rodando' }, false).rodar({ juntar: 'b.mp4' })).texto).toBe('Estou juntando os 2. Aviso quando ficar pronto.');
   });
   it('o que demora avisa depois, e o erro é o do trabalho', async () => {
     expect((await montar({ estado: 'rodando' }, false).rodar({})).texto).toBe('Estou convertendo live.mkv. Aviso quando ficar pronto.');

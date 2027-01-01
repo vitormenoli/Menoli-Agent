@@ -1,5 +1,5 @@
 import { extname } from 'node:path';
-import { jaDiminuido } from '../nucleo/conversao';
+import { jaDiminuido, jaJunto } from '../nucleo/conversao';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { ehSom, VIDEOS } from '../nucleo/midia';
 import { acharMidia } from './acharMidia';
@@ -27,6 +27,11 @@ export class VideosDoPc {
 
   /** O que já foi ouvido continua valendo só para o que ele ainda pode abrir. */
   async pode(caminho: string, acesso: Acesso): Promise<boolean> { return this.lugares.conferir(caminho, acesso).then((r) => r.existe, () => false); }
+
+  /** Os mais novos, na ordem em que foram gravados. O que já saiu de uma junção fica de fora: pedir de novo juntaria tudo em dobro. */
+  async ultimos(quantos: number, som: boolean, acesso: Acesso): Promise<string[]> {
+    return (await this.listar(acesso)).map((a) => a.caminho).filter((c) => ehSom(c) === som && !jaDiminuido(c) && !jaJunto(c)).slice(0, quantos).reverse();
+  }
 
   /** `som`: também serve um arquivo que só tem som. */
   async achar(dito: string, acesso: Acesso, som = false): Promise<string> {

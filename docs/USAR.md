@@ -39,7 +39,7 @@
 | "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci", "narra o conto.txt com a chuva.mp3 de fundo" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, desenha as cenas e põe música atrás se você quiser: veja [Narração e podcast](#narração-e-podcast) |
 | "faz 3 cortes da live de ontem pra Shorts", "corta de 3:20 a 4:10 do aula.mp4 em pé" | Acha os melhores momentos de um vídeo comprido e monta os curtos, com legenda e título: veja [Cortes para Shorts](#cortes-para-shorts) |
 | "prepara o último vídeo para publicar", "faz a legenda dele em inglês", "em que parte da live eu falei de Docker?" | Ouve o vídeo e faz os títulos, a descrição com capítulos e a legenda, ou acha o momento: veja [Legenda e textos](#legenda-e-textos-de-um-vídeo) |
-| "deixa o último vídeo com menos de 20 MB", "extrai o áudio do aula.mp4", "faz um gif do jogo.mp4 de 0:10 a 0:15" | Muda o formato ou o tamanho de um vídeo ou áudio, sem mexer no original: veja [Converter e diminuir](#converter-e-diminuir) |
+| "deixa o último vídeo com menos de 20 MB", "extrai o áudio do aula.mp4", "faz um gif do jogo.mp4 de 0:10 a 0:15", "junta o intro.mp4 com o aula.mp4" | Muda o formato ou o tamanho de um vídeo ou áudio, ou junta vários em um só, sem mexer nos originais: veja [Converter, diminuir e juntar](#converter-diminuir-e-juntar) |
 | "transcreve o último áudio", "faz as notas da reuniao.m4a" | Ouve a gravação e escreve a transcrição, o resumo, as decisões e o que ficou para fazer: veja [Notas de uma gravação](#notas-de-uma-gravação) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
@@ -1288,7 +1288,7 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
 - **O que precisa:** a janela do Menoli aberta e a escuta baixada em Configurações, na aba Voz. Ouve vídeos de até 4 horas, em MP4, MOV, MKV ou WEBM.
 - Confira antes de publicar: nome próprio e termo em inglês são o que a escuta mais erra.
 
-#### Converter e diminuir
+#### Converter, diminuir e juntar
 
 "Deixa o último vídeo com menos de 20 MB", "converte o live.mkv pra MP4", "extrai o áudio do aula.mp4", "faz um gif do jogo.mp4 de 0:10 a 0:15". Tudo é feito na sua máquina, sem site, sem limite de uso e sem instalar mais nada. Funciona sem IA, e o original nunca muda.
 
@@ -1296,7 +1296,8 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
 - **Outro formato:** MP4, GIF, MP3, M4A, WAV ou OGG. Passar de MKV para MP4 leva segundos, porque quase sempre é só trocar a embalagem, sem perder qualidade.
 - **Só um trecho, sem som ou em outra resolução:** "deixa o aula.mp4 em 720p sem som", "converte o podcast.wav em mp3 de 1:00 a 5:30". Dá para juntar tudo em um pedido.
 - **GIF:** até 30 segundos. Gravação de tela fica leve; vídeo com muito movimento pesa, e nesse caso o MP4 é melhor.
-- **Na tela:** botão de quadro no alto, **Converter e diminuir**.
+- **Juntar vários em um só:** "junta o intro.mp4, o aula.mkv e o final.mp4", ou "junta os últimos 3 vídeos em um só". São até 20 de uma vez, na ordem que você disser, e cada um pode ter um formato. A imagem fica do tamanho do primeiro: um vídeo em pé no meio de um deitado ganha faixas pretas. Quem não tem som fica em silêncio na parte dele. Funciona com áudios também, mas não com vídeo e áudio misturados.
+- **Na tela:** botão de quadro no alto, **Converter e juntar**.
 - **Onde fica:** na pasta Menoli, dentro de Vídeos, de Músicas ou de Imagens, com outro nome. **Desfazer** manda o arquivo novo para a Lixeira.
 - **O que ele abre:** MP4, M4V, MOV, MKV, WEBM, MP3, WAV, M4A, AAC, OGG, OPUS e FLAC, de qualquer tamanho. AVI, WMV e FLV não.
 - **O que precisa:** a janela do Menoli aberta. Diminuir vídeo espera a gravação do OBS ou o jogo fechar, a não ser que você mande fazer assim mesmo. Trocar só o formato não espera.

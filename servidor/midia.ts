@@ -27,7 +27,7 @@ const TIPOS: Record<string, string> = {
 
 /** Um arquivo aberto do PC ou uma imagem que só existe na conversa. */
 type Fonte = Pick<FileHandle, 'read' | 'close'>;
-interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[]; destino?: Destino }
+interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** Os que vêm depois dele, para virar um só. */ mais?: readonly Aberto[]; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[]; destino?: Destino }
 /** Para onde vai um arquivo novo que a página manda em pedaços. `teto`: passou disto, alguma coisa está errada. */
 export interface Destino { arquivo: Pick<FileHandle, 'write' | 'truncate'>; teto: number; /** Até onde já chegou. */ ate?: number; /** O tamanho final, quando a página disse que acabou. */ inteiro?: number }
 /** O que a página precisa saber para abrir um arquivo. */
@@ -36,7 +36,7 @@ type Abertura = Omit<Extract<DoServidor, { tipo: 'abrir_midia' }>, 'tipo' | 'id'
 export interface Escutado { dura: number; largura: number; altura: number; palavras: Ouvida[]; semSom: boolean }
 
 const EH_MP4 = (p: Buffer | undefined, v: Visto): boolean => p?.toString('latin1', 4, 8) === 'ftyp' && v.imagens[0] !== undefined;
-interface Aberto { arquivo: Fonte; tamanho: number; tipo: string }
+interface Aberto { arquivo: Fonte; tamanho: number; tipo: string; mais?: readonly Aberto[] }
 const daqui = (cru: Buffer, tipo: string) => async (): Promise<Aberto> => ({ arquivo: daMemoria(cru), tamanho: cru.length, tipo });
 const daMemoria = (dados: Buffer): Fonte => ({
   close: async () => undefined,
@@ -119,9 +119,9 @@ export class MidiaDoPc implements OlhosDeArquivo {
     const r = await this.emUmaJanela(() => this.abrir(caminho), { recortar }, sinal, andou, EH_MP4);
     return r && { pronta: r.pronta!, mini: r.visto.imagens[0]!.dados };
   }
-  /** Um vídeo ou som do disco em outro formato ou tamanho, do tamanho que for: entra e sai em pedaços. O original só é lido. Nulo quando não há janela aberta. */
-  async converter(caminho: string, converter: Conversao, destino: Destino, sinal: AbortSignal, andou: (feito: number) => void): Promise<Visto | null> {
-    const deNovo = async (): Promise<Aberto> => { await destino.arquivo.truncate(0); destino.ate = 0; delete destino.inteiro; return this.abrir(caminho); };
+  /** Um vídeo ou som do disco em outro formato ou tamanho, do tamanho que for: entra e sai em pedaços. Com mais de um caminho, eles viram um só. O original só é lido. Nulo quando não há janela aberta. */
+  async converter(caminhos: readonly string[], converter: Conversao, destino: Destino, sinal: AbortSignal, andou: (feito: number) => void): Promise<Visto | null> {
+    const deNovo = async (): Promise<Aberto> => { await destino.arquivo.truncate(0); destino.ate = 0; delete destino.inteiro; const abertos: Aberto[] = []; try { for (const c of caminhos) abertos.push(await this.abrir(c)); } catch (e) { await Promise.all(abertos.map((a) => a.arquivo.close().catch(() => undefined))); throw e; } const [um, ...mais] = abertos; return { ...um!, ...(mais.length ? { mais } : {}) }; };
     return (await this.emUmaJanela(deNovo, { converter }, sinal, andou, () => destino.inteiro !== undefined, undefined, destino))?.visto ?? null;
   }
   private async filme(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
@@ -168,7 +168,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
         this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}), ...(destino ? { destino } : {}) });
         vivo();
-        const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido }, foram);
+        const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido, ...(f.mais ? { mais: f.mais.map((x) => x.tamanho) } : {}) }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));
       });
       return { visto, ...(bilhete?.pronta ? { pronta: bilhete.pronta } : {}) };
@@ -180,7 +180,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
       // Parou no meio, ou a janela fechou: a escuta não fica presa a ele.
       if (this.escuta?.id === id) this.pararDeOuvir(this.escuta);
       if (this.bilhetes.delete(id)) this.o.pedirATela({ tipo: 'soltar_midia', id });
-      await f.arquivo.close().catch(() => undefined);
+      await Promise.all([f, ...f.mais ?? []].map((x) => x.arquivo.close().catch(() => undefined)));
     }
   }
 
@@ -225,9 +225,10 @@ export class MidiaDoPc implements OlhosDeArquivo {
   }
 
   /** Entrega o arquivo do bilhete, inteiro ou em pedaços: sem os pedaços, o vídeo não pula para o meio. */
-  servir(id: string, req: IncomingMessage, res: ServerResponse, cab: Record<string, string>): boolean {
-    const b = this.bilhetes.get(id);
-    if (!b) return false;
+  servir(id: string, req: IncomingMessage, res: ServerResponse, cab: Record<string, string>, qual = 0): boolean {
+    const dono = this.bilhetes.get(id), a = qual ? dono?.mais?.[qual - 1] : dono;
+    if (!dono || !a) return false;
+    const b = { ...a, vivo: () => dono.vivo() };
     b.vivo();
     const m = pedaco(req.headers.range, b.tamanho);
     if (m === 'fora') { res.writeHead(416, { ...cab, 'content-range': `bytes */${b.tamanho}` }).end(); return true; }
@@ -239,7 +240,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
   }
 
   /** Lê aos poucos com o mesmo arquivo aberto. Um fluxo pronto do Node fecharia o arquivo quando o vídeo pulasse para outro ponto. */
-  private async mandar(b: Bilhete, res: ServerResponse, de: number, ate: number): Promise<void> {
+  private async mandar(b: Pick<Bilhete, 'arquivo' | 'vivo'>, res: ServerResponse, de: number, ate: number): Promise<void> {
     for (let onde = de; onde <= ate && !res.destroyed;) {
       const { buffer, bytesRead } = await b.arquivo.read(Buffer.allocUnsafe(Math.min(BLOCO, ate - onde + 1)), 0, null, onde);
       if (!bytesRead) return void res.destroy();

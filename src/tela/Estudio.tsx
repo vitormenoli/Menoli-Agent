@@ -73,7 +73,7 @@ const TEXTOS: Readonly<Record<Tipo, { nome: string; oque: string; exemplo: strin
   narracao: { nome: 'Narração', oque: 'narração', exemplo: 'Cole aqui o roteiro. Para duas vozes, comece cada fala com o nome:\n\nAna: Oi, gente! Hoje é sobre café.\nBeto: E eu vim só pelo pão de queijo.', peca: 'narra o roteiro.docx em áudio', campo: 'O que eu vou narrar' },
   cortes: { nome: 'Cortes', oque: 'corte', exemplo: '', peca: 'faz 3 cortes do último vídeo', campo: '' },
   fala: { nome: 'Legenda, textos e notas', oque: 'texto', exemplo: '', peca: 'prepara o último vídeo para publicar', campo: '' },
-  converter: { nome: 'Converter e diminuir', oque: 'arquivo', exemplo: '', peca: 'deixa o último vídeo com menos de 20 MB', campo: '' },
+  converter: { nome: 'Converter e juntar', oque: 'arquivo', exemplo: '', peca: 'deixa o último vídeo com menos de 20 MB', campo: '' },
 };
 
 /** As cenas que a IA lê no texto e o Estúdio desenha. */

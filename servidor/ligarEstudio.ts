@@ -12,7 +12,7 @@ import { ferramentaDeConversao } from '../nucleo/ferramentas/conversao';
 import { contarFala, ferramentaDeFala, ficouPronto, tituloDaFala } from '../nucleo/ferramentas/fala';
 import { acharPeloAssunto, escreverTextos, IDIOMAS, lerFazer, MAX_IDIOMAS, traduzirLinhas, type PedidoDeFala } from '../nucleo/falado';
 import { escreverNotas } from '../nucleo/notas';
-import { ALTURAS, contarConvertido, lerTamanho, montarConversao, tituloDaConversao, ErroDeConversao, type PedidoDeConversao } from '../nucleo/conversao';
+import { ALTURAS, contarConvertido, lerTamanho, MAX_JUNTAR, montarConversao, tituloDaConversao, ErroDeConversao, type PedidoDeConversao } from '../nucleo/conversao';
 import { acharMomentos, frasesDe, lerHora, lerQuadro, CORTES_DE_COSTUME, MAX_CORTES, MAX_TRECHO_S, type PedidoDeCortes } from '../nucleo/cortes';
 import { pedacoPara } from '../nucleo/reuniao';
 import { ehSom, VIDEOS, type Foto } from '../nucleo/midia';
@@ -109,7 +109,7 @@ export class Estudio {
       partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id, vezes) => e.quantoLeva(id, vezes), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}), fundos: (dito, ctx) => this.fundos(dito, ctx), trilha: (dito) => this.trilha(dito),
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
-    const dosVideos = { temEscuta: () => o.temEscuta(), achar: async (dito: string, som = false) => { const caminho = await o.videos.achar(dito, o.config(), som); return { caminho, nome: basename(caminho) }; } };
+    const dosVideos = { temEscuta: () => o.temEscuta(), achar: async (dito: string, som = false) => { const caminho = await o.videos.achar(dito, o.config(), som); return { caminho, nome: basename(caminho) }; }, ultimos: async (quantos: number, som: boolean) => (await o.videos.ultimos(quantos, som, o.config())).map((caminho) => ({ caminho, nome: basename(caminho) })) };
     this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para), ferramentaDeCortes(para, dosVideos), ferramentaDeConversao(para, dosVideos), ferramentaDeFala(para, {
       ...dosVideos, frases: async (c) => { const g = await escutas.guardada(c); return g && frasesDe(g.palavras); },
       async *todas() { for await (const g of escutas.todas()) if (await o.videos.pode(g.caminho, o.config())) yield { nome: basename(g.caminho), frases: frasesDe(g.palavras) }; },
@@ -311,11 +311,11 @@ export class Estudio {
     return { fazer, caminho, nome: basename(caminho), idiomas, ...(fazer === 'achar' ? { procura } : {}) };
   }
   private conversaoDaTela(cru: unknown): PedidoDeConversao {
-    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de, true), nome = basename(caminho), escrito = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 20) : '');
+    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de, true), nome = basename(caminho), mais = (Array.isArray(c.mais) ? c.mais.slice(0, MAX_JUNTAR) : []).map((x) => this.videoDaTela(x, true)).map((m) => ({ caminho: m, nome: basename(m) })), escrito = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 20) : '');
     const t = c.trecho ? Object(c.trecho) as Record<string, unknown> : null, [de, ate] = [escrito(t?.de), escrito(t?.ate)].map((x) => (x ? lerHora(x) : undefined)), tamanho = escrito(c.tamanho), ateMb = lerTamanho(tamanho);
     if (de === null || ate === null) throw new ErroFerramenta('Escreva o começo e o fim do trecho, como 3:20 e 4:10.');
     if (tamanho && tamanho !== 'menor' && !ateMb) throw new ErroFerramenta('Escreva o tamanho em MB, como 20.');
-    try { return { caminho, nome, ...montarConversao(nome, { para: escrito(c.para), ateMb, menor: tamanho === 'menor', altura: ALTURAS.find((a) => a === c.altura) ?? null, semSom: c.semSom === true, ...(de !== undefined ? { de } : {}), ...(ate !== undefined ? { ate } : {}) }) }; } catch (e) { throw e instanceof ErroDeConversao ? new ErroFerramenta(e.message) : e; }
+    try { return { caminho, nome, ...(mais.length ? { mais } : {}), ...montarConversao(nome, { para: escrito(c.para), ateMb, menor: tamanho === 'menor', altura: ALTURAS.find((a) => a === c.altura) ?? null, semSom: c.semSom === true, ...(de !== undefined ? { de } : {}), ...(ate !== undefined ? { ate } : {}) }, mais.map((m) => m.nome)) }; } catch (e) { throw e instanceof ErroDeConversao ? new ErroFerramenta(e.message) : e; }
   }
   private cortesDaTela(cru: unknown): PedidoDeCortes {
     const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de), escrito = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
