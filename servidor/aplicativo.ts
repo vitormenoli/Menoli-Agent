@@ -1187,6 +1187,8 @@ export class Aplicativo {
     return '';
   }
 
+  /** Tem trabalho andando: um pedido na conversa ou um agente. Um cartão esperando o clique não conta, porque sem a pessoa nada anda. */
+  get trabalhando(): boolean { return (this.assistente.ocupado && !this.assistente.esperandoResposta) || this.equipe.algumRodando; }
   /** A pessoa voltou a mexer no PC depois de um tempo fora. */
   voltou(): void { this.gatilhos.voltou(); }
   /** Quais atalhos do computador inteiro o aplicativo conseguiu para ele. */

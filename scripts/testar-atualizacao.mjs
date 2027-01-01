@@ -71,5 +71,6 @@ const saude = await (await fetch(`http://127.0.0.1:${segunda.porta}/api/saude`, 
 const depois = statSync(programa);
 if (depois.ino === antes.ino && depois.mtimeMs === antes.mtimeMs && depois.ctimeMs === antes.ctimeMs) throw new Error('O arquivo do programa não mudou.');
 console.log('reabriu na versão trocada:', saude);
-if (WIN) execFileSync('taskkill', ['/F', '/T', '/IM', 'Menoli.exe'], { stdio: 'ignore' }); else process.kill(segunda.pid);
+// Um processo que fecha sozinho no meio faz o taskkill reclamar, e a essa altura o teste já passou.
+try { if (WIN) execFileSync('taskkill', ['/F', '/T', '/IM', 'Menoli.exe'], { stdio: 'ignore' }); else process.kill(segunda.pid); } catch { /* já fechou */ }
 process.exit(0);

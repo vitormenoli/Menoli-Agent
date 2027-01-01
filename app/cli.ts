@@ -11,6 +11,7 @@ import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
 import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
+import { pedidoDeMeta } from '../nucleo/meta';
 import { pedidoDePensar } from '../nucleo/pensar';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
@@ -261,7 +262,7 @@ async function main(): Promise<void> {
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };

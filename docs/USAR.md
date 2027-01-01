@@ -893,6 +893,23 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
 
+### Trabalhar até conseguir
+
+Escreva `/meta` e o resultado que você quer, ou diga "arruma o login e não para até os testes passarem". Ele trabalha em voltas. No fim de cada uma, outra leitura da IA confere se a meta foi cumprida, olhando o que os comandos e os arquivos mostraram, e não o que ele disse. Se ainda falta algo, ele conta o que é e continua.
+
+Funciona melhor com uma meta que dá para conferir: "os testes passando", "todas as fotos em pastas por ano", "a planilha sem nenhum valor vazio". Vale na janela, no terminal e em um agente.
+
+Ele para quando:
+
+- a meta foi cumprida, e ele diz em quantas voltas e em quanto tempo;
+- depende de você, como uma senha ou uma escolha sua, ou você disse não em um cartão;
+- ficou 3 voltas sem conseguir avançar;
+- passou de 4 horas ou de 40 voltas. Mude o tempo no pedido, até 12 horas: "/meta os testes passando, por até 2 horas".
+
+Você também pode parar quando quiser, com o botão ou dizendo "para". Enquanto ele trabalha, o PC não entra em suspensão sozinho.
+
+**Cuidado.** As permissões continuam valendo, então um cartão sem resposta segura o trabalho. Se você vai sair, veja antes o **Modo autônomo** em Configurações, na aba Permissões. Cada volta também gasta do limite ou do crédito da sua IA, mais do que um pedido comum.
+
 ### Pensar mais ou responder mais rápido
 
 Para um pedido difícil, comece com "pensa com calma" ou termine com "pensa bem antes de responder". No teclado, `/pensar` e o pedido. Vale só para aquele pedido: a IA raciocina mais, confere as contas e compara caminhos.
