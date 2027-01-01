@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apertar, contarConvertido, ehLeve, interpretarConversao, lerAltura, lerPedaco, lerTamanho, montarConversao, nomeDoConvertido, planejar, tituloDaConversao, type Conversao, type Original } from '../nucleo/conversao';
+import { apertar, comoUmSo, contarConvertido, ehLeve, interpretarConversao, jaJunto, lerAltura, lerPedaco, lerTamanho, lerUltimos, montarConversao, nomeDoConvertido, planejar, tituloDaConversao, type Conversao, type Original } from '../nucleo/conversao';
 import { interpretar } from '../nucleo/intencoes';
 
 const MB = 1_000_000;
@@ -140,4 +140,53 @@ describe('as frases, sem IA', () => {
     expect(interpretar(dito, new Date(2027, 0, 1, 12))).toEqual({ acao: 'converter_midia', args });
   });
   it.each(['converte 10 dólares para reais', 'converte a foto.png para jpg', 'diminui o volume do video.mp4', 'deixa o aula.mp4 com 10 minutos', 'coloca o video.mp4 no navegador', 'passa o video.mp4 para a pasta Aulas', 'converte o relatorio.docx pra pdf', 'diminui o brilho', 'faz um gif de um gato', 'coloca o aula.mp4', 'tira o som', 'deixa o monitor em 1080p', 'converte a.mkv e b.mkv pra mp4', 'extrai o texto do aula.pdf', 'transforma esse vídeo em um podcast', 'coloca o último vídeo pro Discord'])('não é com ele: %s', (dito) => { expect(interpretarConversao(dito)).toBeNull(); });
+});
+
+describe('juntar em um só', () => {
+  it('conta os vários como um: soma o tempo, e a imagem é do tamanho da primeira', () => {
+    const um = comoUmSo([video({ dura: 60, bytes: 30 * MB }), video({ dura: 30, bytes: 60 * MB, largura: 1080, altura: 1920, fps: 60.2, som: null, canais: 0 })]);
+    expect(um).toEqual({ dura: 90, bytes: 180 * MB, largura: 1920, altura: 1080, fps: 60, video: 'juntos', som: 'juntos', canais: 2 });
+    // Para caber em um tamanho, vale o que eles pesam de verdade.
+    expect(comoUmSo([video({ dura: 60, bytes: 30 * MB }), video({ dura: 30, bytes: 60 * MB })], true).bytes).toBe(90 * MB);
+    // Nunca é só copiar: cada um pode ter um formato.
+    expect(planejar(um, c())).toMatchObject({ video: { largura: 1920, altura: 1080, fps: 60 }, som: { canais: 2 } });
+    expect(pesa(um, c({ ateMb: 20 }))).toBeLessThanOrEqual(20);
+    expect(comoUmSo([video({ fps: 120 }), video()]).fps).toBe(60);
+    expect(planejar(comoUmSo([video({ som: null }), video({ som: null })]), c())).toMatchObject({ som: null });
+  });
+  it('só áudios também, e os dois misturados não', () => {
+    expect(planejar(comoUmSo([audio(), audio({ canais: 1, som: 'mp3' })]), c({ para: 'mp3' }))).toEqual({ video: null, som: { taxa: 192_000, canais: 2 } });
+    expect(() => comoUmSo([video(), audio()])).toThrow('Junte só vídeos, ou só áudios.');
+  });
+  it('recusa antes de abrir o que não dá', () => {
+    expect(montarConversao('a.mp4', {}, ['b.mkv'])).toEqual({ para: 'mp4' });
+    expect(montarConversao('a.mp3', {}, ['b.wav'])).toEqual({ para: 'mp3' });
+    expect(montarConversao('a.mp4', { para: 'mp3' }, ['b.mkv'])).toEqual({ para: 'mp3' });
+    expect(() => montarConversao('a.mp4', {}, ['b.mp3'])).toThrow('Junte só vídeos, ou só áudios.');
+    expect(() => montarConversao('a.mp4', { para: 'gif' }, ['b.mp4'])).toThrow('Junte em MP4');
+    expect(() => montarConversao('a.mp4', { de: 10 }, ['b.mp4'])).toThrow('Apare cada um antes');
+    expect(() => montarConversao('a.mp4', {}, Array<string>(20).fill('b.mp4'))).toThrow('até 20');
+    expect(montarConversao('a.mp4', {}, Array<string>(19).fill('b.mp4'))).toEqual({ para: 'mp4' });
+  });
+  it('nomes e frases', () => {
+    const p = { caminho: '', nome: 'intro.mp4', para: 'mp4' as const }, mais = [{ caminho: '', nome: 'aula.mkv' }];
+    expect(tituloDaConversao({ ...p, mais })).toBe('Juntar intro.mp4 e aula.mkv');
+    expect(tituloDaConversao({ ...p, mais: [...mais, ...mais], ateMb: 16, semSom: true })).toBe('Juntar 3 vídeos, a partir de intro.mp4, com até 16 MB, sem som');
+    expect([nomeDoConvertido('intro', p, true), nomeDoConvertido('intro', { ...p, ateMb: 16 }, true)]).toEqual(['intro - junto', 'intro - junto - menor']);
+    expect(['intro - junto.mp4', 'intro - junto (2).mp4', 'tudo junto.mp4', 'intro.mp4'].map(jaJunto)).toEqual([true, true, false, false]);
+    expect(contarConvertido({ nome: 'intro - junto.mp4', para: 'mp4', antes: 9, depois: 2048, dura: 10, largura: 640, altura: 360, juntou: 3, nota: '' })).toBe('**intro - junto.mp4**: 2 KB, 640x360, 0:10. Juntei 3, e eles continuam iguais. Está na pasta Menoli, dentro de Vídeos.');
+  });
+  it.each([['últimos 3 vídeos', { quantos: 3, som: false }], ['os dois últimos áudios', { quantos: 2, som: true }], ['minhas últimas 4 gravações', { quantos: 4, som: false }], ['último vídeo', null], ['últimos 1 vídeos', null], ['últimos 50 vídeos', null], ['vídeos', null]])('%s', (dito, u) => { expect(lerUltimos(dito)).toEqual(u); });
+  it.each([
+    ['junta o intro.mp4 com o aula.mkv', { arquivo: 'intro.mp4', juntar: 'aula.mkv' }],
+    ['junta o intro.mp4, o meio da aula.webm e o final.mkv em um só', { arquivo: 'intro.mp4', juntar: 'meio da aula.webm; final.mkv' }],
+    ['Une os vídeos parte 1.mp4 e parte 2.mp4, por favor', { arquivo: 'parte 1.mp4', juntar: 'parte 2.mp4' }],
+    ['emenda o a.wav com o b.mp3 em mp3', { arquivo: 'a.wav', juntar: 'b.mp3', para: 'mp3' }],
+    ['junta os últimos 3 vídeos em um só', { arquivo: 'últimos 3 vídeos' }],
+    ['junta os dois últimos áudios em mp3', { arquivo: 'dois últimos áudios', para: 'mp3' }],
+  ])('%s', (dito, args) => {
+    expect(interpretarConversao(dito)).toEqual({ acao: 'converter_midia', args });
+    expect(interpretar(dito, new Date(2027, 0, 1, 12))).toEqual({ acao: 'converter_midia', args });
+  });
+  it.each(['junta os pdfs a.pdf e b.pdf', 'junta o aula.mp4', 'junta as fotos a.png e b.png', 'junta o intro.mp4 com a música', 'junta tudo', 'cola o texto', 'junta o a.mp4 com o b.pdf', 'une as duas listas'])('não é com ele: %s', (dito) => { expect(interpretarConversao(dito)).toBeNull(); });
 });

@@ -1507,8 +1507,8 @@ export class Aplicativo {
         throw new PedidoRuim(404, 'Não existe.');
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new PedidoRuim(405, 'Não permitido.');
-      const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
-      if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
+      const midia = /^\/midia\/([\w-]{20,64})(?:\/(\d{1,2}))?$/.exec(caminho);
+      if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab, Number(midia[2] ?? 0))) throw new PedidoRuim(404, 'Não existe.'); return; }
       const criada = /^\/estudio\/([\w-]{32})$/.exec(caminho);
       if (criada) { if (!await this.atelie.trabalho.servir(criada[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
       const pronto = this.entregas && /^\/baixar\/([\w-]{32})$/.exec(caminho);

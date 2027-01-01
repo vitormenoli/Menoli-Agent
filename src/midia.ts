@@ -172,7 +172,7 @@ export function atenderPedidos(token: string): void {
       const inteiro = new URL(onde, location.origin).href;
       if (m.escutar) return { ...await naEscuta({ onde: inteiro, som: new URL(`/api/som/${m.id}`, location.origin).href, token, inicio: m.inicio ?? 0, fim: m.fim ?? 0, soMedir: m.escutar === 'medir' }, corte.signal, andou), imagens: [], de: 0, ate: 0, falas: [] };
       if (m.converter) {
-        const { mini, ...p } = await noConversor({ onde: inteiro, para: new URL(`/api/pedaco/${m.id}`, location.origin).href, token, bytes: m.bytes, conversao: m.converter }, corte.signal, andou);
+        const { mini, ...p } = await noConversor({ onde: inteiro, para: new URL(`/api/pedaco/${m.id}`, location.origin).href, token, bytes: m.bytes, ...(m.mais?.length ? { mais: m.mais } : {}), conversao: m.converter }, corte.signal, andou);
         return { ...p, imagens: mini ? [mini] : [], de: 0, ate: p.duracao, falas: [], semSom: '' };
       }
       if (m.emMp4 || m.filmar || m.recortar) {

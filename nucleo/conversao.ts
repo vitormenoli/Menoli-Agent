@@ -30,9 +30,10 @@ export interface Conversao {
   /** Já está neste formato. */
   mesmo?: true;
 }
-export interface PedidoDeConversao extends Conversao { caminho: string; nome: string }
+/** `mais`: os que entram depois dele, na ordem, para virar um arquivo só. */
+export interface PedidoDeConversao extends Conversao { caminho: string; nome: string; mais?: Array<{ caminho: string; nome: string }> }
 /** O que ficou pronto, para contar. */
-export interface Convertido { nome: string; para: FormatoDeMidia; antes: number; depois: number; dura: number; largura: number; altura: number; /** O que a pessoa precisa saber, se tiver. */ nota: string }
+export interface Convertido { nome: string; para: FormatoDeMidia; antes: number; depois: number; dura: number; largura: number; altura: number; /** Quantos viraram um só. */ juntou?: number; /** O que a pessoa precisa saber, se tiver. */ nota: string }
 
 export class ErroDeConversao extends Error {}
 
@@ -42,6 +43,19 @@ export interface Plano {
   /** `copiar`: o vídeo passa para o arquivo novo sem perder nada. */
   video: { largura: number; altura: number; fps: number; taxa: number } | 'copiar' | null;
   som: { taxa: number; canais: number } | 'copiar' | null;
+}
+
+export const MAX_JUNTAR = 20;
+/** Os vários contados como se fossem um só, para planejar o arquivo novo. A imagem fica do tamanho da primeira, e o ritmo é o do mais rápido, até 60. */
+export function comoUmSo(os: readonly Original[], menor = false): Original {
+  const dura = os.reduce((s, o) => s + o.dura, 0), deImagem = os.filter((o) => o.video), som = os.some((o) => o.som);
+  if (deImagem.length && deImagem.length < os.length) throw new ErroDeConversao('Um deles só tem som. Junte só vídeos, ou só áudios.');
+  // O que pesa mais manda na qualidade: pela média, o trecho mais cheio de movimento ficaria em quadradinhos.
+  const taxa = Math.max(...os.map((o) => (o.bytes * 8 * (RENDE[o.video ?? ''] ?? 1)) / Math.max(0.1, o.dura)));
+  return {
+    dura, bytes: menor ? os.reduce((s, o) => s + o.bytes, 0) : (taxa * dura) / 8, largura: deImagem[0]?.largura ?? 0, altura: deImagem[0]?.altura ?? 0, fps: ritmoCerto(Math.min(60, Math.max(1, ...deImagem.map((o) => o.fps)))),
+    video: deImagem.length ? 'juntos' : null, som: som ? 'juntos' : null, canais: Math.min(2, Math.max(1, ...os.map((o) => (o.som ? o.canais : 1)))),
+  };
 }
 
 /** Abaixo disto por ponto, por quadro, o vídeo fica todo em quadradinhos: melhor uma imagem menor. */
@@ -126,20 +140,22 @@ const mbDito = (mb: number): string => (mb >= 1000 ? `${virgula(mb / 1000)} GB` 
 const trechoDito = (c: Conversao): string => (c.de === undefined && c.ate === undefined ? '' : c.ate === undefined ? ` a partir de ${relogio(c.de!)}` : ` de ${relogio(c.de ?? 0)} a ${relogio(c.ate)}`);
 /** "Converter live.mkv para MP4", "Diminuir aula.mp4 para até 20 MB". */
 export function tituloDaConversao(p: Readonly<PedidoDeConversao>): string {
+  if (p.mais?.length) return `Juntar ${p.mais.length === 1 ? `${p.nome} e ${p.mais[0]!.nome}` : `${p.mais.length + 1} ${soSom(p.para) ? 'áudios' : 'vídeos'}, a partir de ${p.nome}`}${p.ateMb ? `, com até ${mbDito(p.ateMb)}` : p.menor ? ', menor' : ''}${p.altura ? `, em ${p.altura}p` : ''}${p.semSom ? ', sem som' : ''}`;
   const jeito = `${p.altura ? `, em ${p.altura}p` : ''}${p.semSom ? ', sem som' : ''}`, trecho = trechoDito(p), fim = `${jeito}${jeito && trecho ? ',' : ''}${trecho}`;
   if (p.ateMb) return `Deixar ${p.nome} com até ${mbDito(p.ateMb)}${p.mesmo ? '' : `, em ${p.para.toUpperCase()}`}${fim}`;
   if (p.menor) return `Diminuir ${p.nome}${p.mesmo ? '' : `, em ${p.para.toUpperCase()}`}${fim}`;
   return p.mesmo ? `${p.nome}${fim.replace(/^, /, ' ')}` : `Converter ${p.nome} para ${p.para.toUpperCase()}${fim}`;
 }
 /** O nome do arquivo novo, sem o final: diz o que mudou, para não confundir com o original. */
-export const nomeDoConvertido = (base: string, c: Readonly<Conversao>): string => [base, ...(c.de !== undefined || c.ate !== undefined ? ['trecho'] : []), ...(c.ateMb || c.menor ? ['menor'] : []), ...(c.altura ? [`${c.altura}p`] : []), ...(c.semSom ? ['sem som'] : [])].join(' - ');
+export const nomeDoConvertido = (base: string, c: Readonly<Conversao>, juntos = false): string => [base, ...(juntos ? ['junto'] : []), ...(c.de !== undefined || c.ate !== undefined ? ['trecho'] : []), ...(c.ateMb || c.menor ? ['menor'] : []), ...(c.altura ? [`${c.altura}p`] : []), ...(c.semSom ? ['sem som'] : [])].join(' - ');
 /** Saiu de outro arquivo daqui: "o último vídeo" é o de onde ele saiu, que tem mais qualidade. */
 export const jaDiminuido = (nome: string): boolean => / - (?:trecho|menor|\d{3,4}p|sem som)(?: \(?\d{1,3}\)?)?\.\w{2,4}$/.test(nome);
+export const jaJunto = (nome: string): boolean => / - junto(?: \(?\d{1,3}\)?)?\.\w{2,4}$/.test(nome);
 export const ONDE_SAI: Readonly<Record<'mp4' | 'gif' | 'som', 'Vídeos' | 'Imagens' | 'Músicas'>> = { mp4: 'Vídeos', gif: 'Imagens', som: 'Músicas' };
 export const pastaDe = (f: FormatoDeMidia): 'Vídeos' | 'Imagens' | 'Músicas' => ONDE_SAI[f === 'mp4' || f === 'gif' ? f : 'som'];
 export function contarConvertido(r: Readonly<Convertido>): string {
   const partes = [tamanhoDito(r.depois), ...(r.largura ? [`${r.largura}x${r.altura}`] : []), relogio(r.dura)];
-  return `**${r.nome}**: ${partes.join(', ')}. O original tem ${tamanhoDito(r.antes)} e continua igual. Está na pasta Menoli, dentro de ${pastaDe(r.para)}.${r.nota ? ` ${r.nota}` : ''}`;
+  return `**${r.nome}**: ${partes.join(', ')}. ${r.juntou ? `Juntei ${r.juntou}, e eles continuam iguais.` : `O original tem ${tamanhoDito(r.antes)} e continua igual.`} Está na pasta Menoli, dentro de ${pastaDe(r.para)}.${r.nota ? ` ${r.nota}` : ''}`;
 }
 
 // ---------------------------------------------------------------- O que a pessoa fala
@@ -170,30 +186,62 @@ export function lerAltura(dito: string): number | null {
 }
 
 /** Junta o que foi pedido, e diz o que não faz sentido antes de abrir o arquivo. */
-export function montarConversao(nome: string, p: { para?: string; ateMb?: number | null; menor?: boolean; altura?: number | null; semSom?: boolean; de?: number; ate?: number }): Conversao {
+export function montarConversao(nome: string, p: { para?: string; ateMb?: number | null; menor?: boolean; altura?: number | null; semSom?: boolean; de?: number; ate?: number }, mais: readonly string[] = []): Conversao {
   const som = ehSom(nome), fim = nome.slice(nome.lastIndexOf('.') + 1).toLowerCase(), ja = fim === 'm4v' ? 'mp4' : fim === 'opus' ? 'ogg' : fim;
   const para = FORMATOS.find((f) => f === p.para) ?? (som ? FORMATOS.find((f) => f === ja && f !== 'wav') ?? 'mp3' : 'mp4');
   if (som && !soSom(para)) throw new ErroDeConversao('Esse arquivo só tem som. Ele pode virar MP3, M4A, WAV ou OGG.');
   if (p.semSom && (som || soSom(para))) throw new ErroDeConversao('Sem o som não sobraria nada nesse arquivo.');
+  if (mais.length) {
+    if (mais.length >= MAX_JUNTAR) throw new ErroDeConversao(`Eu junto até ${MAX_JUNTAR} de uma vez.`);
+    if (mais.some((m) => ehSom(m) !== som)) throw new ErroDeConversao('Junte só vídeos, ou só áudios.');
+    if (para === 'gif') throw new ErroDeConversao('Juntar em GIF eu não faço. Junte em MP4 e depois peça o GIF de um trecho.');
+    if (p.de !== undefined || p.ate !== undefined) throw new ErroDeConversao('Para juntar, eu uso os arquivos inteiros. Apare cada um antes, se precisar.');
+  }
   if (para === 'wav' && (p.ateMb || p.menor)) throw new ErroDeConversao('WAV é som sem compressão, e não dá para diminuir. Peça em MP3.');
   if (p.de !== undefined && p.ate !== undefined && p.ate <= p.de) throw new ErroDeConversao('O fim do trecho precisa vir depois do começo.');
-  const c: Conversao = { para, ...(p.ateMb ? { ateMb: p.ateMb } : p.menor ? { menor: true as const } : {}), ...(p.altura && !soSom(para) ? { altura: p.altura } : {}), ...(p.semSom && para !== 'gif' ? { semSom: true as const } : {}), ...(p.de ? { de: p.de } : {}), ...(p.ate !== undefined ? { ate: p.ate } : {}), ...(ja === para ? { mesmo: true as const } : {}) };
+  const c: Conversao = { para, ...(p.ateMb ? { ateMb: p.ateMb } : p.menor ? { menor: true as const } : {}), ...(p.altura && !soSom(para) ? { altura: p.altura } : {}), ...(p.semSom && para !== 'gif' ? { semSom: true as const } : {}), ...(p.de ? { de: p.de } : {}), ...(p.ate !== undefined ? { ate: p.ate } : {}), ...(ja === para && !mais.length ? { mesmo: true as const } : {}) };
   if (c.mesmo && soSom(para) && !c.ateMb && !c.menor && c.de === undefined && c.ate === undefined) throw new ErroDeConversao(`Esse arquivo já é ${para.toUpperCase()}.`);
   return c;
 }
 
-export interface ConversaoDita { acao: 'converter_midia'; args: { arquivo: string; para?: FormatoDeMidia; tamanho?: string; altura?: string; trecho?: string; sem_som?: true } }
+export interface ConversaoDita { acao: 'converter_midia'; args: { arquivo: string; juntar?: string; para?: FormatoDeMidia; tamanho?: string; altura?: string; trecho?: string; sem_som?: true } }
 const NUMERO = '\\d{1,5}(?:[.,]\\d{1,3})? ?(?:kb|mb|gb|megas?|megabytes?|gigas?|gigabytes?)';
 const APP = '(?:discord(?: nitro)?|whats(?: ?app)?|zap(?:zap)?|wpp|e-?mail|gmail)';
 const HORA = '\\d{1,3}(?::\\d{2}){1,2}|\\d{1,5} ?(?:s|seg|segundos?|m|min|minutos?)(?:(?: e)? ?\\d{1,2} ?(?:s|seg|segundos?)?)?';
 const TEM_FIM = /\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)$/, ULTIMO = /^(?:o )?(?:meu )?ultimo (?:video|audio)$|^(?:a )?(?:minha )?ultima gravacao$/;
+/** "Os últimos 3 vídeos", "os dois últimos áudios": quantos, e do quê. */
+export function lerUltimos(dito: string): { quantos: number; som: boolean } | null {
+  const n = normalizar(dito).trim(), m = /^(?:os |as |meus |minhas )*(?:(?:ultim[oa]s (\d{1,2}|dois|duas|tres|quatro|cinco|seis))|(?:(\d{1,2}|dois|duas|tres|quatro|cinco|seis) ultim[oa]s)) (videos?|gravacoes|audios?)$/.exec(n);
+  if (!m) return null;
+  const d = m[1] ?? m[2]!, quantos = Number(d) || ({ dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 } as Record<string, number>)[d]!;
+  return quantos >= 2 && quantos <= MAX_JUNTAR ? { quantos, som: m[3]!.startsWith('audio') } : null;
+}
+/** "a.mp4, b.mp4 e c.mp4", "a.mp4 com o b.mp4". Nulo quando algum não parece um arquivo. */
+function lerLista(dito: string): string[] | null {
+  const l = dito.split(/\s*[,;]\s*(?:e\s+)?|(?<=\.\w{3,4}["”']?)\s+(?:e|com|mais|depois)\s+/i).map((x) => x.replace(/^(?:e |com |mais |depois )?(?:o |a |os |as )?(?:v[ií]deos? |[aá]udios? |arquivos? |grava[cç][aã]o )?(?=\S.*\.\w{3,4}["”']?$)/i, '').replace(/^["“']|["”']$/g, '').trim()).filter(Boolean);
+  return l.length >= 2 && l.length <= MAX_JUNTAR && l.every((x) => TEM_FIM.test(normalizar(x))) ? l : null;
+}
+/** "Junta o intro.mp4 com o aula.mp4", "junta os últimos 3 vídeos em um só". */
+function interpretarJuncao(cru: string): ConversaoDita | null {
+  const m = /^(?:junta|junte|juntar|emenda|emende|emendar|une|una|unir|gruda|grude|cola|cole) (.+)$/i.exec(cru);
+  if (!m) return null;
+  let resto = m[1]!.replace(/,? (?:em|num|para|pra) (?:um |uma )?(?:(?:v[ií]deo|[aá]udio|arquivo) )?(?:s[oó]|[uú]nico)(?: (?:v[ií]deo|[aá]udio|arquivo))?$/i, ''), para: FormatoDeMidia | undefined;
+  const f = /,? (?:em|para|pra|como)(?: um)? \.?(mp4|mp3|m4a|wav|ogg)$/i.exec(resto);
+  if (f) { para = f[1]!.toLowerCase() as FormatoDeMidia; resto = resto.slice(0, f.index); }
+  const args = para ? { para } : {};
+  if (lerUltimos(resto)) return { acao: 'converter_midia', args: { arquivo: resto.replace(/^(?:os|as) /i, ''), ...args } };
+  const l = lerLista(resto.replace(/^(?:os |as )?(?:v[ií]deos|[aá]udios|arquivos|grava[cç][oõ]es) /i, ''));
+  return l && { acao: 'converter_midia', args: { arquivo: l[0]!, juntar: l.slice(1).join('; '), ...args } };
+}
 /**
  * "Converte o video.mkv pra mp4", "deixa a aula.mp4 com menos de 20 MB", "diminui o último vídeo pra caber no Discord", "extrai o áudio do aula.mp4", "faz um gif do jogo.mp4 de 0:10 a 0:15".
  * O que não ficar claro é com a IA.
  */
 export function interpretarConversao(texto: string): ConversaoDita | null {
   let cru = semGentileza(limparPontas(texto.normalize('NFC')), true), n = normalizar(cru);
-  if (cru.length !== n.length || n.length > 300) return null;
+  if (cru.length !== n.length || n.length > 600) return null;
+  const junta = interpretarJuncao(cru);
+  if (junta ?? n.length > 300) return junta;
   const fora = (r: RegExp): RegExpExecArray | null => { const m = r.exec(n); if (m) { cru = cru.slice(0, m.index) + cru.slice(m.index + m[0].length); n = n.slice(0, m.index) + n.slice(m.index + m[0].length); } return m; };
   const args: Omit<ConversaoDita['args'], 'arquivo'> = {};
   const tira = fora(/^(?:tira|tire|tirar|remove|remova) (?:o |todo o )?(?:som|audio) (?=d[oae] )/), extrai = !tira && fora(/^(?:extrai|extraia|extrair|separa|pega|salva|quero|faz|faca|gera|cria) (?:so )?(?:o |um )?(?:(audio|som)|(mp3|m4a|wav|ogg)) (?=d[oae] )/), gif = !tira && !extrai && fora(/^(?:faz|faca|cria|crie|gera|gere|monta|quero) (?:um )?gif (?=d[oae] )/);
