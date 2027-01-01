@@ -18,10 +18,12 @@ interface Fontes {
 }
 interface Aba {
   id: number; v: WebContentsView; w: WebContents;
-  /** Muda a cada página nova: o que a IA viu na anterior não vale mais. */
   /** Aberta por outra página, e não pela pessoa nem pela IA. */
   filha: boolean;
+  /** Muda a cada página nova: o que a IA viu na anterior não vale mais. */
   pagina: number;
+  /** O último endereço que esta aba foi buscar. Um desvio continua com o mesmo número. */
+  busca: { id: number; url: string };
   /** O endereço que a pessoa ou a IA pediu, que pode ser de dentro de casa. */
   pedido: string;
   erro: string;
@@ -97,10 +99,15 @@ export class Navegador {
     this.s.webRequest.onBeforeRequest((d, responder) => {
       const aba = this.abas.find((a) => a.w.id === d.webContentsId);
       const principal = d.resourceType === 'mainFrame';
-      let de = '';
-      try { de = principal ? aba?.w.getURL() ?? '' : d.frame?.top?.url || d.referrer || aba?.w.getURL() || ''; } catch { /* a moldura já saiu */ }
-      // O que a pessoa digitou, ou autorizou a IA a abrir, não conta como pedido do site que estava aberto.
-      if (principal && aba?.pedido && aba.pedido === d.url) { de = ''; aba.pedido = ''; }
+      // A origem, e não o endereço: uma aba em branco aberta por um site continua sendo dele. Sem origem conhecida, conta como um site da internet.
+      let de = 'https://desconhecido.invalid';
+      try { const o = (principal ? aba?.w.mainFrame : d.frame?.top)?.origin; if (o && o !== 'null') de = o; else if (!principal && d.referrer) de = d.referrer; } catch { /* a moldura já saiu */ }
+      if (principal && aba) {
+        if (aba.busca.id === d.id) de = aba.busca.url;
+        // O que a pessoa digitou, ou autorizou a IA a abrir, não conta como pedido do site que estava aberto.
+        else if (aba.pedido && aba.pedido === d.url) { de = ''; aba.pedido = ''; }
+        aba.busca = { id: d.id, url: d.url };
+      }
       const nao = barrado(d.url, de, this.portas);
       if (nao && principal && aba) aba.erro = nao === 'porta' ? 'Esse endereço é do próprio Menoli, e nenhuma página abre ele.' : 'Esse site tentou abrir um endereço de dentro da sua rede, e eu não deixei.';
       responder({ cancel: nao !== null });
@@ -338,9 +345,9 @@ export class Navegador {
 
   private async tecla(qual: string, ms: number, janela: string): Promise<null> {
     if (qual === 'voltar' || qual === 'avancar' || qual === 'recarregar') {
-      const a = this.agora(), h = a.w.navigationHistory;
+      const a = this.agora();
       if (qual === 'recarregar') a.w.reload();
-      else if (qual === 'voltar' ? h.canGoBack() : h.canGoForward()) { if (qual === 'voltar') h.goBack(); else h.goForward(); } else throw new Nao('acao');
+      else if (!this.passear(a, qual === 'voltar' ? -1 : 1)) throw new Nao('acao');
       await pausa(250);
       return null;
     }
@@ -355,6 +362,15 @@ export class Navegador {
     if (ms > 60) await pausa(ms);
     await this.tocar(a, 'Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
     return null;
+  }
+
+  /** Voltar e avançar. Aquele endereço já tinha sido aberto, então não é o site de agora que está pedindo. */
+  private passear(a: Aba | null, quanto: -1 | 1): boolean {
+    const h = a?.w.navigationHistory;
+    if (!a || !h?.canGoToOffset(quanto)) return false;
+    a.pedido = h.getEntryAtIndex(h.getActiveIndex() + quanto)?.url ?? '';
+    h.goToOffset(quanto);
+    return true;
   }
 
   private async mao(p: Record<string, unknown>): Promise<null> {
@@ -475,7 +491,7 @@ export class Navegador {
   private nova(url: string, pronta?: WebContentsView): Aba {
     const v = pronta ?? new WebContentsView({ webPreferences: this.preferencias() });
     const w = v.webContents;
-    const a: Aba = { id: ++this.serie, v, w, filha: pronta !== undefined, pagina: 1, pedido: '', erro: '', caixa: null, responder: null, aoParar: new Set() };
+    const a: Aba = { id: ++this.serie, v, w, filha: pronta !== undefined, pagina: 1, busca: { id: -1, url: '' }, pedido: '', erro: '', caixa: null, responder: null, aoParar: new Set() };
     this.abas.push(a);
     this.j!.contentView.addChildView(v);
     v.setBackgroundColor('#ffffff');
@@ -496,8 +512,9 @@ export class Navegador {
     w.on('page-title-updated', mudou);
     w.on('did-start-loading', mudou);
     w.on('did-stop-loading', () => { this.arrumar(); mudou(); });
-    w.on('did-navigate', () => { 
+    w.on('did-navigate', (_e, url) => {
       a.pagina++; a.caixa = null; a.responder = null; a.erro = '';
+      if (url !== 'about:blank') a.pedido = '';
       const h = w.navigationHistory;
       // A página em branco do começo não é um lugar para onde voltar.
       if (!a.filha && h.getActiveIndex() > 0 && h.getEntryAtIndex(0)?.url === 'about:blank') h.removeEntryAtIndex(0);
@@ -566,7 +583,7 @@ export class Navegador {
       ...(p.isEditable ? [{ label: 'Recortar', role: 'cut' as const, enabled: p.editFlags.canCut }] : []),
       ...(p.selectionText || p.isEditable ? [{ label: 'Copiar', role: 'copy' as const, enabled: p.editFlags.canCopy }] : []),
       ...(p.isEditable ? [{ label: 'Colar', role: 'paste' as const, enabled: p.editFlags.canPaste }] : []),
-      ...(link || p.isEditable || p.selectionText ? [] : [{ label: 'Voltar', enabled: a.w.navigationHistory.canGoBack(), click: () => a.w.navigationHistory.goBack() }, { label: 'Recarregar', click: () => a.w.reload() }]),
+      ...(link || p.isEditable || p.selectionText ? [] : [{ label: 'Voltar', enabled: a.w.navigationHistory.canGoBack(), click: () => this.passear(a, -1) }, { label: 'Recarregar', click: () => a.w.reload() }]),
     ];
     Menu.buildFromTemplate(itens).popup({ window: this.j });
   }
@@ -580,8 +597,8 @@ export class Navegador {
       : ctrl && k === 'l' ? () => this.noEndereco()
       : (ctrl && k === 'r') || k === 'f5' ? () => this.da?.w.reload()
       : ctrl && k === 'tab' ? () => { const n = this.abas.findIndex((a) => a.id === this.ativa); const v = this.abas[(n + (i.shift ? -1 : 1) + this.abas.length) % this.abas.length]; if (v) this.ativar(v.id); }
-      : i.alt && k === 'arrowleft' ? () => this.da?.w.navigationHistory.goBack()
-      : i.alt && k === 'arrowright' ? () => this.da?.w.navigationHistory.goForward() : null;
+      : i.alt && k === 'arrowleft' ? () => this.passear(this.da, -1)
+      : i.alt && k === 'arrowright' ? () => this.passear(this.da, 1) : null;
     if (!fazer) return;
     e.preventDefault();
     fazer();
@@ -627,8 +644,8 @@ export class Navegador {
     const a = this.da;
     switch (p.fazer) {
       case 'ir': { const url = typeof p.valor === 'string' ? paraOnde(p.valor) : null; if (url) { const em = a ?? this.nova(''); if (barrado(url, '', this.portas)) { em.erro = 'Esse endereço é do próprio Menoli, e nenhuma página abre ele.'; this.contar(); } else { void this.carregar(em, url); em.w.focus(); } } break; }
-      case 'voltar': a?.w.navigationHistory.goBack(); break;
-      case 'avancar': a?.w.navigationHistory.goForward(); break;
+      case 'voltar': this.passear(a, -1); break;
+      case 'avancar': this.passear(a, 1); break;
       case 'recarregar': if (a?.w.isLoadingMainFrame()) a.w.stop(); else a?.w.reload(); break;
       case 'nova': if (this.abas.length < MAX_ABAS) { this.nova(''); this.noEndereco(); } break;
       case 'ativar': this.ativar(Number(p.valor)); break;

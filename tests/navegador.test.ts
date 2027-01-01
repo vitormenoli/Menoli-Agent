@@ -26,9 +26,9 @@ describe('endereços', () => {
   });
   it('um site da internet não fala com a casa da pessoa, e ninguém fala com as portas do Menoli', () => {
     const fora = 'https://site.com/';
-    for (const u of ['http://127.0.0.1:4720/api/x', 'http://localhost:4730/', 'http://[::1]:4720/', 'ws://127.0.0.1:4720/ws']) for (const de of ['', fora, 'http://localhost:3000/']) expect(barrado(u, de, PORTAS), `${u} de ${de}`).toBe('porta');
+    for (const u of ['http://127.0.0.1:4720/api/x', 'http://localhost:4730/', 'http://[::1]:4720/', 'ws://127.0.0.1:4720/ws', 'http://aponta-para-ca.com:4720/']) for (const de of ['', fora, 'http://localhost:3000/']) expect(barrado(u, de, PORTAS), `${u} de ${de}`).toBe('porta');
     for (const u of ['http://localhost:3000/', 'http://127.0.0.1/', 'http://192.168.0.1/', 'http://10.0.0.5/', 'http://172.20.1.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://[fd00::1]/', 'http://[::ffff:127.0.0.1]/', 'http://impressora.local/', 'http://roteador/', 'http://0.0.0.0/', 'http://2130706433/']) {
-      expect(barrado(u, fora, PORTAS), u).toBe('casa');
+      for (const de of [fora, 'https://site.com', 'blob:https://site.com/1-2']) expect(barrado(u, de, PORTAS), `${u} de ${de}`).toBe('casa');
       expect(barrado(u, '', PORTAS), u).toBeNull();
       expect(barrado(u, 'http://localhost:3000/', PORTAS), u).toBeNull();
     }

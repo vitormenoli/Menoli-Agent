@@ -267,8 +267,10 @@ export function porDentro(): PorDentro {
 
   return {
     olhar: () => {
+      // Uma página pode apagar a si mesma com document.open(), e aí não sobra nem a raiz.
+      const r = (document.scrollingElement ?? document.documentElement) as Element | null;
+      if (!r) return { titulo: '', endereco: location.href.slice(0, 2000), l: innerWidth, a: innerHeight, acima: 0, abaixo: 0, alvos: [], texto: '' };
       const todas = raizes();
-      const r = document.scrollingElement ?? document.documentElement;
       const alto = Math.max(1, innerHeight);
       return {
         titulo: enxuto(document.title, 300), endereco: location.href.slice(0, 2000), l: innerWidth, a: innerHeight,
@@ -306,6 +308,7 @@ export function porDentro(): PorDentro {
     },
     mao: (m) => {
       if (!m) { luva?.fora.remove(); luva = null; return; }
+      if (!(document.documentElement as Element | null)) return;
       luva ??= novaLuva(m.luva);
       const { fora, mao, texto, onda } = luva;
       if (!fora.isConnected) document.documentElement.append(fora);

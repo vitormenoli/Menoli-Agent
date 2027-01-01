@@ -29,10 +29,12 @@ export function barrado(url: string, de: string, portas: readonly number[]): 'po
   try { u = new URL(url); } catch { return 'tipo'; }
   if (['data:', 'blob:', 'about:'].includes(u.protocol)) return null;
   if (!['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol)) return 'tipo';
-  if (ehEstePc(u.hostname) && portas.includes(Number(u.port))) return 'porta';
+  // Com qualquer nome: um site pode apontar o dele para este PC.
+  if (portas.includes(Number(u.port))) return 'porta';
   if (!daCasaDaPessoa(u.hostname)) return null;
   let quem: URL;
   try { quem = new URL(de); } catch { return null; }
+  if (quem.protocol === 'blob:') return barrado(url, quem.pathname, portas);
   return /^https?:$/.test(quem.protocol) && !daCasaDaPessoa(quem.hostname) ? 'casa' : null;
 }
 
