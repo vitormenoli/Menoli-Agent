@@ -63,6 +63,7 @@ import type { Uso } from './provedores/tipos';
 import type { CampoDaExtensao, Valores } from './conectores/extensao';
 import type { Ligacao } from './conectores/ligacao';
 import type { ComandoPronto } from './conectores/prontos';
+import type { RecursoAchado } from './conectores/recursos';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
 import type { Lembranca } from './lembrancas';
@@ -434,7 +435,7 @@ export type DoServidor =
   | { tipo: 'comparacao'; id: string; comparacao: Comparacao }
   | { tipo: 'fechamento'; id: string; fechamento: Fechamento }
   /** Uma página para ver aqui dentro. `id` é a resposta em que ela nasceu. `abrir` já mostra. */
-  | { tipo: 'nomes'; busca: string; itens: Achado[] }
+  | { tipo: 'nomes'; busca: string; itens: Achado[]; /** Dos conectores, que podem demorar mais: quando chegam, a mensagem vem de novo. */ recursos?: RecursoAchado[] }
   | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }

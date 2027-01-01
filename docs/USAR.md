@@ -647,7 +647,7 @@ Diga "o que você fez ontem?", "o que você mexeu no meu PC hoje?" ou "abre o hi
 
 - **Código nas respostas** aparece com cores, na janela e no comando `menoli`, nas linguagens mais comuns. Um bloco com mais de 100 mil letras aparece sem cor.
 - **`/`** no começo abre a lista de atalhos: pesquisa a fundo, revisar o código, conhecer um projeto, conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
-- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela. Para falar só de algumas linhas, escreva `@app.ts#L10-40`, ou `@app.ts#L10` para uma.
+- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela. Para falar só de algumas linhas, escreva `@app.ts#L10-40`, ou `@app.ts#L10` para uma. Também acha o que os seus [conectores](#conectores) têm para ler, como uma página ou uma nota.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
 ### Atalhos do teclado
@@ -888,7 +888,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os comandos rodam nela, e um arquivo sem caminho, como `notas.txt`, é o dela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
-**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. Com `@app.ts#L10-40`, o pedido é sobre essas linhas. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
+**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. Com `@app.ts#L10-40`, o pedido é sobre essas linhas. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. Sem um arquivo com esse nome, ele procura nos seus conectores e escreve algo como `@[Notas: Lista de compras]`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
 Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Com `+` na frente, entra no que ele está fazendo, como em `+ sem foto`, e "aliás, sem foto" também ([como funciona](#pedidos-na-fila)). Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 
@@ -1564,11 +1564,13 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Arquivos e dados do conector.** Quando um conector guarda recursos, como páginas ou registros, ele ganha duas ações de consulta: listar e ler. É só pedir: "o que tem no conector da empresa?", "lê a página de férias".
 
+**Citar com @.** Sabe qual página você quer? Digite `@` e duas letras do nome, na janela ou no terminal, e escolha na lista: "resume @[Notas: Ata de terça]". O texto vai junto com o pedido, sem outro cartão, porque quem escolheu foi você. Cabem até 5 por pedido, e duas páginas com o mesmo nome aparecem pelo endereço. Só entra na lista o conector que oferece recursos. Muitos só têm ações, e para esses é só pedir falando. Quem está com a leitura bloqueada, em Permissões, não aparece.
+
 **O que pergunta.** Cada ação mostra um cartão com tudo o que vai ser mandado.
 
 - **Consultar sem perguntar**, em cada conector, libera as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele.
 - Uma ação que pelo nome paga, compra ou apaga pergunta sempre, até com o "Permitir tudo". Com o "Acesso total", só pergunta a que parece mexer com dinheiro.
-- O texto de um comando pronto foi escrito por quem fez o conector, então conta como algo que veio de fora.
+- O texto de um comando pronto foi escrito por quem fez o conector, então conta como algo que veio de fora. O que você cita com `@` também.
 - Se a conversa leu algo de fora, a primeira ação que não é só consulta volta a perguntar.
 - Se um conector mudar por dentro uma ação que você tinha deixado livre, ela volta a perguntar, e eu aviso.
 

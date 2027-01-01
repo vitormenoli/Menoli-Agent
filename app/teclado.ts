@@ -20,7 +20,7 @@ interface Espera { pedido: boolean; marca: string; ok(l: string | null): void }
 
 export interface OpcoesDoTeclado extends ColaDoTerminal {
   /** O que o Tab completa: as opções e o pedaço que elas trocam. */
-  completar(linha: string): [string[], string];
+  completar(linha: string): [string[], string] | Promise<[string[], string]>;
   /** Ctrl+C, ou Esc quando não é a vez de escrever um pedido. `escrevia`: havia um texto no campo, que foi apagado. */
   interromper(onde: 'pedido' | 'pergunta' | 'trabalho', escrevia: boolean): void;
   fechar(): void;
@@ -70,7 +70,7 @@ export class Teclado {
     Object.defineProperty(tela, 'columns', { get: () => this.largura });
     o.saida.on('resize', () => { this.medir(o.saida.columns); tela.emit('resize'); });
     if (o.entrada.setRawMode) Object.assign(this.entrada, { setRawMode: (m: boolean) => o.entrada.setRawMode!(m) });
-    this.r = createInterface({ input: this.entrada, output: tela, terminal: true, historySize: 200, removeHistoryDuplicates: true, escapeCodeTimeout: 100, completer: (l: string) => o.completar(l) }) as PorDentro;
+    this.r = createInterface({ input: this.entrada, output: tela, terminal: true, historySize: 200, removeHistoryDuplicates: true, escapeCodeTimeout: 100, completer: (l: string, pronto: (erro: null, achou: [string[], string]) => void) => { void Promise.resolve(o.completar(l)).catch((): [string[], string] => [[], '']).then((achou) => { pronto(null, achou); }); } }) as PorDentro;
     this.r.on('line', () => this.linha(this.mandada));
     this.r.on('SIGINT', () => this.parar());
     this.r.on('close', () => { this.fechou = true; this.visivel = false; if (this.espera) this.responder(null); else o.fechar(); const e = this.adiada; this.adiada = null; e?.ok(null); });

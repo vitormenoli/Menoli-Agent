@@ -1,5 +1,6 @@
 import type { Retrato } from './protocolo';
 import { emBarra, prontosDe, type ProntoDoConector } from './conectores/prontos';
+import { escreverCitado, type RecursoAchado } from './conectores/recursos';
 import { LOJA } from './lojaDeHabilidades';
 import { normalizar, separarLinhas } from './texto';
 
@@ -99,11 +100,13 @@ export function digitando(texto: string, cursor: number): { tipo: '/' | '@'; ter
 
 export const nomeDoCaminho = (caminho: string): string => caminho.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? caminho;
 
-export function citados(agentes: ReadonlyArray<{ id: string; nome: string; funcao?: string }>, achados: readonly Achado[], termo: string, sozinho: boolean): Citado[] {
+/** Com algo dos conectores na lista, os arquivos mostram só os melhores, para o resto não ficar escondido embaixo. */
+const MAX_ARQUIVOS_JUNTO = 5;
+export function citados(agentes: ReadonlyArray<{ id: string; nome: string; funcao?: string }>, achados: readonly Achado[], termo: string, sozinho: boolean, recursos: readonly RecursoAchado[] = []): Citado[] {
   const { linhas } = separarLinhas(termo);
   const equipe = filtrar(agentes.map((a) => ({ id: a.nome, nome: a.nome, dica: 'Seu agente', texto: sozinho ? `Pede para o agente ${a.nome}: ` : `o agente ${a.nome} ` })), termo).map((a) => ({ ...a, id: `agente:${a.nome}` }));
-  return [...equipe, ...achados.map((x) => {
+  return [...equipe, ...(recursos.length ? achados.slice(0, MAX_ARQUIVOS_JUNTO) : achados).map((x) => {
     const nome = nomeDoCaminho(x.caminho);
     return { id: x.caminho, nome, dica: `${x.pasta ? 'Pasta em ' : ''}${x.caminho.replace(/[\\/]+$/, '').slice(0, -nome.length).replace(/(.)[\\/]$/, '$1')}`, texto: `"${x.caminho.replace(/(.)[\\/]+$/, '$1')}" ${linhas && !x.pasta ? `${linhas} ` : ''}` };
-  })];
+  }), ...recursos.map((r) => ({ id: `recurso:${r.conector.id}:${r.uri}`, nome: r.nome, dica: [r.conector.nome, r.descricao].filter(Boolean).join(': '), texto: `${escreverCitado(r.conector.nome, r.nome)} ` }))];
 }

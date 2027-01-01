@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties } from 'react';
+import { semMarcas } from '../../nucleo/conectores/recursos';
 import { citar, enterManda, lerColagem, MAX_ANEXOS, MAX_ESCRITO, trechoCitado } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
 import { pedeSegundoPlano } from '../../nucleo/palco';
@@ -144,7 +145,7 @@ function Legenda() {
   }, [resposta?.id, resposta?.pronta]);
   return (
     <div className="legenda">
-      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
+      {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{semMarcas(pergunta.texto) || 'Texto colado'}</p>}
       {resposta ? (
         <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || comparou || etapas || paginas || entregas?.length ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
           <Fotos lista={fotos} />

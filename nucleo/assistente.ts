@@ -5,7 +5,7 @@ import { mesmoEndereco, type Fonte } from './internet';
 import type { ComandoDoProjeto } from './comandosDoProjeto';
 import { guiaParaIa, type Habilidade } from './habilidades';
 import { MESMA_CASA } from './ajustes';
-import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, saiuDaqui, type Anexo } from './anexos';
+import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, MAX_IMAGENS, saiuDaqui, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarChamada, resumirChamada, type FalaDaChamada, type RespostaDaChamada } from './chamada';
 import { contarRecados, INTEIRA, lerRecado, MAX_RECADO, MAX_RECADOS, refaz } from './recados';
@@ -19,6 +19,7 @@ import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } 
 import type { ParteDaMemoria, Rastro } from './lembrancas';
 import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './diferenca';
 import type { ProntoDoConector } from './conectores/prontos';
+import { MAX_CITADOS, soPalavras } from './conectores/recursos';
 import { falaDoPedido, modoIniciar, MODO_COMMIT, MODO_PR, MODO_REVISAR, pedidoNoProjeto, semPasta, SO_ESTAS, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
 import { contarUso, pedidoDeUso } from './usoDaConversa';
@@ -117,6 +118,8 @@ export interface Dependencias {
   conversas?: Conversas;
   /** Os comandos que os conectores trazem escritos. `abrir` pede o texto na hora, já com o que a pessoa preencheu. */
   prontos?: { achar(texto: string): { p: ProntoDoConector; falta?: string; abrir(sinal: AbortSignal): Promise<string> } | null };
+  /** O que a pessoa citou com @ de um conector: "@[Notas: Lista de compras]". */
+  citados?: { achar(texto: string): Array<{ conector: string; nome: string; ler(sinal: AbortSignal): Promise<{ texto: string; imagens: Imagem[] }> }> };
   /** Os comandos que a pasta do projeto traz. `abrir` lê o texto na hora, e volta nulo quando o arquivo sumiu. */
   comandosDoProjeto?: { achar(texto: string, pastas: readonly string[]): { comando: ComandoDoProjeto; resto: string; abrir(): Promise<string | null> } | null };
   /** Os projetos da pessoa. `guia` lê o arquivo de instruções da pasta, quando ela deixou. */
@@ -411,8 +414,9 @@ export class Assistente {
       this.d.emitir({ tipo: 'calado', id });
       return;
     }
+    const citados = solto || !resto.includes('@[') ? [] : this.d.citados?.achar(resto) ?? [];
     // "Aliás, faz em azul", dito no meio do trabalho, muda o que ele está fazendo em vez de parar tudo.
-    const recado = solto || colados.length || imagens.length ? null : lerRecado(resto);
+    const recado = solto || colados.length || imagens.length || citados.length ? null : lerRecado(resto);
     if (recado && this.juntar(recado)) { this.avisar('Juntei ao pedido', 'Certo. Levo isso em conta.', 'ok', true); return this.d.emitir({ tipo: 'calado', id }); }
     const plano = pedidoDePlano(resto);
     const noProjeto = plano === null ? pedidoNoProjeto(resto) : null;
@@ -421,14 +425,16 @@ export class Assistente {
     const pronto = resto.startsWith('/') && plano === null && !noProjeto && !meta && comCalma === null ? this.d.prontos?.achar(resto) ?? null : null;
     const daPasta = resto.startsWith('/') && plano === null && !noProjeto && !meta && comCalma === null && !pronto ? this.d.comandosDoProjeto?.achar(resto, this.pastasDosComandos) ?? null : null;
     const texto = pronto ? `Faz o que pede o comando "${pronto.p.titulo}", do conector ${pronto.p.conector.nome}.` : daPasta ? `Faz o que pede o comando /${daPasta.comando.barra} deste projeto${daPasta.resto ? `: ${daPasta.resto}` : '.'}` : noProjeto ? falaDoPedido(noProjeto) : meta?.meta ?? comCalma ?? plano ?? resto;
-    const trouxe = colados.length + imagens.length > 0 || pronto !== null || daPasta !== null;
+    // Em um comando de conector, o texto inteiro é do comando.
+    const abrir = pronto ? [] : citados;
+    const trouxe = colados.length + imagens.length + abrir.length > 0 || pronto !== null || daPasta !== null;
     if (!texto && !chamou && !trouxe && plano === null && comCalma === null && !meta) return;
     this.seguidas = 0;
     const turno = this.comecar(id, 'comando', texto);
     turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
     turno.imagens = imagens;
     // O que foi colado pode ter vindo de qualquer lugar, então vale como conteúdo de fora. Um trecho do que eu mesmo disse, não.
-    if (imagens.length || pronto || daPasta || colados.some((t) => !saiuDaqui(t, this.minhasRespostas()))) this.temExterno = true;
+    if (imagens.length || pronto || daPasta || abrir.length || colados.some((t) => !saiuDaqui(t, this.minhasRespostas()))) this.temExterno = true;
     try {
       if (plano === '' && !trouxe) return this.responder(turno, 'O que você quer que eu planeje? Escreva junto, como "/planejar organizar a pasta Downloads".');
       if (!texto && meta) return this.responder(turno, 'Qual é a meta? Escreva junto algo que dê para conferir, como "/meta os testes do site passando".');
@@ -461,6 +467,16 @@ export class Assistente {
         if (escrito === null) return this.responder(turno, `Não achei mais o arquivo do comando /${daPasta.comando.barra} na pasta do projeto.`, { erro: true });
         turno.anexos.unshift({ id: novoId(), texto: escrito, doProjeto: daPasta.comando.barra });
       }
+      if (abrir.length) {
+        if (!temIa) return this.responder(turno, 'Para ler o que você citou eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+        if (turno.separado) return this.responder(turno, 'No modo sem censura eu não uso conectores. Desligue e peça de novo.');
+        if (abrir.length > MAX_CITADOS) return this.responder(turno, `Dá para citar até ${MAX_CITADOS} de cada vez, e você citou ${abrir.length}. Tire alguns e mande de novo.`);
+        this.d.emitir({ tipo: 'passo', id, ferramenta: '', titulo: abrir.length === 1 ? `Lendo "${abrir[0]!.nome}", do ${abrir[0]!.conector}` : `Lendo os ${abrir.length} que você citou` });
+        const lidos = await Promise.all(abrir.map((x) => x.ler(turno.controle.signal)));
+        if (turno.controle.signal.aborted) return;
+        lidos.forEach((r, i) => turno.anexos.push({ id: novoId(), texto: r.texto, citado: { conector: abrir[i]!.conector, nome: abrir[i]!.nome } }));
+        turno.imagens = [...turno.imagens, ...lidos.flatMap((r) => r.imagens)].slice(0, MAX_IMAGENS);
+      }
       if (noProjeto) {
         if (!this.d.registro.obter('ver_mudancas')) return this.responder(turno, 'Isso eu faço na janela do computador, em uma pasta de projeto.');
         if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -471,7 +487,7 @@ export class Assistente {
       }
       const porComando = plano === null && !noProjeto && !meta && texto.length <= 8000 && !(trouxe && temIa);
       let pedidos = porComando && texto ? this.porRegras(texto) : null;
-      const erro = turno.separado || turno.plano || turno.meta || pronto || daPasta ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
+      const erro = turno.separado || turno.plano || turno.meta || pronto || daPasta ? null : pedidoDeErro(soPalavras(texto), { aberto: this.erroAberto > 0, trouxe });
       this.erroAberto = Math.max(0, this.erroAberto - 1);
       // "Pesquisa esse erro" não é uma pesquisa pelas palavras "esse erro".
       if (erro && (!pedidos || pedidos.every((p) => p.acao.startsWith('pesquisar')))) {
@@ -1270,7 +1286,7 @@ export class Assistente {
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Só um pedido de verdade leva foto: rotina e fala que talvez nem fosse com ele, não.
     const levaFoto = !turno.separado && !turno.rotina && !turno.solto && !turno.depois;
-    const daCamera = levaFoto && this.d.cameraAgora && !this.regraDaFoto('ver_camera') ? await this.d.cameraAgora(turno.pedido, turno.controle.signal).catch((e: unknown) => ({ nao: e instanceof ErroFerramenta ? e.message : 'A foto falhou.' })) : null;
+    const daCamera = levaFoto && this.d.cameraAgora && !this.regraDaFoto('ver_camera') ? await this.d.cameraAgora(soPalavras(turno.pedido), turno.controle.signal).catch((e: unknown) => ({ nao: e instanceof ErroFerramenta ? e.message : 'A foto falhou.' })) : null;
     if (turno.controle.signal.aborted) return null;
     if (daCamera && 'nao' in daCamera) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a câmera da pessoa e não deu: ${daCamera.nao})`;
     else if (daCamera) {
@@ -1280,8 +1296,8 @@ export class Assistente {
       fila.length = 1;
     }
     // "O que é isso aqui na minha mão?" é da câmera: a tela só vai junto se a pessoa falar dela.
-    if (levaFoto && this.d.telaAgora && !this.regraDaFoto('ver_tela') && (!daCamera || /\b(?:telas?|monitor)\b/.test(normalizar(turno.pedido)))) {
-      const veio = await this.d.telaAgora(turno.pedido).catch((e: unknown) => { this.avisar('Não vi a tela', e instanceof ErroFerramenta ? e.message : 'A foto falhou.', 'info'); return null; });
+    if (levaFoto && this.d.telaAgora && !this.regraDaFoto('ver_tela') && (!daCamera || /\b(?:telas?|monitor)\b/.test(normalizar(soPalavras(turno.pedido))))) {
+      const veio = await this.d.telaAgora(soPalavras(turno.pedido)).catch((e: unknown) => { this.avisar('Não vi a tela', e instanceof ErroFerramenta ? e.message : 'A foto falhou.', 'info'); return null; });
       if (turno.controle.signal.aborted) return null;
       if (veio && 'nao' in veio) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a tela da pessoa e não deu: ${veio.nao})`;
       else if (veio) {
@@ -1725,7 +1741,7 @@ export class Assistente {
     const externo = turno.origem === 'ia' && this.temExterno;
     // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
     const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && f.grupo !== 'conectores' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
-    const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos, ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.conversas ? { conversas: this.d.conversas } : {}) };
+    const quando = { externo, ia: turno.origem === 'ia', pedido: soPalavras(turno.pedido), conversa: this.conversa, vistos: this.vistos, ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.conversas ? { conversas: this.d.conversas } : {}) };
     const pedida = !turno.separado && f.liberada?.(v.args, config, quando) === true;
     // Se a pessoa mudou uma ferramenta livre para perguntar, ela quer ver o cartão sempre.
     if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
@@ -1734,7 +1750,7 @@ export class Assistente {
     const suspeita = externo && !f.soLeitura && !solta && !pedida;
     const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
     // O terminal já mostra o comando inteiro em todo cartão.
-    const sigilo = f.sai && f.grupo !== 'terminal' ? falarAchados(naoDitos(sigiloNosArgs(v.args), turno.pedido)) : '';
+    const sigilo = f.sai && f.grupo !== 'terminal' ? falarAchados(naoDitos(sigiloNosArgs(v.args), soPalavras(turno.pedido))) : '';
     let exigencia: string | null;
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
@@ -1781,7 +1797,7 @@ export class Assistente {
     turno.fazendo = f;
     const conversa = this.conversa;
     try {
-      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
+      const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: soPalavras(turno.pedido), conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
         perguntar: ({ feito, ...p }) => this.pedirConfirmacao(turno, p, undefined, feito),
         interromper: (texto) => { if (this.turno === turno) this.interromper(texto); },
@@ -2165,7 +2181,7 @@ export class Assistente {
     if (!turno.separado) {
       this.d.conversas?.anotar({
         id: turno.id, voce: usuario, assistente: naTela, ...(naTela !== assistente ? { paraIa: assistente } : {}), quando: this.agora(), ...(uso ? { uso } : {}), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
-        ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}), ...(turno.entregas?.length ? { entregas: turno.entregas } : {}), ...(turno.comparacao ? { comparacao: turno.comparacao } : {}), ...(turno.fechamento ? { fechamento: turno.fechamento } : {}),
+        ...(turno.anexos.some((a) => !a.citado) ? { colados: turno.anexos.filter((a) => !a.citado).length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}), ...(turno.entregas?.length ? { entregas: turno.entregas } : {}), ...(turno.comparacao ? { comparacao: turno.comparacao } : {}), ...(turno.fechamento ? { fechamento: turno.fechamento } : {}),
       });
     }
   }

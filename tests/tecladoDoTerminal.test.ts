@@ -7,7 +7,7 @@ import { PassThrough, Writable } from 'node:stream';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
-import { completar } from '../app/completar';
+import { completar, completarDoConector } from '../app/completar';
 import { Teclado } from '../app/teclado';
 import { AJUDA, COMANDOS, comArquivos, type DoTerminal } from '../nucleo/linhaDeComando';
 import { ComandoNoPc } from '../servidor/comandoNoPc';
@@ -319,6 +319,16 @@ describe('os arquivos citados no terminal', () => {
     expect(mostrar).toHaveBeenCalledWith(['src/partes/botao.ts', 'src/partes/botaozinho.ts']);
     expect(c('sem nada')).toEqual([[], '']);
     for (const x of COMANDOS) expect(AJUDA).toContain(`/${x}`);
+  });
+  it('sem arquivo que sirva, o Tab procura nos conectores', async () => {
+    const r = (nome: string) => ({ uri: nome, nome, descricao: '', conector: { id: 'n', nome: 'Notas' } });
+    const mostrar = vi.fn(), procurar = vi.fn(async (t: string) => (t === 'ata' ? [r('Ata de terça')] : t === '[Notas: l' ? [r('Lista 1'), r('Lista 2')] : []));
+    expect(await completarDoConector('resume @ata', procurar, mostrar)).toEqual([['[Notas: Ata de terça] '], 'ata']);
+    expect(await completarDoConector('resume @[Notas: l', procurar, mostrar)).toEqual([[], '']);
+    expect(mostrar).toHaveBeenCalledWith(['[Notas: Lista 1]', '[Notas: Lista 2]']);
+    procurar.mockClear();
+    for (const x of ['resume @', 'resume @a', 'sem nada', 'resume @[Notas: Ata de terça] ', 'ana@casa']) expect(await completarDoConector(x, procurar, mostrar)).toEqual([[], '']);
+    expect(procurar).not.toHaveBeenCalled();
   });
 });
 

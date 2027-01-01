@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { escreverCitado, type RecursoAchado } from '../nucleo/conectores/recursos';
 import { COMANDOS } from '../nucleo/linhaDeComando';
 import { normalizar } from '../nucleo/texto';
 
@@ -60,6 +61,16 @@ export function completar(linha: string, pasta: string, doConector: readonly str
   const longe = emQualquerLugar(termo.trim(), pasta);
   if (longe.length === 1) return [[longe[0]!.endsWith('/') ? longe[0]! : `${longe[0]} `], termo];
   if (longe.length) mostrar(longe);
+  return [[], ''];
+}
+
+/** O mesmo Tab, depois que nenhum arquivo serviu: uma página ou nota de um conector. Com `@[` na frente, só isso. */
+export async function completarDoConector(linha: string, procurar: (termo: string) => Promise<RecursoAchado[]>, mostrar: (nomes: string[]) => void): Promise<[string[], string]> {
+  const termo = /(?:^|[\s(])@([^"@\]\n]*)$/.exec(linha)?.[1];
+  if (termo === undefined || termo.replace('[', '').trim().length < 2) return [[], ''];
+  const achados = (await procurar(termo)).map((r) => escreverCitado(r.conector.nome, r.nome).slice(1));
+  if (achados.length === 1) return [[`${achados[0]} `], termo];
+  if (achados.length) mostrar(achados);
   return [[], ''];
 }
 
