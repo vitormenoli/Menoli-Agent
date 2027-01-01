@@ -472,7 +472,7 @@ export class Assistente {
         this.viuErro = true;
         pedidos = null;
       }
-      if (pedidos && !(temIa && pedidos.some((p) => this.d.registro.obter(p.acao)?.pronta?.() === false))) {
+      if (pedidos && !(temIa && pedidos.some((p) => this.d.registro.obter(p.acao)?.pronta?.(p.args) === false))) {
         await this.porRegra(turno, texto, pedidos);
       } else if (!temIa) {
         if (solto) return this.calarSe(turno);

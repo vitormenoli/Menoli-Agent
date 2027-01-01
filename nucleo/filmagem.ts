@@ -1,5 +1,6 @@
 import type { Forma } from './atelieBase';
 import type { Pronto } from './narracao';
+import { comoSeFala } from './porExtenso';
 
 /** A narração que vira vídeo: as palavras aparecem na hora em que são ditas, em cima das imagens da pessoa ou de um fundo que se mexe com a voz. */
 export const MAX_FUNDOS = 12;
@@ -21,14 +22,41 @@ export interface Bloco { de: number; ate: number; quem: number; linhas: Palavra[
 export interface Cena { forma: Forma; taxa: number; dura: number; pessoas: string[]; blocos: Bloco[]; /** Quando cada imagem entra. */ trocas: number[]; som: number; fundos: number[] }
 
 const PASSO_S = 0.02;
+/** Silêncio menor do que isto é só uma consoante. */
+const PAUSA_S = 0.16;
+const PARA = /[.,;:!?…)\]"'”’–—-]$/;
+
 /**
- * Quando cada palavra é dita. As vozes só dizem quando o trecho começa e acaba, então o tempo é dividido pelo tamanho de cada palavra,
- * contando só os pedaços em que há som: assim uma pausa no meio da frase não adianta nem atrasa o que vem depois.
+ * Casa as pausas que se ouvem com os lugares do texto onde alguém pararia. `pausas`: quantos passos com som vieram antes de cada uma, e quanto ela dura.
+ * `fins`: a fração do peso até o fim de cada palavra, menos a última. Devolve os pares [palavra, pausa], em ordem. Uma pausa sem lugar bom fica de fora.
+ */
+function casarPausas(pausas: ReadonlyArray<{ em: number; dura: number }>, fins: readonly number[], para: readonly boolean[], passos: number): Array<[number, number]> {
+  interface No { custo: number; de: No | null; palavra: number; pausa: number }
+  const pular = [0];
+  for (const p of pausas) pular.push(pular.at(-1)! + 0.25 + 2 * Math.min(1, p.dura));
+  // O erro é medido pedaço por pedaço: o quanto o som entre duas pausas foge do que as palavras entre elas costumam levar.
+  const erro = (f0: number, e0: number, f1: number, e1: number): number => Math.abs((f1 - f0) * passos - (e1 - e0)) * PASSO_S;
+  const comeco: No = { custo: 0, de: null, palavra: -1, pausa: -1 }, nos: No[] = [comeco];
+  const liga = (n: No, f: number, e: number, pausa: number): number => n.custo + pular[pausa]! - pular[n.pausa + 1]! + erro(n.palavra < 0 ? 0 : fins[n.palavra]!, n.pausa < 0 ? 0 : pausas[n.pausa]!.em, f, e);
+  const melhor = (ate: readonly No[], f: number, e: number, pausa: number, palavra: number): No => { let m = comeco, c = Infinity; for (const n of ate) if (n === comeco || (n.pausa < pausa && n.palavra < palavra)) { const x = liga(n, f, e, pausa); if (x < c) { c = x; m = n; } } return { custo: c, de: m, palavra, pausa }; };
+  for (const [g, p] of pausas.entries()) {
+    const daqui: No[] = [];
+    for (const [i, f] of fins.entries()) { if (Math.abs(f * passos - p.em) * PASSO_S > 3) continue; const n = melhor(nos, f, p.em, g, i); n.custo += para[i] ? 0 : 0.4 + 1.2 * Math.min(1, p.dura); daqui.push(n); }
+    nos.push(...daqui);
+  }
+  const pares: Array<[number, number]> = [];
+  for (let n: No | null = melhor(nos, 1, passos, pausas.length, fins.length).de; n && n !== comeco; n = n.de) pares.unshift([n.palavra, n.pausa]);
+  return pares;
+}
+
+/**
+ * Quando cada palavra é dita. As vozes só dizem quando o trecho começa e acaba, então o tempo é dividido pelo tamanho de cada palavra como ela é falada,
+ * contando só os pedaços em que há som. As pausas que se ouvem são presas à pontuação: a palavra depois do ponto só acende quando a voz volta.
  */
 export function palavrasDe(p: Pronto): Palavra[] {
   const passo = Math.max(1, Math.round(p.taxa * PASSO_S));
   return p.tempos.flatMap((t) => {
-    const textos = t.texto.split(/\s+/).filter(Boolean), pesos = textos.map((x) => x.replace(/[^\p{L}\p{N}]/gu, '').length + 1.5), total = pesos.reduce((n, x) => n + x, 0);
+    const textos = t.texto.split(/\s+/).filter(Boolean), pesos = textos.map((x) => comoSeFala(x).replace(/[^\p{L}\p{N}]/gu, '').length + 1.5), total = pesos.reduce((n, x) => n + x, 0);
     const de = Math.round(t.de * p.taxa), ate = Math.round(t.ate * p.taxa), cheios: number[] = [];
     let pico = 0;
     const forca: number[] = [];
@@ -37,8 +65,13 @@ export function palavrasDe(p: Pronto): Palavra[] {
     if (!cheios.length || !total) return [];
     /** A fração do que foi dito vira segundos. */
     const quando = (x: number, comeco: boolean): number => { const i = x * cheios.length, k = Math.min(cheios.length - 1, comeco ? Math.floor(i) : Math.max(0, Math.ceil(i) - 1)); return Math.min(t.ate, t.de + (cheios[k]! + (comeco ? 0 : 1)) * (passo / p.taxa)); };
+    const pausas = cheios.flatMap((c, k) => { const dura = k ? (c - cheios[k - 1]! - 1) * PASSO_S : 0; return dura >= PAUSA_S ? [{ em: k, dura }] : []; });
     let soma = 0;
-    return textos.map((texto, i) => { const a = quando(soma / total, true); soma += pesos[i]!; return { de: a, ate: Math.max(a, quando(soma / total, false)), quem: t.quem, texto }; });
+    const fins = pesos.map((x) => (soma += x) / total), n = cheios.length;
+    const presos = [[0, 0], ...casarPausas(pausas, fins.slice(0, -1), textos.map((x) => PARA.test(x)), n).map(([i, g]) => [fins[i]!, pausas[g]!.em / n]), [1, 1]] as Array<[number, number]>;
+    /** A fração do texto vira a fração do som, sem passar por cima de uma pausa presa. */
+    const noSom = (f: number): number => { const i = Math.max(1, presos.findIndex(([x]) => x >= f)), [f0, s0] = presos[i - 1]!, [f1, s1] = presos[i]!; return f1 > f0 ? s0 + ((f - f0) / (f1 - f0)) * (s1 - s0) : s1; };
+    return textos.map((texto, i) => { const a = quando(noSom(i ? fins[i - 1]! : 0) + 1e-9, true); return { de: a, ate: Math.max(a, quando(noSom(fins[i]!) - 1e-9, false)), quem: t.quem, texto }; });
   });
 }
 

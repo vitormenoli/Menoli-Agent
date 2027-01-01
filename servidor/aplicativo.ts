@@ -658,6 +658,7 @@ export class Aplicativo {
     this.vigiaDoFoco = new VigiaDoFoco(this.foco, o.olheiro);
     this.conversas = new Conversas(new ConversasNaPasta(join(o.pastaDados, 'conversas')), () => deposito.ler().config.guardarConversas);
     this.acoes = new AcoesNaPasta(join(o.pastaDados, 'historico'), () => deposito.ler().config.guardarAcoes);
+    this.acoes.trazer(deposito.ler().atividades);
     deposito.guardaDeAcoes = this.acoes;
     let temporaria = false;
     this.conversas.eventos.em('apagou', (id) => { this.andamento.esquecer(id); void this.repete.conferir(); });
