@@ -261,19 +261,22 @@ describe('pela conversa e pelos cliques', () => {
   });
   it('em uma cópia: trabalha nela, e o relatório diz onde ficou', async () => {
     const guardou: string[] = [];
-    const m = montar((_p, vez) => (vez === 0 ? passo('', ['rodar_comando', { comando: 'npm test' }]) : passo('A soma está certa agora.')), { autonomo: 'tudo' },
-      async (pasta, nome) => ({ pasta: `${pasta}/copia`, original: pasta, branch: `menoli/${nome.toLowerCase()}-1`, semCommit: 2, guardar: async (t) => { guardou.push(t); return 'Está na branch menoli/revisor-1.'; } }));
+    const m = montar((_p, vez) => (vez === 0 ? passo('', ['rodar_comando', { comando: 'type /projeto/a.js', pasta: '/projeto' }], ['rodar_comando', { comando: 'npm test', pasta: '/projeto' }]) : passo('A soma está certa agora.')), { autonomo: 'tudo' },
+      async (pasta, nome) => ({ pasta: `${pasta}/.menoli/copias/a-1`, raiz: `${pasta}/.menoli/copias/a-1`, original: pasta, branch: `menoli/${nome.toLowerCase()}-1`, semCommit: 2, guardar: async (t) => { guardou.push(t); return 'Está na branch menoli/revisor-1.'; } }));
     m.criar({ pasta: '/projeto' }); m.criar({ nome: 'Ana', grupos: ['internet'] });
     const lidas: string[] = [];
-    const c = conversa(m, (vez, p) => { lidas.push(JSON.stringify(p.mensagens.at(-1))); return vez === 0 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma a soma', copia: true }]) : vez === 2 ? passo('', ['chamar_agente', { agente: 'Ana', pedido: 'x', copia: true }]) : passo('Mandei.'); });
+    const c = conversa(m, (vez, p) => { lidas.push(JSON.stringify(p.mensagens.at(-1))); return vez === 0 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma a soma de /projeto/a.js', copia: true }]) : vez === 2 ? passo('', ['chamar_agente', { agente: 'Ana', pedido: 'x', copia: true }]) : passo('Mandei.'); });
     await c.a.falar('1', 'pede ao revisor, em uma cópia separada, para arrumar a soma');
     await espera(() => m.cartao() !== undefined);
     m.agentes.confirmar(m.cartao().id, true);
     await espera(() => m.fim.length === 1);
     expect(interpretarAgentes('manda o revisor arrumar a soma em outra branch', m.deposito.ler().agentes)).toBeNull();
-    expect(m.rodou[0]!.pasta).toBe('/projeto/copia');
+    // O caminho da original no comando é recusado, e na pasta vira o da cópia.
+    expect(m.rodou).toHaveLength(1);
+    expect(JSON.stringify(m.pedidos[0]!.mensagens)).toContain('arruma a soma de /projeto/.menoli/copias/a-1/a.js');
+    expect(m.rodou[0]!.pasta).toBe('/projeto/.menoli/copias/a-1');
     expect(JSON.stringify(m.pedidos[0])).toContain('O projeto de verdade fica em /projeto: nunca mexa nele');
-    expect(guardou).toEqual(['Revisor: arruma a soma']);
+    expect(guardou).toEqual(['Revisor: arruma a soma de projeto/a.js']);
     expect(m.fim[0]!.t.resultado).toBe('A soma está certa agora.\n\nEstá na branch menoli/revisor-1.');
     expect(lidas[1]).toContain('2 arquivos da pessoa ainda sem commit não foram junto');
     await c.a.falar('2', 'e a Ana, também em uma cópia');

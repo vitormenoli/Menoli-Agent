@@ -1,6 +1,7 @@
 import { Assistente } from './assistente';
 import { acessoTotal } from './autonomo';
 import { Deposito } from './deposito';
+import { ficarNaCopia, pedidoNaCopia, semCaminho, type CasaDaCopia } from './emCopia';
 import { ErroFerramenta, Registro, type Contexto, type Ferramenta } from './ferramentas/registro';
 import type { Args } from './esquema';
 import { limparInvisiveis, umaLinha } from './habilidades';
@@ -173,10 +174,7 @@ export interface PartesDosAgentes {
 }
 
 /** Uma cópia do projeto só para um trabalho, em outra branch. */
-export interface CopiaDoProjeto {
-  pasta: string;
-  /** O projeto de verdade, onde ele não mexe. */
-  original: string;
+export interface CopiaDoProjeto extends CasaDaCopia {
   branch: string;
   /** Quantos arquivos da pessoa ainda não têm commit, e por isso não vieram. */
   semCommit: number;
@@ -242,12 +240,12 @@ export class Agentes {
     this.trabalhos.unshift(t);
     this.trabalhos.length = Math.min(this.trabalhos.length, MAX_TRABALHOS);
     this.p.mudou();
-    void c.assistente.trabalhar(t.id, texto, { pessoa: envio.pessoa, pasta: t.pasta, externo: envio.externo === true, semTotal: envio.semTotal === true }).finally(async () => {
+    void c.assistente.trabalhar(t.id, envio.copia ? pedidoNaCopia(texto, envio.copia) : texto, { pessoa: envio.pessoa, pasta: t.pasta, externo: envio.externo === true, semTotal: envio.semTotal === true }).finally(async () => {
       const extra = { externo: c.assistente.leuDeFora, ...(c.uso ? { uso: c.uso } : {}) };
       if (envio.copia) {
         t.andamento = 'Guardando na branch dele';
         this.p.mudou();
-        t.onde = await envio.copia.guardar(`${a.nome}: ${umaLinha(texto, 60)}`);
+        t.onde = await envio.copia.guardar(`${a.nome}: ${umaLinha(semCaminho(texto, envio.copia), 60)}`);
         if (t.resultado !== undefined) t.resultado += `\n\n${t.onde}`;
         c.assistente.esquecerVolta(t.id);
         // A conversa dele fala de arquivos da cópia, que já saiu do disco.
@@ -286,7 +284,7 @@ export class Agentes {
     const deposito = new DepositoComOutraIa(this.p.deposito, agente);
     const c: Conversa = { atual: null, pasta: '', assistente: new Assistente({
       deposito, registro: new RegistroDoAgente(this.p.registro, () => agente()?.grupos ?? []),
-      agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta, c.copia) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true },
+      agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta, c.copia) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true, naCopia: (f, args) => (c.copia ? ficarNaCopia(f, args, c.copia) : null) },
       provedor: (p) => this.p.provedor(p, deposito.ler().config), nomeProvedor: (p) => this.p.nomeProvedor(p),
       ...(this.p.nomesPrivados ? { nomesPrivados: this.p.nomesPrivados } : {}), ...(this.p.agora ? { agora: this.p.agora } : {}),
       prazoConfirmacaoMs: PRAZO_DO_CARTAO_MS, emitir: (m) => this.ouvir(c, m),

@@ -51,7 +51,7 @@ export class CopiasDoProjeto {
     const dentro = g.dentro ? join(raiz, g.dentro) : raiz;
     // A pasta pode ainda não estar em nenhum commit.
     await mkdir(dentro, { recursive: true });
-    return { pasta: dentro, original: g.raiz, branch, semCommit: fora, guardar: (titulo) => this.naVez(() => this.guardar(g, raiz, branch, base, titulo)) };
+    return { pasta: dentro, raiz, original: g.raiz, branch, semCommit: fora, guardar: (titulo) => this.naVez(() => this.guardar(g, raiz, branch, base, titulo)) };
   }
 
   /** O que o agente mudou vira um commit na branch dele, e a cópia sai do disco. Devolve o que dizer no relatório. */

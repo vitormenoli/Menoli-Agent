@@ -73,7 +73,7 @@ export interface Dependencias {
   /** Ele roda dentro do celular. `comando` entende o que só faz sentido lá. */
   aparelho?: { sistema: SistemaDoAparelho; ajuda: string; comando(texto: string, agora: Date): Pedido | null };
   /** Esta conversa é de um agente, em segundo plano: tudo que chega vai para a IA. */
-  agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean };
+  agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean; /** Trabalhando em uma cópia do projeto, acerta os caminhos antes de conferir. Devolve por que não pode. */ naCopia?(f: Ferramenta, args: Args): string | null };
   /** A pessoa está em outra conversa, e esta continua trabalhando atrás. */
   noFundo?(): boolean;
   /** Esta conversa é pelo comando `menoli`, em um terminal: a pasta em que ele está. */
@@ -1236,6 +1236,8 @@ export class Assistente {
     const semEste = f.semEste?.(cru);
     if (semEste) return { texto: semEste, erro: true };
     const v = conferirArgs(f, cru);
+    const foraDaCopia = v.ok ? this.d.agente?.naCopia?.(f, v.args) : null;
+    if (foraDaCopia) return { texto: foraDaCopia, erro: true };
     if (v.ok && turno.origem === 'ia' && !turno.separado) {
       const naoPode = this.travaDoErro(turno, f, v.args);
       if (naoPode) return { texto: naoPode, erro: true };
