@@ -197,7 +197,7 @@ describe('na tela e na voz', () => {
 
   it('a ferramenta pergunta antes de responder e admite quem não informa', async () => {
     const olhar = vi.fn(async () => undefined);
-    const [f] = ferramentasDeLimites({ lista: () => lista, olhar, cerebro: () => 'claude-code', prontas: () => [{ id: 'claude-code', nome: 'Claude Code' }, { id: 'gemini', nome: 'Google Gemini' }] });
+    const [f] = ferramentasDeLimites({ lista: () => lista, olhar, cerebro: () => 'claude-code', prontas: () => [{ id: 'claude-code', nome: 'Claude Code' }, { id: 'gemini', nome: 'Google Gemini' }], gasto: () => { throw new Error('não pediu'); }, verPrecos: async () => undefined });
     const c = { agora: () => new Date(AGORA) } as Parameters<NonNullable<typeof f>['executar']>[1];
     expect((await f!.executar({}, c)).texto).toMatch(/^Claude Code: restam 82%/);
     expect(olhar).toHaveBeenLastCalledWith(['claude-code']);

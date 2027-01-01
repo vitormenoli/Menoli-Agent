@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { readdir, readFile, stat, statfs } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -180,8 +180,10 @@ import { acharGh } from './github';
 import { acharNoPath } from './processos';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
+import { ContaDasIas } from '../nucleo/gastoComIa';
 import { textoDoAviso } from '../nucleo/limites';
 import { ferramentasDeLimites } from '../nucleo/ferramentas/limites';
+import { gravarSeguro } from './arquivoSeguro';
 import { LimitesDoPc, type LigacoesDosLimites } from './limites';
 import { GuardadoDosMiniapps, miniappDoArquivo, miniappsNaCopia, miniappsNoDisco, PedidosDosMiniapps } from './miniapps';
 import { ferramentasDeMiniapps } from '../nucleo/ferramentas/miniapps';
@@ -255,6 +257,8 @@ export interface Opcoes {
   narrar?: Partial<NonNullable<PartesDoEstudio['narrar']>>;
   /** Só nos testes: quem responde sobre o limite, no lugar dos programas de verdade. */
   limites?: Partial<Pick<LigacoesDosLimites, 'programa' | 'claude' | 'codex'>>;
+  /** Quem busca a lista de preços das IAs. */
+  precos?: (url: string, sinal: AbortSignal) => Promise<Response>;
   /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
   lugares?: Lugares;
   diario?: DiarioDoPc;
@@ -497,6 +501,8 @@ export class Aplicativo {
   private readonly extratos: LeitorDeExtrato;
   private readonly limites: LimitesDoPc;
   private limitesVistos = 0;
+  private readonly conta: ContaDasIas;
+  private contaGuardada = '';
 
   constructor(private readonly o: Opcoes) {
     const { deposito, cofre } = o;
@@ -552,6 +558,12 @@ export class Aplicativo {
       avisar: (a) => { if (deposito.ler().config.limites.mostrar) this.emitir({ tipo: 'aviso', titulo: 'Limite de uso', texto: textoDoAviso(a, nomeDe(a.limite.provedor), Date.now()), falar: true, tom: 'info' }); },
       ...o.limites,
     });
+    this.conta = new ContaDasIas({
+      config: () => deposito.ler().config.gasto, nome: nomeDe, mudou: () => this.agendarRetrato(),
+      avisar: (texto, fim) => this.emitir({ tipo: 'aviso', titulo: 'Gasto com IA', texto, falar: true, tom: fim ? 'erro' : 'info' }),
+      buscar: o.precos ?? ((url, sinal) => fetch(url, { signal: sinal, headers: { 'user-agent': QUEM_PEDE } })),
+    });
+    try { this.contaGuardada = readFileSync(join(o.pastaDados, 'gasto.json'), 'utf8'); this.conta.abrir(this.contaGuardada); } catch { /* ainda não existe */ }
     const lugares = this.lugares = o.lugares ?? new Lugares();
     this.extratos = new LeitorDeExtrato(lugares, () => deposito.ler().config);
     this.guardado = new GuardadoDosMiniapps(join(o.pastaDados, 'miniapps'));
@@ -741,6 +753,7 @@ export class Aplicativo {
       ...ferramentasDeLimites({
         lista: () => this.limites.lista(), olhar: async (ids) => { if (this.semCensura.estado === 'desligado') await this.limites.olhar(ids); }, cerebro: () => deposito.ler().config.cerebro,
         prontas: () => this.cerebros().filter((c) => c.pronto && c.nuvem).map((c) => ({ id: c.id, nome: nomeDe(c.id) })),
+        gasto: () => ({ resumo: this.conta.resumo(), config: deposito.ler().config.gasto }), verPrecos: () => this.conta.verPrecos(),
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
@@ -813,7 +826,7 @@ export class Aplicativo {
     });
     const daEquipe = {
       deposito, registro: this.registro, emitir: (m: DoServidor) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(), naPasta, cercas: this.cercas,
-      nomeProvedor: (id: string) => provedorPorId(id)?.nome ?? id, provedor: async (id: string, config: Parameters<typeof criarProvedor>[1]) => criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)),
+      nomeProvedor: (id: string) => provedorPorId(id)?.nome ?? id, provedor: async (id: string, config: Parameters<typeof criarProvedor>[1]) => this.comConta(id, config),
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'No modo sem censura os agentes não trabalham, porque a IA deles pode ser de fora deste PC.'),
     };
     this.equipe = new Agentes({ ...daEquipe, terminou: (t, extra) => this.agenteTerminou(t, extra) });
@@ -1312,6 +1325,7 @@ export class Aplicativo {
     this.gatilhos.fechar();
     this.vigiaDeCopia.fechar();
     this.limites.guardar();
+    this.guardarConta();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
     for (const h of [this.http, ...(this.porArquivo ? [this.porArquivo] : [])]) await new Promise<void>((ok) => { h.close(() => ok()); h.closeAllConnections(); });
@@ -1767,6 +1781,7 @@ export class Aplicativo {
         if (m.fazer === 'pasta') return this.pc.abrirArquivo(dirname(app.arquivo)).catch(() => responder({ tipo: 'aviso', titulo: app.nome, texto: 'O sistema não deixou abrir a pasta.', falar: false, tom: 'erro' }));
         return this.pedidosDosMiniapps.tratar(m, app, responder);
       }
+      case 'olhar_gasto': return this.semCensura.estado === 'desligado' ? this.conta.verPrecos() : undefined;
       case 'olhar_limites': return this.semCensura.estado === 'desligado' ? this.limites.olhar(['claude-code', 'codex']) : undefined;
       case 'aprender':
         try {
@@ -2082,6 +2097,7 @@ export class Aplicativo {
     if (origem(depois.voz.urlLocal) !== origem(antes.voz.urlLocal)) trocou.push('voz');
     for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
+    this.conta.conferirTeto();
     if ((['falar', 'vozGoogle', 'modeloGoogle'] as const).some((k) => depois.voz[k] !== antes.voz[k])) this.soltarGoogle();
     if (depois.cerebro !== antes.cerebro) { this.terminais.trocouDeIa(); if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(this.assistente.temporaria); }
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
@@ -2135,7 +2151,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, pessoas: d.pessoas, regras: regrasNaTela(this.partesDasRegras), vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, pessoas: d.pessoas, regras: regrasNaTela(this.partesDasRegras), vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), gasto: this.conta.resumo(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       historico: true as const, ...focoParaTela(d.foco),
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos, ...this.ronda.trabalhos, ...this.paineis.trabalhos, ...this.lista.trabalhos] }, miniapps: d.miniapps, paineis: paineisNaTela(d), ronda: { ...d.ronda, andando: this.ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: this.lista.fazendo, fila: this.lista.naFila }, sozinho: comEspera(d.sozinho, this.espera()), ...foraParaTela(d.presenca), ...(this.repete.atual ? { repetido: this.repete.atual } : {}), objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
@@ -2201,7 +2217,7 @@ export class Aplicativo {
   /** Por que nada começa sozinho agora: a pessoa mandou parar, ou o limite da IA está no fim. */
   private espera(): Espera | null {
     const { sozinho, config } = this.o.deposito.ler();
-    return esperaDe(sozinho, this.limites.lista(), { id: config.cerebro, nome: provedorPorId(config.cerebro)?.nome ?? config.cerebro }, new Date());
+    return esperaDe(sozinho, this.limites.lista(), { id: config.cerebro, nome: provedorPorId(config.cerebro)?.nome ?? config.cerebro }, new Date(), this.conta.noTeto(config.cerebro));
   }
 
   /** Ninguém está usando este programa nem a máquina para algo que um trabalho sozinho atrapalharia. */
@@ -2273,7 +2289,14 @@ export class Aplicativo {
   }
 
   /** `ia`: a escolhida só para quem está pedindo. */
-  private criar(id: string, ia?: QualIa) { return criarProvedor(id, configDoAgente(this.o.deposito.ler().config, ia), this.o.cofre, (l) => this.limites.anotar(l)); }
+  private criar(id: string, ia?: QualIa) { return this.comConta(id, configDoAgente(this.o.deposito.ler().config, ia)); }
+  /** Toda IA nasce aqui, para nenhum trabalho ficar fora da conta do mês. */
+  private comConta(id: string, config: Parameters<typeof criarProvedor>[1]) { return this.conta.envolver(criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)), config.provedores[id]?.modelo ?? ''); }
+  private guardarConta(): void {
+    const texto = this.conta.paraGuardar();
+    if (texto === this.contaGuardada) return;
+    try { gravarSeguro(join(this.o.pastaDados, 'gasto.json'), texto); this.contaGuardada = texto; } catch { /* tenta de novo na próxima */ }
+  }
   /** Olha tudo de que eu dependo, sem pedir nada à IA: só a lista de modelos dela, que não gasta. */
   private async conferirTudo(ia?: QualIa): Promise<Ponto[]> {
     const r = this.retrato(), config = configDoAgente(r.config, ia), sinal = AbortSignal.timeout(12_000);
@@ -2294,6 +2317,7 @@ export class Aplicativo {
   /** De cinco em cinco minutos, só com a bolinha à vista, e nunca no meio de um jogo, de uma gravação ou do modo sem censura, que promete não falar com ninguém de fora. */
   private olharLimites(): void {
     this.limites.guardar();
+    this.guardarConta();
     const { limites, cerebro } = this.o.deposito.ler().config;
     if (!limites.mostrar || this.semCensura.estado !== 'desligado' || this.gravava || this.jogo.ligado || Date.now() - this.limitesVistos < 5 * 60_000 || ![...this.clientes].some((c) => c.readyState === c.OPEN)) return;
     this.limitesVistos = Date.now();

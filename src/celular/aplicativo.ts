@@ -51,6 +51,7 @@ import { ModoJogo } from '../../nucleo/jogo';
 import { Aprendiz } from '../../nucleo/aprender';
 import { Legenda } from '../../nucleo/legenda';
 import { resumirMemoria } from '../../nucleo/lembrancas';
+import { ContaDasIas } from '../../nucleo/gastoComIa';
 import { Limites, textoDoAviso } from '../../nucleo/limites';
 import { lerPagina } from '../../nucleo/pagina';
 import { buscarNaWikipedia, buscarNoBrave, buscarNoTavily, pedirJson, QUEM_PEDE } from '../../nucleo/pesquisa';
@@ -77,6 +78,7 @@ export interface Sobre extends EsteCelular { app: string; ouvido: boolean }
 /** No celular não existem programas de terminal: ficam as IAs que respondem por um endereço. */
 const CATALOGO = TODOS.filter((p) => p.grupo !== 'agente');
 const LIMITES = 'limites.json';
+const GASTO = 'gasto.json';
 /** O segredo combinado com o PC. Não entra no backup, porque não serve em outro celular. */
 const MEU_PC = 'meu-pc.json';
 const ENDERECO_DO_BUSCADOR: Record<string, string> = { tavily: 'https://api.tavily.com', brave: 'https://api.search.brave.com' };
@@ -113,6 +115,8 @@ export class AplicativoDoCelular {
   private readonly chaves = new Map<string, string>();
   private readonly limites = new Limites();
   private readonly guardaLimites: Escritor;
+  private readonly conta: ContaDasIas;
+  private readonly guardaConta: Escritor;
   private readonly aparelho: AparelhoDaPonte;
   private readonly mao: MaoDoCelular;
   private readonly copias: CopiasNoAparelho;
@@ -137,6 +141,12 @@ export class AplicativoDoCelular {
     const { ponte, deposito } = l;
     this.sobre = l.sobre;
     this.guardaLimites = new Escritor(ponte, LIMITES, () => this.limites.paraGuardar(), 5000);
+    this.guardaConta = new Escritor(ponte, GASTO, () => this.conta.paraGuardar(), 5000);
+    this.conta = new ContaDasIas({
+      config: () => this.cfg.gasto, nome: (id) => provedorPorId(id)?.nome ?? id, mudou: () => { this.guardaConta.mudou(); this.mandar(); },
+      avisar: (texto, fim) => this.emitir({ tipo: 'aviso', titulo: 'Gasto com IA', texto, falar: false, tom: fim ? 'erro' : 'info' }),
+      buscar: (url, sinal) => fetchDoAparelho(ponte, true)(url, { signal: sinal }),
+    });
     this.aparelho = new AparelhoDaPonte(ponte, l.sobre.sistema);
     this.copias = new CopiasNoAparelho(ponte, deposito, l.sobre.app, () => this.mandar());
     this.conversas = new Conversas(new ConversasNoAparelho(ponte), () => this.cfg.guardarConversas);
@@ -172,7 +182,7 @@ export class AplicativoDoCelular {
         abrirPesquisa: (termo) => this.aparelho.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
       }),
       ...ferramentasDoCriador(async (url, sinal) => new TextDecoder().decode((await baixarPagina(ponte, url, sinal)).dados)),
-      ...ferramentasDeLimites({ lista: () => this.limites.lista(), olhar: async () => undefined, cerebro: () => this.cfg.cerebro, prontas: () => this.cerebros().filter((c) => c.pronto && c.nuvem) }),
+      ...ferramentasDeLimites({ lista: () => this.limites.lista(), olhar: async () => undefined, cerebro: () => this.cfg.cerebro, prontas: () => this.cerebros().filter((c) => c.pronto && c.nuvem), gasto: () => ({ resumo: this.conta.resumo(), config: this.cfg.gasto }), verPrecos: () => this.conta.verPrecos() }),
       ...ajustesDoCelular(this.painel(temMao), temMao, l.vozes),
       ...ferramentasDoAparelho(this.aparelho),
       ...(temMao ? [...ferramentasDaMaozinha(this.mao), ...ferramentasDeTela(this.mao).filter((f) => f.nome === 'ver_tela')] : []),
@@ -200,6 +210,7 @@ export class AplicativoDoCelular {
     const { ponte, deposito } = this.l;
     for (const c of await ponte.pedir<Array<{ id: string; origem: string }>>('chaves')) this.chaves.set(c.id, c.origem);
     this.limites.abrir(await ponte.pedir<string | null>('ler', { nome: LIMITES }) ?? '[]', (id) => CATALOGO.some((p) => p.id === id));
+    this.conta.abrir(await ponte.pedir<string | null>('ler', { nome: GASTO }) ?? '');
     deposito.mudar((d) => { d.config = paraOCelular(d.config); });
     await this.verMostrados();
     this.conferirAvisos = cuidarDosAvisos(ponte, deposito);
@@ -256,7 +267,7 @@ export class AplicativoDoCelular {
   private readonly buscar = (): typeof fetch => fetchDoAparelho(this.l.ponte);
 
   private criar(id: string): Provedor {
-    return criarDaApi(id, this.cfg, {
+    return this.conta.envolver(criarDaApi(id, this.cfg, {
       chave: (qual, url) => (this.temChave(qual, url) ? lugarDaChave(qual) : undefined), buscar: this.buscar(),
       aoLimite: (novos) => {
         if (!novos.length) return;
@@ -264,7 +275,7 @@ export class AplicativoDoCelular {
         this.guardaLimites.mudou();
         this.mandar();
       },
-    });
+    }), this.cfg.provedores[id]?.modelo ?? '');
   }
 
   private buscadores(): Buscador[] { return BUSCADORES_COM_CHAVE.filter((b) => this.temChave(b, ENDERECO_DO_BUSCADOR[b]!)); }
@@ -329,6 +340,7 @@ export class AplicativoDoCelular {
         if (item && !this.temChave(id, depois.provedores[id]?.url || item.url)) await this.guardarChave(id, '');
       }
       deposito.mudar((d) => { d.config = paraOCelular(juntarConfig(d.config, mudanca)); });
+      this.conta.conferirTeto();
       if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(this.assistente.temporaria); }
     });
     this.fila = vez.catch((e: unknown) => console.error('[ajustes]', e instanceof Error ? e.message : e));
@@ -465,7 +477,7 @@ export class AplicativoDoCelular {
     const chaves = this.buscadores();
     return {
       versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, ...focoParaTela(foco), regras: regrasNaTela({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }), atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
-      memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), teclas: null, provedores: this.provedores(),
+      memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), gasto: this.conta.resumo(), teclas: null, provedores: this.provedores(),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),

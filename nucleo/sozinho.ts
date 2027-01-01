@@ -30,10 +30,11 @@ export const emFolga = (s: Pick<Sozinho, 'folga'>, agora: Date): boolean => s.fo
 /** Um número sem hora de renovar envelhece: depois disto ele não segura mais ninguém. */
 const VALE_MS: Partial<Record<Limite['janela'], number>> = { sessao: 5 * 3_600_000, semana: 24 * 3_600_000, dia: 12 * 3_600_000 };
 
-export interface Espera { por: 'folga' | 'limite'; texto: string; /** Quando volta, se dá para saber. */ volta?: string }
+export interface Espera { por: 'folga' | 'limite' | 'gasto'; texto: string; /** Quando volta, se dá para saber. */ volta?: string }
 /** Por que ele não começa nada sozinho agora. Nulo quando pode. */
-export function esperaDe(s: Sozinho, limites: readonly Limite[], ia: { id: string; nome: string }, agora: Date): Espera | null {
+export function esperaDe(s: Sozinho, limites: readonly Limite[], ia: { id: string; nome: string }, agora: Date, noTeto: { texto: string; volta: string } | null = null): Espera | null {
   if (emFolga(s, agora)) return { por: 'folga', texto: s.folga!.ate ? `Parado até ${ateQuando(new Date(s.folga!.ate), agora)}.` : 'Parado até você mandar voltar.', ...(s.folga!.ate ? { volta: s.folga!.ate } : {}) };
+  if (noTeto) return { por: 'gasto', texto: `${noTeto.texto} Volto dia 1º.`, volta: noTeto.volta };
   if (s.teto >= 1) return null;
   const cheio = limites.filter((l) => l.provedor === ia.id && VALE_MS[l.janela] !== undefined && l.usado >= s.teto && !venceu(l, +agora) && (l.renovaEm !== undefined || +agora - l.vistoEm < VALE_MS[l.janela]!))
     // O que demora mais para renovar é o que manda.

@@ -1,3 +1,4 @@
+import { GastoComIa } from './GastoComIa';
 import { LETRA_DO_APP } from '../../nucleo/ajustes';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from '../../nucleo/escritorio';
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
@@ -138,6 +139,7 @@ export function Cerebro({ simples }: { simples?: boolean }) {
   // Em tela estreita o detalhe fica embaixo da lista: quem escolhe precisa ver que algo abriu.
   const escolher = (id: string) => { setVisto(id); if (matchMedia('(max-width: 720px)').matches) requestAnimationFrame(() => detalhe.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
   return (
+    <>
     <div className="cerebros">
       <div className="lista-prov">
         <button aria-current={visto === 'comandos'} onClick={() => escolher('comandos')}><b>Só comandos</b><span>sem IA</span></button>
@@ -160,6 +162,8 @@ export function Cerebro({ simples }: { simples?: boolean }) {
         </div>
       </div>
     </div>
+    {!simples && <GastoComIa />}
+    </>
   );
 }
 

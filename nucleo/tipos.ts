@@ -2,6 +2,7 @@ import type { Conector } from './conectores/ligacao';
 import type { Gatilho } from './gatilhos';
 import type { Agente } from './agentes';
 import type { ConfigGravador } from './captura';
+import type { ConfigGasto } from './gastoComIa';
 import type { ConfigLimites } from './limites';
 import type { Habilidades } from './habilidades';
 import type { ConfigLegenda } from './legenda';
@@ -222,6 +223,8 @@ export interface Config {
   mao: ConfigMao;
   /** A bolinha com o limite de uso da IA, no canto da janela. */
   limites: ConfigLimites;
+  /** O teto do que a IA cobrada por uso pode custar no mês. */
+  gasto: ConfigGasto;
   /** Os atalhos de teclado do computador inteiro. */
   teclas: ConfigTeclas;
   /** Notificação do sistema quando a janela não está na frente. */

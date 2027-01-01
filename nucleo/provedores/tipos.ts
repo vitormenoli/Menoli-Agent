@@ -20,7 +20,8 @@ export type Mensagem =
 
 export interface DescricaoFerramenta { nome: string; descricao: string; parametros: Esquema | EsquemaDeFora }
 
-export interface Uso { entrada: number; saida: number; custoUsd?: number }
+/** `lido` e `guardado` são pedaços de `entrada` que a IA tirou da memória dela ou pôs lá: cada um tem o seu preço. */
+export interface Uso { entrada: number; saida: number; custoUsd?: number; lido?: number; guardado?: number }
 
 export interface PedidoPasso {
   sistema: string;

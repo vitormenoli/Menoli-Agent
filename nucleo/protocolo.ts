@@ -32,6 +32,7 @@ import type { EstadoCelular } from './celular';
 import type { EstadoDoMeuPc, EstadoElo } from './elo';
 import type { EstadoJogo } from './jogo';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
+import type { ResumoDoGasto } from './gastoComIa';
 import type { Limite } from './limites';
 import type { EstadoMao } from './mao';
 import type { EstadoReuniao } from './reuniao';
@@ -123,6 +124,8 @@ export interface Retrato {
   mao: EstadoMao & { tem: boolean; modelo: EstadoVozes };
   /** O último número de cada limite de uso que uma IA informou. */
   limites: Limite[];
+  /** Quanto as IAs usaram e custaram neste mês. */
+  gasto: ResumoDoGasto;
   /** Os atalhos do computador inteiro que estão valendo. Nulo fora do aplicativo. */
   teclas: EstadoDasTeclas | null;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
@@ -257,6 +260,8 @@ export type DoCliente =
   | { tipo: 'abrir_captura'; nome: string; pasta: boolean }
   /** Abriram a lista de limites: pergunta de novo a quem responde sem gastar uso. */
   | { tipo: 'olhar_limites' }
+  /** Abriram a conta do mês: confere se os preços de tabela estão velhos. */
+  | { tipo: 'olhar_gasto' }
   /** O que tem um nome parecido, para o @ do campo. */
   | { tipo: 'procurar_nomes'; busca: string }
   | { tipo: 'previa'; fazer: 'internet' | 'sem_internet' | 'navegador' | 'pasta'; id: string }
