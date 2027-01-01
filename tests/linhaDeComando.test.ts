@@ -13,6 +13,7 @@ import { rodarNaMao } from '../servidor/comandoNaMao';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
+import { Lugares } from '../servidor/lugares';
 import { ComandoNoPc } from '../servidor/comandoNoPc';
 import { ComandoNoUnix, comoPorNoPath } from '../servidor/comandoNoUnix';
 import { PcDeVerdade } from '../servidor/ferramentas/computador';
@@ -95,7 +96,9 @@ describe('a conversa pelo terminal', () => {
     mkdirSync(join(pasta, 'web'));
     writeFileSync(join(pasta, 'web', 'index.html'), 'oi');
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
-    app = new Aplicativo({ jogoAberto: () => false, lerImagemCopiada: async () => print, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
+    app = new Aplicativo({ jogoAberto: () => false, lerImagemCopiada: async () => print, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []),
+      // Um PowerShell frio na máquina de teste passa de 15 segundos, e não é disso que estes testes tratam.
+      lugares: new Lugares(undefined, undefined, false) });
     porta = await app.iniciar(0);
   });
   afterAll(async () => { ia?.close(); await app.fechar(); for (const p of [pasta, trabalho]) rmSync(p, { recursive: true, force: true }); });

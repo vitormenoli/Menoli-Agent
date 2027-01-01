@@ -771,6 +771,8 @@ export class Aplicativo {
   }
 
   async iniciar(porta: number): Promise<number> {
+    // Perguntar ao Windows onde ficam as pastas demora, e o primeiro pedido não precisa esperar por isso.
+    void this.lugares.preparar();
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
     this.verAgentes();
