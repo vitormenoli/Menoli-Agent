@@ -1,3 +1,4 @@
+import type { Uso } from './provedores/tipos';
 import { conferirEtapas, type Etapa } from './etapas';
 import { Eventos } from './eventos';
 import type { Fonte } from './internet';
@@ -26,6 +27,8 @@ export interface ConversaGuardada {
   temporaria?: true;
   /** Acabou de sair de outra conversa: o próximo pedido dá o nome, para as duas não ficarem iguais na lista. */
   ramo?: true;
+  /** O que as IAs contaram que gastaram nela. */
+  gasto?: Uso;
   criadaEm: string;
   mudadaEm: string;
   falas: FalaGuardada[];
@@ -69,6 +72,18 @@ const conta = (v: unknown): number => (typeof v === 'number' && Number.isInteger
 const data = (v: unknown): string => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : '');
 
 /** Aceita só o que tem a forma certa. O arquivo é da pessoa, e ela pode ter mexido nele. */
+const lerGasto = (g: Partial<Uso> | undefined): Uso | null => {
+  const numero = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  const entrada = numero(g?.entrada), saida = numero(g?.saida), custoUsd = numero(g?.custoUsd);
+  return entrada + saida > 0 ? { entrada, saida, ...(custoUsd ? { custoUsd } : {}) } : null;
+};
+export function somarUso(total: Uso, mais: Uso | undefined): void {
+  if (!mais) return;
+  total.entrada += mais.entrada;
+  total.saida += mais.saida;
+  if (mais.custoUsd !== undefined) total.custoUsd = (total.custoUsd ?? 0) + mais.custoUsd;
+}
+
 export function lerConversa(cru: string, id: string): ConversaGuardada | null {
   let j: Partial<ConversaGuardada>;
   try { j = JSON.parse(cru) as Partial<ConversaGuardada>; } catch { return null; }
@@ -82,10 +97,11 @@ export function lerConversa(cru: string, id: string): ConversaGuardada | null {
   });
   if (!falas.length) return null;
   const mudadaEm = data(j.mudadaEm) || falas.at(-1)!.quando || new Date(0).toISOString();
+  const gasto = lerGasto(j.gasto);
   return {
     id, titulo: frase(j.titulo, 120).trim() || tituloDe(falas), criadaEm: data(j.criadaEm) || mudadaEm, mudadaEm, falas,
     ...(j.renomeada === true ? { renomeada: true as const } : {}), ...(j.fixa === true ? { fixa: true as const } : {}), ...(j.externo === true ? { externo: true as const } : {}),
-    ...(ehIdDeProjeto(j.projeto) ? { projeto: j.projeto } : {}), ...(frase(j.pasta, 1000) ? { pasta: frase(j.pasta, 1000) } : {}),
+    ...(ehIdDeProjeto(j.projeto) ? { projeto: j.projeto } : {}), ...(frase(j.pasta, 1000) ? { pasta: frase(j.pasta, 1000) } : {}), ...(gasto ? { gasto } : {}),
   };
 }
 
@@ -111,7 +127,7 @@ function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; po
   return { trecho: `${onde > 0 ? '…' : ''}${pedaco}${onde + 140 < cru.length ? '…' : ''}`, pontos };
 }
 
-export interface Par { /** O mesmo nome que o pedido tem na tela. */ id?: string; voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
+export interface Par { uso?: Uso; /** O mesmo nome que o pedido tem na tela. */ id?: string; voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
 
 /** O que as conversas abertas ao mesmo tempo dividem: a lista e a vez de mexer no disco. */
 interface Comum { eventos: Eventos<{ mudou: null }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
@@ -161,6 +177,7 @@ export class Conversas {
       { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}), ...(p.etapas?.length ? { etapas: [...p.etapas] } : {}) },
     );
     c.mudadaEm = quando;
+    if (p.uso && p.uso.entrada + p.uso.saida > 0) somarUso(c.gasto ??= { entrada: 0, saida: 0 }, p.uso);
     if (p.externo) c.externo = true;
     if (p.projeto) c.projeto = p.projeto;
     if (c.ramo && !p.agente) { delete c.ramo; if (p.voce.trim().split(/\s+/).length > 2) c.titulo = tituloDe(c.falas.slice(-2)); }
@@ -191,7 +208,7 @@ export class Conversas {
     const falas = structuredClone(c.falas.slice(0, semEle ? onde : onde + 2));
     if (!falas.length) return '';
     const agora = new Date();
-    const { fixa: _, ...resto } = c;
+    const { fixa: _, gasto: _gasto, ...resto } = c;
     const nova: ConversaGuardada = { ...resto, id: novoIdDeConversa(agora), titulo: `${c.titulo.replace(OUTRO_RUMO, '').slice(0, 100)} (outro rumo)`, renomeada: true, ramo: true, criadaEm: agora.toISOString(), mudadaEm: agora.toISOString(), falas };
     this.atual = nova;
     if (this.ligado()) this.gravar(nova);

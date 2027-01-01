@@ -21,7 +21,7 @@ import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
 export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: true | 'revisao'; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
-export type Janela = 'nenhuma' | 'config' | 'conversa';
+export type Janela = 'nenhuma' | 'config' | 'conversa' | 'teclado';
 
 interface Estado {
   ligado: 'conectando' | 'sim' | 'caiu' | 'sem-token';
@@ -61,6 +61,8 @@ interface Estado {
   testes: Record<string, { ok?: boolean; texto: string }>;
   gasto: number;
   janela: Janela;
+  /** A janela das conversas abriu para procurar: o cursor já fica na busca. */
+  procurar: boolean;
   /** O pedido, ou a ação, com a janela "O que mudou" aberta. */
   vendoMudancas: string;
   mudancas: { id: string; arquivos: Diferenca[] } | null;
@@ -107,7 +109,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;

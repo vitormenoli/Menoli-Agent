@@ -349,6 +349,27 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 - **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
+### Atalhos do teclado
+
+`Ctrl+/` mostra a lista na tela. No Mac, use Command no lugar do Ctrl.
+
+| Teclas | O que fazem |
+| --- | --- |
+| `Ctrl+N` | Conversa nova |
+| `Ctrl+K` | Procura nas conversas |
+| `Ctrl+B` | Continua este pedido em segundo plano |
+| `Ctrl+,` | Configurações |
+| `Ctrl+Shift+C` | Copia a última resposta |
+| `Ctrl+Espaço` e `Ctrl+Shift+M` | Abre o microfone, e muta |
+| `Esc` | Para o que ele está fazendo ou falando |
+| Seta para cima | Com o campo vazio, traz os seus pedidos de antes |
+
+### Quanto da conversa já foi usado
+
+`/uso` ou "quanto já gastei nessa conversa?" mostra quanto do espaço da IA ela ocupa, quantos pedidos vão inteiros e quantos já vão resumidos, e os tokens gastos. O valor em dólar aparece quando a IA informa. A resposta é do próprio aplicativo e não gasta nada.
+
+Quando a conversa enche, ele resume o começo sozinho. Para fazer isso antes e responder mais rápido, use `/compactar`. Nada sai da tela nem do histórico.
+
 ### Pedidos na fila
 
 Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozinho quando o atual terminar. Dá para editar, tirar ou **Mandar agora**, que interrompe o que ele está fazendo. Se você apertar Esc ou se o pedido der erro, a fila para e espera você decidir. Falar por cima dele continua interrompendo na hora.
@@ -372,6 +393,7 @@ Um projeto junta as conversas de um mesmo assunto e tem instruções que valem e
 - **Pasta**, no PC: os pedidos e os comandos do projeto usam ela. Salvar a pasta já libera os arquivos dela para o Menoli.
 - **Seguir o AGENTS.md:** se a pasta tem um `MENOLI.md`, `AGENTS.md` ou `CLAUDE.md`, dá para mandar ele seguir. Vem desligado, porque o arquivo pode ter sido escrito por outra pessoa: leia antes. Ele vale para o jeito de trabalhar e não libera permissão nenhuma.
 - **Conferir depois de mexer**, no PC: o comando que mostra se algo quebrou, como `npm test`. Diga "depois de mexer no projeto, roda o npm test" ou preencha na janela do projeto. No fim de cada pedido que mudar o código, ele roda esse comando, arruma o que quebrou em até duas tentativas e escreve se passou. Você aprova o comando uma vez, e ele volta a perguntar se a conversa leu algo de fora do projeto. "Para de conferir o projeto" desliga.
+- **Comandos do projeto**, no PC: se a pasta tem pedidos prontos em `.claude/commands` ou habilidades em `.claude/skills`, eles aparecem quando você digita `/`, na janela e no terminal. `.menoli/commands` e `.menoli/skills` também servem. Um comando é um arquivo de texto: `.claude/commands/publicar.md` vira `/publicar`, e `$ARGUMENTS` no texto é o que você escrever depois. Ele só roda quando você escolhe e não libera permissão nenhuma: o que precisa do seu sim continua perguntando. Como o texto pode ser de outra pessoa, ele também pergunta antes de ler arquivos depois de um comando destes, e dá para liberar a pasta até o fim da conversa. Um nome que já é do Menoli ganha um final, como `/review-do-projeto`.
 - Para levar a conversa de agora para um projeto, escolha ele embaixo dela, na janela **Conversas**.
 
 Apagar um projeto não apaga as conversas nem os arquivos. O backup não leva os projetos.
@@ -490,7 +512,7 @@ Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minuto
 
 ### O comando menoli
 
-No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configurações > Arquivos e agentes > Usar o comando menoli** e abra um terminal novo.
+Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue em **Configurações > Arquivos e agentes > Usar o comando menoli** e abra um terminal novo. No Mac e no Linux, se o terminal ainda não achar o comando, a tela mostra uma linha para você colar nele uma vez.
 
 | Comando | O que faz |
 | --- | --- |
@@ -500,6 +522,8 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
 | `/mudancas`, dentro de uma conversa | Mostra em verde e vermelho, linha por linha, o que o último pedido mudou nos arquivos. `/desfazer` volta tudo |
+| `menoli --modelo opus` | Usa outra IA ou outro modelo só neste terminal. Aceita o pedido junto: `menoli --modelo opus "revisa este texto"` |
+| `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
 | `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
@@ -507,6 +531,10 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `menoli --ajuda` | Mostra a ajuda |
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
+
+**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
+
+Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 
 **Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 
@@ -517,11 +545,11 @@ $r = menoli --json "resume o que mudou hoje neste projeto" | ConvertFrom-Json
 if ($r.ok) { $r.resposta } else { $r.erro; $r.negados }
 ```
 
-O pedido usa a IA que está em uso no aplicativo, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
+O pedido usa a IA que está em uso no aplicativo, ou a de `--modelo`, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
 
 **Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` vale também para as próximas vezes quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
-**Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Mac e Linux ainda não têm o comando. Desligar a chave tira o comando do PATH da sua conta.
+**Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Desligar a chave tira o comando do PATH da sua conta.
 
 ### Seus agentes
 
@@ -529,6 +557,8 @@ Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só del
 
 - "Cria um agente que revisa código": eu monto a ficha, você confere e salva. Dá para criar e editar em **Configurações > Seus agentes**.
 - "Manda o Revisor olhar a pasta D:\site": ele começa. "O que os agentes estão fazendo?", "como está o Revisor?" e "para o Revisor" também funcionam. "Para os agentes" encerra todos.
+- "O Revisor olha o código e a Ana confere os preços, e me conta os dois juntos": eu mando, espero os dois terminarem e respondo com o resultado. Sem esperar, o relatório aparece depois na conversa que pediu, mesmo que você esteja em outra.
+- "Manda o Revisor arrumar o login em uma cópia separada": ele trabalha em uma cópia do projeto, em outra branch do Git, e a sua pasta não muda. Assim dois agentes mexem no mesmo projeto sem um atrapalhar o outro. No fim o relatório diz a branch: "mostra o que mudou na branch menoli/revisor-1" e "junta a branch menoli/revisor-1". A cópia parte do último commit, então o que ainda está sem commit não vai junto.
 - "O que ele achou?": o relatório entra na conversa, então dá para perguntar sobre ele.
 
 **Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 60 passos por pedido (150 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.

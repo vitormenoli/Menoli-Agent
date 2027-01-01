@@ -1,26 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
 import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
-import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
+import { AJUDA, buscaDeConversas, comArquivos, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
+import type { IaPronta } from '../nucleo/qualIa';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDeMeta } from '../nucleo/meta';
 import { pedidoDePensar } from '../nucleo/pensar';
+import { pedidoDeUso } from '../nucleo/usoDaConversa';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
 import { rodarNaMao } from '../servidor/comandoNaMao';
+import { caminhoDito, completar } from './completar';
+import { Teclado } from './teclado';
 
 /**
  * O comando `menoli`. Só conversa com o aplicativo aberto, pelo mesmo endereço local da tela.
  * No Windows quem fala com o console é o script de servidor/comandoNoPc.ts, porque o Menoli.exe é programa de janela. Ele
- * avisa em MENOLI_TTY se há uma pessoa no teclado.
+ * avisa em MENOLI_TTY se há uma pessoa no teclado, e manda cada tecla do jeito que um terminal do Mac ou do Linux mandaria.
  */
 const uso = lerArgumentos(process.argv.slice(2));
 const noTeclado = process.env.MENOLI_TTY ? process.env.MENOLI_TTY === '1' : Boolean(process.stdin.isTTY && process.stdout.isTTY);
@@ -28,7 +31,7 @@ const noTeclado = process.env.MENOLI_TTY ? process.env.MENOLI_TTY === '1' : Bool
 const comPessoa = noTeclado && !uso.json;
 const pinta = (codigo: string, t: string): string => (comPessoa && !process.env.NO_COLOR ? `\u001b[${codigo}m${t}\u001b[0m` : t);
 const fraco = (t: string): string => pinta('2', t);
-const escrever = (t: string): void => { process.stdout.write(t); };
+const escrever = (t: string): void => { if (teclado) teclado.escrever(t); else process.stdout.write(t); };
 const linha = (t = ''): void => escrever(`${t}\n`);
 /** Fora da resposta, para `menoli "..." > arquivo` guardar só ela. */
 const aviso = (t: string): void => { if (comPessoa) linha(t); else process.stderr.write(`${t}\n`); };
@@ -41,22 +44,9 @@ const sair = (codigo: number): void => {
 };
 const desistir = (porque: string): void => { if (saindo) return; if (uso.json) linha(emJson({ ok: false, resposta: '', erro: porque.trim() } satisfies EmJson)); else process.stderr.write(`${porque}\n`); sair(1); };
 
-/** O script do Windows só lê o teclado quando este lado pede, para nunca ficar preso esperando uma linha na hora de sair. */
-let pediu = false;
-function pedirLinha(): void {
-  if (process.env.MENOLI_TTY !== '1' || pediu) return;
-  pediu = true;
-  process.stderr.write('?\n');
-}
-const linhas: Array<(l: string | null) => void> = [];
-let fechou = false;
-function ouvirTeclado(): void {
-  const r = createInterface({ input: process.stdin, terminal: false });
-  r.on('line', (l) => { pediu = false; linhas.at(-1)?.(l); });
-  // O terminal foi fechado, ou a pessoa apertou Ctrl+C.
-  r.on('close', () => { fechou = true; if (linhas.length) linhas.at(-1)!(null); else sair(130); });
-}
-const proximaLinha = (): Promise<string | null> => (fechou ? Promise.resolve(null) : new Promise((ok) => { linhas.push((l) => { linhas.pop(); ok(l); }); pedirLinha(); }));
+let teclado: Teclado | null = null;
+const NUMERO = `${pinta('32', 'Número:')} `;
+const perguntarLinha = (marca: string, surpresa = false): Promise<string | null> => teclado?.pergunta(marca, surpresa) ?? Promise.resolve(null);
 
 const mostrarContinua = (c: Continua): void => linha(`\n${fraco(`Continuando "${semComandos(c.titulo)}". O último trecho:`)}\n${semComandos(c.ultima).trim()}`);
 
@@ -100,7 +90,7 @@ async function main(): Promise<void> {
     let tudo = '';
     for await (const t of process.stdin) { tudo += t as string; if (tudo.length > MAX_ANEXO * MAX_ANEXOS) return desistir('O que veio por | é grande demais.'); }
     for (let i = 0; i < tudo.length; i += MAX_ANEXO) anexos.push(tudo.slice(i, i + MAX_ANEXO));
-  } else if (comPessoa) ouvirTeclado();
+  }
 
   const origem = `127.0.0.1:${sessao.porta}`;
   const s = new WebSocket(`ws://${origem}/terminal`, { origin: `http://${origem}`, handshakeTimeout: 4000 });
@@ -114,9 +104,13 @@ async function main(): Promise<void> {
   let etapas: string[] = [];
   let achadas: ResumoDeConversa[] = [];
   let feitos: PedidoFeito[] = [];
+  let ias: IaPronta[] = [];
+  let modelos: string[] = [];
   const passos: string[] = [];
   let mudou: { id: string; arquivos: ArquivoMudado[] } | null = null;
   const negados: string[] = [];
+  /** O pedido em andamento. O que ainda chegar de um que eu parei não aparece. */
+  let atual = '';
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
 
@@ -129,10 +123,9 @@ async function main(): Promise<void> {
     const desde = Date.now();
     if (p.sempre) linha(fraco(semComandos(`${p.sempre.botao}: responda t. ${p.sempre.dica}`)));
     const opcoes = p.sempre ? '(s/t/N) ' : '(s/N) ';
-    escrever(`${semComandos(p.botao ?? 'Autorizar uma vez')}? ${opcoes}`);
-    let resposta = await proximaLinha();
-    // O que já estava sendo digitado quando a pergunta apareceu não é resposta para ela.
-    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) { escrever(opcoes); resposta = await proximaLinha(); }
+    let resposta = await perguntarLinha(`${semComandos(p.botao ?? 'Autorizar uma vez').replace(/\s+/g, ' ')}? ${opcoes}`, true);
+    // Um Enter que já vinha quando a pergunta apareceu não é resposta para ela.
+    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) resposta = await perguntarLinha(opcoes);
     if (cartao !== p.id) return;
     cartao = '';
     const sempre = p.sempre !== undefined && /^\s*t(?:udo)?\s*$/i.test(resposta ?? '');
@@ -143,6 +136,7 @@ async function main(): Promise<void> {
 
   s.on('message', (cru) => {
     const m = JSON.parse(String(cru)) as ParaTerminal;
+    if ((m.tipo === 'trecho' || m.tipo === 'passo' || m.tipo === 'etapas' || m.tipo === 'resposta' || m.tipo === 'calado') && m.id !== atual) return;
     switch (m.tipo) {
       case 'recusado': return desistir(m.porque);
       case 'pronto': pronto = true; return void conversar(m);
@@ -152,6 +146,9 @@ async function main(): Promise<void> {
       case 'aberta': if (m.continua) mostrarContinua(m.continua); else linha('Não consegui abrir essa conversa.'); return listou?.();
       case 'pedidos': feitos = m.pedidos; return listou?.();
       case 'voltou': linha(semComandos(m.texto)); if (m.pedido) linha(`${fraco('O pedido que saiu, para você mudar:')}\n${semComandos(m.pedido)}`); return listou?.();
+      case 'ias': ias = m.ias; linha(`Agora: ${semComandos(m.agora)}.`); return listou?.();
+      case 'modelos_da_ia': modelos = m.modelos; return listou?.();
+      case 'trocou_ia': linha(semComandos(m.texto)); return listou?.();
       case 'mudou': mudou = m; return;
       case 'diferencas':
         for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
@@ -169,7 +166,7 @@ async function main(): Promise<void> {
       }
       case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
       case 'confirmacao': return void perguntar(m.pedido);
-      case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); linhas.pop(); } return;
+      case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); teclado?.largar(); } return;
       case 'aviso': return aviso(fraco(semComandos(`${m.titulo}: ${m.texto}`)));
       case 'relatorio': return aviso(`\n${pinta('1', semComandos(`Relatório do agente ${m.nome}`))}\n${semComandos(m.texto)}\n`);
       case 'resposta': {
@@ -195,15 +192,15 @@ async function main(): Promise<void> {
   const pedir = (texto: string): Promise<boolean> => new Promise((ok) => {
     negou = false;
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
-    mandar({ tipo: 'falar', id: randomUUID(), texto, ...(anexos.length ? { anexos: anexos.splice(0) } : {}) });
+    atual = randomUUID();
+    mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}) });
   });
   const listar = (m: DoTerminal): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar(m); });
   /** O número só vale logo depois da lista. */
   const escolher = async (): Promise<void> => {
     if (!achadas.length) return;
     linha(fraco('Escreva o número para abrir, ou Enter para seguir.'));
-    escrever(`${pinta('32', 'Número:')} `);
-    const c = achadas[Number((await proximaLinha())?.trim() || 0) - 1];
+    const c = achadas[Number((await perguntarLinha(NUMERO))?.trim() || 0) - 1];
     if (c) await listar({ tipo: 'abrir', id: c.id });
   };
 
@@ -213,21 +210,72 @@ async function main(): Promise<void> {
     linha(fraco('Seus pedidos, do mais novo para o mais antigo:'));
     feitos.forEach((f, i) => linha(`${String(i + 1).padStart(2)}. ${semComandos(f.texto).replace(/\s+/g, ' ').slice(0, 100)}`));
     linha(fraco('Escreva o número do pedido que você quer fazer de outro jeito, ou Enter para seguir.'));
-    escrever(`${pinta('32', 'Número:')} `);
-    const onde = Number((await proximaLinha())?.trim() || 0) - 1;
+    const onde = Number((await perguntarLinha(NUMERO))?.trim() || 0) - 1;
     const f = feitos[onde];
     if (!f) return;
     let desfazer = false;
-    if (feitos.slice(0, onde + 1).some((x) => x.desfaz)) { escrever('Desfazer também o que eu fiz dali em diante? (s/N) '); desfazer = disseSim(await proximaLinha() ?? ''); }
+    if (feitos.slice(0, onde + 1).some((x) => x.desfaz)) desfazer = disseSim(await perguntarLinha('Desfazer também o que eu fiz dali em diante? (s/N) ') ?? '');
     await listar({ tipo: 'voltar', id: f.id, ...(desfazer ? { desfazer: true as const } : {}) });
     mudou = null;
   };
+
+  const MOSTRA = 20;
+  /** Um número da lista, um nome escrito, ou Enter para deixar como está. */
+  const escolherIa = async (): Promise<void> => {
+    await listar({ tipo: 'modelo' });
+    if (!ias.length) return linha('Nenhuma IA está pronta. Ligue uma em Configurações, na janela do Menoli.');
+    ias.forEach((x, i) => linha(`${String(i + 1).padStart(2)}. ${semComandos(x.nome)}`));
+    linha(fraco('Escreva o número da IA ou o nome de um modelo, ou Enter para deixar como está.'));
+    const dito = (await perguntarLinha(`${pinta('32', 'Qual:')} `))?.trim();
+    if (!dito) return;
+    const ia = ias[Number(dito) - 1];
+    if (!ia) return listar({ tipo: 'modelo', dito });
+    await listar({ tipo: 'modelo', ia: ia.id });
+    if (!modelos.length) return listar({ tipo: 'modelo', ia: ia.id, modelo: '' });
+    linha(fraco(`Modelos de ${semComandos(ia.nome)}:`));
+    modelos.slice(0, MOSTRA).forEach((x, i) => linha(`${String(i + 1).padStart(2)}. ${semComandos(x)}`));
+    if (modelos.length > MOSTRA) linha(fraco(`E mais ${modelos.length - MOSTRA}. Escreva um pedaço do nome para achar.`));
+    linha(fraco('Escreva o número ou um pedaço do nome, ou Enter para o que já está nas configurações.'));
+    const qual = await perguntarLinha(`${pinta('32', 'Modelo:')} `);
+    if (qual === null) return;
+    const numero = modelos[Number(qual.trim() || 0) - 1];
+    return listar(!qual.trim() || numero ? { tipo: 'modelo', ia: ia.id, modelo: numero ?? '' } : { tipo: 'modelo', ia: ia.id, dito: qual.trim() });
+  };
+
+  let pararComando: (() => void) | null = null;
+  let barrasDosConectores: string[] = [];
+  let querSair = 0;
+  const interromper = (onde: 'pedido' | 'pergunta' | 'trabalho', escrevia: boolean): void => {
+    if (pararComando) return pararComando();
+    if (acabou) {
+      const tirei = teclado!.esvaziarFila();
+      cartao = '';
+      atual = '';
+      etapas = [];
+      saiu = '';
+      mandar({ tipo: 'parar' });
+      linha(fraco(`\nParei.${tirei ? ` Também tirei ${tirei > 1 ? `os ${tirei} pedidos` : 'o pedido'} da fila.` : ''}`));
+      if (uso.fazer === 'pedido') return sair(130);
+      return acabou(true);
+    }
+    if (onde === 'pergunta' || escrevia) return;
+    if (Date.now() - querSair < 2000) return sair(130);
+    querSair = Date.now();
+    linha(fraco('Para sair, aperte Ctrl+C de novo.'));
+  };
+  if (comPessoa) {
+    teclado = new Teclado({
+      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper, fechar: () => sair(130),
+      completar: (l) => completar(l, process.cwd(), barrasDosConectores, (nomes) => linha(fraco(`${nomes.slice(0, 12).map(semComandos).join('\n')}${nomes.length > 12 ? `\ne mais ${nomes.length - 12}` : ''}`))),
+    });
+  }
 
   const conversar = async ({ nome, ia, projeto, guia, continua, barras = [] }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
     if (uso.fazer === 'agentes') { await listar({ tipo: 'agentes' }); return sair(0); }
     if (uso.fazer === 'conversas' && !comPessoa) { await listar({ tipo: 'conversas' }); return sair(0); }
     if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
     if (uso.fazer === 'pedido') return sair(await pedir(uso.texto) ? 0 : 1);
+    barrasDosConectores = barras.map((b) => b.barra);
     linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}${projeto ? `, no projeto ${semComandos(projeto)}` : ''}`)}`);
     linha(fraco('Escreva o pedido. !comando roda aqui mesmo, /voltar recomeça de um pedido antigo, /conversas abre outra conversa, /ajuda mostra tudo e /sair fecha.'));
     if (guia) linha(fraco(`Esta pasta tem um ${semComandos(guia)}. Para eu seguir as instruções dele, escreva /projeto.`));
@@ -235,20 +283,25 @@ async function main(): Promise<void> {
     if (continua) mostrarContinua(continua);
     else if (continua === null) linha(fraco('Não achei uma conversa desta pasta, então esta é nova.'));
     for (;;) {
-      escrever(`\n${pinta('32', '>')} `);
-      const l = (await proximaLinha())?.trim();
+      linha();
+      const escrito = await teclado!.pedido(`${pinta('32', '>')} `);
+      const aberto = teclado!.abrirColados(escrito ?? '');
+      const l = escrito === null ? undefined : aberto.texto.trim();
       if (l === undefined || /^\/?(?:sair|exit|quit)$/i.test(l)) return sair(0);
       if (!l) continue;
       if (l.startsWith('!')) {
         const comando = l.slice(1).trim();
         if (!comando) { linha('Escreva o comando junto, como em: !npm test'); continue; }
         if (/^cd(?:\s|$)/i.test(comando)) { linha('A pasta desta conversa não muda. Saia, entre na outra pasta e abra o menoli lá.'); continue; }
-        anexos.push(await rodarNaMao(comando, escrever));
+        anexos.push(await teclado!.emprestar(() => rodarNaMao(comando, escrever, (parar) => { pararComando = parar; })));
+        pararComando = null;
         if (anexos.length > MAX_ANEXOS) anexos.shift();
         linha(fraco('Eu leio isso no seu próximo pedido.'));
         continue;
       }
       if (/^\/voltar$/i.test(l)) { await voltar(); continue; }
+      const qual = /^\/model[oe]?s?(?:\s+(.+))?$/i.exec(l);
+      if (qual) { await (qual[1] ? listar({ tipo: 'modelo', dito: qual[1] }) : escolherIa()); continue; }
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
       if (/^\/tempor[aá]ria$/i.test(l)) { mandar({ tipo: 'nova', temporaria: true }); linha(fraco('Conversa temporária: não entra no histórico nem usa a memória. /nova volta ao normal.')); continue; }
       const busca = buscaDeConversas(l);
@@ -261,12 +314,14 @@ async function main(): Promise<void> {
       }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
-      if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores e desta pasta:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && pedidoDeUso(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (aberto.anexos.length) anexos.push(...aberto.anexos.flatMap((t) => Array.from({ length: Math.ceil(t.length / MAX_ANEXO) }, (_, i) => t.slice(i * MAX_ANEXO, (i + 1) * MAX_ANEXO))).slice(0, MAX_ANEXOS));
+      while (anexos.length > MAX_ANEXOS) anexos.shift();
       await pedir(l);
     }
   };
-  s.on('open', () => mandar({ tipo: 'entrar', token: sessao.token, pasta: process.cwd(), ...('continuar' in uso && uso.continuar ? { continuar: true } : {}) }));
+  s.on('open', () => mandar({ tipo: 'entrar', token: sessao.token, pasta: process.cwd(), ...('continuar' in uso && uso.continuar ? { continuar: true } : {}), ...(uso.modelo ? { modelo: uso.modelo } : {}) }));
 }
 
 main().catch(() => desistir('Algo deu errado aqui. Tente de novo.'));

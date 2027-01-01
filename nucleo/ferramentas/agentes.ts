@@ -1,10 +1,10 @@
-import { acharAgente, falouDoAgente, GRUPOS_DO_AGENTE, guardarAgente, lerAgente, type Agente, type Agentes, type AgenteNovo, type GrupoDoAgente } from '../agentes';
+import { acharAgente, falouDoAgente, GRUPOS_DO_AGENTE, guardarAgente, lerAgente, type Agente, type Agentes, type AgenteNovo, type CopiaDoProjeto, type GrupoDoAgente } from '../agentes';
 import { acessoTotal } from '../autonomo';
 import type { Deposito } from '../deposito';
 import { esquema, type Args } from '../esquema';
 import type { DoCliente, DoServidor } from '../protocolo';
 import { normalizar } from '../texto';
-import { ErroFerramenta, type Ferramenta } from './registro';
+import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 
 const ESTADOS = { rodando: 'trabalhando', esperando: 'esperando a sua permissão', pronto: 'terminou', erro: 'parou com erro', parado: 'foi parado' };
 const GRUPOS = Object.keys(GRUPOS_DO_AGENTE) as GrupoDoAgente[];
@@ -16,7 +16,26 @@ export const fichaDoAgente = (a: AgenteNovo): string => [
 
 const DE_ARQUIVO = /\b(?:arquivos?|pastas?)\b|\w\.(?:txt|md|csv|docx?|pdf|xlsx?|json|html?|css|jsx?|tsx?|py|srt)\b/;
 
-export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Agentes; pasta(dita: string): Promise<string>; cerebros(): Array<{ id: string; nome: string; pronto: boolean }>; mostrar(): void }): Ferramenta[] {
+/** Até aqui, e aí a IA conta como estão e decide se espera mais. */
+const PRAZO_DA_ESPERA_MS = 15 * 60_000;
+const e = (nomes: readonly string[]): string => (nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0] ?? '');
+
+async function esperar(agentes: Agentes, quais: readonly Agente[], ctx: Pick<Contexto, 'sinal' | 'contar'>): Promise<void> {
+  const ativos = () => agentes.trabalhos.filter((t) => (t.estado === 'rodando' || t.estado === 'esperando') && quais.some((x) => x.id === t.agente));
+  const juntos = ativos();
+  if (!juntos.length) return;
+  let dito = '';
+  const contar = (): void => {
+    const agora = ativos(), travados = agora.filter((t) => t.estado === 'esperando');
+    const t = !agora.length ? dito : `Esperando ${e(agora.map((x) => x.nome))}${travados.length ? `. ${e(travados.map((x) => x.nome))}: falta a sua permissão, na janela do Menoli` : ''}`;
+    if (t !== dito) ctx.contar?.(dito = t);
+  };
+  contar();
+  const relogio = setInterval(contar, 1500);
+  try { await agentes.esperar(juntos, ctx.sinal, PRAZO_DA_ESPERA_MS); } finally { clearInterval(relogio); }
+}
+
+export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Agentes; pasta(dita: string): Promise<string>; copiar?(pasta: string, nome: string): Promise<CopiaDoProjeto>; cerebros(): Array<{ id: string; nome: string; pronto: boolean }>; mostrar(): void }): Ferramenta[] {
   const { deposito } = d;
   const todos = () => deposito.ler().agentes;
   const achar = (nome: unknown): Agente => {
@@ -65,31 +84,39 @@ export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Ag
     {
       nome: 'chamar_agente', titulo: 'Mandar trabalho para um agente seu', grupo: 'agentes', nivel: 'confirmar', autonoma: 'sem-externo', sigilosa: true,
       descricao: 'Manda um trabalho para um agente que a pessoa criou. O app avisa no fim. Não é o Claude Code nem o escritório.',
-      parametros: esquema({ agente, pedido: { type: 'string', description: 'O trabalho, completo: ele não vê esta conversa', maxLength: 8000 }, pasta: { type: 'string', description: 'Só se a pessoa disser outra pasta', maxLength: 500 } }, ['agente', 'pedido']),
+      parametros: esquema({ agente, pedido: { type: 'string', description: 'O trabalho, completo: ele não vê esta conversa', maxLength: 8000 }, pasta: { type: 'string', description: 'Só se a pessoa disser outra pasta', maxLength: 500 }, ...(d.copiar ? { copia: { type: 'boolean' as const, description: 'Ele trabalha em uma cópia do projeto, em outra branch do Git. Use com mais de um no mesmo projeto' } } : {}) }, ['agente', 'pedido']),
       liberada: (a, _c, { pedido }) => falouDoAgente(acharAgente(todos(), String(a.agente)), pedido),
-      detalhe: async (a) => { const x = achar(a.agente); return `${x.nome}: ${x.faz}\nPasta: ${a.pasta ? await d.pasta(String(a.pasta)) : x.pasta || 'nenhuma'}\n\n${String(a.pedido)}`; },
+      detalhe: async (a) => { const x = achar(a.agente); return `${x.nome}: ${x.faz}\nPasta: ${a.pasta ? await d.pasta(String(a.pasta)) : x.pasta || 'nenhuma'}${a.copia === true ? ', em uma cópia separada, com outra branch' : ''}\n\n${String(a.pedido)}`; },
       executar: async (a, ctx) => {
         const x = achar(a.agente);
         // Sem isso ele tentaria de tudo por vários minutos, sem nunca conseguir abrir o arquivo.
         if (!x.grupos.some((g) => g === 'arquivos' || g === 'terminal') && DE_ARQUIVO.test(normalizar(`${a.pedido} ${ctx.pedido}`))) throw new ErroFerramenta(`O agente ${x.nome} não pode mexer em arquivos. Na janela Agentes, edite o ${x.nome} e marque "${GRUPOS_DO_AGENTE.arquivos}".`);
         const pasta = a.pasta ? await d.pasta(String(a.pasta)) : ctx.pasta ?? '';
-        const t = d.agentes().mandar(x.id, String(a.pedido), { pessoa: ctx.pedido, ...(pasta ? { pasta } : {}), externo: ctx.externo === true, semTotal: acessoTotal(deposito.ler().config) && !ctx.total });
-        return { texto: `Mandei para o agente ${x.nome}. Ele trabalha em segundo plano, e eu aviso quando terminar.`, fala: `Mandei para o ${x.nome}. Te aviso quando terminar.`, resumo: `${x.nome}: ${t.pedido}`, desfazer: () => (d.agentes().parar(x.id).length ? `Parei o ${x.nome}. O que ele já tinha mudado continua: desfaça em "O que eu fiz".` : `O ${x.nome} já tinha terminado.`) };
+        d.agentes().conferir(x.id);
+        let copia: CopiaDoProjeto | undefined;
+        if (a.copia === true && d.copiar) {
+          if (!x.grupos.some((g) => g === 'arquivos' || g === 'terminal')) throw new ErroFerramenta(`O agente ${x.nome} não mexe em arquivos, então não precisa de cópia.`);
+          if (!pasta && !x.pasta) throw new ErroFerramenta('Diga a pasta do projeto, para eu fazer a cópia.');
+          copia = await d.copiar(pasta || await d.pasta(x.pasta), x.nome);
+        }
+        const t = d.agentes().mandar(x.id, String(a.pedido), { pessoa: ctx.pedido, ...(pasta ? { pasta } : {}), externo: ctx.externo === true, semTotal: acessoTotal(deposito.ler().config) && !ctx.total, ...(ctx.relatar ? { relatar: ctx.relatar } : {}), ...(copia ? { copia } : {}) });
+        return { texto: `Mandei para o agente ${x.nome}. Ele trabalha em segundo plano, e eu aviso quando terminar.`, paraIa: `Mandei para o agente ${x.nome}${copia ? `, em uma cópia do projeto, na branch ${copia.branch}${copia.semCommit ? `. ${copia.semCommit} arquivos da pessoa ainda sem commit não foram junto: conte isso a ela` : ''}` : ''}. O relatório chega nesta conversa quando ele terminar. Se este pedido precisa do resultado dele, chame ver_agentes com esperar.`, fala: `Mandei para o ${x.nome}. Te aviso quando terminar.`, resumo: `${x.nome}: ${t.pedido}`, desfazer: () => (d.agentes().parar(x.id).length ? `Parei o ${x.nome}. ${copia ? `O que ele já tinha mudado fica na branch ${copia.branch}.` : 'O que ele já tinha mudado continua: desfaça em "O que eu fiz".'}` : `O ${x.nome} já tinha terminado.${copia ? ` O que ele fez está na branch ${copia.branch}, fora da sua pasta.` : ''}`) };
       },
     },
     {
       nome: 'ver_agentes', titulo: 'Ver os seus agentes', grupo: 'agentes', nivel: 'livre', soLeitura: true,
       descricao: 'Diz quais agentes a pessoa criou, o que cada um está fazendo e o último resultado.',
-      parametros: esquema({ agente: { ...agente, description: 'Só para ver um' } }),
-      executar: (a, ctx) => {
+      parametros: esquema({ agente: { ...agente, description: 'Só para ver um' }, esperar: { type: 'boolean', description: 'Espera terminarem, quando este pedido precisa do resultado' } }),
+      executar: async (a, ctx) => {
         const quais = a.agente ? [achar(a.agente)] : todos();
+        if (a.esperar === true) await esperar(d.agentes(), quais, ctx);
         if (!quais.length) return { texto: 'Você ainda não criou nenhum agente. Diga, por exemplo, "cria um agente que revisa código".' };
         const linhas = quais.map((x) => {
           const t = d.agentes().trabalhos.find((y) => y.agente === x.id);
           return { x, t, texto: `${x.nome}: ${t ? `${ESTADOS[t.estado]}${t.andamento ? ` (${t.andamento.toLowerCase()}, passo ${t.passos})` : ''}, no pedido "${t.pedido.slice(0, 100)}"` : `parado. ${x.faz}`}` };
         });
         const agindo = linhas.filter((l) => l.t && ['rodando', 'esperando'].includes(l.t.estado));
-        const resultados = linhas.flatMap((l) => (l.t?.resultado ? [`${l.x.nome} respondeu:\n${l.t.resultado}`] : []));
+        const resultados = linhas.flatMap((l) => (l.t?.resultado ? [`${l.x.nome} respondeu:\n${l.t.resultado}`] : l.t?.onde ? [`${l.x.nome}: ${l.t.onde}`] : []));
         if (ctx.origem !== 'ia' && !a.agente) d.mostrar();
         return {
           texto: linhas.map((l) => l.texto).join('\n'), externo: resultados.length > 0, paraIa: [...linhas.map((l) => l.texto), ...resultados].join('\n'),

@@ -18,7 +18,7 @@ export function copiarTexto(texto: string): boolean {
   return deu;
 }
 
-function Bloco({ texto }: { texto: string }) {
+export function Bloco({ texto }: { texto: string }) {
   const [copiado, setCopiado] = useState(false);
   const copiar = () => {
     if (!copiarTexto(texto)) return recado('Não copiei', 'Selecione o texto e use Ctrl+C.', 'erro');

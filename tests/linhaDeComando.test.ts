@@ -13,6 +13,7 @@ import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
 import { ComandoNoPc } from '../servidor/comandoNoPc';
+import { ComandoNoUnix, comoPorNoPath } from '../servidor/comandoNoUnix';
 import { PcDeVerdade } from '../servidor/ferramentas/computador';
 
 class PcFalso extends PcDeVerdade {
@@ -50,6 +51,13 @@ describe('o que a pessoa escreveu depois de menoli', () => {
     expect(lerArgumentos(['roda', 'npm', 'audit', '--json'])).toEqual({ fazer: 'pedido', texto: 'roda npm audit --json', entrada: false });
     for (const f of ['agentes', 'conversas']) expect(lerArgumentos(['--json', f])).toEqual({ fazer: f, json: true });
     expect(lerArgumentos(['--json'])).toMatchObject({ fazer: 'erro', json: true });
+  });
+  it('--modelo vale para a conversa ou para um pedido, junto com as outras opções', () => {
+    expect(lerArgumentos(['--modelo', 'opus'])).toEqual({ fazer: 'conversa', modelo: 'opus' });
+    expect(lerArgumentos(['-m', 'claude opus', 'revisa isto', '-'])).toEqual({ fazer: 'pedido', texto: 'revisa isto', entrada: true, modelo: 'claude opus' });
+    expect(lerArgumentos(['-c', '--model=qwen3.5:9b', 'e agora'])).toEqual({ fazer: 'pedido', texto: 'e agora', entrada: false, continuar: true, modelo: 'qwen3.5:9b' });
+    expect(lerArgumentos(['--modelo', 'opus', '--json', 'conta'])).toEqual({ fazer: 'pedido', texto: 'conta', entrada: false, json: true, modelo: 'opus' });
+    for (const a of [['--modelo'], ['--modelo', '--json', 'x'], ['--modelo', 'opus', 'agentes'], ['--modelo=']]) expect(lerArgumentos(a), a.join(' ')).toMatchObject({ fazer: 'erro' });
   });
   it('o JSON sai só com letras simples e volta igual', () => {
     const v = { ok: true, resposta: 'Ação “feita” 🚀\n\u2028fim' };
@@ -200,6 +208,15 @@ describe('a conversa pelo terminal', () => {
     deposito.mudar((d) => { d.config = antes; });
   }, 30_000);
 
+  it('oferece os comandos que a pasta traz', async () => {
+    mkdirSync(join(trabalho, '.claude', 'commands'), { recursive: true });
+    writeFileSync(join(trabalho, '.claude', 'commands', 'publicar.md'), '---\ndescription: Publica o site\n---\nPublique em $1.');
+    const c = await entrar();
+    expect(c.chegou.find((m) => m.tipo === 'pronto')).toMatchObject({ barras: [{ barra: 'publicar', faz: 'Deste projeto: Publica o site', falta: true }] });
+    c.ws.close();
+    rmSync(join(trabalho, '.claude'), { recursive: true });
+  }, 30_000);
+
   it('continua a última conversa da pasta, e /projeto faz ela seguir o AGENTS.md', async () => {
     writeFileSync(join(trabalho, 'AGENTS.md'), 'Fale sempre dos testes antes.');
     const falou = async (c: Awaited<ReturnType<typeof entrar>>, id: string, texto: string) => { c.mandar({ tipo: 'falar', id, texto }); await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === id)).toBe(true)); };
@@ -260,6 +277,61 @@ describe('a conversa pelo terminal', () => {
     c.ws.close();
   }, 30_000);
 
+  it('/modelo troca a IA só deste terminal, e a conversa não vai sozinha de uma para a outra', async () => {
+    const usados: string[] = [];
+    const falsa = createServer((q, s) => {
+      let corpo = '';
+      q.on('data', (x) => { corpo += x; }).on('end', () => {
+        const qual = q.url!.startsWith('/lm') ? 'lm' : 'ol';
+        if (q.url!.endsWith('/models')) return void s.end(JSON.stringify({ data: [{ id: `${qual}-pequeno` }, { id: `${qual}-grande` }] }));
+        if (q.url === '/api/show') return void s.end(JSON.stringify({ capabilities: ['tools', 'completion'] }));
+        if (!/\/(?:chat|completions)$/.test(q.url!)) { s.statusCode = 404; return void s.end('{}'); }
+        const { model, messages } = JSON.parse(corpo) as { model: string; messages: Array<{ content: string }> };
+        usados.push(`${model} ${messages.filter((m) => JSON.stringify(m.content).includes('segredo do gato')).length}`);
+        if (qual === 'ol') return void s.end(`${JSON.stringify({ model, message: { role: 'assistant', content: 'Certo, entendi.' }, done: true, done_reason: 'stop' })}\n`);
+        s.setHeader('content-type', 'text/event-stream');
+        s.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Certo, entendi.' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      });
+    });
+    await new Promise<void>((ok) => { falsa.listen(0, '127.0.0.1', ok); });
+    const url = `http://127.0.0.1:${(falsa.address() as AddressInfo).port}`;
+    const antes = deposito.ler().config;
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', provedores: { ollama: { modelo: 'ol-pequeno', url }, lmstudio: { modelo: 'lm-pequeno', url: `${url}/lm` } } }); });
+    const c = await entrar(), outro = await entrar();
+    const falou = async (x: typeof c, id: string, texto: string) => { x.mandar({ tipo: 'falar', id, texto }); await esperar(() => expect(x.chegou.find((m) => m.tipo === 'resposta' && m.id === id)).toMatchObject({ texto: 'Certo, entendi.' })); };
+    const pedir = async (m: DoTerminal, tipo: string) => { const n = c.chegou.length; c.mandar(m); await esperar(() => expect(c.chegou.slice(n).some((x) => x.tipo === tipo)).toBe(true)); return c.chegou.slice(n).find((x) => x.tipo === tipo)!; };
+    expect(c.chegou.find((m) => m.tipo === 'pronto')).toMatchObject({ ia: expect.stringContaining('(ol-pequeno)') as string });
+    await falou(c, 'i1', 'conta uma curiosidade sobre o segredo do gato');
+    const lista = await pedir({ tipo: 'modelo' }, 'ias');
+    if (lista.tipo !== 'ias') throw new Error(lista.tipo);
+    expect(lista.ias.map((x) => x.id)).toEqual(expect.arrayContaining(['ollama', 'lmstudio']));
+    expect(lista.ias.map((x) => x.id)).not.toContain('gemini');
+    // O mesmo lugar, outro modelo: a conversa segue.
+    expect(await pedir({ tipo: 'modelo', dito: 'ol grande' }, 'trocou_ia')).toMatchObject({ texto: expect.stringMatching(/\(ol-grande\), só neste terminal\.$/) as string });
+    await falou(c, 'i2', 'e por que ele é assim');
+    // Outra IA: começa de novo.
+    expect(await pedir({ tipo: 'modelo', ia: 'lmstudio' }, 'modelos_da_ia')).toMatchObject({ modelos: ['lm-grande', 'lm-pequeno'] });
+    expect(await pedir({ tipo: 'modelo', ia: 'lmstudio', modelo: 'inventado' }, 'trocou_ia')).toMatchObject({ texto: expect.stringContaining('não tem esse modelo') as string });
+    expect(await pedir({ tipo: 'modelo', ia: 'lmstudio', dito: 'grande' }, 'trocou_ia')).toMatchObject({ texto: expect.stringContaining('começou de novo') as string });
+    await falou(c, 'i3', 'e por que ele é assim');
+    await falou(outro, 'o1', 'e por que ele é assim');
+    expect(usados).toEqual(['ol-pequeno 1', 'ol-grande 1', 'lm-grande 0', 'ol-pequeno 0']);
+    expect(deposito.ler().config).toMatchObject({ cerebro: 'ollama', provedores: { ollama: { modelo: 'ol-pequeno' }, lmstudio: { modelo: 'lm-pequeno' } } });
+    // Pedir para o aplicativo inteiro vale também para quem tinha escolhido.
+    c.mandar({ tipo: 'falar', id: 'i4', texto: 'muda o modelo para ol grande' });
+    await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'i4')).toBe(true));
+    expect(deposito.ler().config.provedores.ollama!.modelo).toBe('ol-grande');
+    expect(await pedir({ tipo: 'modelo' }, 'ias')).toMatchObject({ agora: expect.stringContaining('(ol-grande)') as string });
+    for (const x of [c, outro]) x.ws.close();
+    const torto = ligar();
+    await torto.abriu;
+    torto.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho, modelo: 'nao-existe-esse' });
+    expect(await torto.fechou).toBe(4403);
+    expect(torto.chegou[0]).toMatchObject({ tipo: 'recusado', porque: 'Não achei a IA nem o modelo "nao-existe-esse".' });
+    falsa.close();
+    deposito.mudar((d) => { d.config = antes; });
+  }, 60_000);
+
   it('!comando mostra enquanto roda e conta para a IA como terminou', async () => {
     let visto = '';
     const mostrar = (t: string) => { visto += t; };
@@ -312,4 +384,45 @@ describe.runIf(process.platform === 'win32')('o comando no PATH da conta', () =>
     expect(path()).toEqual(['REG_EXPAND_SZ', '%USERPROFILE%\\bin;C:\\Outro Programa']);
     expect(existsSync(join(dados, 'bin', 'menoli.cmd'))).toBe(false);
   }, 30_000);
+});
+
+describe.runIf(process.platform !== 'win32')('o comando no Mac e no Linux', () => {
+  const casa = mkdtempSync(join(tmpdir(), "menoli d'ávila-"));
+  const arquivo = join(casa, '.local', 'bin', 'menoli');
+  afterAll(() => rmSync(casa, { recursive: true, force: true }));
+  const cli = join(casa, 'cli de teste.cjs');
+  const novo = (programa = process.execPath) => new ComandoNoUnix({ pastaDados: join(casa, 'dados'), programa, cli, casa, shell: '/bin/sh', mac: false });
+
+  it('chama o aplicativo com o que a pessoa escreveu, e sai sem deixar rastro', async () => {
+    writeFileSync(cli, 'console.log(JSON.stringify([process.env.MENOLI_DADOS, process.env.ELECTRON_RUN_AS_NODE, ...process.argv.slice(2)]));process.exit(3)');
+    const c = novo();
+    expect(c.ligado).toBe(false);
+    c.ajustar();
+    expect(existsSync(arquivo)).toBe(false);
+    await c.mudar(true);
+    let saiu = '';
+    try { execFileSync(arquivo, ['faz "isso" $HOME', "d'água", '-'], { encoding: 'utf8' }); } catch (e) { saiu = (e as { stdout: string }).stdout; expect((e as { status: number }).status).toBe(3); }
+    expect(JSON.parse(saiu)).toEqual([join(casa, 'dados'), '1', 'faz "isso" $HOME', "d'água", '-']);
+    // O teste não mexe no PATH de ninguém, então o terminal não acha.
+    expect(c.falta).toBe(comoPorNoPath('/bin/sh', false));
+    const depois = novo('/nao/existe/menoli');
+    expect(depois.ligado).toBe(true);
+    depois.ajustar();
+    expect(() => execFileSync(arquivo, { stdio: 'pipe' })).toThrow('não está aberto');
+    expect(new ComandoNoUnix({ pastaDados: join(casa, 'outros-dados'), programa: 'x', cli, casa }).ligado).toBe(false);
+    await depois.mudar(false);
+    expect(existsSync(arquivo)).toBe(false);
+  }, 30_000);
+  it('não mexe no programa de outra pessoa com o mesmo nome', async () => {
+    writeFileSync(arquivo, '#!/bin/sh\necho meu\n');
+    await expect(novo().mudar(true)).rejects.toThrow('Já existe outro programa');
+    await expect(novo().mudar(false)).rejects.toThrow('Já existe outro programa');
+    expect(readFileSync(arquivo, 'utf8')).toContain('echo meu');
+  });
+  it('a linha para colar combina com o terminal da pessoa', () => {
+    expect(comoPorNoPath('/bin/zsh', true)).toContain('~/.zshrc');
+    expect(comoPorNoPath('/bin/bash', true)).toContain('~/.bash_profile');
+    expect(comoPorNoPath('/usr/bin/bash', false)).toContain('~/.bashrc');
+    expect(comoPorNoPath('/usr/bin/fish', false)).toBe('fish_add_path ~/.local/bin');
+  });
 });

@@ -34,6 +34,7 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
     else if (faz.tipo === 'pronto') { if (faz.p.campos.length) setPreencher(faz.p); else pedir(escreverPronto(faz.p.barra, {})); }
     else if (faz.tipo === 'nova') conversaNova(faz.temporaria);
     else if (faz.tipo === 'conversas') useEstado.setState({ janela: 'conversa' });
+    else if (faz.tipo === 'teclado') useEstado.setState({ janela: 'teclado' });
     else if (faz.tipo === 'mudancas') useEstado.setState({ vendoMudancas: faz.id });
     else if (faz.tipo === 'ajustes') useEstado.setState({ janela: 'config', aba: faz.aba });
     else if (faz.tipo === 'projeto') enviar(faz.id ? { tipo: 'projeto', fazer: 'entrar', id: faz.id } : { tipo: 'projeto', fazer: 'sair' });
@@ -112,7 +113,7 @@ export function NoFundo() {
           return (
             <li key={c.id} className={c.estado}>
               <i aria-hidden="true" />
-              <span title={c.titulo}>{c.titulo}<small role="status">{c.estado === 'rodando' ? c.andamento : COMO_ESTA[c.estado]}</small></span>
+              <span title={c.titulo}>{c.titulo}<small role="status">{c.estado === 'rodando' ? c.andamento : c.estado === 'pronta' && c.negou ? 'Respondi, sem fazer o que você negou' : COMO_ESTA[c.estado]}</small></span>
               <button title={andando ? 'Volta para esta conversa, no meio do pedido' : 'Volta para esta conversa'} onClick={() => enviar({ tipo: 'fundo', fazer: 'abrir', id: c.id })}>Abrir</button>
               {andando
                 ? <button title="Para o que ela está fazendo" onClick={() => enviar({ tipo: 'fundo', fazer: 'parar', id: c.id })}>Parar</button>

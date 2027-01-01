@@ -25,6 +25,11 @@ const estado = (c: Comando): string => c.fim === undefined ? `rodando há ${quan
 /** Os comandos como administrador, que a pessoa liga em Configurações. */
 export interface ComAdministrador { ligado(): boolean; ajudante: Administrador }
 
+/** O que está entre aspas, depois de # ou com crase é texto. */
+const TEXTO_NO_POWERSHELL = /@'\n[\s\S]*?\n'@|@"\n[\s\S]*?\n"@|<#[\s\S]*?#>|'(?:[^']|'')*'|"(?:[^"`]|`[\s\S]|"")*"|`[\s\S]|(?<=^|\s)#.*/g;
+/** O PowerShell que vem no Windows não conhece `&&` nem `||`: recusa a linha inteira antes de rodar qualquer parte. */
+export const temEComercial = (comando: string): boolean => /&&|\|\|/.test(comando.replace(/[‘’‚‛]/g, '\'').replace(/[“”„]/g, '"').replace(TEXTO_NO_POWERSHELL, ' '));
+
 export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares, 'conferir'>, adm?: ComAdministrador): Ferramenta[] {
   /** O pedido em que a pessoa recusou o aviso do Windows: nele, o aviso não volta. */
   let recusou: { pedido: string; ate: number } | null = null;
@@ -40,6 +45,8 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
     const c = String(a.comando).replace(/\r\n?/g, '\n').trim();
     if (!c) throw new ErroFerramenta('Faltou o comando.');
     if (ESCONDE.test(c)) throw new ErroFerramenta('Esse comando tem letras invisíveis, que podem esconder o que ele faz. Então eu não rodo.');
+    // Antes do cartão: a pessoa não precisa aprovar um comando que não teria como rodar.
+    if (qual(a) === 'powershell' && temEComercial(c)) throw new ErroFerramenta('Nada rodou: o PowerShell do Windows não aceita && nem ||. Para entrar em uma pasta, use o parâmetro pasta no lugar de cd. Para um comando depois do outro, escreva: primeiro; if ($?) { segundo }. Chame de novo assim.');
     return c;
   };
   /** O comando pode ir a qualquer pasta sozinho. Aqui só se confere que ele começa em um lugar que existe e não é do sistema. */

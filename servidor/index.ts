@@ -6,6 +6,7 @@ import { DepositoEmArquivo, gravarSeguro } from './armazenamento';
 import { PASTA_DADOS, PASTA_PLUGINS, prepararPastas } from './caminhos';
 import { Cofre } from './cofre';
 import { ComandoNoPc } from './comandoNoPc';
+import { ComandoNoUnix } from './comandoNoUnix';
 import { semConversa } from '../nucleo/erro';
 import { RESPOSTAS_DA_MINHA_JANELA, type AcaoDaMinhaJanela, type RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import type { ConfigTeclas } from '../nucleo/teclas';
@@ -104,8 +105,8 @@ const teste = process.env.MENOLI_TESTE === '1';
 /** Só nos testes do pacote: um GitHub de mentira, neste PC, para atualizar de verdade sem publicar nada. */
 const deMentira = teste && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.MENOLI_GITHUB ?? '') ? process.env.MENOLI_GITHUB! : null;
 const jeito = process.env.MENOLI_ATUALIZA === 'reabre' || process.env.MENOLI_ATUALIZA === 'abre' ? process.env.MENOLI_ATUALIZA : null;
-const comando = new ComandoNoPc({ pastaDados: PASTA_DADOS, programa: process.execPath, cli: join(raiz, 'dist-app', 'cli.cjs') });
-comando.ajustar();
+const comando = new (process.platform === 'win32' ? ComandoNoPc : ComandoNoUnix)({ pastaDados: PASTA_DADOS, programa: process.execPath, cli: join(raiz, 'dist-app', 'cli.cjs') });
+try { comando.ajustar(); } catch (e) { console.error('[comando] Não consegui atualizar o comando menoli:', e instanceof Error ? e.message : 'erro'); }
 const app = new Aplicativo({
   comando, ...(teste ? {} : { olharVersao: true as const }),
   ...(deMentira ? { pegarVersao: async (_url: string, signal: AbortSignal) => (await fetch(`${deMentira}/ultima`, { signal })).json() } : {}),

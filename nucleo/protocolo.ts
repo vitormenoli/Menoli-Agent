@@ -12,6 +12,7 @@ import type { PedidoDaMini } from './mini';
 import type { EstadoAprender } from './aprender';
 import type { ResumoCopiado } from './copiados';
 import type { ResumoDiario } from './diario';
+import type { ComandoDoProjeto } from './comandosDoProjeto';
 import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
 import type { EstadoDoMeuPc, EstadoElo } from './elo';
@@ -120,13 +121,15 @@ export interface Retrato {
   projetos: Projeto[];
   /** O projeto da conversa da janela. Vazio quando ela não é de nenhum. */
   projeto: string;
+  /** Os comandos que a pasta do projeto desta conversa traz. */
+  comandosDoProjeto?: ComandoDoProjeto[];
   /** A conversa da janela é temporária. */
   temporaria?: true;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
   /** As conversas que continuam trabalhando atrás desta. */
   fundo?: ConversaDeFundo[];
   /** O comando `menoli` no terminal da pessoa. */
-  comandoMenoli: { existe: boolean; ligado: boolean };
+  comandoMenoli: { existe: boolean; ligado: boolean; /** O que a pessoa ainda precisa colar no terminal dela, para ele achar o comando. */ falta?: string };
   /** Os comandos que ele deixou rodando no terminal. */
   comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number; administrador?: true }>;
   /** O ajudante que roda comandos como administrador. */

@@ -1,8 +1,10 @@
 import { AVISA_ANTES, falarQuando, proximaVez } from './datas';
-import { interpretarAgentes } from './agentes';
+import { interpretarAgentes, type TrabalhoDeAgente } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco, type Fonte } from './internet';
+import type { ComandoDoProjeto } from './comandosDoProjeto';
 import { guiaParaIa, type Habilidade } from './habilidades';
+import { MESMA_CASA } from './ajustes';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
@@ -15,6 +17,7 @@ import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './dif
 import type { ProntoDoConector } from './conectores/prontos';
 import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
+import { contarUso, pedidoDeUso } from './usoDaConversa';
 import { acabouOTempo, CONFERE, emFrase, lerVeredito, MAX_PARADAS, MAX_VOLTAS, MODO_META, novaMeta, pedidoDeMeta, perguntaDaMeta, quantoTempo, relatoDoTrabalho, seguirNaMeta, type Meta, type Veredito } from './meta';
 import { ESTA_NO_FUNDO, soNaFrente } from './palco';
 import { MODO_PLANO, pedidoDePlano, SO_PLANEJE } from './plano';
@@ -29,7 +32,7 @@ import { querVoltar } from './mini';
 import { soAPasta } from './captura';
 import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
-import { avisoDeAgente, paraAIa, type ConversaGuardada, type Conversas } from './conversas';
+import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas } from './conversas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -81,6 +84,8 @@ export interface Dependencias {
   conversas?: Conversas;
   /** Os comandos que os conectores trazem escritos. `abrir` pede o texto na hora, já com o que a pessoa preencheu. */
   prontos?: { achar(texto: string): { p: ProntoDoConector; falta?: string; abrir(sinal: AbortSignal): Promise<string> } | null };
+  /** Os comandos que a pasta do projeto traz. `abrir` lê o texto na hora, e volta nulo quando o arquivo sumiu. */
+  comandosDoProjeto?: { achar(texto: string, pastas: readonly string[]): { comando: ComandoDoProjeto; resto: string; abrir(): Promise<string | null> } | null };
   /** Os projetos da pessoa. `guia` lê o arquivo de instruções da pasta, quando ela deixou. */
   projetos?: { guia(pasta: string): Promise<GuiaDaPasta | null>; mudou?(): void; /** No Windows e no Mac, maiúscula e minúscula são o mesmo nome. */ mesmoNome?(a: string, b: string): boolean };
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -124,6 +129,7 @@ const MAX_ANTIGAS_LOCAL = 1500;
 const FOLEGO = 30;
 const MAX_TURNOS = 12;
 const FICAM = 8;
+const FICAM_COMPACTADA = 2;
 const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 100;
@@ -149,18 +155,10 @@ const DA_MEMORIA = new Set(['lembrar_fato', 'buscar_memoria', 'procurar_conversa
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'conectores', 'tela'].includes(f.grupo);
 
 /** O programa e a chave da mesma empresa: quem fala "Claude" ou "ChatGPT" não separa os dois. */
-const MESMA_CASA: Record<string, string> = { 'claude-code': 'anthropic', anthropic: 'claude-code', codex: 'openai', openai: 'codex' };
 /** Modelo local grande demora para carregar na primeira vez. */
 const PRAZO_OPINIAO_MS = 120_000;
 /** Quem está em outra conversa demora mais para ver o cartão. */
 const ESPERA_NO_FUNDO_MS = 10 * 60_000;
-
-function somarUso(total: Uso, mais: Uso | undefined): void {
-  if (!mais) return;
-  total.entrada += mais.entrada;
-  total.saida += mais.saida;
-  if (mais.custoUsd !== undefined) total.custoUsd = (total.custoUsd ?? 0) + mais.custoUsd;
-}
 
 /** As frases de quem desfez várias coisas, sem virar uma lista enorme. */
 const contarDitas = (l: readonly string[]): string => `${l.length > 1 ? `Desfiz ${l.length} ações. ` : ''}${l.slice(0, MAX_CONTADAS).join(' ')}${l.length > MAX_CONTADAS ? ` E mais ${l.length - MAX_CONTADAS}.` : ''}`;
@@ -216,6 +214,7 @@ export class Assistente {
   private turno: Turno | null = null;
   private esperando = new Map<string, (aceita: boolean, sempre?: boolean) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
+  private saiu = false;
   /** O antes e o depois dos textos que ele mudou. Vive junto com o desfazer. */
   private mudados = new Map<string, MudouTexto>();
   /** Pedidos que mudaram alguma coisa, do mais antigo para o mais novo. */
@@ -325,8 +324,9 @@ export class Assistente {
     const meta = plano === null && !noProjeto && !solto && !this.semCensura ? pedidoDeMeta(resto) : null;
     const comCalma = meta ? null : pedidoDePensar(plano ?? resto);
     const pronto = resto.startsWith('/') && plano === null && !noProjeto && !meta && comCalma === null ? this.d.prontos?.achar(resto) ?? null : null;
-    const texto = pronto ? `Faz o que pede o comando "${pronto.p.titulo}", do conector ${pronto.p.conector.nome}.` : noProjeto ? falaDoPedido(noProjeto) : meta?.meta ?? comCalma ?? plano ?? resto;
-    const trouxe = colados.length + imagens.length > 0 || pronto !== null;
+    const daPasta = resto.startsWith('/') && plano === null && !noProjeto && !meta && comCalma === null && !pronto ? this.d.comandosDoProjeto?.achar(resto, this.pastasDosComandos) ?? null : null;
+    const texto = pronto ? `Faz o que pede o comando "${pronto.p.titulo}", do conector ${pronto.p.conector.nome}.` : daPasta ? `Faz o que pede o comando /${daPasta.comando.barra} deste projeto${daPasta.resto ? `: ${daPasta.resto}` : '.'}` : noProjeto ? falaDoPedido(noProjeto) : meta?.meta ?? comCalma ?? plano ?? resto;
+    const trouxe = colados.length + imagens.length > 0 || pronto !== null || daPasta !== null;
     if (!texto && !chamou && !trouxe && plano === null && comCalma === null && !meta) return;
     const turno = this.comecar(id, 'comando', texto);
     turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
@@ -341,6 +341,9 @@ export class Assistente {
       const config = this.d.deposito.ler().config;
       const temIa = config.cerebro !== 'comandos' || this.semCensura;
       // Com anexo, o pedido é sobre ele, e só a IA consegue ler. Um texto enorme também não é um comando.
+      const uso = plano === null && !noProjeto && !trouxe ? pedidoDeUso(texto) : null;
+      if (uso === 'uso') return this.responder(turno, this.contarUso());
+      if (uso === 'compactar') return this.responder(turno, this.compactar());
       if (plano !== null && !temIa) return this.responder(turno, 'Para fazer um plano eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
       if (plano !== null) turno.plano = true;
       if (meta && !temIa) return this.responder(turno, 'Para trabalhar até cumprir uma meta eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -354,6 +357,14 @@ export class Assistente {
         turno.anexos.unshift({ id: novoId(), texto: await pronto.abrir(turno.controle.signal), pronto: pronto.p.conector.nome });
         if (turno.controle.signal.aborted) return;
       }
+      if (daPasta) {
+        if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+        if (turno.separado) return this.responder(turno, 'No modo sem censura eu não mexo em projetos. Desligue e peça de novo.');
+        const escrito = await daPasta.abrir();
+        if (turno.controle.signal.aborted) return;
+        if (escrito === null) return this.responder(turno, `Não achei mais o arquivo do comando /${daPasta.comando.barra} na pasta do projeto.`, { erro: true });
+        turno.anexos.unshift({ id: novoId(), texto: escrito, doProjeto: daPasta.comando.barra });
+      }
       if (noProjeto) {
         if (!this.d.registro.obter('ver_mudancas')) return this.responder(turno, 'Isso eu faço na janela do computador, em uma pasta de projeto.');
         if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -364,7 +375,7 @@ export class Assistente {
       }
       const porComando = plano === null && !noProjeto && !meta && texto.length <= 8000 && !(trouxe && temIa);
       let pedidos = porComando && texto ? this.porRegras(texto) : null;
-      const erro = turno.separado || turno.plano || turno.meta || pronto ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
+      const erro = turno.separado || turno.plano || turno.meta || pronto || daPasta ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
       this.erroAberto = Math.max(0, this.erroAberto - 1);
       // "Pesquisa esse erro" não é uma pesquisa pelas palavras "esse erro".
       if (erro && (!pedidos || pedidos.every((p) => p.acao.startsWith('pesquisar')))) {
@@ -406,7 +417,15 @@ export class Assistente {
     try { await this.porIa(turno, meta ? meta.meta || pedido : pedido); } catch (e) { this.falhou(turno, e); } finally { this.terminar(turno); }
   }
 
-  /** O relatório de um agente entra na conversa como informação, para a IA saber dele no próximo pedido. */
+  /** O relatório de um agente aparece na conversa. */
+  receberRelatorio(t: Readonly<TrabalhoDeAgente>, { externo, uso }: { externo: boolean; uso?: Uso }): 'aqui' | 'longe' {
+    const erro = t.estado === 'erro', texto = t.resultado ?? '';
+    this.d.emitir({ tipo: 'relatorio', id: t.id, nome: t.nome, texto, ...(erro ? { erro } : {}), ...(uso ? { uso } : {}) });
+    if (!erro) this.contarRelatorio(t.id, t.nome, t.pedido, texto, externo);
+    return this.d.terminal || this.d.noFundo?.() ? 'longe' : 'aqui';
+  }
+
+  /** Ele também entra como informação, para a IA saber dele no próximo pedido. */
   contarRelatorio(id: string, nome: string, pedido: string, relatorio: string, externo: boolean): void {
     const novas = avisoDeAgente(nome, pedido, relatorio);
     this.d.conversas?.anotar({ id, voce: pedido, assistente: relatorio, quando: this.agora(), externo, agente: nome });
@@ -514,6 +533,9 @@ export class Assistente {
   /** `sempre` só vale em um cartão que ofereceu isso. */
   confirmar(id: string, aceita: boolean, sempre = false): void { this.esperando.get(id)?.(aceita, sempre); }
 
+  /** Ninguém mais vê esta conversa. */
+  despedir(): void { this.saiu = true; this.cancelar(); }
+
   cancelar(): void {
     this.turno?.controle.abort();
     for (const fim of [...this.esperando.values()]) fim(false);
@@ -524,6 +546,9 @@ export class Assistente {
     this.cancelar();
     this.esquecerConversa(temporaria);
   }
+  /** Quanto do espaço da IA o último passo ocupou. */
+  private cheia: { conversa: number; ia: string; quanto: number } | null = null;
+  private gasto: Uso = { entrada: 0, saida: 0 };
   /** As pastas que a pessoa liberou para ler, para qual IA e em qual conversa. Só na memória. */
   private liberadas: Array<{ chave: string; ia: string; conversa: number }> = [];
 
@@ -559,6 +584,7 @@ export class Assistente {
     this.jaFeito = [];
     this.ultimoGuardado = null;
     this.conversa = outraConversa();
+    this.gasto = { entrada: 0, saida: 0 };
     this.liberadas = [];
     this.guia = null;
     // O modo sem censura começa do zero sem fechar a conversa normal, que espera ele acabar.
@@ -571,6 +597,9 @@ export class Assistente {
   /** O arquivo de instruções fica igual a conversa inteira: relido a cada pedido, a IA teria que reler tudo. */
   private guia: { de: string; texto: Promise<GuiaDaPasta | null> } | null = null;
   get emProjeto(): string { return this.projetoDeAgora()?.id ?? ''; }
+
+  /** Onde procurar os comandos do projeto: a pasta do terminal vem antes da do projeto em que ela está. */
+  get pastasDosComandos(): string[] { return [...new Set([this.d.terminal?.pasta(), this.projetoDeAgora()?.pasta])].filter((p): p is string => Boolean(p)); }
 
   private projetoDeAgora(): Projeto | null {
     if (!this.d.projetos) return null;
@@ -607,6 +636,26 @@ export class Assistente {
     this.definirProjeto(id);
     const { conversas } = this.d;
     if (conversas?.aberta) await conversas.mover(conversas.aberta.id, id);
+  }
+
+  private contarUso(): string {
+    const inteiros = this.historico.filter((m) => m.papel === 'usuario').length;
+    const aberta = this.semCensura ? null : this.d.conversas?.aberta;
+    const todos = aberta ? aberta.falas.filter((f) => f.de === 'voce').length : inteiros + this.antigas.length;
+    const c = this.cheia;
+    return contarUso({ inteiros, resumidos: Math.max(0, todos - inteiros), cheia: c && c.conversa === this.conversa ? c.quanto : null, ia: c ? this.d.nomeProvedor(c.ia) : '', gasto: aberta?.gasto ?? this.gasto });
+  }
+
+  /** O começo da conversa vira um resumo agora. Nada sai da tela nem do histórico. */
+  private compactar(): string {
+    const ficam = 2 * FICAM_COMPACTADA;
+    if (this.historico.length <= ficam) return 'Esta conversa já está curta, então não tem o que resumir.';
+    const saem = this.historico.slice(0, -ficam);
+    this.antigas = apertar([...this.antigas, ...emLinhasCurtas(saem)], MAX_ANTIGAS);
+    this.historico = this.historico.slice(-ficam);
+    this.cheia = null;
+    const quantos = saem.filter((m) => m.papel === 'usuario').length;
+    return `Pronto. ${quantos === 1 ? 'O pedido mais antigo agora vai resumido' : `Os ${quantos} pedidos mais antigos agora vão resumidos`} para a IA, e a resposta fica mais rápida. Nada saiu da tela.`;
   }
 
   /** Volta para uma conversa guardada. Não interrompe o pedido em andamento: ele pode ser o próprio "abre aquela conversa". */
@@ -657,6 +706,13 @@ export class Assistente {
 
   /** Esta conversa sabe desfazer aquela ação, ou algo daquele pedido? */
   temVolta(id: string): boolean { return this.desfazeres.has(id) || this.doPedido(id).some((a) => this.desfazeres.has(a.id)); }
+
+  /** O que esse pedido mudou saiu do disco, então não tem mais como voltar. */
+  esquecerVolta(pedido: string): void {
+    const feitas = this.doPedido(pedido).filter((a) => a.podeDesfazer);
+    for (const a of feitas) { this.desfazeres.delete(a.id); this.mudados.delete(a.id); }
+    if (feitas.length) this.d.deposito.mudar(() => { for (const a of feitas) a.podeDesfazer = false; });
+  }
 
   /** O que aquela ação ou aquele pedido mudou nos textos, do que veio antes para o que veio depois. */
   diferencas(id: string): Diferenca[] {
@@ -823,7 +879,7 @@ export class Assistente {
     }
     if (turno.anexos.length + turno.imagens.length) falas.push(`O que você mandou junto eu ${turno.imagens.length ? 'não vi' : 'não li'}: para isso, escolha uma IA nas configurações.`);
     const fala = falas.join(' ');
-    this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '));
+    this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '), undefined, uso);
     this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}), ...(uso ? { uso } : {}) });
   }
 
@@ -842,7 +898,7 @@ export class Assistente {
     if (!r) return;
     if (r.calado) return this.calarSe(turno);
     if (turno.naTela) r.texto = [r.texto, ...turno.naTela].join('\n\n---\n\n');
-    this.guardar(turno, texto, r.texto, r.quem);
+    this.guardar(turno, texto, r.texto, r.quem, r.uso);
     this.responder(turno, r.texto, r);
   }
 
@@ -962,7 +1018,9 @@ export class Assistente {
     };
     for (; (n < passos && iguais < MESMA_ACAO && !(turno.meta && acabouOTempo(turno.meta, this.agora().getTime()))) || (turno.meta && !fimDaMeta && await outraVolta([dito, fala].filter(Boolean).join('\n\n'), fila[0]!)); n++) {
       const abertas = [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map(descrever)];
-      caber(conversa, atual, Math.min(teto, orcamento(ehLocal(fila[0]!), sistema.length + JSON.stringify(abertas).length)));
+      const limite = Math.min(teto, orcamento(ehLocal(fila[0]!), sistema.length + JSON.stringify(abertas).length));
+      caber(conversa, atual, limite);
+      this.cheia = { conversa: this.conversa, ia: fila[0]!, quanto: Math.min(1, conversa.reduce((t, m) => t + tamanho(m), 0) / limite) };
       const { passo, id } = await this.passoComReserva(turno, fila, { sistema, mensagens: conversa, ferramentas: abertas, ...(direto ? { semPensar: true as const } : pensar === 'normal' ? {} : { pensar }) }, dito !== null, () => {
         teto = conversa.reduce((t, m) => t + tamanho(m), 0) / 2;
         return encolhidas++ < 3 && caber(conversa, atual, teto);
@@ -1098,9 +1156,10 @@ export class Assistente {
     if (como === 'cumprida') return { fim: `**Meta cumprida** ${contar()}.${emFrase(porque)}` };
     const falta = porque ? ` Falta: ${porque}` : '';
     if (como === 'pessoa') return { fim: `**Parei a meta porque depende de você.**${emFrase(porque)}` };
+    // Depois de um não, ele pode ter seguido por outro caminho até o fim do prazo: o motivo de parar é o tempo.
+    if (acabouOTempo(meta, this.agora().getTime())) return { fim: `**Parei a meta:** acabou o tempo, ${contar()}.${v.recusou ? ' Um cartão também ficou sem a sua permissão.' : ''}${falta}` };
     // O cartão de permissão ficou sem resposta ou levou um não: insistir seria teimar.
     if (v.recusou) return { fim: `**Parei a meta:** ficou faltando a sua permissão.${falta}` };
-    if (acabouOTempo(meta, this.agora().getTime())) return { fim: `**Parei a meta:** acabou o tempo, ${contar()}.${falta}` };
     if (meta.volta >= MAX_VOLTAS) return { fim: `**Parei a meta** depois de ${MAX_VOLTAS} voltas.${falta}` };
     if (meta.paradas >= MAX_PARADAS) return { fim: `**Parei a meta:** tentei ${MAX_PARADAS} vezes sem conseguir avançar.${falta}` };
     meta.volta++;
@@ -1268,6 +1327,7 @@ export class Assistente {
     if (!f.quieta) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     turno.fazendo = f;
+    const conversa = this.conversa;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
@@ -1275,6 +1335,7 @@ export class Assistente {
         coladas: () => this.coladas(turno),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
+        relatar: (t, extra) => (conversa === this.conversa && !this.saiu && !turno.separado ? this.receberRelatorio(t, extra) : false),
         contar: (titulo) => { if (this.turno === turno) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo }); },
         andar: (etapas) => { if (this.turno === turno && !turno.etapas && !turno.rotina) this.d.emitir({ tipo: 'etapas', id: turno.id, etapas }); } });
       if (r.completar) turno.completar.push(r.completar);
@@ -1587,7 +1648,7 @@ export class Assistente {
     });
   }
 
-  private guardar(turno: Turno, usuario: string, assistente: string, por?: string): void {
+  private guardar(turno: Turno, usuario: string, assistente: string, por?: string, uso?: Uso): void {
     // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
     if (turno.separado !== this.semCensura || turno.trocou) return;
     const feito = turno.feito.slice(turno.contados ?? 0);
@@ -1599,9 +1660,10 @@ export class Assistente {
       this.antigas = apertar([...this.antigas, ...emLinhasCurtas(this.historico.slice(0, -2 * FICAM))], MAX_ANTIGAS);
       this.historico = this.historico.slice(-2 * FICAM);
     }
+    somarUso(this.gasto, uso);
     if (!turno.separado) {
       this.d.conversas?.anotar({
-        id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
+        id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(uso ? { uso } : {}), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
         ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}),
       });
     }

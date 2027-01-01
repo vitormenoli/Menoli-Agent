@@ -11,6 +11,10 @@ const ESPERA = 60_000;
 /** Sem placa de vídeo, quem desenha é o processador: melhor começar leve do que travar a conversa. */
 export const semPlaca = (quemDesenha: string): boolean => /swiftshader|llvmpipe|softpipe|software|basic render|lavapipe/i.test(quemDesenha);
 
+/** O menor tempo entre dois desenhos. Quem já cochilou chegou na hora certa: jogar este quadro fora cortaria os 30 por segundo pela metade. */
+export const intervaloMinimo = (nivel: NivelDaCena, parado: boolean, cochilou: boolean): number =>
+  nivel === 'minima' ? 95 : cochilou ? 0 : parado || nivel === 'leve' ? 31 : 12;
+
 /** Baixa um degrau quando a tela engasga e tenta subir de novo quando sobra. Quem sobe e engasga outra vez espera mais. */
 export class Folego {
   private agora: number;
