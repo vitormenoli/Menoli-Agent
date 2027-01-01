@@ -84,7 +84,7 @@ export class ProvedorAnthropic implements Provedor {
       texto,
       chamadas: usos.map((u) => ({ id: u.id, nome: u.name, args: u.input })),
       nativo: { conteudo: m.content as Bloco[], marca } satisfies Nativo,
-      uso: { entrada: m.usage.input_tokens + (m.usage.cache_read_input_tokens ?? 0) + (m.usage.cache_creation_input_tokens ?? 0), saida: m.usage.output_tokens },
+      uso: { entrada: m.usage.input_tokens + (m.usage.cache_read_input_tokens ?? 0) + (m.usage.cache_creation_input_tokens ?? 0), saida: m.usage.output_tokens, ...(m.usage.cache_read_input_tokens ? { lido: m.usage.cache_read_input_tokens } : {}), ...(m.usage.cache_creation_input_tokens ? { guardado: m.usage.cache_creation_input_tokens } : {}) },
     };
   }
 

@@ -9,6 +9,7 @@ import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
 import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
 import { ALCANCE_DA_MAO, MAO, VOLTA_DAS_CAMERAS } from './mao';
+import { GASTO, gastoDoDisco } from './gastoComIa';
 import { CANTOS, LIMITES } from './limites';
 import { sozinhoPadrao } from './sozinho';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
@@ -56,6 +57,7 @@ export function configPadrao(): Config {
     legenda: { ...LEGENDA },
     mao: { ...MAO },
     limites: { ...LIMITES },
+    gasto: structuredClone(GASTO),
     teclas: { ...TECLAS },
     notificacoes: true,
     jogoSozinho: true,
@@ -209,6 +211,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     },
     mao: { alcance: faixa(mao.alcance, ALCANCE_DA_MAO.min, ALCANCE_DA_MAO.max, atual.mao.alcance), camera: Math.round(faixa(mao.camera, 0, VOLTA_DAS_CAMERAS - 1, atual.mao.camera)) },
     limites: { mostrar: sim(objeto(m.limites).mostrar, atual.limites.mostrar), canto: um(objeto(m.limites).canto, CANTOS, atual.limites.canto) },
+    gasto: gastoDoDisco(m.gasto, atual.gasto),
     teclas: juntarTeclas(objeto(m.teclas), atual.teclas),
     notificacoes: typeof m.notificacoes === 'boolean' ? m.notificacoes : atual.notificacoes,
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),

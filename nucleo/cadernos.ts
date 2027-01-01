@@ -1,3 +1,4 @@
+import { interpretarGasto } from './gastoComIa';
 import { lerValor } from './consultas';
 import { MESES } from './datas';
 import type { Deposito } from './deposito';
@@ -272,6 +273,8 @@ const MANDA_ANOTAR = /^(?:anot[ae]|registr[ae]|marc[ae]|bot[ae]|poe|coloc[ae])(?
  * Com mais de um valor, uma pergunta ou um comentário junto, devolve nulo: aí quem entende é a IA.
  */
 export function interpretarCaderno(texto: string, lista: readonly Caderno[]): Pedido | null {
+  // "Quanto gastei com IA?" é a conta dos provedores, que ele já faz.
+  if (interpretarGasto(texto)) return null;
   let t = limparPontas(texto.normalize('NFC'));
   if (!t || t.length > 140) return null;
   const pergunta = /\?\s*$/.test(texto);

@@ -77,10 +77,11 @@ export class ProvedorCompativel implements Provedor {
     const raciocinio: Record<string, unknown> = {};
     for await (const dado of lerSse(r.body)) {
       if (dado === '[DONE]') break;
-      let ev: { error?: { message?: string; code?: number | string }; choices?: Array<{ delta?: Delta; finish_reason?: string | null }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } | null };
+      let ev: { error?: { message?: string; code?: number | string }; choices?: Array<{ delta?: Delta; finish_reason?: string | null }>; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number; prompt_tokens_details?: { cached_tokens?: number } | null; prompt_cache_hit_tokens?: number } | null };
       try { ev = JSON.parse(dado); } catch { continue; }
       if (ev.error) throw erroPorStatus(Number(ev.error.code) || 500, esconderChaves(ev.error.message ?? '', this.o.chave));
-      if (ev.usage) uso = { entrada: ev.usage.prompt_tokens ?? 0, saida: ev.usage.completion_tokens ?? 0, ...(typeof ev.usage.cost === 'number' ? { custoUsd: ev.usage.cost } : {}) };
+      const lido = ev.usage?.prompt_tokens_details?.cached_tokens ?? ev.usage?.prompt_cache_hit_tokens;
+      if (ev.usage) uso = { entrada: ev.usage.prompt_tokens ?? 0, saida: ev.usage.completion_tokens ?? 0, ...(typeof ev.usage.cost === 'number' ? { custoUsd: ev.usage.cost } : {}), ...(typeof lido === 'number' && lido > 0 ? { lido } : {}) };
       const escolha = ev.choices?.[0];
       if (!escolha) continue;
       if (escolha.finish_reason) fim = escolha.finish_reason;

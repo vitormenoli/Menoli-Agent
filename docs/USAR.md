@@ -461,7 +461,7 @@ Precisa de uma IA ligada, e cada tarefa gasta um pouco do seu uso. Confira preç
 "O que você faz sozinho?" mostra tudo que ele começa sem você pedir, em um lugar só: [rotinas](#rotinas), [ronda](#ronda), [objetivos](#objetivos), buscas dos [painéis](#painéis-e-cadernos), [páginas vigiadas](#de-olho-em-uma-página) e a sua lista, com a hora da próxima vez. Fica na aba **Tarefas** da tela de [Acompanhar](#acompanhar).
 
 - **Pausar tudo.** "Não faz nada sozinho até as 18h", "para de trabalhar sozinho por 2 horas", ou os botões **1 hora**, **Até amanhã** e **Até eu mandar**. O que já começou termina, e os lembretes e compromissos continuam avisando. Uma rotina que cairia na pausa passa em silêncio. "Pode voltar a trabalhar sozinho" desfaz, e o bom dia lembra se você esqueceu a pausa ligada.
-- **Guardar o limite da IA.** Quando o uso da sessão, do dia ou da semana passa de 80%, ele deixa de começar ronda, objetivo, busca de painel e tarefa da lista, para sobrar para você. Dá para escolher de 50% a 90%, ou não guardar. Falando: "só trabalhe sozinho até 70% do limite". Só vale para a IA que informa quanto você já usou, as mesmas da [bolinha dos limites](#limites-de-uso).
+- **Guardar o limite da IA.** Quando o uso da sessão, do dia ou da semana passa de 80%, ele deixa de começar ronda, objetivo, busca de painel e tarefa da lista, para sobrar para você. Dá para escolher de 50% a 90%, ou não guardar. Falando: "só trabalhe sozinho até 70% do limite". Só vale para a IA que informa quanto você já usou, as mesmas da [bolinha dos limites](#limites-de-uso). Para a IA que cobra por uso, existe o [teto do mês](#gasto-com-ia).
 
 ### Painéis e cadernos
 
@@ -1315,6 +1315,17 @@ A bolinha no canto da janela mostra o limite da IA em uso: o anel de fora é a s
 | Outras APIs (não testado) | O que vier na resposta. Muitas não dizem nada, e a lista mostra isso |
 
 O Menoli pergunta ao próprio Claude Code e ao próprio Codex, a cada 5 minutos e quando você abre a lista. Isso não gasta o seu limite. Durante um jogo ou uma gravação ele não pergunta sozinho. Só os números ficam guardados, neste PC.
+
+### Gasto com IA
+
+"Quanto gastei com IA esse mês?" responde com o total e quanto foi de cada uma. O mesmo fica em Configurações, na aba **Cérebro**, com um gráfico por dia e a comparação com o mês passado. No terminal é `/gasto`.
+
+- **Um teto.** "Teto de 10 dólares por mês com IA". Ele avisa em 80% e, no teto, para de começar coisas sozinho com a IA que cobra por uso: ronda, objetivo, busca de painel e tarefa da lista. Para você, continua respondendo. "Tira o teto de gasto da IA" desfaz.
+- **Parar de vez.** "Para a IA paga no teto": aí nem para responder você ele usa a IA paga, até virar o mês. Se houver uma reserva que não cobra, ela assume.
+- **Chave grátis.** O Gemini, o Groq e outras têm cota gratuita, e ele não tem como saber se a sua é. Diga "a minha chave do Gemini é grátis" e ela sai da conta.
+- **Assinatura não conta.** Claude Code e Codex aparecem com o quanto sairia pela API, só para você comparar. IA que roda no seu PC aparece sem custo.
+
+De onde vem o valor: quando a IA diz quanto cobrou, como o OpenRouter, é esse. Quando não diz, ele multiplica os tokens pela tabela pública de preços do OpenRouter, que lê no máximo uma vez por dia e sem mandar nada seu. Se o modelo não está na tabela, aparece **Falta o preço**, e você escreve quanto custa. É uma estimativa: a fatura do serviço é a que vale. Não entram imagem, voz e pesquisa pagas, nem uma resposta que você parou no meio. Só os números ficam guardados, neste aparelho, por 13 meses.
 
 ### Versão nova
 

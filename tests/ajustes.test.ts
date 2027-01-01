@@ -334,6 +334,25 @@ describe('muda e desfaz', () => {
   });
 });
 
+describe('o teto de gasto com IA', () => {
+  it('muda falando, e o preço só por clique', async () => {
+    expect(await falar('teto de 10 dólares por mês com IA')).toMatch(/Teto de US\$ 10,00/);
+    await falar('para a IA paga no teto'); await falar('a minha chave do Gemini é grátis');
+    expect(cfg().gasto).toEqual({ teto: 10, travar: true, gratis: ['gemini'], precos: {} });
+    expect(await falar('teto de 50 reais por mês com IA')).toMatch(/em dólar/);
+    expect(() => soPermitido({ gasto: { precos: { 'groq/a': { entrada: 0, saida: 0 } } } })).toThrow(/clique/);
+  });
+  it.each<[string, string, number]>([
+    ['resume esse e-mail sobre os gastos', '500 dólares', 10], ['resume esse e-mail sobre os gastos', 'sem teto', 10], ['me fala quanto custa esse plano de 20 dólares', '200', 10],
+    ['acho o teto apertado, deixa em 25', '25', 25], ['esse teto tá alto, baixa um pouco', '8', 8], ['quero ficar sem teto de gastos', 'sem teto', 0],
+  ])('pela IA: "%s" com %s', async (pedido, valor, fica) => {
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', gasto: { teto: 10 } }); });
+    ia = (_p, n) => (n === 1 ? chamar('ajustar', { opcao: 'gasto_ia', valor }) : { texto: 'Pronto.', chamadas: [] });
+    await falar(pedido);
+    expect(cfg().gasto.teto).toBe(fica);
+  });
+});
+
 describe('a voz nunca afrouxa a segurança', () => {
   it.each([{ niveis: { mandar_servico: 'livre' } }, { pastasBusca: ['C:/'] }, { plugins: ['x'] }, { trabalhador: { modo: 'editar' } }, { reserva: ['groq'] }, { voz: { urlLocal: 'https://x.com' } }, { voz: { pastaModelos: 'C:/' } }, { provedores: { ollama: { url: 'https://x.com' } } }])('recusa %j', (m) => expect(() => soPermitido(m)).toThrow(/clique/));
   it('aperta por voz, e nem "desfaz" solta de novo', async () => {

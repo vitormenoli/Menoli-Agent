@@ -43,6 +43,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     ...(mudou ? [{ id: 'mudancas', dica: 'O que eu mudei nos arquivos, linha por linha', faz: { tipo: 'mudancas' as const, id: mudou } }] : []),
     { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
     { id: 'uso', dica: 'Quanto desta conversa já foi usado e gasto', faz: pedir('/uso') },
+    { id: 'gasto', dica: 'Quanto cada IA usou e custou neste mês', faz: pedir('/gasto') },
     { id: 'compactar', dica: 'Resume o começo da conversa, para ela ficar mais leve', faz: pedir('/compactar') },
     { id: 'diagnostico', dica: 'Confere se eu estou funcionando, e diz como arrumar', faz: pedir('/diagnostico') },
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
