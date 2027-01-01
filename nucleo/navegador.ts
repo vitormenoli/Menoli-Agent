@@ -135,6 +135,8 @@ export function pedidoDeControle(texto: string): 'assumir' | 'devolver' | null {
   return ASSUMIR.test(n) ? 'assumir' : DEVOLVER.test(n) ? 'devolver' : null;
 }
 
+/** "Abre o localhost:3000 no seu navegador e testa o cadastro". Com outro pedido antes, como "abre o Spotify e…", quem separa é a divisão de pedidos. */
+const NO_MEIO = '^(?:por favor,? )?(?:abr[ae]|entr[ae]|acess[ae]|vai|va|procur[ae]|pesquis[ae]|compar[ae]|olh[ae]|ve|veja|test[ae])(?:(?! e |, | depois ).){2,}';
 /** "Abre o seu navegador", "fecha o navegador do Menoli". */
 export function interpretarNavegador(texto: string, nome = 'menoli'): { acao: 'mostrar_navegador'; args: { fazer: 'abrir' | 'fechar' } } | { acao: 'usar_navegador'; args: { objetivo: string } } | null {
   const n = normalizar(texto).replace(/[\s.!?]+$/, '').replace(/,? por favor$/, '').trim();
@@ -142,6 +144,6 @@ export function interpretarNavegador(texto: string, nome = 'menoli'): { acao: 'm
   const dele = `(?:seu (?:proprio )?navegador|navegador d[oa] (?:${quem}|menoli))`;
   const so = new RegExp(`^(?:por favor,? )?(abre|abra|abrir|mostra|mostre|mostrar|fecha|feche|fechar)(?: o)? ${dele}$`).exec(n);
   if (so) return { acao: 'mostrar_navegador', args: { fazer: so[1]!.startsWith('fech') ? 'fechar' : 'abrir' } };
-  return new RegExp(`^(?:por favor,? )?(?:us[ae]|usar|com|abr[ae]|entr[ae]|no|pelo)(?: o| no| com o| pelo)? ${dele},? .{4,}|.{6,} (?:no|com o|usando o|pelo) ${dele}$`).test(n)
+  return new RegExp(`^(?:por favor,? )?(?:us[ae]|usar|com|abr[ae]|entr[ae]|no|pelo)(?: o| no| com o| pelo)? ${dele},? .{4,}|.{6,} (?:no|com o|usando o|pelo) ${dele}$|${NO_MEIO} (?:no|com o|usando o|pelo) ${dele},? .{4,}`).test(n)
     ? { acao: 'usar_navegador', args: { objetivo: texto.trim().slice(0, 1500) } } : null;
 }
