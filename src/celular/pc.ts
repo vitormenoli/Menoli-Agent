@@ -4,7 +4,7 @@ import type { DoCliente, DoServidor } from '../../nucleo/protocolo';
 /** O que fica guardado depois de conectar. */
 interface Guardado { id: string; nome: string; endereco: string; segredo: string }
 /** Só estas saem do celular para o PC. */
-export type ParaOPc = Extract<DoCliente, { tipo: 'falar' | 'confirmar' | 'cancelar' | 'nova_conversa' }>;
+export type ParaOPc = Extract<DoCliente, { tipo: 'falar' | 'juntar' | 'confirmar' | 'cancelar' | 'nova_conversa' }>;
 
 const RESPONDE_MS = 1500;
 const PRAZO_MS = 10_000;

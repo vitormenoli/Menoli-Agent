@@ -13,6 +13,8 @@ export type DoTerminal =
   /** Guarda a imagem que está copiada, ou a deste arquivo, com o número que a linha mostra. */
   | { tipo: 'ver_imagem'; n: number; caminho?: string }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
+  /** Entra no pedido em andamento, sem parar. */
+  | { tipo: 'juntar'; vez: number; texto: string }
   /** Ctrl+C ou Esc no meio de um pedido. */
   | { tipo: 'parar' }
   /** Uma pergunta ao lado da conversa, que não para o pedido em andamento. */
@@ -74,7 +76,7 @@ O aplicativo Menoli precisa estar aberto. Na conversa: ${COMANDOS.slice(0, -1).m
 @ e o nome citam um arquivo desta pasta, como em: resume @notas/reunião.md. O Tab completa o nome, e também os comandos.
 As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e dá para colar um texto com várias linhas.
 Ctrl+V ou Alt+V colam a imagem que está copiada, como um print. /imagem foto.png manda a de um arquivo.
-Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc param o que estou fazendo, e Ctrl+C duas vezes sai.
+Enquanto eu trabalho, você já pode escrever o próximo pedido. Com + na frente, ele entra no que eu estou fazendo: + faz em azul. Ctrl+C ou Esc param o que estou fazendo, e Ctrl+C duas vezes sai.
 /planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /meta e o que você quer fazem ele trabalhar até conseguir, conferindo a cada volta: /meta os testes passando, por até 2 horas.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".

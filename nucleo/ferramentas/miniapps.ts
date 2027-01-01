@@ -9,6 +9,8 @@ export interface PartesDosMiniapps {
   deposito: Deposito;
   /** Escreve a página na pasta dos miniapps e devolve onde ficou. */
   escrever(nome: string, html: string): Promise<Pick<Resultado, 'rastro' | 'mudou' | 'desfazer'> & { arquivo: string }>;
+  /** O que com certeza não funciona na página, sem rodar. */
+  defeitos?(html: string): string[];
   /** Uma página que já existe: pelo caminho, pelo nome, a última criada, ou "aberta". */
   achar(pagina: string, pasta: string | undefined): Promise<{ arquivo: string; titulo: string }>;
   existe(arquivo: string): Promise<boolean>;
@@ -20,10 +22,13 @@ export interface PartesDosMiniapps {
 }
 
 const MAX_LIDO = 20_000;
+/** Página que não roda volta para a IA arrumar. Depois disso, entra assim mesmo, e a pessoa fica sabendo. */
+const MAX_DEVOLVIDAS = 2;
 const COM = ['ver', 'abrir', 'dados', 'renomear', 'tirar'] as const;
 
 export function ferramentasDeMiniapps(p: PartesDosMiniapps): Ferramenta[] {
   const { deposito } = p;
+  let devolvida = { pedido: '', vezes: 0 };
   const lista = (): readonly Miniapp[] => deposito.ler().miniapps;
   const qual = (dito: unknown): Miniapp => {
     const m = procurarMiniapp(lista(), String(dito ?? ''));
@@ -56,6 +61,12 @@ export function ferramentasDeMiniapps(p: PartesDosMiniapps): Ferramenta[] {
         if (lista().length >= MAX_MINIAPPS) throw new ErroFerramenta(`Você já tem ${MAX_MINIAPPS} miniapps. Tire um que não usa mais.`);
         const html = String(a.html ?? '').trim(), dito = nomeDoMiniapp(a.nome);
         if (html && !/<[a-z!]/i.test(html)) throw new ErroFerramenta('O html precisa ser a página, com as marcas dela.');
+        const defeitos = html ? p.defeitos?.(html) ?? [] : [], deste = `${ctx.conversa} ${ctx.pedido}`;
+        if (defeitos.length && ctx.origem === 'ia') {
+          devolvida = { pedido: deste, vezes: devolvida.pedido === deste ? devolvida.vezes + 1 : 1 };
+          if (devolvida.vezes <= MAX_DEVOLVIDAS) throw new ErroFerramenta(`Não criei, porque a página não funciona assim:\n${defeitos.map((x) => `- ${x}`).join('\n')}\nCorrija e mande criar_miniapp de novo, com a página inteira.`);
+        }
+        const aviso = defeitos.length ? ` Mas a página tem um defeito que eu não consegui arrumar: ${defeitos[0]}` : '';
         const feito = html ? await p.escrever(nomeSolto(dito || 'Miniapp'), html) : null;
         const { arquivo, titulo } = feito ? { arquivo: feito.arquivo, titulo: '' } : await p.achar(String(a.pagina ?? '').trim(), ctx.pasta);
         const tem = lista().find((m) => m.arquivo === arquivo);
@@ -65,7 +76,7 @@ export function ferramentasDeMiniapps(p: PartesDosMiniapps): Ferramenta[] {
         // A que nasceu de um pedido aparece pela resposta, que sabe se tem espaço na tela.
         const onde = feito && ctx.origem === 'ia' && !ctx.deLonge ? '' : `${await naTela(m, ctx)} `;
         return {
-          texto: `O miniapp ${m.nome} está pronto. Para abrir depois, diga "abre o ${m.nome}".`, paraIa: `Criei o miniapp ${m.nome}. ${onde}Depois, "abre o ${m.nome}" traz ele de volta. ${comoMudar(m)}`, resumo: m.nome,
+          texto: aviso ? `Criei o miniapp ${m.nome}.${aviso}` : `O miniapp ${m.nome} está pronto. Para abrir depois, diga "abre o ${m.nome}".`, paraIa: `Criei o miniapp ${m.nome}.${aviso && `${aviso} Conte isso a ela, e não diga que está pronto.`} ${onde}Depois, "abre o ${m.nome}" traz ele de volta. ${comoMudar(m)}`, resumo: m.nome,
           ...(feito?.rastro ? { rastro: feito.rastro } : {}), ...(feito?.mudou ? { mudou: feito.mudou } : {}),
           desfazer: async () => {
             deposito.mudar((d) => { d.miniapps = d.miniapps.filter((x) => x.id !== m.id); });

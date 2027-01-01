@@ -16,6 +16,7 @@ import type { IaPronta } from '../nucleo/qualIa';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDeMeta } from '../nucleo/meta';
 import { FALTOU_A_PERGUNTA, pedidoRapido, SEM_ANEXO } from '../nucleo/rapida';
+import { lerRecado } from '../nucleo/recados';
 import { pedidoDePensar } from '../nucleo/pensar';
 import { pedidoDeUso } from '../nucleo/usoDaConversa';
 import { pedidoDePlano } from '../nucleo/plano';
@@ -195,7 +196,7 @@ async function main(): Promise<void> {
       return fim();
     }
     // O que vai aparecer não pode passar na frente do pedaço que esperava a linha acabar.
-    const resto = m.tipo === 'resposta' || m.tipo === 'calado' || m.tipo === 'rotina' ? pintor.acabar() : m.tipo === 'trecho' || m.tipo === 'estado' ? '' : pintor.soltar();
+    const resto = m.tipo === 'resposta' || m.tipo === 'calado' || m.tipo === 'rotina' ? pintor.acabar() : m.tipo === 'trecho' || m.tipo === 'estado' || m.tipo === 'juntou' || m.tipo === 'juntar_fim' ? '' : pintor.soltar();
     if (resto) escrever(resto);
     switch (m.tipo) {
       case 'recusado': return desistir(m.porque);
@@ -262,9 +263,22 @@ async function main(): Promise<void> {
         if (m.plano && comPessoa) linha(fraco(`\nNão mexi em nada. ${m.plano === 'revisao' ? 'Para eu arrumar, escreva: corrige' : 'Para eu começar, escreva: pode fazer'}`));
         return acabou?.(m.erro === true);
       }
+      case 'juntar_fim': {
+        const l = juntando.get(m.vez);
+        juntando.delete(m.vez);
+        if (l === undefined) return;
+        // O pedido acabou antes de chegar: vira o próximo.
+        if (!m.deu) return teclado?.enfileirar(l);
+        // No meio de uma frase da resposta, espera a linha acabar.
+        rapidas.push(fraco(`· Juntei ao pedido: ${semComandos(m.texto).replace(/\s+/g, ' ').slice(0, 100)}`));
+        return mostrarRapidas();
+      }
       case 'calado': if (uso.json) linha(emJson({ ok: true, resposta: '' } satisfies EmJson)); return acabou?.(false);
     }
   });
+  /** O que a pessoa quis juntar ao pedido em andamento, até saber se deu. */
+  const juntando = new Map<number, string>();
+  let vez = 0;
   const pedir = async (texto: string): Promise<boolean> => {
     if (sozinho) await new Promise<void>((ok) => { liberar = ok; });
     return mandarPedido(texto);
@@ -382,7 +396,14 @@ async function main(): Promise<void> {
       entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper,
       naHora: (l) => {
         const { texto, anexos: juntos, imagens: fotos } = teclado!.abrirColados(l), pergunta = pedidoRapido(texto);
-        if (pergunta === null) return false;
+        if (pergunta === null) {
+          // "+ faz em azul" e "aliás, faz em azul" entram no que eu já estou fazendo.
+          const recado = acabou && !juntos.length && !fotos.length && (!teclado!.temFila || /^\s*\+/.test(texto)) ? lerRecado(texto) : null;
+          if (!recado) return false;
+          juntando.set(++vez, l.replace(/^\s*\+\s*/, ''));
+          mandar({ tipo: 'juntar', vez, texto: recado });
+          return true;
+        }
         if (juntos.length || fotos.length) { rapidas.push(SEM_ANEXO); mostrarRapidas(); } else void perguntarRapido(pergunta);
         return true;
       },

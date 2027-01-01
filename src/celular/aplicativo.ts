@@ -19,6 +19,9 @@ import { ferramentaDeAcompanhar } from '../../nucleo/ferramentas/acompanhar';
 import { ferramentasDeObjetivos } from '../../nucleo/ferramentas/objetivos';
 import { objetivosParaTela } from '../../nucleo/objetivos';
 import { ferramentasDePessoas, mexerNasPessoas } from '../../nucleo/ferramentas/pessoas';
+import { ferramentasDeCartoes } from '../../nucleo/ferramentas/cartoes';
+import { MesaDeEstudo } from '../../nucleo/estudo';
+import { pedacoPara } from '../../nucleo/reuniao';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
 import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
 import { DA_JANELA, ExtratoNaMao } from '../../nucleo/extrato';
@@ -121,6 +124,7 @@ export class AplicativoDoCelular {
   private readonly mao: MaoDoCelular;
   private readonly copias: CopiasNoAparelho;
   private readonly conversas: Conversas;
+  private readonly mesa: MesaDeEstudo;
   private readonly registro: Registro;
   readonly assistente: Assistente;
   private readonly paineis: CuidarDosPaineis;
@@ -149,6 +153,7 @@ export class AplicativoDoCelular {
     });
     this.aparelho = new AparelhoDaPonte(ponte, l.sobre.sistema);
     this.copias = new CopiasNoAparelho(ponte, deposito, l.sobre.app, () => this.mandar());
+    this.mesa = new MesaDeEstudo(deposito);
     this.conversas = new Conversas(new ConversasNoAparelho(ponte), () => this.cfg.guardarConversas);
     let temporaria = false;
     this.conversas.eventos.em('apagou', (id) => this.andamento.esquecer(id));
@@ -168,6 +173,7 @@ export class AplicativoDoCelular {
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ferramentaDeAcompanhar({ tarefas: () => this.tarefas().filter((t) => t.id !== this.assistente.pedidoDeAgora?.id), mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => false }),
       ...ferramentasDeObjetivos({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
+      ...ferramentasDeCartoes({ deposito, mesa: this.mesa, ia: () => { const id = this.cfg.cerebro; return id === 'comandos' ? null : { ia: this.criar(id), max: pedacoPara(provedorPorId(id)?.grupo !== 'local') }; }, mostrar: (baralho) => this.emitir({ tipo: 'acompanhar', ver: 'estudar', painel: baralho ?? '' }) }),
       ...ferramentasDePessoas({ deposito, mostrar: (id) => this.emitir({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
       ...ferramentasDeFoco({ deposito, foco: this.foco }),
@@ -356,12 +362,14 @@ export class AplicativoDoCelular {
     const avisar = (titulo: string, t: string, tom: 'info' | 'ok' | 'erro') => this.emitir({ tipo: 'aviso', titulo, texto: t, falar: false, tom });
     switch (m.tipo) {
       case 'falar': return this.falar(m);
+      case 'juntar': if (this.pc.conversando) return this.pc.mandar(m); return this.emitir({ tipo: 'juntar_fim', vez: m.vez, deu: this.assistente.juntar(m.texto), texto: m.texto });
       case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita, false, lerRespostaDada(m)); return;
       case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
       case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa(m.temporaria === true);
       case 'projeto':
         if (m.fazer === 'entrar' || m.fazer === 'levar') this.pc.conversar(false);
         return mexerNosProjetos({ deposito, assistente: this.assistente, responder: (r) => this.emitir(r), emitir: (r) => this.emitir(r) }, m, new Date());
+      case 'cartoes': { const r = this.mesa.atender(m); if (r) this.emitir(r); return this.mandar(); }
       case 'pessoa': { const r = mexerNasPessoas(this.l.deposito, m, new Date()); if (r) this.emitir(r); return this.mandar(); }
       case 'regra': { const r = await mexerNasRegras({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }, m, new Date()); if (r) this.emitir(r); return this.mandar(); }
       case 'conversas': case 'conversa':
@@ -476,7 +484,7 @@ export class AplicativoDoCelular {
     const semModelo = { instaladas: false, pasta: '', etapa: 'parado' as const, feito: 0, total: 0, parcial: 0 };
     const chaves = this.buscadores();
     return {
-      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, ...focoParaTela(foco), regras: regrasNaTela({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }), atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
+      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, baralhos: this.mesa.resumos(), ...focoParaTela(foco), regras: regrasNaTela({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }), atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
       memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), gasto: this.conta.resumo(), teclas: null, provedores: this.provedores(),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },

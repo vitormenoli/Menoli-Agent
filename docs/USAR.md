@@ -506,6 +506,26 @@ Cada banco escreve o extrato de um jeito, e os testes usaram arquivos feitos à 
 
 Tudo fica no seu aparelho e entra no [backup](#memória-e-backup). Quando você usa uma IA da internet e pergunta algo que as frases acima não cobrem, ela lê os números que precisar para responder.
 
+### Estudar com cartões
+
+Peça na conversa, ou abra a aba **Estudar** em [Acompanhar](#acompanhar):
+
+- "cria 20 cartões do aula.pdf", "cria cartões do último vídeo", "faz 10 cartões sobre a Revolução Francesa"
+- "cria um cartão no baralho de História: Ano da Independência | 1822"
+- "quero estudar", "quero revisar biologia", "quantos cartões eu tenho para hoje?"
+- "me pergunta os cartões de História": ele toma a lição na conversa, uma pergunta por vez. Serve por voz e no Telegram.
+- "a prova de História é dia 20"
+
+Você lê a pergunta, responde de cabeça, mostra a resposta e diz como foi: **Errei**, **Difícil**, **Bom** ou **Fácil**. Embaixo de cada botão está quando o cartão volta: o que você sabe demora, o que você esquece volta logo. No teclado, espaço mostra a resposta, de 1 a 4 responde e Backspace volta um.
+
+- **De onde saem as perguntas.** De um arquivo ou vídeo, só do que está nele: cada resposta é conferida no material, e a que não estiver lá fica de fora. Toque em **De onde veio** para ler o trecho, ou ver o minuto do vídeo. De um assunto, saem do que a IA sabe, então confira antes de decorar.
+- **Material grande.** Ele lê partes do começo ao fim e diz quanto leu. Para ir mais fundo, peça um capítulo de cada vez.
+- **Quantos por dia.** Até 20 cartões novos por baralho, mais os que voltam. Com o dia da prova marcado, ele divide o que falta para você ver tudo antes.
+- **Anki.** "Cria cartões do baralho.txt" traz uma lista exportada do Anki ou uma planilha CSV com pergunta e resposta. **Salvar para o Anki** faz o caminho de volta. Imagem, som e o que você já estudou no Anki não vêm.
+- **Onde ficam.** No seu aparelho, e entram no [backup](#memória-e-backup). Ler arquivo e vídeo só funciona no PC e na [nuvem](#na-nuvem); no aplicativo do celular, peça por assunto ou escreva os seus.
+
+A conta de quando cada cartão volta é a mesma que o Anki usa (FSRS-6), feita aqui, sem IA.
+
 ### Etapas de um pedido comprido
 
 Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".
@@ -586,6 +606,8 @@ Quando a conversa enche, ele resume o começo sozinho. Para fazer isso antes e r
 
 Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozinho quando o atual terminar. Dá para editar, tirar ou **Mandar agora**, que interrompe o que ele está fazendo. Se você apertar Esc ou se o pedido der erro, a fila para e espera você decidir. Falar por cima dele continua interrompendo na hora.
 
+**Lembrou de mais alguma coisa?** Ele muda o que está fazendo, sem parar e sem recomeçar. Comece com "aliás", "na verdade", "também", "mas sem…", "não esquece de…" ou "em vez de…": "aliás, são 3 pessoas", "mas sem o logo". Vale escrevendo, falando com o nome dele e pelo Telegram. Para qualquer outro texto, ponha `+` na frente ou clique em **Juntar a este**, na fila. O que você juntou aparece no seu pedido. Se ele já estiver terminando, o texto fica na fila e vira o próximo. Uma pergunta, como "também funciona no celular?", espera a vez.
+
 ### Pergunta rápida
 
 `/rapida` e a pergunta na mesma linha: `/rapida o que é esse erro?`. Serve para tirar uma dúvida enquanto ele trabalha em outra coisa. Ele responde em um quadro ao lado, com o que já está na conversa, e o pedido em andamento continua. Feche com Esc.
@@ -620,6 +642,7 @@ Um miniapp é uma telinha só sua, para o que você usa sempre: pomodoro, contro
 | "meus miniapps", ou `/miniapps` | A lista, em **Acompanhar**, na aba **Miniapps**, com ideias para começar |
 | "apaga o miniapp pomodoro" | Sai da lista com o que ele guardava. O arquivo continua na pasta, e "desfaz" traz tudo de volta |
 
+- **Confere antes de abrir.** Se a página tem um erro que impede ela de funcionar, a IA arruma primeiro. Se nem assim der certo, ele diz qual é o defeito, em vez de dizer que está pronto.
 - **Sempre dá para ler.** Se a IA escrever letra escura em fundo escuro, ele troca a cor dela na hora.
 - **Ele roda preso**, como a [prévia](#prévia-de-páginas): sem acesso ao PC, e sem internet até você clicar em Deixar.
 - **Ele pode perguntar para a sua IA**, e só depois de você clicar em Deixar. A IA recebe só o texto que ele mandar, sem a sua memória, sem a conversa e sem poder fazer nada. São até 30 perguntas por hora, e gastam o uso da sua IA. Para cortar, clique em **IA** no cartão dele, na lista.
@@ -795,7 +818,7 @@ A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os c
 
 **No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. Com `@app.ts#L10-40`, o pedido é sobre essas linhas. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
-Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
+Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Com `+` na frente, entra no que ele está fazendo, como em `+ sem foto`, e "aliás, sem foto" também ([como funciona](#pedidos-na-fila)). Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 
 **Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 
@@ -888,6 +911,7 @@ Ele conta as tarefas que você marcou como feitas, os compromissos que passaram,
 "Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.
 
 - **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
+- **A tabela sai mesmo com uma IA pequena.** Se ela pesquisar e esquecer de comparar, o aplicativo monta a tabela com as páginas de produto que a pesquisa achou.
 - **Avisar quando baixar** põe a opção [de olho](#de-olho-em-uma-página).
 - **Menor preço** só aparece entre as que ele conseguiu ler e que têm estoque. Frete e cupom não entram na conta.
 

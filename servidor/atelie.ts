@@ -16,7 +16,7 @@ import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
 import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe, type Palavra } from '../nucleo/filmagem';
 import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto, type Trecho } from '../nucleo/narracao';
-import { acharNaFala, emSrt, linhasDaLegenda, nomeDoIdioma, textoDosTextos, type Achada, type Linha, type PedidoDeFala, type Textos } from '../nucleo/falado';
+import { acharNaFala, emSrt, linhasDaLegenda, nomeDoIdioma, temCapitulos, textoDosTextos, type Achada, type Linha, type PedidoDeFala, type Textos } from '../nucleo/falado';
 import { relogio, SEM_ESCUTA } from '../nucleo/midia';
 import type { Ouvida } from '../nucleo/ouvidas';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
@@ -549,10 +549,13 @@ export class EstudioDoPc {
     const frases = frasesDe(palavras), base = basename(p.caminho, extname(p.caminho)).slice(0, 120);
     v.t.fala = { fazer: p.fazer, nome: p.nome, video: this.enderecar(p.caminho), ...(p.procura ? { procura: p.procura } : {}), arquivos: [] };
     const salvar = async (fim: string, texto: string): Promise<void> => {
-      const ponto = fim.lastIndexOf('.'), caminho = await salvarSemSubstituir(await this.o.saida('video'), (vez) => `${base}${fim.slice(0, ponto)}${vez > 1 ? ` (${vez})` : ''}${fim.slice(ponto)}`, Buffer.from(texto, 'utf8'));
+      const ponto = fim.lastIndexOf('.'), pasta = await this.o.saida('video'), jaTem = join(pasta, `${base}${fim}`);
+      // Pedir só a tradução não precisa de outra cópia da mesma legenda.
+      const igual = await readFile(jaTem, 'utf8').then((t) => t === texto, () => false);
+      const caminho = igual ? jaTem : await salvarSemSubstituir(pasta, (vez) => `${base}${fim.slice(0, ponto)}${vez > 1 ? ` (${vez})` : ''}${fim.slice(ponto)}`, Buffer.from(texto, 'utf8'));
       v.caminhos.push(caminho);
       v.t.fala!.arquivos.push({ id: this.enderecar(caminho), nome: basename(caminho) });
-      this.o.salvou(caminho);
+      if (!igual) this.o.salvou(caminho);
     };
     if (p.fazer === 'achar') {
       proxima('Procurando');
@@ -578,6 +581,7 @@ export class EstudioDoPc {
       proxima('Escrevendo os títulos, a descrição e os capítulos');
       const textos = await deu('textos', () => ia?.textos(frases, dura, sinal, (f) => passo(f)) ?? null);
       if (!vivo()) return;
+      if (textos && !textos.capitulos.length && temCapitulos(dura)) faltas.push('Os capítulos não saíram: a IA não achou três assuntos, e o YouTube só aceita a partir de três.');
       if (textos) { v.t.fala.textos = textos; await salvar(' - para publicar.txt', textoDosTextos(p.nome, textos)); } else faltas.push(textos === null ? 'Saiu só a legenda: os títulos, a descrição e os capítulos quem escreve é a IA, e nenhuma está ligada.' : 'Saiu só a legenda: a IA não respondeu na hora de escrever os textos. Peça de novo, que o vídeo eu já ouvi.');
     }
     await this.olharVideos();

@@ -1,5 +1,6 @@
 import type { Chamada, PorqueAcabou, RespostaDaChamada } from '../nucleo/chamada';
 import type { PaginaDeAcoes, PedidoDeAcoes } from '../nucleo/acoesFeitas';
+import type { CartaoNaLista, EstudoNaTela } from '../nucleo/estudo';
 import type { Fonte } from '../nucleo/internet';
 import type { Comparacao } from '../nucleo/comparar';
 import type { Fechamento } from '../nucleo/fechamento';
@@ -68,7 +69,13 @@ interface Estado {
   /** O que a IA disse para o miniapp aberto. */
   respostaDoMiniapp: Extract<DoServidor, { tipo: 'miniapp_resposta' }> | null;
   /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
-  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador';
+  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'navegador';
+  /** O baralho aberto no Estudar. Vazio: a lista. */
+  baralhoAberto: string;
+  /** O cartão que está na mesa. */
+  estudo: EstudoNaTela | null;
+  /** Os cartões do baralho que a pessoa abriu para mexer. */
+  baralhoVisto: { id: string; cartoes: CartaoNaLista[] } | null;
   /** A tarefa da pessoa com o texto que ele adiantou aberto. */
   adiantoAberto: string;
   /** O painel ou o caderno aberto. Vazio: a lista. */
@@ -140,6 +147,8 @@ interface Estado {
   /** O que a pessoa escreveu enquanto ele trabalhava. Parada, espera ela decidir. */
   fila: NaFila[];
   filaParada: '' | 'interrompido' | 'erro' | 'outra';
+  /** O pedido da fila que a pessoa mandou juntar ao que está em andamento. */
+  juntando: number;
   /** O que o @ achou no PC, com a busca que trouxe. */
   nomes: { busca: string; itens: Achado[] } | null;
   /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
@@ -156,7 +165,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  juntando: 0, acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, baralhoAberto: '', estudo: null, baralhoVisto: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -326,6 +335,15 @@ export function receber(m: DoServidor): void {
       return window.menoliApp?.mini?.(m.pedido);
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
+    case 'juntou':
+      // Pedir de novo leva junto o que foi acrescentado.
+      if (ultimo?.id === m.id) ultimo = { ...ultimo, texto: [ultimo.texto, m.texto].filter(Boolean).join('\n\n') };
+      return mudar((s) => ({ passo: 'Anotei o que você acrescentou', falas: s.falas.map((f) => (f.id === `${m.id}v` ? { ...f, texto: [f.texto, m.texto].filter(Boolean).join('\n\n') } : f)) }));
+    case 'juntar_fim': {
+      // Só quem clicou precisa saber que não deu: o que foi sozinho continua na fila, como sempre.
+      if (!m.deu && ler().juntando === m.vez && ler().fila.some((x) => x.id === m.vez)) recado('Ficou na fila', 'Este pedido não aceita mais nada agora. Mando quando ele terminar.', 'info');
+      return mudar((s) => ({ juntando: s.juntando === m.vez ? 0 : s.juntando, ...(m.deu ? { fila: s.fila.filter((x) => x.id !== m.vez) } : {}) }));
+    }
     // O relógio ou o botão chamou uma rotina: ela entra na conversa como se a pessoa tivesse pedido.
     case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${m.id}v`, de: 'voce', texto: m.texto ?? `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
     case 'fontes': return mudar((s) => {
@@ -358,7 +376,9 @@ export function receber(m: DoServidor): void {
     case 'previa_mudou': return mudar((s) => (s.previa?.id === m.previa ? { versaoDaPrevia: s.versaoDaPrevia + 1 } : {}));
     case 'previa_fim': return fecharPrevia();
     case 'miniapp_resposta': return mudar({ respostaDoMiniapp: m });
-    case 'acompanhar': return mudar({ acompanhar: m.ver, ...(m.painel !== undefined ? { painelAberto: m.painel, painelQuando: m.quando ?? '' } : {}), atelie: '', previa: null, janela: 'nenhuma' });
+    case 'acompanhar': return mudar({ acompanhar: m.ver, ...(m.ver === 'estudar' ? { baralhoAberto: m.painel ?? '', estudo: null } : m.painel !== undefined ? { painelAberto: m.painel, painelQuando: m.quando ?? '' } : {}), atelie: '', previa: null, janela: 'nenhuma' });
+    case 'estudo': { const { tipo: _, ...estudo } = m; return mudar({ estudo }); }
+    case 'baralho': return mudar({ baralhoVisto: { id: m.id, cartoes: m.cartoes } });
     case 'painel': return mudar({ painelVisto: { id: m.id, painel: m.painel } });
     case 'atelie': return mudar((s) => (s.retrato ? { retrato: { ...s.retrato, atelie: m.atelie } } : {}));
     case 'abrir_atelie': return mudar({ atelie: m.ver, acompanhar: '', previa: null, janela: 'nenhuma' });

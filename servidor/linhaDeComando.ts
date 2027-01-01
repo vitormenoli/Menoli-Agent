@@ -136,6 +136,7 @@ export class Terminais {
         return impede ? mandar({ tipo: 'rapida', id: m.id, texto: impede, fim: true, erro: true }) : a.perguntaRapida(m.id, m.texto, mandar);
       }
       if (m.tipo === 'parar_rapida') return a.pararRapida();
+      if (m.tipo === 'juntar') { if (typeof m.vez === 'number' && typeof m.texto === 'string') mandar({ tipo: 'juntar_fim', vez: m.vez, deu: a.juntar(m.texto), texto: m.texto }); return; }
       if (m.tipo === 'falar') {
         if (typeof m.id !== 'string' || m.id.length > 64) return;
         const anexos = conferirAnexos(m.anexos);

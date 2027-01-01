@@ -54,6 +54,34 @@ export function lerOpcoes(cru: string): OpcaoPedida[] {
   return lista.slice(0, MAX_OPCOES);
 }
 
+const LISTA = /\/(?:busca|buscar|search|s|l|lista|categorias?|colecoes|collections?|marcas?|blog|noticias?|reviews?|ofertas|bestsellers)(?:\/|$)|^\/?$/i;
+const PAGINA = /\/(?:dp|gp\/product|p|produtos?|products?|item|itm)\/[^/]+|\/p\/?$|\/MLB-?\d{5,}|-i\.\d+\.\d+/i;
+const LOJAS_SEM_MARCA = /(?:^|\.)(?:pichau|terabyteshop|fastshop|kalunga|girafa|leroymerlin|decathlon|centauro|netshoes)\.com\.br$/;
+/** "Teclado X | KaBuM!", "Amazon.com.br: Teclado X" */
+const nomeDoProduto = (titulo: string): string => linha(titulo, 300)
+  .replace(/^(?:amazon(?:\.com(?:\.br)?)?\s*[:|-]\s*|compr[ae]r?\s+)/i, '').split(/\s+[|–—]\s+/)[0]!
+  .replace(/\s+-\s+(?:[\w.]+\.com(?:\.br)?|amazon|kabum!?|magalu|magazine luiza|mercado ?livre|shopee|americanas|casas bahia|pichau|terabyte\w*|aliexpress)\b.*$/i, '').slice(0, 90).replace(/[\s,:;(-]+$/, '');
+/** As páginas de produto que a pesquisa achou. Matéria, lista e busca da loja ficam de fora: nelas o preço seria de outra coisa. */
+export function produtosDe(fontes: readonly { titulo: string; endereco: string }[]): OpcaoPedida[] {
+  const r = new Map<string, OpcaoPedida>();
+  for (const f of fontes) {
+    let u: URL;
+    try { u = new URL(f.endereco); } catch { continue; }
+    const nome = nomeDoProduto(f.titulo), chave = normalizar(nome);
+    if (!nome || /^(?:os |as )?(?:\d+ )?melhores\b|\bem oferta\b/.test(chave) || /^(?:lista|busca)\./.test(u.hostname)) continue;
+    if (!(PAGINA.test(u.pathname) || (LOJAS_SEM_MARCA.test(u.hostname) && u.pathname.split('-').length > 4)) || (LISTA.test(u.pathname) && !PAGINA.test(u.pathname))) continue;
+    if (r.has(chave) || [...r.values()].some((o) => mesmoEndereco(o.url) === mesmoEndereco(f.endereco))) continue;
+    r.set(chave, { nome: nome.replace(/\|/g, ' '), url: f.endereco, bom: [], ruim: [] });
+  }
+  return [...r.values()].slice(0, MAX_OPCOES);
+}
+export const escreverOpcoes = (l: readonly OpcaoPedida[]): string => l.map((o) => `${o.nome} | ${o.url}`).join('\n');
+/** "compara um teclado mecânico barato pra mim" vira "Teclado mecânico barato". */
+export function tituloDaCompra(pedido: string): string {
+  const t = linha(pedido, 400).replace(/^(?:(?:oi|ei|menoli)[,!]?\s+)?(?:(?:você )?(?:pode|consegue|quero que você)\s+)?(?:compar[ae]r?|pesquis[ae]r?|ach[ae]r?|procur[ae]r?)\s+(?:(?:pra|para) mim\s+)?(?:(?:uma?|uns|umas|os?|as?)\s+)?/i, '').replace(/[\s,]*(?:(?:pra|para) mim|por favor|pfv|pf)?[\s.!?]*$/i, '');
+  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 90).trim() || 'Comparação';
+}
+
 const palavras = (t: string): string[] => normalizar(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2 || /^\d+$/.test(p));
 /** A página precisa falar do produto: senão o preço dela seria de outra coisa. */
 export function falaDele(nome: string, l: Pick<Leitura, 'titulo' | 'texto'>): boolean {

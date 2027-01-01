@@ -41,7 +41,7 @@ describe('o que a IA escolhe', () => {
   });
   it('vai em partes, com o número certo de cada linha, e uma parte que falha não derruba as outras', async () => {
     const pedidos: string[] = [];
-    const ia = { id: 'x', listarModelos: async () => [], passo: async (p: { sistema: string; mensagens: Array<{ texto: string }> }) => { pedidos.push(`${p.sistema}\n${p.mensagens[0]!.texto}`); if (pedidos.length === 1) throw new Error('caiu'); const n = Number(/\n(\d+) \[/.exec(p.mensagens[0]!.texto)![1]); return { texto: `{"cortes":[{"inicio":${n},"fim":${n + 1},"nota":70,"titulo":"x"}]}` }; } } as unknown as Provedor;
+    const ia = { id: 'x', listarModelos: async () => [], passo: async (p: { sistema: string; mensagens: Array<{ texto: string }> }) => { pedidos.push(`${p.sistema}\n${p.mensagens[0]!.texto}`); if (pedidos.length === 1) throw new Error('caiu'); const n = Number(/\n(\d+) \[/.exec(p.mensagens[0]!.texto)![1]); return { texto: p.sistema.startsWith('Você escolhe') ? `{"cortes":[{"inicio":${n},"fim":${n + 1},"nota":70,"titulo":"x"}]}` : `{"inicio":${n + 2},"fim":${n + 3},"titulo":"x"}` }; } } as unknown as Provedor;
     const frases = frasesDe(fala(Array.from({ length: 30 }, () => comPalavras(10))));
     const andou: number[] = [], r = await acharMomentos(ia, frases, { quantos: 2, assunto: 'as partes engraçadas', max: 1200 }, new AbortController().signal, (f) => andou.push(f));
     expect(pedidos.length).toBeGreaterThan(2);
@@ -75,6 +75,16 @@ describe('com uma IA pequena', () => {
     await expect(achar(dois.ia, 2)).resolves.toEqual([{ de: 5, ate: 10, nota: 90, titulo: 'Copie antes de apagar', descricao: 'Guarde uma cópia. Sempre. & confira #backup' }, { de: 15, ate: 19, nota: 70, titulo: 'B', descricao: '' }]);
     // Vê um pouco em volta, sem entrar no outro corte.
     expect([...dois.pedidos[1]!.matchAll(/^(\* )?(\d+) \[/gm)].map((m) => `${m[1] ? '*' : ''}${m[2]}`)).toEqual(['3', '4', '*5', '*6', '*7', '*8', '*9', '*10', '*11', '*12', '*13', '*14', '15']);
+  });
+  it('a conferência que veio cortada no fim ainda vale, e a que não serviu ganha mais uma chance', async () => {
+    const escolha = '{"cortes":[{"inicio":5,"fim":14,"nota":90,"titulo":"Ele apagou e tudo voltou"}]}';
+    const cortada = comIa(escolha, '{"inicio":6,"fim":11,"titulo":"Copie antes","descricao":"Guarde uma cópia. #backup #dicas');
+    await expect(achar(cortada.ia)).resolves.toMatchObject([{ de: 5, ate: 10, titulo: 'Copie antes', descricao: 'Guarde uma cópia. #backup #dicas' }]);
+    expect(cortada.pedidos).toHaveLength(2);
+    await expect(achar(comIa(escolha, '{"inicio":6,"fim":11,"titulo":"Só o título","desc').ia)).resolves.toMatchObject([{ de: 5, ate: 10, titulo: 'Só o título', descricao: '' }]);
+    const segunda = comIa(escolha, 'O trecho está bom.', '{"inicio":6,"fim":12,"titulo":"Agora sim","descricao":""}');
+    await expect(achar(segunda.ia)).resolves.toMatchObject([{ de: 5, ate: 11, titulo: 'Agora sim' }]);
+    expect(segunda.pedidos[2]).toContain('Responda só com o JSON');
   });
   it('a marca que faz parte do assunto fica no título', () => {
     expect(tituloLimpo('O que a tag <div> faz<br/>de verdade')).toBe('O que a tag <div> faz de verdade');

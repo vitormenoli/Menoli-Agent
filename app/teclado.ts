@@ -126,6 +126,20 @@ export class Teclado {
 
   esvaziarFila(): number { return this.fila.splice(0).length; }
 
+  get temFila(): boolean { return this.fila.length > 0; }
+
+  /** Volta para a fila o que não deu para fazer na hora. Se ela já está esperando um pedido, é a vez dele. */
+  enfileirar(l: string): void {
+    const e = this.espera;
+    if (!e?.pedido) { this.fila.push(l); return this.conferir(); }
+    const escrevia = this.r.line;
+    this.esconder();
+    this.novaLinha();
+    this.cru(`${e.marca}${l}\n`);
+    this.responder(l);
+    if (escrevia) this.conferir();
+  }
+
   escrever(t: string): void {
     if (!this.visivel) return this.cru(t);
     this.guardado += t;

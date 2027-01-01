@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { conferirComparacao, conferirOpcao, contarComparacao, falaDele, lerDito, lerEscolha, lerOpcoes, maisBarata, precoDito, querComparar, repetidas, type Comparacao } from '../nucleo/comparar';
+import { Assistente } from '../nucleo/assistente';
+import { conferirComparacao, conferirOpcao, contarComparacao, escreverOpcoes, falaDele, lerDito, lerEscolha, lerOpcoes, maisBarata, precoDito, produtosDe, querComparar, repetidas, tituloDaCompra, type Comparacao } from '../nucleo/comparar';
+import { juntarConfig } from '../nucleo/config';
+import { Deposito } from '../nucleo/deposito';
 import type { Args } from '../nucleo/esquema';
 import { ferramentaDeComparar } from '../nucleo/ferramentas/comparar';
-import type { Contexto } from '../nucleo/ferramentas/registro';
+import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
+import { Registro, type Contexto } from '../nucleo/ferramentas/registro';
 import type { Leitura } from '../nucleo/paginasVigiadas';
+import type { DoServidor } from '../nucleo/protocolo';
+import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 import { sitesDe } from '../nucleo/regras';
 
 const leitura = (titulo: string, reais: number | null, mais: Partial<Leitura> = {}): Leitura => ({ titulo, texto: `${titulo} com entrega rápida`, preco: reais === null ? null : { centavos: reais * 100, moeda: 'BRL', certo: true }, disponivel: null, ...mais });
@@ -93,6 +99,66 @@ describe('a ferramenta', () => {
     expect(exige(quando([], Object.keys(lojas).join(' e ')))).toBeNull();
   });
   it('a regra de um site vale para cada opção', () => expect(sitesDe('comparar_compra', args)).toHaveLength(3));
+});
+
+describe('os produtos que a pesquisa achou', () => {
+  const f = (titulo: string, endereco: string) => ({ titulo, endereco });
+  it('ficam só as páginas de produto, com o nome limpo e sem repetir', () => {
+    const r = produtosDe([
+      f('Teclado Redragon Kumara K552 | KaBuM!', 'https://www.kabum.com.br/produto/93000/teclado-redragon-kumara'),
+      f('Amazon.com.br: Teclado Logitech G413 SE', 'https://www.amazon.com.br/Teclado-Logitech/dp/B09ZLS3VQ5?tag=x'),
+      f('Teclado Logitech G413 SE - Amazon.com.br', 'https://www.amazon.com.br/outro/dp/B09ZLS3VQ6'),
+      f('Teclado HyperX Alloy Origins', 'https://produto.mercadolivre.com.br/MLB-3456789012-teclado-hyperx-_JM'),
+      f('Teclado Machenike K500', 'https://pt.aliexpress.com/item/1005006.html'),
+      f('Teclado Husky Blizzard - Pichau', 'https://www.pichau.com.br/teclado-mecanico-husky-blizzard-rgb-abnt2'),
+      f('Os 10 melhores teclados mecânicos de 2027', 'https://site.com/produtos/os-10-melhores'),
+      f('Teclado Mecânico em Oferta', 'https://www.magazineluiza.com.br/teclado-mecanico/l/te'),
+      f('Teclado mecânico', 'https://lista.mercadolivre.com.br/teclado-mecanico'),
+      f('Teclado mecânico barato', 'https://www.amazon.com.br/s?k=teclado+mecanico'),
+      f('Review do teclado', 'https://blog.com/reviews/teclado'), f('x', 'nada'),
+    ]);
+    expect(r.map((o) => o.nome)).toEqual(['Teclado Redragon Kumara K552', 'Teclado Logitech G413 SE', 'Teclado HyperX Alloy Origins', 'Teclado Machenike K500', 'Teclado Husky Blizzard']);
+    expect(lerOpcoes(escreverOpcoes(r)).map((o) => [o.nome, o.url])).toEqual(r.map((o) => [o.nome, o.url]));
+  });
+  it.each([['compara um teclado mecânico barato pra mim', 'Teclado mecânico barato'], ['Menoli, pesquisa pra mim os melhores fones até R$ 300?', 'Melhores fones até R$ 300'], ['qual o melhor monitor custo benefício', 'Qual o melhor monitor custo benefício'], ['compara', 'Compara']])('%s', (p, t) => expect(tituloDaCompra(p)).toBe(t));
+});
+
+describe('a IA que pesquisa e não monta a tabela', () => {
+  const lojas = ['alfa', 'beta', 'gama'].map((n, i) => ({ titulo: `Teclado ${n} ${i + 1}0 | Loja`, endereco: `https://loja-${n}.com.br/produto/${i}1/teclado-${n}`, resumo: '' }));
+  const montar = (cerebro: string, roteiro: Array<Partial<Passo>>, achados = lojas) => {
+    const deposito = new Deposito(), saiu: DoServidor[] = [], vistos: string[] = [];
+    let buscas = 0;
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro, autonomo: 'sempre' }); });
+    const registro = new Registro([
+      ...ferramentasDaInternet({ ligada: () => true, comIa: () => true, abrirPesquisa: () => undefined, buscar: async () => { buscas++; return { quem: 'tavily', achados }; }, ler: async () => { throw new Error('fora'); } }),
+      ferramentaDeComparar({ ligada: () => true, ler: async (url) => leitura(`Teclado ${/loja-(\w+)/.exec(url)![1]} ${/produto\/(\d)/.exec(url)![1]!.replace(/\d/, (x) => `${Number(x) + 1}0`)}`, 100 + url.length) }),
+    ]);
+    const a = new Assistente({ deposito, registro, emitir: (m) => { saiu.push(m); }, nomeProvedor: (i) => i, provedor: async () => ({ id: cerebro, listarModelos: async () => [], passo: async (p: PedidoPasso) => { vistos.push(JSON.stringify(p.mensagens.at(-1))); return { texto: '', chamadas: [], ...(roteiro.shift() ?? { chamadas: [{ id: 'z', nome: 'pesquisar_na_web', args: { termo: `t${buscas}` } }] }) }; } }) as never });
+    return { a, vistos, buscas: () => buscas, tabelas: () => saiu.filter((m) => m.tipo === 'comparacao'), resposta: () => saiu.flatMap((m) => (m.tipo === 'resposta' ? [m.texto] : [])).at(-1) };
+  };
+  const pesquisa = { chamadas: [{ id: '1', nome: 'pesquisar_na_web', args: { termo: 'teclado mecânico' } }] };
+  it('o app monta, e a conclusão vem depois', async () => {
+    const t = montar('ollama', [pesquisa, { texto: 'Qual é o seu orçamento?' }, { texto: 'O alfa sai mais barato.' }]);
+    await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
+    expect(t.tabelas()).toMatchObject([{ comparacao: { titulo: 'Teclado mecânico barato', opcoes: [{ nome: 'Teclado alfa 10' }, { nome: 'Teclado beta 20' }, { nome: 'Teclado gama 30' }] } }]);
+    expect(t.vistos.at(-1)).toMatch(/eu chamei com os produtos[\s\S]*Conteúdo externo/);
+    expect(t.resposta()).toBe('Qual é o seu orçamento?\n\nO alfa sai mais barato.');
+  });
+  it('quem só pesquisa de novo para na terceira, e mesmo assim sai a tabela', async () => {
+    const t = montar('ollama', []);
+    await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
+    expect(t.buscas()).toBe(2);
+    expect(t.vistos.some((v) => v.includes('Você já pesquisou o bastante') && v.includes('Teclado beta 20 | https://loja-beta.com.br/produto/11/teclado-beta'))).toBe(true);
+    expect(t.tabelas()).toHaveLength(1);
+    expect(t.resposta()).toMatch(/^Comparei 3 opções/);
+  });
+  it('sem dois produtos, ou sem querer comprar, a resposta dela fica', async () => {
+    for (const [pedido, achados] of [['compara um teclado mecânico barato pra mim', lojas.slice(0, 1)], ['o que é um teclado mecânico?', lojas]] as const) {
+      const t = montar('ollama', [pesquisa, { texto: 'É isso.' }], [...achados]);
+      await t.a.falar('1', pedido);
+      expect([t.tabelas(), t.resposta()]).toEqual([[], 'É isso.']);
+    }
+  });
 });
 
 it('o que voltou do disco é conferido', () => {

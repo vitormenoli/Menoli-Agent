@@ -93,6 +93,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
   // "Um vídeo de um barco na chuva" não é sobre o tempo.
   [/\b(?:cri[ae]|criar|ger[ae]|gerar|faz|faca|fazer|desenha)\b(?: me)?(?: (?:uma?s?|outr[oa]s?|mais|\d+))* (?:videos?|imagem|imagens|desenhos?|ilustrac\w+) (?:de|d[oa]s?|com|em)\b/, 'estudio'],
+  [/\b(?:flash ?cards?|anki|baralhos?)\b|\bcartoes (?:de estudo|d[oe]|sobre|com)\b|\bcart(?:ao|oes) (?:no|do) baralho\b/, 'criar_cartoes estudar'],
   [/\b(?:narr[ae]|narrar|narracao|locucao|locutor|podcast)\b/, 'criar_som'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
@@ -123,6 +124,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:aniversari\w+|combin(?:ei|ou|ado|ados)|promet\w+|ficou de|irm[ao]|amig[ao]|conheco)\b/, 'pessoa ficha aniversario combinado'],
   [/\b(?:histori\w+|contando|narrad[oa])\b.*\bvideos?\b|\bvideos?\b.*\b(?:histori\w+|contando|narrad[oa])\b/, 'narracao podcast criar som'],
   [/\b(?:extratos?|fatura|ofx)\b/, 'caderno numeros categoria'],
+  [/\b(?:estud(?:ar|o|ando|ei)|decor(?:ar|o|ei)|revisar a? ?materia|toma a licao|vestibular|enem|concurso|prova de)\b/, 'estudar cartoes baralhos'],
   [/\b(?:focar|focad[oa]|concentrar|concentrad[oa]|pomodoro|sem interrupc\w+|nao me (?:interromp\w+|atrapalh\w+))\b/, 'foco modo avisos'],
   [/\b(?:chov\w+|chuva|frio|calor|graus|temperatura|guarda[- ]chuva|casaco|praia)\b/, 'previsao tempo'],
   [/\b(?:compar\w+|custo[- ]beneficio|vale a pena|mais barat\w+|qual (?:e )?(?:o |a )?melhor)\b/, 'comparar compra preco'],

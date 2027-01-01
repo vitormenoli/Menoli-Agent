@@ -7,6 +7,8 @@ import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { Objetivo } from './objetivos';
+import type { ResumoDoBaralho } from './cartoes';
+import type { CartaoNaLista, EstudoNaTela } from './estudo';
 import type { Pessoa } from './pessoas';
 import type { Regra, TipoDeRegra } from './regras';
 import type { Repetido } from './repete';
@@ -144,6 +146,8 @@ export interface Retrato {
   /** As regras da pessoa, com o que o código entendeu de cada uma. */
   regras: RegraNaTela[];
   pessoas: Pessoa[];
+  /** Os de estudo, com quantos cartões há para hoje. */
+  baralhos: ResumoDoBaralho[];
   /** As páginas da internet que ele olha de tempos em tempos. Só onde o servidor faz isso. */
   vigiadas?: PaginaNaTela[];
   habilidades: HabilidadesNaTela;
@@ -247,6 +251,8 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string; /** Esta janela sabe passar vídeo para MP4. */ mp4?: boolean }
+  /** Entra no pedido em andamento, sem parar. `vez`: qual é, na fila de quem mandou. */
+  | { tipo: 'juntar'; vez: number; texto: string }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   | { tipo: 'cancelar' }
@@ -377,6 +383,7 @@ export type DoCliente =
   | { tipo: 'projeto'; fazer: 'olhar'; pasta: string }
   | { tipo: 'pessoa'; fazer: 'salvar'; id?: string; nome: string; apelidos?: string; quem?: string; contato?: string; aniversario?: string; nota?: string }
   | { tipo: 'pessoa'; fazer: 'apagar'; id: string }
+  | { tipo: 'cartoes'; fazer: 'abrir' | 'mais' | 'nota' | 'voltar' | 'ver' | 'salvar' | 'apagar' | 'novo' | 'baralho' | 'apagar_baralho'; /** Qual. Em `novo`, vazio. */ baralho: string; cartao?: string; nota?: number; frente?: string; verso?: string; nome?: string; /** AAAA-MM-DD. Vazio tira. */ prova?: string; /** No meio do estudo: segue dali. */ mesa?: true }
   | { tipo: 'pessoa'; fazer: 'tirar'; id: string; item: string }
   | { tipo: 'pessoa'; fazer: 'feito'; id: string; item: string; sim: boolean }
   | { tipo: 'regra'; fazer: 'entender' | 'salvar'; frase: string }
@@ -420,7 +427,7 @@ export type DoServidor =
   | { tipo: 'previa_fim' }
   | { tipo: 'miniapp_resposta'; id: string; vez: number; texto: string; erro?: true }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string; /** O período, quando é um caderno. */ quando?: string }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'navegador'; /** Qual painel, ou baralho. Vazio: a lista. */ painel?: string; /** O período, quando é um caderno. */ quando?: string }
   | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }
@@ -435,6 +442,10 @@ export type DoServidor =
   | { tipo: 'rotina'; id: string; nome: string; texto?: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
   | { tipo: 'calado'; id: string }
+  /** A pessoa acrescentou isto ao pedido em andamento. */
+  | { tipo: 'juntou'; id: string; texto: string }
+  /** Só para quem pediu para juntar. Sem `deu`, o pedido continua esperando a vez. */
+  | { tipo: 'juntar_fim'; vez: number; deu: boolean; texto: string }
   /** O relatório de um agente, que entra na conversa. */
   | { tipo: 'relatorio'; id: string; nome: string; texto: string; erro?: boolean; uso?: Uso }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
@@ -476,6 +487,8 @@ export type DoServidor =
   | { tipo: 'regra_entendida'; frase: string; diz: string; regra?: TipoDeRegra; /** Por que a pasta não serve, por exemplo. */ motivo?: string }
   /** Abre "Suas regras" com esta frase no campo. */
   | { tipo: 'mostrar_pessoas'; id?: string }
+  | ({ tipo: 'estudo' } & EstudoNaTela)
+  | { tipo: 'baralho'; id: string; cartoes: CartaoNaLista[] }
   | { tipo: 'mostrar_regras'; frase: string }
   | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' | 'equipe' | 'onde' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }

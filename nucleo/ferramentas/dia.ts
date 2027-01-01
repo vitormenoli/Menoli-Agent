@@ -5,6 +5,7 @@ import { AVISA_ANTES, avisarQue, extrairQuando, falarAntes, MAIOR_ANTES, falarQu
 import type { DoPrograma } from '../diario';
 import { esquema } from '../esquema';
 import { contarFechamento, fechar, periodoDoFechamento } from '../fechamento';
+import { estudoDeHoje } from '../estudo';
 import type { Novidade } from '../fora';
 import { comAPessoa } from '../objetivos';
 import { pessoasDeHoje, pessoasNoPeriodo } from '../pessoas';
@@ -69,6 +70,8 @@ export function resumoDeHoje(d: Readonly<Dados>, h: Date): string {
   if (lem.length) partes.push(`Vou te lembrar de: ${enumerar(lem.map((l) => `${l.texto} às ${hora(l.quando)}`))}.`);
   if (tarefas) partes.push(tarefas);
   partes.push(...pessoasDeHoje(d.pessoas, h));
+  const estudo = estudoDeHoje(d.baralhos, h);
+  if (estudo) partes.push(`Você tem ${estudo}.`);
   if (!comp.length) {
     const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
     if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);

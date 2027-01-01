@@ -3,6 +3,7 @@ import { blocosDe, formaDita, MEDIDAS, type Bloco, type Palavra } from './filmag
 import { relogio } from './midia';
 import { emDuas, hora } from './narracao';
 import type { Ouvida } from './ouvidas';
+import { perguntarIa } from './perguntarIa';
 import type { Provedor } from './provedores/tipos';
 import { emPartes } from './reuniao';
 import { limparPontas, normalizar, semGentileza, semMarcas } from './texto';
@@ -99,9 +100,14 @@ export const tituloLimpo = (v: unknown): string => limpo(typeof v === 'string' ?
 /** O que a IA respondeu. Uma resposta cortada no meio ainda vale pelo que chegou inteiro. */
 export function lerMomentos(texto: string, quantas: number): Momento[] {
   const r: Momento[] = [];
-  for (const [cru] of texto.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').matchAll(/\{[^{}]*\}/g)) {
-    let o: Record<string, unknown>;
-    try { o = Object(JSON.parse(cru)) as Record<string, unknown>; } catch { continue; }
+  const limpa = texto.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, ''), achados = [...limpa.matchAll(/\{[^{}]*\}/g)].map(([t]) => [t]), resto = limpa.slice(Math.max(limpa.lastIndexOf('{'), 0));
+  // O último veio sem o fim. Com o título inteiro já serve: o que falta é um pedaço do texto do post.
+  const ateOTitulo = resto.includes('}') ? undefined : /^\{[^{}]*"titulo"\s*:\s*"(?:[^"\\]|\\.)*"/.exec(resto)?.[0];
+  if (ateOTitulo) achados.push([`${resto.trimEnd()}"}`, `${ateOTitulo}}`]);
+  for (const jeitos of achados) {
+    let o: Record<string, unknown> | undefined;
+    for (const cru of jeitos) try { o = Object(JSON.parse(cru)) as Record<string, unknown>; break; } catch { /* tenta o outro jeito */ }
+    if (!o) continue;
     const de = Math.trunc(Number(o.inicio)) - 1, ate = Math.trunc(Number(o.fim)) - 1, nota = Number(o.nota);
     if (!(de >= 0 && ate >= de && de < quantas)) continue;
     r.push({ de, ate: Math.min(ate, quantas - 1), nota: Number.isFinite(nota) ? Math.min(100, Math.max(0, nota)) : 50, titulo: tituloLimpo(o.titulo), descricao: limpo(o.descricao, MAX_LEGENDA) });
@@ -112,13 +118,12 @@ export function lerMomentos(texto: string, quantas: number): Momento[] {
 /** A IA respondeu, mas não o que foi pedido. Não é o mesmo que o vídeo não ter um trecho bom. */
 export class RespostaPerdida extends Error { override readonly name = 'RespostaPerdida'; }
 
-const PRAZO_MS = 180_000;
 /** Quantas frases em volta de um trecho a revisão ainda pode puxar para dentro. */
 const VOLTA = { antes: 2, depois: 4 };
 /** A IA em uso lê o vídeo inteiro, em partes se for preciso, e diz os momentos que valem. `max`: quantas letras ela lê de uma vez. */
 export async function acharMomentos(ia: Provedor, frases: readonly Frase[], { quantos, assunto = '', max }: { quantos: number; assunto?: string; max: number }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<Momento[]> {
   const partes = emPartes(frases.map(numerada).join('\n'), max), r: Momento[] = [], passos = partes.length + quantos;
-  const perguntar = async (sistema: string, texto: string): Promise<string> => (await ia.passo({ sistema, mensagens: [{ papel: 'usuario', texto }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(PRAZO_MS)]), aoTexto: () => undefined })).texto;
+  const perguntar = (regras: string, texto: string): Promise<string> => perguntarIa(ia, regras, texto, sinal);
   let erro: unknown;
   for (const [i, parte] of partes.entries()) {
     sinal.throwIfAborted();
@@ -144,8 +149,10 @@ export async function acharMomentos(ia: Provedor, frases: readonly Frase[], { qu
     const outros = melhores.filter((x) => x !== m), de = Math.max(0, m.de - VOLTA.antes, ...outros.filter((x) => x.ate < m.de).map((x) => x.ate + 1)), ate = Math.min(frases.length - 1, m.ate + VOLTA.depois, ...outros.filter((x) => x.de > m.ate).map((x) => x.de - 1));
     try {
       const linhas = frases.slice(de, ate + 1).map((f, k) => `${de + k >= m.de && de + k <= m.ate ? '* ' : ''}${numerada(f, de + k)}`).join('\n');
-      const [novo] = linhas.length > max ? [] : lerMomentos(await perguntar(sistemaDaRevisao, `<video>\n${linhas}\n</video>`), frases.length);
-      if (novo && novo.de >= de && novo.ate <= ate && novo.de <= m.ate && novo.ate >= m.de) Object.assign(m, { de: novo.de, ate: novo.ate, titulo: novo.titulo || m.titulo, descricao: novo.descricao || m.descricao });
+      const material = `<video>\n${linhas}\n</video>`, serve = (x?: Momento): boolean => x !== undefined && x.de >= de && x.ate <= ate && x.de <= m.ate && x.ate >= m.de;
+      let novo: Momento | undefined;
+      for (const pedido of linhas.length > max ? [] : [material, `${material}\n\nResponda só com o JSON, começando por {"inicio":`]) { novo = lerMomentos(await perguntar(sistemaDaRevisao, pedido), frases.length).find(serve); if (novo) break; sinal.throwIfAborted(); }
+      if (novo) Object.assign(m, { de: novo.de, ate: novo.ate, titulo: novo.titulo || m.titulo, descricao: novo.descricao || m.descricao });
     } catch { sinal.throwIfAborted(); /* fica como a primeira escolha */ }
     andou?.((partes.length + i + 1) / passos);
   }

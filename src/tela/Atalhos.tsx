@@ -129,10 +129,11 @@ export function NoFundo() {
   );
 }
 
-export function Fila({ aoEditar, aoMandar, aoTirar }: { aoEditar(x: NaFila): void; aoMandar(x: NaFila): void; aoTirar(x: NaFila): void }) {
+export function Fila({ aoEditar, aoJuntar, aoMandar, aoTirar }: { aoEditar(x: NaFila): void; aoJuntar(x: NaFila): void; aoMandar(x: NaFila): void; aoTirar(x: NaFila): void }) {
   const fila = useEstado((s) => s.fila);
   const parada = useEstado((s) => s.filaParada);
   const ocupado = useEstado(trabalhando);
+  const juntando = useEstado((s) => s.juntando);
   if (!fila.length) return null;
   return (
     <section className="fila" aria-label="Pedidos na fila">
@@ -143,6 +144,7 @@ export function Fila({ aoEditar, aoMandar, aoTirar }: { aoEditar(x: NaFila): voi
           return (
             <li key={x.id}>
               <span>{x.texto || x.vistos[0]?.nome || 'Texto colado'}{x.texto && junto > 0 && <small>{junto === 1 ? '1 anexo' : `${junto} anexos`}</small>}</span>
+              {ocupado && !junto && <button disabled={juntando === x.id} title="Entra no que estou fazendo agora, sem interromper" onClick={() => aoJuntar(x)}>Juntar a este</button>}
               <button title={ocupado ? 'Interrompe o que estou fazendo e manda este' : 'Manda este agora'} onClick={() => aoMandar(x)}>Mandar agora</button>
               {!x.vistos.length && <button title="Volta para o campo" onClick={() => aoEditar(x)}>Editar</button>}
               <button className="tirar" aria-label="Tirar da fila" title="Tirar da fila" onClick={() => aoTirar(x)}><Icone n="fechar" /></button>

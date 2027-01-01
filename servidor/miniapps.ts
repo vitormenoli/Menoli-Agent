@@ -11,6 +11,7 @@ import { ErroProvedor, type Provedor } from '../nucleo/provedores/tipos';
 import { normalizar } from '../nucleo/texto';
 import { novoId, type Config } from '../nucleo/tipos';
 import { gravarSeguro } from './arquivoSeguro';
+import { defeitosDaPagina } from './conferirPagina';
 import { acharPaginas } from './ferramentas/previa';
 import { existe, nomeLivre } from './ferramentas/mexer';
 import type { Lugares } from './lugares';
@@ -113,7 +114,7 @@ export function miniappsNoDisco(o: { deposito: Deposito; lugares: Lugares; previ
     o.emitir({ tipo: 'previa', id: '', previa: await previas.abrir(caminho), abrir: true });
   };
   return {
-    deposito, guardado: o.guardado, abrir, mostrar: () => o.emitir({ tipo: 'acompanhar', ver: 'miniapps' }),
+    deposito, guardado: o.guardado, abrir, defeitos: defeitosDaPagina, mostrar: () => o.emitir({ tipo: 'acompanhar', ver: 'miniapps' }),
     existe: async (arquivo) => stat(arquivo).then((e) => e.isFile(), () => false),
     escrever: async (nome, html) => {
       // Com só algumas pastas liberadas, Documentos pode não ser uma delas.

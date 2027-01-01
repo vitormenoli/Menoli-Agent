@@ -1,4 +1,5 @@
 import { duracaoDita, fazSom, fazVideo, MAX_DESCRICAO, modeloDeImagem, modeloDeSom, modeloDeVideo, type PedidoDoEstudio } from './atelie';
+import { perguntarIa } from './perguntarIa';
 import type { Provedor } from './provedores/tipos';
 
 const PRAZO_MS = 60_000;
@@ -23,7 +24,7 @@ const sistema = (p: PedidoDoEstudio): string => [
 
 /** Uma ida à IA em uso: o pedido curto da pessoa vira uma descrição que o modelo entende melhor. */
 export async function caprichar(ia: Provedor, p: PedidoDoEstudio): Promise<string> {
-  const { texto } = await ia.passo({ sistema: sistema(p), mensagens: [{ papel: 'usuario', texto: p.descricao }], ferramentas: [], semPensar: true, sinal: AbortSignal.timeout(PRAZO_MS), aoTexto: () => undefined });
+  const texto = await perguntarIa(ia, sistema(p), p.descricao, new AbortController().signal, PRAZO_MS);
   const limpo = texto.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^```\w*\n?|```$/g, '').replace(/^(?:prompt|description|descrição)\s*:\s*/i, '').trim().replace(/^"([^"]+)"$/, '$1').slice(0, MAX_DESCRICAO).trim();
   return limpo.length >= 3 ? limpo : p.descricao;
 }

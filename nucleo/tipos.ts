@@ -10,6 +10,7 @@ import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
+import type { Baralho } from './cartoes';
 import type { Pessoa } from './pessoas';
 import type { Regra } from './regras';
 import type { Ronda } from './ronda';
@@ -293,6 +294,8 @@ export interface Dados {
   objetivos: Objetivo[];
   /** Quem a pessoa conhece: aniversário, combinados e conversas. */
   pessoas: Pessoa[];
+  /** Perguntas e respostas para estudar, e quando cada uma volta. */
+  baralhos: Baralho[];
   /** A olhada geral que ele dá sozinho algumas vezes por dia. */
   ronda: Ronda;
   /** O que a pessoa disse uma vez e vale para sempre. O código confere antes de cada ação. */
