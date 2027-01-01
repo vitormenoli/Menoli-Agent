@@ -11,5 +11,5 @@ export default defineConfig(({ mode }) => ({
   build: { ...(mode === 'celular' ? { outDir: 'dist-celular' } : {}), chunkSizeWarningLimit: 900, rollupOptions: { input: mode === 'pages' ? ['index.html'] : mode === 'celular' ? ['celular.html', 'maozinha.html'] : ['index.html', 'mini.html', 'barra.html', 'legenda.html', 'mao.html', 'maozinha.html', 'gravador.html'] } },
   server: { host: '127.0.0.1', port: 5174, proxy: { '/ws': { target: servidor, ws: true }, '/api': servidor, '/mao/modelo': servidor, '/previa': servidor } },
   // Guardar espera o disco de verdade, e o disco das máquinas de teste às vezes trava por alguns segundos.
-  test: { include: ['tests/**/*.test.ts'], globalSetup: ['tests/preparo.ts'], testTimeout: 20_000 },
+  test: { include: ['tests/**/*.test.ts'], globalSetup: ['tests/preparo.ts'], setupFiles: ['tests/esperas.ts'], testTimeout: 20_000 },
 }));
