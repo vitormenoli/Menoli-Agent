@@ -208,7 +208,7 @@ export function ferramentasDoDia(): Ferramenta[] {
     },
     {
       nome: 'criar_compromisso', titulo: 'Marcar na agenda', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
-      descricao: 'Marca um compromisso na agenda local do aplicativo (não mexe no Google Agenda). Não repete: para "toda segunda", use criar_lembrete com repetir.',
+      descricao: 'Marca um compromisso na agenda local do aplicativo (não mexe no Google Agenda).',
       parametros: esquema({
         titulo: { type: 'string', description: 'Nome do compromisso', maxLength: 200 },
         inicio: { type: 'string', description: 'Data e hora locais em ISO ou em português', maxLength: 80 },
