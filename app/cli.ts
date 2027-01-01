@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { extname, join, parse, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
-import { AJUDA, buscaDeConversas, comArquivos, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
+import { AJUDA, buscaDeConversas, comArquivos, disseSim, emJson, lerArgumentos, pedidoDeQuadro, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
 import type { IaPronta } from '../nucleo/qualIa';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDeMeta } from '../nucleo/meta';
@@ -106,6 +106,7 @@ async function main(): Promise<void> {
   let feitos: PedidoFeito[] = [];
   let ias: IaPronta[] = [];
   let modelos: string[] = [];
+  let inteira = { arquivo: '', texto: '' };
   const passos: string[] = [];
   let mudou: { id: string; arquivos: ArquivoMudado[] } | null = null;
   const negados: string[] = [];
@@ -149,6 +150,8 @@ async function main(): Promise<void> {
       case 'ias': ias = m.ias; linha(`Agora: ${semComandos(m.agora)}.`); return listou?.();
       case 'modelos_da_ia': modelos = m.modelos; return listou?.();
       case 'trocou_ia': linha(semComandos(m.texto)); return listou?.();
+      case 'mostrou': linha(semComandos(m.texto)); return listou?.();
+      case 'inteira': inteira = m; return listou?.();
       case 'mudou': mudou = m; return;
       case 'diferencas':
         for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
@@ -217,6 +220,22 @@ async function main(): Promise<void> {
     if (feitos.slice(0, onde + 1).some((x) => x.desfaz)) desfazer = disseSim(await perguntarLinha('Desfazer também o que eu fiz dali em diante? (s/N) ') ?? '');
     await listar({ tipo: 'voltar', id: f.id, ...(desfazer ? { desfazer: true as const } : {}) });
     mudou = null;
+  };
+
+  const salvar = async (dito: string): Promise<void> => {
+    await listar({ tipo: 'inteira' });
+    if (!inteira.texto) return linha('Esta conversa ainda está vazia.');
+    const nome = dito.replace(/^"(.*)"$/, '$1') || inteira.arquivo;
+    const pedido = resolve(process.cwd(), extname(nome) ? nome : `${nome}.md`);
+    const { dir, name, ext } = parse(pedido);
+    // Nunca por cima de um arquivo que já existe.
+    for (let i = 1; i <= 100; i++) {
+      const onde = i === 1 ? pedido : join(dir, `${name} (${i})${ext}`);
+      try { writeFileSync(onde, inteira.texto, { flag: 'wx' }); return linha(`Salvei a conversa em ${semComandos(onde)}`); } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') return linha('Não consegui salvar nesse lugar. Confira se a pasta existe e se você pode escrever nela.');
+      }
+    }
+    linha('Já tem muitos arquivos com esse nome. Escolha outro, como em: /salvar reunião.md');
   };
 
   const MOSTRA = 20;
@@ -302,6 +321,11 @@ async function main(): Promise<void> {
       if (/^\/voltar$/i.test(l)) { await voltar(); continue; }
       const qual = /^\/model[oe]?s?(?:\s+(.+))?$/i.exec(l);
       if (qual) { await (qual[1] ? listar({ tipo: 'modelo', dito: qual[1] }) : escolherIa()); continue; }
+      const quadro = barras.some((b) => `/${b.barra}` === l.toLowerCase()) ? null : pedidoDeQuadro(l);
+      if (quadro) { await listar({ tipo: 'mostrar', ...quadro }); continue; }
+      if (/^\/copiar$/i.test(l)) { await listar({ tipo: 'copiar' }); continue; }
+      const nome = /^\/salvar(?:\s+(.+))?$/i.exec(l);
+      if (nome) { await salvar(nome[1]?.trim() ?? ''); continue; }
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
       if (/^\/tempor[aá]ria$/i.test(l)) { mandar({ tipo: 'nova', temporaria: true }); linha(fraco('Conversa temporária: não entra no histórico nem usa a memória. /nova volta ao normal.')); continue; }
       const busca = buscaDeConversas(l);

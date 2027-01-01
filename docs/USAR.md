@@ -528,6 +528,9 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 | `menoli --modelo opus` | Usa outra IA ou outro modelo só neste terminal. Aceita o pedido junto: `menoli --modelo opus "revisa este texto"` |
 | `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
+| `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado`, dentro de uma conversa | Mostram como está, sem gastar nada da IA. `/memoria café` procura. Para mudar, é só pedir: "libera a pasta D:\site", "volume 50" |
+| `/copiar`, dentro de uma conversa | Leva a última resposta para a área de transferência |
+| `/salvar`, dentro de uma conversa | Grava a conversa em um arquivo desta pasta. `/salvar reunião.md` escolhe o nome. Nunca grava por cima de outro arquivo |
 | `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |

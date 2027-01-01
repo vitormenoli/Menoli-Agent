@@ -23,6 +23,7 @@ Em preparação: ainda não dá para baixar.
 - **Escolha a IA em cada terminal.** `menoli --modelo opus` ou `/modelo` no meio da conversa: cada terminal pode usar uma IA diferente, sem mudar a da janela.
 - **Atalhos do teclado.** `Ctrl+/` mostra a lista: conversa nova, procurar nas conversas, mandar para segundo plano, copiar a resposta. Com o campo vazio, a seta para cima traz o seu pedido anterior.
 - **Quanto a conversa já usou.** `/uso` conta o espaço que ela ocupa na IA e os tokens gastos, sem gastar nada. `/compactar` resume o começo para responder mais rápido.
+- **Tudo à vista no terminal.** `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado` mostram como está sem gastar nada da IA. `/copiar` leva a última resposta e `/salvar` grava a conversa em um arquivo.
 - **`!comando` no terminal.** Dentro do `menoli`, `!npm test` roda na hora, sem passar pela IA, e ela lê o resultado no seu próximo pedido.
 - **Ver mudanças.** Depois de mexer em um arquivo de texto ou de código, a resposta mostra **Ver mudanças +8 −2**: linha por linha, em verde o que entrou e em vermelho o que saiu, com um botão para voltar só aquele arquivo. O pedido de permissão para editar já vem assim. No terminal, é `/mudancas`.
 - **Rotina quando algo acontece.** "Sempre que eu abrir o OBS, fecha o Discord", "sempre que chegar arquivo em Downloads, me avisa", "quando o Premiere fechar, abre a pasta Vídeos". Também quando o Menoli abre e quando você volta ao PC. Os passos seguem as mesmas permissões de sempre.
