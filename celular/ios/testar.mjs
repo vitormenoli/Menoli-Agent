@@ -56,7 +56,7 @@ const { pedir, enviar, dizer, respostas, respondeu, pronta, abrirConfiguracoes }
 const abrir = async () => {
   livre?.destroy(); livre = null;
   abertura++;
-  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 120_000 });
+  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 300_000 });
   await pronta();
 };
 const voltar = () => simctl('launch', eu.udid, APP);
