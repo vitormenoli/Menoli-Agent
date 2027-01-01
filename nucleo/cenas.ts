@@ -1,6 +1,7 @@
 import { MAX_DESCRICAO, type Forma } from './atelie';
 import { MAX_FUNDOS } from './filmagem';
 import type { Pronto, Trecho } from './narracao';
+import { perguntarIa } from './perguntarIa';
 import type { Provedor } from './provedores/tipos';
 import { normalizar } from './texto';
 
@@ -90,7 +91,7 @@ export function lerCenas(texto: string, quantas: number): string[] {
 
 /** Uma ida à IA em uso: cada parte do texto vira a descrição de uma imagem. A parte que ela pular vai do jeito que está escrita. */
 export async function escreverCenas(ia: Provedor, partes: readonly string[], { forma, estilo, soIngles }: { forma: Forma; estilo: string; soIngles?: boolean }, sinal: AbortSignal): Promise<string[]> {
-  const { texto } = await ia.passo({ sistema: sistema(partes.length, forma, estilo.slice(0, MAX_ESTILO), soIngles ? 40 : 70), mensagens: [{ papel: 'usuario', texto: partes.map((p, i) => `${i + 1}. ${p}`).join('\n\n') }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(PRAZO_MS)]), aoTexto: () => undefined });
+  const texto = await perguntarIa(ia, sistema(partes.length, forma, estilo.slice(0, MAX_ESTILO), soIngles ? 40 : 70), partes.map((p, i) => `${i + 1}. ${p}`).join('\n\n'), sinal, PRAZO_MS);
   const cenas = lerCenas(texto, partes.length);
   if (!cenas.some(Boolean)) throw new Error('sem cenas');
   return cenas.map((c, i) => c || `${estilo ? `${estilo}. ` : ''}${partes[i]!}`.slice(0, MAX_DESCRICAO));

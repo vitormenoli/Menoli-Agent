@@ -642,6 +642,7 @@ Um miniapp é uma telinha só sua, para o que você usa sempre: pomodoro, contro
 | "meus miniapps", ou `/miniapps` | A lista, em **Acompanhar**, na aba **Miniapps**, com ideias para começar |
 | "apaga o miniapp pomodoro" | Sai da lista com o que ele guardava. O arquivo continua na pasta, e "desfaz" traz tudo de volta |
 
+- **Confere antes de abrir.** Se a página tem um erro que impede ela de funcionar, a IA arruma primeiro. Se nem assim der certo, ele diz qual é o defeito, em vez de dizer que está pronto.
 - **Sempre dá para ler.** Se a IA escrever letra escura em fundo escuro, ele troca a cor dela na hora.
 - **Ele roda preso**, como a [prévia](#prévia-de-páginas): sem acesso ao PC, e sem internet até você clicar em Deixar.
 - **Ele pode perguntar para a sua IA**, e só depois de você clicar em Deixar. A IA recebe só o texto que ele mandar, sem a sua memória, sem a conversa e sem poder fazer nada. São até 30 perguntas por hora, e gastam o uso da sua IA. Para cortar, clique em **IA** no cartão dele, na lista.
@@ -910,6 +911,7 @@ Ele conta as tarefas que você marcou como feitas, os compromissos que passaram,
 "Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.
 
 - **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
+- **A tabela sai mesmo com uma IA pequena.** Se ela pesquisar e esquecer de comparar, o aplicativo monta a tabela com as páginas de produto que a pesquisa achou.
 - **Avisar quando baixar** põe a opção [de olho](#de-olho-em-uma-página).
 - **Menor preço** só aparece entre as que ele conseguiu ler e que têm estoque. Frete e cupom não entram na conta.
 
