@@ -90,7 +90,7 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
         if (!await terminal.esperar(c.numero, fica ? COMECO_MS : prazo, sinal) && (!fica || sinal.aborted)) await terminal.parar(c.numero, sinal.aborted ? 'pessoa' : 'prazo');
         if (sinal.aborted) throw new ErroFerramenta('Parei o comando.');
         const resumo = `${curto(comando)} (${estado(c)})`;
-        return { externo: true, resumo, texto: saidaDe(c), fala: c.fim === undefined ? 'Está rodando.' : c.parado ? 'Demorou demais, então parei o comando.' : c.codigo === 0 ? 'Rodei o comando.' : 'O comando terminou com erro.' };
+        return { externo: true, resumo, texto: saidaDe(c), ...(c.fim !== undefined && !c.parado && c.codigo !== undefined ? { codigo: c.codigo } : {}), fala: c.fim === undefined ? 'Está rodando.' : c.parado ? 'Demorou demais, então parei o comando.' : c.codigo === 0 ? 'Rodei o comando.' : 'O comando terminou com erro.' };
       },
     },
     {

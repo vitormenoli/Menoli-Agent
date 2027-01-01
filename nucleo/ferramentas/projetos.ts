@@ -1,5 +1,6 @@
 import type { Assistente } from '../assistente';
 import type { Deposito } from '../deposito';
+import { lerComandoDeConferir } from '../conferir';
 import { esquema } from '../esquema';
 import type { DoCliente, DoServidor } from '../protocolo';
 import { acharProjeto, apagarProjeto, guardarProjeto, lerProjeto, MAX_INSTRUCOES_DO_PROJETO, type GuiaDaPasta, type Projeto } from '../projetos';
@@ -11,6 +12,10 @@ export interface PartesDosProjetos {
   pasta?(dita: string): Promise<string>;
   /** A pasta do projeto passa a ser uma das que ele pode ler e mudar. */
   liberar?(pasta: string): Promise<void>;
+  /** Recusa o comando que não dá para deixar rodando sozinho. Sem isto, aqui não tem terminal. */
+  podeConferir?(comando: string, pasta: string): void;
+  /** O comando que costuma conferir um projeto como este. Vazio quando não sei. */
+  sugerir?(pasta: string): Promise<string>;
   mostrar(): void;
 }
 
@@ -28,10 +33,42 @@ export function ferramentasDosProjetos(d: PartesDosProjetos): Ferramenta[] {
   const montar = async (a: Record<string, unknown>) => {
     const velho = acharProjeto(lista(), String(a.nome ?? ''));
     const pasta = a.pasta === undefined ? velho?.pasta ?? '' : String(a.pasta).trim() ? d.pasta ? await d.pasta(String(a.pasta)) : '' : '';
-    const lido = lerProjeto({ nome: velho?.nome ?? a.nome, instrucoes: a.instrucoes ?? velho?.instrucoes, pasta, seguirGuia: velho?.seguirGuia === true && velho.pasta === pasta });
+    const lido = lerProjeto({ nome: velho?.nome ?? a.nome, instrucoes: a.instrucoes ?? velho?.instrucoes, pasta, seguirGuia: velho?.seguirGuia === true && velho.pasta === pasta, conferir: velho?.pasta === pasta ? velho.conferir : '' });
     if (!lido.ok) throw new ErroFerramenta(lido.porque);
     return { velho, novo: lido.projeto };
   };
+
+  /** O projeto de que a pessoa fala, ou o que está aberto. */
+  const comPasta = (a: Record<string, unknown>, agora: string | undefined): Projeto => {
+    const p = a.nome ? achar(a.nome) : lista().find((x) => x.id === agora);
+    if (!p) throw new ErroFerramenta('Abra um projeto antes, ou diga o nome dele.');
+    if (!p.pasta) throw new ErroFerramenta(`O projeto ${p.nome} não tem uma pasta. Escolha uma nas instruções dele, e depois peça de novo.`);
+    return p;
+  };
+  const conferir = (pode: NonNullable<PartesDosProjetos['podeConferir']>): Ferramenta => ({
+    nome: 'conferir_projeto', titulo: 'Conferir o projeto depois de mexer', grupo: 'memoria', nivel: 'confirmar', nivelMinimo: 'confirmar', semExterno: true,
+    descricao: 'O comando que o aplicativo roda depois que você muda o projeto, como "npm test". Só quando a pessoa pedir.',
+    parametros: esquema({ comando: { type: 'string', description: 'Inteiro, ou "nunca" para parar', maxLength: 300 }, nome: NOME }, ['comando']),
+    // Parar só deixa mais rígido.
+    liberada: (a) => String(a.comando).trim().toLowerCase() === 'nunca',
+    exigeSempre: (a) => (String(a.comando).trim().toLowerCase() === 'nunca' ? null : 'Ele vai rodar sem perguntar de novo, e executa o que estiver na pasta, até o que eu acabei de escrever.'),
+    detalhe: (a, _c, q) => { const p = comPasta(a, q?.projeto); return `${a.comando}\n\nDepois de cada pedido que mudar arquivos do projeto ${p.nome}, na pasta ${p.pasta}`; },
+    botao: () => 'Pode conferir',
+    executar: (a, ctx) => {
+      const p = comPasta(a, ctx.projeto);
+      const nunca = String(a.comando).trim().toLowerCase() === 'nunca';
+      const comando = nunca ? '' : lerComandoDeConferir(a.comando);
+      if (!nunca && !comando) throw new ErroFerramenta('Esse comando é comprido demais ou tem letras que não aparecem, então não guardei.');
+      if (comando) pode(comando, p.pasta);
+      const por = (c: string): void => d.deposito.mudar((x) => { x.projetos = x.projetos.map((y) => (y.id === p.id ? { ...y, conferir: c } : y)); });
+      por(comando);
+      return {
+        texto: comando ? `Certo. Quando eu mudar arquivos do projeto ${p.nome}, rodo \`${comando}\` no fim e arrumo o que quebrar.` : p.conferir ? `Parei de conferir o projeto ${p.nome}.` : `Eu já não conferia o projeto ${p.nome}.`,
+        fala: comando ? 'Certo, vou conferir depois de mexer.' : 'Certo, parei de conferir.', resumo: comando || 'Não confere mais',
+        desfazer: () => { por(p.conferir); return p.conferir ? `Voltei a conferir com ${p.conferir}.` : 'Não confiro mais.'; },
+      };
+    },
+  });
 
   return [
     {
@@ -97,6 +134,7 @@ export function ferramentasDosProjetos(d: PartesDosProjetos): Ferramenta[] {
         };
       },
     },
+    ...(d.podeConferir ? [conferir(d.podeConferir)] : []),
     {
       nome: 'apagar_projeto', titulo: 'Apagar um projeto', grupo: 'memoria', nivel: 'confirmar', nivelMinimo: 'confirmar', semExterno: true,
       descricao: 'Tira um projeto da lista. As conversas dele continuam no histórico, e a pasta não é tocada. Só quando a pessoa pedir.',
@@ -124,7 +162,9 @@ export async function mexerNosProjetos(d: Omit<PartesDosProjetos, 'mostrar'> & {
         const lido = lerProjeto(m.projeto);
         if (!lido.ok) return aviso(lido.porque, 'erro');
         const pasta = lido.projeto.pasta && d.pasta ? await d.pasta(lido.projeto.pasta) : '';
-        const { projeto, antes } = guardarProjeto(d.deposito, { ...lido.projeto, pasta }, id || undefined, agora);
+        // A pessoa escreveu e clicou em salvar: esse é o sim dela para este comando, nesta pasta.
+        if (lido.projeto.conferir && pasta) d.podeConferir?.(lido.projeto.conferir, pasta);
+        const { projeto, antes } = guardarProjeto(d.deposito, { ...lido.projeto, pasta, ...(d.podeConferir ? {} : { conferir: '' }) }, id || undefined, agora);
         if (pasta) await d.liberar?.(pasta);
         if (!antes) ir(projeto.id);
         return aviso(antes ? `Mudei o projeto ${projeto.nome}. Vale da próxima conversa em diante.` : `Criei o projeto ${projeto.nome}. A conversa agora é dele.`);
@@ -137,7 +177,7 @@ export async function mexerNosProjetos(d: Omit<PartesDosProjetos, 'mostrar'> & {
         if (typeof m.pasta !== 'string' || !d.pasta) return;
         // Enquanto a pessoa digita, a pasta ainda não existe: isso não é erro.
         const pasta = await d.pasta(m.pasta).catch(() => '');
-        return d.responder({ tipo: 'guia_da_pasta', pasta: m.pasta, existe: pasta !== '', guia: pasta && d.guia ? await d.guia(pasta).catch(() => null) : null });
+        return d.responder({ tipo: 'guia_da_pasta', pasta: m.pasta, existe: pasta !== '', guia: pasta && d.guia ? await d.guia(pasta).catch(() => null) : null, sugestao: pasta && d.sugerir ? await d.sugerir(pasta).catch(() => '') : '' });
       }
     }
   } catch (e) {

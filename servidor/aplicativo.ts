@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
-import { hostname, userInfo } from 'node:os';
+import { homedir, hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
@@ -39,6 +39,8 @@ import { duracaoFalada, ferramentasDeSilencio } from './ferramentas/silencios';
 import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
 import { ferramentasDeCaptura, resultadoDoGravado } from '../nucleo/ferramentas/captura';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
+import { sugerirComando } from '../nucleo/conferir';
+import { comandoGrave } from '../nucleo/perigo';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { Gatilhos, type programasDoPc } from './gatilhos';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
@@ -483,6 +485,8 @@ export class Aplicativo {
     };
     this.projetos = {
       deposito, pasta: (dita) => lugares.paraLiberar(dita, false),
+      podeConferir: (comando, pasta) => { const grave = comandoGrave(comando, pasta, homedir()); if (grave) throw new ErroFerramenta(`${grave} Ele não pode rodar sozinho.`); },
+      sugerir: async (pasta) => sugerirComando(await readdir(pasta), await readFile(join(pasta, 'package.json'), 'utf8').then(JSON.parse).catch(() => null)),
       // Um projeto cuja pasta ele não pode abrir não serve para nada: escolher a pasta já libera.
       liberar: async (pasta) => {
         const c = deposito.ler().config;
