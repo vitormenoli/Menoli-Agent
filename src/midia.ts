@@ -163,6 +163,7 @@ export function atenderPedidos(token: string): void {
     const devolver = async (pronta: Blob, grande: string): Promise<void> => {
       const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
       if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
+      await foi.arrayBuffer();
     };
     /** Um PDF: desenhar algumas páginas para a IA, ou mostrar todas para a pessoa arrumar. */
     const verPdf = async (andou: (feito: number) => void): Promise<VistoCru> => {

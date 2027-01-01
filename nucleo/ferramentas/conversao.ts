@@ -5,7 +5,7 @@ import type { Atelie } from './atelie';
 import type { Ouvinte } from './fala';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 
-const COMECOU_MS = 20_000;
+const COMECOU_MS = 20_000, CEDO_MS = 6000;
 /** O que a pessoa disse, antes de saber qual é o arquivo. */
 function lido(a: Args): Omit<Parameters<typeof montarConversao>[1], 'para'> & { para?: string } {
   const tamanho = String(a.tamanho ?? '').trim(), altura = String(a.altura ?? '').trim(), trecho = String(a.trecho ?? '').trim();
@@ -48,7 +48,8 @@ export function ferramentaDeConversao(f: Atelie, o: Pick<Ouvinte, 'achar'> & { /
       const w = f.pedir({ fazer: 'converter', modelo: 'conversor', titulo: tituloDaConversao(conversao), descricao: '', forma: 'deitada', quantas: 1, conversao });
       let ultimo = '';
       const olho = setInterval(() => { const agora = `${w.t.agora}${w.t.feito > 0 ? `, ${Math.round(w.t.feito * 100)}%` : ''}`; if (w.t.agora && agora !== ultimo) ctx.contar?.(ultimo = agora); }, 700);
-      const acabou = await w.esperar(ctx.sinal, COMECOU_MS).finally(() => clearInterval(olho));
+      // Um vídeo de meia hora já mostra cedo que vai demorar: a pessoa não fica esperando a primeira frase.
+      const acabou = await w.esperar(ctx.sinal, CEDO_MS).then((sim) => sim || (w.t.feito >= CEDO_MS / COMECOU_MS && w.esperar(ctx.sinal, COMECOU_MS - CEDO_MS))).finally(() => clearInterval(olho));
       if (w.t.estado === 'parado') throw new ErroFerramenta('Cancelado.');
       if (w.t.estado === 'erro') throw new ErroFerramenta(w.t.agora);
       if (!acabou) {

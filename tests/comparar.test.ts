@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
-import { conferirComparacao, conferirOpcao, contarComparacao, escreverOpcoes, falaDele, lerDito, lerEscolha, lerOpcoes, maisBarata, precoDito, produtosDe, querComparar, repetidas, tituloDaCompra, type Comparacao } from '../nucleo/comparar';
+import { avisarPrecos, conferirComparacao, conferirOpcao, contarComparacao, escreverOpcoes, falaDele, lerDito, lerEscolha, lerOpcoes, maisBarata, precoDito, precosSemFonte, produtosDe, querComparar, repetidas, tituloDaCompra, type Comparacao } from '../nucleo/comparar';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import type { Args } from '../nucleo/esquema';
@@ -138,6 +138,19 @@ describe('os produtos que a pesquisa achou', () => {
   it.each([['compara um teclado mecânico barato pra mim', 'Teclado mecânico barato'], ['Menoli, pesquisa pra mim os melhores fones até R$ 300?', 'Melhores fones até R$ 300'], ['qual o melhor monitor custo benefício', 'Qual o melhor monitor custo benefício'], ['compara', 'Compara']])('%s', (p, t) => expect(tituloDaCompra(p)).toBe(t));
 });
 
+describe('o preço que ninguém leu', () => {
+  const lido = ['melhor fone até 300 reais', 'Kaidi KD-771\nR$ 40,90 na loja\nA partir de R$ 289\n{"price":"1299.90"}', '- P30i (blog.com): R$ 269. Da pesquisa, sem conferir: não consegui abrir a loja.'];
+  it.each([
+    ['O Kaidi custa R$ 41 e o outro, a partir de R$ 289,00.', []], ['Cabe nos 300 reais, e o Pro sai por R$ 1.299,90.', []], ['O P30i está por R$ 269 e o P20i por 149 reais.', ['R$ 269', '149 reais']],
+    ['O Kaidi sai R$ 248 mais barato, uma diferença de R$ 248.', []], ['Os dois juntos dão R$ 329.', []], ['Custa R$ 1,3 mil ou R$ 5 mil.', ['R$ 5 mil']], ['Tem 50 mm e 35 horas de bateria.', []],
+  ])('%s', (r, soltos) => expect(precosSemFonte(r, lido)).toEqual(soltos));
+  it('o aviso', () => {
+    expect(avisarPrecos([])).toBe('');
+    expect(avisarPrecos(['R$ 269'])).toBe('O preço de R$ 269 eu não achei em nenhuma página que li. Confira na loja antes de comprar.');
+    expect(avisarPrecos(['R$ 269', 'R$ 149'])).toBe('Estes preços eu não achei: R$ 269, R$ 149. Eles não estão em nenhuma página que li. Confira na loja antes de comprar.');
+  });
+});
+
 describe('a IA que pesquisa e não monta a tabela', () => {
   const lojas = ['alfa', 'beta', 'gama'].map((n, i) => ({ titulo: `Teclado ${n} ${i + 1}0 | Loja`, endereco: `https://loja-${n}.com.br/produto/${i}1/teclado-${n}`, resumo: '' }));
   const montar = (cerebro: string, roteiro: Array<Partial<Passo>>, achados = lojas, links?: Rede['links']) => {
@@ -158,6 +171,11 @@ describe('a IA que pesquisa e não monta a tabela', () => {
     expect(t.tabelas()).toMatchObject([{ comparacao: { titulo: 'Teclado mecânico barato', opcoes: [{ nome: 'Teclado alfa 10' }, { nome: 'Teclado beta 20' }, { nome: 'Teclado gama 30' }] } }]);
     expect(t.vistos.at(-1)).toMatch(/eu chamei com os produtos[\s\S]*Conteúdo externo/);
     expect(t.resposta()).toBe('Qual é o seu orçamento?\n\nO alfa sai mais barato.');
+  });
+  it('um preço que a IA inventou sai com o aviso, e o que a loja mostrou não', async () => {
+    const t = montar('ollama', [pesquisa, { texto: '' }, { texto: 'O alfa sai por R$ 148 e o delta por R$ 99.' }]);
+    await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
+    expect(t.resposta()).toBe('O alfa sai por R$ 148 e o delta por R$ 99.\n\nO preço de R$ 99 eu não achei em nenhuma página que li. Confira na loja antes de comprar.');
   });
   it('quem só pesquisa de novo para na terceira, e mesmo assim sai a tabela', async () => {
     const t = montar('ollama', []);

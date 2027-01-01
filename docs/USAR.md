@@ -307,7 +307,7 @@ Para conversar com quem fala outra língua. Diga "seja meu intérprete de inglê
 
 Ele ouve e fala 23 línguas, além do português: inglês, espanhol, francês, italiano, alemão, holandês, polonês, russo, ucraniano, búlgaro, grego, romeno, tcheco, eslovaco, esloveno, croata, húngaro, finlandês, sueco, dinamarquês, estoniano, letão e lituano. Japonês, chinês, coreano, árabe e turco não.
 
-A escuta e a voz rodam neste PC, e precisam das vozes baixadas na aba **Voz**. Só o texto de cada frase vai para a IA em uso, e o cartão diz qual é. Nada é guardado, nem o som nem o texto: feche e a conversa some. Ele entende errado às vezes, principalmente número: **confira preço e horário na tela**. Não use em consulta médica, contrato ou emergência.
+A escuta e a voz rodam neste PC, e precisam das vozes baixadas na aba **Voz**. Só o texto de cada frase vai para a IA em uso, e o cartão diz qual é. Nada é guardado, nem o som nem o texto: feche e a conversa some. Ele entende errado às vezes, principalmente número: **confira preço e horário na tela**. Em inglês, espanhol, francês, italiano e alemão, o aplicativo compara a hora e o valor da frase com os da tradução: se saiu trocado, ele pede de novo, e se sair trocado outra vez ele não fala. Não use em consulta médica, contrato ou emergência.
 
 Uma pessoa fala por vez, perto do microfone. Enquanto ele fala, o microfone fica em silêncio para ele não traduzir a si mesmo, então espere ele terminar ou clique em **Parar de falar**. Não funciona junto com a legenda, o ditado ou a anotação de reunião. Depois de meia hora sem ninguém falar, ele encerra sozinho.
 
@@ -985,6 +985,7 @@ Ele conta as tarefas que você marcou como feitas, os compromissos que passaram,
 - **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
 - **A tabela sai mesmo com uma IA pequena.** Se ela pesquisar e esquecer de comparar, o aplicativo monta a tabela com as páginas de produto que a pesquisa achou.
 - **Sem chave de buscador também funciona,** no aplicativo de janela. Se a pesquisa só trouxer listas, como a busca de uma loja, ele abre até três e tira de lá os produtos do que você pediu, sem capa, cabo e suporte.
+- **Preço que ninguém leu sai com aviso.** Se a resposta disser um preço que não está em nenhuma página aberta, o aplicativo escreve isso embaixo.
 - **Avisar quando baixar** põe a opção [de olho](#de-olho-em-uma-página).
 - **Menor preço** só aparece entre as que ele conseguiu ler e que têm estoque. Frete e cupom não entram na conta.
 
