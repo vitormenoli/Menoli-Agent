@@ -4,11 +4,11 @@ import { defineConfig } from 'vitest/config';
 
 const servidor = 'http://127.0.0.1:4721';
 
-/** Cortar, ouvir, filmar e converter só acontecem na janela do PC. O Vite guarda o código deles mesmo onde ninguém chama, e no celular seriam 3 MB à toa. */
+/** Cortar, ouvir, filmar, converter e desenhar PDF só acontecem na janela do PC. O Vite guarda o código deles mesmo onde ninguém chama, e no celular seriam 3 MB à toa. */
 const semOficinas: Plugin = {
   name: 'sem-oficinas', enforce: 'post',
   generateBundle: { order: 'post', handler(_, saidas) {
-    const fora = Object.keys(saidas).filter((f) => /^assets\/(?:converter|recortar|escutar|filmar|misturar|filme)-[\w-]+\.js$/.test(f));
+    const fora = Object.keys(saidas).filter((f) => /^assets\/(?:converter|recortar|escutar|filmar|misturar|filme|pdf|pdf\.worker\.min|PaginasDoPdf)-[\w-]+\.js$/.test(f));
     for (const f of fora) delete saidas[f];
     const codigo = Object.values(saidas).map((s) => (s.type === 'chunk' ? s.code : ''));
     for (const f of fora) if (codigo.some((c) => c.includes(f.slice('assets/'.length)))) this.error(`${f} ainda é usado aqui.`);

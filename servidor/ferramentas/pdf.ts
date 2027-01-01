@@ -4,7 +4,7 @@ import { basename, dirname, join, parse } from 'node:path';
 import { lerTamanho, tamanhoDito } from '../../nucleo/conversao';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../../nucleo/ferramentas/registro';
-import { contarPdf, FAZERES_DO_PDF, lerArquivos, lerGraus, lerPaginas, lerPartes, MAX_PARTES, nomeDoPdf, type FazerNoPdf, type PdfPronto } from '../../nucleo/mexerPdf';
+import { comoFicou, contarPdf, FAZERES_DO_PDF, lerArquivos, lerGraus, lerMontagem, lerPaginas, lerPartes, MAX_PARTES, nomeDoPdf, type FazerNoPdf, type PdfPronto } from '../../nucleo/mexerPdf';
 import { normalizar } from '../../nucleo/texto';
 import { abrirPdf } from '../abrirPdf';
 import { acharPapeis, pastaDoPapel, type Papel } from '../acharPapel';
@@ -13,14 +13,14 @@ import type { MidiaDoPc } from '../midia';
 import type { Entrada, Foto } from '../pdf';
 import { existe, nomeLivre } from './mexer';
 
-export interface OpcoesDoPdf { midia: Pick<MidiaDoPc, 'editar'>; lugares: Lugares; lixeira(c: string[]): Promise<void> }
+export interface OpcoesDoPdf { midia: Pick<MidiaDoPc, 'editar' | 'mostrarPaginas'>; lugares: Lugares; lixeira(c: string[]): Promise<void> }
 /** Um PDF inteiro fica na memória enquanto é montado. */
 const MAX_BYTES = 300 * 1024 * 1024;
 /** Uma folha A4 com 300 pontos por polegada tem uns 3500 pixels. Com 2480 as letras miúdas ainda saem nítidas. */
 const LADO_DA_FOTO = 2480;
 const SEM_JANELA = /janela aberta/;
-const jaTemMarca = (nome: string): string => nome.replace(/ \((?:junto|girado|outra ordem|menor|numerado|sem a?s? ?páginas? [^)]*|páginas? [^)]*)\)(?: \(\d+\))?$/, '');
-const VERBO: Record<FazerNoPdf, string> = { juntar: 'Juntar em um PDF só', separar: 'Separar páginas', tirar: 'Tirar páginas', girar: 'Girar páginas', ordenar: 'Mudar a ordem das páginas', diminuir: 'Deixar o arquivo menor', numerar: 'Numerar as páginas' };
+const jaTemMarca = (nome: string): string => nome.replace(/ \((?:junto|girado|outra ordem|menor|numerado|arrumado|sem a?s? ?páginas? [^)]*|páginas? [^)]*)\)(?: \(\d+\))?$/, '');
+const VERBO: Record<FazerNoPdf, string> = { juntar: 'Juntar em um PDF só', separar: 'Separar páginas', tirar: 'Tirar páginas', girar: 'Girar páginas', ordenar: 'Mudar a ordem das páginas', diminuir: 'Deixar o arquivo menor', numerar: 'Numerar as páginas', montar: 'Arrumar as páginas', ver: 'Mostrar as páginas' };
 const digital = (b: Uint8Array): string => createHash('sha256').update(b).digest('base64');
 
 /** Mexe em PDF no próprio PC, sem mandar o documento para nenhum site. O original só é lido. */
@@ -69,14 +69,14 @@ export function ferramentaDePdf({ midia, lugares, lixeira }: OpcoesDoPdf): Ferra
 
   return {
     nome: 'mexer_pdf', titulo: 'Mexer em um PDF', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
-    descricao: 'Junta PDFs e fotos em um PDF, separa, tira, gira, ordena e numera páginas, ou diminui o arquivo. Salva em outro.',
+    descricao: 'Junta PDFs e fotos em um PDF, separa, tira, gira, ordena, numera e mostra páginas, ou diminui o arquivo. Salva em outro.',
     parametros: esquema({
       fazer: { type: 'string', description: 'O que fazer', enum: [...FAZERES_DO_PDF] },
       arquivos: { type: 'string', description: 'Um por linha: nome, pasta, "último PDF", "3 últimas fotos" ou "fotos coladas"', maxLength: 12_000 },
-      paginas: { type: 'string', description: '"1-3, 7", "a última" ou "cada" (uma por arquivo)', maxLength: 400 },
+      paginas: { type: 'string', description: '"1-3, 7", "a última" ou "cada" (uma por arquivo)', maxLength: 20_000 },
       como: { type: 'string', description: 'Girar: "esquerda". Diminuir: "5 MB"', maxLength: 40 },
     }, ['fazer', 'arquivos']),
-    detalhe: (a) => `${VERBO[fazerDe(a)]}${a.paginas ? `: ${String(a.paginas)}` : ''}\n${lerArquivos(String(a.arquivos ?? '')).join('\n')}\nSalvo em um arquivo novo. O original fica como está.`,
+    detalhe: (a) => a.fazer === 'ver' ? `${VERBO.ver}\n${String(a.arquivos ?? '')}` : `${VERBO[fazerDe(a)]}${a.paginas ? `: ${String(a.paginas)}` : ''}\n${lerArquivos(String(a.arquivos ?? '')).join('\n')}\nSalvo em um arquivo novo. O original fica como está.`,
     executar: async (a, ctx: Contexto) => {
       const fazer = fazerDe(a), acesso = ctx.deposito.ler().config, dito = String(a.paginas ?? '').trim(), alvo = fazer === 'diminuir' ? alvoDe(String(a.como ?? '').trim()) : null;
       const parar = (): void => { if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.'); };
@@ -86,6 +86,14 @@ export function ferramentaDePdf({ midia, lugares, lixeira }: OpcoesDoPdf): Ferra
       if (fazer === 'juntar' && papeis.length < 2 && 'caminho' in primeiro && primeiro.pdf) throw new ErroFerramenta('Juntar com o quê? Me diga os outros arquivos.');
       const tamanhos = await Promise.all(papeis.map((p) => ('caminho' in p ? stat(p.caminho).then((s) => s.size) : p.colada.length))), total = tamanhos.reduce((x, y) => x + y, 0);
       if (total > MAX_BYTES) throw new ErroFerramenta(`São ${tamanhoDito(total)}, e eu consigo mexer em até ${tamanhoDito(MAX_BYTES)} de uma vez.`);
+      if (fazer === 'ver') {
+        if (ctx.deLonge) throw new ErroFerramenta('As páginas aparecem na janela do PC, e você está longe dela. Daqui, me diga quais tirar, girar ou separar.');
+        const { caminho } = primeiro as { caminho: string };
+        // A janela devolve só as páginas. O caminho volta por aqui, e um nome com dois arquivos dentro mexeria no errado.
+        if (lerArquivos(caminho).join('\n') !== caminho) throw new ErroFerramenta(`O nome "${basename(caminho)}" tem um sinal que me confunde, como ";" ou ",". Mude o nome e peça de novo.`);
+        if (!await midia.mostrarPaginas(caminho, ctx.sinal)) throw new ErroFerramenta('Para ver as páginas, a janela do Menoli precisa estar aberta.');
+        return { texto: `Abri as páginas de **${basename(caminho)}**. Tire, gire ou arraste, e salve em um arquivo novo.`, fala: 'Abri as páginas.', resumo: basename(caminho) };
+      }
       const g = gravador(pastaDoPapel(papeis), acesso), base = jaTemMarca('caminho' in primeiro ? parse(primeiro.caminho).name : 'Fotos coladas');
       const prontos: PdfPronto[] = [], notas: string[] = [];
       const entregar = async (nome: string, pdf: Uint8Array, paginas: number): Promise<void> => { parar(); const c = await g.gravar(nome, pdf); prontos.push({ nome: basename(c), paginas, bytes: pdf.length }); };
@@ -139,6 +147,12 @@ export function ferramentaDePdf({ midia, lugares, lixeira }: OpcoesDoPdf): Ferra
             if (fazer === 'ordenar' && lista.every((x, i) => x === i)) throw new ErroFerramenta('As páginas já estão nessa ordem.');
             await m.escolher(dados, [lista], (pdf) => entregar(nomeDoPdf(fazer, base, sobre), pdf, lista.length));
             contado = contarPdf(fazer, prontos, { paginas: sobre });
+          } else if (fazer === 'montar') {
+            const lista = lerMontagem(dito, tem), virou = comoFicou(lista, tem);
+            if (!lista.length) throw new ErroFerramenta('Sem nenhuma página não sobraria nada.');
+            if (!virou) throw new ErroFerramenta('As páginas já estão assim.');
+            await m.escolher(dados, [lista.map((x) => x.pagina)], (pdf) => entregar(nomeDoPdf(virou.fazer, base, virou.paginas), pdf, lista.length), lista.map((x) => x.giro));
+            contado = contarPdf(virou.fazer, prontos, { paginas: virou.paginas });
           } else if (fazer === 'girar') {
             const graus = lerGraus(String(a.como ?? '')), quais = lerPaginas(dito, tem);
             await entregar(nomeDoPdf('girar', base, quais), await m.girar(dados, quais, graus), tem);

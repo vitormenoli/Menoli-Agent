@@ -20,6 +20,8 @@ export interface Visto {
   semSom: string;
   /** O que a pessoa precisa saber de um arquivo que ele converteu. */
   nota?: string;
+  /** Em um PDF: quantas páginas ele tem, e de qual é cada imagem. */
+  paginas?: { total: number; vistas: number[] };
 }
 
 /** Uma imagem pequena que aparece na conversa. `mini` é JPEG em base64. */
@@ -72,7 +74,7 @@ export function conferirVisto(v: unknown): Visto | null {
     if (typeof t.texto !== 'string') return null;
     if (t.texto.trim()) falas.push({ de: numero(t.de), texto: t.texto.trim().slice(0, 2000) });
   }
-  return { duracao: numero(o.duracao), largura: numero(o.largura), altura: numero(o.altura), de: numero(o.de), ate: numero(o.ate), imagens, falas, semSom: typeof o.semSom === 'string' ? o.semSom.slice(0, 200) : '', ...(typeof o.nota === 'string' && o.nota ? { nota: o.nota.slice(0, 500) } : {}) };
+  return { duracao: numero(o.duracao), largura: numero(o.largura), altura: numero(o.altura), de: numero(o.de), ate: numero(o.ate), imagens, falas, semSom: typeof o.semSom === 'string' ? o.semSom.slice(0, 200) : '', ...(typeof o.nota === 'string' && o.nota ? { nota: o.nota.slice(0, 500) } : {}), ...(o.paginas ? { paginas: { total: numero(Object(o.paginas).total, 100_000), vistas: imagens.map((_, i) => numero((Object(o.paginas) as { vistas?: unknown[] }).vistas?.[i], 100_000)) } } : {}) };
 }
 
 /** Junta falas curtas e vizinhas, para o tempo não aparecer a cada frase. */

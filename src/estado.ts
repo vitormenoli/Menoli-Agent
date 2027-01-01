@@ -5,6 +5,7 @@ import type { Fonte } from '../nucleo/internet';
 import type { Comparacao } from '../nucleo/comparar';
 import type { Fechamento } from '../nucleo/fechamento';
 import type { Opiniao } from '../nucleo/opinioes';
+import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import { nomeDoAnexo } from '../nucleo/anexos';
 import { CONVERSA_VAZIA, type ConversaInterpretada } from '../nucleo/interprete';
@@ -103,6 +104,8 @@ interface Estado {
   procurar: boolean;
   /** A busca dentro da conversa aberta. Zero: fechada. Sobe a cada Ctrl+F, e o cursor volta para ela. */
   achar: number;
+  /** O PDF com as páginas abertas. O desenho vem junto, para o código dele só carregar quando precisa. */
+  paginasDoPdf: (() => ReactNode) | null;
   /** O pedido, ou a ação, com a janela "O que mudou" aberta. */
   vendoMudancas: string;
   mudancas: { id: string; arquivos: Diferenca[] } | null;
@@ -170,7 +173,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  juntando: 0, acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, baralhoAberto: '', estudo: null, baralhoVisto: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, interpretada: CONVERSA_VAZIA, interpreteFala: false, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  juntando: 0, acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, baralhoAberto: '', estudo: null, baralhoVisto: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', paginasDoPdf: null, vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, interpretada: CONVERSA_VAZIA, interpreteFala: false, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;

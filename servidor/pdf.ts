@@ -97,15 +97,15 @@ function conferirSobras(d: PDFDocument): void {
   if (soltas > d.getPageCount()) throw new ErroDePdf('Não consegui separar as páginas desse PDF sem levar junto partes das outras.');
 }
 
-/** Um PDF novo para cada lista de páginas. Serve para separar, tirar e mudar a ordem. */
-export async function escolher(dados: Uint8Array, listas: readonly (readonly number[])[], guardar: (pdf: Uint8Array, i: number) => Promise<void>): Promise<void> {
+/** Um PDF novo para cada lista de páginas. Serve para separar, tirar e mudar a ordem. `giros`: quanto cada uma vira, além do que já tinha. */
+export async function escolher(dados: Uint8Array, listas: readonly (readonly number[])[], guardar: (pdf: Uint8Array, i: number) => Promise<void>, giros: readonly number[] = []): Promise<void> {
   const d = await abrir(dados), titulo = d.getTitle();
   soltarAsPaginas(d);
   for (const [i, lista] of listas.entries()) {
     const novo = await PDFDocument.create();
     if (titulo) novo.setTitle(titulo);
     // A mesma página pedida duas vezes precisa de duas cópias.
-    for (const p of await novo.copyPages(d, [...lista])) novo.addPage(p);
+    for (const [n, p] of (await novo.copyPages(d, [...lista])).entries()) { novo.addPage(p); if (giros[n]) p.setRotation(degrees((((p.getRotation().angle + giros[n]!) % 360) + 360) % 360)); }
     conferirSobras(novo);
     await guardar(await salvar(novo), i);
   }
@@ -275,22 +275,4 @@ export async function diminuir(dados: Uint8Array, encolher: Encolher, alvo: numb
     if (alvo && melhor.length <= alvo) break;
   }
   return melhor!;
-}
-
-/**
- * Em um PDF digitalizado, cada página é uma foto, ou algumas tiras dela, de cima para baixo. Devolve as de cada página, na ordem em que são desenhadas.
- * Sem nenhuma: a página não tem imagem, ou ela está em um tipo que o navegador não abre, como o de fax.
- */
-export async function fotosDasPaginas(dados: Uint8Array, de: number, quantas: number): Promise<{ total: number; paginas: Array<{ pagina: number; fotos: Foto[]; giro: number }> }> {
-  const d = await abrir(dados), todas = d.getPages();
-  return {
-    total: todas.length,
-    paginas: todas.slice(de, de + quantas).map((p, i) => {
-      const u = usados(p), lista = u?.lista ?? doDicionario(p.node.Resources(), 'XObject'), nomes = u ? [...u.nomes] : lista?.keys().map((k) => k.decodeText()) ?? [];
-      const imagens = nomes.flatMap((n) => comoImagem(lista!.lookup(nome(n))) ?? []).filter((g) => g.largura >= 400 && g.altura >= 100), maior = Math.max(0, ...imagens.map((g) => g.largura * g.altura));
-      // Um carimbo ou um logotipo em cima da página digitalizada já aparece nela.
-      const fotos = imagens.filter((g) => g.largura * g.altura * 4 >= maior).slice(0, 6).flatMap((g) => comoFoto(g) ?? []).map((f): Foto => (f.tipo === 'jpg' ? { tipo: 'jpg', dados: semBilhetes(f.dados, lerJpeg(f.dados)?.bilhetes ?? []) } : f));
-      return { pagina: de + i + 1, fotos, giro: ((p.getRotation().angle % 360) + 360) % 360 };
-    }),
-  };
 }

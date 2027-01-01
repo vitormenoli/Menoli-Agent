@@ -7,6 +7,7 @@
 | Mermaid | MIT | Desenhar os diagramas |
 | zustand | MIT | Estado da interface |
 | [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | MIT | Juntar, separar e arrumar PDFs. Vai dentro de `dist-servidor/pdf.js`, e a licença vai em `dist/licencas` |
+| [PDF.js](https://github.com/mozilla/pdf.js) | Apache-2.0 | Desenhar as páginas de um PDF. As peças que ele busca quando o arquivo pede ficam em `dist/pdf`, cada uma com a licença ao lado: os símbolos da Foxit, as tabelas da Adobe e o JBIG2 do PDFium (BSD-3-Clause), o perfil de cor (CC0), o OpenJPEG (BSD-2-Clause) e o qcms (MIT) |
 | ws | MIT | WebSocket do servidor |
 | @anthropic-ai/sdk | Apache-2.0 | API do Claude |
 | sherpa-onnx-node | Apache-2.0 | Motor da voz embutida |

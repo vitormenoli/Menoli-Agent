@@ -9,11 +9,12 @@ import type { Edicao } from '../nucleo/edicao';
 import type { Args } from '../nucleo/esquema';
 import { ErroFerramenta, type Contexto } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
-import { interpretarPdf, lerArquivos, lerDito, lerGraus, lerPaginas, lerPartes, nomeDoPdf, paginasDitas } from '../nucleo/mexerPdf';
+import { entre, levar, passo, virar } from '../nucleo/arrumarPaginas';
+import { comoFicou, escreverMontagem, interpretarPdf, lerArquivos, lerDito, lerGraus, lerMontagem, lerPaginas, lerPartes, nomeDoPdf, paginasDitas } from '../nucleo/mexerPdf';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentaDePdf } from '../servidor/ferramentas/pdf';
 import { Lugares } from '../servidor/lugares';
-import { comoEsta, fotosDasPaginas, lerJpeg } from '../servidor/pdf';
+import { comoEsta, lerJpeg } from '../servidor/pdf';
 import { olhosDePdf } from '../servidor/pdfDigitalizado';
 
 describe('o que a pessoa diz', () => {
@@ -85,13 +86,14 @@ describe('no disco', () => {
   let casa = '', docs = '';
   const lixo: string[][] = [], contados: string[] = [];
   const editar = vi.fn(async (_de: string | Buffer, _e: Edicao) => ({ pronta: CINZA, visto: { imagens: [], largura: 1, altura: 1 } as never }));
+  const mostrarPaginas = vi.fn(async (_c: string, _s: AbortSignal) => true);
   let coladas: Array<{ tipo: 'image/jpeg'; dados: string }> = [];
   const por = (nome: string, b: Buffer): string => { const c = join(docs, nome); writeFileSync(c, b); return c; };
-  const usar = async (args: Args, sinal = new AbortController().signal) => {
+  const usar = async (args: Args, sinal = new AbortController().signal, mais: Partial<Contexto> = {}) => {
     const deposito = new Deposito();
     deposito.mudar((d) => { d.config.acessoArquivos = 'pc'; });
-    const f = ferramentaDePdf({ midia: { editar }, lugares: new Lugares(casa, [], false), lixeira: async (c) => { lixo.push(c); for (const x of c) rmSync(x, { recursive: true }); } });
-    return f.executar(args, { deposito, sinal, origem: 'comando', pedido: '', conversa: 1, agora: () => new Date(), coladas: () => ({ imagens: coladas, agora: true }), contar: (t: string) => contados.push(t) } as unknown as Contexto);
+    const f = ferramentaDePdf({ midia: { editar, mostrarPaginas }, lugares: new Lugares(casa, [], false), lixeira: async (c) => { lixo.push(c); for (const x of c) rmSync(x, { recursive: true }); } });
+    return f.executar(args, { deposito, sinal, origem: 'comando', pedido: '', conversa: 1, agora: () => new Date(), coladas: () => ({ imagens: coladas, agora: true }), contar: (t: string) => contados.push(t), ...mais } as unknown as Contexto);
   };
   beforeEach(() => { casa = realpathSync.native(mkdtempSync(join(tmpdir(), 'pdf-'))); docs = join(casa, 'Documents'); for (const p of ['Documents', 'Downloads', 'Pictures', 'Desktop']) mkdirSync(join(casa, p)); lixo.length = contados.length = 0; coladas = []; editar.mockClear(); });
   afterEach(() => rmSync(casa, { recursive: true, force: true }));
@@ -238,42 +240,95 @@ describe('no disco', () => {
     await expect(usar({ fazer: 'juntar', arquivos: 'falso.pdf' })).rejects.toThrow('Juntar com o quê?');
   });
 
+  it('monta a lista final, com o giro somado ao que a página já tinha', async () => {
+    const c = por('scan.pdf', await pdf(4, (d) => { d.getPage(3).setRotation(degrees(270)); })), antes = readFileSync(c);
+    const r = await usar({ fazer: 'montar', arquivos: c, paginas: '4@180, 2, 1@90' }), novo = join(docs, 'scan (arrumado).pdf'), d = await PDFDocument.load(readFileSync(novo));
+    expect(r.texto).toMatch(/^\*\*scan \(arrumado\)\.pdf\*\*: as páginas ficaram do jeito que você montou\. 3 páginas/);
+    expect(d.getPages().map((p) => [p.getWidth(), p.getRotation().angle])).toEqual([[104, 90], [102, 0], [101, 90]]);
+    expect((await escondido(novo)).includes('segredo3')).toBe(false);
+    expect(readFileSync(c)).toEqual(antes);
+    await usar({ fazer: 'montar', arquivos: c, paginas: '1, 2, 4' });
+    expect(readdirSync(docs)).toContain('scan (sem a página 3).pdf');
+    await expect(usar({ fazer: 'montar', arquivos: c, paginas: '1-4' })).rejects.toThrow('As páginas já estão assim.');
+    await expect(usar({ fazer: 'montar', arquivos: c, paginas: '' })).rejects.toThrow('não sobraria nada');
+    await expect(usar({ fazer: 'montar', arquivos: c, paginas: '1, 9' })).rejects.toThrow('a 9 não existe');
+  });
+
+  it('mostra as páginas só na janela do PC', async () => {
+    const c = por('scan.pdf', await pdf(2));
+    expect((await usar({ fazer: 'ver', arquivos: 'scan.pdf' })).texto).toContain('Abri as páginas de **scan.pdf**');
+    expect(mostrarPaginas.mock.calls.map(([x]) => x)).toEqual([c]);
+    mostrarPaginas.mockResolvedValueOnce(false);
+    await expect(usar({ fazer: 'ver', arquivos: 'scan.pdf' })).rejects.toThrow('precisa estar aberta');
+    await expect(usar({ fazer: 'ver', arquivos: 'scan.pdf' }, undefined, { deLonge: true })).rejects.toThrow('você está longe dela');
+    await expect(usar({ fazer: 'ver', arquivos: 'sumiu.pdf' })).rejects.toThrow('Não achei');
+    expect(mostrarPaginas).toHaveBeenCalledTimes(2);
+    expect(readdirSync(docs)).toEqual(['scan.pdf']);
+  });
+
+  const UMA = { tipo: 'image/jpeg' as const, dados: 'YQ==' };
+  /** A janela desenha todas, menos a 2. */
+  const paginas = vi.fn(async (_de: string | Buffer, { de, quantas }: { de: number; quantas: number; lado: number }, _s: AbortSignal) => {
+    const vistas = [1, 2, 3, 4, 5, 6].filter((p) => p >= de && p < de + quantas && p !== 2);
+    return { imagens: vistas.map(() => UMA), paginas: { total: 6, vistas } } as never;
+  });
+  const ler = async (c: string, args: Args, cerebro = 'ollama', origem = 'ia') => {
+    const deposito = new Deposito();
+    deposito.mudar((x) => { x.config.acessoArquivos = 'pc'; x.config.cerebro = cerebro as never; });
+    const f = ferramentasDeArquivos(async () => undefined, new Lugares(casa, [], false), undefined, undefined, undefined, olhosDePdf({ paginas })).find((x) => x.nome === 'ler_arquivo')!;
+    return f.executar({ caminho: c, ...args }, { deposito, sinal: new AbortController().signal, origem } as unknown as Contexto);
+  };
   it('lê um PDF digitalizado olhando as páginas, algumas de cada vez', async () => {
     const d = await PDFDocument.create(), foto = await d.embedPng(png(420));
-    for (let i = 0; i < 6; i++) { const p = d.addPage([300, 300]); if (i !== 1) p.drawImage(foto); if (i === 2) p.setRotation(degrees(90)); }
-    const c = por('scan.pdf', Buffer.from(await d.save()));
-    const ler = async (args: Args, cerebro = 'ollama', origem = 'ia') => {
-      const deposito = new Deposito();
-      deposito.mudar((x) => { x.config.acessoArquivos = 'pc'; x.config.cerebro = cerebro as never; });
-      const f = ferramentasDeArquivos(async () => undefined, new Lugares(casa, [], false), undefined, undefined, undefined, olhosDePdf({ editar })).find((x) => x.nome === 'ler_arquivo')!;
-      return f.executar({ caminho: c, ...args }, { deposito, sinal: new AbortController().signal, origem } as unknown as Contexto);
-    };
-    const r = await ler({});
+    for (let i = 0; i < 6; i++) d.addPage([300, 300]).drawImage(foto);
+    const c = por('scan.pdf', Buffer.from(await d.save())), r = await ler(c, {});
     expect(r.imagens).toHaveLength(3);
     expect(r.texto).toContain('São 6, e as páginas 1, 3 e 4 vêm na próxima mensagem');
     expect(r.texto).toContain('Não consegui abrir a página 2.\nPara continuar, leia de novo com linha 5');
-    expect(editar.mock.calls.map(([, e]) => e.mudancas.map((m) => m.o).join())).toEqual(['caber', 'girar,caber', 'caber']);
-    const resto = await ler({ linha: 5 });
+    const resto = await ler(c, { linha: 5 });
     expect([resto.imagens!.length, resto.texto.includes('Para continuar')]).toEqual([2, false]);
-    await expect(ler({ linha: 7 })).rejects.toThrow('Esse PDF tem 6 páginas.');
-    await expect(ler({}, 'opencode')).rejects.toThrow('a IA em uso não recebe imagens');
-    await expect(ler({}, 'ollama', 'comando')).rejects.toThrow('a IA em uso não recebe imagens');
-    editar.mockRejectedValueOnce(new ErroFerramenta('Preciso da janela aberta para editar imagens.'));
-    await expect(ler({})).rejects.toThrow('a janela do Menoli precisa estar aberta');
+    await expect(ler(c, { linha: 7 })).rejects.toThrow('Esse PDF tem 6 páginas.');
+    await expect(ler(c, { linha: 2, quantas: 1 })).rejects.toThrow('Não consegui desenhar essa página');
+    await expect(ler(c, {}, 'opencode')).rejects.toThrow('a IA em uso não recebe imagens');
+    await expect(ler(c, {}, 'ollama', 'comando')).rejects.toThrow('a IA em uso não recebe imagens');
+    paginas.mockRejectedValueOnce(new ErroFerramenta('Preciso da janela aberta para abrir imagens.'));
+    await expect(ler(c, {})).rejects.toThrow('a janela do Menoli precisa estar aberta');
   });
 
-  it('respeita o espaço que sobrou no pedido, e explica o PDF protegido', async () => {
-    const d = await PDFDocument.create(), a = await d.embedPng(png(420)), b = await d.embedPng(png(430));
-    for (const fotos of [[a], [a, b], [a]]) { const p = d.addPage([300, 300]); fotos.forEach((f) => p.drawImage(f)); }
-    const olhar = olhosDePdf({ editar }), dados = await d.save(), sinal = new AbortController().signal;
-    expect((await olhar(dados, 1, 4, sinal, 2)).vistas).toEqual([1]);
-    expect((await olhar(dados, 1, 4, sinal, 4)).vistas).toEqual([1, 2, 3]);
-    await expect(olhar(new Uint8Array(Buffer.from('%PDF-1.4 quebrado')), 1, 4, sinal)).rejects.toThrow('protegido ou quebrado');
+  it('respeita o espaço que sobrou no pedido', async () => {
+    const olhar = olhosDePdf({ paginas }), sinal = new AbortController().signal;
+    expect((await olhar(Buffer.from('x'), 3, 4, sinal, 2)).vistas).toEqual([3, 4]);
+    expect(await olhar(Buffer.from('x'), 1, 9, sinal)).toMatchObject({ vistas: [1, 3, 4], cegas: [2] });
   });
 
-  it('acha a foto de cada página digitalizada', async () => {
-    const b = await pdf(2, async (d) => { d.getPage(1).drawImage(await d.embedPng(png(420))); });
-    const r = await fotosDasPaginas(b, 0, 5);
-    expect([r.total, r.paginas.map((f) => [f.pagina, f.fotos.map((x) => x.tipo)])]).toEqual([2, [[1, []], [2, ['png']]]]);
+  it('com texto, lembra a IA de que o desenho da página fica de fora', async () => {
+    const c = por('texto.pdf', await pdf(2, (d) => { for (const p of d.getPages()) p.drawText('O contrato vence em dezembro e pode ser renovado por mais um ano, se os dois quiserem.', { size: 2 }); }));
+    expect(await ler(c, {})).toMatchObject({ texto: expect.stringContaining('vence em dezembro'), notaDoApp: expect.stringContaining('ver_imagem') });
+    for (const r of [await ler(c, { linha: 1 }), await ler(c, {}, 'opencode'), await ler(c, {}, 'ollama', 'comando')]) expect(r.notaDoApp).toBeUndefined();
+  });
+});
+
+describe('as páginas em miniatura', () => {
+  const de = (t: string, total = 9) => lerMontagem(t, total), para = (...p: number[]) => new Set(p.map((x) => x - 1));
+  it.each(['1-9', '3, 1-2, 5@90', '9-1', '1-3@180, 7, 6@270', '2, 4, 6'])('%s vai e volta igual', (t) => expect(escreverMontagem(de(t))).toBe(t));
+  it.each(['0', '1-10', 'a', '1@45', '1;2', '1-2-3', '-1', '1@90@90'])('recusa %s', (t) => expect(() => de(t)).toThrow());
+  it('leva, anda e gira só as escolhidas', () => {
+    const l = de('1-5', 5), como = (x: typeof l): string => escreverMontagem(x);
+    expect([como(levar(l, para(2, 4), 0)), como(levar(l, para(2, 4), 5)), como(levar(l, para(2, 4), 3))]).toEqual(['2, 4, 1, 3, 5', '1, 3, 5, 2, 4', '1, 3-2, 4-5']);
+    expect([como(passo(l, para(3), -1)), como(passo(l, para(3), 1)), como(passo(l, para(1), -1)), como(passo(l, para(5), 1)), como(passo(l, para(), 1))]).toEqual(['1, 3-2, 4-5', '1-2, 4-3, 5', '1-5', '1-5', '1-5']);
+    expect(como(virar(virar(l, para(2, 3)), para(3)))).toBe('1, 2@90, 3@180, 4-5');
+    expect(entre(de('3, 1, 2, 5', 5), 4, 0)).toEqual([0, 1, 4]);
+    expect(entre(l, 8, 2)).toEqual([2]);
+  });
+  it('o nome diz o que mudou', () => {
+    const fez = (t: string, total = 6) => { const c = comoFicou(de(t, total), total); return c && nomeDoPdf(c.fazer, 'x', c.paginas); };
+    expect([fez('1-6'), fez('1-4, 6'), fez('2'), fez('1, 2@90, 3-6'), fez('6-1'), fez('1, 2@90')]).toEqual([null, 'x (sem a página 5)', 'x (página 2)', 'x (girado)', 'x (arrumado)', 'x (arrumado)']);
+  });
+  it.each(['mostra as páginas do contrato.pdf', 'quero ver as páginas do contrato.pdf em miniatura', 'organiza as páginas do contrato.pdf', 'abre as páginas do contrato.pdf para eu escolher', 'quero escolher as páginas do contrato.pdf'])('%s', (t) => {
+    expect(interpretar(t, new Date())).toMatchObject({ acao: 'mexer_pdf', args: { fazer: 'ver', arquivos: 'contrato.pdf' } });
+  });
+  it.each(['mostra as páginas do último PDF', 'quero arrumar as páginas do último pdf'])('%s', (t) => expect(interpretar(t, new Date())).toMatchObject({ acao: 'mexer_pdf', args: { fazer: 'ver', arquivos: expect.stringMatching(/último pdf/i) } }));
+  it.each(['mostra as páginas do site', 'abre a página do contrato', 'abre o contrato.pdf', 'mostra a página 3 do contrato.pdf'])('não é para abrir as miniaturas: %s', (t) => {
+    expect(JSON.stringify(interpretar(t, new Date()) ?? null)).not.toContain('"fazer":"ver"');
   });
 });

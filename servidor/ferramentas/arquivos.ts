@@ -116,7 +116,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     return r.caminho;
   };
   /** Um PDF digitalizado: a IA olha as páginas, algumas de cada vez. */
-  const olharPaginas = async (bytes: Uint8Array, nome: string, ve: boolean, pedaco: readonly [number, number] | null, sinal: AbortSignal): Promise<Resultado> => {
+  const olharPaginas = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, sinal: AbortSignal): Promise<Resultado> => {
     if (!ve || !olharPdf) throw new ErroFerramenta('Esse PDF é digitalizado, só com a foto das páginas, e a IA em uso não recebe imagens. Escolha outra em Configurações, na aba Cérebro.');
     const de = Math.max(1, Math.round(pedaco?.[0] ?? 1)), r = await olharPdf(bytes, de, pedaco && pedaco[1] <= 8 ? pedaco[1] : PAGINAS_POR_VEZ, sinal);
     if (de > r.total) throw new ErroFerramenta(`Esse PDF tem ${r.total} ${r.total === 1 ? 'página' : 'páginas'}.`);
@@ -253,10 +253,10 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
         const pedaco = a.linha !== undefined || a.quantas !== undefined ? [Number(a.linha ?? 1), Number(a.quantas ?? 200)] as const : null;
         if (DOCUMENTO[tipo]) {
           if ((await stat(real)).size > MAX_DOCUMENTO) throw new ErroFerramenta('Esse arquivo é grande demais para eu ler.');
-          const bytes = new Uint8Array(await readFile(real));
+          const bytes = await readFile(real);
           try {
-            const texto = lerDocumento(bytes, DOCUMENTO[tipo], descomprimir);
-            return { externo: true, resumo: basename(real), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
+            const texto = lerDocumento(bytes, DOCUMENTO[tipo], descomprimir), olha = tipo === '.pdf' && !pedaco && olharPdf && origem === 'ia' && deposito.ler().config.cerebro !== 'opencode';
+            return { externo: true, resumo: basename(real), ...(olha ? { notaDoApp: 'Daqui você só recebe o texto do PDF. Se a resposta depender de um gráfico, figura, carimbo ou de como a página ficou, olhe a página com ver_imagem, dizendo caminho e pagina.' } : {}), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
           } catch (e) {
             if (e instanceof PdfSoDeFotos) return olharPaginas(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, sinal);
             if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message);

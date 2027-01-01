@@ -342,7 +342,7 @@ export interface Opcoes {
 }
 
 const TIPOS: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm',
 };
 /** Costumam ser o nome da pessoa, e aparecem no meio das mensagens de erro. */
@@ -366,8 +366,8 @@ const MAX_AUDIO = 12 * 1024 * 1024;
 const MAX_PDF = 40 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
-/** O único arquivo da página que roda WebAssembly fora da leitura da mão. */
-const CONVERSOR = /^\/assets\/converter-[\w-]+\.js$/;
+/** Os únicos arquivos da página que rodam WebAssembly fora da leitura da mão: o que faz MP3 e o que abre imagem de dentro de PDF. */
+const CONVERSOR = /^\/assets\/(?:converter|pdf\.worker\.min)-[\w-]+\.m?js$/;
 /** Cada pedaço de um arquivo que a página converteu. */
 const MAX_DO_ARQUIVO_NOVO = 16 * 1024 * 1024;
 const MAX_VISTO = MAX_IMAGEM * MAX_FOLHAS + 3 * 1024 * 1024;
@@ -1447,6 +1447,14 @@ export class Aplicativo {
         if (andou) {
           if (!this.midia.andou(andou[1]!, Number((await corpo(req, 64)).toString('utf8')))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
+        }
+        const arrumado = /^\/api\/midia\/([\w-]{20,64})\/salvar$/.exec(caminho);
+        if (arrumado) {
+          // A janela diz só quais páginas ficam. De qual arquivo elas são, quem sabe é o bilhete.
+          const paginas = (await corpo(req, 64_000)).toString('utf8'), arquivos = await this.midia.pdfArrumado(arrumado[1]!);
+          if (arquivos === null) throw new PedidoRuim(404, 'Essas páginas não valem mais. Abra o PDF de novo.');
+          const r = await this.assistente.clique('mexer_pdf', { fazer: 'montar', arquivos, paginas });
+          return json(200, r ? { texto: r.texto, caminho: r.rastro?.[0]?.caminho ?? '' } : {});
         }
         const editada = /^\/api\/imagem\/([\w-]{20,64})$/.exec(caminho);
         if (editada) {

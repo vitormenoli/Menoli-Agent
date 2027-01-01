@@ -120,7 +120,7 @@ describe('imagem na conversa', () => {
     pedidos = []; respostas = []; saidas = [];
     deposito = new Deposito();
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'gemini', reserva: ['ollama'] }); });
-    olhos = { achar: vi.fn(async (c: string) => `C:\\fotos\\${c}`), ver: vi.fn(async () => visto({ falas: [{ de: 0, texto: 'Oi' }] })), youtube: vi.fn(async () => 'É sobre jogos.') };
+    olhos = { achar: vi.fn(async (c: string) => `C:\\fotos\\${c}`), paginas: vi.fn(async (_c, { de }) => visto({ imagens: de > 14 ? [] : [foto()], paginas: { total: 14, vistas: de > 14 ? [] : [de] } })), ver: vi.fn(async () => visto({ falas: [{ de: 0, texto: 'Oi' }] })), youtube: vi.fn(async () => 'É sobre jogos.') };
     assistente = new Assistente({
       deposito, registro: new Registro([...ferramentasDeMidia(olhos), ...ferramentasDoPc({} as never)]), nomeProvedor: (id) => id, prazoConfirmacaoMs: 2000,
       emitir: (m) => { saidas.push(m); if (m.tipo === 'confirmacao') queueMicrotask(() => assistente.confirmar(m.pedido.id, true)); },
@@ -159,6 +159,16 @@ describe('imagem na conversa', () => {
     await assistente.falar('a', 'olha a foto do gato');
     expect(cartoes()[0]).toMatchObject({ titulo: 'Ver uma imagem', detalhe: expect.stringContaining('C:\\fotos\\gato.png\nO conteúdo será enviado para: gemini') });
     expect(pedidos[1]!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', imagens: [foto()], texto: expect.stringContaining('gato.png') });
+  });
+  it('ver_imagem desenha a página pedida de um PDF', async () => {
+    respostas = [usar('ver_imagem', { caminho: 'relatorio.pdf', pagina: 3 }), { texto: 'Um gráfico.', chamadas: [] }, usar('ver_imagem', { caminho: 'relatorio.pdf', pagina: 99 })];
+    await assistente.falar('a', 'o que mostra o gráfico da página 3 do relatorio.pdf?');
+    expect(vi.mocked(olhos.achar).mock.calls.at(-1)!.slice(0, 2)).toEqual(['relatorio.pdf', 'pdf']);
+    expect(vi.mocked(olhos.paginas).mock.calls[0]!.slice(0, 2)).toEqual(['C:\\fotos\\relatorio.pdf', { de: 3, quantas: 1, lado: 1600 }]);
+    expect(pedidos[1]!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', imagens: [foto()], texto: expect.stringContaining('Página 3 de relatorio.pdf') });
+    expect(olhos.ver).not.toHaveBeenCalled();
+    await assistente.falar('b', 'e a 99?');
+    expect(JSON.stringify(pedidos.at(-1)!.mensagens)).toContain('Esse PDF tem 14 páginas.');
   });
   it('assistir_video leva quadros e falas', async () => {
     respostas = [usar('assistir_video', { caminho: 'aula.mp4', inicio: '1:00', fim: '2:00' })];

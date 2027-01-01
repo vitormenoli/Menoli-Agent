@@ -409,7 +409,8 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 - **Ler:** "o que diz o contrato.docx?", "soma a coluna de valor do gastos.xlsx", "resume esse PDF". Ou arraste o arquivo para a conversa: Word, Excel, PowerPoint e PDF de até 40 MB viram anexo.
 - **Mudar:** "acrescenta o gás na planilha", "troca o nome do cliente na proposta.docx", "muda o prazo para 45 dias". Ele muda só aquele pedaço e mantém o resto do arquivo como estava. Linha nova entra antes do total, e o total passa a contar com ela. A versão anterior fica guardada, e "desfaz" volta.
 - PDF não se edita: ele faz outro. Para juntar, separar ou diminuir, veja [Mexer em PDF](#mexer-em-pdf).
-- **PDF digitalizado**, que é só a foto das páginas, ele lê olhando: "que dia vence o aluguel do contrato.pdf?". São até 4 páginas de cada vez, e ele continua nas próximas se precisar. Vale também para o PDF que você arrasta para a conversa. A IA em uso precisa enxergar imagens, e a janela do Menoli precisa estar aberta. Letra apagada ou torta pode sair errada: confira número e data. Página guardada em formato de fax não abre, e ele diz qual foi.
+- **O que está desenhado em um PDF** ele também vê: "o que mostra o gráfico da página 3 do relatorio.pdf?", "o contrato.pdf está assinado?". Ele abre a página como ela é, com gráfico, carimbo e figura.
+- **PDF digitalizado**, que é só a foto das páginas, ele lê olhando: "que dia vence o aluguel do contrato.pdf?". São até 4 páginas de cada vez, e ele continua nas próximas se precisar. Vale também para o PDF que você arrasta para a conversa. A IA em uso precisa enxergar imagens, e a janela do Menoli precisa estar aberta. Letra apagada ou torta pode sair errada: confira número e data.
 - Arquivo com senha não abre.
 - Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
 - Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
@@ -429,7 +430,10 @@ Junta, separa e arruma PDFs no seu computador, sem site e sem mandar o arquivo p
 | "gira a página 2 do scan.pdf para a esquerda" | Endireita só aquela, ou todas |
 | "inverte a ordem das páginas do scan.pdf" | Conserta o que saiu do scanner de trás para a frente |
 | "numera as páginas do trabalho.pdf" | O número vai embaixo, no meio |
+| "mostra as páginas do contrato.pdf", "quero arrumar as páginas do último PDF" ou `/pdf` | Abre as páginas em miniatura, para você mexer olhando |
 | "diminui o scan.pdf para menos de 5 MB" | Refaz as imagens grandes até caber. Se não der, entrega o menor que ainda dá para ler e diz |
+
+**Nas miniaturas**, clique nas páginas para escolher (com Shift, vai até a outra) e use Girar, Tirar, Só estas, Para trás e Para a frente. Arraste para mudar a ordem, dê dois cliques para ver grande, e Ctrl+Z desfaz. Nada é salvo até você clicar em **Salvar em outro PDF**, e sai um arquivo só com tudo que você fez. No teclado: setas andam, espaço escolhe, Alt com seta muda de lugar, Delete tira e Enter mostra grande.
 
 - O original nunca muda: o resultado sai do lado dele, com outro nome, e "desfaz" manda o novo para a lixeira.
 - A página que você tira não fica escondida dentro do arquivo novo: o texto e as imagens dela saem junto.
