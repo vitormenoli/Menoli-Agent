@@ -1,3 +1,4 @@
+import { interpretarAcoesFeitas } from './acoesFeitas';
 import { interpretarSorteio } from './acaso';
 import { interpretarCalendario } from './calendario';
 import { interpretarHoraEm } from './fusos';
@@ -371,7 +372,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };
 
   // O que ele mesmo fez vem antes de procurar no disco: a memória sabe o caminho.
-  const memoria = interpretarCriado(texto) ?? interpretarMemoria(texto, agora);
+  const memoria = interpretarAcoesFeitas(n) ?? interpretarCriado(texto) ?? interpretarMemoria(texto, agora);
   if (memoria) return memoria;
 
   const cancelar = /^(?:cancela|cancelar|desmarca|desmarcar|apaga|apagar) (?:o |a |meu |minha )?(lembrete|tarefa|compromisso|reuniao)\b(?: (?:de|do|da|com))?/.exec(n);

@@ -182,6 +182,9 @@ import { ferramentasDeConversas } from '../nucleo/ferramentas/conversas';
 import { mexerNasConversas } from '../nucleo/telaDeConversas';
 import { ferramentasDosProjetos, mexerNosProjetos, type PartesDosProjetos } from '../nucleo/ferramentas/projetos';
 import { ConversasNaPasta } from './conversas';
+import { AcoesNaPasta } from './acoesFeitas';
+import { ferramentasDeAcoesFeitas } from '../nucleo/ferramentas/acoesFeitas';
+import { FILTROS, paraPlanilha, PASSOS_POR_VEZ, type PedidoDeAcoes } from '../nucleo/acoesFeitas';
 import { ComandosDoProjeto } from './comandosDoProjeto';
 import { lerGuiaDaPasta, mesmoNome } from './projetos';
 import { guardarProjeto, lerProjeto, projetoDaPasta } from '../nucleo/projetos';
@@ -322,6 +325,17 @@ async function lerNaInternet(url: string, sinal: AbortSignal): Promise<string> {
   return (await r.text()).slice(0, 500_000);
 }
 
+const MAX_NA_PLANILHA = 20_000;
+/** O que a tela mandou, conferido. */
+function pedidoDeAcoes(m: unknown): PedidoDeAcoes {
+  const p = (m && typeof m === 'object' ? m : {}) as Record<string, unknown>;
+  const dia = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  return {
+    busca: typeof p.busca === 'string' ? p.busca.slice(0, 200) : '', filtro: typeof p.filtro === 'string' && Object.hasOwn(FILTROS, p.filtro) ? p.filtro as PedidoDeAcoes['filtro'] : 'tudo',
+    ...(dia(p.de) ? { de: p.de } : {}), ...(dia(p.ate) ? { ate: p.ate } : {}), ...(typeof p.antes === 'string' && !Number.isNaN(Date.parse(p.antes)) ? { antes: p.antes } : {}),
+  };
+}
+
 export class Aplicativo {
   readonly http: Server;
   porta = 0;
@@ -383,6 +397,7 @@ export class Aplicativo {
   /** Uma por vez: duas conversas juntas gastariam em dobro. */
   private aoVivo: ConversaAoVivo | null = null;
   readonly conversas: Conversas;
+  private readonly acoes: AcoesNaPasta;
   private readonly projetos: Omit<PartesDosProjetos, 'mostrar'>;
   /** Depois de uma falha, a voz do PC assume e o Google só é tentado de novo mais tarde. */
   private googleParadoAte = 0;
@@ -569,6 +584,8 @@ export class Aplicativo {
     this.vigiaDeCopia.ligar(deposito.ler().config.guardarCopiados);
     this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
     this.conversas = new Conversas(new ConversasNaPasta(join(o.pastaDados, 'conversas')), () => deposito.ler().config.guardarConversas);
+    this.acoes = new AcoesNaPasta(join(o.pastaDados, 'historico'), () => deposito.ler().config.guardarAcoes);
+    deposito.guardaDeAcoes = this.acoes;
     let temporaria = false;
     this.conversas.eventos.em('apagou', (id) => this.andamento.esquecer(id));
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
@@ -625,6 +642,7 @@ export class Aplicativo {
         trazer: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.trazerDepois(atras); return atras !== null; },
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
       }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia, this.paginas), ferramentaDeVigiarPagina(this.paginas),
+      ...ferramentasDeAcoesFeitas({ guarda: this.acoes, ligado: () => deposito.ler().config.guardarAcoes, mostrar: (busca) => this.emitir({ tipo: 'mostrar_acoes', busca }) }),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, copiar: (pasta, nome) => this.copiasDoProjeto.criar(pasta, nome), cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ...ferramentasDeObjetivos({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', avancar: (id, novidade, externo) => this.objetivos.avancar(id, novidade, externo), parar: (id) => this.objetivos.parar(id), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
@@ -1758,6 +1776,15 @@ export class Aplicativo {
         if ((m.fazer === 'entrar' || m.fazer === 'sair') && !this.livrarAFrente(responder)) return;
         await mexerNosProjetos({ ...this.projetos, guia: lerGuiaDaPasta, assistente: this.assistente, responder, emitir: (r) => this.emitir(r) }, m, new Date());
         return this.agendarRetrato();
+      case 'acoes': {
+        if (m.fazer === 'apagar_tudo') { await this.acoes.apagarTudo(); responder({ tipo: 'acoes', pedido: { busca: '', filtro: 'tudo' }, pagina: { itens: [], mais: false } }); return responder({ tipo: 'aviso', titulo: 'Histórico', texto: 'Apaguei o histórico do que eu fiz.', falar: false, tom: 'ok' }); }
+        const pedido = pedidoDeAcoes(m.pedido);
+        if (m.fazer === 'procurar') return responder({ tipo: 'acoes', pedido, pagina: await this.acoes.procurar(pedido, PASSOS_POR_VEZ) });
+        const { itens, mais } = await this.acoes.procurar(pedido, MAX_NA_PLANILHA);
+        if (!itens.length) return responder({ tipo: 'aviso', titulo: 'Histórico', texto: 'Não achei nada para salvar.', falar: false, tom: 'info' });
+        if (mais) responder({ tipo: 'aviso', titulo: 'Histórico', texto: `Salvei as ${MAX_NA_PLANILHA.toLocaleString('pt-BR')} ações mais novas. Para as outras, escolha as datas.`, falar: false, tom: 'info' });
+        return responder({ tipo: 'copia', nome: 'O que o assistente fez.csv', conteudo: paraPlanilha(itens) });
+      }
       case 'conversas': case 'conversa':
         if (m.tipo === 'conversa' && m.fazer === 'abrir') {
           const atras = this.palco.onde(String(m.id));
@@ -1945,6 +1972,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      historico: true as const,
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos, ...this.ronda.trabalhos] }, ronda: { ...d.ronda, andando: this.ronda.andando }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

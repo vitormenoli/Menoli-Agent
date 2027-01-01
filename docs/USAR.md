@@ -416,6 +416,17 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 - Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
 - Vale enquanto o Menoli estiver aberto.
 
+### Ver tudo que ele já fez
+
+Diga "o que você fez ontem?", "o que você mexeu no meu PC hoje?" ou "abre o histórico de ações". Ou clique em **Ver tudo**, no quadro **O que eu fiz**.
+
+- A lista começa pelo que mudou alguma coisa. Troque para ver consultas, o que você não autorizou, o que deu erro ou o que foi desfeito.
+- A busca procura na ação, no resumo, em quem pediu e no nome dos arquivos. As datas contam os dois dias.
+- A seta de desfazer aparece enquanto ainda dá para voltar. Depois de fechar o app, a ação continua na lista, mas sem a seta.
+- **Salvar em planilha** leva o que a busca achou, em um arquivo que o Excel abre.
+- Fica só neste PC, por um ano. Ele anota a ação, a hora, quem pediu, como terminou e os caminhos dos arquivos. Não anota a conversa nem o que está dentro dos arquivos, e troca por uma etiqueta o que parece chave, cartão, CPF ou senha. Em conversa temporária e no modo sem censura, anota só o nome da ação.
+- Para parar de guardar ou apagar tudo, use os botões no fim dessa janela.
+
 ### Atalhos no campo de escrever
 
 - **Código nas respostas** aparece com cores, na janela e no comando `menoli`, nas linguagens mais comuns. Um bloco com mais de 100 mil letras aparece sem cor.

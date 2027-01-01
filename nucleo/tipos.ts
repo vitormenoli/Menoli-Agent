@@ -190,6 +190,8 @@ export interface Config {
   guardarCopiados: boolean;
   /** Deixar as conversas no histórico deste aparelho. As do modo sem censura nunca ficam. */
   guardarConversas: boolean;
+  /** Anota em disco cada ação que ele faz. */
+  guardarAcoes: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
   diario: boolean;
   /** Conversa pelo Telegram. A chave do bot e quem está conectado ficam no cofre, não aqui. */

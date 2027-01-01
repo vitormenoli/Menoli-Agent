@@ -1,3 +1,4 @@
+import type { PaginaDeAcoes, PedidoDeAcoes } from '../nucleo/acoesFeitas';
 import type { Fonte } from '../nucleo/internet';
 import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
@@ -25,7 +26,7 @@ import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
 export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** O nome de cada texto que foi junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: true | 'revisao'; escolher?: ParaEscolher; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
-export type Janela = 'nenhuma' | 'config' | 'conversa' | 'teclado';
+export type Janela = 'nenhuma' | 'config' | 'conversa' | 'teclado' | 'historico';
 
 interface Estado {
   ligado: 'conectando' | 'sim' | 'caiu' | 'sem-token';
@@ -108,6 +109,9 @@ interface Estado {
   conversasMudaram: number;
   /** Pedido por voz: abre o histórico já com esta busca. */
   buscaDeConversas: string | null;
+  /** O histórico do que ele fez, com a busca que trouxe. */
+  acoes: (PaginaDeAcoes & { pedido: PedidoDeAcoes }) | null;
+  buscaDeAcoes: string;
   /** O que a pessoa escreveu enquanto ele trabalhava. Parada, espera ela decidir. */
   fila: NaFila[];
   filaParada: '' | 'interrompido' | 'erro' | 'outra';
@@ -127,7 +131,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -277,6 +281,8 @@ export function receber(m: DoServidor): void {
     case 'guia_da_pasta': return mudar({ guiaDaPasta: m });
     case 'conversas_mudaram': return mudar((s) => ({ conversasMudaram: s.conversasMudaram + 1 }));
     case 'mostrar_conversas': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'conversa', buscaDeConversas: m.busca });
+    case 'acoes': return mudar((s) => ({ acoes: { pedido: m.pedido, mais: m.pagina.mais, itens: m.pedido.antes && s.acoes ? [...s.acoes.itens, ...m.pagina.itens] : m.pagina.itens } }));
+    case 'mostrar_acoes': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'historico', buscaDeAcoes: m.busca });
     case 'conectores_achados': return mudar({ achados: m.achados });
     case 'modelos_sem_censura': return mudar({ semCensura: { modelos: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } });
     case 'habilidade': return mudar({ habilidade: { id: m.id, texto: m.texto } });
