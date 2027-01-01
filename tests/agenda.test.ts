@@ -25,10 +25,32 @@ describe('datas do calendário', () => {
     ['festa dia 10/08/28 às 20h', '2028-8-10 20h', 'festa'],
     ['reunião sexta, dia 8 às 9h', '2027-1-8 9h', 'reunião'],
     ['aula 29 de fevereiro às 9h', '2028-2-29 9h', 'aula'],
+    ['dentista na terça que vem às 14h', '2027-1-5 14h', 'dentista'],
+    ['dentista terça-feira que vem às 14h', '2027-1-5 14h', 'dentista'],
+    ['dentista na quinta da semana que vem às 14h', '2027-1-7 14h', 'dentista'],
+    ['dentista semana que vem, na quinta, às 14h', '2027-1-7 14h', 'dentista'],
+    ['dentista no domingo da outra semana às 14h', '2027-1-10 14h', 'dentista'],
+    ['dentista quinta às 14h', '2026-12-31 14h', 'dentista'],
   ])('%s', (t, quando, resto) => {
     const q = extrairQuando(t, AGORA)!;
     expect(dia(q.quando)).toBe(quando);
     expect(q.resto.replace(/\s*,\s*$/, '').replace(/\s+/g, ' ')).toBe(resto);
+  });
+  it('na segunda, "terça da semana que vem" não é amanhã', () => {
+    const segunda = new Date(2027, 0, 4, 10, 0);
+    expect(dia(extrairQuando('dentista na terça da semana que vem às 9h', segunda)!.quando)).toBe('2027-1-12 9h');
+    expect(dia(extrairQuando('dentista na terça às 9h', segunda)!.quando)).toBe('2027-1-5 9h');
+    expect(dia(extrairQuando('dentista na segunda da semana que vem às 9h', new Date(2027, 0, 3, 10, 0))!.quando)).toBe('2027-1-4 9h');
+  });
+  it('a semana também conta as tarefas, que não têm dia', async () => {
+    const deposito = new Deposito();
+    const registro = new Registro(ferramentasDoDia());
+    const ver = async (quando: string) => (await registro.obter('meu_dia')!.executar({ quando }, { deposito, agora: () => AGORA } as never)).texto;
+    expect(await ver('essa semana')).toBe('Até domingo: nada marcado.');
+    deposito.mudar((d) => { d.tarefas.push({ id: 'a', texto: 'Ligar pro contador', feita: false } as never, { id: 'b', texto: 'Comprar pilha', feita: true } as never); });
+    expect(await ver('essa semana')).toBe('Até domingo: nada marcado. 1 tarefa pendente: Ligar pro contador.');
+    expect(await ver('semana que vem')).toBe('Na semana que vem: nada marcado.');
+    expect(await ver('amanhã')).not.toContain('contador');
   });
   it('data que não existe não vira hoje', () => { for (const t of ['dentista 31 de fevereiro às 9h', 'dentista dia 40 às 9h', 'dentista 10/13 às 9h']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
   it('número que não é data fica no texto', () => { for (const t of ['funciona 24/7', 'comprar 1/2 quilo de farinha', 'fazer os 5 de ontem']) expect(extrairQuando(t, AGORA), t).toBeNull(); });

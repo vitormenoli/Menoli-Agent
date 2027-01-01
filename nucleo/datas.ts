@@ -87,14 +87,19 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
         : proximaData(agora, dia(soODia![1]!));
     if (!data) return null;
     // "Sexta, dia 8": o número manda.
-    achar(/\b(?:n[ao] |ess[ae] |proxim[ao] )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?\b/);
+    achar(/\b(?:n[ao] |ess[ae] |proxim[ao] )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?(?: que vem| d?[ae] (?:outra |proxima )?semana(?: que vem)?)?\b/);
     somaDias = Math.round((Date.UTC(data.getFullYear(), data.getMonth(), data.getDate()) - Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate())) / 86_400_000);
   } else if (achar(/\bdepois de amanha\b/)) somaDias = 2;
   else if (achar(/\bamanha\b/)) somaDias = 1;
   else if (achar(/\bhoje\b/)) somaDias = 0;
   else {
-    const d = achar(/\b(?:n[ao] |na proxima |no proximo |proxim[ao] )?(domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?\b/);
-    if (d) somaDias = (DIAS.indexOf(d[1]!) - agora.getDay() + 7) % 7 || 7;
+    const DIA = '(domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?';
+    // Na segunda, "terça da semana que vem" não é amanhã. A semana começa na segunda.
+    const outra = achar(new RegExp(`\\b(?:n[ao] )?${DIA} (?:da |na )?(?:semana que vem|(?:outra|proxima) semana)\\b`))?.[1]
+      ?? achar(new RegExp(`\\b(?:n?a )?semana que vem,? (?:n[ao] )?${DIA}\\b`))?.[1];
+    const d = outra ? null : achar(new RegExp(`\\b(?:n[ao] |na proxima |no proximo |proxim[ao] )?${DIA}(?: que vem)?\\b`));
+    if (outra) somaDias = ((8 - agora.getDay()) % 7 || 7) + (DIAS.indexOf(outra) + 6) % 7;
+    else if (d) somaDias = (DIAS.indexOf(d[1]!) - agora.getDay() + 7) % 7 || 7;
   }
 
   let hora: number | null = null;
