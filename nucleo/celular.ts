@@ -68,7 +68,7 @@ export function naoTemNoCelular(nome: string): string {
 
 export function instrucaoDoCelular(c: ConfigCelular): string {
   return [
-    'Esta conversa é pelo Telegram, no celular da pessoa, que está longe do computador: ela lê a resposta, não ouve. Escreva curto e sem markdown.',
+    'Esta conversa é pelo Telegram, no celular da pessoa, que está longe do computador: ela lê a resposta, não ouve. Escreva curto, sem markdown e sem diagrama: um desenho só aparece na janela do Menoli.',
     'Daqui você só tem as ferramentas desta conversa. Se ela pedir para abrir programa, mexer em janela, ver a tela, criar ou apagar arquivo ou mudar um ajuste seu, diga que isso só dá para fazer com ela no PC, e não prometa fazer depois.',
     c.avisos ? '' : 'Os avisos no celular estão desligados: lembretes e "me avisa quando terminar" só aparecem no PC. Diga isso quando criar um.',
   ].filter(Boolean).join(' ');

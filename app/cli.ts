@@ -34,11 +34,11 @@ const comPessoa = noTeclado && !uso.json;
 const pinta = (codigo: string, t: string): string => (comPessoa && !process.env.NO_COLOR ? `\u001b[${codigo}m${t}\u001b[0m` : t);
 const fraco = (t: string): string => pinta('2', t);
 const CORES: Record<Cor, string> = { '': '0', comentario: '2', texto: '32', numero: '33', palavra: '35', nome: '36', entra: '32', sai: '31' };
-/** As cores do código de uma resposta. Sem cor no terminal, tudo passa direto. */
 /** Carrega enquanto a IA pensa. Até ficar pronto, um diagrama sai como texto. */
 let desenhista: ((codigo: string, colunas: number) => string | null) | null = null;
 const chamarDesenhista = (): void => { if (comPessoa && !desenhista) void import('../dist-servidor/diagrama.js' as string).then(async (d: typeof import('../servidor/diagrama')) => { desenhista = await d.desenhistaDeTexto(); }).catch(() => undefined); };
 const desenharNoTerminal = (codigo: string): string | null => desenhista?.(codigo, Math.min(teclado?.colunas ?? process.stdout.columns ?? 100, 120) - 1) ?? null;
+/** As cores do código de uma resposta. Sem cor no terminal, tudo passa direto. */
 const pintor = new PintorDeResposta((cor, t) => pinta(CORES[cor], t), desenharNoTerminal);
 const escrever = (t: string): void => { if (teclado) teclado.escrever(t); else process.stdout.write(t); };
 const linha = (t = ''): void => escrever(`${t}\n`);
