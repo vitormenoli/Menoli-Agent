@@ -4,7 +4,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './estilo.css';
 import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
-import { acao, enviar, useEstado } from './estado';
+import { acao, configurar, enviar, useEstado } from './estado';
 import { atenderPedidos } from './midia';
 import { provarPaginas } from './provar';
 import { giro } from './cena/giro';
@@ -34,7 +34,7 @@ if (window.menoliApp) {
   if (window.menoliApp.barra) ligarBarra(voz, window.menoliApp.barra);
   if (window.menoliApp.contarLegenda) contarParaLegenda(window.menoliApp.contarLegenda);
   window.menoliApp.aoGirarNucleo?.((g) => { giro.segura = g !== null; if (g) { giro.dx += g.dx; giro.dy += g.dy; } giro.f = g?.f ?? 1; });
-  window.menoliApp.aoPararLegenda?.(() => enviar({ tipo: 'legenda', fazer: 'parar' }));
+  window.menoliApp.aoPararLegenda?.(() => { if (useEstado.getState().retrato?.legenda.etapa === 'ligada') enviar({ tipo: 'legenda', fazer: 'parar' }); else configurar({ live: { naTela: false } }); });
   window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
   // Os mesmos dois botões da janelinha servem para a reunião e para a chamada, que nunca acontecem juntas.
   window.menoliApp.aoMandarNaReuniao?.((fazer) => {

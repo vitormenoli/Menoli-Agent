@@ -8,6 +8,7 @@ import { lerListaDeConectores } from './conectores/ligacao';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
 import { ehLingua } from './interprete';
+import { lerCanal, LIVE } from './live';
 import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
 import { ALCANCE_DA_MAO, MAO, VOLTA_DAS_CAMERAS } from './mao';
 import { GASTO, gastoDoDisco } from './gastoComIa';
@@ -56,6 +57,7 @@ export function configPadrao(): Config {
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     reuniao: { mic: true, pc: true },
     legenda: { ...LEGENDA },
+    live: { ...LIVE },
     mao: { ...MAO },
     limites: { ...LIMITES },
     gasto: structuredClone(GASTO),
@@ -204,6 +206,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     elo: { ligado: sim(elo.ligado, atual.elo.ligado), tela: sim(elo.tela, atual.elo.tela) },
     atelie: { pasta: typeof atelie.pasta === 'string' && (atelie.pasta === '' || CAMINHO_LOCAL.test(atelie.pasta)) ? texto(atelie.pasta, 300, '') : atual.atelie.pasta, modelo: atelie.modelo === '' || modeloDeImagem(String(atelie.modelo)) ? String(atelie.modelo) : atual.atelie.modelo, video: atelie.video === '' || modeloDeVideo(String(atelie.video)) ? String(atelie.video) : atual.atelie.video, musica: deSom('musica'), efeito: deSom('efeito') },
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
+    live: { naTela: sim(objeto(m.live).naTela, atual.live.naTela), canal: objeto(m.live).canal === null ? null : lerCanal(objeto(m.live).canal) ?? atual.live.canal },
     reuniao: { mic: sim(objeto(m.reuniao).mic, atual.reuniao.mic), pc: sim(objeto(m.reuniao).pc, atual.reuniao.pc) },
     legenda: {
       fonte: leg.fonte === 'pc' || leg.fonte === 'mic' ? leg.fonte : atual.legenda.fonte, traduzir: sim(leg.traduzir, atual.legenda.traduzir),

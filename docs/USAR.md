@@ -210,9 +210,11 @@ Chamar de volta só funciona no Windows. Para isso ele lê o nome do programa e 
 Para quem faz live no YouTube e não dá conta de olhar o chat. Ele lê as mensagens, separa o que é pergunta, junta as repetidas e fala em voz alta quando você pede. Não escreve nada no chat.
 
 - **Entrar:** "entra na live https://youtu.be/…" ou "lê o chat da live", e cole o link na aba que abre. A live precisa ser pública e já estar no ar.
+- **Sem link da próxima vez:** depois de entrar uma vez, diga "esse é o meu canal". A partir daí basta "entra na minha live". Se ela acabou de começar, o YouTube pode demorar um pouco para mostrar. "Esquece o meu canal" apaga.
 - **Ler:** "próxima pergunta", "lê a pergunta 3", "quais as perguntas do chat?". Super Chat vem primeiro, depois a que mais gente fez.
 - **Ele responde por você:** "responde essa" ou "responde a pergunta 3". Aqui a pergunta vai para a IA em uso, sem nenhuma ferramenta: ela não mexe no seu PC nem conhece os seus arquivos.
 - **Você respondeu:** "já respondi" tira da lista. "Pula essa pergunta" também.
+- **Na tela, para quem assiste:** "mostra a pergunta na tela" põe a pergunta da vez por cima dos seus programas, com o nome de quem fez, no lugar e no tamanho da [legenda](#legenda-ao-vivo). Ela sai quando você diz "já respondi", passa para a próxima ou ele termina de responder. "Tira a pergunta da tela" desliga, e o ícone perto do relógio também. Só no aplicativo do PC, e a legenda ligada passa na frente. Ela aparece para quem assiste se você transmite a tela inteira, e não uma janela só.
 - **O resto:** "resume o chat" conta o que o pessoal está dizendo, "quem mandou super chat?" mostra os apoios e "sai da live" encerra.
 
 **Precisa de uma chave gratuita do YouTube, uma vez só:**

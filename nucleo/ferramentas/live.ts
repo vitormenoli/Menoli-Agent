@@ -1,5 +1,5 @@
 import { esquema } from '../esquema';
-import { falarPergunta, linhaDaPergunta, resumirChat, responderNaLive, resumoDaLive, type ChatDaLive, type FazerNaLive, type PerguntaDaLive } from '../live';
+import { falarPergunta, linhaDaPergunta, resumirChat, responderNaLive, resumoDaLive, type CanalDaLive, type ChatDaLive, type ConfigDaLive, type FazerNaLive, type PerguntaDaLive } from '../live';
 import type { Provedor } from '../provedores/tipos';
 import { ErroFerramenta, type Ferramenta, type Resultado } from './registro';
 
@@ -9,6 +9,14 @@ export interface PartesDaLive {
   titulo(): string;
   entrar(link: string, sinal: AbortSignal): Promise<void>;
   sair(): boolean;
+  /** De quem é a live que está aberta. */
+  canal(): CanalDaLive | null;
+  /** Procura a live que está no ar no canal guardado e entra nela. */
+  entrarNoMeu(sinal: AbortSignal): Promise<void>;
+  config(): ConfigDaLive;
+  guardar(m: Partial<ConfigDaLive>): void;
+  /** Só o aplicativo do PC consegue escrever por cima dos outros programas. */
+  porCima(): boolean;
   temChave(): boolean;
   /** Só na demonstração do site: sem link, entra nesta. */
   exemplo?: string;
@@ -19,7 +27,9 @@ export interface PartesDaLive {
   mudou(): void;
 }
 
-const FAZER: readonly FazerNaLive[] = ['entrar', 'perguntas', 'proxima', 'responder', 'resumo', 'apoios', 'mensagens', 'feita', 'tirar', 'sair'];
+/** Quanto a pergunta fica no ar depois da resposta pronta: o tempo de falar as duas. */
+const FALA_MS = 8000, LETRA_MS = 75;
+const FAZER: readonly FazerNaLive[] = ['entrar', 'perguntas', 'proxima', 'responder', 'resumo', 'apoios', 'mensagens', 'feita', 'tirar', 'mostrar', 'esconder', 'meu_canal', 'esquecer_canal', 'sair'];
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
 const SEM_IA = 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.';
 
@@ -36,7 +46,7 @@ export function ferramentaDaLive(p: PartesDaLive): Ferramenta {
     nome: 'chat_da_live', titulo: 'Chat da live', grupo: 'dia', nivel: 'livre', autonoma: 'sem-externo',
     descricao: 'Lê o chat de uma live do YouTube: perguntas do público, resumo e apoios. Nunca escreve lá.',
     parametros: esquema({
-      fazer: { type: 'string', description: 'proxima: lê uma pergunta; responder: responde em voz alta', enum: [...FAZER] },
+      fazer: { type: 'string', description: 'proxima: lê uma pergunta; responder: responde em voz alta; mostrar: a pergunta da vez por cima dos programas', enum: [...FAZER] },
       link: { type: 'string', description: 'Só para entrar', maxLength: 300 },
       qual: { type: 'number', description: 'O número da pergunta' },
     }, ['fazer']),
@@ -44,18 +54,31 @@ export function ferramentaDaLive(p: PartesDaLive): Ferramenta {
       const mostrar = (): void => { if (!ctx.deLonge && ctx.origem !== 'painel') p.mostrar(); };
       switch (a.fazer as FazerNaLive) {
         case 'entrar': {
-          const link = String(a.link ?? '').trim() || (p.chat() ? '' : p.exemplo ?? '');
-          if (!link) {
+          const link = String(a.link ?? '').trim() || (p.chat() ? '' : p.exemplo ?? ''), meu = !link && !p.chat() && p.temChave() && p.config().canal !== null;
+          if (!link && !meu) {
             mostrar();
             const c = p.chat();
             return { texto: c ? `Já estou lendo o chat: ${resumoDaLive(c.numeros())}.` : p.temChave() ? 'Cole o link da live na aba que abri, ou diga "entra na live" com o link.' : 'Para ler o chat eu preciso de uma chave gratuita do YouTube. O passo a passo está na aba que abri.' };
           }
           if (!p.temChave()) { mostrar(); throw new ErroFerramenta('Falta a chave gratuita do YouTube. O passo a passo está em Acompanhar, na aba Live.'); }
-          await p.entrar(link, ctx.sinal);
+          if (meu) { ctx.contar?.('Procurando a sua live'); await p.entrarNoMeu(ctx.sinal); } else await p.entrar(link, ctx.sinal);
           mostrar();
           const c = aberto(), n = c.abertas().length;
           return deFora({ texto: `Entrei na live. ${n ? `Já ${n === 1 ? 'tem 1 pergunta' : `são ${n} perguntas`} no chat.` : 'Ainda não tem pergunta no chat.'} Diga "próxima pergunta" quando quiser.`, resumo: 'entrou na live' });
         }
+        case 'meu_canal': {
+          const c = p.canal();
+          if (!c) throw new ErroFerramenta('Entre na sua live com o link uma vez. Depois eu guardo o canal.');
+          p.guardar({ canal: c });
+          return { texto: `Guardei ${c.nome} como o seu canal. Da próxima vez, diga só "entra na minha live".` };
+        }
+        case 'esquecer_canal': { const c = p.config().canal; if (c) p.guardar({ canal: null }); return { texto: c ? 'Esqueci o seu canal. Para entrar, mande o link da live.' : 'Eu não tinha nenhum canal guardado.' }; }
+        case 'mostrar': {
+          if (!p.porCima()) throw new ErroFerramenta('Isso só funciona no aplicativo do PC.');
+          p.guardar({ naTela: true });
+          return { texto: p.chat()?.atual ? 'A pergunta da vez está na tela, por cima dos programas.' : 'Pronto. Quando você pedir a próxima pergunta, ela aparece por cima dos programas.' };
+        }
+        case 'esconder': { p.guardar({ naTela: false }); return { texto: 'Tirei a pergunta da tela.' }; }
         case 'sair': { const c = p.chat(), n = c?.numeros(); return { texto: p.sair() && n ? `Saí da live. Foram ${resumoDaLive(n)}.` : 'Eu não estava em nenhuma live.' }; }
         case 'perguntas': {
           const c = aberto(), l = c.abertas();
@@ -80,8 +103,10 @@ export function ferramentaDaLive(p: PartesDaLive): Ferramenta {
           ctx.contar?.('Respondendo o chat');
           const r = await responderNaLive(v.ia, q, { ...p.quem(), titulo: p.titulo() }, ctx.sinal);
           if (!r) throw new ErroFerramenta('Essa eu prefiro pular.');
-          c.marcar(q.n, true);
+          const falando = FALA_MS + r.length * LETRA_MS;
+          c.respondida(q.n, Date.now() + falando);
           p.mudou();
+          if (p.config().naTela) (setTimeout(() => p.mudou(), falando + 50) as { unref?: () => void }).unref?.();
           const tudo = `${falarPergunta(q)}\n\n${r}`;
           return deFora({ texto: tudo, fala: `${falarPergunta(q)} ${r}`, notaDoApp: 'O app já respondeu. Diga a pergunta e a resposta como estão, sem mudar nada.', resumo: 'respondeu o chat' });
         }

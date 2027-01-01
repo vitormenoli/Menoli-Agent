@@ -1,11 +1,58 @@
-import { describe, expect, it } from 'vitest';
-import { arrumar, ChatDaLive, ehPergunta, falarPergunta, interpretarLive, lerPagina, mesmaPergunta, nomeNoAr, ofensiva, pesar, porInteiro, responderNaLive, resumirChat, semContato, type MensagemDaLive, type PaginaDoChat } from '../nucleo/live';
+import { describe, expect, it, vi } from 'vitest';
+import { configPadrao, juntarConfig } from '../nucleo/config';
+import type { EstadoDaFaixa } from '../nucleo/legenda';
+import { arrumar, ChatDaLive, ehPergunta, falarPergunta, interpretarLive, lerPagina, mesmaPergunta, nomeNoAr, ofensiva, perguntaNaTela, pesar, porInteiro, responderNaLive, resumirChat, semContato, type MensagemDaLive, type PaginaDoChat } from '../nucleo/live';
 import type { Provedor } from '../nucleo/provedores/tipos';
 
 const T0 = Date.parse('2027-01-01T15:00:00Z');
 let id = 0;
 const msg = (texto: string, autor = `c${++id}`, mais: Partial<MensagemDaLive> = {}): MensagemDaLive => ({ id: `m${++id}`, autor, quem: autor, texto, em: T0 + id * 1000, tipo: 'texto', ...mais });
 const pagina = (mensagens: MensagemDaLive[], mais: Partial<PaginaDoChat> = {}): PaginaDoChat => ({ mensagens, apagadas: [], banidos: [], acabou: false, proxima: '', espera: 0, ...mais });
+
+const UM_CANAL = { id: 'UCabcdefghijklmnopqrstuv', nome: 'Vitor Menoli' };
+describe('o canal e a pergunta na tela', () => {
+  it('começa desligado e só guarda um canal de verdade', () => {
+    expect(configPadrao().live).toEqual({ naTela: false, canal: null });
+    const c = juntarConfig(configPadrao(), { live: { naTela: true, canal: { ...UM_CANAL, outro: 1 } } });
+    expect(c.live).toEqual({ naTela: true, canal: UM_CANAL });
+    expect(juntarConfig(c, { live: { naTela: false } }).live).toEqual({ naTela: false, canal: UM_CANAL });
+    expect(juntarConfig(c, { live: { canal: null } }).live).toEqual({ naTela: true, canal: null });
+    for (const canal of ['x', { id: '../x', nome: 'a' }, { id: UM_CANAL.id, nome: ' ' }]) expect(juntarConfig(c, { live: { canal, naTela: 'sim' } }).live.naTela).toBe(true);
+  });
+  it('só a da vez vai para a tela, sem passar de três linhas', () => {
+    const c = new ChatDaLive(), longa = `como ${'instala isso '.repeat(30)}?`;
+    c.receber(pagina([msg(longa, 'ana', { tipo: 'apoio', valor: 'R$ 10,00' })]));
+    const live = { video: 'v', titulo: 't', etapa: 'lendo' as const };
+    expect(perguntaNaTela({ ...live, ...c.estado() })).toBeNull();
+    c.por(1);
+    const q = perguntaNaTela({ ...live, ...c.estado() })!;
+    expect(q.falas[0]!.length).toBeLessThanOrEqual(171);
+    expect(q.falas[0]).toMatch(/\.\.\.$/);
+    expect(q.original).toBe('ana, R$ 10,00');
+    expect(perguntaNaTela({ ...live, ...c.estado(), etapa: 'acabou' })).toBeNull();
+    c.tirar(1);
+    expect(perguntaNaTela({ ...live, ...c.estado() })).toBeNull();
+    expect(perguntaNaTela(null)).toBeNull();
+  });
+  it('o aplicativo recebe a pergunta, e a legenda ligada passa na frente', async () => {
+    vi.stubGlobal('location', { hash: '', protocol: 'http:', host: 'x', search: '' });
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+    const { useEstado } = await import('../src/estado'), { contarParaLegenda } = await import('../src/resumoLegenda'), vistos: Array<EstadoDaFaixa | null> = [];
+    contarParaLegenda((e) => vistos.push(e));
+    const c = new ChatDaLive(), por = (naTela: boolean, etapa = 'desligada', ligado = 'sim') => useEstado.setState({ ligado, retrato: { config: { ...configPadrao(), live: { naTela, canal: null } }, legenda: { etapa }, live: { chave: true, live: { video: 'v', titulo: 't', etapa: 'lendo', ...c.estado() } } } } as never);
+    c.receber(pagina([msg('roda no mac?', 'ana')]));
+    c.por(1);
+    por(false);
+    expect(vistos).toEqual([]);
+    por(true); por(true);
+    expect(vistos).toEqual([{ falas: ['roda no mac?'], parcial: '', original: 'ana', tamanho: 1, lugar: 'baixo', monitor: 0, daLive: true }]);
+    por(true, 'ligada');
+    expect(vistos.at(-1)).not.toHaveProperty('daLive');
+    por(true, 'desligada', 'nao');
+    expect(vistos.at(-1)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
 
 describe('o que é pergunta', () => {
   it.each(['qual modelo vc usa?', 'vc usa qual modelo', 'como instala isso no windows', 'roda no mac?', 'da pra rodar em pc fraco?', 'Vitor, quanto custa o curso?', 'vitor qual o nome da ia', 'pq não usa o cursor?', 'tem como usar com o gemini?', 'funciona na rtx 3060?', 'vale a pena aprender programação em 2027?', 'esse projeto é open source?', 'how do I install it?', 'e o preço, quanto fica?', 'precisa pagar alguma coisa', '@vitormenoli tem versão pra linux?'])('sim: %s', (t) => expect(ehPergunta(t, ['vitor', 'menoli'])).toBe(true));
@@ -125,6 +172,9 @@ describe('os pedidos sem IA', () => {
     ['quem mandou super chat?', false, { fazer: 'apoios' }], ['lê os super chats', true, { fazer: 'apoios' }],
     ['já respondi essa', true, { fazer: 'feita' }], ['pula essa pergunta', true, { fazer: 'tirar' }], ['pula essa pergunta', false, null],
     ['abre o chat', false, { fazer: 'entrar' }],
+    ['esse é o meu canal', true, { fazer: 'meu_canal' }], ['essa live é minha', true, { fazer: 'meu_canal' }], ['esse é o meu canal', false, null], ['esquece o meu canal', false, { fazer: 'esquecer_canal' }], ['esquece meu canal do youtube', true, { fazer: 'esquecer_canal' }],
+    ['mostra a pergunta na tela', true, { fazer: 'mostrar' }], ['coloca as perguntas do chat na tela', false, { fazer: 'mostrar' }], ['põe a pergunta por cima dos programas', true, { fazer: 'mostrar' }], ['mostra a pergunta na tela', false, null],
+    ['tira a pergunta da tela', true, { fazer: 'esconder' }], ['esconde a pergunta da tela', true, { fazer: 'esconder' }], ['tira a pergunta do chat da tela', false, { fazer: 'esconder' }],
   ])('%s (ligada: %s)', (t, ligada, args) => expect(interpretarLive(t, ligada)).toEqual(args && { acao: 'chat_da_live', args }));
   it.each(['assiste esse vídeo https://youtu.be/abcdefghijk', 'me ajuda a planejar a live de sábado', 'cria um título para a live', 'responde o e-mail da Ana', 'lê o arquivo live.txt', 'quando é a próxima live?', 'lembra de abrir a live às 20h', 'para o timer', 'fecha o chat do discord', 'abre o chat com a Ana'])('não é com a live: %s', (t) => expect(interpretarLive(t, true)).toBeNull());
 });

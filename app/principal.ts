@@ -410,7 +410,7 @@ function montarMenu(): void {
     { label: 'Barra rápida', ...(valendo.barra ? { accelerator: teclas.barra } : {}), click: () => barra?.abrir() },
     { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
     // Com a janela fechada na bandeja, a legenda continua por cima dos outros programas.
-    ...(legenda?.ligada ? [{ label: 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
+    ...(legenda?.ligada ? [{ label: legenda.daLive ? 'Tirar a pergunta da tela' : 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
     ...(mao?.ligada ? [{ label: 'Desligar a câmera', click: () => mao?.sair('Câmera desligada.') }] : []),
     ...(maozinha?.ligada ? [{ label: 'Parar de usar a tela', click: () => maozinha?.parar() }] : []),
     ...(navegador?.trabalhando ? [{ label: 'Parar de usar o navegador', click: () => navegador?.parar() }] : []),

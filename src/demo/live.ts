@@ -1,5 +1,5 @@
 import type { PartesDaLive } from '../../nucleo/ferramentas/live';
-import { ChatDaLive, type EstadoDaLive, type MensagemDaLive } from '../../nucleo/live';
+import { ChatDaLive, LIVE, type EstadoDaLive, type MensagemDaLive } from '../../nucleo/live';
 import type { Provedor } from '../../nucleo/provedores/tipos';
 
 const DITAS: ReadonlyArray<readonly [quem: string, texto: string, valor?: string]> = [
@@ -25,6 +25,7 @@ export function liveDaDemo(o: { mudou(e: EstadoDaLive): void; mostrar(): void })
         chat.receber({ mensagens: DITAS.map(([quem, texto, valor], i): MensagemDaLive => ({ id: `d${i}`, autor: quem, quem, texto, em: desde + i, tipo: valor ? 'apoio' : 'texto', ...(valor ? { valor } : {}) })), apagadas: [], banidos: [], acabou: false, proxima: '', espera: 0 });
         mudou();
       },
+      canal: () => null, entrarNoMeu: async () => undefined, config: () => LIVE, guardar: () => undefined, porCima: () => false,
       sair: () => { const havia = chat !== null; chat = null; if (havia) mudou(); return havia; },
     },
   };

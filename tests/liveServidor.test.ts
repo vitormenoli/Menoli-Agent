@@ -8,6 +8,7 @@ import WebSocket from 'ws';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { ferramentaDaLive } from '../nucleo/ferramentas/live';
 import type { Contexto } from '../nucleo/ferramentas/registro';
+import { LIVE, perguntaNaTela, type ConfigDaLive } from '../nucleo/live';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import { Aplicativo } from '../servidor/aplicativo';
@@ -20,15 +21,16 @@ const LINK = 'https://www.youtube.com/live/abcdefghijk';
 const CHAVE = 'chave-de-teste';
 let n = 0;
 const item = (texto: string, autor: string) => ({ id: `m${++n}`, snippet: { type: 'textMessageEvent', authorChannelId: autor, publishedAt: '2027-01-01T15:00:00Z', textMessageDetails: { messageText: texto } }, authorDetails: { channelId: autor, displayName: autor } });
-const VIDEO = { items: [{ snippet: { title: 'Criando um agente ao vivo', channelTitle: 'Vitor Menoli', liveBroadcastContent: 'live' }, liveStreamingDetails: { activeLiveChatId: 'CHAT1', concurrentViewers: '42' } }] };
+const CANAL = 'UCabcdefghijklmnopqrstuv';
+const VIDEO = { items: [{ snippet: { title: 'Criando um agente ao vivo', channelTitle: 'Vitor Menoli', channelId: CANAL, liveBroadcastContent: 'live' }, liveStreamingDetails: { activeLiveChatId: 'CHAT1', concurrentViewers: '42' } }] };
 const erro = (status: number, reason: string, message = '') => new Response(JSON.stringify({ error: { code: status, message, errors: [{ reason }] } }), { status });
 
-function montar(o: { video?: () => unknown; chat?: Array<() => unknown>; chave?: string | null } = {}) {
+function montar(o: { busca?: () => unknown; video?: () => unknown; chat?: Array<() => unknown>; chave?: string | null } = {}) {
   const pedidos: Array<{ url: URL; chave: string | null }> = [], avisos: string[] = [], chat = [...(o.chat ?? [])];
   const buscar = (async (u: string | URL, init?: RequestInit) => {
     const url = new URL(String(u));
     pedidos.push({ url, chave: new Headers(init?.headers).get('x-goog-api-key') });
-    const r = url.pathname.endsWith('/videos') ? (o.video ?? (() => VIDEO))() : (chat.length > 1 ? chat.shift()! : chat[0] ?? (() => ({ items: [], nextPageToken: 'x' })))();
+    const r = url.pathname.endsWith('/search') ? (o.busca ?? (() => ({ items: [{ id: { videoId: 'abcdefghijk' } }] })))() : url.pathname.endsWith('/videos') ? (o.video ?? (() => VIDEO))() : (chat.length > 1 ? chat.shift()! : chat[0] ?? (() => ({ items: [], nextPageToken: 'x' })))();
     if (r instanceof Error) throw r;
     return r instanceof Response ? r : new Response(JSON.stringify(r));
   }) as typeof fetch;
@@ -120,12 +122,27 @@ describe('ler o chat pela API do YouTube', () => {
   });
 });
 
+describe('achar a minha live', () => {
+  const MEU = { id: CANAL, nome: 'Vitor Menoli' };
+  it('sem live no ar, explica o que fazer', async () => {
+    const { live } = montar({ busca: () => ({}) });
+    await expect(live.entrarNoCanal(MEU, new AbortController().signal)).rejects.toThrow(/Não achei nenhuma live pública no ar em Vitor Menoli/);
+    expect(live.estado()).toBeNull();
+  });
+  it('a chave recusada na busca vira uma frase que dá para resolver', async () => {
+    const { live } = montar({ busca: () => erro(403, 'quotaExceeded') });
+    await expect(live.entrarNoCanal(MEU, new AbortController().signal)).rejects.toThrow(ErroFerramenta);
+  });
+});
+
 describe('a ferramenta', () => {
   const ctx = (mais: Partial<Contexto> = {}): Contexto => ({ agora: () => new Date(), sinal: new AbortController().signal, origem: 'comando', pedido: '', conversa: 1, ...mais }) as Contexto;
-  async function pronta(ia: Provedor | null = null, chave = true) {
-    const { live } = montar({ chat: [() => ({ items: [item('roda no mac?', 'ana'), item('vc usa qual modelo?', 'bia'), item('roda no mac?', 'caio')], nextPageToken: 'P' })] }), mostrar = vi.fn();
-    const f = ferramentaDaLive({ chat: () => live.chat, titulo: () => live.assunto, entrar: (l, s) => live.entrar(l, s), sair: () => live.sair(), temChave: () => chave, ia: () => ia && { ia, max: 7000 }, quem: () => ({ nome: 'Menoli', dono: live.dono }), mostrar, mudou: () => undefined });
-    return { live, mostrar, usar: (args: Record<string, string | number>, c = ctx()) => Promise.resolve(f.executar(args, c)) };
+  async function pronta(ia: Provedor | null = null, chave = true, noPc = true) {
+    const { live, pedidos } = montar({ chat: [() => ({ items: [item('roda no mac?', 'ana'), item('vc usa qual modelo?', 'bia'), item('roda no mac?', 'caio')], nextPageToken: 'P' })] }), mostrar = vi.fn();
+    let config: ConfigDaLive = LIVE;
+    const guardar = vi.fn((m: Partial<ConfigDaLive>) => { config = { ...config, ...m }; });
+    const f = ferramentaDaLive({ canal: () => live.deQuem, entrarNoMeu: (s) => live.entrarNoCanal(config.canal!, s), config: () => config, guardar, porCima: () => noPc, chat: () => live.chat, titulo: () => live.assunto, entrar: (l, s) => live.entrar(l, s), sair: () => live.sair(), temChave: () => chave, ia: () => ia && { ia, max: 7000 }, quem: () => ({ nome: 'Menoli', dono: live.dono }), mostrar, mudou: () => undefined });
+    return { live, mostrar, guardar, pedidos, usar: (args: Record<string, string | number>, c = ctx()) => Promise.resolve(f.executar(args, c)) };
   }
   it('entra, lê a próxima, responde e sai', async () => {
     const ia = { passo: async () => ({ texto: 'Roda sim, no Mac com Apple Silicon.', pedidos: [] }) } as unknown as Provedor, { usar, live, mostrar } = await pronta(ia);
@@ -154,6 +171,46 @@ describe('a ferramenta', () => {
     await expect(usar({ fazer: 'entrar', link: LINK })).rejects.toThrow(/Falta a chave/);
     expect(mostrar).toHaveBeenCalledTimes(2);
   });
+  it('guarda o canal uma vez e depois entra na minha live sem link', async () => {
+    const { usar, live, guardar, pedidos } = await pronta();
+    await expect(usar({ fazer: 'meu_canal' })).rejects.toThrow(/Entre na sua live com o link uma vez/);
+    expect((await usar({ fazer: 'entrar' })).texto).toMatch(/^Cole o link da live/);
+    await usar({ fazer: 'entrar', link: LINK });
+    expect((await usar({ fazer: 'meu_canal' })).texto).toBe('Guardei Vitor Menoli como o seu canal. Da próxima vez, diga só "entra na minha live".');
+    expect(guardar).toHaveBeenLastCalledWith({ canal: { id: CANAL, nome: 'Vitor Menoli' } });
+    expect((await usar({ fazer: 'entrar' })).texto).toMatch(/^Já estou lendo o chat/);
+    live.sair();
+    pedidos.length = 0;
+    expect((await usar({ fazer: 'entrar' })).texto).toMatch(/^Entrei na live/);
+    expect(pedidos[0]!.url.pathname).toMatch(/\/search$/);
+    expect(Object.fromEntries(pedidos[0]!.url.searchParams)).toMatchObject({ channelId: CANAL, eventType: 'live', type: 'video' });
+    live.sair();
+    expect((await usar({ fazer: 'esquecer_canal' })).texto).toMatch(/^Esqueci o seu canal/);
+    expect((await usar({ fazer: 'esquecer_canal' })).texto).toBe('Eu não tinha nenhum canal guardado.');
+    expect((await usar({ fazer: 'entrar' })).texto).toMatch(/^Cole o link da live/);
+  });
+  it('a pergunta por cima dos programas: aparece na vez dela, espera a fala e some', async () => {
+    vi.useFakeTimers({ now: Date.now() });
+    const { usar, live } = await pronta({ passo: async () => ({ texto: 'Roda sim.', pedidos: [] }) } as unknown as Provedor), vista = () => perguntaNaTela(live.estado());
+    await usar({ fazer: 'entrar', link: LINK });
+    expect((await usar({ fazer: 'mostrar' })).texto).toMatch(/^Pronto\. Quando você pedir/);
+    expect(vista()).toBeNull();
+    await usar({ fazer: 'responder' });
+    expect(vista()).toEqual({ falas: ['roda no mac?'], parcial: '', original: 'ana e mais 1 pessoa' });
+    expect(live.estado()!.atual).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(vista()).toBeNull();
+    await usar({ fazer: 'proxima' });
+    expect(vista()).toMatchObject({ falas: ['vc usa qual modelo?'], original: 'bia' });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(vista()).not.toBeNull();
+    await usar({ fazer: 'feita' });
+    expect(vista()).toBeNull();
+    expect((await usar({ fazer: 'esconder' })).texto).toBe('Tirei a pergunta da tela.');
+    live.sair();
+    expect(vista()).toBeNull();
+  });
+  it('sem o aplicativo do PC, não promete mostrar por cima dos programas', async () => { const { usar, guardar } = await pronta(null, true, false); await expect(usar({ fazer: 'mostrar' })).rejects.toThrow('Isso só funciona no aplicativo do PC.'); expect(guardar).not.toHaveBeenCalled(); });
   it('pelo celular não abre nada na tela do PC', async () => { const { usar, mostrar, live } = await pronta(); await usar({ fazer: 'entrar', link: LINK }, ctx({ deLonge: true })); expect(mostrar).not.toHaveBeenCalled(); live.sair(); });
 });
 

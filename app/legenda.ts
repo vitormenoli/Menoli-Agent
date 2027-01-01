@@ -24,13 +24,14 @@ export class FaixaDaLegenda {
 
   /** O que a página principal conta. Nulo quando a legenda desliga: a janela some de vez. */
   contar(m: unknown): void {
-    const antes = this.ligada;
+    const antes = this.ligada, eraDaLive = this.daLive;
     this.e = lerFaixa(m);
     this.aplicar();
-    if (antes !== this.ligada) this.f.aoMudar();
+    if (antes !== this.ligada || eraDaLive !== this.daLive) this.f.aoMudar();
   }
 
   get ligada(): boolean { return this.e !== null; }
+  get daLive(): boolean { return this.e?.daLive === true; }
 
   fechar(): void {
     const j = this.j;
