@@ -41,7 +41,7 @@ export function leitorDeTextos(lugares: Lugares, lista: ListaVista, buscar: Busc
     if (!LE.includes(extname(caminho).toLowerCase())) throw new ErroFerramenta('Aqui eu uso só txt, md, csv, docx, pptx e pdf.');
     const texto = await textoDe(caminho);
     if (sinal.aborted) throw new ErroFerramenta('Cancelado.');
-    if (!daParaLer(texto)) throw new ErroFerramenta('Não consegui tirar o texto desse arquivo. Pode estar vazio, protegido por senha ou ser um PDF digitalizado, que é só imagem.');
+    if (!daParaLer(texto)) throw new ErroFerramenta(`Não consegui tirar o texto desse arquivo. Pode estar vazio${/\.pdf$/i.test(caminho) ? ', protegido por senha ou ser um PDF digitalizado, que é só imagem. Nesse caso, pergunte o que quer saber dele, que eu olho as páginas' : ' ou protegido por senha'}.`);
     return { titulo: basename(caminho), texto };
   };
 }

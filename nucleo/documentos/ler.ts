@@ -3,7 +3,7 @@ import { inflar, type Inflar } from './inflar';
 import { comContas, lerPlanilha, mostrar } from './planilha';
 import { abrirEntidades, andarNoXml, atributo, semMarcas, todosOs } from './xml';
 import { partes } from '../marcas';
-import { ErroDeDocumento } from './erro';
+import { ErroDeDocumento, PdfSoDeFotos } from './erro';
 import { textoDePdf } from './pdf';
 import { leitorDePecas } from './zip';
 
@@ -212,7 +212,7 @@ export function lerDocumento(b: Uint8Array, tipo: string, abrir: Inflar = inflar
     if (texto.replace(/[^\p{L}\p{N}]/gu, '').length > 3) return texto;
     let fim = '';
     for (let i = 0; i < b.length; i += 32_768) { fim = fim.slice(-20) + String.fromCharCode.apply(null, b.subarray(i, i + 32_768) as unknown as number[]); if (/\/Encrypt\s/.test(fim)) throw new ErroDeDocumento(SENHA); }
-    throw new ErroDeDocumento('Esse PDF não tem texto por dentro. Deve ser digitalizado, só com a imagem das páginas. Mande um print da página, que imagem eu consigo ver.');
+    throw new PdfSoDeFotos('Esse PDF não tem texto por dentro: deve ser digitalizado, só com a foto das páginas. Mande um print da página, que imagem eu consigo ver.');
   }
   const texto = (tipo === '.docx' ? lerWord : tipo === '.xlsx' ? lerExcel : lerSlides)(b, abrir);
   if (!texto.trim()) throw new ErroDeDocumento('Não achei texto nesse arquivo. Ele pode estar vazio ou quebrado.');

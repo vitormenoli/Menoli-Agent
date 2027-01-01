@@ -87,7 +87,7 @@ function escrever({ t, c }: Lousa, m: Extract<Mudanca, { o: 'texto' }>, [x, y]: 
 }
 
 /** Faz tudo em uma imagem nova. As posições vêm de 0 a 1, sempre na original, então cada corte ou giro também leva os pontos junto. */
-export async function editarImagem(arquivo: Blob, { mudancas, formato }: Edicao): Promise<Blob> {
+export async function editarImagem(arquivo: Blob, { mudancas, formato, qualidade = 0.92 }: Edicao): Promise<Blob> {
   let foto: ImageBitmap;
   try { foto = await createImageBitmap(arquivo); } catch { throw new ErroMidia('Não consegui abrir essa imagem. Tente em PNG ou JPG.'); }
   const [L, A] = [foto.width, foto.height];
@@ -146,6 +146,7 @@ export async function editarImagem(arquivo: Blob, { mudancas, formato }: Edicao)
     else if (m.o === 'largura') tamanho(m.px, h * m.px / w);
     else if (m.o === 'altura') tamanho(w * m.px / h, m.px);
     else if (m.o === 'escala') tamanho(w * m.vezes, h * m.vezes);
+    else if (m.o === 'caber') { const e = Math.min(1, m.px / Math.max(w, h)); tamanho(w * e, h * e); }
   }
   // Setas e letras entram por último, para não girar nem ficar de trás para frente.
   const grossura = Math.max(2, Math.max(l.t.width, l.t.height) / 260);
@@ -170,7 +171,7 @@ export async function editarImagem(arquivo: Blob, { mudancas, formato }: Edicao)
   }
   const tipo = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[formato];
   if (formato === 'jpg') { l.c.globalCompositeOperation = 'destination-over'; l.c.fillStyle = '#fff'; l.c.fillRect(0, 0, l.t.width, l.t.height); }
-  const pronta = await l.t.convertToBlob({ type: tipo, quality: 0.92 }).catch(() => null);
+  const pronta = await l.t.convertToBlob({ type: tipo, quality: qualidade }).catch(() => null);
   if (pronta?.type !== tipo) throw new ErroMidia(`Não consegui salvar em ${formato.toUpperCase()}.`);
   l.t.width = l.t.height = 0;
   return pronta;

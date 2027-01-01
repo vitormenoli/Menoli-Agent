@@ -5,15 +5,18 @@ import { open, opendir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { tudoLiberado } from '../../nucleo/autonomo';
 import { ehACaptura, pediuAPasta } from '../../nucleo/captura';
-import { ErroDeDocumento } from '../../nucleo/documentos/erro';
+import { AVISO_IMAGEM } from '../../nucleo/anexos';
+import { ErroDeDocumento, PdfSoDeFotos } from '../../nucleo/documentos/erro';
 import { lerDocumento } from '../../nucleo/documentos/ler';
 import { esquema } from '../../nucleo/esquema';
-import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
+import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
+import { asPaginas } from '../../nucleo/mexerPdf';
 import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
 import { lerDeUmaVez } from '../deUmaVez';
 import { descomprimir } from '../documentos';
 import { pastaDaVez, soPastas, type Acesso, type Lugares } from '../lugares';
+import { PAGINAS_POR_VEZ, type OlharPdf } from '../pdfDigitalizado';
 import { guardaSegredo } from '../segredo';
 import { ferramentasDeAssunto, ListaVista } from './assunto';
 
@@ -106,11 +109,23 @@ export async function procurarNomes(busca: string, pastas: string[], lugares: Lu
 /** O texto de um arquivo que a pessoa disse pelo nome, sem passar pela IA. */
 export const textoPeloNome = (lugares: Lugares, vista: ListaVista): ReturnType<typeof leitorDeTextos> => leitorDeTextos(lugares, vista, buscar);
 
-export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => []): Ferramenta[] {
+export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => [], olharPdf?: OlharPdf): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso);
     if (!r.existe) throw new ErroFerramenta('Não achei esse arquivo.');
     return r.caminho;
+  };
+  /** Um PDF digitalizado: a IA olha as páginas, algumas de cada vez. */
+  const olharPaginas = async (bytes: Uint8Array, nome: string, ve: boolean, pedaco: readonly [number, number] | null, sinal: AbortSignal): Promise<Resultado> => {
+    if (!ve || !olharPdf) throw new ErroFerramenta('Esse PDF é digitalizado, só com a foto das páginas, e a IA em uso não recebe imagens. Escolha outra em Configurações, na aba Cérebro.');
+    const de = Math.max(1, Math.round(pedaco?.[0] ?? 1)), r = await olharPdf(bytes, de, pedaco && pedaco[1] <= 8 ? pedaco[1] : PAGINAS_POR_VEZ, sinal);
+    if (de > r.total) throw new ErroFerramenta(`Esse PDF tem ${r.total} ${r.total === 1 ? 'página' : 'páginas'}.`);
+    const ultima = Math.max(...r.vistas, ...r.cegas), quais = asPaginas(r.vistas.map((p) => p - 1));
+    return {
+      externo: true, imagens: r.imagens, resumo: nome, legenda: `${nome}: ${quais}, na ordem. ${AVISO_IMAGEM}`,
+      texto: [`${nome} é digitalizado: só tem a foto das páginas. São ${r.total}, e ${quais} ${r.vistas.length === 1 ? 'vem' : 'vêm'} na próxima mensagem. O que não der para ler com certeza, diga que não deu, sem adivinhar.`,
+        ...(r.cegas.length ? [`Não consegui abrir ${asPaginas(r.cegas.map((p) => p - 1))}.`] : []), ...(ultima < r.total ? [`Para continuar, leia de novo com linha ${ultima + 1}: aqui, linha é a página.`] : [])].join('\n'),
+    };
   };
   /** O que ele mesmo criou, do mais novo para o mais antigo, se ainda estiver lá e em lugar liberado. */
   const criado = async (busca: string, acesso: Acesso, serve: (c: string) => boolean = () => true): Promise<string | null> => {
@@ -231,17 +246,22 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       parametros: esquema({ caminho, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),
       deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await achar(String(a.caminho), c), trabalho),
-      executar: async (a, { deposito }) => {
+      executar: async (a, { deposito, origem, sinal }) => {
         const real = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(real)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
         const tipo = extname(real).toLowerCase();
         const pedaco = a.linha !== undefined || a.quantas !== undefined ? [Number(a.linha ?? 1), Number(a.quantas ?? 200)] as const : null;
         if (DOCUMENTO[tipo]) {
           if ((await stat(real)).size > MAX_DOCUMENTO) throw new ErroFerramenta('Esse arquivo é grande demais para eu ler.');
+          const bytes = new Uint8Array(await readFile(real));
           try {
-            const texto = lerDocumento(new Uint8Array(await readFile(real)), DOCUMENTO[tipo], descomprimir);
+            const texto = lerDocumento(bytes, DOCUMENTO[tipo], descomprimir);
             return { externo: true, resumo: basename(real), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
-          } catch (e) { if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message); throw e; }
+          } catch (e) {
+            if (e instanceof PdfSoDeFotos) return olharPaginas(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, sinal);
+            if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message);
+            throw e;
+          }
         }
         if (!LE.has(tipo) && !await pareceTexto(real)) throw new ErroFerramenta(/^\.(?:doc|xls|ppt)$/.test(tipo) ? `Esse é o formato antigo, que eu não abro. Abra o arquivo e salve como ${tipo}x.` : 'Eu leio textos, códigos, Word, Excel, PowerPoint e PDF. Esse tipo de arquivo, não.');
         const f = await open(real, 'r');

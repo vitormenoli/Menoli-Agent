@@ -19,9 +19,11 @@ export type Mudanca =
   | { o: 'espelhar' | 'virar' }
   | { o: 'largura' | 'altura'; px: number }
   | { o: 'escala'; vezes: number }
+  /** O lado maior fica no máximo com isto. Nunca aumenta. */
+  | { o: 'caber'; px: number }
   | { o: 'filtro'; qual: Filtro; /** 1 deixa como está. */ quanto: number };
 
-export interface Edicao { mudancas: Mudanca[]; formato: Formato }
+export interface Edicao { mudancas: Mudanca[]; formato: Formato; /** De 0 a 1, para JPG e WEBP. */ qualidade?: number }
 
 export class ErroDeEdicao extends Error {}
 
@@ -161,6 +163,7 @@ function contar(m: Mudanca): string {
     case 'virar': return 'espelhar de cima para baixo';
     case 'largura': case 'altura': return `deixar com ${m.px} pixels de ${m.o}`;
     case 'escala': return `deixar em ${Math.round(m.vezes * 100)}% do tamanho`;
+    case 'caber': return `deixar com até ${m.px} pixels`;
     case 'filtro': return { brilho: `brilho ${por(m.quanto)}`, contraste: `contraste ${por(m.quanto)}`, saturacao: `cores ${por(m.quanto)}`, preto_e_branco: 'preto e branco', sepia: 'tom de foto antiga', inverter: 'inverter as cores' }[m.qual];
   }
 }

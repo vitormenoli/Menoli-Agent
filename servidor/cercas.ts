@@ -1,5 +1,6 @@
 import { isAbsolute, join, resolve } from 'node:path';
 import type { Args } from '../nucleo/esquema';
+import { lerArquivos } from '../nucleo/mexerPdf';
 import { dentroDaPasta, type CercasDasRegras } from '../nucleo/regras';
 import { caminhoReal, comVigia, pastaDaVez, type Lugares } from './lugares';
 
@@ -10,7 +11,7 @@ const LUGAR = new Set(['caminho', 'pasta', 'origem', 'destino', 'arquivo', 'arqu
 /** Mexem na pasta inteira: a que tem a proibida dentro também conta. */
 const INTEIRAS = new Set(['apagar_arquivo', 'mover_arquivo', 'copiar_arquivo', 'renomear_arquivo', 'mandar_servico', 'chamar_agente']);
 /** Guardam em Imagens, Vídeos ou Músicas sem a pessoa dizer onde. */
-const GUARDAM: Record<string, readonly string[]> = { tirar_print: ['Imagens'], gravar_tela: ['Vídeos'], estudio: ['Imagens', 'Vídeos', 'Músicas'], criar_som: ['Músicas'], fazer_cortes: ['Vídeos'], fala_do_video: ['Vídeos', 'Músicas'], converter_midia: ['Vídeos', 'Músicas', 'Imagens'] };
+const GUARDAM: Record<string, readonly string[]> = { tirar_print: ['Imagens'], gravar_tela: ['Vídeos'], estudio: ['Imagens', 'Vídeos', 'Músicas'], criar_som: ['Músicas'], fazer_cortes: ['Vídeos'], fala_do_video: ['Vídeos', 'Músicas'], converter_midia: ['Vídeos', 'Músicas', 'Imagens'], mexer_pdf: ['Documentos'] };
 const ABSOLUTO = /(?:[a-z]:[\\/]|\\\\|~[\\/]|\/(?:[a-z]\/|mnt\/|home\/|users\/|volumes\/|media\/))[^"'`<>|*?\r\n]*/gi;
 
 const NA_ARVORE = /(?:^|[\s;&|({])(?:rm|del|erase|rd|rmdir|remove-item|ri|move|mv|move-item|mi|ren|rename|rename-item|robocopy|xcopy|cp|copy|copy-item|cpi|tar|7z|zip|compress-archive|rsync|scp|find|findstr|grep|rg|tree|icacls|attrib|takeown|chmod|chown|explorer|code)(?:\.exe)?(?=\s|$)|\s\/s\b|\s-r(?:ecurse)?\b|\s-[a-z]*r[a-z]*\b(?=.*\b(?:ls|dir)\b)/i;
@@ -87,7 +88,7 @@ export function cercasNoDisco(lugares: Lugares, o: { casa: string; /** As pastas
         if (typeof v !== 'string') continue;
         if (campo === 'dados') { let j: unknown = v; try { j = JSON.parse(v); } catch { /* fica o texto */ } ditos.push(...textos(j).flatMap((t) => t.match(ABSOLUTO) ?? [])); continue; }
         if (TEXTO.has(campo)) continue;
-        for (const l of v.split('\n').slice(0, 200)) if (l.trim() && (LUGAR.has(campo) || /[\\/]/.test(l)) && !/^[a-z]+:\/\//i.test(l.trim())) ditos.push(l.trim());
+        for (const l of (campo === 'arquivos' ? lerArquivos(v) : v.split('\n')).slice(0, 200)) if (l.trim() && (LUGAR.has(campo) || /[\\/]/.test(l)) && !/^[a-z]+:\/\//i.test(l.trim())) ditos.push(l.trim());
       }
       if (nome === 'mandar_servico' && !args.pasta) ditos.push(...o.doTrabalhador().slice(0, 1));
       for (const onde of GUARDAM[nome] ?? []) { const l = (await lugares.deCostume()).find((x) => x.nome === onde); if (l) ditos.push(join(l.caminho, 'Menoli')); }

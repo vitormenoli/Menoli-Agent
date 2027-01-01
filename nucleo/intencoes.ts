@@ -23,6 +23,7 @@ import { interpretarHabilidades } from './habilidades';
 import { interpretarSilencios } from './silencios';
 import { interpretarCortes } from './cortes';
 import { interpretarConversao } from './conversao';
+import { interpretarPdf } from './mexerPdf';
 import { interpretarFala } from './falado';
 import { interpretarJogo } from './jogo';
 import { interpretarLegenda } from './legenda';
@@ -317,7 +318,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const edicao = interpretarEdicao(texto);
   if (edicao) return edicao;
 
-  const silencio = interpretarSilencios(texto) ?? interpretarCortes(texto) ?? interpretarFala(texto) ?? interpretarConversao(texto);
+  const silencio = interpretarSilencios(texto) ?? interpretarCortes(texto) ?? interpretarFala(texto) ?? interpretarConversao(texto) ?? interpretarPdf(texto);
   if (silencio) return silencio;
 
   const escritorio = interpretarEscritorio(texto);
