@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  acharModelo, acharModeloDeVideo, argumentosDoEstudio, AUMENTAR, cabe, cabeDito, escolherModelo, escolherModeloDeVideo, formaDaFoto, interpretarEstudio, LeitorDeAndamento, medidas, modeloDeImagem, modeloDeVideo, MODELOS_DE_IMAGEM, MODELOS_DE_VIDEO, motivoDaFalha,
+  acharModelo, acharModeloDeVideo, argumentosDoEstudio, AUMENTAR, cabe, cabeDito, escolherModelo, escolherModeloDeVideo, formaDaFoto, interpretarEstudio, LeitorDeAndamento, medidas, modeloDeImagem, pedeTexto, modeloDeVideo, MODELOS_DE_IMAGEM, MODELOS_DE_VIDEO, motivoDaFalha,
   pesoMb, recomendado, recomendadoDeVideo, recusaDoEstudio, textoDoVideo, TODOS_DO_ESTUDIO, type EstadoDoEstudio, type Forma, type Maquina, type ModeloDeVideo, type PedidoDoEstudio, type TrabalhoDoEstudio,
 } from '../nucleo/atelie';
 import { quadro } from '../nucleo/andamento';
@@ -156,7 +156,28 @@ it('o quadro de tarefas mostra a fila do Estúdio, menos a que um pedido da conv
   expect(r.find((x) => x.id === 'a')!.agora).toContain('50%');
 });
 
+describe('palavras escritas na imagem', () => {
+  it.each(['cartaz com a palavra MENOLI', 'um cartaz escrito Menoli', 'placa com o nome da padaria', 'a poster that says "MENOLI"', 'a neon sign, “ABERTO” in red', 'camiseta com a frase eu amo café', 'letreiro de bar', 'a mug with the text "oi"'])('pede texto: %s', (t) => expect(pedeTexto(t)).toBe(true));
+  it.each(['um gato laranja na lua', 'um escritor no escritório', 'a cat, no text, no words', 'cartaz sem texto', 'without any lettering', 'pôr do sol com palmeiras', 'tela de 27" na mesa', 'um livro de nome antigo'])('não pede: %s', (t) => expect(pedeTexto(t)).toBe(false));
+});
+
 describe('a ferramenta do Estúdio', () => {
+  it('com texto na imagem, troca para quem escreve bem, a não ser que a pessoa tenha dito o modelo', async () => {
+    const fazer = async (tem: string[], a: Args, pedido = 'um cartaz', maquina = RTX) => {
+      const pediu: PedidoDoEstudio[] = [];
+      const { rodar } = montar({ instalados: () => tem as never, medir: async () => maquina, preferido: () => ({ imagem: tem.at(-1)!, video: '', musica: '', efeito: '' }), pedir: (p) => { pediu.push(p); return { t: { id: 'x', estado: 'fila', agora: 'Na fila', feito: 0, vezes: 1, imagens: [] } as never, esperar: async () => false, caminhos: [] }; } });
+      const r = await rodar({ fazer: 'criar', ...a }, { pedido });
+      return [pediu[0]!.modelo, r.texto] as const;
+    };
+    const POSTER = { descricao: 'a poster that says "MENOLI"' };
+    expect(await fazer(['klein4', 'zimage'], POSTER)).toEqual(['klein4', expect.stringContaining('Usei o FLUX.2 klein 4B porque a imagem leva texto')]);
+    expect((await fazer(['klein4', 'zimage'], { descricao: 'a green poster' }, 'um cartaz com a palavra MENOLI'))[0]).toBe('klein4');
+    expect(await fazer(['zimage'], POSTER)).toEqual(['zimage', expect.stringContaining('o FLUX.2 klein 4B escreve melhor')]);
+    expect(await fazer(['klein4', 'zimage'], { ...POSTER, modelo: 'Z-Image' })).toEqual(['zimage', expect.not.stringContaining('escreve melhor')]);
+    expect(await fazer(['klein4', 'zimage'], { descricao: 'a cat' }, 'um gato')).toEqual(['zimage', expect.not.stringContaining('texto')]);
+    expect((await fazer(['klein4', 'sd15'], POSTER, 'um cartaz', { placa: '', placaMb: 0, ramMb: 4096, processador: '' }))[0]).toBe('sd15');
+  });
+
   const feito = (x: Partial<TrabalhoDoEstudio> = {}): TrabalhoDoEstudio => ({ id: 't', fazer: 'criar', titulo: '', modelo: 'klein4', estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, imagens: [{ id: 'i', nome: 'Imagem 1.png' }], ...x });
   const montar = (x: Partial<Atelie> = {}) => {
     const a = {
@@ -183,6 +204,7 @@ describe('a ferramenta do Estúdio', () => {
     expect(r.texto).toContain('seu clique');
     expect(a.mostrar).toHaveBeenCalledWith('modelos');
     expect(a.pedir).not.toHaveBeenCalled();
+    expect((await rodar({ descricao: 'a poster that says "MENOLI"' })).texto).toContain('eu indico o FLUX.2 klein 4B');
   });
   it('na nuvem pede confirmação sempre e avisa que demora e por quê', async () => {
     const { f, rodar } = montar({ nuvem: true, medir: async () => VPS, instalados: () => ['sd15', 'qwen21'], preferido: () => ({ imagem: 'sd15', video: '', musica: '', efeito: '' }) });

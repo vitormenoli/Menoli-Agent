@@ -204,7 +204,7 @@ export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
 
 export type DoCliente =
-  | { tipo: 'entrar'; token: string }
+  | { tipo: 'entrar'; token: string; /** Esta janela sabe passar vídeo para MP4. */ mp4?: boolean }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   | { tipo: 'cancelar' }

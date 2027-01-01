@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AUMENTAR, cabe, cabeDito, duracaoDita, DURACOES, DURACOES_DO_SOM, escolherModelo, escolherModeloDeSom, escolherModeloDeVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, MODELOS_DE_IMAGEM, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, oQueE, recomendado, recomendadoDeSom, recomendadoDeVideo, tipoDo, usoDito, type Criacao, type Duracao, type EstadoDoEstudio, type Forma, type ModeloDoEstudio, type PedidoDaTela, type TrabalhoDoEstudio } from '../../nucleo/atelie';
+import { AUMENTAR, cabe, cabeDito, duracaoDita, DURACOES, DURACOES_DO_SOM, escolherModelo, escolherModeloDeSom, escolherModeloDeVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, melhorParaTexto, MODELOS_DE_IMAGEM, pedeTexto, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, oQueE, recomendado, recomendadoDeSom, recomendadoDeVideo, tipoDo, usoDito, type Criacao, type Duracao, type EstadoDoEstudio, type Forma, type ModeloDoEstudio, type PedidoDaTela, type TrabalhoDoEstudio } from '../../nucleo/atelie';
 import { avisoDaNuvem } from '../../nucleo/ferramentas/atelie';
 import { configurar, enviar, useEstado } from '../estado';
 import { prepararImagem } from '../imagem';
@@ -90,6 +90,7 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
     try { const i = await prepararImagem(f); mudar({ colada: { tipo: 'image/jpeg', dados: i.dados }, mini: i.mini }); } catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui abrir essa imagem.'); }
   };
   const leva = modelo && atelie.tempos[modelo];
+  const escreve = tipo === 'imagem' && ficha && pedeTexto(texto) ? melhorParaTexto(ficha, partida !== null) : null;
   return (
     <div className="criar-imagem">
       <div className="palco-do-estudio">
@@ -127,6 +128,7 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
           {daqui.length > 1 && <label>Modelo <select value={modelo ?? ''} onChange={(e) => configurar({ atelie: { [tipo === 'imagem' ? 'modelo' : tipo]: e.target.value } })}>{daqui.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
           {temIa && <label title="A IA em uso escreve uma descrição mais completa a partir da sua. Vai só o texto."><input type="checkbox" checked={caprichar} onChange={(e) => setCaprichar(e.target.checked)} /> A IA capricha na descrição</label>}
         </div>
+        {escreve && cabe(escreve, atelie.maquina) !== 'nao' && <p className="dica-do-texto" role="status"><span>O {ficha!.nome} costuma errar palavras. O {escreve.nome} escreve melhor.</span><button type="button" onClick={() => (ids.includes(escreve.id) ? configurar({ atelie: { modelo: escreve.id } }) : abrir('modelos'))}>{ids.includes(escreve.id) ? `Usar o ${escreve.nome}` : 'Ver os modelos'}</button></p>}
         <div className="enviar-imagem">
           <small>{ficha ? [leva ? `Leva uns ${tempo(leva * vezes)}.` : '', modeloDeVideo(ficha.id)?.som ? 'Sai com som.' : '', ficha.uso === 'livre' ? '' : usoDito(ficha)].filter(Boolean).join(' ') : !instalados.length ? `Falta baixar um modelo de ${textos.oque}.` : `Nenhum modelo baixado ${video ? 'parte de uma foto' : 'muda fotos'}. Os que fazem isso dizem na aba Modelos.`}{ficha?.credito && <> <Credito m={ficha} /></>}</small>
           {!ficha && <button type="button" onClick={() => abrir('modelos')}>Ver os modelos</button>}

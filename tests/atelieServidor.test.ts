@@ -209,6 +209,24 @@ describe('a fila do Estúdio', () => {
     expect(readFileSync(join(videos(), 'Vídeo 2027-01-01 05h30m07.avi')).equals(AVI)).toBe(true);
   });
 
+  it('ficou em AVI: a próxima janela que souber passa, sem ninguém abrir o Estúdio', async () => {
+    instalar(pasta, 'fast5');
+    e.janelaAbriu();
+    emMp4 = async () => { throw new Error('codec'); };
+    await e.pedir(deVideo()).esperar(semFim(), 20_000);
+    let vezes = 0;
+    emMp4 = async () => { vezes++; throw new Error('codec'); };
+    e.janelaAbriu();
+    await vi.waitFor(() => expect(vezes).toBe(1));
+    await new Promise((ok) => setTimeout(ok, 50));
+    emMp4 = async () => { vezes++; return { pronta: Buffer.from('mp4'), mini: 'm' }; };
+    e.janelaAbriu();
+    await vi.waitFor(() => expect(readdirSync(videos()).map((n) => n.normalize('NFC'))).toEqual(['Vídeo 2027-01-01 05h30m07.mp4']));
+    await new Promise((ok) => setTimeout(ok, 50));
+    e.janelaAbriu();
+    expect(vezes).toBe(2);
+  });
+
   it('parar na hora de passar para MP4 não salva nada', async () => {
     instalar(pasta, 'fast5');
     emMp4 = (_b, sinal) => new Promise((_ok, nao) => { sinal.addEventListener('abort', () => nao(new Error('parou'))); });
@@ -454,6 +472,22 @@ describe('o Estúdio no aplicativo', () => {
     mandar({ tipo: 'falar', id: 'v', texto: 'cria um vídeo de um farol na chuva' });
     await vi.waitFor(() => expect(de('resposta').find((m) => m.id === 'v')?.texto).toContain('criei um vídeo de 5 segundos'), 20_000);
     expect(de('fotos').find((m) => m.id === 'v')!.fotos).toMatchObject([{ mini: MINI, video: true, nome: expect.stringMatching(/^Vídeo .*\.mp4$/) as string }]);
+    janela = null;
+  });
+
+  it('a última janela não sabe passar para MP4: vai para a que sabe, e se ela falhar, para a outra', async () => {
+    const MINI = '/9j/' + 'C'.repeat(60), ordem: string[] = [], outras: WebSocket[] = [];
+    janela = (m) => { if (m.emMp4) ordem.push('calada'); return m.emMp4 ? { pronta: Buffer.from('\0\0\0\x18ftypmp42'), visto: { duracao: 3, largura: 64, altura: 32, de: 0, ate: 3, imagens: [MINI], falas: [], semSom: '' } } : null; };
+    for (const [nome, mp4] of [['sabe', true], ['nao sabe', false]] as const) {
+      const w = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
+      outras.push(w);
+      w.on('message', (x) => { const m = JSON.parse(String(x)) as DoServidor; if (m.tipo === 'abrir_midia' && m.emMp4) { ordem.push(nome); void fetch(`http://127.0.0.1:${porta}/api/midia/${m.id}`, { method: 'POST', headers: { authorization: 'Bearer t', origin: `http://127.0.0.1:${porta}` }, body: JSON.stringify({ erro: 'sem codificador' }) }); } });
+      await new Promise<void>((ok) => { w.once('open', () => { w.send(JSON.stringify({ tipo: 'entrar', token: 't', mp4 })); w.once('message', () => ok()); }); });
+    }
+    mandar({ tipo: 'falar', id: 'v2', texto: 'cria um vídeo de um barco no lago' });
+    await vi.waitFor(() => expect(de('fotos').find((m) => m.id === 'v2')?.fotos).toMatchObject([{ mini: MINI, nome: expect.stringMatching(/\.mp4$/) as string }]), 20_000);
+    expect(ordem).toEqual(['sabe', 'calada']);
+    for (const w of outras) w.close();
     janela = null;
   });
 

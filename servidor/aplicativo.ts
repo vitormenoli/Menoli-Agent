@@ -319,6 +319,8 @@ export class Aplicativo {
   /** Cabe uma mensagem com todos os anexos no limite, até com cada letra ocupando 6 bytes. */
   private readonly ws = new WebSocketServer({ noServer: true, maxPayload: Math.max(MAX_ANEXO * MAX_ANEXOS * 6 + MAX_IMAGEM * MAX_IMAGENS + 256 * 1024, MAX_COPIA * 1.5) });
   private readonly clientes = new Set<WebSocket>();
+  /** O que cada janela disse sobre passar vídeo para MP4. */
+  private readonly sabeMp4 = new WeakMap<WebSocket, boolean>();
   private readonly registro: Registro;
   private readonly servicos: Servicos;
   private readonly equipe: Agentes;
@@ -536,9 +538,12 @@ export class Aplicativo {
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
       temTela: () => [...this.clientes].some((c) => c.readyState === c.OPEN),
-      pedirATela: (m) => {
+      pedirATela: (m, foram) => {
         if (m.tipo === 'soltar_midia') { this.emitir(m); return true; }
-        const janela = [...this.clientes].findLast((c) => c.readyState === c.OPEN);
+        const abertas = [...this.clientes].filter((c) => c.readyState === c.OPEN && !foram?.has(c)).reverse();
+        // Vídeo para MP4: primeiro quem disse que sabe, depois quem não disse nada.
+        const janela = m.emMp4 ? abertas.find((c) => this.sabeMp4.get(c)) ?? abertas.find((c) => this.sabeMp4.get(c) === undefined) : abertas[0];
+        if (janela) foram?.add(janela);
         janela?.send(JSON.stringify(m));
         return janela !== undefined;
       },
@@ -1516,6 +1521,8 @@ export class Aplicativo {
         dentro = true;
         clearTimeout(prazo);
         this.clientes.add(s);
+        if (typeof m.mp4 === 'boolean') this.sabeMp4.set(s, m.mp4);
+        if (m.mp4) this.atelie.janelaAbriu();
         this.verAgentes();
         s.send(JSON.stringify({ tipo: 'retrato', retrato: this.retrato() } satisfies DoServidor));
         for (const pedido of [...this.equipe.cartoes(), ...this.objetivos.cartoes(), ...this.palco.cartoes()]) s.send(JSON.stringify({ tipo: 'confirmacao', pedido } satisfies DoServidor));

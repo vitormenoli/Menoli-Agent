@@ -868,7 +868,7 @@ Ele cria imagens, vídeos, músicas e efeitos sonoros com modelos que rodam na s
 | Stable Diffusion 1.5 | 1,8 GB | O mais leve. Erra mãos, rostos e textos | 4 GB, ou nenhuma | Pode |
 | Stable Diffusion XL | 7,3 GB | Arte e ilustração | 8 GB | Pode |
 | FLUX.2 klein 4B | 7,1 GB | O mais rápido. Também muda fotos | 8 GB | Pode |
-| Z-Image Turbo | 8,1 GB | Fotos reais e texto legível | 8 GB | Pode |
+| Z-Image Turbo | 8,1 GB | Fotos muito reais. Erra palavras escritas | 8 GB | Pode |
 | FLUX.3 Image klein | 7,7 GB | Um dos melhores abertos. Também muda fotos | 8 GB | Pode, se você ou a empresa ganham menos de US$ 5 milhões por ano |
 | Qwen-Image 2.1 Turbo | 14,1 GB | O melhor da lista. Também muda fotos | 12 GB | Não: só estudo e teste |
 
@@ -900,7 +900,7 @@ O primeiro download traz junto o programa que cria, menor que 50 MB. Os de som u
 - **Ou na tela:** escreva, escolha o formato, quantas (até 4) e o modelo. Dá para ver a imagem se formando, pôr outras na fila e parar.
 - **Mudar uma foto:** escolha uma do computador ou clique em **Mudar esta**. A original não muda.
 - **Vídeo:** na tela, troque **Imagem** por **Vídeo**. São 3 ou 5 segundos, deitado, em pé ou quadrado. **Dar movimento** parte de uma imagem pronta, e o vídeo fica do jeito dela.
-- **MP4:** quem monta o arquivo é a janela do Menoli. Se nenhuma estiver aberta, o vídeo fica em AVI e vira MP4 quando você abrir o Estúdio.
+- **MP4:** quem monta o arquivo é a janela do Menoli. Se uma não conseguir, ele tenta a outra. Se nenhuma conseguir, o vídeo fica em AVI e vira MP4 quando abrir uma janela que consiga. Se você fechar o Menoli antes disso, abra o Estúdio.
 - **Música:** escolha **Música** na tela e descreva o estilo. Se o modelo canta, aparece um campo para a letra: use uma sua ou peça na conversa para a IA escrever uma nova. Vazio, sai só instrumental. Não use a letra de uma música que já existe nem imite a voz de um artista: aí não é seu.
 - **Efeito sonoro:** descreva o som, o material e o lugar, como "porta de madeira velha rangendo em um corredor vazio". De 3 a 30 segundos.
 - **Som não toca sozinho:** quando fica pronto, ele espera o seu clique. Sai em WAV, que todo editor de vídeo abre.
@@ -908,6 +908,7 @@ O primeiro download traz junto o programa que cria, menor que 50 MB. Os de som u
 - **O que sai da máquina:** pela tela do Estúdio, a foto não sai. A descrição só vai para a IA em uso se **A IA capricha na descrição** estiver marcado. Pela conversa, vai o que você escreveu e colou, como em qualquer pedido.
 - **Onde fica:** na pasta Menoli, dentro de Imagens, de Vídeos ou de Músicas. "Desfaz" manda para a Lixeira.
 - **Jogo, gravação ou editor aberto:** ele espera fechar, para não travar. **Criar assim mesmo** passa na frente.
+- **Palavras na imagem:** diga o texto entre aspas ou "com a palavra", como em "cria um cartaz com a palavra ABERTO". Se o modelo da vez costuma errar letras e o FLUX.2 klein estiver baixado, ele usa o FLUX.2 e avisa. Se não estiver, sugere. Dizer o modelo no pedido vale mais. Na tela do Estúdio, o modelo só troca com o seu clique.
 - **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista. O de imagem, o de vídeo, o de música e o de efeito são escolhas separadas.
 - **Disco cheio:** em **Pasta dos modelos**, ponha o caminho de uma pasta em outro disco antes de baixar.
 
