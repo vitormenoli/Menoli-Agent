@@ -127,7 +127,7 @@ export function lerMexida(v: unknown): Mexida | null {
 }
 
 const ASSUMIR = /^(?:(?:pode )?deixa? (?:isso )?comigo|deixa? (?:que )?eu (?:faco|mexo|continuo|assumo)(?: (?:isso|ai|aqui|agora))?|(?:eu )?(?:quero |vou )?assum(?:o|ir)(?: (?:o controle|o navegador|o controle do navegador|daqui))?|(?:me )?(?:da|passa) o (?:controle|navegador)(?: (?:pra|para) mim)?)$/;
-const DEVOLVER = /^(?:(?:pronto,? )?(?:pode )?(?:continuar?|seguir|segue)(?: (?:voce|daqui|ai|agora))?|(?:eu )?devolv(?:o|er|i)(?: (?:o controle|o navegador|pra voce|para voce))*|(?:pronto,? )?(?:ja )?(?:fiz|terminei|acabei)(?: (?:aqui|ai|isso))?|pronto|(?:agora )?(?:e )?(?:com voce|sua vez|voce continua))$/;
+const DEVOLVER = /^(?:(?:pronto,? )?(?:pode )?(?:continuar?|seguir|segue)(?: (?:voce|daqui|dai|ai|agora))?|(?:eu )?devolv(?:o|er|i)(?: (?:o controle|o navegador|pra voce|para voce))*|(?:pronto,? )?(?:ja )?(?:fiz|terminei|acabei)(?: (?:aqui|ai|isso))?|pronto|(?:agora )?(?:e )?(?:com voce|sua vez|voce continua))$/;
 /** "Deixa comigo" e "pode continuar", enquanto ele usa o navegador. */
 export function pedidoDeControle(texto: string): 'assumir' | 'devolver' | null {
   if (texto.length > 80) return null;

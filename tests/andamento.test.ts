@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Andamento, quadro, resumoDoQuadro, type DeOnde, type Tarefa } from '../nucleo/andamento';
+import { Andamento, interpretarAcompanhar, mexerNoQuadro, quadro, resumoDoQuadro, type DeOnde, type Tarefa } from '../nucleo/andamento';
+import { ferramentaDeAcompanhar } from '../nucleo/ferramentas/acompanhar';
 import type { DoServidor, Retrato } from '../nucleo/protocolo';
 
 let agora: Date;
@@ -133,5 +134,44 @@ describe('o quadro junta tudo', () => {
     expect(com({ x: 'fora' })).toEqual([]);
     expect(resumoDoQuadro(com({}))).toBe('1 em análise');
     expect(resumoDoQuadro([] as Tarefa[])).toBe('');
+  });
+});
+
+describe('pedir para ver', () => {
+  it.each(['o que você está fazendo?', 'O que voce ta fazendo agora', 'mostra as suas tarefas', 'quero ver o que você está fazendo', 'como andam as suas tarefas?', 'abre o quadro de tarefas'])('"%s" abre as tarefas', (t) => { expect(interpretarAcompanhar(t)).toEqual({ acao: 'acompanhar', args: { ver: 'tarefas' } }); });
+  it.each(['quero ver o seu navegador', 'mostra o seu navegador ao vivo', 'deixa eu ver o navegador do menoli'])('"%s" abre o navegador', (t) => { expect(interpretarAcompanhar(t)).toEqual({ acao: 'acompanhar', args: { ver: 'navegador' } }); });
+  it.each(['mostra as minhas tarefas', 'quais são as tarefas de hoje?', 'abre o navegador', 'o que você está fazendo com a minha planilha de gastos?', 'o que os agentes estão fazendo?', 'cria uma tarefa para amanhã'])('"%s" é outra coisa', (t) => { expect(interpretarAcompanhar(t)).toBeNull(); });
+  it('usa o nome que a pessoa deu', () => { expect(interpretarAcompanhar('quero ver o navegador da Lia', 'Lia')).toMatchObject({ args: { ver: 'navegador' } }); });
+});
+
+describe('a ferramenta', () => {
+  const t = (mais: Partial<Tarefa>): Tarefa => ({ id: '1', tipo: 'pedido', titulo: 'cria o site', estado: 'andamento', agora: 'Criando index.html', inicio: '2027-01-01T07:00:00Z', ...mais });
+  const usar = async (ver: string, tarefas: Tarefa[], navegador = true) => { const mostrar = vi.fn(); const r = await ferramentaDeAcompanhar({ tarefas: () => tarefas, mostrar, navegador: () => navegador }).executar({ ver }, { pedido: '' } as never); return { ...r, abriu: mostrar.mock.calls.flat() as string[] }; };
+  it('abre a tela e conta primeiro o que espera a pessoa', async () => {
+    const r = await usar('tarefas', [t({}), t({ id: '2', titulo: 'apaga a pasta', estado: 'esperando', agora: 'Apagar?' })]);
+    expect(r).toMatchObject({ abriu: ['tarefas'], texto: '1 em andamento e 1 esperando você. apaga a pasta: Apagar?.' });
+    expect(r.paraIa).toContain('Em andamento: cria o site (agora: Criando index.html)');
+  });
+  it('sem nada andando, diz isso e não inventa', async () => {
+    expect(await usar('tarefas', [])).toMatchObject({ texto: 'Não estou fazendo nada agora.' });
+    expect((await usar('tarefas', [t({ estado: 'concluida', fim: '2027-01-01T07:01:00Z', agora: '' })])).texto).toMatch(/já terminei está na tela/);
+  });
+  it('onde não existe navegador, mostra as tarefas', async () => {
+    expect((await usar('navegador', [])).abriu).toEqual(['navegador']);
+    expect((await usar('navegador', [], false)).abriu).toEqual(['tarefas']);
+  });
+});
+
+describe('os botões do quadro', () => {
+  it('param, marcam como vista e limpam só o que acabou', () => {
+    comecar('1', 'um');
+    const outras = (): Tarefa[] => [...quadro({ equipe: { agentes: [], trabalhos: [] }, servicos: [], comandos: [], corte: null, andamento: a.estado() } as unknown as Retrato), { id: 's1', tipo: 'servico', titulo: 's', estado: 'concluida', agora: '', inicio: '' } as unknown as Tarefa, { id: 's2', tipo: 'servico', titulo: 's', estado: 'andamento', agora: '', inicio: '' } as unknown as Tarefa];
+    mexerNoQuadro(a, { tipo: 'quadro', fazer: 'parar', id: 'nao-existe' }, outras); expect(parar).not.toHaveBeenCalled();
+    mexerNoQuadro(a, { tipo: 'quadro', fazer: 'parar', id: '1' }, outras); expect(parar).toHaveBeenCalledTimes(1);
+    mexerNoQuadro(a, { tipo: 'quadro', fazer: 'olhei', id: 'x' }, outras);
+    for (const id of [7, '', 'a'.repeat(101), undefined]) mexerNoQuadro(a, { tipo: 'quadro', fazer: 'olhei', id } as never, outras);
+    mexerNoQuadro(a, { tipo: 'quadro', fazer: 'limpar' }, outras);
+    expect(a.estado().marcas).toEqual({ x: 'olhada', s1: 'fora' });
+    expect(pedidos()).toHaveLength(1);
   });
 });

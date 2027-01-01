@@ -14,8 +14,8 @@ const linha = (t: Tarefa): string => `- ${ESTADOS_DO_QUADRO.find((e) => e.estado
 
 export function ferramentaDeAcompanhar(f: FontesDeAcompanhar): Ferramenta {
   return {
-    nome: 'acompanhar', titulo: 'Mostrar o que estou fazendo', grupo: 'ajustes', nivel: 'livre', soLeitura: true, quieta: true,
-    descricao: 'Abre a tela com as suas tarefas (em andamento, esperando a pessoa, concluídas) ou com o seu navegador ao vivo, e diz em que pé estão.',
+    nome: 'acompanhar', titulo: 'Acompanhar', grupo: 'ajustes', nivel: 'livre', soLeitura: true, quieta: true,
+    descricao: 'Abre a tela com o que você está fazendo e em que pé está, ou o seu navegador ao vivo.',
     parametros: esquema({ ver: { type: 'string', description: 'O que abrir', enum: ['tarefas', 'navegador'] } }, ['ver']),
     executar: async (a, ctx) => {
       const ver = a.ver === 'navegador' && f.navegador() ? 'navegador' : 'tarefas';

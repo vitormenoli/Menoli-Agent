@@ -1,6 +1,6 @@
 import type { TrabalhoDeAgente } from './agentes';
 import type { Etapa } from './etapas';
-import type { DoServidor, Retrato } from './protocolo';
+import type { DoCliente, DoServidor, Retrato } from './protocolo';
 import { normalizar } from './texto';
 import type { AgenteId, Servico } from './tipos';
 
@@ -179,6 +179,13 @@ export function interpretarAcompanhar(texto: string, nome = 'menoli'): { acao: '
   if (new RegExp(`^${ver} (?:o )?(?:seu navegador|navegador d[oa] (?:${quem}|menoli)) (?:ao vivo|aqui|na tela|trabalhando)$|^(?:quero|deixa eu|posso|da pra|da para) (?:ver|acompanhar) (?:o )?(?:seu navegador|navegador d[oa] (?:${quem}|menoli)|(?:o )?que voce (?:esta|ta) fazendo no (?:seu )?navegador)$`).test(n)) return { acao: 'acompanhar', args: { ver: 'navegador' } };
   const tarefas = new RegExp(`^${ver} (?:as )?(?:suas tarefas|tarefas d[oa] (?:${quem}|menoli)|(?:suas )?tarefas em andamento|(?:o )?quadro de tarefas|(?:a )?tela (?:de )?acompanhar|(?:o )?que (?:voce )?(?:esta|ta) (?:fazendo|em andamento))(?: agora| ao vivo)?$`);
   return tarefas.test(n) || /^(?:o )?que (?:e que )?(?:voce (?:esta|ta) fazendo|(?:esta|ta) em andamento)(?: agora| neste momento| no momento| ai)?$|^(?:em que pe|como) (?:estao|tao|andam) as suas tarefas$/.test(n) ? { acao: 'acompanhar', args: { ver: 'tarefas' } } : null;
+}
+
+/** O que a pessoa clicou no quadro. */
+export function mexerNoQuadro(a: Andamento, m: Extract<DoCliente, { tipo: 'quadro' }>, tarefas: () => Tarefa[]): void {
+  if (m.fazer === 'limpar') return a.limpar(tarefas().filter((t) => t.tipo !== 'pedido' && !aberta(t.estado)).map((t) => t.id));
+  if (typeof m.id !== 'string' || !m.id || m.id.length > 100) return;
+  if (m.fazer === 'olhei') a.olhou(m.id); else if (m.fazer === 'parar') a.parar(m.id);
 }
 
 /** "2 em andamento e 1 esperando você", para a voz e para o botão. */

@@ -72,7 +72,7 @@ import { ImpressoraDoPc, type TirarPrint } from './print';
 import { gravadorAberto, WebcamDoPc } from './webcam';
 import { MaozinhaDoPc } from './maozinha';
 import { NavegadorDoPc, type QuemVe } from './navegador';
-import { aberta, Andamento, quadro, type PedidoNoQuadro } from '../nucleo/andamento';
+import { Andamento, mexerNoQuadro, quadro, type PedidoNoQuadro } from '../nucleo/andamento';
 import { COR_DO_TEMA, lerMexida } from '../nucleo/navegador';
 import { ferramentaDeAcompanhar } from '../nucleo/ferramentas/acompanhar';
 import { ferramentasDoNavegador } from '../nucleo/ferramentas/navegador';
@@ -1663,10 +1663,7 @@ export class Aplicativo {
         return this.palco.tirar(m.id);
       }
       case 'quadro':
-        if (m.fazer === 'limpar') return this.andamento.limpar(quadro(this.retrato()).filter((t) => t.tipo !== 'pedido' && !aberta(t.estado)).map((t) => t.id));
-        if (!texto(m.id, 100)) return;
-        if (m.fazer === 'olhei') return this.andamento.olhou(m.id);
-        return void this.andamento.parar(m.id);
+        return mexerNoQuadro(this.andamento, m, () => quadro(this.retrato()));
       case 'navegador':
         switch (m.fazer) {
           case 'ver': return this.navegador.ver(tela);
@@ -1875,7 +1872,7 @@ export class Aplicativo {
   private contando(por: NonNullable<PedidoNoQuadro['por']>, falar: (m: DoServidor) => void, criar: (emitir: (m: DoServidor) => void) => Assistente): Assistente {
     const cena = `${por}-${++this.cenas}`;
     const a: Assistente = criar((m) => {
-      if (a) this.andamento.ouvir(m, { cena, pedido: a.pedidoDeAgora, parou: a.parou, passageira: a.temporaria, por, parar: () => a.cancelar() });
+      this.andamento.ouvir(m, { cena, pedido: a.pedidoDeAgora, parou: a.parou, passageira: a.temporaria, por, parar: () => a.cancelar() });
       falar(m);
     });
     return a;

@@ -255,6 +255,14 @@ describe('o navegador trabalhando com a IA', () => {
     nav.receber({ fazer: 'parar' });
     expect(feito).not.toContain('parar da conversa da frente');
   });
+  it('a pessoa assume no meio: o gesto seguinte não acontece, e a IA recebe a página como ela deixou', async () => {
+    aoClicar = () => { aoClicar = () => undefined; void nav.assumir(); setTimeout(() => { paginas['https://loja.com/']!.texto = 'Cupom aplicado pela pessoa'; void nav.devolver(); }, 30); };
+    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['clicar', { alvo: 3, o_que: 'ver' }], ['escrever', { alvo: 1, texto: 'b' }]), pronto('O cupom entrou.'));
+    expect(maos()).toEqual(['ir https://loja.com/', 'clicar Carrinho']);
+    expect(vista()).toContain('Cupom aplicado pela pessoa');
+    expect(fala()).toBe('O cupom entrou.');
+    expect(pedidos).toHaveLength(3);
+  });
   it('IA sem olhos recebe a página só em texto', async () => {
     cfg({ cerebro: 'codex' });
     await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), pronto());
