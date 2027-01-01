@@ -1,4 +1,5 @@
 import { linguaDe } from './cores';
+import { diagramaDaCerca } from './diagrama';
 
 /** O Markdown que as IAs usam nas respostas, em pedaços para a tela desenhar. Nada vira HTML: o que não é reconhecido continua texto. */
 export type Trecho =
@@ -9,7 +10,7 @@ export interface ItemDaLista { nivel: number; /** O número escrito, quando a li
 export type Parte =
   | { tipo: 'paragrafo' | 'citacao'; trechos: Trecho[] }
   | { tipo: 'titulo'; nivel: number; trechos: Trecho[] }
-  | { tipo: 'codigo'; texto: string; /** Só quando dá para colorir. */ lingua?: string }
+  | { tipo: 'codigo'; texto: string; /** Só quando dá para colorir. */ lingua?: string; /** O texto em Mermaid que dá para desenhar. */ diagrama?: string; /** Um diagrama que ainda está chegando. */ chegando?: true }
   | { tipo: 'lista'; itens: ItemDaLista[] }
   | { tipo: 'tabela'; cabeca: Trecho[][]; linhas: Trecho[][][] }
   | { tipo: 'linha' };
@@ -94,8 +95,10 @@ export function partes(texto: string): Parte[] {
       // Sem o fechamento, ainda está chegando: mostra o que já veio.
       while (++i < linhas.length && !linhas[i]!.trimStart().startsWith(cerca[1]!)) dentro.push(linhas[i]!);
       const codigo = dentro.join('\n').replace(/^\n+|\s+$/g, '');
-      const lingua = dentro[0] === resto ? '' : linguaDe(resto);
-      if (codigo) saida.push({ tipo: 'codigo', texto: codigo, ...(lingua ? { lingua } : {}) });
+      const naCerca = dentro[0] === resto;
+      const lingua = naCerca ? '' : linguaDe(resto);
+      const diagrama = naCerca || lingua ? '' : diagramaDaCerca(resto, codigo);
+      if (codigo) saida.push({ tipo: 'codigo', texto: codigo, ...(lingua ? { lingua } : {}), ...(diagrama ? { diagrama, ...(i < linhas.length ? {} : { chegando: true as const }) } : {}) });
       const depois = linhas[i]?.trimStart().slice(cerca[1]!.length).trim();
       if (depois) solto.push(depois);
       continue;

@@ -259,7 +259,7 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
   return [
     {
       ...base, autonoma: 'sempre', nome: 'criar_arquivo', titulo: 'Criar arquivo',
-      descricao: 'Cria um arquivo de texto, de código, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) ou PDF (.pdf). Nunca substitui: se o nome existir, usa outro. Nesses quatro, escreva o conteúdo em Markdown, sem HTML. Planilha: uma tabela para cada título, que vira uma aba; conta começa com =, como =SOMA(B2:B9). Slides: um título # para cada slide, e "Notas:" para o que só quem apresenta vê.',
+      descricao: 'Cria um arquivo de texto, de código, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) ou PDF (.pdf). Nunca substitui: se o nome existir, usa outro. Nesses quatro, escreva o conteúdo em Markdown, sem HTML. Planilha: uma tabela para cada título, que vira uma aba; conta começa com =, como =SOMA(B2:B9). Slides: um título # para cada slide, e "Notas:" para o que só quem apresenta vê. Um bloco ```mermaid vira diagrama no PDF e no Word.',
       parametros: esquema({ caminho, conteudo: { type: 'string', description: 'Texto completo do arquivo', maxLength: 200_000 } }, ['caminho']),
       exige: executavel('caminho'),
       deUmaVez: async (a, c, trabalho) => mudarDeUmaVez(await novoTexto(a, c), trabalho),

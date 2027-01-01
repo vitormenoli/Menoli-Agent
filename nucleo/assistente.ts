@@ -138,7 +138,7 @@ export interface AoVivoNoAssistente {
   fim(): void;
 }
 
-const instrucaoDoTerminal = (pasta: string): string => `A pessoa escreve de um terminal, com o comando "menoli", e lê a resposta nele. Responda em texto simples, sem tabela nem negrito, e só com o que ela precisa.${pasta ? ` Ela está na pasta ${pasta}: "aqui", "esta pasta" e "este projeto" são ela. Use caminhos completos a partir dela.` : ''}`;
+const instrucaoDoTerminal = (pasta: string): string => `A pessoa escreve de um terminal, com o comando "menoli", e lê a resposta nele. Responda em texto simples, sem tabela nem negrito, e só com o que ela precisa. Diagrama pode: o terminal desenha com letras.${pasta ? ` Ela está na pasta ${pasta}: "aqui", "esta pasta" e "este projeto" são ela. Use caminhos completos a partir dela.` : ''}`;
 const AO_VIVO = 'Esta conversa é por voz, ao vivo, e a pessoa ouve você na hora. Quando uma ação precisa de confirmação, o app mostra um cartão e a pessoa responde com um clique: dizer "sim" em voz alta não vale, então peça para ela clicar. Nesta conversa você não consegue ver a tela dela. Quando ela se despedir ou mandar parar, use encerrar_conversa.';
 const MAX_PASSOS = 20;
 const MAX_PASSOS_AUTONOMO = 60;

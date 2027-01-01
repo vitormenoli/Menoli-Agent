@@ -323,6 +323,19 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 - Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
 - Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
 - No celular ele lê os documentos que você anexa. Criar é no PC.
+- Um [diagrama](#diagramas) entra desenhado no PDF. No Word e nos slides ele vai feito de letras, que você pode mudar.
+
+### Diagramas
+
+Fluxograma, mapa mental, linha do tempo, organograma, cronograma, pizza: peça, e ele desenha na conversa, nas cores do seu tema.
+
+- "faz um fluxograma de como eu edito um vídeo", "um mapa mental do meu canal", "linha do tempo da corrida espacial", "me explica com um desenho como funciona o login".
+- **Ampliar** abre o desenho em uma janela com zoom. **Salvar imagem** guarda em PNG, e **Ver o texto** mostra o código em [Mermaid](https://mermaid.js.org), que abre no GitHub, no Notion e no Obsidian.
+- Para mudar, peça: "põe uma etapa de revisão antes de publicar". Ele refaz o desenho.
+- "Salva esse diagrama em um PDF na área de trabalho" cria o arquivo com o desenho dentro.
+- No [terminal](#o-comando-menoli), ele desenha com letras. Com a saída indo para um arquivo, vai o texto do diagrama.
+- O desenho é feito no seu aparelho, sem internet. É só uma imagem: link, foto ou código que alguém esconda dentro do texto não abre nem roda.
+- No celular dá para ver e ampliar. Salvar a imagem é no PC.
 
 ### Conversas
 

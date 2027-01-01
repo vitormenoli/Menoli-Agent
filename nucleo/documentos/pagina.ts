@@ -25,14 +25,17 @@ function lista(itens: Extract<Parte, { tipo: 'lista' }>['itens']): string {
 }
 
 const NUMERO = /^(?:R\$\s?)?-?[\d.,]+\s?%?$|^$|^-$/;
-/** Markdown vira a página que o aplicativo imprime em PDF. Nada aqui busca fora: sem imagem, sem fonte da internet e sem código. */
-export function fazerPagina(texto: string, nome: string): string {
+/**
+ * Markdown vira a página que o aplicativo imprime em PDF. Nada aqui busca fora: sem imagem, sem fonte da internet e sem código.
+ * `diagramas` traz o desenho pronto de cada bloco de Mermaid.
+ */
+export function fazerPagina(texto: string, nome: string, diagramas: ReadonlyMap<string, string> = new Map()): string {
   const corpo = partes(texto).map((p): string => {
     switch (p.tipo) {
       case 'titulo': return `<h${p.nivel}>${corrido(p.trechos)}</h${p.nivel}>`;
       case 'paragrafo': return `<p>${corrido(p.trechos)}</p>`;
       case 'citacao': return `<blockquote>${corrido(p.trechos)}</blockquote>`;
-      case 'codigo': return `<pre>${escapar(p.texto)}</pre>`;
+      case 'codigo': { const d = diagramas.get(p.diagrama ?? ''); return d ? `<figure>${d}</figure>` : `<pre>${escapar(p.texto)}</pre>`; }
       case 'linha': return '<hr>';
       case 'lista': return lista(p.itens);
       case 'tabela': {
@@ -49,6 +52,7 @@ body>:first-child{margin-top:0}p{margin:0 0 .7em;orphans:2;widows:2}ul,ol{margin
 .conferir{list-style:none;margin-left:-1.4em}a{color:#${COR.link}}
 table{width:100%;border-collapse:collapse;margin:.4em 0 1em;font-size:10pt}th,td{border:1px solid #${COR.borda};padding:.35em .6em;text-align:left;vertical-align:top}th{background:#${COR.fundo};color:#${COR.titulo}}tr{break-inside:avoid}.d{text-align:right;white-space:nowrap}thead{display:table-header-group}
 blockquote{margin:.6em 0 1em;padding:.1em 0 .1em .9em;border-left:3px solid #${COR.forte};color:#4B5563;font-style:italic}
+figure{margin:.6em 0 1.1em;text-align:center;break-inside:avoid}figure svg{max-width:100%;max-height:23cm;height:auto}
 code,pre{font:9.5pt/1.45 Consolas,"Cascadia Mono",Menlo,"DejaVu Sans Mono",monospace;background:#F3F4F6}code{padding:.05em .3em;border-radius:3px}pre{padding:.7em .9em;border-radius:4px;white-space:pre-wrap;margin:.4em 0 1em}
 hr{border:0;border-top:1px solid #${COR.borda};margin:1.2em 0}</style></head><body>
 ${corpo}
