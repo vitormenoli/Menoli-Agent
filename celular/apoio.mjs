@@ -126,17 +126,21 @@ export async function mandarNoPc(js, c, endereco, foto) {
 }
 
 /** Um teste que falha conta o motivo e deixa os outros seguirem. */
-export function contagem(depoisDaFalha) {
+/** O `deNovo` diz quando a culpa foi do aparelho simulado, e não do Menoli: só então o teste roda mais uma vez. */
+export function contagem(depoisDaFalha, deNovo) {
   const feitos = [];
+  const teste = async (nome, f, repetido = false) => {
+    const comecou = Date.now();
+    try { await f(); feitos.push(true); console.log(`ok    ${nome} (${((Date.now() - comecou) / 1000).toFixed(1)} s)`); } catch (e) {
+      const motivo = repetido ? null : deNovo?.();
+      console.log(`${motivo ? `${motivo}, e eu repito uma vez:` : 'FALHA'} ${nome}\n      ${e.message}`);
+      await depoisDaFalha(feitos.length + 1).catch(() => undefined);
+      if (motivo) return teste(nome, f, true);
+      feitos.push(false);
+    }
+  };
   return {
-    async teste(nome, f) {
-      const comecou = Date.now();
-      try { await f(); feitos.push(true); console.log(`ok    ${nome} (${((Date.now() - comecou) / 1000).toFixed(1)} s)`); } catch (e) {
-        feitos.push(false);
-        console.log(`FALHA ${nome}\n      ${e.message}`);
-        await depoisDaFalha(feitos.length).catch(() => undefined);
-      }
-    },
+    teste,
     sair() {
       const bons = feitos.filter(Boolean).length;
       console.log(`\n${bons} de ${feitos.length} passaram.`);

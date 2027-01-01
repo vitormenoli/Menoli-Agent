@@ -63,7 +63,7 @@ final class Tela: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private func ligar() {
         ponte.quando("sobre") { [unowned self] _, r in
             self.avisos.podeMostrar { avisos in
-                var s: Args = ["app": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", "sistema": "iphone", "versao": "iOS \(UIDevice.current.systemVersion)",
+                var s: Args = ["app": Bundle.main.object(forInfoDictionaryKey: "MenoliVersao") as? String ?? "", "sistema": "iphone", "versao": "iOS \(UIDevice.current.systemVersion)",
                                "microfone": Voz.podeOuvir, "avisos": avisos, "horaCerta": true, "mao": "nao_existe", "ouvido": Voz.temOuvido]
                 #if DEBUG
                 s["teste"] = true

@@ -83,8 +83,72 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build:celular
+
+      - name: Build
+        working-directory: celular/android
+        run: JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon :app:assembleRelease
+
+      # A chave fica com o dono. Sem ela aqui, o pacote sai separado, para ele assinar no próprio computador e enviar.
+      - name: Sign
+        id: assinar
+        env:
+          CHAVE: ${{ secrets.MENOLI_ANDROID_PEM }}
+        run: |
+          mkdir pronto
+          cru=celular/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if [ -z "$CHAVE" ]; then cp "$cru" pronto/android-sem-assinatura.apk; echo "nome=android-sem-assinatura" >> "$GITHUB_OUTPUT"; exit; fi
+          umask 077; printf '%s\n' "$CHAVE" > "$RUNNER_TEMP/chave.pem"
+          node scripts/assinar-apk.mjs assinar "$RUNNER_TEMP/chave.pem" "$cru" pronto/Menoli-Android.apk
+          rm "$RUNNER_TEMP/chave.pem"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs pronto/Menoli-Android.apk
+          echo "nome=Menoli-Android.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.assinar.outputs.nome }}
+          path: pronto/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Sem assinatura: quem instala assina com a própria conta da Apple.
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build:celular
+      - run: bash celular/ios/montar.sh aparelho
+      - run: mkdir pronto && cp celular/ios/saida/Menoli-*.ipa pronto/Menoli-iPhone.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Menoli-iPhone.ipa
+          path: pronto/
+          retention-days: 1
+          if-no-files-found: error
+
   publicar:
-    needs: pacote
+    needs: [pacote, android, iphone]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -95,6 +159,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: pronto
+          pattern: Menoli-*
           merge-multiple: true
 
       - name: Publish
@@ -102,6 +167,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd pronto && sha256sum Menoli-* | tee SHA256SUMS.txt)
-          awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' docs/NOVIDADES.md > notas.md
+          versao="${GITHUB_REF_NAME#v}"
+          # v0.5.0-beta.1 usa as novidades da 0.5.0. Quem tem a versão normal não recebe aviso, e o site não muda.
+          awk -v v="## ${versao%%-*}" '$0==v{f=1;next} /^## /{f=0} f' docs/NOVIDADES.md > notas.md
           test -s notas.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Menoli ${GITHUB_REF_NAME#v}" --notes-file notas.md pronto/*
+          case "$versao" in *-*) tipo=--prerelease ;; *) tipo=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag "$tipo" --title "Menoli $versao" --notes-file notas.md pronto/*

@@ -127,6 +127,14 @@ jobs:
           SEM_3D: ${{ matrix.api == 34 && '1' || '' }}
         run: node celular/android/testar.mjs fotos-android
 
+      # O pacote publicado não é o dos testes: outra montagem, outra assinatura. A chave daqui é de mentira.
+      - name: Install and update the signed package
+        if: matrix.api == 36
+        timeout-minutes: 8
+        run: |
+          (cd celular/android && JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon -q :app:assembleRelease)
+          node celular/android/testar-assinado.mjs fotos-android
+
       - name: Pictures
         if: always()
         run: |

@@ -85,7 +85,7 @@ final class Rede: NSObject, URLSessionDataDelegate {
         q.httpShouldHandleCookies = false
         if publico { q.timeoutInterval = 20 }
         if let espera = a["espera"] as? Double, espera > 0 { q.timeoutInterval = espera / 1000 }
-        q.setValue("Menoli/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")", forHTTPHeaderField: "User-Agent")
+        q.setValue("Menoli/\(Bundle.main.object(forInfoDictionaryKey: "MenoliVersao") as? String ?? "")", forHTTPHeaderField: "User-Agent")
         for (nome, valor) in a["cabecalhos"] as? [String: String] ?? [:] where !["host", "content-length"].contains(nome.lowercased()) { q.setValue(try comChave(valor, url), forHTTPHeaderField: nome) }
         if let corpo = a["corpo"] as? String { q.httpBody = Data(corpo.utf8) }
         return q

@@ -86,6 +86,17 @@ function travou() {
   return motivo || inicio >= 0 ? `      Parou de responder: ${motivo ?? ''}\n${linhas.slice(inicio, inicio + 45).filter((l) => /^"main"|^ +(at|native|- )/.test(l)).join('\n')}` : '      O Android não anotou nenhuma parada.';
 }
 
+/** O Alvo é só o formulário que o teste usa. Em uma máquina lenta, o Android às vezes o fecha no meio. */
+let jaTravou = '';
+const alvoTravou = () => {
+  try {
+    const r = sh('dumpsys activity lastanr-traces'), quem = /^.*Subject:.*$/m.exec(r)?.[0] ?? '';
+    if (!quem.includes(`${ALVO}/`) || quem === jaTravou) return null;
+    jaTravou = quem;
+    return 'O formulário do teste travou';
+  } catch { return null; }
+};
+
 // ------------------------------------------------------------ os testes
 
 const { teste, sair } = contagem(async (n) => {
@@ -99,7 +110,7 @@ const { teste, sair } = contagem(async (n) => {
   ia.roteiro = [];
   await enviar({ tipo: 'cancelar' });
   await abrirMenoli();
-});
+}, alvoTravou);
 
 const sdk = Number(sh('getprop ro.build.version.sdk'));
 console.log(`Android ${sh('getprop ro.build.version.release')} (${sdk}), navegador interno ${(/versionName=(\S+)/.exec(sh('dumpsys package com.google.android.webview')) ?? [])[1]}`);

@@ -10,3 +10,6 @@ instalador/
 .DS_Store
 .claude/
 dist-celular/
+
+# A chave que assina o Android fica só com o dono.
+*.pem
