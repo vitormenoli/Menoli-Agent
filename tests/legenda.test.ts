@@ -238,6 +238,14 @@ describe('faixa por cima dos outros programas', () => {
     f.contar(null); f.contar(null);
     expect([aoMudar.mock.calls.length, f.ligada]).toEqual([2, false]);
   });
+  it('a bandeja sabe quando o que está na tela é a pergunta da live', () => {
+    f.contar(texto); f.contar({ ...texto, daLive: true });
+    expect([aoMudar.mock.calls.length, f.daLive]).toEqual([2, true]);
+    f.contar(null);
+    expect([aoMudar.mock.calls.length, f.daLive]).toEqual([3, false]);
+    expect(lerFaixa({ ...texto, daLive: true })).toHaveProperty('daLive', true);
+    expect(lerFaixa({ ...texto, daLive: 'x' })).not.toHaveProperty('daLive');
+  });
   it('confere o que chega e nunca sai do monitor', () => {
     expect(lerFaixa('x')).toBeNull();
     expect(lerFaixa({ falas: [1, 'a', '', 'b'.repeat(999), 'c', 'd'], tamanho: 'x', monitor: -4, lugar: 'x' })).toEqual({ falas: ['b'.repeat(321), 'c', 'd'], parcial: '', original: '', tamanho: 1, lugar: 'baixo', monitor: 0 });

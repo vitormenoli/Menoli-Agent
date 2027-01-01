@@ -804,6 +804,7 @@ export class Aplicativo {
       }),
       ferramentaDaLive({
         chat: () => this.live.chat, titulo: () => this.live.assunto, entrar: (link, sinal) => this.live.entrar(link, sinal), sair: () => this.live.sair(), temChave: () => Boolean(this.chaveDoYoutube()),
+        canal: () => this.live.deQuem, entrarNoMeu: (sinal) => this.live.entrarNoCanal(deposito.ler().config.live.canal!, sinal), config: () => deposito.ler().config.live, guardar: (live) => void this.configurar({ live }), porCima: () => this.aparelhos.noAplicativo,
         ia: () => { const v = this.iaDaVez(); return v && { ia: v.ia, max: pedacoPara(v.nuvem) }; }, quem: () => ({ nome: deposito.ler().config.nome, dono: this.live.dono }),
         mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'live' }), mudou: () => this.emitir({ tipo: 'live', live: this.estadoDaLive() }),
       }),

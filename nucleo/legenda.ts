@@ -270,7 +270,7 @@ export function lerMudancaDaLegenda(valor: string, c: ConfigLegenda): { m: Parti
 // ---------------------------------------------------------------- a faixa na tela
 
 /** Tudo que a faixa por cima dos outros programas recebe. */
-export interface EstadoDaFaixa extends TextoDaLegenda { tamanho: number; lugar: 'baixo' | 'cima'; monitor: number }
+export interface EstadoDaFaixa extends TextoDaLegenda { tamanho: number; lugar: 'baixo' | 'cima'; monitor: number; /** É a pergunta do chat da live, e não a legenda. */ daLive?: true }
 
 /** O que vem da página principal, conferido no aplicativo. Nulo esconde a faixa. */
 export function lerFaixa(m: unknown): EstadoDaFaixa | null {
@@ -280,7 +280,7 @@ export function lerFaixa(m: unknown): EstadoDaFaixa | null {
   const numero = (v: unknown, min: number, max: number, padrao: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : padrao);
   return {
     falas: Array.isArray(o.falas) ? o.falas.slice(-FALAS).map(texto).filter(Boolean) : [], parcial: texto(o.parcial), original: texto(o.original),
-    tamanho: numero(o.tamanho, LETRA_DA_LEGENDA.min, LETRA_DA_LEGENDA.max, 1), lugar: o.lugar === 'cima' ? 'cima' : 'baixo', monitor: Math.round(numero(o.monitor, 0, VOLTA_DOS_MONITORES, 0)),
+    tamanho: numero(o.tamanho, LETRA_DA_LEGENDA.min, LETRA_DA_LEGENDA.max, 1), lugar: o.lugar === 'cima' ? 'cima' : 'baixo', monitor: Math.round(numero(o.monitor, 0, VOLTA_DOS_MONITORES, 0)), ...(o.daLive === true ? { daLive: true as const } : {}),
   };
 }
 

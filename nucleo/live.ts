@@ -22,10 +22,22 @@ export interface PaginaDoChat { mensagens: MensagemDaLive[]; /** Mensagens que a
 export interface PerguntaDaLive { n: number; texto: string; /** Até três nomes. */ quem: string[]; /** Quantas pessoas diferentes perguntaram. */ vezes: number; em: number; valor?: string; feita?: true }
 export interface ApoioDaLive { id: string; quem: string; texto: string; em: number; valor?: string }
 export type EtapaDaLive = 'entrando' | 'lendo' | 'sem_sinal' | 'acabou';
+/** O canal da pessoa. Com ele guardado, "entra na minha live" não precisa de link. */
+export interface CanalDaLive { id: string; nome: string }
+export interface ConfigDaLive { /** A pergunta da vez aparece por cima dos outros programas, para quem assiste ler. */ naTela: boolean; canal: CanalDaLive | null }
+export const LIVE: ConfigDaLive = { naTela: false, canal: null };
+export const lerCanal = (v: unknown): CanalDaLive | null => { const c = Object(v) as Record<string, unknown>; return typeof c.id === 'string' && /^UC[\w-]{22}$/.test(c.id) && typeof c.nome === 'string' && c.nome.trim() ? { id: c.id, nome: c.nome.replace(/\s+/g, ' ').trim().slice(0, 100) } : null; };
 export interface LiveNaTela {
+  /** De quem é esta live. */ canal?: CanalDaLive;
   video: string; titulo: string; etapa: EtapaDaLive; erro?: string;
   mensagens: number; pessoas: number; assistindo?: number;
-  perguntas: PerguntaDaLive[]; apoios: ApoioDaLive[]; /** A pergunta que está sendo respondida. */ atual?: number;
+  perguntas: PerguntaDaLive[]; apoios: ApoioDaLive[]; /** A pergunta que está sendo respondida. */ atual?: number; /** A que aparece por cima dos programas: fica um pouco mais, enquanto ele ainda fala a resposta. */ noAr?: number;
+}
+const quemFez = (q: PerguntaDaLive): string => (q.vezes > 1 ? `${q.quem[0]} e mais ${q.vezes - 1} ${q.vezes === 2 ? 'pessoa' : 'pessoas'}` : q.quem[0] ?? '');
+/** A pergunta que vai por cima dos programas, do tamanho que cabe em três linhas. Some com a live. */
+export function perguntaNaTela(live: LiveNaTela | null): { falas: string[]; parcial: string; original: string } | null {
+  const q = live && (live.etapa !== 'acabou' || live.erro) ? live.perguntas.find((x) => x.n === live.noAr) : undefined;
+  return q ? { falas: [q.texto.length > 170 ? `${q.texto.slice(0, 168).replace(/\s+\S*$/, '')}...` : q.texto], parcial: '', original: [quemFez(q), q.valor].filter(Boolean).join(', ') } : null;
 }
 export interface EstadoDaLive { /** A chave do YouTube está guardada. */ chave: boolean; live: LiveNaTela | null }
 
@@ -135,6 +147,7 @@ export class ChatDaLive {
   private n = 0;
   private total = 0;
   private naVez = 0;
+  private noAr = { n: 0, ate: 0 };
   private readonly nomes: string[];
 
   /** `nomes`: como o público chama quem está na live. */
@@ -203,6 +216,7 @@ export class ChatDaLive {
     if (!this.perguntas.some((q) => q.n === n)) return undefined;
     if (this.naVez && this.naVez !== n) this.marcar(this.naVez, true);
     this.naVez = n;
+    this.noAr = { n, ate: Infinity };
     return this.pergunta(n);
   }
   proxima(): PerguntaDaLive | undefined { const q = this.abertas().find((x) => x.n !== this.naVez); if (!q) { if (this.naVez) this.marcar(this.naVez, true); return undefined; } return this.por(q.n); }
@@ -211,15 +225,18 @@ export class ChatDaLive {
     if (!q) return false;
     if (feita) q.feita = true; else delete q.feita;
     if (feita && this.naVez === n) this.naVez = 0;
+    if (feita && this.noAr.n === n) this.noAr.n = 0;
     return true;
   }
+  /** Respondida por ele: ainda fica no ar até a fala acabar. */
+  respondida(n: number, ate: number): void { if (this.marcar(n, true)) this.noAr = { n, ate }; }
   tirar(n: number): boolean { const antes = this.perguntas.length; this.perguntas = this.perguntas.filter((q) => q.n !== n); if (this.naVez === n) this.naVez = 0; return this.perguntas.length < antes; }
 
   ultimas(quantas: number): MensagemDaLive[] { return this.guardadas.slice(-quantas); }
   quemApoiou(): ApoioDaLive[] { return this.apoios.map(({ autor: _, ...a }) => a).reverse(); }
   numeros(): { mensagens: number; pessoas: number } { return { mensagens: this.total, pessoas: this.pessoas.size }; }
-  estado(): Pick<LiveNaTela, 'mensagens' | 'pessoas' | 'perguntas' | 'apoios' | 'atual'> {
-    return { ...this.numeros(), perguntas: this.emOrdem(), apoios: this.quemApoiou(), ...(this.naVez ? { atual: this.naVez } : {}) };
+  estado(agora = Date.now()): Pick<LiveNaTela, 'mensagens' | 'pessoas' | 'perguntas' | 'apoios' | 'atual' | 'noAr'> {
+    return { ...this.numeros(), perguntas: this.emOrdem(), apoios: this.quemApoiou(), ...(this.naVez ? { atual: this.naVez } : {}), ...(this.noAr.n && agora < this.noAr.ate ? { noAr: this.noAr.n } : {}) };
   }
 }
 
@@ -271,9 +288,9 @@ Use só o que está no chat. Não cite nome de ninguém. Assunto da live: ${umaL
   return resumo || pontos.length ? { resumo, pontos } : null;
 }
 
-export type FazerNaLive = 'entrar' | 'perguntas' | 'proxima' | 'responder' | 'resumo' | 'apoios' | 'mensagens' | 'feita' | 'tirar' | 'sair';
+export type FazerNaLive = 'entrar' | 'perguntas' | 'proxima' | 'responder' | 'resumo' | 'apoios' | 'mensagens' | 'feita' | 'tirar' | 'mostrar' | 'esconder' | 'meu_canal' | 'esquecer_canal' | 'sair';
 export interface PedidoDaLive { acao: 'chat_da_live'; args: { fazer: FazerNaLive; link?: string; qual?: number } }
-const LIVE = '(?:live|transmissao|chat)';
+const UMA_LIVE = '(?:live|transmissao|chat)';
 const NUMEROS: Record<string, number> = { um: 1, uma: 1, primeira: 1, dois: 2, duas: 2, segunda: 2, tres: 3, terceira: 3, quatro: 4, quarta: 4, cinco: 5, quinta: 5, seis: 6, sexta: 6, sete: 7, setima: 7, oito: 8, oitava: 8, nove: 9, nona: 9, dez: 10, decima: 10 };
 const O_NUMERO = `(?:(?:a )?pergunta |a |numero )*(?:numero )?(\\d{1,3}|${Object.keys(NUMEROS).join('|')})`;
 
@@ -284,13 +301,17 @@ export function interpretarLive(texto: string, ligada: boolean): PedidoDaLive | 
   const link = texto.split(/\s+/).find((p) => videoDoYoutube(p.replace(/[.,;!?)]+$/, '')))?.replace(/[.,;!?)]+$/, '');
   const n = normalizar(semGentileza(limparPontas((link ? texto.replace(link, ' ') : texto).normalize('NFC')), true)).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const doChat = /\b(?:chat|live|transmissao)\b/.test(n);
+  if (/^(?:esse|este|essa|esta)(?: aqui)? (?:e|canal e|live e|live e do) (?:o |a |no )?(?:meu|minha)(?: canal| live)?$/.test(n) && /canal|live/.test(n) && ligada) return pedido('meu_canal');
+  if (/^(?:esquec[ae]|apag[ae]|tir[ae]) (?:o )?meu canal(?: (?:do youtube|da live|das lives))?$/.test(n)) return pedido('esquecer_canal');
   if (link) return doChat && /^(?:entr[ae]|entrar|l[ei]a?|ler|acompanh[ae]|conect[ae]|lig[ae]|abr[ae]|ve|olh[ae]|e(?:ssa)?|essa|esse|o|a|minha|chat|live)\b/.test(n) ? pedido('entrar', { link }) : null;
   if (new RegExp(`^(?:entr[ae]|conect[ae]|lig[ae]|acompanh[ae]|comec[ae] a (?:ler|acompanhar)|l[ei]a?|ler|abr[ae]|fic[ae] (?:lendo|de olho)|olh[ae])(?: (?:n?[oa]|com o|em|para))*(?: (?:chat|comentarios))?(?: (?:d?n?[ao]|de))?(?: (?:minha|nossa|essa|dessa|nessa))? (?:live|transmissao|chat)(?: (?:de agora|agora|do youtube|no youtube|ao vivo))?$`).test(n)) return pedido('entrar');
-  if (new RegExp(`^(?:sai[ar]?|saia|par[ae]|fech[ae]|desconect[ae]|deslig[ae]|encerr[ae])(?: de (?:ler|acompanhar|olhar))?(?: (?:d?[oa]|com o))?(?: chat)?(?: d[ao])?(?: minha)? ${LIVE}$`).test(n)) return pedido('sair');
+  if (new RegExp(`^(?:sai[ar]?|saia|par[ae]|fech[ae]|desconect[ae]|deslig[ae]|encerr[ae])(?: de (?:ler|acompanhar|olhar))?(?: (?:d?[oa]|com o))?(?: chat)?(?: d[ao])?(?: minha)? ${UMA_LIVE}$`).test(n)) return pedido('sair');
   if (/^(?:resum[eao]|resumir|faz(?: um)? resumo|me conta|como (?:esta|ta|foi))(?: (?:d?[oa]|o que rolou no|de como (?:esta|ta) o))? (?:chat|live)(?: da (?:minha )?live)?$/.test(n) || /^(?:o )?que (?:o |a )?(?:chat|pessoal|galera|povo) (?:esta|ta|estao|tao) (?:falando|dizendo|achando|comentando|pedindo)(?: (?:no chat|na live|da live))?$/.test(n) && (ligada || doChat)) return pedido('resumo');
   if (/^(?:quem (?:mandou|fez|deu)|(?:l[ei]a?|ler|mostr[ae]|ve|quais) (?:os |foram os )?|teve (?:algum )?|tem (?:algum )?)\s*(?:super ?chats?|apoios?|novos? membros?)(?: (?:da live|no chat|do chat|na live))?$/.test(n)) return pedido('apoios');
   const perguntasDoChat = doChat || ligada;
   if (!perguntasDoChat) return null;
+  if (/^(?:mostr[ae]|coloc[ae]|coloque|bot[ae]|poe|exib[ae]) (?:a |as |essa )?perguntas? (?:(?:do chat|da live) )?(?:n?a (?:tela|live)|por cima(?: d[eao]s? (?:tudo|programas))?|em cima d[eao]s? (?:tudo|programas))(?: (?:pra|para) (?:todo mundo|galera|o pessoal|quem assiste))?$/.test(n)) return pedido('mostrar');
+  if (/^(?:escond[ae]|tir[ae]|some com) (?:a |as |essa )?perguntas? (?:(?:do chat|da live) )?d[ae] (?:tela|live)$/.test(n)) return pedido('esconder');
   if (/^(?:(?:l[ei]a?|ler|mand[ae]|ve|fal[ae]|diz|diga|vamos (?:para|a)|qual(?: e| a| foi)*|bora|vai(?: para)?) )*(?:a |uma |outra )?(?:proxima|outra) pergunta(?: (?:do chat|da live|do pessoal|da galera))?$/.test(n) || (ligada && /^(?:l[ei]a?|ler|mand[ae]|vai) (?:para )?a proxima$/.test(n))) return pedido('proxima');
   if (/^(?:quais(?: sao| foram)?(?: as)?|mostr[ae](?: as)?|l[ei]a?(?: as)?|ve(?: as)?|tem(?: alguma| mais)?|teve(?: alguma)?|(?:as )?)\s*perguntas?(?: (?:tem|teve))?(?: (?:do chat|no chat|da live|na live|do pessoal|da galera))?$/.test(n) || /^(?:o )?que (?:o |a )?(?:chat|pessoal|galera|povo) (?:esta|ta|estao|tao) perguntando(?: (?:no chat|na live))?$/.test(n)) return pedido('perguntas');
   const resp = new RegExp(`^(?:respond[ae]|responder)(?: (?:essa|esta|a) (?:pergunta|ai|do chat))?(?: ${O_NUMERO})?(?: (?:do chat|da live))?$`).exec(n);

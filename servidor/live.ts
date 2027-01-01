@@ -1,5 +1,5 @@
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { ChatDaLive, lerPagina, resumoDaLive, type EtapaDaLive, type LiveNaTela } from '../nucleo/live';
+import { ChatDaLive, lerPagina, resumoDaLive, type CanalDaLive, type EtapaDaLive, type LiveNaTela } from '../nucleo/live';
 import { videoDoYoutube } from '../nucleo/midia';
 import { QUEM_PEDE } from '../nucleo/pesquisa';
 
@@ -7,7 +7,7 @@ const API = 'https://www.googleapis.com/youtube/v3';
 export const ENDERECO_DO_YOUTUBE = 'https://www.googleapis.com';
 const PRAZO_MS = 15_000;
 /** O YouTube dá 10 mil pontos por dia de graça. Cada olhada no chat gasta 5, e cada olhada no vídeo gasta 1. */
-const PONTOS_DO_CHAT = 5, PONTOS_DO_VIDEO = 1;
+const PONTOS_DO_CHAT = 5, PONTOS_DO_VIDEO = 1, PONTOS_DA_BUSCA = 1;
 /** Mais espaçado conforme gasta, para uma live de seis horas caber no dia. */
 export const ritmo = (gastos: number): number => (gastos < 5000 ? 8_000 : gastos < 8000 ? 12_000 : 20_000);
 const ESPERA_MAX = 60_000, DESISTE_MS = 15 * 60_000;
@@ -45,7 +45,7 @@ interface Fontes {
   buscar?: typeof fetch;
   agora?(): number;
 }
-interface DoVideo { titulo: string; canal: string; chat: string; assistindo?: number; estado: string; acabou: boolean }
+interface DoVideo { titulo: string; canal: string; idDoCanal: string; chat: string; assistindo?: number; estado: string; acabou: boolean }
 
 /** Lê o chat de uma live pela API oficial do YouTube, só com a chave da pessoa. Não entra na conta de ninguém e não escreve nada lá. */
 export class LiveDoYoutube {
@@ -53,6 +53,7 @@ export class LiveDoYoutube {
   private video = '';
   private titulo = '';
   private canal = '';
+  private idDoCanal = '';
   private idDoChat = '';
   private pagina = '';
   private etapa: EtapaDaLive = 'entrando';
@@ -73,9 +74,10 @@ export class LiveDoYoutube {
   get assunto(): string { return this.titulo; }
   /** Quem está ao vivo, pelo nome do canal. */
   get dono(): string { return this.canal; }
+  get deQuem(): CanalDaLive | null { return this.ligada && this.idDoCanal && this.canal ? { id: this.idDoCanal, nome: this.canal } : null; }
 
   estado(): LiveNaTela | null {
-    return this.chat && { video: this.video, titulo: this.titulo, etapa: this.etapa, ...(this.erro ? { erro: this.erro } : {}), ...(this.assistindo === undefined ? {} : { assistindo: this.assistindo }), ...this.chat.estado() };
+    return this.chat && { video: this.video, titulo: this.titulo, etapa: this.etapa, ...(this.deQuem ? { canal: this.deQuem } : {}), ...(this.erro ? { erro: this.erro } : {}), ...(this.assistindo === undefined ? {} : { assistindo: this.assistindo }), ...this.chat.estado() };
   }
 
   private async pedir(caminho: string, q: Record<string, string>, pontos: number, sinal: AbortSignal): Promise<unknown> {
@@ -90,11 +92,20 @@ export class LiveDoYoutube {
   }
 
   private async olharVideo(id: string, sinal: AbortSignal): Promise<DoVideo | null> {
-    const j = Object(await this.pedir('videos', { part: 'snippet,liveStreamingDetails', id, fields: 'items(snippet(title,channelTitle,liveBroadcastContent),liveStreamingDetails(activeLiveChatId,concurrentViewers,actualStartTime,actualEndTime))' }, PONTOS_DO_VIDEO, sinal)) as { items?: unknown };
+    const j = Object(await this.pedir('videos', { part: 'snippet,liveStreamingDetails', id, fields: 'items(snippet(title,channelId,channelTitle,liveBroadcastContent),liveStreamingDetails(activeLiveChatId,concurrentViewers,actualStartTime,actualEndTime))' }, PONTOS_DO_VIDEO, sinal)) as { items?: unknown };
     const [item] = Array.isArray(j.items) ? j.items as unknown[] : [];
     if (!item) return null;
     const s = Object(Object(item).snippet) as Record<string, unknown>, d = Object(Object(item).liveStreamingDetails) as Record<string, unknown>, n = Number(d.concurrentViewers);
-    return { titulo: String(s.title ?? '').slice(0, 200), canal: String(s.channelTitle ?? '').slice(0, 100), chat: typeof d.activeLiveChatId === 'string' ? d.activeLiveChatId : '', estado: String(s.liveBroadcastContent ?? 'none'), acabou: typeof d.actualEndTime === 'string', ...(d.concurrentViewers !== undefined && Number.isFinite(n) ? { assistindo: n } : {}) };
+    return { titulo: String(s.title ?? '').slice(0, 200), canal: String(s.channelTitle ?? '').slice(0, 100), idDoCanal: typeof s.channelId === 'string' ? s.channelId : '', chat: typeof d.activeLiveChatId === 'string' ? d.activeLiveChatId : '', estado: String(s.liveBroadcastContent ?? 'none'), acabou: typeof d.actualEndTime === 'string', ...(d.concurrentViewers !== undefined && Number.isFinite(n) ? { assistindo: n } : {}) };
+  }
+
+  /** A live que está no ar agora no canal. A busca do YouTube tem um limite só dela, de 100 por dia. */
+  async entrarNoCanal(c: CanalDaLive, sinal: AbortSignal): Promise<void> {
+    let j: unknown;
+    try { j = await this.pedir('search', { part: 'id', channelId: c.id, eventType: 'live', type: 'video', order: 'date', maxResults: '1', fields: 'items(id(videoId))' }, PONTOS_DA_BUSCA, sinal); } catch (e) { throw this.paraPessoa(e, sinal); }
+    const itens = Object(j).items as unknown, id = Object(Object(Array.isArray(itens) ? itens[0] : null).id).videoId as unknown;
+    if (typeof id !== 'string') throw new ErroFerramenta(`Não achei nenhuma live pública no ar em ${c.nome}. Se ela acabou de começar, o YouTube demora um pouco para mostrar: espere um minuto ou mande o link.`);
+    await this.entrar(`https://www.youtube.com/watch?v=${id}`, sinal);
   }
 
   /** Entra em uma live e faz a primeira leitura: quando volta, as perguntas que já estavam lá estão na tela. */
@@ -113,6 +124,7 @@ export class LiveDoYoutube {
     this.video = id;
     this.titulo = v.titulo;
     this.canal = v.canal;
+    this.idDoCanal = v.idDoCanal;
     this.idDoChat = v.chat;
     this.assistindo = v.assistindo;
     this.f.mudou();
@@ -181,7 +193,7 @@ export class LiveDoYoutube {
     clearTimeout(this.relogio);
     this.corte.abort();
     this.chat = null;
-    this.video = this.titulo = this.canal = this.idDoChat = this.pagina = this.erro = '';
+    this.video = this.titulo = this.canal = this.idDoCanal = this.idDoChat = this.pagina = this.erro = '';
     this.etapa = 'entrando';
     this.assistindo = undefined;
     this.olhadas = this.falhas = this.semSinalDesde = 0;

@@ -6,6 +6,7 @@ import type { ConfigGasto } from './gastoComIa';
 import type { ConfigLimites } from './limites';
 import type { Habilidades } from './habilidades';
 import type { ConfigLegenda } from './legenda';
+import type { ConfigDaLive } from './live';
 import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
@@ -220,6 +221,7 @@ export interface Config {
   reuniao: { mic: boolean; pc: boolean };
   /** Só o jeito da legenda e o que o cartão já traz: ligar é sempre no clique. */
   legenda: ConfigLegenda;
+  live: ConfigDaLive;
   /** Só a velocidade do cursor e qual câmera: ligar é sempre no clique. */
   mao: ConfigMao;
   /** A bolinha com o limite de uso da IA, no canto da janela. */

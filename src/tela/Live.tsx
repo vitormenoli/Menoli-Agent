@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PROVEDOR_YOUTUBE, type LiveNaTela, type PerguntaDaLive } from '../../nucleo/live';
-import { dizer, enviar, useEstado } from '../estado';
+import { configurar, dizer, enviar, useEstado } from '../estado';
 
 const agir = (fazer: string, mais: { link?: string; qual?: number } = {}): void => enviar({ tipo: 'acao', nome: 'chat_da_live', args: { fazer, ...mais } });
 /** Vai pela conversa: assim ele fala em voz alta e fica escrito. */
@@ -37,16 +37,18 @@ function ComoPegarAChave() {
 }
 
 function Entrar({ outra }: { outra?: boolean }) {
+  const canal = useEstado((s) => s.retrato!.config.live.canal);
   const [link, setLink] = useState('');
   const [indo, setIndo] = useState(false);
   // Quando dá certo esta parte some. Quando não dá, o aviso diz o motivo e o botão volta.
   useEffect(() => { if (!indo) return; const t = setTimeout(() => setIndo(false), 6000); return () => clearTimeout(t); }, [indo]);
-  return (
+  return <>
+    {canal && <p className="botoes minha-live"><button className="principal" disabled={indo} onClick={() => { setIndo(true); pedir('Entra na minha live'); }}>{indo ? 'Procurando' : `Entrar na live de ${canal.nome}`}</button><button className="discreto" onClick={() => configurar({ live: { canal: null } })}>Esquecer o canal</button></p>}
     <form className="entrar-na-live" onSubmit={(e) => { e.preventDefault(); if (!link.trim()) return; setIndo(true); agir('entrar', { link: link.trim() }); }}>
-      <label htmlFor="link-da-live">{outra ? 'Entrar em outra live' : 'Link da live'}</label>
-      <span className="junto"><input id="link-da-live" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://youtube.com/live/..." autoComplete="off" /><button className="principal" disabled={!link.trim() || indo}>{indo ? 'Entrando' : 'Entrar'}</button></span>
+      <label htmlFor="link-da-live">{outra || canal ? 'Entrar em outra live, pelo link' : 'Link da live'}</label>
+      <span className="junto"><input id="link-da-live" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://youtube.com/live/..." autoComplete="off" /><button className={canal ? undefined : 'principal'} disabled={!link.trim() || indo}>{indo ? 'Entrando' : 'Entrar'}</button></span>
     </form>
-  );
+  </>;
 }
 
 function Pergunta({ q }: { q: PerguntaDaLive }) {
@@ -67,7 +69,7 @@ function Pergunta({ q }: { q: PerguntaDaLive }) {
 
 /** O chat da live: a pergunta da vez, as outras em ordem e quem apoiou. */
 export function Live() {
-  const { chave, live } = useEstado((s) => s.retrato!.live) ?? { chave: false, live: null };
+  const { chave, live } = useEstado((s) => s.retrato!.live) ?? { chave: false, live: null }, { naTela, canal } = useEstado((s) => s.retrato!.config.live), porCima = Boolean(window.menoliApp?.contarLegenda);
   if (!live) {
     return (
       <div className="quadro da-live">
@@ -98,6 +100,8 @@ export function Live() {
       <p className="botoes">
         <button className="principal" disabled={!abertas.length} onClick={() => pedir('Próxima pergunta do chat')}>Próxima pergunta</button>
         <button disabled={!live.mensagens} onClick={() => pedir('Resume o chat')}>Resumir o chat</button>
+        {porCima && (live.etapa !== 'acabou' || live.erro) && <button aria-pressed={naTela} title="Quem assiste lê a pergunta por cima dos seus programas. A letra e o lugar são os da legenda." onClick={() => configurar({ live: { naTela: !naTela } })}>{naTela ? 'Tirar a pergunta da tela' : 'Mostrar a pergunta na tela'}</button>}
+        {live.canal && live.canal.id !== canal?.id && <button title={'Da próxima vez, diga só "entra na minha live", sem link.'} onClick={() => configurar({ live: { canal: live.canal } })}>Este canal é meu</button>}
         <button onClick={() => agir('sair')}>{live.etapa === 'acabou' ? 'Fechar' : 'Sair da live'}</button>
       </p>
       <section aria-label="Perguntas">
