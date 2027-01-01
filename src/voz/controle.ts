@@ -6,7 +6,7 @@ import type { DoServidor } from '../../nucleo/protocolo';
 import type { DaEscuta } from '../../nucleo/protocolo';
 import { decidirInterrupcao, ehSoBarulho } from '../../nucleo/interrupcao';
 import { pedeSegundoPlano } from '../../nucleo/palco';
-import { ehEco, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
+import { ehEco, normalizar, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { esperarMais, juntarFala } from '../../nucleo/turno';
 import { podeAoVivo } from '../../nucleo/aoVivo';
@@ -30,6 +30,12 @@ const FALANDO_MS = 60_000;
 const DESCANSO_MS = 5 * 60_000;
 /** Quem interrompe continua falando; um estalo acaba antes disto. */
 const SOM_QUE_CONTINUA_MS = 450;
+/** O eco é do que ele disse por último, e não da resposta inteira. */
+const ULTIMAS_LETRAS = 300;
+/** Entre ele calar e o aviso de que um som começou. Uma pessoa demora mais que isto para responder. */
+const FIM_DO_ECO_MS = 300;
+/** Parte do volume normal da pessoa. Abaixo disto, é a caixa de som ou alguém longe. */
+const BAIXO = 0.15;
 /** Com a própria voz voltando pelo microfone, o som sozinho deixa de valer: só as palavras param a fala. */
 const MUITOS_ALARMES = 2;
 
@@ -84,6 +90,10 @@ export class ControleDeVoz {
   private foraAceita = '';
   /** Uma prévia está tocando no lugar da resposta: a voz nova ainda carrega. */
   private noLugar = false;
+  /** O fim do que ele acabou de falar, e quando calou. */
+  private acabou = { dito: '', em: 0 };
+  /** O som que está sendo ouvido começou com ele ainda falando. */
+  private veioDaFala = false;
   private previas: Array<{ id: number; nome: string }> | null = null;
   /** Muda a cada começo e parada, para uma tentativa velha não derrubar a nova. */
   private vez = 0;
@@ -101,10 +111,12 @@ export class ControleDeVoz {
         this.ajustarDetector(falando);
         if (falando) return;
         // O texto falado é apagado logo depois deste aviso.
+        this.acabou = { dito: this.falante.dito.trim().slice(-ULTIMAS_LETRAS), em: Date.now() };
         this.eraPergunta = /\?["”')\s]*$/.test(this.falante.dito);
         if (this.ligado) this.abrirJanela(true);
       },
       aoErro: (t) => useEstado.setState({ avisoVoz: t }),
+      aoTrocar: () => recado('Voz', 'Outro programa está usando a placa de vídeo. Falo com a voz leve até ela liberar.'),
     });
     aoReceber((m) => this.mensagem(m));
     let ultima = '';
@@ -559,7 +571,7 @@ export class ControleDeVoz {
   /** Só na voz do servidor local, em que dá para pausar e o navegador tira o eco do microfone. */
   private ouvidoNaFala(limpo: string, final: boolean, volume: number, continua: boolean): void {
     if (this.lendo && this.ordemOuvida(limpo, final)) return;
-    const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, grafias: this.cfg()?.grafias ?? [], modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * 0.15, agora: new Date() });
+    const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, grafias: this.cfg()?.grafias ?? [], modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * BAIXO, agora: new Date() });
     if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
     if (!final) return this.pararUmPouco(3000);
     clearTimeout(this.relogioPausa);
@@ -605,6 +617,7 @@ export class ControleDeVoz {
       if (final && pedeSegundoPlano(resto)) this.falante.calar(); else if (pedeSilencio(limpo)) this.interromper(); else this.cortarFala();
       if (!final) { this.abrirJanela(); return; }
     }
+    if (!this.falante.falando && this.ehMinhaVoz(limpo, chamou, volume)) { if (final) { this.mostrarOuvido(limpo); if (!continua) this.vozParou(); } return; }
     // Gravando ou lendo o roteiro, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
     const aberta = this.montando !== '' || (Date.now() < this.abertoAte && !(noVideo && this.abertaSozinha));
     // Sem o nome, só "marca aí" é com ele.
@@ -649,9 +662,10 @@ export class ControleDeVoz {
     }
     let vivo = true;
     let espera = 200;
+    let noMeio = false;
     r.onresult = (e) => {
       espera = 200;
-      for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]!; this.ouvido(x[0].transcript, x.isFinal); }
+      for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]!; if (!noMeio) this.marcarComeco(); noMeio = !x.isFinal; this.ouvido(x[0].transcript, x.isFinal); }
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.parar(); useEstado.setState({ avisoVoz: R.doAparelho ? 'O microfone está bloqueado para mim. Libere em Configurações, na aba Este celular.' : 'O navegador não liberou o reconhecimento de voz.' }); }
@@ -712,9 +726,19 @@ export class ControleDeVoz {
     if (!this.montando && Date.now() < this.abertoAte) { this.prazo = Date.now() + JANELA_MS; this.fecharEm(JANELA_MS); }
   }
 
+  /** O eco da última frase chega depois que ele calou. O que conta é quando o som começou. */
+  private marcarComeco(): void { this.veioDaFala = this.falante.falando || Date.now() - this.acabou.em < FIM_DO_ECO_MS; }
+
+  /** Ele ouviu a própria voz e ia responder a ela. Quem interrompe chama pelo nome, diz "para" ou fala outra coisa. */
+  private ehMinhaVoz(limpo: string, chamou: boolean, volume: number): boolean {
+    const { dito } = this.acabou;
+    if (!this.veioDaFala || !dito || pedeSilencio(limpo) || (chamou && !normalizar(dito).includes(normalizar(this.nome)))) return false;
+    return ehEco(limpo, dito) || (!chamou && this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * BAIXO);
+  }
+
   private daEscuta(m: DaEscuta): void {
     if (this.aoVivo) return;
-    if (m.tipo === 'comecou') { this.segurarFala(); this.vozComecou(); }
+    if (m.tipo === 'comecou') { this.marcarComeco(); this.segurarFala(); this.vozComecou(); }
     else if (m.tipo === 'descartada') { this.continuarFala(); this.vozParou(); }
     else if (m.tipo === 'fala' && m.outra) {
       this.mostrarOuvido('Outra voz: não respondi');
@@ -748,7 +772,7 @@ export class ControleDeVoz {
           useEstado.setState({ avisoVoz: '' });
           this.ouvido(j.texto, true, volume);
         }).catch((e: unknown) => { this.falante.retomar(); useEstado.setState({ avisoVoz: e instanceof Error && e.message ? e.message : 'O servidor de voz falhou.' }); });
-      }, () => { this.segurarFala(); this.vozComecou(); }, () => { this.continuarFala(); this.vozParou(); });
+      }, () => { this.marcarComeco(); this.segurarFala(); this.vozComecou(); }, () => { this.continuarFala(); this.vozParou(); });
       detector.receber(bloco);
     });
   }

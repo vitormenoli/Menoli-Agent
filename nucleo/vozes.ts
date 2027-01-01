@@ -21,6 +21,12 @@ export const TOM: Readonly<Record<number, number>> = {
   1: 245, 2: 211, 3: 167, 4: 197, 5: 176, 6: 135, 7: 112, 8: 102, 9: 125, 10: 89, 11: 108, 12: 267, 13: 286, 14: 222, 15: 98, 16: 231, 17: 245, 18: 226, 19: 214,
   20: 119, 21: 214, 22: 240, 23: 218, 24: 273, 25: 267, 26: 96, 27: 152, 28: 176, 29: 197,
 };
+/** A voz leve que assume quando a placa de vídeo não dá conta: homem por homem, mulher por mulher de tom parecido. */
+export function vozLeveParecida(id: number): number {
+  const tom = TOM[id];
+  if (!tom || tom < 170) return VOZ_LEVE_PADRAO;
+  return Array.from({ length: 10 }, (_, i) => i + 1).reduce((a, b) => (Math.abs(TOM[b]! - tom) < Math.abs(TOM[a]! - tom) ? b : a));
+}
 /** Os nomes seguem o tom medido: homem abaixo de 160 Hz, mulher acima de 180 Hz. Dos três homens calmos, profundo é o mais grave e suave é o menos. */
 const ESTUDIO: ReadonlyArray<readonly [PacoteId, string]> = [
   ['qwen', 'Homem calmo firme'], ['qwen', 'Mulher animada'], ['qwen', 'Mulher jovem'], ['qwen', 'Mulher calma'],
