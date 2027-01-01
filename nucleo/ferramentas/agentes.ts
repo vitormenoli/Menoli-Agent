@@ -16,6 +16,9 @@ export const fichaDoAgente = (a: AgenteNovo): string => [
 
 const DE_ARQUIVO = /\b(?:arquivos?|pastas?)\b|\w\.(?:txt|md|csv|docx?|pdf|xlsx?|json|html?|css|jsx?|tsx?|py|srt)\b/;
 
+/** A pessoa disse que a pasta dela não deve mudar. Se a IA esquecer disso, o agente mexe no projeto de verdade. */
+export const pediuCopia = (pedido: string): boolean => { const n = normalizar(pedido); return /\bcopias? (?:separad|propria|so (?:dele|dela|para|pra)\b)|\bem (?:uma |outra |duas )?copias? (?:do projeto|dele|dela)\b|\b(?:em|numa|noutra) (?:uma |cada |sua )?(?:outra |nova |propria )?branch(?:es)? (?:separad|propria|nova)|\b(?:em|num) (?:um |cada |seu )?(?:outro |novo )?worktrees?\b|\b(?:em outra|noutra|em uma nova|numa nova) branch\b/.test(n) && !/\bsem (?:fazer |criar |usar |uma |nenhuma )*(?:copia|worktree)\b/.test(n); };
+
 /** Até aqui, e aí a IA conta como estão e decide se espera mais. */
 const PRAZO_DA_ESPERA_MS = 15 * 60_000;
 const e = (nomes: readonly string[]): string => (nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0] ?? '');
@@ -94,6 +97,7 @@ export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Ag
         const pasta = a.pasta ? await d.pasta(String(a.pasta)) : ctx.pasta ?? '';
         d.agentes().conferir(x.id);
         let copia: CopiaDoProjeto | undefined;
+        if (a.copia !== true && d.copiar && x.grupos.some((g) => g === 'arquivos' || g === 'terminal') && pediuCopia(ctx.pedido)) throw new ErroFerramenta('Não mandei: a pessoa pediu uma cópia separada. Chame de novo com copia: true. Se a cópia não der certo, pare e conte isso a ela, sem mandar o agente para a pasta dela.');
         if (a.copia === true && d.copiar) {
           if (!x.grupos.some((g) => g === 'arquivos' || g === 'terminal')) throw new ErroFerramenta(`O agente ${x.nome} não mexe em arquivos, então não precisa de cópia.`);
           if (!pasta && !x.pasta) throw new ErroFerramenta('Diga a pasta do projeto, para eu fazer a cópia.');
