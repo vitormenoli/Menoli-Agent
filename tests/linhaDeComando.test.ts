@@ -51,6 +51,13 @@ describe('o que a pessoa escreveu depois de menoli', () => {
     for (const f of ['agentes', 'conversas']) expect(lerArgumentos(['--json', f])).toEqual({ fazer: f, json: true });
     expect(lerArgumentos(['--json'])).toMatchObject({ fazer: 'erro', json: true });
   });
+  it('--modelo vale para a conversa ou para um pedido, junto com as outras opções', () => {
+    expect(lerArgumentos(['--modelo', 'opus'])).toEqual({ fazer: 'conversa', modelo: 'opus' });
+    expect(lerArgumentos(['-m', 'claude opus', 'revisa isto', '-'])).toEqual({ fazer: 'pedido', texto: 'revisa isto', entrada: true, modelo: 'claude opus' });
+    expect(lerArgumentos(['-c', '--model=qwen3.5:9b', 'e agora'])).toEqual({ fazer: 'pedido', texto: 'e agora', entrada: false, continuar: true, modelo: 'qwen3.5:9b' });
+    expect(lerArgumentos(['--modelo', 'opus', '--json', 'conta'])).toEqual({ fazer: 'pedido', texto: 'conta', entrada: false, json: true, modelo: 'opus' });
+    for (const a of [['--modelo'], ['--modelo', '--json', 'x'], ['--modelo', 'opus', 'agentes'], ['--modelo=']]) expect(lerArgumentos(a), a.join(' ')).toMatchObject({ fazer: 'erro' });
+  });
   it('o JSON sai só com letras simples e volta igual', () => {
     const v = { ok: true, resposta: 'Ação “feita” 🚀\n\u2028fim' };
     expect(emJson(v)).toMatch(/^[\x20-\x7e]+$/);
@@ -259,6 +266,61 @@ describe('a conversa pelo terminal', () => {
     expect([copia, inteira]).toEqual([2, 6]);
     c.ws.close();
   }, 30_000);
+
+  it('/modelo troca a IA só deste terminal, e a conversa não vai sozinha de uma para a outra', async () => {
+    const usados: string[] = [];
+    const falsa = createServer((q, s) => {
+      let corpo = '';
+      q.on('data', (x) => { corpo += x; }).on('end', () => {
+        const qual = q.url!.startsWith('/lm') ? 'lm' : 'ol';
+        if (q.url!.endsWith('/models')) return void s.end(JSON.stringify({ data: [{ id: `${qual}-pequeno` }, { id: `${qual}-grande` }] }));
+        if (q.url === '/api/show') return void s.end(JSON.stringify({ capabilities: ['tools', 'completion'] }));
+        if (!/\/(?:chat|completions)$/.test(q.url!)) { s.statusCode = 404; return void s.end('{}'); }
+        const { model, messages } = JSON.parse(corpo) as { model: string; messages: Array<{ content: string }> };
+        usados.push(`${model} ${messages.filter((m) => JSON.stringify(m.content).includes('segredo do gato')).length}`);
+        if (qual === 'ol') return void s.end(`${JSON.stringify({ model, message: { role: 'assistant', content: 'Certo, entendi.' }, done: true, done_reason: 'stop' })}\n`);
+        s.setHeader('content-type', 'text/event-stream');
+        s.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Certo, entendi.' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      });
+    });
+    await new Promise<void>((ok) => { falsa.listen(0, '127.0.0.1', ok); });
+    const url = `http://127.0.0.1:${(falsa.address() as AddressInfo).port}`;
+    const antes = deposito.ler().config;
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', provedores: { ollama: { modelo: 'ol-pequeno', url }, lmstudio: { modelo: 'lm-pequeno', url: `${url}/lm` } } }); });
+    const c = await entrar(), outro = await entrar();
+    const falou = async (x: typeof c, id: string, texto: string) => { x.mandar({ tipo: 'falar', id, texto }); await esperar(() => expect(x.chegou.find((m) => m.tipo === 'resposta' && m.id === id)).toMatchObject({ texto: 'Certo, entendi.' })); };
+    const pedir = async (m: DoTerminal, tipo: string) => { const n = c.chegou.length; c.mandar(m); await esperar(() => expect(c.chegou.slice(n).some((x) => x.tipo === tipo)).toBe(true)); return c.chegou.slice(n).find((x) => x.tipo === tipo)!; };
+    expect(c.chegou.find((m) => m.tipo === 'pronto')).toMatchObject({ ia: expect.stringContaining('(ol-pequeno)') as string });
+    await falou(c, 'i1', 'conta uma curiosidade sobre o segredo do gato');
+    const lista = await pedir({ tipo: 'modelo' }, 'ias');
+    if (lista.tipo !== 'ias') throw new Error(lista.tipo);
+    expect(lista.ias.map((x) => x.id)).toEqual(expect.arrayContaining(['ollama', 'lmstudio']));
+    expect(lista.ias.map((x) => x.id)).not.toContain('gemini');
+    // O mesmo lugar, outro modelo: a conversa segue.
+    expect(await pedir({ tipo: 'modelo', dito: 'ol grande' }, 'trocou_ia')).toMatchObject({ texto: expect.stringMatching(/\(ol-grande\), só neste terminal\.$/) as string });
+    await falou(c, 'i2', 'e por que ele é assim');
+    // Outra IA: começa de novo.
+    expect(await pedir({ tipo: 'modelo', ia: 'lmstudio' }, 'modelos_da_ia')).toMatchObject({ modelos: ['lm-grande', 'lm-pequeno'] });
+    expect(await pedir({ tipo: 'modelo', ia: 'lmstudio', modelo: 'inventado' }, 'trocou_ia')).toMatchObject({ texto: expect.stringContaining('não tem esse modelo') as string });
+    expect(await pedir({ tipo: 'modelo', ia: 'lmstudio', dito: 'grande' }, 'trocou_ia')).toMatchObject({ texto: expect.stringContaining('começou de novo') as string });
+    await falou(c, 'i3', 'e por que ele é assim');
+    await falou(outro, 'o1', 'e por que ele é assim');
+    expect(usados).toEqual(['ol-pequeno 1', 'ol-grande 1', 'lm-grande 0', 'ol-pequeno 0']);
+    expect(deposito.ler().config).toMatchObject({ cerebro: 'ollama', provedores: { ollama: { modelo: 'ol-pequeno' }, lmstudio: { modelo: 'lm-pequeno' } } });
+    // Pedir para o aplicativo inteiro vale também para quem tinha escolhido.
+    c.mandar({ tipo: 'falar', id: 'i4', texto: 'muda o modelo para ol grande' });
+    await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'i4')).toBe(true));
+    expect(deposito.ler().config.provedores.ollama!.modelo).toBe('ol-grande');
+    expect(await pedir({ tipo: 'modelo' }, 'ias')).toMatchObject({ agora: expect.stringContaining('(ol-grande)') as string });
+    for (const x of [c, outro]) x.ws.close();
+    const torto = ligar();
+    await torto.abriu;
+    torto.mandar({ tipo: 'entrar', token: TOKEN, pasta: trabalho, modelo: 'nao-existe-esse' });
+    expect(await torto.fechou).toBe(4403);
+    expect(torto.chegou[0]).toMatchObject({ tipo: 'recusado', porque: 'Não achei a IA nem o modelo "nao-existe-esse".' });
+    falsa.close();
+    deposito.mudar((d) => { d.config = antes; });
+  }, 60_000);
 
   it('!comando mostra enquanto roda e conta para a IA como terminou', async () => {
     let visto = '';

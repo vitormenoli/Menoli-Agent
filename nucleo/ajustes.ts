@@ -148,11 +148,16 @@ const APELIDOS: Record<string, string[]> = {
   'claude-code': ['claude code', 'claude'], opencode: ['opencode', 'open code'], codex: ['chatgpt', 'chat gpt', 'codex'], lmstudio: ['lm studio', 'lmstudio'], comandos: ['so comandos', 'sem ia', 'nenhuma'],
 };
 /** Id do cérebro citado na frase. O nome mais comprido ganha, para "claude api" não virar "claude". */
-export function acharCerebro(texto: string): string | null {
+export const acharCerebro = (texto: string): string | null => citarCerebro(texto)?.id ?? null;
+/** O mesmo, com o que sobrou da frase. */
+export function citarCerebro(texto: string): { id: string; resto: string } | null {
   const n = ` ${normalizar(texto).replace(/[^a-z0-9]+/g, ' ')} `;
   const todos = ['comandos', ...CATALOGO.map((p) => p.id)].flatMap((id) => (APELIDOS[id] ?? [id]).map((a) => ({ id, a })));
-  return todos.filter((x) => n.includes(` ${x.a} `)).sort((x, y) => y.a.length - x.a.length)[0]?.id ?? null;
+  const x = todos.filter((t) => n.includes(` ${t.a} `)).sort((p, q) => q.a.length - p.a.length)[0];
+  return x ? { id: x.id, resto: n.replace(` ${x.a} `, ' ').trim() } : null;
 }
+/** A mesma empresa, pelo aplicativo ou pela chave. */
+export const MESMA_CASA: Readonly<Record<string, string>> = { 'claude-code': 'anthropic', anthropic: 'claude-code', codex: 'openai', openai: 'codex' };
 
 type PedidoAjuste = { acao: string; args: Record<string, string> };
 const ajuste = (opcao: Opcao, valor: string): PedidoAjuste => ({ acao: 'ajustar', args: { opcao, valor } });

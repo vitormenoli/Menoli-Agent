@@ -7,6 +7,7 @@ import { semConversa } from '../nucleo/erro';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import type { Continua, DoTerminal, ParaTerminal } from '../nucleo/linhaDeComando';
 import type { DoServidor } from '../nucleo/protocolo';
+import { acharIa, acharNela, type IaPronta, type QualIa } from '../nucleo/qualIa';
 import { tokenCerto } from './seguranca';
 
 const MAX_TERMINAIS = 6;
@@ -20,7 +21,12 @@ const deOnde = (c: Readonly<ConversaGuardada> | null): Continua | null => (c ? {
 export interface PartesDosTerminais {
   token: string;
   /** Uma conversa à parte para cada terminal, com as mesmas permissões da tela. */
-  assistente(emitir: (m: DoServidor) => void, pasta: () => string, conversas: Conversas): Assistente;
+  assistente(emitir: (m: DoServidor) => void, pasta: () => string, conversas: Conversas, ia: () => QualIa | undefined): Assistente;
+  /** A IA do aplicativo, com o modelo dela. */
+  ia(): QualIa;
+  /** As que já dá para usar. */
+  ias(): IaPronta[];
+  modelos(ia: string): Promise<string[]>;
   /** O histórico é o mesmo da janela, com outra conversa aberta. */
   conversas(): Conversas;
   projeto: {
@@ -32,7 +38,7 @@ export interface PartesDosTerminais {
     criar(pasta: string): Promise<string>;
   };
   agentes(): Agentes;
-  quem(): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
+  quem(ia: QualIa | undefined): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
   /** Confere se a pasta existe. */
   pasta(dita: string): Promise<string>;
   /** Motivo para não atender agora, como o modo sem censura ligado. */
@@ -44,6 +50,8 @@ export class Terminais {
   private readonly abertos = new Map<WebSocket, Assistente>();
   private readonly historicos = new Map<WebSocket, { conversas: Conversas; pasta: string }>();
   private readonly fechados: Assistente[] = [];
+  /** A IA que cada terminal escolheu só para ele. */
+  private readonly escolhas = new Map<WebSocket, QualIa>();
 
   constructor(private readonly p: PartesDosTerminais) {}
 
@@ -52,6 +60,8 @@ export class Terminais {
     const recusar = (porque: string): void => { mandar({ tipo: 'recusado', porque }); s.close(4403, 'recusado'); };
     const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
     let entrou = false;
+    /** A IA do aplicativo quando o pedido começou. */
+    let doApp: QualIa | null = null;
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -61,6 +71,7 @@ export class Terminais {
       a.cancelar();
       this.historicos.get(s)?.conversas.soltar();
       this.historicos.delete(s);
+      this.escolhas.delete(s);
       this.fechados.unshift(a);
       this.fechados.length = Math.min(this.fechados.length, GUARDADAS);
     });
@@ -76,21 +87,30 @@ export class Terminais {
         // Uma pasta do sistema não vira pasta de trabalho, mas a conversa funciona de qualquer lugar.
         const pasta = typeof m.pasta === 'string' && m.pasta.length <= 1000 ? await this.p.pasta(m.pasta).catch(() => '') : '';
         if (s.readyState !== s.OPEN) return;
+        if (typeof m.modelo === 'string' && m.modelo.trim()) {
+          const qual = await acharIa(m.modelo.slice(0, 200), this.p.ia().cerebro, this.p.ias(), this.p.modelos);
+          if (s.readyState !== s.OPEN) return;
+          if ('porque' in qual) return recusar(qual.porque);
+          if (qual.cerebro) this.escolhas.set(s, qual);
+        }
         const conversas = this.p.conversas();
         const a = this.p.assistente((m) => {
           if (m.tipo === 'resposta') {
+            // "Usa o Claude" é pedido para o aplicativo inteiro, e vale também aqui.
+            const agora = this.p.ia(), escolhida = this.escolhas.get(s);
+            if (escolhida && doApp && (agora.cerebro !== doApp.cerebro || agora.modelo !== doApp.modelo)) { this.escolhas.delete(s); if (agora.cerebro !== escolhida.cerebro) a.esquecerConversa(); }
             const arquivos = a.diferencas(m.id).map(({ caminho, mais, menos, novo }) => ({ caminho, mais, menos, ...(novo ? { novo } : {}) }));
             if (arquivos.length) mandar({ tipo: 'mudou', id: m.id, arquivos });
           }
           mandar(m);
-        }, () => pasta, conversas);
+        }, () => pasta, conversas, () => this.escolhas.get(s));
         this.abertos.set(s, a);
         this.historicos.set(s, { conversas, pasta });
         const ultima = m.continuar === true ? (await conversas.listar({ pasta })).sort((x, y) => y.mudadaEm.localeCompare(x.mudadaEm))[0] : undefined;
         const continua = ultima && !this.p.impede() ? await a.retomar(ultima.id) : null;
         const projeto = pasta ? this.p.projeto.de(pasta) : '';
         const guia = pasta && !projeto ? await this.p.projeto.guia(pasta) : '';
-        return mandar({ tipo: 'pronto', ...this.p.quem(), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: deOnde(continua) } : {}) });
+        return mandar({ tipo: 'pronto', ...this.p.quem(this.escolhas.get(s)), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: deOnde(continua) } : {}) });
       }
       const a = this.abertos.get(s);
       if (!a) return;
@@ -100,6 +120,7 @@ export class Terminais {
         if (typeof m.texto !== 'string' || m.texto.length > MAX_ESCRITO || !anexos) return mandar({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
         const impede = this.p.impede();
         if (impede) return mandar({ tipo: 'resposta', id: m.id, texto: impede, erro: true });
+        doApp = this.p.ia();
         return a.falar(m.id, m.texto, false, anexos);
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true);
@@ -134,6 +155,30 @@ export class Terminais {
         const texto = !pasta ? 'Esta pasta não pode ser de um projeto.' : ja ? `Esta pasta já é do projeto "${ja}".` : await this.p.projeto.criar(pasta).catch((e: unknown) => { if (e instanceof ErroFerramenta) return e.message; throw e; });
         return mandar({ tipo: 'projeto', texto });
       }
+      if (m.tipo === 'modelo') {
+        const trocar = (qual: QualIa): void => {
+          const antes = (this.escolhas.get(s) ?? this.p.ia()).cerebro;
+          if (qual.cerebro) this.escolhas.set(s, qual); else this.escolhas.delete(s);
+          const outra = antes !== (qual.cerebro || this.p.ia().cerebro);
+          // O que foi dito para uma IA não vai sozinho para outra.
+          const recomeca = outra && (this.historicos.get(s)!.conversas.aberta?.falas.length ?? 0) > 0;
+          if (outra) a.novaConversa(a.temporaria);
+          const { ia } = this.p.quem(this.escolhas.get(s));
+          mandar({ tipo: 'trocou_ia', texto: `${qual.cerebro ? `Agora uso ${ia}, só neste terminal.` : `Voltei para a IA do aplicativo: ${ia}.`}${recomeca ? ' A conversa começou de novo, e a anterior está em /conversas.' : ''}` });
+        };
+        if (a.ocupado) return mandar({ tipo: 'trocou_ia', texto: 'Espere eu terminar este pedido para trocar de IA.' });
+        const ias = this.p.ias();
+        const ia = ias.find((x) => x.id === m.ia);
+        if (typeof m.dito === 'string') {
+          const dito = m.dito.slice(0, 200);
+          const qual = ia ? acharNela(ia, await this.p.modelos(ia.id), dito) : await acharIa(dito, (this.escolhas.get(s) ?? this.p.ia()).cerebro, ias, this.p.modelos);
+          return 'porque' in qual ? mandar({ tipo: 'trocou_ia', texto: qual.porque }) : trocar(qual);
+        }
+        if (!ia) return mandar({ tipo: 'ias', agora: this.p.quem(this.escolhas.get(s)).ia, ias });
+        const modelos = await this.p.modelos(ia.id);
+        if (m.modelo === undefined) return mandar({ tipo: 'modelos_da_ia', ia, modelos });
+        return m.modelo === '' || modelos.includes(m.modelo) ? trocar({ cerebro: ia.id, modelo: m.modelo }) : mandar({ tipo: 'trocou_ia', texto: `${ia.nome} não tem esse modelo.` });
+      }
       if (m.tipo === 'agentes') {
         const { trabalhos, lista } = this.p.agentes();
         mandar({ tipo: 'agentes', agentes: lista().map((x) => { const t = trabalhos.find((y) => y.agente === x.id); return { nome: x.nome, faz: x.faz, estado: t?.estado ?? '', andamento: t?.andamento ?? '', pedido: t?.pedido ?? '' }; }) });
@@ -145,6 +190,18 @@ export class Terminais {
   /** O relatório de um agente chega em quem está com a conversa aberta. */
   relatorio(m: Extract<DoServidor, { tipo: 'relatorio' }>, contar: (a: Assistente) => void): void {
     for (const [s, a] of this.abertos) { if (s.readyState === s.OPEN) s.send(JSON.stringify(m)); contar(a); }
+  }
+
+  /** A IA do aplicativo mudou: quem usa a dele recomeça, porque o que foi dito para uma IA não vai sozinho para outra. */
+  trocouDeIa(): void {
+    for (const [s, a] of this.abertos) {
+      if (this.escolhas.has(s)) continue;
+      const falou = (this.historicos.get(s)?.conversas.aberta?.falas.length ?? 0) > 0;
+      // No meio de um pedido, foi ele que pediu a troca, e a resposta já conta.
+      if (a.ocupado) { a.esquecerConversa(); continue; }
+      a.novaConversa(a.temporaria);
+      if (falou && s.readyState === s.OPEN) s.send(JSON.stringify({ tipo: 'aviso', titulo: 'Menoli', texto: `A IA do aplicativo agora é ${this.p.quem(undefined).ia}, então esta conversa começou de novo. A anterior está em /conversas.`, falar: false, tom: 'info' } satisfies ParaTerminal));
+    }
   }
 
   quemDesfaz(id: string): Assistente | null { return [...this.abertos.values(), ...this.fechados].find((a) => a.temVolta(id)) ?? null; }

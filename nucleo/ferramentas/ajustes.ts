@@ -7,6 +7,7 @@ import { falouDaMao, lerMudancaDaMao, MAO } from '../mao';
 import { falouDeReuniao } from '../reuniao';
 import { LETRA, RITMO, TELEPROMPTER } from '../teleprompter';
 import { acharJeito, ehDireto, JEITOS } from '../personalidades';
+import { modelosComo } from '../qualIa';
 import { BRILHO, acharCerebro, acharCor, acharVoz, nomeDaVoz, novoNumero, novoTom, OPCOES, pediuVoz, soTom, TAMANHO, TOM_DA_FALA, VELOCIDADE, VOLUME, vozesParecidas, type Opcao } from '../ajustes';
 import { acessoTotal, AUTONOMO_FAZ, AUTONOMO_PERGUNTA, horaDe, minutosDitos, TUDO_FAZ, TUDO_LIMITE, tudoLiberado } from '../autonomo';
 import { falouDeDitar } from '../ditado';
@@ -278,11 +279,10 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       }
       case 'modelo': {
         if (c.cerebro === 'comandos') throw new ErroFerramenta('Agora estou sem IA. Escolha uma primeiro.');
-        const partes = normalizar(valor).match(/[a-z0-9]+/g) ?? [];
         const todos = (await p.modelos(c.cerebro)).filter(Boolean);
-        const achados = todos.filter((x) => partes.length > 0 && partes.every((t) => normalizar(x).includes(t))).sort((a, b) => a.length - b.length);
+        const achados = modelosComo(todos, valor);
         if (!achados.length) throw new ErroFerramenta(todos.length ? `Não achei esse modelo. Alguns que existem: ${lista(todos.slice(0, 4))}.` : 'Esta IA não me contou quais modelos ela tem.');
-        if (achados.length > 1 && normalizar(achados[0]!).replace(/[^a-z0-9]/g, '') !== partes.join('')) throw new ErroFerramenta(`Achei mais de um: ${lista(achados.slice(0, 4))}. Qual deles?`);
+        if (achados.length > 1) throw new ErroFerramenta(`Achei mais de um: ${lista(achados.slice(0, 4))}. Qual deles?`);
         return { m: { provedores: { [c.cerebro]: { modelo: achados[0]! } } }, texto: `Pronto, agora uso o modelo ${achados[0]!}.` };
       }
       case 'janela': {

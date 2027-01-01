@@ -3,6 +3,7 @@ import { interpretarAgentes } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco, type Fonte } from './internet';
 import { guiaParaIa, type Habilidade } from './habilidades';
+import { MESMA_CASA } from './ajustes';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
@@ -15,6 +16,7 @@ import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './dif
 import type { ProntoDoConector } from './conectores/prontos';
 import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
+import { contarUso, pedidoDeUso } from './usoDaConversa';
 import { acabouOTempo, CONFERE, emFrase, lerVeredito, MAX_PARADAS, MAX_VOLTAS, MODO_META, novaMeta, pedidoDeMeta, perguntaDaMeta, quantoTempo, relatoDoTrabalho, seguirNaMeta, type Meta, type Veredito } from './meta';
 import { ESTA_NO_FUNDO, soNaFrente } from './palco';
 import { MODO_PLANO, pedidoDePlano, SO_PLANEJE } from './plano';
@@ -29,7 +31,7 @@ import { querVoltar } from './mini';
 import { soAPasta } from './captura';
 import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
-import { avisoDeAgente, paraAIa, type ConversaGuardada, type Conversas } from './conversas';
+import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas } from './conversas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -124,6 +126,7 @@ const MAX_ANTIGAS_LOCAL = 1500;
 const FOLEGO = 30;
 const MAX_TURNOS = 12;
 const FICAM = 8;
+const FICAM_COMPACTADA = 2;
 const MAX_RESULTADO = 12_000;
 const MAX_ATIVIDADES = 200;
 const MAX_DESFAZER = 100;
@@ -149,18 +152,10 @@ const DA_MEMORIA = new Set(['lembrar_fato', 'buscar_memoria', 'procurar_conversa
 const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'agentes', 'plugins', 'conectores', 'tela'].includes(f.grupo);
 
 /** O programa e a chave da mesma empresa: quem fala "Claude" ou "ChatGPT" não separa os dois. */
-const MESMA_CASA: Record<string, string> = { 'claude-code': 'anthropic', anthropic: 'claude-code', codex: 'openai', openai: 'codex' };
 /** Modelo local grande demora para carregar na primeira vez. */
 const PRAZO_OPINIAO_MS = 120_000;
 /** Quem está em outra conversa demora mais para ver o cartão. */
 const ESPERA_NO_FUNDO_MS = 10 * 60_000;
-
-function somarUso(total: Uso, mais: Uso | undefined): void {
-  if (!mais) return;
-  total.entrada += mais.entrada;
-  total.saida += mais.saida;
-  if (mais.custoUsd !== undefined) total.custoUsd = (total.custoUsd ?? 0) + mais.custoUsd;
-}
 
 /** As frases de quem desfez várias coisas, sem virar uma lista enorme. */
 const contarDitas = (l: readonly string[]): string => `${l.length > 1 ? `Desfiz ${l.length} ações. ` : ''}${l.slice(0, MAX_CONTADAS).join(' ')}${l.length > MAX_CONTADAS ? ` E mais ${l.length - MAX_CONTADAS}.` : ''}`;
@@ -341,6 +336,9 @@ export class Assistente {
       const config = this.d.deposito.ler().config;
       const temIa = config.cerebro !== 'comandos' || this.semCensura;
       // Com anexo, o pedido é sobre ele, e só a IA consegue ler. Um texto enorme também não é um comando.
+      const uso = plano === null && !noProjeto && !trouxe ? pedidoDeUso(texto) : null;
+      if (uso === 'uso') return this.responder(turno, this.contarUso());
+      if (uso === 'compactar') return this.responder(turno, this.compactar());
       if (plano !== null && !temIa) return this.responder(turno, 'Para fazer um plano eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
       if (plano !== null) turno.plano = true;
       if (meta && !temIa) return this.responder(turno, 'Para trabalhar até cumprir uma meta eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -524,6 +522,9 @@ export class Assistente {
     this.cancelar();
     this.esquecerConversa(temporaria);
   }
+  /** Quanto do espaço da IA o último passo ocupou. */
+  private cheia: { conversa: number; ia: string; quanto: number } | null = null;
+  private gasto: Uso = { entrada: 0, saida: 0 };
   /** As pastas que a pessoa liberou para ler, para qual IA e em qual conversa. Só na memória. */
   private liberadas: Array<{ chave: string; ia: string; conversa: number }> = [];
 
@@ -559,6 +560,7 @@ export class Assistente {
     this.jaFeito = [];
     this.ultimoGuardado = null;
     this.conversa = outraConversa();
+    this.gasto = { entrada: 0, saida: 0 };
     this.liberadas = [];
     this.guia = null;
     // O modo sem censura começa do zero sem fechar a conversa normal, que espera ele acabar.
@@ -607,6 +609,26 @@ export class Assistente {
     this.definirProjeto(id);
     const { conversas } = this.d;
     if (conversas?.aberta) await conversas.mover(conversas.aberta.id, id);
+  }
+
+  private contarUso(): string {
+    const inteiros = this.historico.filter((m) => m.papel === 'usuario').length;
+    const aberta = this.semCensura ? null : this.d.conversas?.aberta;
+    const todos = aberta ? aberta.falas.filter((f) => f.de === 'voce').length : inteiros + this.antigas.length;
+    const c = this.cheia;
+    return contarUso({ inteiros, resumidos: Math.max(0, todos - inteiros), cheia: c && c.conversa === this.conversa ? c.quanto : null, ia: c ? this.d.nomeProvedor(c.ia) : '', gasto: aberta?.gasto ?? this.gasto });
+  }
+
+  /** O começo da conversa vira um resumo agora. Nada sai da tela nem do histórico. */
+  private compactar(): string {
+    const ficam = 2 * FICAM_COMPACTADA;
+    if (this.historico.length <= ficam) return 'Esta conversa já está curta, então não tem o que resumir.';
+    const saem = this.historico.slice(0, -ficam);
+    this.antigas = apertar([...this.antigas, ...emLinhasCurtas(saem)], MAX_ANTIGAS);
+    this.historico = this.historico.slice(-ficam);
+    this.cheia = null;
+    const quantos = saem.filter((m) => m.papel === 'usuario').length;
+    return `Pronto. ${quantos === 1 ? 'O pedido mais antigo agora vai resumido' : `Os ${quantos} pedidos mais antigos agora vão resumidos`} para a IA, e a resposta fica mais rápida. Nada saiu da tela.`;
   }
 
   /** Volta para uma conversa guardada. Não interrompe o pedido em andamento: ele pode ser o próprio "abre aquela conversa". */
@@ -823,7 +845,7 @@ export class Assistente {
     }
     if (turno.anexos.length + turno.imagens.length) falas.push(`O que você mandou junto eu ${turno.imagens.length ? 'não vi' : 'não li'}: para isso, escolha uma IA nas configurações.`);
     const fala = falas.join(' ');
-    this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '));
+    this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '), undefined, uso);
     this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}), ...(uso ? { uso } : {}) });
   }
 
@@ -842,7 +864,7 @@ export class Assistente {
     if (!r) return;
     if (r.calado) return this.calarSe(turno);
     if (turno.naTela) r.texto = [r.texto, ...turno.naTela].join('\n\n---\n\n');
-    this.guardar(turno, texto, r.texto, r.quem);
+    this.guardar(turno, texto, r.texto, r.quem, r.uso);
     this.responder(turno, r.texto, r);
   }
 
@@ -962,7 +984,9 @@ export class Assistente {
     };
     for (; (n < passos && iguais < MESMA_ACAO && !(turno.meta && acabouOTempo(turno.meta, this.agora().getTime()))) || (turno.meta && !fimDaMeta && await outraVolta([dito, fala].filter(Boolean).join('\n\n'), fila[0]!)); n++) {
       const abertas = [...(escolha.guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...escolha.abertas.map(descrever)];
-      caber(conversa, atual, Math.min(teto, orcamento(ehLocal(fila[0]!), sistema.length + JSON.stringify(abertas).length)));
+      const limite = Math.min(teto, orcamento(ehLocal(fila[0]!), sistema.length + JSON.stringify(abertas).length));
+      caber(conversa, atual, limite);
+      this.cheia = { conversa: this.conversa, ia: fila[0]!, quanto: Math.min(1, conversa.reduce((t, m) => t + tamanho(m), 0) / limite) };
       const { passo, id } = await this.passoComReserva(turno, fila, { sistema, mensagens: conversa, ferramentas: abertas, ...(direto ? { semPensar: true as const } : pensar === 'normal' ? {} : { pensar }) }, dito !== null, () => {
         teto = conversa.reduce((t, m) => t + tamanho(m), 0) / 2;
         return encolhidas++ < 3 && caber(conversa, atual, teto);
@@ -1587,7 +1611,7 @@ export class Assistente {
     });
   }
 
-  private guardar(turno: Turno, usuario: string, assistente: string, por?: string): void {
+  private guardar(turno: Turno, usuario: string, assistente: string, por?: string, uso?: Uso): void {
     // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
     if (turno.separado !== this.semCensura || turno.trocou) return;
     const feito = turno.feito.slice(turno.contados ?? 0);
@@ -1599,9 +1623,10 @@ export class Assistente {
       this.antigas = apertar([...this.antigas, ...emLinhasCurtas(this.historico.slice(0, -2 * FICAM))], MAX_ANTIGAS);
       this.historico = this.historico.slice(-2 * FICAM);
     }
+    somarUso(this.gasto, uso);
     if (!turno.separado) {
       this.d.conversas?.anotar({
-        id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
+        id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(uso ? { uso } : {}), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
         ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}),
       });
     }

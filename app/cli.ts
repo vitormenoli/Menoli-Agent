@@ -10,9 +10,11 @@ import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
 import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
+import type { IaPronta } from '../nucleo/qualIa';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDeMeta } from '../nucleo/meta';
 import { pedidoDePensar } from '../nucleo/pensar';
+import { pedidoDeUso } from '../nucleo/usoDaConversa';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
 import { rodarNaMao } from '../servidor/comandoNaMao';
@@ -114,6 +116,8 @@ async function main(): Promise<void> {
   let etapas: string[] = [];
   let achadas: ResumoDeConversa[] = [];
   let feitos: PedidoFeito[] = [];
+  let ias: IaPronta[] = [];
+  let modelos: string[] = [];
   const passos: string[] = [];
   let mudou: { id: string; arquivos: ArquivoMudado[] } | null = null;
   const negados: string[] = [];
@@ -152,6 +156,9 @@ async function main(): Promise<void> {
       case 'aberta': if (m.continua) mostrarContinua(m.continua); else linha('Não consegui abrir essa conversa.'); return listou?.();
       case 'pedidos': feitos = m.pedidos; return listou?.();
       case 'voltou': linha(semComandos(m.texto)); if (m.pedido) linha(`${fraco('O pedido que saiu, para você mudar:')}\n${semComandos(m.pedido)}`); return listou?.();
+      case 'ias': ias = m.ias; linha(`Agora: ${semComandos(m.agora)}.`); return listou?.();
+      case 'modelos_da_ia': modelos = m.modelos; return listou?.();
+      case 'trocou_ia': linha(semComandos(m.texto)); return listou?.();
       case 'mudou': mudou = m; return;
       case 'diferencas':
         for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
@@ -223,6 +230,31 @@ async function main(): Promise<void> {
     mudou = null;
   };
 
+  const MOSTRA = 20;
+  /** Um número da lista, um nome escrito, ou Enter para deixar como está. */
+  const escolherIa = async (): Promise<void> => {
+    await listar({ tipo: 'modelo' });
+    if (!ias.length) return linha('Nenhuma IA está pronta. Ligue uma em Configurações, na janela do Menoli.');
+    ias.forEach((x, i) => linha(`${String(i + 1).padStart(2)}. ${semComandos(x.nome)}`));
+    linha(fraco('Escreva o número da IA ou o nome de um modelo, ou Enter para deixar como está.'));
+    escrever(`${pinta('32', 'Qual:')} `);
+    const dito = (await proximaLinha())?.trim();
+    if (!dito) return;
+    const ia = ias[Number(dito) - 1];
+    if (!ia) return listar({ tipo: 'modelo', dito });
+    await listar({ tipo: 'modelo', ia: ia.id });
+    if (!modelos.length) return listar({ tipo: 'modelo', ia: ia.id, modelo: '' });
+    linha(fraco(`Modelos de ${semComandos(ia.nome)}:`));
+    modelos.slice(0, MOSTRA).forEach((x, i) => linha(`${String(i + 1).padStart(2)}. ${semComandos(x)}`));
+    if (modelos.length > MOSTRA) linha(fraco(`E mais ${modelos.length - MOSTRA}. Escreva um pedaço do nome para achar.`));
+    linha(fraco('Escreva o número ou um pedaço do nome, ou Enter para o que já está nas configurações.'));
+    escrever(`${pinta('32', 'Modelo:')} `);
+    const qual = await proximaLinha();
+    if (qual === null) return;
+    const numero = modelos[Number(qual.trim() || 0) - 1];
+    return listar(!qual.trim() || numero ? { tipo: 'modelo', ia: ia.id, modelo: numero ?? '' } : { tipo: 'modelo', ia: ia.id, dito: qual.trim() });
+  };
+
   const conversar = async ({ nome, ia, projeto, guia, continua, barras = [] }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
     if (uso.fazer === 'agentes') { await listar({ tipo: 'agentes' }); return sair(0); }
     if (uso.fazer === 'conversas' && !comPessoa) { await listar({ tipo: 'conversas' }); return sair(0); }
@@ -249,6 +281,8 @@ async function main(): Promise<void> {
         continue;
       }
       if (/^\/voltar$/i.test(l)) { await voltar(); continue; }
+      const qual = /^\/model[oe]?s?(?:\s+(.+))?$/i.exec(l);
+      if (qual) { await (qual[1] ? listar({ tipo: 'modelo', dito: qual[1] }) : escolherIa()); continue; }
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
       if (/^\/tempor[aá]ria$/i.test(l)) { mandar({ tipo: 'nova', temporaria: true }); linha(fraco('Conversa temporária: não entra no histórico nem usa a memória. /nova volta ao normal.')); continue; }
       const busca = buscaDeConversas(l);
@@ -262,11 +296,11 @@ async function main(): Promise<void> {
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && pedidoDeUso(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };
-  s.on('open', () => mandar({ tipo: 'entrar', token: sessao.token, pasta: process.cwd(), ...('continuar' in uso && uso.continuar ? { continuar: true } : {}) }));
+  s.on('open', () => mandar({ tipo: 'entrar', token: sessao.token, pasta: process.cwd(), ...('continuar' in uso && uso.continuar ? { continuar: true } : {}), ...(uso.modelo ? { modelo: uso.modelo } : {}) }));
 }
 
 main().catch(() => desistir('Algo deu errado aqui. Tente de novo.'));

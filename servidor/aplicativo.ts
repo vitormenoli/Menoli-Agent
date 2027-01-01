@@ -45,7 +45,8 @@ import { comandoGrave } from '../nucleo/perigo';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
 import { Gatilhos, type programasDoPc } from './gatilhos';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
-import { Agentes, type TrabalhoDeAgente } from '../nucleo/agentes';
+import { Agentes, configDoAgente, DepositoComOutraIa, type TrabalhoDeAgente } from '../nucleo/agentes';
+import type { QualIa } from '../nucleo/qualIa';
 import { ferramentasDosConectores } from '../nucleo/ferramentas/conectores';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
 import { ferramentaDeEtapas } from '../nucleo/ferramentas/etapas';
@@ -646,16 +647,21 @@ export class Aplicativo {
           return `Pronto, esta pasta agora é o projeto "${projeto.nome}".${guia ? ` Vou seguir o ${guia.arquivo} dela.` : ''} As instruções dele ficam em Conversas, na janela do Menoli.`;
         },
       },
-      quem: () => {
-        const c = deposito.ler().config;
+      ia: () => { const c = deposito.ler().config; return { cerebro: c.cerebro, modelo: c.provedores[c.cerebro]?.modelo ?? '' }; },
+      ias: () => this.cerebros().filter((x) => x.pronto && provedorPorId(x.id)).map(({ id, nome }) => ({ id, nome })),
+      modelos: (id) => this.modelosDe(id),
+      quem: (ia) => {
+        const c = configDoAgente(deposito.ler().config, ia);
+        const modelo = c.provedores[c.cerebro]?.modelo ?? '';
         const estado = this.conectores.estado();
         const barras = prontosDe(c.conectores, (id) => estado[id]?.prontos).map((p) => ({ barra: p.barra, faz: `${p.conector.nome}: ${p.descricao || p.titulo}`, falta: p.campos.some((x) => x.precisa) }));
-        return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro, ...(barras.length ? { barras } : {}) };
+        return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : `${provedorPorId(c.cerebro)?.nome ?? c.cerebro}${modelo ? ` (${modelo})` : ''}`, ...(barras.length ? { barras } : {}) };
       },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
-      assistente: (emitir, pasta, conversas) => new Assistente({
-        deposito, registro: this.registro, emitir, terminal: { pasta }, prontos: this.conectores.prontos(), conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
-        nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id), prazoConfirmacaoMs: ESPERA_O_SIM,
+      assistente: (emitir, pasta, conversas, ia) => new Assistente({
+        deposito: new DepositoComOutraIa(deposito, ia), registro: this.registro, emitir, terminal: { pasta }, prontos: this.conectores.prontos(), conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
+        nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), prazoConfirmacaoMs: ESPERA_O_SIM,
+        provedor: async (id) => this.criar(id, ia()),
       }),
     });
     this.celular = new Celular({
@@ -784,7 +790,7 @@ export class Aplicativo {
       },
       baixarVoz: (id) => void this.baixarVoz(id).catch((e: unknown) => console.error('[vozes]', semConversa(e))),
       cerebros: () => this.cerebros(),
-      modelos: (id) => this.criar(id).listarModelos(AbortSignal.timeout(15_000)).catch(() => []),
+      modelos: (id) => this.modelosDe(id),
       modelosDeVoz: () => this.modelosDeVoz().catch(() => []),
       convidado: (sim) => this.dono.convidar(sim),
       soDono: async () => {
@@ -1675,7 +1681,7 @@ export class Aplicativo {
     for (const id of trocou) if (cofre.guardada(id)) await cofre.definir(id, '');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, mudanca); });
     if ((['falar', 'vozGoogle', 'modeloGoogle'] as const).some((k) => depois.voz[k] !== antes.voz[k])) this.soltarGoogle();
-    if (depois.cerebro !== antes.cerebro) { if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(this.assistente.temporaria); }
+    if (depois.cerebro !== antes.cerebro) { this.terminais.trocouDeIa(); if (noPedido) this.assistente.esquecerConversa(); else this.assistente.novaConversa(this.assistente.temporaria); }
     const porque = this.semCensura.estado === 'desligado' ? null : vozQueSai(depois.voz) ?? (soDestePc(depois.provedores.ollama?.url || provedorPorId('ollama')!.url) ? null : 'O endereço do Ollama agora fica fora deste PC.');
     if (porque && this.desligarSemCensura()) this.emitir({ tipo: 'aviso', titulo: 'Modo sem censura desligado', texto: porque, falar: false, tom: 'info' });
     if (this.aoVivo && !podeAoVivo(deposito.ler().config.voz)) this.aoVivo.encerrar();
@@ -1817,7 +1823,9 @@ export class Aplicativo {
     return this.celular.conversa.temVolta(id) ? this.celular.conversa : this.elo.donoDaVolta(id) ?? this.equipe.quemDesfaz(id) ?? this.terminais.quemDesfaz(id) ?? this.palco.quemDesfaz(id) ?? this.assistente;
   }
 
-  private criar(id: string) { return criarProvedor(id, this.o.deposito.ler().config, this.o.cofre, (l) => this.limites.anotar(l)); }
+  /** `ia`: a escolhida só para quem está pedindo. */
+  private criar(id: string, ia?: QualIa) { return criarProvedor(id, configDoAgente(this.o.deposito.ler().config, ia), this.o.cofre, (l) => this.limites.anotar(l)); }
+  private async modelosDe(id: string): Promise<string[]> { try { return await this.criar(id).listarModelos(AbortSignal.timeout(15_000)); } catch { return []; } }
 
   /** De cinco em cinco minutos, só com a bolinha à vista, e nunca no meio de um jogo, de uma gravação ou do modo sem censura, que promete não falar com ninguém de fora. */
   private olharLimites(): void {

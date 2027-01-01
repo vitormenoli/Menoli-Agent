@@ -349,6 +349,27 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 - **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
+### Atalhos do teclado
+
+`Ctrl+/` mostra a lista na tela. No Mac, use Command no lugar do Ctrl.
+
+| Teclas | O que fazem |
+| --- | --- |
+| `Ctrl+N` | Conversa nova |
+| `Ctrl+K` | Procura nas conversas |
+| `Ctrl+B` | Continua este pedido em segundo plano |
+| `Ctrl+,` | Configurações |
+| `Ctrl+Shift+C` | Copia a última resposta |
+| `Ctrl+Espaço` e `Ctrl+Shift+M` | Abre o microfone, e muta |
+| `Esc` | Para o que ele está fazendo ou falando |
+| Seta para cima | Com o campo vazio, traz os seus pedidos de antes |
+
+### Quanto da conversa já foi usado
+
+`/uso` ou "quanto já gastei nessa conversa?" mostra quanto do espaço da IA ela ocupa, quantos pedidos vão inteiros e quantos já vão resumidos, e os tokens gastos. O valor em dólar aparece quando a IA informa. A resposta é do próprio aplicativo e não gasta nada.
+
+Quando a conversa enche, ele resume o começo sozinho. Para fazer isso antes e responder mais rápido, use `/compactar`. Nada sai da tela nem do histórico.
+
 ### Pedidos na fila
 
 Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozinho quando o atual terminar. Dá para editar, tirar ou **Mandar agora**, que interrompe o que ele está fazendo. Se você apertar Esc ou se o pedido der erro, a fila para e espera você decidir. Falar por cima dele continua interrompendo na hora.
@@ -500,6 +521,8 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
 | `/mudancas`, dentro de uma conversa | Mostra em verde e vermelho, linha por linha, o que o último pedido mudou nos arquivos. `/desfazer` volta tudo |
+| `menoli --modelo opus` | Usa outra IA ou outro modelo só neste terminal. Aceita o pedido junto: `menoli --modelo opus "revisa este texto"` |
+| `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
 | `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
@@ -517,7 +540,7 @@ $r = menoli --json "resume o que mudou hoje neste projeto" | ConvertFrom-Json
 if ($r.ok) { $r.resposta } else { $r.erro; $r.negados }
 ```
 
-O pedido usa a IA que está em uso no aplicativo, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
+O pedido usa a IA que está em uso no aplicativo, ou a de `--modelo`, com o limite e o custo dela. `menoli --json conversas` e `menoli --json agentes` também funcionam.
 
 **Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` vale também para as próximas vezes quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 

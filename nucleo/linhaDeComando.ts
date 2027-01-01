@@ -2,11 +2,12 @@ import type { TrabalhoDeAgente } from './agentes';
 import type { ResumoDeConversa } from './conversas';
 import type { Diferenca } from './diferenca';
 import type { DoServidor } from './protocolo';
+import type { IaPronta } from './qualIa';
 import { normalizar } from './texto';
 
 /** O que o comando `menoli` manda para o app aberto. */
 export type DoTerminal =
-  | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true }
+  | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true; /** A IA ou o modelo só deste terminal, como a pessoa escreveu. */ modelo?: string }
   | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
   | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
   | { tipo: 'nova'; temporaria?: true }
@@ -19,6 +20,8 @@ export type DoTerminal =
   | { tipo: 'mudancas'; id: string }
   /** Sem `id`, mostra os pedidos desta conversa. Com ele, volta para antes daquele. `desfazer`: também o que foi feito dali em diante. */
   | { tipo: 'voltar'; id?: string; desfazer?: true }
+  /** Sem nada, as IAs prontas. Com `ia`, os modelos dela. Com `modelo`, ou com um nome em `dito`, troca só neste terminal. */
+  | { tipo: 'modelo'; dito?: string; ia?: string; modelo?: string }
   | { tipo: 'agentes' };
 
 /** O resumo do que um pedido mudou em um arquivo. */
@@ -30,9 +33,9 @@ export interface Continua { titulo: string; ultima: string }
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
 /** Um pedido desta conversa. `desfaz`: dá para desfazer algo que ele fez. */
 export interface PedidoFeito { id: string; texto: string; desfaz?: true }
-export type ParaTerminal = DoServidor | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+export type ParaTerminal = DoServidor | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
-export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
+export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
@@ -40,6 +43,7 @@ export const AJUDA = `Uso:
   menoli "explica isto" -    lê também o que vier por |, como em: git diff | menoli "explica" -
   menoli -c                  continua a última conversa desta pasta
   menoli -c "e agora isto"   faz mais um pedido na última conversa e sai
+  menoli --modelo opus       usa outra IA ou outro modelo só neste terminal, e aceita o pedido junto
   menoli conversas           mostra as conversas desta pasta e abre a que você escolher
   menoli agentes             mostra os seus agentes e o que cada um está fazendo
   menoli --json "conta algo" responde em uma linha de JSON, para usar em um script
@@ -47,7 +51,7 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /meta, /iniciar, /revisar, /pesquisar, /mudancas, /desfazer, /voltar, /projeto, /agentes, /ajuda e /sair.
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /meta, /iniciar, /revisar, /pesquisar, /mudancas, /desfazer, /voltar, /modelo, /uso, /compactar, /projeto, /agentes, /ajuda e /sair.
 /planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /meta e o que você quer fazem ele trabalhar até conseguir, conferindo a cada volta: /meta os testes passando, por até 2 horas.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
@@ -56,6 +60,8 @@ O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /tempo
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.
 /mudancas mostra, linha por linha, o que o último pedido mudou nos arquivos. /desfazer volta tudo.
 /voltar mostra os seus pedidos e volta para antes do que você escolher, com ou sem o que eu mudei depois. A conversa inteira continua no histórico.
+/modelo mostra as IAs prontas e troca só neste terminal: "/modelo opus", "/modelo ollama" ou "/modelo padrão" para voltar à do aplicativo.
+/uso mostra quanto desta conversa já foi usado e o que ela gastou. /compactar resume o começo dela, para responder mais rápido.
 !comando roda aqui mesmo, sem passar por mim, como em: !npm test. Eu leio o que apareceu no seu próximo pedido.
 /projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
 
@@ -77,6 +83,13 @@ export function lerArgumentos(args: readonly string[]): Uso {
   if (/^(?:-c|--?continuar|--?continue)$/i.test(a[0]!)) {
     const resto = lerArgumentos(a.slice(1));
     return resto.fazer === 'conversa' || resto.fazer === 'pedido' ? { ...resto, continuar: true } : resto.fazer === 'erro' ? resto : { fazer: 'erro', porque: 'Depois de -c vem só o pedido. Use menoli --ajuda.' };
+  }
+  const modelo = /^(?:-m|--?model[oe]?)(?:=(.*))?$/i.exec(a[0]!);
+  if (modelo) {
+    const qual = (modelo[1] ?? a[1] ?? '').trim();
+    if (!qual || qual.startsWith('-')) return { fazer: 'erro', porque: 'Diga qual modelo, como em: menoli --modelo opus "revisa este texto"' };
+    const resto = lerArgumentos(a.slice(modelo[1] === undefined ? 2 : 1));
+    return resto.fazer === 'conversa' || resto.fazer === 'pedido' ? { ...resto, modelo: qual.slice(0, 100) } : resto.fazer === 'erro' ? resto : { fazer: 'erro', porque: 'Depois do modelo vem só o pedido. Use menoli --ajuda.' };
   }
   if (/^--?[a-zà-ú]/i.test(a[0]!)) return { fazer: 'erro', porque: `Não conheço a opção ${a[0]}. Use menoli --ajuda.` };
   const entrada = a.at(-1) === '-';

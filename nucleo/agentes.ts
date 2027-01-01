@@ -137,8 +137,9 @@ export function configDoAgente(c: Readonly<Config>, a: Pick<Agente, 'cerebro' | 
   return { ...c, cerebro, reserva: a?.cerebro ? [] : c.reserva, ...(a?.modelo ? { provedores: { ...c.provedores, [cerebro]: { ...provedor, modelo: a.modelo } } } : {}) };
 }
 
-class DepositoDoAgente extends Deposito {
-  constructor(private readonly base: Deposito, private readonly agente: () => Agente | undefined) { super(undefined, base.lembrancas); }
+/** O mesmo depósito, com outra IA só para quem usa este. */
+export class DepositoComOutraIa extends Deposito {
+  constructor(private readonly base: Deposito, private readonly agente: () => Pick<Agente, 'cerebro' | 'modelo'> | undefined) { super(undefined, base.lembrancas); }
   override ler(): Readonly<Dados> { const d = this.base.ler(); return { ...d, config: configDoAgente(d.config, this.agente()) }; }
   override mudar(fn: (d: Dados) => void): void { this.base.mudar(fn); }
 }
@@ -225,7 +226,7 @@ export class Agentes {
     const velha = this.conversas.get(id);
     if (velha) return velha;
     const agente = () => this.p.deposito.ler().agentes.find((x) => x.id === id);
-    const deposito = new DepositoDoAgente(this.p.deposito, agente);
+    const deposito = new DepositoComOutraIa(this.p.deposito, agente);
     const c: Conversa = { atual: null, pasta: '', assistente: new Assistente({
       deposito, registro: new RegistroDoAgente(this.p.registro, () => agente()?.grupos ?? []),
       agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true },

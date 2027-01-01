@@ -7,6 +7,7 @@ import { Deposito } from '../nucleo/deposito';
 import { esquema } from '../nucleo/esquema';
 import { pedaco } from '../nucleo/ferramentas/conversas';
 import { Registro } from '../nucleo/ferramentas/registro';
+import { arredondar, pedidoDeUso } from '../nucleo/usoDaConversa';
 import type { DoServidor } from '../nucleo/protocolo';
 import { erroPorStatus, type Mensagem, type Passo, type PedidoPasso, type Provedor } from '../nucleo/provedores/tipos';
 
@@ -124,6 +125,45 @@ describe('na conversa de verdade', () => {
     await a.retomar(id);
     await a.falar('volta', 'como é o nome dele mesmo?');
     expect(JSON.stringify(pedidos.at(-1)!.mensagens[0])).toContain('Farofa');
+  });
+  it('/uso conta o que a conversa ocupou e gastou, sem chamar a IA, e continua certo depois de reabrir', async () => {
+    const { a, pedidos, resposta, conversas } = montar((_p, n) => ({ ...dizer(`resposta ${n}`), uso: { entrada: 2000, saida: 100, custoUsd: 0.01 } }), 'ollama');
+    await a.falar('u', '/uso');
+    expect(resposta().texto).toContain('ainda não começou');
+    for (let i = 0; i < 20; i++) await a.falar(`p${i}`, `me conta a curiosidade número ${i}`);
+    const gastas = pedidos.length;
+    await a.falar('u', 'quanto dessa conversa já foi usado?');
+    expect(resposta().texto).toMatch(/O último pedido ocupou \d+% do que cabe em ollama\./);
+    expect(resposta().texto).toMatch(/A IA recebe os \d+ últimos pedidos inteiros, e os \d+ mais antigos resumidos\./);
+    expect(resposta().texto).toContain('40 mil tokens lidos e 2 mil escritos. A IA cobrou US$ 0,20.');
+    expect(pedidos).toHaveLength(gastas);
+    expect(conversas.aberta!.falas).toHaveLength(40);
+    await conversas.assentar();
+    const { id } = conversas.aberta!;
+    a.novaConversa();
+    await a.retomar(id);
+    await a.falar('u2', '/uso');
+    expect(resposta().texto).toMatch(/^A IA recebe os 8 últimos pedidos inteiros, e os 12 mais antigos resumidos\.\nGasto até aqui: 40 mil/);
+  });
+  it('/compactar resume o começo agora, e nada sai do histórico', async () => {
+    const { a, pedidos, resposta, conversas } = montar((_p, n) => dizer(`resposta ${n}`));
+    await a.falar('p0', 'o nome do meu gato é Farofa, guarda isso só nesta conversa');
+    await a.falar('c', '/compactar');
+    expect(resposta().texto).toContain('já está curta');
+    for (let i = 1; i < 6; i++) await a.falar(`p${i}`, `me conta a curiosidade número ${i}`);
+    await a.falar('c2', 'compacta a conversa');
+    expect(resposta().texto).toContain('Os 4 pedidos mais antigos agora vão resumidos');
+    await a.falar('p6', 'me conta a curiosidade número 6');
+    const { mensagens } = pedidos.at(-1)!;
+    expect(mensagens.filter((m) => m.papel === 'usuario')).toHaveLength(4);
+    expect(JSON.stringify(mensagens[0])).toContain('Farofa');
+    expect(conversas.aberta!.falas).toHaveLength(14);
+  });
+  it('entende quando a pergunta é sobre esta conversa', () => {
+    for (const t of ['/uso', 'quanto eu já gastei nessa conversa?', 'quanto essa conversa já custou', 'qual o uso da conversa', 'quantos tokens eu já gastei', 'Menoli, quanto já foi usado dessa conversa até agora?']) expect(pedidoDeUso(t), t).toBe('uso');
+    for (const t of ['quanto gastei na conversa com o Uber', 'quanto tempo já gastei nessa conversa', 'quanto custou o jantar', 'qual o uso de memória do pc', 'quantos tokens cabem no Claude', 'resume a conversa de ontem']) expect(pedidoDeUso(t), t).toBeNull();
+    for (const t of ['/compactar', 'compacta essa conversa']) expect(pedidoDeUso(t), t).toBe('compactar');
+    expect([950, 45_300, 1_000_000, 2_340_000].map(arredondar)).toEqual(['950', '45 mil', '1,0 milhão', '2,3 milhões']);
   });
   it('um trabalho comprido na IA do PC não estoura o espaço dela', async () => {
     const { a, pedidos, resposta } = montar((_p, n) => (n <= 12 ? ler(n) : dizer('Li os doze.')), 'ollama');

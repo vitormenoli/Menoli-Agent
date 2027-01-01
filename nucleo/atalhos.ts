@@ -38,6 +38,8 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
     ...(mudou ? [{ id: 'mudancas', dica: 'O que eu mudei nos arquivos, linha por linha', faz: { tipo: 'mudancas' as const, id: mudou } }] : []),
     { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
+    { id: 'uso', dica: 'Quanto desta conversa já foi usado e gasto', faz: pedir('/uso') },
+    { id: 'compactar', dica: 'Resume o começo da conversa, para ela ficar mais leve', faz: pedir('/compactar') },
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
     { id: 'modelo', dica: 'Troca a IA ou o modelo', faz: ajustes('cerebro') },
     { id: 'voz', dica: 'Voz e microfone', faz: ajustes('voz') },
