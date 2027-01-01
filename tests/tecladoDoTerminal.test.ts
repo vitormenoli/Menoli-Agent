@@ -43,18 +43,37 @@ class Terminal {
   get tela(): string { return this.linhas.map((l) => l.join('').trimEnd()).join('\n').trimEnd(); }
 }
 
-const montar = (largura = 40) => {
+const montar = (largura = 40, naHora?: (l: string) => boolean) => {
   const terminal = new Terminal(largura);
   const entrada = new PassThrough();
   const saida = Object.assign(new Writable({ decodeStrings: false, write: (t: string | Buffer, _e, ok) => { terminal.escrever(String(t)); ok(); } }), { columns: largura });
   const interromper = vi.fn<(onde: string, escrevia: boolean) => void>();
   const fechar = vi.fn(), imagem = vi.fn<(n: number) => void>();
-  const t = new Teclado({ entrada, saida, interromper, fechar, imagem, completar: (l) => (l === '/me' ? [['/meta '], l] : [[], '']), marcaDaFila: (f) => `${f.length ? `[${f.length} na fila] ` : ''}> ` });
+  const t = new Teclado({ ...(naHora ? { naHora } : {}), entrada, saida, interromper, fechar, imagem, completar: (l) => (l === '/me' ? [['/meta '], l] : [[], '']), marcaDaFila: (f) => `${f.length ? `[${f.length} na fila] ` : ''}> ` });
   return { t, terminal, interromper, fechar, imagem, bater: (x: string) => { entrada.emit('data', Buffer.from(x)); } };
 };
 const CIMA = '\u001b[A', ESQUERDA = '\u001b[D';
 
 describe('o teclado do comando menoli', () => {
+  it('o que é atendido na hora não entra na fila', async () => {
+    const naHora = vi.fn((l: string) => l.startsWith('/rapida')), { t, bater } = montar(40, naHora);
+    bater('/rapida o que é isso?\r');
+    bater('depois faz isto\r');
+    expect(naHora.mock.calls.map((c) => c[0])).toEqual(['/rapida o que é isso?', 'depois faz isto']);
+    expect(await t.pedido('> ')).toBe('depois faz isto');
+    expect(t.esvaziarFila()).toBe(0);
+  });
+  it('uma dúvida no meio de uma pergunta não responde a pergunta', async () => {
+    const { t, terminal, bater } = montar(40, (l) => l.startsWith('/rapida')), resposta = vi.fn();
+    const p = t.pergunta('Autorizar? ').then(resposta);
+    bater('/rapida o que é isso?\r');
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(resposta).not.toHaveBeenCalled();
+    expect(terminal.tela.split('\n').at(-1)).toContain('Autorizar?');
+    bater('s\r');
+    await p;
+    expect(resposta).toHaveBeenCalledWith('s');
+  });
   it('edita no meio, completa com Tab e traz o pedido antigo com a seta', async () => {
     const { t, terminal, bater } = montar();
     let l = t.pedido('> ');

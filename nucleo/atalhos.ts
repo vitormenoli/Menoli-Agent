@@ -33,6 +33,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
     { id: 'meta', dica: 'Trabalho até conseguir, conferindo a cada volta', faz: { tipo: 'escrever', texto: '/meta ' } },
     { id: 'pensar', dica: 'Pensa com calma antes de responder', faz: { tipo: 'escrever', texto: '/pensar ' } },
+    ...(pc ? [{ id: 'rapida', dica: 'Uma pergunta ao lado, sem parar o que estou fazendo', faz: { tipo: 'escrever' as const, texto: '/rapida ' } }] : []),
     { id: 'pesquisar', dica: 'Lê várias páginas e escreve um relatório com as fontes', faz: { tipo: 'escrever', texto: 'Pesquisa a fundo sobre ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
