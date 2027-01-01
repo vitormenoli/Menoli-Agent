@@ -1,9 +1,9 @@
 import { emFrases, paraFalar } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
-import { TEXTO_REFERENCIA } from '../../nucleo/vozes';
+import { pacoteDaVoz, TEXTO_REFERENCIA, vozLeveParecida } from '../../nucleo/vozes';
 import { audio, nivel } from './audio';
 import { AjusteDeSom } from './tom';
-import { aprenderEspera, Chegada, duracaoDaFala, esperaDaFrase } from './reserva';
+import { aprenderEspera, aprenderQueNaoDeu, Chegada, duracaoDaFala, esperaDaFrase, oQueFalta, ritmoDaVoz, SILENCIO_MAXIMO_S } from './reserva';
 import { VELOCIDADE } from '../../nucleo/ajustes';
 
 const LIMITE = 900;
@@ -13,10 +13,15 @@ export interface Boca {
   token: string;
   aoMudar(falando: boolean): void;
   aoErro(texto: string): void;
+  /** A placa de vídeo não deu conta, e a voz leve assumiu. */
+  aoTrocar?(): void;
 }
 
 /** Nestes modos o som toca dentro da página, então dá para pausar e o navegador tira o eco do microfone. */
 const porArquivo = (c: ConfigVoz | null): boolean => c?.falar === 'local' || c?.falar === 'embutido' || c?.falar === 'google';
+/** As que usam um modelo grande. A leve sai do processador. */
+const deEstudio = (c: ConfigVoz | null): c is ConfigVoz => c?.falar === 'embutido' && c.vozEmbutida > 10;
+const antesDe = <T>(p: Promise<T>, ms: number): Promise<T | null> => new Promise((ok, falha) => { const t = setTimeout(() => ok(null), ms); p.then(ok, falha).finally(() => clearTimeout(t)); });
 /** Cada pedido ao Google gasta da cota: as frases que ainda esperam vão juntas, até este tamanho. */
 const JUNTAS = 600;
 
@@ -28,6 +33,12 @@ export interface FonteDeLeitura { proxima(): string | null; comecou(): void; aca
 
 /** Com o barulho de alguém começando a falar, ele baixa a voz antes de decidir se para. */
 const VOZ_BAIXA = 0.3;
+
+/** Com a placa livre, a voz de estúdio começa em menos de meio segundo. Fica acima do que o servidor espera por uma voz ainda carregando. */
+const PRIMEIRO_SOM_MS = 3500;
+/** Quanto tempo a voz leve fica antes de tentar a de estúdio de novo. Dobra enquanto a placa continuar ocupada. */
+const DESCANSO_MS = 30_000;
+const DESCANSO_MAXIMO_MS = 240_000;
 
 interface Frase { texto: string; lida?: true; som?: Promise<Som>; corte?: AbortController }
 
@@ -48,6 +59,11 @@ export class Falante {
   private baixa = false;
   /** A frase que está tocando agora. */
   private atual: Som | null = null;
+  /** Falando com a voz leve, porque a placa de vídeo está ocupada. */
+  private leve = false;
+  private leveAte = 0;
+  private descanso = DESCANSO_MS;
+  private semLeve = false;
 
   constructor(private readonly b: Boca) {}
 
@@ -168,6 +184,7 @@ export class Falante {
   private async tocar(): Promise<void> {
     const g = this.geracao;
     this.mudar(true);
+    this.leve = this.ocupada();
     while ((this.encher(), this.fila.length) && g === this.geracao) {
       const frase = this.fila.shift()!;
       const c = this.b.cfg();
@@ -175,6 +192,8 @@ export class Falante {
       if (frase.lida) {
         this.dito = `${this.dito} ${frase.texto}`.slice(-Math.max(300, frase.texto.length));
         this.fonte?.comecou();
+        // Uma leitura pode durar uma hora, e a placa não fica ocupada para sempre.
+        this.leve = this.ocupada();
         this.encher();
       }
       try {
@@ -238,28 +257,61 @@ export class Falante {
   private gerar(f: Frase): Promise<Som> {
     const corte = new AbortController();
     f.corte = corte;
-    f.som ??= pedirFala(this.b.token, f.texto, this.b.cfg(), corte.signal);
+    const c = this.b.cfg();
+    f.som ??= pedirFala(this.b.token, f.texto, c, corte.signal, this.leve && deEstudio(c) ? String(vozLeveParecida(c.vozEmbutida)) : undefined);
     return f.som;
+  }
+
+  private ocupada(): boolean { return deEstudio(this.b.cfg()) && performance.now() < this.leveAte; }
+
+  /** A voz de estúdio não acompanha: o resto sai pela voz leve, que não usa a placa de vídeo. */
+  private naVozLeve(f: Frase, parte: number): Promise<void> {
+    const agora = performance.now();
+    const seguida = this.leveAte > 0 && agora < this.leveAte + DESCANSO_MAXIMO_MS;
+    this.descanso = seguida ? Math.min(DESCANSO_MAXIMO_MS, this.descanso * 2) : DESCANSO_MS;
+    this.leveAte = agora + this.descanso;
+    this.leve = true;
+    aprenderQueNaoDeu();
+    if (!seguida) this.b.aoTrocar?.();
+    for (const x of [f, ...this.fila]) if (x.corte) { x.corte.abort(); delete x.corte; delete x.som; }
+    f.texto = oQueFalta(f.texto, parte);
+    return this.local(f);
   }
 
   private async local(f: Frase): Promise<void> {
     const g = this.geracao;
     this.parada = () => f.corte?.abort();
     this.atual = null;
-    const som = await (f.som ?? this.gerar(f));
+    const c = this.b.cfg();
+    const troca = deEstudio(c) && !this.leve && !this.semLeve;
+    let som: Som | null;
+    try {
+      const vem = f.som ?? this.gerar(f);
+      som = await (troca && pacoteDaVoz(c.vozEmbutida) !== 'chatterbox' ? antesDe(vem, PRIMEIRO_SOM_MS) : vem);
+    } catch (e) {
+      if (!this.leve || g !== this.geracao) throw e;
+      // Sem a voz leve, melhor a de estúdio com pausas do que nada.
+      this.semLeve = true;
+      this.leve = false;
+      this.leveAte = 0;
+      delete f.som;
+      return this.local(f);
+    }
     if (g !== this.geracao) return;
+    if (!som) return this.naVozLeve(f, 0);
     this.atual = som;
     som.aoCompletar = () => { if (this.atual === som) this.adiantar(); };
     if (this.pausado) await new Promise<void>((ok) => { this.aoRetomar = ok; });
     if (g !== this.geracao) return;
     this.adiantar();
-    await new Promise<void>((ok, falha) => {
-      const t = tocarSom(som, (e) => { this.aoPausar = null; this.aoRetomar = null; this.aoVolume = null; if (e) falha(e); else ok(); }, this.b.cfg()?.volume, this.baixa ? VOZ_BAIXA : 1);
+    const parou = await new Promise<number | undefined>((ok, falha) => {
+      const t = tocarSom(som, (e, tocou) => { this.aoPausar = null; this.aoRetomar = null; this.aoVolume = null; if (e) falha(e); else ok(tocou); }, this.b.cfg()?.volume, this.baixa ? VOZ_BAIXA : 1, troca);
       this.aoPausar = t.pausar;
       this.aoRetomar = t.retomar;
       this.aoVolume = t.mudarVolume;
       this.parada = () => { f.corte?.abort(); t.parar(); };
     });
+    if (parou !== undefined && g === this.geracao) return this.naVozLeve(f, som.previsto ? parou / som.previsto : 0);
   }
 }
 
@@ -279,8 +331,8 @@ function inteiro(b: AudioBuffer, ajuste: AjusteDeSom | null): Som {
   return som;
 }
 
-/** Toca um som que ainda pode estar chegando, com pausa e volta. */
-export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1, parte = 1): { pausar(): void; retomar(): void; parar(): void; /** Parte do volume escolhido, de 0 a 1. */ mudarVolume(parte: number): void } {
+/** Toca um som que ainda pode estar chegando, com pausa e volta. Com `desiste`, para quando a voz não acompanha e conta quantos segundos tocou. */
+export function tocarSom(som: Som, aoFim: (e?: Error, tocou?: number) => void, volume = 1, parte = 1, desiste = false): { pausar(): void; retomar(): void; parar(): void; /** Parte do volume escolhido, de 0 a 1. */ mudarVolume(parte: number): void } {
   const ctx = audio();
   const medidor = ctx.createAnalyser();
   medidor.fftSize = 512;
@@ -302,8 +354,10 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1, parte
   let vivo = true;
   let parado = false;
   let engasgos = 0;
+  /** Desde quando está em silêncio, à espera de mais som. */
+  let calada = 0;
   let relogio: ReturnType<typeof setTimeout> | undefined;
-  const fim = (e?: Error) => {
+  const fim = (e?: Error, tocou?: number) => {
     if (!vivo) return;
     vivo = false;
     clearTimeout(relogio);
@@ -312,17 +366,28 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1, parte
     medidor.disconnect();
     ganho.disconnect();
     limite?.disconnect();
-    aoFim(e);
+    aoFim(e, tocou);
   };
   const soltar = () => { const t = trechos; trechos = []; for (const x of t) { x.fonte.onended = null; try { x.fonte.stop(); } catch { /* já parou */ } } };
   const agendar = () => {
     if (!vivo || parado) return;
     const falta = som.n - agendado;
+    const agora = performance.now() / 1000;
     // Começar com um pouco guardado evita engasgo se o próximo pedaço atrasar. Se a voz vem devagar, guarda mais.
-    const espera = agendado || som.completo ? 0 : som.chegada.inicio + som.espera - performance.now() / 1000;
+    const espera = agendado || som.completo || som.chegada.medida ? 0 : som.chegada.inicio + som.espera - agora;
     clearTimeout(relogio);
-    if (espera > 0) relogio = setTimeout(agendar, espera * 1000 + 1);
-    else if (falta > 0 && (som.completo || trechos.length > 0 || falta >= som.taxa * som.chegada.reserva(engasgos, som.previsto))) {
+    let chega = false;
+    if (som.completo || trechos.length) calada = 0;
+    else {
+      calada ||= agora;
+      const resta = calada + SILENCIO_MAXIMO_S - agora;
+      chega = resta <= 0;
+      if (desiste && (chega || som.chegada.semJeito(falta / som.taxa, som.previsto, agora))) return fim(undefined, agendado / som.taxa);
+      if (!chega) relogio = setTimeout(agendar, Math.min(espera > 0 ? espera : 0.1, resta) * 1000 + 1);
+    }
+    if (espera <= 0 && falta > 0 && (som.completo || trechos.length > 0 || chega || som.chegada.basta(falta / som.taxa, engasgos, som.previsto, agora))) {
+      clearTimeout(relogio);
+      calada = 0;
       const b = ctx.createBuffer(1, falta, som.taxa);
       b.copyToChannel(som.dados.subarray(agendado, som.n) as Float32Array<ArrayBuffer>, 0);
       const fonte = ctx.createBufferSource();
@@ -361,7 +426,7 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1, parte
       soltar();
       agendado = Math.floor(voltarParaPausa(som.dados.subarray(0, som.n), som.taxa, onde / som.taxa) * som.taxa);
     },
-    retomar: () => { if (!parado) return; parado = false; livre = 0; agendar(); },
+    retomar: () => { if (!parado) return; parado = false; livre = 0; calada = 0; agendar(); },
     parar: () => fim(),
     mudarVolume: (p) => { ganho.gain.cancelScheduledValues(ctx.currentTime); ganho.gain.setTargetAtTime(volume * p, ctx.currentTime, 0.04); },
   };
@@ -378,7 +443,8 @@ export class Som {
   readonly chegada = new Chegada();
   /** Segundos entre o primeiro pedaço e começar a tocar. */
   espera = 0;
-  /** Duração da frase inteira, estimada pelo texto. */
+  pelasLetras = 0;
+  /** Duração da frase inteira, estimada pelo texto e pelas últimas frases. */
   previsto = 0;
   constructor(readonly taxa: number, inteiro?: Float32Array, private readonly ajuste: AjusteDeSom | null = null) {
     this.dados = inteiro ?? new Float32Array(taxa * 10);
@@ -413,7 +479,8 @@ export async function pedirFala(token: string, texto: string, c: ConfigVoz | nul
   const ajuste = (t: number) => (c ? new AjusteDeSom(t, c.tom, r.headers.get('x-ritmo') ? c.velocidade / VELOCIDADE.normal : 1) : null);
   if (!taxa || !r.body) { const b = await audio().decodeAudioData(await r.arrayBuffer()); return inteiro(b, ajuste(b.sampleRate)); }
   const som = new Som(taxa, undefined, ajuste(taxa));
-  som.previsto = duracaoDaFala(texto, (c?.velocidade ?? VELOCIDADE.normal) / VELOCIDADE.normal);
+  som.pelasLetras = duracaoDaFala(texto, (c?.velocidade ?? VELOCIDADE.normal) / VELOCIDADE.normal);
+  som.previsto = som.pelasLetras * ritmoDaVoz();
   som.espera = esperaDaFrase(som.previsto);
   void receber(r.body.getReader(), som);
   return som;
@@ -425,7 +492,7 @@ async function receber(leitor: ReadableStreamDefaultReader<Uint8Array>, som: Som
   try {
     for (;;) {
       const { done, value } = await leitor.read();
-      if (done) { som.acabar(); return aprenderEspera(som.chegada); }
+      if (done) { som.acabar(); return aprenderEspera(som.chegada, som.pelasLetras); }
       const tudo = new Uint8Array(sobra.length + value.length);
       tudo.set(sobra); tudo.set(value, sobra.length);
       const par = tudo.length & ~1;
