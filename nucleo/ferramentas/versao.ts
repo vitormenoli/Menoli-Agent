@@ -10,7 +10,7 @@ export function ferramentasDeVersao(versoes: Pick<Versoes, 'perguntar'>, abrir: 
     executar: async (a) => {
       const { atual, nova, olhou } = await versoes.perguntar();
       if (!nova) {
-        if (!olhou) throw new ErroFerramenta(`Estou na versão ${atual}. Não consegui olhar se saiu outra: confira a sua internet.`);
+        if (!olhou) throw new ErroFerramenta(`Estou na versão ${atual}. Não consegui olhar se saiu outra: confira a sua internet, ou tente daqui a uma hora se o GitHub estiver pedindo para esperar.`);
         return { texto: `Estou na versão ${atual}, a mais nova que saiu.` };
       }
       const traz = nova.novidades.length ? ` O que mudou: ${nova.novidades.slice(0, 3).join('; ')}.` : '';

@@ -8,6 +8,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Assistente } from '../nucleo/assistente';
 import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
+import { prontosDe } from '../nucleo/conectores/prontos';
 import { juntarConfig } from '../nucleo/config';
 import { ferramentasDoCriador } from '../nucleo/criador';
 import { ferramentasDeAjuste, type Aparelhos, type Painel } from '../nucleo/ferramentas/ajustes';
@@ -39,6 +40,7 @@ import { ferramentasDeJogo } from '../nucleo/ferramentas/jogo';
 import { ferramentasDeCaptura, resultadoDoGravado } from '../nucleo/ferramentas/captura';
 import { ferramentasDeGravacao } from '../nucleo/ferramentas/gravacao';
 import { gravando, guardarAviso } from '../nucleo/gravacao';
+import { Gatilhos, type programasDoPc } from './gatilhos';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
 import { Agentes, type TrabalhoDeAgente } from '../nucleo/agentes';
 import { ferramentasDosConectores } from '../nucleo/ferramentas/conectores';
@@ -187,6 +189,8 @@ export interface Opcoes {
   camera?: { mandar(m: unknown): void; /** Pede uma foto da webcam à janelinha do aplicativo. */ foto(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
   /** Trocado nos testes: os programas abertos, no formato do tasklist. */
   programas?: () => Promise<string>;
+  /** Trocado nos testes: conta quais programas estão abertos, para as rotinas que esperam por um. */
+  abertos?: typeof programasDoPc;
   /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
   maozinha?: (m: unknown) => void;
   /** Fala com a janela escondida que grava a tela. Fora do aplicativo para Windows, não existe. */
@@ -293,6 +297,7 @@ export class Aplicativo {
     },
   });
   private readonly vigiaDeJogo = new VigiaDeJogo();
+  private readonly gatilhos: Gatilhos;
   private readonly jogo = new ModoJogo((oque, avisos) => this.verJogo(oque === 'entrou', avisos));
   private readonly copiados = new Copiados(() => this.agendarRetrato());
   private readonly diario: DiarioDoPc;
@@ -484,7 +489,25 @@ export class Aplicativo {
         if (c.acessoArquivos !== 'pc' && !c.pastasBusca.some((p) => lugares.dentro(p, pasta))) await this.naFila(() => this.configurar({ pastasBusca: [...deposito.ler().config.pastasBusca, pasta] }));
       },
     };
-    const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) });
+    const pastaDoGatilho = async (alvo: string): Promise<string> => {
+      const { caminho } = await lugares.conferir(alvo, deposito.ler().config);
+      if (!(await stat(caminho).catch(() => null))?.isDirectory()) throw new ErroFerramenta(`${basename(caminho)} não é uma pasta.`);
+      return caminho;
+    };
+    const avisar = (texto: string): void => this.emitir({ tipo: 'aviso', titulo: 'Rotinas', texto, falar: false, tom: 'info' });
+    this.gatilhos = new Gatilhos({
+      rotinas: () => deposito.ler().rotinas,
+      // Sem tela aberta ninguém veria o cartão de permissão, então ela espera.
+      disparar: (id, chegaram) => [...this.clientes].some((c) => c.readyState === c.OPEN) && this.assistente.dispararRotina(id, chegaram),
+      pausar: (r, porque) => {
+        deposito.mudar((d) => { const x = d.rotinas.find((y) => y.id === r.id); if (x) x.ligada = false; });
+        avisar(`Pausei a rotina "${r.nome}", porque ela ${porque}. Para ligar de novo, diga "volta a rotina ${r.nome}".`);
+      },
+      pular: (r) => avisar(`Pulei a rotina "${r.nome}", porque eu estava ocupado.`),
+      pasta: pastaDoGatilho,
+      ...(o.abertos ? { programas: o.abertos } : {}),
+    });
+    const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t), gatilho: async (g) => { if (g.tipo === 'chegou') await pastaDoGatilho(g.alvo); } });
     this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
@@ -542,7 +565,7 @@ export class Aplicativo {
     });
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
-      mexeuEm: (rastro, pedido) => void this.mostrarPaginas(rastro, pedido),
+      mexeuEm: (rastro, pedido) => void this.mostrarPaginas(rastro, pedido), prontos: this.conectores.prontos(),
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
@@ -579,10 +602,15 @@ export class Aplicativo {
           return `Pronto, esta pasta agora é o projeto "${projeto.nome}".${guia ? ` Vou seguir o ${guia.arquivo} dela.` : ''} As instruções dele ficam em Conversas, na janela do Menoli.`;
         },
       },
-      quem: () => { const c = deposito.ler().config; return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro }; },
+      quem: () => {
+        const c = deposito.ler().config;
+        const estado = this.conectores.estado();
+        const barras = prontosDe(c.conectores, (id) => estado[id]?.prontos).map((p) => ({ barra: p.barra, faz: `${p.conector.nome}: ${p.descricao || p.titulo}`, falta: p.campos.some((x) => x.precisa) }));
+        return { nome: c.nome, ia: c.cerebro === 'comandos' ? 'os comandos prontos, sem IA' : provedorPorId(c.cerebro)?.nome ?? c.cerebro, ...(barras.length ? { barras } : {}) };
+      },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
       assistente: (emitir, pasta, conversas) => new Assistente({
-        deposito, registro: this.registro, emitir, terminal: { pasta }, conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
+        deposito, registro: this.registro, emitir, terminal: { pasta }, prontos: this.conectores.prontos(), conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
         nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id),
       }),
     });
@@ -669,6 +697,7 @@ export class Aplicativo {
       setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
+      setInterval(() => void this.gatilhos.tique(), 2000),
       setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
@@ -677,6 +706,7 @@ export class Aplicativo {
       ...(this.o.olharVersao ? [setInterval(() => { if (this.clientes.size) this.versoes.tique(); }, 60_000)] : []),
       setInterval(() => { for (const c of this.clientes) c.ping(); }, 30_000),
     );
+    this.gatilhos.ligou();
     return this.porta;
   }
 
@@ -948,6 +978,7 @@ export class Aplicativo {
     this.janelas.encerrar();
     this.vozEstudio.encerrar();
     this.vigiaDeJogo.fechar();
+    this.gatilhos.fechar();
     this.vigiaDeCopia.fechar();
     this.limites.guardar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
@@ -1123,6 +1154,8 @@ export class Aplicativo {
   }
 
   /** O que a parte do aplicativo com a câmera conta. */
+  /** A pessoa voltou a mexer no PC depois de um tempo fora. */
+  voltou(): void { this.gatilhos.voltou(); }
   daCamera(m: unknown): void { this.mao.receber(m); }
   daWebcam(m: unknown): void { this.webcam.receber(m); }
   daMaozinha(m: unknown): void { this.maozinha.receber(m); }
@@ -1444,7 +1477,8 @@ export class Aplicativo {
         return this.agendarRetrato();
       }
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
-      case 'desfazer': if (texto(m.id)) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await (this.celular.conversa.temVolta(m.id) ? this.celular.conversa : this.elo.donoDaVolta(m.id) ?? this.equipe.quemDesfaz(m.id) ?? this.terminais.quemDesfaz(m.id) ?? this.assistente).desfazer(m.id), falar: false, tom: 'info' }); return;
+      case 'desfazer': if (texto(m.id) && (m.caminho === undefined || texto(m.caminho, 4096))) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.quemFez(m.id).desfazer(m.id, m.caminho), falar: false, tom: 'info' }); return;
+      case 'diferencas': if (texto(m.id)) responder({ tipo: 'diferencas', id: m.id, arquivos: this.quemFez(m.id).diferencas(m.id) }); return;
       case 'vozes':
         if (m.pacote !== undefined) {
           const p = PACOTES.find((x) => x.id === m.pacote)?.id;
@@ -1658,6 +1692,11 @@ export class Aplicativo {
       const texto = this.vigiaDoEscritorio.olhar(lista);
       if (texto) this.emitir({ tipo: 'aviso', titulo: 'Escritório 3D', texto, falar: true, tom: 'info' });
     } catch { this.vigiaDoEscritorio.zerar(); } finally { this.olhandoEscritorio = false; }
+  }
+
+  /** De qual conversa é aquele pedido ou aquela ação: do Telegram, do celular pareado, de um agente, de um terminal ou da janela. */
+  private quemFez(id: string): Assistente {
+    return this.celular.conversa.temVolta(id) ? this.celular.conversa : this.elo.donoDaVolta(id) ?? this.equipe.quemDesfaz(id) ?? this.terminais.quemDesfaz(id) ?? this.assistente;
   }
 
   private criar(id: string) { return criarProvedor(id, this.o.deposito.ler().config, this.o.cofre, (l) => this.limites.anotar(l)); }

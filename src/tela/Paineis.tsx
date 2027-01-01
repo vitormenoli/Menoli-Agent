@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { falarQuando } from '../../nucleo/datas';
-import { agendaDe, falarAgenda } from '../../nucleo/rotinas';
+import { contaDaDiferenca } from '../../nucleo/diferenca';
+import { quandoRoda } from '../../nucleo/rotinas';
 import type { Rotina } from '../../nucleo/tipos';
 import { acao, enviar, useEstado } from '../estado';
 import { situacao } from './Equipe';
@@ -9,10 +10,7 @@ import { Icone } from './Icones';
 const GB = 1024 ** 3;
 const curto = (iso: string) => falarQuando(new Date(iso), new Date());
 
-const quandoRoda = (r: Rotina): string => {
-  const a = agendaDe(r);
-  return a ? `${falarAgenda(a)}${r.ligada ? '' : ', pausada'}` : `diga "${r.nome}"`;
-};
+const quando = (r: Rotina): string => { const q = quandoRoda(r); return q ? `${q}${r.ligada ? '' : ', pausada'}` : `diga "${r.nome}"`; };
 
 function PainelRotinas({ lista }: { lista: Rotina[] }) {
   const [todas, setTodas] = useState(false);
@@ -24,7 +22,7 @@ function PainelRotinas({ lista }: { lista: Rotina[] }) {
         {lista.slice(0, todas ? undefined : 3).map((r) => (
           <li key={r.id}>
             <button className="rodar" aria-label={`Rodar ${r.nome}`} title={r.passos.join('\n')} onClick={() => acao('rodar_rotina', { nome: r.nome })}><Icone n="rodar" /></button>
-            <div><b>{r.nome}</b><span>{quandoRoda(r)}</span></div>
+            <div><b>{r.nome}</b><span>{quando(r)}</span></div>
             <button aria-label={`Apagar a rotina ${r.nome}`} onClick={() => acao('apagar_rotina', { nome: r.nome })}><Icone n="fechar" /></button>
           </li>
         ))}
@@ -153,6 +151,7 @@ export function PainelRegistro() {
             <li key={a.id} className={a.resultado}>
               <time>{new Date(a.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
               <div><b>{a.titulo}{a.resultado === 'negada' ? ', não autorizado' : a.resultado === 'erro' ? ', com erro' : a.resultado === 'desfeita' ? ', desfeito' : ''}{a.celular && ', pelo celular'}{a.agente && `, pelo ${a.agente}`}</b><span>{a.resumo}</span></div>
+              {a.podeDesfazer && a.dif && <button className="ver-dif" aria-label={`Ver o que mudou, ${contaDaDiferenca(a.dif)}`} title="Ver o que mudou" onClick={() => useEstado.setState({ vendoMudancas: a.id })}>{contaDaDiferenca(a.dif)}</button>}
               {a.podeDesfazer && <button aria-label={`Desfazer ${a.titulo}`} title="Desfazer" onClick={() => enviar({ tipo: 'desfazer', id: a.id })}><Icone n="voltar" /></button>}
             </li>
           ))}

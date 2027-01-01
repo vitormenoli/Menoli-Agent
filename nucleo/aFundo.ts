@@ -46,7 +46,7 @@ const PLANO = (hoje: string, quantas: number): string => `Você prepara uma pesq
 A pessoa dá um assunto. Divida em 3 a ${quantas} perguntas diferentes que, juntas, respondem ao que ela quer saber. Não repita a mesma pergunta com outras palavras.
 Responda só com as perguntas, uma por linha, sem número e sem mais nada, neste formato:
 pergunta | palavras para digitar no buscador
-As palavras do buscador são de 3 a 8, sem dados pessoais. Se o assunto muda com o tempo, ponha o ano. Se é um assunto técnico ou de fora do Brasil, uma delas pode ser em inglês.`;
+A pergunta aparece na tela da pessoa: escreva em português. As palavras do buscador são de 3 a 8, sem dados pessoais. Se o assunto muda com o tempo, ponha o ano. Se é um assunto técnico ou de fora do Brasil, uma delas pode ser em inglês.`;
 
 const NOTAS = (hoje: string): string => `Você lê páginas da internet e anota o que responde a uma pergunta. Hoje é ${hoje}. ${DADO}
 Escreva em português do Brasil, um fato por linha, com o número da página entre colchetes no fim, assim:
@@ -67,17 +67,21 @@ Use só as anotações. Escreva em português do Brasil, com frases curtas e pal
 3. De 2 a 5 partes, cada uma com um título que começa com "## ". Use uma tabela quando for comparar opções.
 4. Se as páginas discordam ou algo ficou sem resposta, uma parte "## O que não ficou claro".
 Depois de cada fato, ponha o número da página de onde ele veio, como [2] ou [1][3]. Copie esses números das anotações. Não invente fato, número, data nem fonte.
-Não escreva a lista de fontes no fim: ela entra sozinha. Não diga que é uma IA nem fale das anotações.`;
+Não escreva a lista de fontes no fim: ela entra sozinha. Não diga que é uma IA nem fale das anotações.
+Se as anotações são de outro assunto e nada nelas responde, escreva só: NADA`;
 
 /** "pergunta | busca", uma por linha. Cada modelo enfeita de um jeito: número, traço, negrito, aspas. */
 export function lerPerguntas(cru: string, max: number): Pergunta[] {
   const vistas = new Set<string>();
+  // Um modelo pequeno às vezes manda só as palavras do buscador, uma linha para cada. Uma linha sozinha pode ser conversa.
+  const cruas = cru.split('\n').map((l) => l.trim()).filter(Boolean);
+  const soBusca = cruas.length > 1 && cruas.every((l) => !/[|:?!]|[.;]$/.test(l) && /^\S+(?:\s+\S+){1,13}$/.test(l));
   return cru.split('\n').flatMap((l): Pergunta[] => {
     const limpa = l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+/, '').replace(/^\||\|$/g, '').replace(/\*\*|`/g, '').trim();
     if (!limpa || /^nada\W*$/i.test(limpa) || /^pergunta\s*\|/i.test(limpa) || /^[-\s|:]+$/.test(limpa)) return [];
     const [texto = '', busca = ''] = limpa.split(/\s*\|\s*/);
     // Sem a barra, só vale se for mesmo uma pergunta: o resto é conversa do modelo.
-    if (!busca && !texto.endsWith('?')) return [];
+    if (!busca && !texto.endsWith('?') && !soBusca) return [];
     const p = { texto: texto.replace(/\s+/g, ' ').slice(0, 150), busca: (busca || texto).replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').slice(0, 200) };
     const chave = normalizar(p.busca);
     if (!p.texto || !chave || vistas.has(chave)) return [];
@@ -110,6 +114,14 @@ export function oQueImporta(texto: string, assunto: string, max: number): string
   let antes = -1;
   return pedacos.filter((p) => fica.has(p.i)).map((p) => { const pulou = antes >= 0 && p.i !== antes + 1; antes = p.i; return `${pulou ? '(...)\n' : ''}${p.t}`; }).join('\n\n').slice(0, max);
 }
+
+/** "baterias de sódio: custo, fabricantes e usos" é sobre baterias de sódio. */
+const nucleoDoTema = (tema: string): string[] => palavrasDe(tema.split(/[:;,(?]/)[0]!).filter((p) => !/^\d+$/.test(p)).slice(0, 4);
+/** Quanto do assunto está no texto, de 0 a 1. */
+const quantoFala = (texto: string, nucleo: readonly string[]): number => {
+  const n = normalizar(texto);
+  return nucleo.length ? nucleo.filter((p) => n.includes(p.slice(0, Math.max(4, p.length - 2)))).length / nucleo.length : 1;
+};
 
 const semNada = (t: string): string => (/^\W*nada\W*$/i.test(t.trim()) ? '' : t.trim());
 
@@ -167,6 +179,10 @@ export async function pesquisarAFundo(tema: string, m: MeiosDaPesquisa): Promise
   const notas = new Map<number, string>();
   const quem = new Set<Buscador>();
   let motivo = '';
+  const nucleo = nucleoDoTema(tema);
+  /** Na Wikipédia uma página responde a várias perguntas, então ela fica à mão. */
+  const abertasAntes = new Map<string, { fonte: FonteLida; texto: string }>();
+  let doTema: Achado[] | null = null;
   let falha: unknown = null;
 
   const responder = async (p: Pergunta, i: number): Promise<void> => {
@@ -179,7 +195,16 @@ export async function pesquisarAFundo(tema: string, m: MeiosDaPesquisa): Promise
       quem.add(r.quem);
       motivo ||= r.falhou ?? '';
       const quantas = m.local ? POR_PERGUNTA_LOCAL : POR_PERGUNTA;
-      const candidatos = r.achados.flatMap((a) => {
+      let achados = r.achados;
+      if (r.quem === 'wikipedia') {
+        // Ela procura todas as palavras juntas: "custo baterias de sódio 2026" traz carros elétricos e deixa de fora a página certa.
+        doTema ??= nucleo.length ? (await m.buscar(nucleo.join(' ')).catch(() => ({ achados: [] }))).achados : [];
+        cancelou();
+        const notas = [...doTema, ...achados].filter((a, k, todos) => todos.findIndex((x) => x.endereco === a.endereco) === k).map((a) => ({ a, nota: quantoFala(a.titulo, nucleo) + quantoFala(a.resumo, nucleo) / 2 }));
+        const inteiras = notas.filter((x) => x.nota >= 1);
+        achados = (inteiras.length ? inteiras : notas).sort((a, b) => b.nota - a.nota).flatMap(({ a }) => [a, ...(a.emIngles ? [{ ...a, titulo: `${a.titulo}, em inglês`, endereco: a.emIngles }] : [])]);
+      }
+      const candidatos = achados.flatMap((a) => {
         const endereco = m.seguro(a.endereco);
         const chave = endereco && mesmoEndereco(endereco);
         return endereco && chave && !videoDoYoutube(endereco) ? [{ ...a, endereco, chave }] : [];
@@ -189,21 +214,27 @@ export async function pesquisarAFundo(tema: string, m: MeiosDaPesquisa): Promise
       const [outros, repetidos] = [[] as typeof candidatos, [] as typeof candidatos];
       for (const c of candidatos) { const s = site(c.endereco); (sites.has(s) ? repetidos : outros).push(c); sites.add(s); }
       const paginas: Array<{ fonte: FonteLida; texto: string }> = [];
-      const fila = [...outros, ...repetidos];
+      const fila = r.quem === 'wikipedia' ? candidatos : [...outros, ...repetidos];
+      const parte = (t: string): string => oQueImporta(t, `${tema} ${p.texto} ${p.busca}`, m.local ? LETRAS_POR_PAGINA_LOCAL : LETRAS_POR_PAGINA);
       while (paginas.length < quantas && fila.length) {
-        const leva = fila.splice(0, quantas - paginas.length).filter((c) => !vistos.has(c.chave) && vistos.add(c.chave));
+        const leva = fila.splice(0, quantas - paginas.length).filter((c) => {
+          const antes = abertasAntes.get(c.chave);
+          if (antes && !paginas.some((x) => x.fonte === antes.fonte)) paginas.push({ fonte: antes.fonte, texto: parte(antes.texto) });
+          return !vistos.has(c.chave) && vistos.add(c.chave);
+        });
         if (!leva.length) continue;
         m.contar(`Lendo ${leva.map((c) => site(c.endereco)).join(', ')}`);
         const abertas = await Promise.all(leva.map(async (c) => {
           const pagina = await m.ler(c.endereco, LETRAS_LIDAS).catch(() => null);
           const texto = pagina && pagina.texto.trim().length >= PAGINA_VAZIA ? pagina.texto : c.resumo.trim().length >= 80 ? `(só o resumo do buscador) ${c.resumo.trim()}` : '';
-          return texto ? { titulo: pagina?.titulo || c.titulo, endereco: c.endereco, texto } : null;
+          return texto ? { titulo: pagina?.titulo || c.titulo, endereco: c.endereco, chave: c.chave, texto } : null;
         }));
         cancelou();
         for (const a of abertas) if (a) {
           const fonte = { n: lidas.length + 1, titulo: a.titulo.replace(/\s+/g, ' ').trim().slice(0, 160) || site(a.endereco), endereco: a.endereco };
           lidas.push(fonte);
-          paginas.push({ fonte, texto: oQueImporta(a.texto, `${tema} ${p.texto} ${p.busca}`, m.local ? LETRAS_POR_PAGINA_LOCAL : LETRAS_POR_PAGINA) });
+          if (r.quem === 'wikipedia') abertasAntes.set(a.chave, { fonte, texto: a.texto });
+          paginas.push({ fonte, texto: parte(a.texto) });
         }
       }
       if (paginas.length) {
@@ -246,11 +277,15 @@ export async function pesquisarAFundo(tema: string, m: MeiosDaPesquisa): Promise
   const aviso = [quem.size === 1 && quem.has('wikipedia') ? `${motivo ? `${motivo} ` : ''}${SO_WIKIPEDIA}` : ''].filter(Boolean).map((t) => `> ${t}`).join('\n');
   const lista = lidas.map((f) => `[${f.n}] ${f.titulo} (${site(f.endereco)})`).join('\n');
   let cru: string;
+  let outroAssunto = false;
   try {
-    cru = semNada(await m.pensar(RELATORIO(m.hoje), `O que a pessoa pediu: ${tema}\n\nAnotações:\n${juntas()}\n\nPáginas:\n${lista}`));
+    const resposta = await m.pensar(RELATORIO(m.hoje), `O que a pessoa pediu: ${tema}\n\nAnotações:\n${juntas()}\n\nPáginas:\n${lista}`);
+    cru = semNada(resposta);
+    outroAssunto = !cru && !!resposta.trim();
     if (!cru) throw new ErroFerramenta('a IA não respondeu');
   } catch (e) {
     cancelou();
+    if (outroAssunto) throw new ErroFerramenta(`As páginas que achei são de outro assunto, e não de ${tema}.${quem.size === 1 && quem.has('wikipedia') ? ` ${SO_WIKIPEDIA}` : ''}`);
     // O trabalho de minutos não se perde porque a última parte falhou.
     cru = `# ${tema}\n\nNão consegui escrever o relatório${e instanceof ErroFerramenta ? ` (${e.message.replace(/[.\s]+$/, '')})` : ''}, mas estas são as minhas anotações.\n\n${juntas()}`;
   }
@@ -271,7 +306,7 @@ const LIGA = '(?: (?:na internet|na web))?(?: (?:sobre|a respeito de|acerca de|p
 const PEDIDO = new RegExp(`^(?:${FAZ}(?:uma |a )?(?:pesquisa|investigacao) ${FUNDO}${LIGA}|(?:por favor )?(?:voce )?(?:pode |consegue )?(?:me )?(?:pesquis(?:a|e|ar)|investig(?:a|ue|ar)|estud(?:a|e|ar)) ${FUNDO}${LIGA}|${FAZ}(?:um |uma )?deep research${LIGA}) `);
 /** O assunto está no computador da pessoa, não na internet. */
 const DAQUI = /\b(?:meus?|minhas?|ess[ea]s?|est[ea]s?|aquel[ea]s?|nossos?|nossas?) (?:pc|computador|arquivos?|pastas?|projetos?|codigos?|notas?|agenda|conversas?|documentos?|planilhas?)\b/;
-const SALVA = /[,.]?\s+e\s+(?:depois\s+)?(?:me\s+)?(?:salv[ae]|guard[ae]|coloc[ae]|p[oõ]e|entreg[ae]|mand[ae])(?:\s+(?:o relat[oó]rio|tudo|isso|o resultado|ele|ela))?\s+(?:em|no|num|n?um|como)\s+(?:um\s+)?(?:arquivo\s+|documento\s+)?(?:d[eo]\s+|em\s+)?(word|docx|pdf|markdown|md)\s*$/i;
+const SALVA = /[,.]?\s+e\s+(?:depois\s+)?(?:me\s+)?(?:salv[ae]|guard[ae]|coloc[ae]|p[oõ]e|entreg[ae]|mand[ae])(?:\s+(?:o relat[oó]rio|tudo|isso|o resultado|ele|ela))?\s+(?:em|no|num|n?um|como)\s+(?:um\s+)?(?:arquivo\s+|documento\s+)?(?:d[eo]\s+|em\s+)?(word|docx|pdf|markdown|md)(?:,?\s+(?:n[ao]|em|dentro d[ao])\s+(?:minha\s+)?(?:pasta\s+)?((?:[a-z]:[\\/]|(?<=pasta\s+)).+?))?\s*$/i;
 const OUTRO_PEDIDO = /\b(?:e|depois|ai) (?:depois )?(?:me )?(?:mand[ae]|envi[ae]|cri[ae]|faz|faca|abr[ae]|coloc[ae]|salv[ae]|escrev[ae]|mont[ae]|anot[ae]|marc[ae]|traduz\w*|tradu[zc]a|le|leia)\b/;
 
 /** "faz uma pesquisa a fundo sobre baterias de sódio e salva em PDF". Com outro pedido junto, quem entende é a IA. */
@@ -286,5 +321,5 @@ export function interpretarAFundo(texto: string): { acao: 'pesquisar_a_fundo'; a
   const n = normalizar(tema);
   if (tema.length < 3 || DAQUI.test(n) || OUTRO_PEDIDO.test(n)) return null;
   const tipo = salva?.[1]?.toLowerCase();
-  return { acao: 'pesquisar_a_fundo', args: { assunto: tema, ...(tipo ? { salvar: tipo.startsWith('m') ? 'markdown' : tipo === 'pdf' ? 'pdf' : 'word' } : {}) } };
+  return { acao: 'pesquisar_a_fundo', args: { assunto: tema, ...(tipo ? { salvar: tipo.startsWith('m') ? 'markdown' : tipo === 'pdf' ? 'pdf' : 'word' } : {}), ...(salva?.[2] ? { pasta: salva[2] } : {}) } };
 }

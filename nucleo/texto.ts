@@ -179,6 +179,7 @@ export function pedeSilencio(texto: string): boolean { return ordemDeFala(texto)
 export function paraFalar(texto: string): string {
   return texto
     .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/\b(R|US)\\+(?=\$)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, 'o link na tela')
     // O número da fonte é para olhar, como em "saiu em março [2]".

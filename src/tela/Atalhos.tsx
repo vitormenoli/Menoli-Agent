@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { atalhosDaBarra, citados, digitando, filtrar, type FazAtalho } from '../../nucleo/atalhos';
+import { escreverPronto, type ProntoDoConector } from '../../nucleo/conectores/prontos';
 import { conversaNova, enviar, useEstado } from '../estado';
 import { trabalhando, type NaFila } from '../fila';
 import { Icone } from './Icones';
+import { Campo, Janela } from './Pecas';
 
 interface Item { id: string; nome: string; dica: string; escolher(): void }
 const LISTA = 'lista-de-atalhos';
@@ -11,6 +14,7 @@ const LISTA = 'lista-de-atalhos';
 export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: string, cursor: number) => void, pedir: (texto: string) => void) {
   const [fechado, setFechado] = useState('');
   const [onde, setOnde] = useState(0);
+  const [preencher, setPreencher] = useState<ProntoDoConector | null>(null);
   const retrato = useEstado((s) => s.retrato);
   const nomes = useEstado((s) => s.nomes);
   const d = useMemo(() => digitando(texto, cursor), [texto, cursor]);
@@ -27,8 +31,10 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   const fazer = (faz: FazAtalho): void => {
     trocar(faz.tipo === 'escrever' ? faz.texto : '', faz.tipo === 'escrever' ? faz.texto.length : 0);
     if (faz.tipo === 'pedir') pedir(faz.texto);
+    else if (faz.tipo === 'pronto') { if (faz.p.campos.length) setPreencher(faz.p); else pedir(escreverPronto(faz.p.barra, {})); }
     else if (faz.tipo === 'nova') conversaNova(faz.temporaria);
     else if (faz.tipo === 'conversas') useEstado.setState({ janela: 'conversa' });
+    else if (faz.tipo === 'mudancas') useEstado.setState({ vendoMudancas: faz.id });
     else if (faz.tipo === 'ajustes') useEstado.setState({ janela: 'config', aba: faz.aba });
     else if (faz.tipo === 'projeto') enviar(faz.id ? { tipo: 'projeto', fazer: 'entrar', id: faz.id } : { tipo: 'projeto', fazer: 'sair' });
   };
@@ -40,6 +46,8 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   const aberto = itens.length > 0;
   return {
     itens, atual, setOnde,
+    /** A janela de um comando que pede algo antes. Sai do campo de pedido para não pegar o estilo dele. */
+    janela: preencher && createPortal(<Preencher p={preencher} aoFechar={() => setPreencher(null)} aoUsar={(t) => { setPreencher(null); pedir(t); }} />, document.body),
     campo: aberto ? { 'aria-expanded': true, 'aria-controls': LISTA, 'aria-activedescendant': `${LISTA}-${atual}` } as const : {},
     /** Devolve verdadeiro quando a tecla era do menu. */
     tecla(e: React.KeyboardEvent): boolean {
@@ -53,6 +61,25 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
       return true;
     },
   };
+}
+
+/** O que um comando de conector pergunta antes de rodar. */
+function Preencher({ p, aoFechar, aoUsar }: { p: ProntoDoConector; aoFechar: () => void; aoUsar: (pedido: string) => void }) {
+  const [valores, setValores] = useState<Record<string, string>>({});
+  const pronto = p.campos.every((c) => !c.precisa || valores[c.nome]?.trim());
+  return (
+    <Janela titulo={`${p.conector.nome}: ${p.titulo}`} estreita curta aoFechar={aoFechar}>
+      <form className="rolar ficha-agente" onSubmit={(e) => { e.preventDefault(); if (pronto) aoUsar(escreverPronto(p.barra, valores)); }}>
+        {p.descricao && <p className="dica">{p.descricao}</p>}
+        {p.campos.map((c, i) => (
+          <Campo key={c.nome} nome={c.titulo} dica={[c.descricao, c.precisa ? '' : 'Pode ficar vazio.'].filter(Boolean).join(' ')}>
+            <textarea rows={1} data-foco={i === 0 || undefined} maxLength={4000} value={valores[c.nome] ?? ''} onChange={(e) => setValores({ ...valores, [c.nome]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
+          </Campo>
+        ))}
+        <p className="botoes"><button type="button" onClick={aoFechar}>Cancelar</button><button className="principal" disabled={!pronto}>Usar</button></p>
+      </form>
+    </Janela>
+  );
 }
 
 export function MenuDoCampo({ m }: { m: ReturnType<typeof useMenuDoCampo> }) {

@@ -4,6 +4,7 @@ import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../pr
 import type { ConversaGuardada, Conversas } from '../conversas';
 import type { Deposito } from '../deposito';
 import type { Etapa } from '../etapas';
+import type { Diferenca, MudouTexto } from '../diferenca';
 import { conferirDeFora } from '../conectores/esquema';
 import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
 import type { Habilidade } from '../habilidades';
@@ -82,6 +83,8 @@ export interface Resultado {
   /** O que as IAs chamadas pela ferramenta gastaram. */
   uso?: Uso;
   desfazer?: () => string | Promise<string>;
+  /** O texto que mudou, para a pessoa ver o antes e o depois. */
+  mudou?: MudouTexto;
   /** Arquivos que nasceram ou mudaram de lugar, para ele lembrar depois. */
   rastro?: Rastro[];
   /** Confere a resposta final da IA e devolve o que faltou dizer. */
@@ -140,6 +143,8 @@ export interface Ferramenta {
   semExterno?: boolean;
   /** Alguns valores precisam de um sim antes, mesmo com a ferramenta livre. */
   perguntar?(args: Args): { titulo: string; detalhe: string; /** Texto do botão de aceitar. Sem isto, "Autorizar uma vez". */ botao?: string } | null;
+  /** O que vai mudar no arquivo, linha por linha. No cartão, aparece no lugar do detalhe. Nulo quando o detalhe conta melhor. */
+  diferenca?(args: Args, config: Readonly<Config>): Promise<Diferenca | null>;
   /** Texto do botão de aceitar quando o clique vale também para as próximas vezes. Sem isto, "Autorizar uma vez". */
   botao?(args: Args, config: Readonly<Config>): string | undefined;
   /** O que um clique só pode liberar daqui para a frente. O que a pessoa bloqueou e o que tem um motivo próprio para perguntar ficam de fora. */

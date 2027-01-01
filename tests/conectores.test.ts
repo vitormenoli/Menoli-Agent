@@ -114,7 +114,7 @@ function montar(config: Record<string, unknown> = {}, deposito = new Deposito())
   const registro: Registro = new Registro(ferramentasDosConectores({ estado: () => c.estado(), ligar: (id: string, sim: boolean) => c.ligar(id, sim) }));
   const c: Conectores = new Conectores({ deposito, registro, cofre, pasta, versao: '9', mudou: () => undefined, avisar: (t) => avisos.push(t), imagem: async (dados) => ({ tipo: 'image/jpeg', dados: `mudada:${dados.length}` }) as never });
   fechar.push(() => c.fechar());
-  const assistente = new Assistente({ deposito, registro, emitir: (m: DoServidor) => saiu.push(m), nomeProvedor: (id: string) => id, provedor: async () => provedor } as never);
+  const assistente = new Assistente({ deposito, registro, emitir: (m: DoServidor) => saiu.push(m), nomeProvedor: (id: string) => id, provedor: async () => provedor, prontos: c.prontos() } as never);
   const cartao = () => saiu.flatMap((m) => (m.tipo === 'confirmacao' ? [m.pedido] : [])).at(-1) as PedidoConfirmacao | undefined;
   const cartoes = () => saiu.filter((m) => m.tipo === 'confirmacao').length;
   return {
@@ -216,6 +216,57 @@ describe('um conector que é um programa', () => {
     expect(t.voltou()).toContain('Criei: voltei');
   }, 40_000);
 
+  it.each(['nova', 'antiga'])('os comandos prontos dele rodam com a barra, na versão %s', async (epoca) => {
+    const t = montar({ autonomo: 'tudo' });
+    const e = await t.com(programa(epoca, 'traz'));
+    expect(e.prontos).toEqual([
+      { nome: 'code_review', titulo: 'Revisar código', descricao: 'Procura problemas em um trecho.', campos: [{ nome: 'code', titulo: 'code', descricao: 'O código', precisa: true }, { nome: 'tom', titulo: 'tom', descricao: '', precisa: false }] },
+      { nome: 'resumo do dia', titulo: 'resumo do dia', descricao: '', campos: [] },
+    ]);
+    await t.pedir('/teste-code-review tom="bem calmo" a = b', passo('Está bom.'));
+    const foi = JSON.stringify(t.pedidos.at(-1)!.mensagens);
+    expect(foi).toContain('Revise com tom bem calmo: a = b');
+    expect(foi).toContain('do conector Teste');
+    expect(t.saiu.findLast((m) => m.tipo === 'resposta')).toMatchObject({ texto: 'Está bom.' });
+    // O texto veio de fora: mandar algo de volta para o conector pergunta, mesmo com "Permitir tudo".
+    t.assistente.novaConversa();
+    const fim = t.pedir('/teste-resumo-do-dia', passo('', ['mcp_teste_criar_nota', { texto: 'x' }]), passo('Certo.'));
+    await espera(() => t.cartoes() === 1);
+    t.assistente.confirmar(t.cartao()!.id, false);
+    await fim;
+    expect(JSON.stringify(t.pedidos.at(-1)!.mensagens)).toContain('Por onde começo?');
+  }, 30_000);
+
+  it('um comando pronto sem o que ele precisa, ou que o conector recusa, explica sem chamar a IA', async () => {
+    const t = montar();
+    await t.com(programa('nova', 'traz'));
+    const disse = () => t.saiu.findLast((m) => m.tipo === 'resposta');
+    await t.pedir('/teste-code-review');
+    expect(disse()).toMatchObject({ texto: 'Falta dizer code (O código). Escreva assim: /teste-code-review code="…"' });
+    await t.pedir('/teste-code-review ruim');
+    expect(JSON.stringify(disse())).toContain('O conector Teste não aceitou. Ele disse: Esse código não serve');
+    t.deposito.mudar((d) => { d.config.cerebro = 'comandos'; });
+    await t.pedir('/teste-resumo-do-dia');
+    expect(disse()).toMatchObject({ texto: expect.stringContaining('preciso de uma IA') as string });
+    expect(t.pedidos).toHaveLength(0);
+  }, 30_000);
+
+  it('o que ele guarda aparece como duas ações de consulta', async () => {
+    const t = montar({ autonomo: 'tudo' });
+    const e = await t.com(programa('nova', 'traz'));
+    expect(e.acoes.filter((a) => /recurso/.test(a.nome))).toMatchObject([{ nome: 'mcp_teste_listar_recursos', soLe: true }, { nome: 'mcp_teste_ler_recurso', soLe: true }]);
+    await t.pedir('lista os recursos do conector', passo('', ['mcp_teste_listar_recursos', {}]), passo('Tem.'));
+    for (const x of ['nota://1', 'Lista de compras', 'nota://{numero}']) expect(t.voltou()).toContain(x);
+    await t.pedir('lê o recurso do conector', passo('', ['mcp_teste_ler_recurso', { uri: 'nota://1' }]), passo('Li.'));
+    expect(t.voltou()).toContain('arroz e feijão');
+    await t.pedir('lê o recurso do conector', passo('', ['mcp_teste_ler_recurso', { uri: 'nota://foto' }]), passo('Vi.'));
+    expect(JSON.stringify(t.pedidos.at(-1)!.mensagens)).toContain('mudada:70');
+    await t.pedir('lê o recurso do conector', passo('', ['mcp_teste_ler_recurso', { uri: 'nota://9' }]), passo('Não achei.'));
+    expect(t.voltou()).toMatch(/O conector disse: .*Resource not found/);
+    // Quem não tem nada guardado não ganha as duas ações.
+    expect((await t.com(programa('nova'), 'Outro')).acoes.some((a) => /recurso/.test(a.nome))).toBe(false);
+  }, 30_000);
+
   it('cancelar solta o pedido na hora', async () => {
     const t = montar({ autonomo: 'tudo' });
     await t.com(programa('nova'));
@@ -294,18 +345,18 @@ describe('um conector que é um programa', () => {
 
 describe('um conector que é um endereço', () => {
   let pedidos: Array<{ metodo: string; cab: IncomingHttpHeaders; corpo: { method?: string; id?: number } }>;
-  async function servir(epoca: 'nova' | 'antiga', o: { chave?: string; fluxo?: boolean; desvio?: string; esquece?: () => boolean } = {}): Promise<string> {
+  async function servir(epoca: 'nova' | 'antiga', o: { chave?: string; fluxo?: boolean; desvio?: string; esquece?: () => boolean; traz?: boolean } = {}): Promise<string> {
     pedidos = [];
-    const s = criar(epoca) as { responder(m: unknown): Promise<object | undefined> };
+    const s = criar(epoca, { traz: o.traz }) as { responder(m: unknown): Promise<object | undefined> };
     let sessao = 0;
     const http: Server = createServer((req, res) => {
       let t = '';
       req.on('data', (d: Buffer) => { t += d.toString(); }).on('end', async () => {
-        const corpo = (t ? JSON.parse(t) : {}) as { method?: string; id?: number; params?: { name?: string } };
+        const corpo = (t ? JSON.parse(t) : {}) as { method?: string; id?: number; params?: { name?: string; uri?: string } };
         pedidos.push({ metodo: req.method!, cab: req.headers, corpo });
         if (o.desvio) { res.writeHead(307, { location: o.desvio }); return void res.end(); }
         if (o.chave && req.headers.authorization !== `Bearer ${o.chave}`) { res.writeHead(401, { 'www-authenticate': 'Bearer resource_metadata="https://x"' }); return void res.end(); }
-        if (epoca === 'nova' && corpo.id !== undefined && corpo.method !== 'initialize' && (req.headers['mcp-method'] !== corpo.method || req.headers['mcp-protocol-version'] !== '2026-07-28' || (corpo.method === 'tools/call' && req.headers['mcp-name'] !== corpo.params?.name))) { res.writeHead(400, { 'content-type': 'application/json' }); return void res.end(JSON.stringify({ jsonrpc: '2.0', id: corpo.id, error: { code: -32020, message: 'cabeçalho errado' } })); }
+        if (epoca === 'nova' && corpo.id !== undefined && corpo.method !== 'initialize' && (req.headers['mcp-method'] !== corpo.method || req.headers['mcp-protocol-version'] !== '2026-07-28' || (/^(tools\/call|prompts\/get|resources\/read)$/.test(corpo.method!) && req.headers['mcp-name'] !== (corpo.params?.uri ?? corpo.params?.name)))) { res.writeHead(400, { 'content-type': 'application/json' }); return void res.end(JSON.stringify({ jsonrpc: '2.0', id: corpo.id, error: { code: -32020, message: 'cabeçalho errado' } })); }
         if (epoca === 'antiga') {
           if (corpo.method === 'initialize') res.setHeader('mcp-session-id', `s${++sessao}`);
           else if (corpo.method === 'server/discover') { res.writeHead(400); return void res.end('Bad Request: no session'); } else if (req.headers['mcp-session-id'] !== `s${sessao}` || (corpo.method === 'tools/call' && o.esquece?.())) { res.writeHead(404); return void res.end(); }
@@ -322,6 +373,15 @@ describe('um conector que é um endereço', () => {
     return `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`;
   }
   const endereco = (url: string, chave = ''): Ligacao => ({ tipo: 'endereco', url, cabecalhos: chave ? { Authorization: `Bearer ${chave}` } : {} });
+
+  it.each(['nova', 'antiga'] as const)('os comandos e os recursos também vão pelo endereço, na versão %s', async (epoca) => {
+    const t = montar({ autonomo: 'tudo' });
+    expect((await t.com(endereco(await servir(epoca, { traz: true })))).prontos).toHaveLength(2);
+    await t.pedir('/teste-code-review abc', passo('Bom.'));
+    expect(JSON.stringify(t.pedidos.at(-1)!.mensagens)).toContain('Revise com tom normal: abc');
+    await t.pedir('lê o recurso do conector', passo('', ['mcp_teste_ler_recurso', { uri: 'nota://1' }]), passo('Li.'));
+    expect(t.voltou()).toContain('arroz e feijão');
+  }, 30_000);
 
   it.each([['nova', false], ['nova', true], ['antiga', false], ['antiga', true]] as const)('conversa com a versão %s, resposta em fluxo: %s', async (epoca, fluxo) => {
     const t = montar({ autonomo: 'tudo' });

@@ -54,14 +54,16 @@ const EH_CODIGO = [
   /\b(?:codigo|codar|programar|refator\w*|compil\w*|bug|bugs|css|html|javascript|typescript|python|react|node|npm|npx|pnpm|yarn|pip|git|commit|repositorio|backend|frontend|endpoint|api|deploy|lint|sql|regex|terminal|powershell|cmd|bash)\b/,
   /\b(?:conserta\w*|corrig\w+|arruma\w*|cria\w*|faz|implementa\w*|instala\w*|atualiza\w*|muda\w*|roda\w*|testa\w*|adiciona\w*|onde|explica\w*)\b.*\b(?:projeto|funcao|funcoes|componente|script|testes|biblioteca|dependencia\w*|pacotes?|classe|variavel|modulo)\b/,
 ];
+const MUDAR_ALGO = /^(?:agora |e |entao |tambem |por favor )*(?:mud[ae]|troc[ae]|troque|coloc[ae]|coloque|poe|bot[ae]|acrescent[ae]|adicion[ae]|inclu[ia]|atualiz[ae]|corrig[ei]|corrija|substitu[ia]|tir[ae]|remov[ae])\b/;
+const TEM_ARQUIVO = /[\w)-]\.(?:txt|md|csv|tsv|json|html?|css|[jt]sx?|py|docx|xlsx|pptx|xml|ini)\b/;
 /** O nome do arquivo veio no pedido: vai junto quem abre aquele tipo, mesmo que a frase não diga "lê". */
 const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
   // Sem isto, "cria a planilha notas.csv" só levava quem lê, e a IA local usava o que tinha: marcou cinco compromissos.
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt|pdf|docx?|xlsx?|pptx?)\b|\b(?:planilhas?|pdf|word|excel|power ?point|slides?|apresentac(?:ao|oes)|documento|curriculo|contrato|orcamento|proposta|recibo|relatorio)\b)/, 'criar_arquivo'],
-  [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula|slides?)\b|\b(?:d?ess[ae]|d?est[ae]|d[ao]|n?ess[ae]) (?:pagina|site)\b)/, 'editar_arquivo ler_arquivo'],
+  [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*|substitu\w+)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|json|css|js|ts)\b|\b(?:planilha|apresentacao|celula|slides?)\b|\b(?:d?ess[ae]|d?est[ae]|d[ao]|n?ess[ae]) (?:pagina|site)\b)/, 'editar_arquivo ler_arquivo'],
   // "Na proposta.docx, troca o nome": o arquivo vem antes.
-  [/[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|css|js)\b.*\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b/, 'editar_arquivo ler_arquivo'],
+  [/[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|json|css|js|ts)\b.*\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*|substitu\w+)\b/, 'editar_arquivo ler_arquivo'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
   [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
@@ -70,7 +72,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\barquivos?\b.*\b(?:pesad\w+|maiores|grandes)\b/, 'arquivos_grandes'],
   // Frases do dia a dia que não têm nenhuma palavra da ferramenta.
   [/\bo que (?:mais )?(?:eu )?(?:falta|tenho|preciso|devo)\b.*\bfazer\b/, 'listar_tarefas meu_dia'],
-  [/\bquando eu (?:disser|falar|pedir)\b/, 'salvar_rotina'],
+  [/\bquando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)\b|\b(?:sempre que|toda vez que)\b/, 'salvar_rotina'],
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
@@ -136,7 +138,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:marquei|marcas|errei|erros)\b/, 'marcas gravacao'],
   [/\b(?:inteiro|completo|computador todo|pc todo|qualquer pasta)\b/, 'alcance acesso'],
   [/\b(?:muda|troca|altera|renomeia)\b.*\bnome\b/, 'renomear arquivo'],
-  [/\b(?:quando eu (?:disser|falar|pedir)|todo dia|toda (?:segunda|terca|quarta|quinta|sexta|semana|manha|noite)|sempre que)\b/, 'rotina salvar'],
+  [/\b(?:quando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)|toda vez que|todo dia|toda (?:segunda|terca|quarta|quinta|sexta|semana|manha|noite)|sempre que)\b/, 'rotina salvar'],
   [/\b(?:poe|bota|coloca|joga|separa|organiza\w*|arruma\w*|junta)\b.*\b(?:pasta|downloads|arquivos?|fotos|pdfs?)\b/, 'organizar mover pasta arquivos'],
   [/\b(?:duplica\w*|copia\w*|cola\w*)\b/, 'copiar copiados'],
   [/\b(?:engracad\w+|seri[oa]|formal|giria\w*|simpatic\w+|direto|grosseir\w+|educad\w+)\b/, 'jeito ajustar tom'],
@@ -194,7 +196,9 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
+  // "Coloca mais um gasto", logo depois de falar do gastos.csv: o arquivo ficou no pedido anterior.
+  const segue = MUDAR_ALGO.test(pedido) && TEM_ARQUIVO.test(normalizar(p.antes ?? '')) ? ['editar_arquivo ler_arquivo'] : [];
+  const cita = [p.citadas ?? '', ...segue, ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
     // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
     ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
   const citadas = [...(cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : []), ...doConectorCitado(pedido, todas, nota, p.local ? 5 : 8)];

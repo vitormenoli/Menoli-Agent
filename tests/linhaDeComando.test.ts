@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -164,6 +164,39 @@ describe('a conversa pelo terminal', () => {
     await esperar(() => { const r = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 's'); expect(r?.tipo === 'resposta' && r.texto).toMatch(/código 0[^]*oi/); });
     expect(instrucoes[0]).toContain(`Ela está na pasta ${trabalho}`);
     c.ws.close(); outro.ws.close();
+  }, 30_000);
+
+  it('conta quais arquivos o pedido mudou, e mostra linha por linha quando a pessoa pede', async () => {
+    const arquivo = join(realpathSync.native(trabalho), 'conta.ts');
+    writeFileSync(arquivo, 'um\ndois\n');
+    let vez = 0;
+    const falsa = createServer((q, s) => {
+      q.resume().on('end', () => {
+        if (q.url !== '/api/chat') return void s.end(JSON.stringify({ models: [{ name: 'falso' }], capabilities: ['tools', 'completion'] }));
+        const message = vez++ ? { role: 'assistant', content: 'Pronto.' } : { role: 'assistant', content: '', tool_calls: [{ function: { name: 'editar_arquivo', arguments: { caminho: arquivo, modo: 'trocar', trecho: 'dois', novo: 'três' } } }] };
+        s.end(`${JSON.stringify({ model: 'falso', message, done: true, done_reason: 'stop' })}\n`);
+      });
+    });
+    await new Promise<void>((ok) => { falsa.listen(0, '127.0.0.1', ok); });
+    const antes = deposito.ler().config;
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pc', cerebro: 'ollama', provedores: { ollama: { modelo: 'falso', url: `http://127.0.0.1:${(falsa.address() as AddressInfo).port}` } } }); });
+    const c = await entrar();
+    c.mandar({ tipo: 'falar', id: 'm', texto: 'no arquivo conta.ts, troca dois por três' });
+    await esperar(() => expect(c.chegou.find((m) => m.tipo === 'confirmacao')).toBeDefined());
+    const cartao = c.chegou.find((m) => m.tipo === 'confirmacao') as Extract<ParaTerminal, { tipo: 'confirmacao' }>;
+    expect(cartao.pedido.diferenca).toMatchObject({ caminho: arquivo, mais: 1, menos: 1 });
+    c.mandar({ tipo: 'confirmar', id: cartao.pedido.id, aceita: true });
+    await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta')).toBe(true));
+    // O resumo chega antes da resposta, para o comando escrever os dois juntos.
+    expect(c.chegou.filter((m) => m.tipo === 'mudou' || m.tipo === 'resposta')).toMatchObject([{ tipo: 'mudou', id: 'm', arquivos: [{ caminho: arquivo, mais: 1, menos: 1 }] }, { tipo: 'resposta', id: 'm' }]);
+    c.mandar({ tipo: 'mudancas', id: 'm' });
+    await esperar(() => expect(c.chegou.at(-1)).toMatchObject({ tipo: 'diferencas', id: 'm', arquivos: [{ caminho: arquivo, trechos: [{ linhas: [{ t: ' ', texto: 'um' }, { t: '-', texto: 'dois' }, { t: '+', texto: 'três' }] }] }] }));
+    // Outro terminal não vê o que este mudou.
+    const outro = await entrar();
+    outro.mandar({ tipo: 'mudancas', id: 'm' });
+    await esperar(() => expect(outro.chegou.at(-1)).toMatchObject({ tipo: 'diferencas', arquivos: [] }));
+    c.ws.close(); outro.ws.close(); falsa.close();
+    deposito.mudar((d) => { d.config = antes; });
   }, 30_000);
 
   it('continua a última conversa da pasta, e /projeto faz ela seguir o AGENTS.md', async () => {

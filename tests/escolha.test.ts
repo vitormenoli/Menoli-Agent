@@ -20,6 +20,8 @@ const PEDIDOS: string[][] = [
   ['pega todos os PDFs que estão jogados em Downloads e põe numa pasta Notas', 'organizar_arquivos', 'listar_pasta'],
   ['cria um arquivo com a receita de pão de queijo no meu desktop', 'criar_arquivo'],
   ['troca o título desse html por Barbearia do Zé', 'editar_arquivo'],
+  ['na pasta D:\\textos, troca a palavra rascunho por final em a.txt, b.md e c.txt', 'editar_arquivo', 'ler_arquivo'],
+  ['substitui 2026 por 2027 no config.json', 'editar_arquivo', 'ler_arquivo'],
   ['me explica o que tem dentro do contrato.pdf', 'ler_arquivo'],
   ['faz uma planilha com os meus gastos de dezembro', 'criar_arquivo'],
   ['monta uma apresentação de cinco slides sobre inteligência artificial', 'criar_arquivo'],
@@ -164,6 +166,12 @@ describe('as ferramentas de verdade', () => {
       ['qual é a multa por atraso no contrato.txt?', 'ler_arquivo'], ['soma quanto eu gastei com farinha no gastos.csv', 'ler_arquivo'], ['o que o Relatório Final.PDF diz do prazo?', 'ler_arquivo'],
       ['cadê a planilha de gastos de novembro', 'ler_arquivo'], ['quantas pessoas tem em praia.jpg?', 'ver_imagem'], ['do que fala o aula.mp4?', 'assistir_video'],
     ] as const) for (const local of [true, false]) expect(escolherFerramentas(todas, { texto, local }).abertas.map((f) => f.nome), texto).toContain(precisa);
+  });
+
+  it('"coloca mais um" depois de falar de um arquivo leva quem edita', () => {
+    const nomes = (texto: string, antes: string) => escolherFerramentas(todas, { texto, antes, local: true }).abertas.map((f) => f.nome);
+    expect(nomes('coloca mais um gasto: dia 28, farmácia, 45,90', 'quanto eu gastei no gastos.csv?')).toContain('editar_arquivo');
+    expect(nomes('coloca uma música', 'bom dia')).not.toContain('editar_arquivo');
   });
 
   it('pedido de código e de agente leva sempre o que precisa, também em modelo local e no meio da conversa', () => {

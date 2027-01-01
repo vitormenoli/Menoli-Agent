@@ -33,9 +33,13 @@ function seguro(endereco: string): string | null {
   try { const u = new URL(endereco); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; }
 }
 
+/** Alguns modelos escrevem "R\\$ 50". Dentro de código a barra fica: em várias linguagens ela é necessária. */
+const DINHEIRO = /(?<=\b(?:R|US))\\+(?=\$)/g;
+
 export function trechos(texto: string, fundo = 0): Trecho[] {
   const saida: Trecho[] = [];
-  const por = (t: string): void => {
+  const por = (cru: string): void => {
+    const t = cru.replace(DINHEIRO, '');
     if (!t) return;
     const antes = saida.at(-1);
     if (antes?.tipo === 'texto') antes.texto += t; else saida.push({ tipo: 'texto', texto: t });

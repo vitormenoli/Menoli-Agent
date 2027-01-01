@@ -29,8 +29,12 @@ export async function buscarNoBrave(termo: string, chave: string, sinal: AbortSi
 }
 
 export async function buscarNaWikipedia(termo: string, sinal: AbortSignal, buscar = daqui): Promise<Achado[]> {
-  const j = await pedirJson(buscar, `https://pt.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', list: 'search', srsearch: termo, srlimit: '6', srprop: 'snippet', format: 'json' }).toString()}`, sinal, { headers: { 'user-agent': QUEM_PEDE } });
-  return (Array.isArray(j.query?.search) ? j.query.search : []).map((x: Record<string, unknown>) => ({
-    titulo: `${texto(x.title)} (Wikipédia)`, endereco: `https://pt.wikipedia.org/wiki/${encodeURIComponent(texto(x.title).replace(/ /g, '_'))}`, resumo: semTags(texto(x.snippet)),
-  }));
+  const j = await pedirJson(buscar, `https://pt.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', list: 'search', srsearch: termo, srlimit: '6', srprop: 'snippet', generator: 'search', gsrsearch: termo, gsrlimit: '6', prop: 'langlinks', lllang: 'en', lllimit: '10', format: 'json' }).toString()}`, sinal, { headers: { 'user-agent': QUEM_PEDE } });
+  const pagina = (lingua: string, titulo: string): string => `https://${lingua}.wikipedia.org/wiki/${encodeURIComponent(titulo.replace(/ /g, '_'))}`;
+  const emIngles = new Map(Object.values((j.query?.pages ?? {}) as Record<string, Record<string, any>>).map((x) => [texto(x.title), texto(x.langlinks?.[0]?.['*'])]));
+  return (Array.isArray(j.query?.search) ? j.query.search : []).map((x: Record<string, unknown>) => {
+    const titulo = texto(x.title);
+    const outra = emIngles.get(titulo);
+    return { titulo: `${titulo} (Wikipédia)`, endereco: pagina('pt', titulo), resumo: semTags(texto(x.snippet)), ...(outra ? { emIngles: pagina('en', outra) } : {}) };
+  });
 }

@@ -1,5 +1,6 @@
 import type { EsquemaDeFora } from '../esquema';
 import { limparEsquema, semControle } from './esquema';
+import type { ComandoPronto } from './prontos';
 
 /**
  * A conversa com um servidor MCP, sem saber se do outro lado há um programa ou um site.
@@ -49,6 +50,8 @@ export interface AcaoDoConector {
   apaga: boolean;
   /** Campos que também vão no cabeçalho do pedido: o caminho até o campo e o nome. */
   repetir?: Array<{ caminho: string[]; nome: string }>;
+  /** Não é uma ação dele: é o jeito de a IA ver os arquivos e dados que ele oferece. */
+  recurso?: 'listar' | 'ler';
 }
 export interface RespostaDaAcao { texto: string; imagens: Array<{ tipo: string; dados: string }>; erro: boolean }
 
@@ -58,6 +61,9 @@ const CALADO_MS = 5000;
 const MAX_ACOES = 128;
 const MAX_FOLHAS = 20;
 const MAX_IMAGENS = 4;
+const MAX_PRONTOS = 60;
+const MAX_CAMPOS = 12;
+const MAX_RECURSOS = 300;
 const obj = (v: unknown): v is Obj => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
@@ -69,7 +75,7 @@ export class ClienteMcp {
   aoMudar?: () => void;
 
   constructor(private readonly canal: Canal, private readonly quem: { name: string; version: string }) {
-    canal.aoAvisar = (a) => { if (a.method === 'notifications/tools/list_changed') this.aoMudar?.(); };
+    canal.aoAvisar = (a) => { if (/^notifications\/(?:tools|prompts|resources)\/list_changed$/.test(a.method)) this.aoMudar?.(); };
   }
 
   get epoca(): Epoca { return this.canal.epoca; }
@@ -161,33 +167,90 @@ export class ClienteMcp {
     return r.result;
   }
 
-  async acoes(sinal: AbortSignal): Promise<AcaoDoConector[]> {
-    if (!obj(this.capacidades.tools) && this.canal.epoca === 'nova') return [];
-    const lista: AcaoDoConector[] = [];
-    const vistas = new Set<string>();
+  /** Folheia uma lista dele até o fim, ou até `cabe` dizer que chega. */
+  private async folhear(method: string, chave: string, sinal: AbortSignal, cabe: (cru: unknown) => boolean): Promise<void> {
     let cursor: string | undefined;
-    for (let n = 0; n < MAX_FOLHAS && lista.length < MAX_ACOES; n++) {
+    for (let n = 0; n < MAX_FOLHAS; n++) {
       let r: Obj;
-      try { r = await this.perguntar('tools/list', cursor === undefined ? {} : { cursor }, sinal); } catch (e) {
-        if (e instanceof ErroDoConector && e.codigo === -32601) return [];
+      try { r = await this.perguntar(method, cursor === undefined ? {} : { cursor }, sinal); } catch (e) {
+        if (e instanceof ErroDoConector && e.codigo === -32601) return;
         throw e;
       }
-      for (const cru of Array.isArray(r.tools) ? r.tools : []) {
-        const a = lerAcao(cru, this.canal.repete === true);
-        if (a && !vistas.has(a.nome) && lista.length < MAX_ACOES) { vistas.add(a.nome); lista.push(a); }
-      }
-      if (typeof r.nextCursor !== 'string' || r.nextCursor === cursor) break;
+      for (const cru of Array.isArray(r[chave]) ? r[chave] : []) if (!cabe(cru)) return;
+      if (typeof r.nextCursor !== 'string' || r.nextCursor === cursor) return;
       cursor = r.nextCursor;
+    }
+  }
+
+  async acoes(sinal: AbortSignal): Promise<AcaoDoConector[]> {
+    const lista: AcaoDoConector[] = [];
+    const vistas = new Set<string>();
+    const por = (a: AcaoDoConector | null): boolean => { if (a && !vistas.has(a.nome) && lista.length < MAX_ACOES) { vistas.add(a.nome); lista.push(a); } return lista.length < MAX_ACOES; };
+    if (obj(this.capacidades.tools) || this.canal.epoca === 'antiga') await this.folhear('tools/list', 'tools', sinal, (cru) => por(lerAcao(cru, this.canal.repete === true)));
+    // Muitos dizem que têm recursos e não têm nenhum: duas ações que não servem só pesariam em todo pedido.
+    if (obj(this.capacidades.resources) && (await this.recursos(sinal, 1).catch(() => [])).length) for (const a of DOS_RECURSOS) por(a);
+    return lista;
+  }
+
+  /** Os pedidos que ele já traz escritos. */
+  async prontos(sinal: AbortSignal): Promise<ComandoPronto[]> {
+    const lista: ComandoPronto[] = [];
+    if (obj(this.capacidades.prompts)) await this.folhear('prompts/list', 'prompts', sinal, (cru) => {
+      const p = lerPronto(cru);
+      if (p && !lista.some((x) => x.nome === p.nome)) lista.push(p);
+      return lista.length < MAX_PRONTOS;
+    });
+    return lista;
+  }
+  async pronto(nome: string, valores: Record<string, string>, sinal: AbortSignal): Promise<string> {
+    const r = await this.perguntar('prompts/get', { name: nome, arguments: valores }, sinal);
+    const falas = (Array.isArray(r.messages) ? r.messages : []).filter(obj).map((m) => {
+      const { texto: t, imagens } = lerResposta({ content: Array.isArray(m.content) ? m.content : [m.content] });
+      return { dela: m.role !== 'assistant', texto: [t, imagens.length ? '[Uma imagem, que não veio junto.]' : ''].filter(Boolean).join('\n') };
+    }).filter((m) => m.texto);
+    if (!falas.length) throw new ErroDoConector('resposta', 'O conector mandou este comando vazio.');
+    return falas.length === 1 ? falas[0]!.texto : falas.map((m) => `${m.dela ? 'Pessoa' : 'Assistente'}: ${m.texto}`).join('\n\n');
+  }
+
+  /** Os recursos, um por linha, com o endereço que serve para ler. */
+  private async recursos(sinal: AbortSignal, maximo: number): Promise<string[]> {
+    const lista: string[] = [];
+    for (const [metodo, chave, uri] of [['resources/list', 'resources', 'uri'], ['resources/templates/list', 'resourceTemplates', 'uriTemplate']] as const) {
+      if (lista.length < maximo) await this.folhear(metodo, chave, sinal, (cru) => {
+        const onde = obj(cru) ? semControle(texto(cru[uri]), 500) : '';
+        if (obj(cru) && onde) lista.push(`${uri === 'uri' ? '' : '(preencha o que está entre chaves) '}${onde}: ${semControle(texto(cru.title) || texto(cru.name), 100)}${cru.description ? `. ${semControle(texto(cru.description), 200)}` : ''}`);
+        return lista.length < maximo;
+      });
     }
     return lista;
   }
 
-  async usar(a: Pick<AcaoDoConector, 'nome' | 'repetir'>, args: Obj, sinal: AbortSignal): Promise<RespostaDaAcao> {
+  async usar(a: Pick<AcaoDoConector, 'nome' | 'repetir' | 'recurso'>, args: Obj, sinal: AbortSignal): Promise<RespostaDaAcao> {
+    if (a.recurso === 'listar') return { texto: (await this.recursos(sinal, MAX_RECURSOS)).join('\n') || 'Nenhum recurso agora.', imagens: [], erro: false };
+    if (a.recurso === 'ler') {
+      const { contents } = await this.perguntar('resources/read', { uri: texto(args.uri) }, sinal);
+      return lerResposta({ content: (Array.isArray(contents) ? contents : []).map((resource) => ({ type: 'resource', resource })) });
+    }
     const cabecalhos = this.canal.repete && this.canal.epoca === 'nova' ? repetidos(a.repetir ?? [], args) : undefined;
     return lerResposta(await this.perguntar('tools/call', { name: a.nome, arguments: args }, sinal, this.canal.epoca, cabecalhos));
   }
 
   fechar(): void { this.canal.fechar(); }
+}
+
+const DOS_RECURSOS: AcaoDoConector[] = [
+  { nome: 'listar_recursos', titulo: 'Listar os recursos', descricao: 'Mostra os recursos deste conector (arquivos, páginas, dados), cada um com o endereço para ler.', esquema: limparEsquema({ type: 'object', properties: {} }), soLe: true, apaga: false, recurso: 'listar' },
+  { nome: 'ler_recurso', titulo: 'Ler um recurso', descricao: 'Lê um recurso deste conector pelo endereço que veio na lista.', esquema: limparEsquema({ type: 'object', properties: { uri: { type: 'string', description: 'O endereço, como veio na lista' } }, required: ['uri'] }), soLe: true, apaga: false, recurso: 'ler' },
+];
+
+function lerPronto(v: unknown): ComandoPronto | null {
+  if (!obj(v)) return null;
+  const serve = (n: string): boolean => n !== '' && n.length <= 128 && semControle(n, 200) === n;
+  const nome = texto(v.name);
+  const campos = (Array.isArray(v.arguments) ? v.arguments : []).filter(obj).map((c) => ({ nome: texto(c.name), titulo: semControle(texto(c.title), 60) || texto(c.name), descricao: semControle(texto(c.description), 200), precisa: c.required === true }));
+  // Um campo que ele exige e eu não consigo mostrar deixaria o comando sem jeito de rodar.
+  if (!serve(nome) || campos.length > MAX_CAMPOS || !campos.every((c) => serve(c.nome))) return null;
+  return { nome, titulo: semControle(texto(v.title), 80) || nome, descricao: semControle(texto(v.description), 200), campos };
 }
 
 function lerAcao(v: unknown, repete: boolean): AcaoDoConector | null {
@@ -251,6 +314,7 @@ function lerResposta(r: Obj): RespostaDaAcao {
     if (c.type === 'text') partes.push(texto(c.text));
     else if (c.type === 'image' && texto(c.data)) { if (imagens.length < MAX_IMAGENS) imagens.push({ tipo: texto(c.mimeType), dados: texto(c.data) }); } else if (c.type === 'audio') partes.push('[Um áudio, que eu não ouço por aqui.]');
     else if (c.type === 'resource_link') partes.push(`${texto(c.title) || texto(c.name)}: ${texto(c.uri)}${c.description ? ` (${texto(c.description).slice(0, 200)})` : ''}`);
+    else if (c.type === 'resource' && obj(c.resource) && texto(c.resource.blob) && /^image\//.test(texto(c.resource.mimeType)) && imagens.length < MAX_IMAGENS) imagens.push({ tipo: texto(c.resource.mimeType), dados: texto(c.resource.blob) });
     else if (c.type === 'resource' && obj(c.resource)) partes.push(typeof c.resource.text === 'string' ? `${texto(c.resource.uri)}\n${c.resource.text}` : `[Um arquivo: ${texto(c.resource.uri)}]`);
   }
   if (!partes.some((p) => p.trim()) && r.structuredContent !== undefined) partes.push(JSON.stringify(r.structuredContent));

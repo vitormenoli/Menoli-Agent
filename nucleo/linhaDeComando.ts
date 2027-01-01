@@ -1,5 +1,6 @@
 import type { TrabalhoDeAgente } from './agentes';
 import type { ResumoDeConversa } from './conversas';
+import type { Diferenca } from './diferenca';
 import type { DoServidor } from './protocolo';
 import { normalizar } from './texto';
 
@@ -14,13 +15,18 @@ export type DoTerminal =
   /** Sem busca, as desta pasta, ou todas quando ela não tem nenhuma. */
   | { tipo: 'conversas'; busca?: string; todas?: true }
   | { tipo: 'abrir'; id: string }
+  /** Linha por linha, o que aquele pedido mudou. */
+  | { tipo: 'mudancas'; id: string }
   | { tipo: 'agentes' };
+
+/** O resumo do que um pedido mudou em um arquivo. */
+export type ArquivoMudado = Pick<Diferenca, 'caminho' | 'mais' | 'menos' | 'novo'>;
 
 /** De onde continuar, e o fim do que já foi dito. */
 export interface Continua { titulo: string; ultima: string }
 
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
-export type ParaTerminal = DoServidor | { tipo: 'pronto'; nome: string; ia: string; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+export type ParaTerminal = DoServidor | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
@@ -37,13 +43,13 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /iniciar, /revisar, /pesquisar, /desfazer, /projeto, /agentes, /ajuda e /sair.
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /iniciar, /revisar, /pesquisar, /mudancas, /desfazer, /projeto, /agentes, /ajuda e /sair.
 /planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
 /conversas mostra as desta pasta. "/conversas todas" e "/conversas nota fiscal" procuram em todas. Depois é só escrever o número.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.
-/desfazer volta tudo que o último pedido mudou.
+/mudancas mostra, linha por linha, o que o último pedido mudou nos arquivos. /desfazer volta tudo.
 /projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
 
 export function lerArgumentos(args: readonly string[]): Uso {
@@ -77,7 +83,7 @@ export const semComandos = (t: string): string => t.replace(/\r\n?/g, '\n')
   .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '');
 
 /** O que `menoli --json` escreve. Só com letras simples, porque o PowerShell 5 troca os acentos do que passa por ele. */
-export interface EmJson { ok: boolean; resposta: string; /** Por que não deu, quando nem chegou a responder. */ erro?: string; /** A IA que respondeu. */ por?: string; passos?: string[]; /** O que ficou sem fazer porque pedia a sua autorização. */ negados?: string[]; uso?: { entrada: number; saida: number; custoUsd?: number } }
+export interface EmJson { ok: boolean; resposta: string; /** Por que não deu, quando nem chegou a responder. */ erro?: string; /** A IA que respondeu. */ por?: string; passos?: string[]; /** Os arquivos de texto que mudaram. */ mudou?: ArquivoMudado[]; /** O que ficou sem fazer porque pedia a sua autorização. */ negados?: string[]; uso?: { entrada: number; saida: number; custoUsd?: number } }
 export const emJson = (v: unknown): string => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 /** O que veio depois de /conversas. */

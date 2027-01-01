@@ -27,11 +27,13 @@ import type { EstadoDono } from './dono';
 import type { Etapa } from './etapas';
 import type { Opiniao } from './opinioes';
 import type { Previa } from './previa';
+import type { Diferenca } from './diferenca';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
 import type { ItemCatalogo } from './provedores/catalogo';
 import type { Uso } from './provedores/tipos';
 import type { CampoDaExtensao, Valores } from './conectores/extensao';
 import type { Ligacao } from './conectores/ligacao';
+import type { ComandoPronto } from './conectores/prontos';
 import type { ModoDeVolta } from './copia';
 import type { ResumoCopia } from './ferramentas/copias';
 import type { Lembranca } from './lembrancas';
@@ -147,6 +149,8 @@ export interface EstadoDoConector {
   situacao: 'desligado' | 'abrindo' | 'pronto' | 'aberto' | 'erro' | 'entrar';
   erro?: string;
   acoes: Array<{ nome: string; titulo: string; descricao: string; soLe: boolean }>;
+  /** Pedidos que ele já traz escritos. */
+  prontos?: ComandoPronto[];
   /** Os nomes das chaves guardadas. Os valores nunca saem do cofre. */
   campos: string[];
   /** Com a conta da pessoa: `dentro`, ou `esperando` ela terminar no navegador. */
@@ -168,7 +172,7 @@ export interface ExtensaoNova {
   atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -230,7 +234,10 @@ export type DoCliente =
   /** Tira o último pedido, para mandar de novo. `id`: o do pedido, ou vazio logo depois de reabrir uma conversa. */
   | { tipo: 'conversa'; fazer: 'voltar_um'; id: string }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
-  | { tipo: 'desfazer'; id: string }
+  /** Com `caminho`, só o que aquele pedido mudou naquele arquivo. */
+  | { tipo: 'desfazer'; id: string; caminho?: string }
+  /** O que um pedido, ou uma ação, mudou nos textos. */
+  | { tipo: 'diferencas'; id: string }
   | { tipo: 'configurar'; config: unknown }
   | { tipo: 'chave'; provedor: string; chave: string }
   | { tipo: 'modelos'; provedor: string }
@@ -296,6 +303,7 @@ export type DoServidor =
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao' }
+  | { tipo: 'diferencas'; id: string; arquivos: Diferenca[] }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
   | { tipo: 'rotina'; id: string; nome: string }
   /** O que ele ouviu não era com ele, então não responde nada. */

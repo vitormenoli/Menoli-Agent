@@ -179,8 +179,9 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   if (sdk >= 33) sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
   const guardados = () => sh(`run-as ${APP} cat shared_prefs/avisos.xml`);
   // A página manda a lista dela quando algo muda. Por isso a de teste só vai depois que ela sossega.
+  // Em um emulador lento, fechar o aplicativo leva segundos: com uma hora curta, ele era fechado bem no meio do aviso.
   await dormir(1500);
-  await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 9000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 8000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
+  await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 25_000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 24_000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
   sh('input keyevent 3');
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
@@ -190,12 +191,18 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   igual(sh(`pidof ${APP} || true`).trim(), '');
   verdade(/l-x/.test(guardados()), `A lista de teste sumiu ao fechar: ${guardados()}`);
   try { await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000); }
-  catch (e) { console.log(`      Guardado: ${guardados()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}`); throw e; }
-  verdade(/r-y/.test(guardados()), 'A rotina diária sumiu depois de avisar.');
-  sh(`am start -W -n ${APP}/.MainActivity`);
-  await ligar();
-  await pronta();
-  sh('service call notification 1');
+  catch (e) {
+    console.log(`      Guardado: ${guardados()}\n      Agora: ${Date.now()}, no celular: ${sh('date +%s').trim()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}\n      Sistema: ${sh(`logcat -d -t 4000 | grep -iE 'menoli|AlarmManager|BroadcastQueue' | tail -30 || true`)}`);
+    throw e;
+  } finally {
+    // Sem isto, os testes seguintes falariam com um aplicativo fechado.
+    const sobrou = guardados();
+    sh(`am start -W -n ${APP}/.MainActivity`);
+    await ligar();
+    await pronta();
+    sh('service call notification 1');
+    verdade(/r-y/.test(sobrou), 'A rotina diária sumiu depois de avisar.');
+  }
 });
 
 await teste('fala com a voz do celular', async () => {

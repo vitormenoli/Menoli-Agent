@@ -66,11 +66,26 @@ Uma rotina junta vários pedidos em um nome.
 - **Criar:** "quando eu falar modo live, abre o OBS, o Discord e diz Boa live". Ele mostra os passos e pergunta antes de salvar.
 - **Rodar:** diga só o nome, "modo live", ou use o botão no painel Rotinas.
 - **Com horário:** "todo dia às 8, abre o Discord e me dá o resumo do dia", ou "roda a rotina modo live de segunda a sexta às 9h30".
+- **Quando algo acontece no PC:** "sempre que eu abrir o OBS, fecha o Discord e abre o Spotify". Veja a lista abaixo.
 - **Mudar:** "pausa a rotina bom dia", "retoma a rotina bom dia", "apaga a rotina bom dia" e "quais são as minhas rotinas?". "Desfaz" volta a última mudança.
 
 Os passos são frases, do jeito que você pediria, e "espera 5 segundos" também vale. São até 15 por rotina. Sem IA, valem os pedidos que ele entende sozinho; com uma IA ligada, pode ser qualquer pedido.
 
 Cada passo segue as suas permissões. O que pergunta antes continua perguntando, então uma rotina que apaga um arquivo no horário espera o seu ok por dois minutos e pula o passo. Se um passo falhar, os outros continuam, e a resposta conta.
+
+O que faz uma rotina rodar sozinha, no Menoli do computador:
+
+| Diga | Quando roda |
+|---|---|
+| "sempre que eu abrir o OBS" | O programa abre |
+| "sempre que o Premiere fechar" | O programa fecha de verdade. Uma janela que só vai para perto do relógio continua aberta |
+| "sempre que chegar arquivo em Downloads" | Um arquivo novo aparece na pasta e termina de copiar ou baixar. Só o que está direto nela |
+| "sempre que o Menoli abrir" | O Menoli abre. Se ele abre com o Windows, é quando você liga o PC |
+| "sempre que eu voltar ao PC" | Você mexe no mouse ou desbloqueia a tela depois de 10 minutos fora |
+
+"Quando o Premiere fechar, abre a pasta Vídeos" fala de agora: roda uma vez e some. Para toda vez, comece com "sempre que". Um passo como "resume o arquivo que chegou" recebe o nome dos arquivos novos, até 20 de cada vez.
+
+Ele só olha programas e pastas quando uma rotina ligada precisa, e nada disso sai do PC nem fica guardado. Se ele estiver ocupado, a rotina espera até dois minutos. Gravando, ela não roda. Se uma rotina rodar mais de 8 vezes em 10 minutos, ele pausa e avisa. Sites não contam: ele percebe o navegador abrir, e não a página.
 
 Rotina com horário só roda com o Menoli aberto. Se ele estava fechado ou o PC dormindo na hora, ele avisa em vez de rodar atrasado. Até 15 minutos de atraso, ainda roda.
 
@@ -298,12 +313,15 @@ Para ver o que ele pretende antes de deixar mexer, escreva `/planejar` e o pedid
 
 Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
-### Voltar um pedido inteiro
+### Ver o que mudou, e voltar
 
+- Mudou um arquivo de texto ou de código? A resposta ganha o botão **Ver mudanças +8 −2**. Ele mostra cada arquivo linha por linha: em verde o que entrou, em vermelho o que saiu. **Desfazer neste arquivo** volta só aquele. No campo de escrever, `/mudancas` abre o último.
+- Quando ele pede para editar um arquivo, o cartão já mostra essas linhas antes de você autorizar. Se houver uma letra invisível no meio do código, ela aparece escrita, como em [U+202E].
 - Quando um pedido muda alguma coisa, a resposta ganha o botão **Desfazer tudo**. Ele volta tudo daquele pedido, da última ação para a primeira: arquivos, pastas, tarefas, lembretes e ajustes.
 - Falando ou escrevendo: "desfaz tudo", "desfaz o que você fez", "desfaz o último pedido". "Desfaz", sozinho, volta só a última ação.
 - Na janela **Conversas**, o botão aparece em cada resposta que ainda dá para voltar, e também no relatório de um agente.
-- Ele diz o que não tem volta, como um comando que já rodou no terminal ou uma mensagem que já saiu.
+- Ele diz o que não tem volta, como um comando que já rodou no terminal ou uma mensagem que já saiu. Se você mexeu no arquivo depois dele, ele não passa por cima do que é seu: avisa e deixa como está.
+- As linhas e o botão valem enquanto o Menoli está aberto. Word, Excel, PowerPoint e PDF não aparecem linha por linha.
 - Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
 - Vale enquanto o Menoli estiver aberto.
 
@@ -462,6 +480,7 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `git diff \| menoli "explica" -` | Lê também o que vier do outro comando. O `-` fica no fim |
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
+| `/mudancas`, dentro de uma conversa | Mostra em verde e vermelho, linha por linha, o que o último pedido mudou nos arquivos. `/desfazer` volta tudo |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
@@ -834,16 +853,21 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 
 **Entrar com a conta.** Alguns serviços, como o Notion e o Linear, pedem que você se identifique. Clique em **Entrar com a conta**: o seu navegador abre na página do serviço, você confere o que está liberando e volta para cá. Eu nunca vejo a sua senha. O acesso fica cifrado neste PC, vai só para aquele conector e se renova sozinho. **Sair da conta** apaga o acesso daqui e avisa o serviço. Se um serviço só aceita aplicativos que ele já conhece, crie uma chave no site dele e clique em **Usar uma chave**.
 
+**Comandos prontos.** Alguns conectores trazem pedidos já escritos, como "revisar este código". Digite `/` no campo de escrever e procure pelo nome do conector. Se o comando precisa de algo, uma janela pergunta. Dá também para escrever direto: `/github-code-review 12`, ou `/github-code-review pr=12 tom="bem calmo"`. No terminal, `/ajuda` mostra os que você tem.
+
+**Arquivos e dados do conector.** Quando um conector guarda recursos, como páginas ou registros, ele ganha duas ações de consulta: listar e ler. É só pedir: "o que tem no conector da empresa?", "lê a página de férias".
+
 **O que pergunta.** Cada ação mostra um cartão com tudo o que vai ser mandado.
 
 - **Consultar sem perguntar**, em cada conector, libera as ações que ele diz que só leem. Quem diz é o próprio conector, então ligue só se confia nele.
 - Uma ação que pelo nome paga, compra ou apaga pergunta sempre, até com o "Permitir tudo". Com o "Acesso total", só pergunta a que parece mexer com dinheiro.
+- O texto de um comando pronto foi escrito por quem fez o conector, então conta como algo que veio de fora.
 - Se a conversa leu algo de fora, a primeira ação que não é só consulta volta a perguntar.
 - Se um conector mudar por dentro uma ação que você tinha deixado livre, ela volta a perguntar, e eu aviso.
 
 **Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
 
-**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Os recursos e os modelos de pergunta de um conector não aparecem, só as ações. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+**Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
 
 ### Pensar mais ou responder mais rápido
 

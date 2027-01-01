@@ -8,7 +8,7 @@ export const NOMES_BUSCADORES: Record<Buscador, string> = { tavily: 'Tavily', br
 export const ONDE_PEGAR_CHAVE: Record<(typeof BUSCADORES_COM_CHAVE)[number], string> = { tavily: 'https://app.tavily.com/home', brave: 'https://api-dashboard.search.brave.com/app/keys' };
 
 export interface Fonte { titulo: string; endereco: string }
-export interface Achado extends Fonte { resumo: string }
+export interface Achado extends Fonte { resumo: string; /** A mesma página em inglês, quando existe: costuma ter mais. */ emIngles?: string }
 export interface Pagina { titulo: string; endereco: string; texto: string; cortado: boolean }
 export interface EstadoBusca { quem: Buscador; chaves: Buscador[] }
 
