@@ -346,7 +346,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (pedido) return { acao: 'mandar_servico', args: { pedido, agente: agente[1]!.startsWith('claude') ? 'claude-code' : 'opencode' } };
   }
 
-  const fato = depois(/^(?:lembra|lembre(?:-se)?|guarda|guarde|memoriza|grava)(?: na memoria)?(?: de)? que\b/);
+  const fato = depois(/^(?:lembra|lembre(?:-se)?|guarda|guarde|memoriza|grava|nao (?:se )?(?:esquece|esqueca))(?: na memoria)?(?: (?:sobre|de) mim)?(?: de)? que\b/);
   if (fato && !temPrazo(fato, agora)) return { acao: 'lembrar_fato', args: { texto: fato } };
   const esquece = depois(/^(?:esquece|esqueca)(?: que| de que)\b/);
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };
@@ -372,7 +372,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     return { acao: 'remarcar', args: { texto: limparPontas(texto.slice(inicio, inicio + mudar[1]!.length)), quando: texto.slice(fim) } };
   }
 
-  const marcar = depois(/^(?:marca|marque|marcar|agenda|agende|agendar)\b(?: (?:um|uma|o|a))?(?: compromisso(?: de)?)?/);
+  const marcar = depois(/^(?:(?:marca|marque|marcar|agenda|agende|agendar)\b(?: (?:um|uma|o|a)\b)?(?: compromisso(?: de)?)?|(?:cri[ae]|coloc[ae]|coloque|bot[ae]|poe|adicion[ae]) (?:um |o )?compromisso(?: de)?\b)/);
   if (marcar) {
     const aviso = ME_AVISA.exec(normalizar(marcar));
     const antes = aviso && lerAntes(marcar.slice(aviso.index + aviso[0].length));
@@ -380,6 +380,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     if (aviso && (!antes || antes.resto)) return null;
     const q = extrairQuando(aviso ? marcar.slice(0, aviso.index) : marcar, agora);
     const titulo = q && limparPontas(q.resto.replace(/\s+(?:para|pra|às|as|no|na)$/i, ''));
+    // A agenda guarda um dia só. O que se repete é lembrete, e a resposta diz que é todo dia ou toda semana.
+    if (q?.repetir && titulo) return antes ? null : { acao: 'criar_lembrete', args: { texto: titulo, quando: q.quando.toISOString(), repetir: q.repetir } };
     if (q && titulo) return { acao: 'criar_compromisso', args: { titulo: titulo[0]!.toUpperCase() + titulo.slice(1), inicio: q.quando.toISOString(), ...(antes ? { avisar: antes.minutos } : {}) } };
   }
   const avisa = depois(/^me (?:avis[ae]|lembr[ae])\b/);
