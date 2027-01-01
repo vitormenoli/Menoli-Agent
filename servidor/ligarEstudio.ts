@@ -137,6 +137,9 @@ export class Estudio {
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: true, tom: 'ok' });
   }
 
+  /** Uma janela que passa vídeo para MP4 acabou de abrir. */
+  janelaAbriu(): void { this.trabalho.janelaAbriu(); }
+
   /** O que a pessoa clicou na tela do Estúdio. */
   async atender(m: Pedido): Promise<void> {
     const e = this.trabalho;

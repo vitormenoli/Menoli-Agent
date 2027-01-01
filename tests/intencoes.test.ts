@@ -233,6 +233,13 @@ describe('nome mal transcrito pela voz', () => {
     expect(separarAtivacao('Mendo ali, tudo bem?', 'Menoli', ['Mendo ali'])).toEqual({ chamou: true, resto: 'tudo bem?' });
     expect(separarAtivacao('Zeh, toca aí', 'Zoe', ['Zeh oi']).chamou).toBe(false);
   });
+  it.each(['cria um cartaz com a palavra MENOLI', 'faz uma camiseta com o nome Menoli', 'cria uma placa escrito "Menoli"', 'cria um cartaz escrito Menoli', 'faz um letreiro dizendo Menoli', 'pesquisa sobre Menoli'])('%s: o nome faz parte do pedido', (t) => expect(separarAtivacao(t, 'Menoli')).toEqual({ chamou: false, resto: t }));
+  it('no fim, o nome ainda chama', () => {
+    expect(separarAtivacao('lê o que está escrito Menoli', 'Menoli')).toEqual({ chamou: true, resto: 'lê o que está escrito' });
+    expect(separarAtivacao('abre o Chrome Menoli', 'Menoli')).toEqual({ chamou: true, resto: 'abre o Chrome' });
+    expect(separarAtivacao('lê essa frase, Menoli', 'Menoli').chamou).toBe(true);
+    expect(separarAtivacao('Menoli, cria um cartaz com a palavra Menoli', 'Menoli')).toEqual({ chamou: true, resto: 'cria um cartaz com a palavra Menoli' });
+  });
   it('nome curto só vale igual', () => expect(separarAtivacao('Zeca chegou', 'Zé').chamou).toBe(false));
 });
 

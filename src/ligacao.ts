@@ -36,7 +36,7 @@ export function ligar(token: string): void {
     definirEnvio((m: DoCliente) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); });
     // Ligação aberta e muda não serve: fecha e tenta outra.
     const mudez = setTimeout(() => ws.close(), 12_000);
-    ws.onopen = () => { espera = 500; ws.send(JSON.stringify({ tipo: 'entrar', token } satisfies DoCliente)); };
+    ws.onopen = () => { espera = 500; ws.send(JSON.stringify({ tipo: 'entrar', token, mp4: 'VideoEncoder' in window } satisfies DoCliente)); };
     ws.onmessage = (e) => { clearTimeout(mudez); entregar(JSON.parse(String(e.data)) as DoServidor); };
     ws.onclose = (e) => {
       clearTimeout(mudez);

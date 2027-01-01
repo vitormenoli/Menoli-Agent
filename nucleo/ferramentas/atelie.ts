@@ -1,5 +1,5 @@
 import {
-  acharModelo, acharModeloDeSom, acharModeloDeVideo, AUMENTAR, cabe, cabeDito, duracaoDe, escolherModelo, escolherModeloDeVideo, fazVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MODELOS_DE_IMAGEM, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, recomendado,
+  acharModelo, acharModeloDeSom, acharModeloDeVideo, AUMENTAR, cabe, cabeDito, duracaoDe, escolherModelo, escolherModeloDeVideo, fazVideo, FORMAS_DE_IMAGEM, melhorParaTexto, pedeTexto, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MODELOS_DE_IMAGEM, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeImagem, modeloDeSom, modeloDeVideo, recomendado,
   recomendadoDeVideo, recusaDoEstudio, temPartida, usoDito, type Fazer, type Forma, type Maquina, type ModeloDoEstudio, type ModeloDoEstudioId, type PedidoDoEstudio, type TipoDeCriacao, type TrabalhoDoEstudio,
 } from '../atelie';
 import { esquema, type Args } from '../esquema';
@@ -54,7 +54,13 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
   const fazerDe = (a: Args): string => String(a.fazer ?? 'criar');
   const ehVideo = (a: Args): boolean => fazVideo(fazerDe(a) as Fazer);
   const cria = (a: Args): boolean => ['criar', 'mudar', 'aumentar'].includes(fazerDe(a)) || ehVideo(a);
-  const modeloPara = (a: Args): ModeloDoEstudio | null => {
+  /** Quem escreve melhor que o modelo da vez, se a imagem leva palavras e a pessoa não disse o modelo. */
+  const paraEscrever = (a: Args, m: ModeloDoEstudio | null, pedido = ''): ModeloDoEstudio | null => (m && !a.modelo && fazerDe(a) === 'criar' && pedeTexto(pedido, String(a.descricao ?? '')) ? melhorParaTexto(m, false) : null);
+  const modeloPara = (a: Args, pedido?: string): ModeloDoEstudio | null => {
+    const m = oDaVez(a), melhor = paraEscrever(a, m, pedido);
+    return melhor && f.instalados().includes(melhor.id) ? melhor : m;
+  };
+  const oDaVez = (a: Args): ModeloDoEstudio | null => {
     const tem = f.instalados(), nome = String(a.modelo ?? ''), { imagem, video } = f.preferido();
     return a.fazer === 'aumentar' ? (tem.includes('aumentar') ? AUMENTAR : null) : ehVideo(a) ? escolherModeloDeVideo(nome, video, tem, a.fazer === 'animar') : escolherModelo(nome, imagem, tem, a.fazer === 'mudar');
   };
@@ -63,7 +69,8 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
     const maquina = await f.medir();
     const video = ehVideo(a), indicado = video ? recomendadoDeVideo(maquina) : recomendado(maquina);
     const serve: readonly ModeloDoEstudio[] = video ? MODELOS_DE_VIDEO.filter((m) => a.fazer !== 'animar' || m.anima) : MODELOS_DE_IMAGEM.filter((m) => a.fazer !== 'mudar' || m.edita);
-    const bom = a.fazer === 'aumentar' ? AUMENTAR : serve.find((m) => m.id === indicado) ?? serve.filter((m) => cabe(m, maquina) !== 'nao')[0];
+    const escreve = indicado && paraEscrever(a, modeloDeImagem(indicado) ?? null, ctx.pedido);
+    const bom = a.fazer === 'aumentar' ? AUMENTAR : escreve && cabe(escreve, maquina) !== 'nao' ? escreve : serve.find((m) => m.id === indicado) ?? serve.filter((m) => cabe(m, maquina) !== 'nao')[0];
     if (!bom || cabe(bom, maquina) === 'nao') throw new ErroFerramenta(naoCabe(serve[0]!, maquina, f.nuvem));
     if (!ctx.deLonge) f.mostrar('modelos');
     return { texto: `${f.instalados().length ? 'Nenhum dos modelos que você já baixou faz isso' : `Para criar ${video ? 'vídeos' : 'imagens'} eu preciso de um modelo, e nenhum foi baixado ainda`}. ${ctx.deLonge ? 'No computador, abra o Estúdio' : 'Abri o Estúdio com a lista'}: para esta máquina eu indico o ${bom.nome}, que tem ${tamanhoDoModelo(bom)}.${video && cabe(bom, maquina) === 'processador' ? ' Sem placa de vídeo, cada vídeo pode levar horas.' : ''} Baixar é só com o seu clique.`, paraIa: `Nada foi criado: falta baixar um modelo, e isso só a pessoa pode fazer, com um clique na tela do Estúdio. Indicado: ${bom.nome}, ${tamanhoDoModelo(bom)}. Não tente de novo agora.` };
@@ -121,7 +128,8 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
       if (fazer !== 'aumentar' && !descricao) throw new ErroFerramenta(fazer === 'mudar' ? 'O que eu mudo na imagem?' : fazer === 'animar' ? 'O que se mexe na foto?' : video ? 'Como você quer o vídeo?' : 'Como você quer a imagem?');
       const recusa = recusaDoEstudio(qual, ctx.pedido, descricao);
       if (recusa) throw new ErroFerramenta(recusa);
-      const m = modeloPara(a);
+      const daVez = oDaVez(a), quemEscreve = paraEscrever(a, daVez, ctx.pedido), escreve = quemEscreve && cabe(quemEscreve, await f.medir()) !== 'nao' ? quemEscreve : null;
+      const m = escreve && f.instalados().includes(escreve.id) ? escreve : daVez;
       if (!m) return semModelo(a, ctx);
       const quer = a.modelo ? (video ? acharModeloDeVideo : acharModelo)(String(a.modelo)) : undefined;
       const maquina = await f.medir(), como = cabe(m, maquina);
@@ -135,7 +143,8 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
       let dito = '';
       const relogio = setInterval(() => { const agora = `${w.t.agora}${w.t.feito > 0 ? `, ${Math.round(w.t.feito * 100)}%` : ''}`; if (w.t.agora && agora !== dito) ctx.contar?.(dito = agora); }, 700);
       const acabou = await w.esperar(ctx.sinal, ESPERA_MS).finally(() => clearInterval(relogio));
-      const outro = quer && quer.id !== m.id ? ` Usei o ${m.nome}, porque o ${quer.nome} ${f.instalados().includes(quer.id) ? `não ${video ? 'parte de uma foto' : 'muda imagens'}` : 'ainda não foi baixado'}.` : '';
+      const dica = !escreve ? '' : escreve.id === m.id ? ` Usei o ${m.nome} porque a imagem leva texto, e ele erra menos.` : ` O ${m.nome} costuma errar palavras. Para texto, o ${escreve.nome} escreve melhor: são ${tamanhoDoModelo(escreve)}, e você baixa no Estúdio.`;
+      const outro = dica || (quer && quer.id !== m.id ? ` Usei o ${m.nome}, porque o ${quer.nome} ${f.instalados().includes(quer.id) ? `não ${video ? 'parte de uma foto' : 'muda imagens'}` : 'ainda não foi baixado'}.` : '');
       if (!acabou) {
         const leva = f.quantoLeva(m.id), espera = w.t.estado === 'esperando';
         return { texto: `${espera ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou criando, com o ${m.nome}. ${leva ? `Costuma levar ${tempoDito(leva * w.t.vezes)}` : como !== 'bem' ? cabeDito(m, maquina) : video ? 'Vídeo leva alguns minutos' : 'A primeira vez é a mais demorada'}`}. Aviso quando ficar ${video ? 'pronto' : 'pronta'}.${outro}`, paraIa: `${espera ? w.t.agora : 'Ainda criando'}. ${video ? 'O vídeo aparece sozinho na conversa quando ficar pronto' : 'A imagem aparece sozinha na conversa quando ficar pronta'}: não peça de novo nem espere.${outro}` };

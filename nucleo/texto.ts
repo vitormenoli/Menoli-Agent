@@ -84,6 +84,8 @@ const CHAMADO = /^(?:\s*[,.!?:;]|\s*$|\s+(?:abr|fech|que |qual|quais|como |quant
  * Pega o nome mal transcrito ("Manoli", "me não li") e o nome no fim ("tudo bem, Menoli?").
  * As consoantes têm que bater, senão "menos" e "menina" também chamariam.
  */
+/** "Um cartaz com a palavra Menoli": ali o nome é o que escrever, e não um chamado. */
+const CITA_O_NOME = /(?:\b(?:a (?:palavra|frase|marca)|o (?:nome|texto|titulo|letreiro)|dizendo|sobre|(?<!que (?:esta|ta|foi|tem) )escrit[oa]) |["“'])$/;
 function nomeParecido(texto: string, nome: string, grafias: readonly string[]): string | null {
   const alvo = semH(palavras(nome).join(''));
   const curto = alvo.length < 5;
@@ -113,7 +115,7 @@ function nomeParecido(texto: string, nome: string, grafias: readonly string[]): 
   }
   for (let n = Math.min(max, partes.length - 1); n > 0; n--) {
     const de = partes.length - n;
-    if (bate(de, partes.length) && !/^(?:o|a|do|da|de|no|na|ao|pro|pra|para|com|e|um|chama|chamado)$/.test(partes[de - 1]!.t)) return texto.slice(0, partes[de]!.ini).replace(/[\s,;:-]+$/, '').trim();
+    if (bate(de, partes.length) && !CITA_O_NOME.test(normalizar(texto).slice(0, partes[de]!.ini)) && !/^(?:o|a|do|da|de|no|na|ao|pro|pra|para|com|e|um|chama|chamado)$/.test(partes[de - 1]!.t)) return texto.slice(0, partes[de]!.ini).replace(/[\s,;:-]+$/, '').trim();
   }
   return null;
 }
