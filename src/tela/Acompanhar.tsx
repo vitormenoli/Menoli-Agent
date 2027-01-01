@@ -5,11 +5,13 @@ import { enviar, useEstado } from '../estado';
 import { Icone } from './Icones';
 import { NavegadorNaTela } from './NavegadorNaTela';
 import { novos } from '../../nucleo/ronda';
+import { oQueVem } from '../../nucleo/sozinho';
 import { MeusPaineis } from './MeusPaineis';
 import { Objetivos } from './Objetivos';
 import { Ronda } from './Ronda';
 import { Etapas } from './Pecas';
 import { Fora } from './Fora';
+import { Sozinho } from './Sozinho';
 import { SuaLista } from './SuaLista';
 import { Texto } from './Texto';
 
@@ -68,7 +70,7 @@ function Linha({ t, agora }: { t: Tarefa; agora: number }) {
   );
 }
 
-function Tarefas() {
+function Tarefas({ sozinho }: { sozinho: boolean }) {
   const retrato = useEstado((s) => s.retrato)!;
   const tarefas = useMemo(() => quadro(retrato), [retrato]);
   const vivas = tarefas.some((t) => aberta(t.estado) && !t.fim);
@@ -79,8 +81,9 @@ function Tarefas() {
     const r = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(r);
   }, [vivas]);
-  const aLista = <><Fora />{!tarefas.length && <p className="nada-agora">Nada em andamento. O que você pedir aparece aqui enquanto eu faço, com cada etapa.</p>}</>;
-  if (!tarefas.length && !retrato.fora && !(retrato.adiantar && (retrato.adiantar.ligado || retrato.tarefas.some((t) => !t.feita)))) return <div className="nada-no-quadro"><p>Nada em andamento.</p><p>O que você pedir aparece aqui enquanto eu faço, com cada etapa. Os agentes, os comandos do terminal e o que ficar em segundo plano também.</p></div>;
+  const aLista = <><Fora /><Sozinho aberto={sozinho} />{!tarefas.length && <p className="nada-agora">Nada em andamento. O que você pedir aparece aqui enquanto eu faço, com cada etapa.</p>}</>;
+  const temSozinho = sozinho || retrato.sozinho?.espera !== undefined || (retrato.sozinho !== undefined && oQueVem(retrato, new Date()).length > 0);
+  if (!tarefas.length && !retrato.fora && !temSozinho && !(retrato.adiantar && (retrato.adiantar.ligado || retrato.tarefas.some((t) => !t.feita)))) return <div className="nada-no-quadro"><p>Nada em andamento.</p><p>O que você pedir aparece aqui enquanto eu faço, com cada etapa. Os agentes, os comandos do terminal e o que ficar em segundo plano também.</p></div>;
   return (
     <div className="quadro">
       {aLista}
@@ -95,11 +98,11 @@ function Tarefas() {
 }
 
 /** O que ele está fazendo, ao lado da conversa: as tarefas, o que leva dias, ou o navegador dele ao vivo. */
-export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'navegador' }) {
+export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador' }) {
   const navegador = useEstado((s) => s.retrato?.navegador);
   const ronda = useEstado((s) => s.retrato!.ronda);
   const achou = ronda ? novos(ronda).length : 0;
-  const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) ? 'tarefas' : ver;
+  const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) || ver === 'sozinho' ? 'tarefas' : ver;
   const esperam = useEstado((s) => s.retrato!.objetivos.lista.some((o) => o.estado === 'andando' && comAPessoa(o).length > 0));
   return (
     <section className="previa acompanhar" aria-label="Acompanhar">
@@ -113,7 +116,7 @@ export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | '
         </div>
         <button aria-label="Fechar" title="Fechar" onClick={() => abrir('')}><Icone n="fechar" /></button>
       </header>
-      {qual === 'tarefas' ? <Tarefas /> : qual === 'objetivos' ? <Objetivos /> : qual === 'ronda' ? <Ronda /> : qual === 'paineis' ? <MeusPaineis /> : <NavegadorNaTela />}
+      {qual === 'tarefas' ? <Tarefas sozinho={ver === 'sozinho'} /> : qual === 'objetivos' ? <Objetivos /> : qual === 'ronda' ? <Ronda /> : qual === 'paineis' ? <MeusPaineis /> : <NavegadorNaTela />}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { Objetivo } from './objetivos';
 import type { Regra, TipoDeRegra } from './regras';
 import type { Ronda } from './ronda';
+import type { Espera, Sozinho } from './sozinho';
 import type { PaineisNaTela, PainelVisto } from './paineis';
 import type { ConversaDeFundo } from './palco';
 import type { EstadoDoAndamento } from './andamento';
@@ -155,6 +156,8 @@ export interface Retrato {
   fora?: { desde: string; ate: string };
   /** Trabalhar na lista da pessoa. Sem isto, este aparelho não faz. */
   adiantar?: { ligado: boolean; fazendo: string; fila: readonly string[] } | undefined;
+  /** A pausa no que ele começa sozinho, e por que ele espera agora. Sem isto, este aparelho só faz o que pedem. */
+  sozinho?: (Sozinho & { espera?: Espera }) | undefined;
   /** Os painéis e os cadernos, só com o nome. O que tem dentro vem quando a tela pede. */
   paineis: PaineisNaTela;
   /** Em que pé está cada pedido, para a tela Acompanhar. */
@@ -380,7 +383,7 @@ export type DoServidor =
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
   | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }

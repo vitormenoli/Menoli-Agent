@@ -399,6 +399,13 @@ Cada tarefa da sua lista tem um botão **Deixa comigo**. Ele trabalha nela em se
 
 Precisa de uma IA ligada, e cada tarefa gasta um pouco do seu uso. Confira preços e datas antes de usar: a IA pode errar. No aplicativo do celular isso não roda.
 
+### O que ele faz sozinho
+
+"O que você faz sozinho?" mostra tudo que ele começa sem você pedir, em um lugar só: [rotinas](#rotinas), [ronda](#ronda), [objetivos](#objetivos), buscas dos [painéis](#painéis-e-cadernos), [páginas vigiadas](#de-olho-em-uma-página) e a sua lista, com a hora da próxima vez. Fica na aba **Tarefas** da tela de [Acompanhar](#acompanhar).
+
+- **Pausar tudo.** "Não faz nada sozinho até as 18h", "para de trabalhar sozinho por 2 horas", ou os botões **1 hora**, **Até amanhã** e **Até eu mandar**. O que já começou termina, e os lembretes e compromissos continuam avisando. Uma rotina que cairia na pausa passa em silêncio. "Pode voltar a trabalhar sozinho" desfaz, e o bom dia lembra se você esqueceu a pausa ligada.
+- **Guardar o limite da IA.** Quando o uso da sessão, do dia ou da semana passa de 80%, ele deixa de começar ronda, objetivo, busca de painel e tarefa da lista, para sobrar para você. Dá para escolher de 50% a 90%, ou não guardar. Falando: "só trabalhe sozinho até 70% do limite". Só vale para a IA que informa quanto você já usou, as mesmas da [bolinha dos limites](#limites-de-uso).
+
 ### Painéis e cadernos
 
 **Cadernos** guardam números que você fala no dia a dia. "Gastei 50 reais no mercado", "ontem paguei 120 de luz", "recebi 2 mil de salário", "meu peso é 72,5", "anota 5 km no caderno corrida". Ele anota na hora, sem usar IA, escolhe a categoria e diz quanto já deu no mês.
@@ -1061,7 +1068,7 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 
 ### Suas regras
 
-Diga uma vez e vale para sempre: na conversa, nos agentes, nos objetivos, na ronda, nas rotinas, no celular e no terminal. Ficam em Configurações, aba **Permissões**, com o que eu entendi de cada uma e quantas vezes ela valeu.
+Diga uma vez e vale para sempre: na conversa, nos agentes, nos objetivos, na ronda, nos painéis, na lista que eu adianto, nas rotinas, no celular e no terminal. Ficam em Configurações, aba **Permissões**, com o que eu entendi de cada uma e quantas vezes ela valeu.
 
 | Tipo | Exemplo | O que acontece |
 | --- | --- | --- |
@@ -1073,6 +1080,7 @@ Diga uma vez e vale para sempre: na conversa, nos agentes, nos objetivos, na ron
 - **Quando duas batem**, vale a mais rígida.
 - **Falando ou escrevendo**, você cria as de "nunca" e de "perguntar antes". A de "pode" só vale depois do seu clique na tela. Desligar e apagar também: nem eu, nem um agente, nem o celular afrouxam uma regra.
 - **"Pode" tem limite.** Apagar, pagar, instalar, mexer em conta e os comandos do terminal continuam perguntando, e também o que você marcou para confirmar nas permissões.
+- **"Nunca pesquise na internet"** também para a cotação e o tempo dos painéis e as páginas que eu já vigiava.
 - **Site** vale com os subdomínios: no meu navegador, ao ler uma página e ao vigiar uma. Nele, o site fechado é só para mim: quando você assume, entra onde quiser.
 - **O que não dá para garantir não vira regra.** "Fale menos" ou "nunca mande nada para o João" eu não tenho como conferir em cada ação. Nesse caso eu digo isso, e um gosto seu eu guardo na [memória](#memória-e-backup).
 - **No backup** elas vão junto. Voltar um backup nunca apaga uma regra sua, e as de "pode" que vierem de um arquivo de fora voltam desligadas.

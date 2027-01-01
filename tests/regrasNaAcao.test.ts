@@ -15,11 +15,15 @@ import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../nucleo/ferramentas/regras';
 import { ferramentasDeRotinas } from '../nucleo/ferramentas/rotinas';
+import { ferramentaDoSozinho } from '../nucleo/ferramentas/sozinho';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso, Provedor } from '../nucleo/provedores/tipos';
 import { entenderRegra, porRegra } from '../nucleo/regras';
 import { DepositoDoCelular, RegistroDoCelular } from '../servidor/celular';
 import { cercasNoDisco, citadas } from '../servidor/cercas';
+import { Aplicativo } from '../servidor/aplicativo';
+import { DepositoEmArquivo } from '../servidor/armazenamento';
+import { Cofre } from '../servidor/cofre';
 import { RegistroDoElo } from '../servidor/elo';
 import { Lugares } from '../servidor/lugares';
 import { baixar } from '../servidor/rede';
@@ -328,6 +332,28 @@ describe('todo caminho que executa uma ação', () => {
     m.deposito.mudar((d) => { d.tarefas = [{ id: 't1', texto: 'ver se o fornecedor respondeu', criadaEm: AGORA.toISOString(), feita: false }]; });
     const c = new CuidarDaLista({ ...m.partes, comIa: () => true, livre: () => true, longe: () => true });
     c.fazer(m.deposito.ler().tarefas[0]!); await espera(() => m.pedidos.length >= 2 && !c.andando); parou(m);
+  });
+  it('uma página que ele já vigiava, quando a pessoa fecha a internet depois', async () => {
+    const pasta = await mkdtemp(join(tmpdir(), 'menoli-regras-pagina-')), deposito = new DepositoEmArquivo(join(pasta, 'dados.json')), pediu: string[] = [];
+    const app = new Aplicativo({
+      deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: pasta, pastasPlugins: [],
+      baixarPagina: async (url) => { pediu.push(url); throw new ErroFerramenta('chegou ao site'); },
+    });
+    try {
+      const { o } = (app as unknown as { paginas: { o: { ler(url: string, sinal: AbortSignal): Promise<unknown> } } }).paginas;
+      const olhar = () => o.ler('https://exemplo.com/a', AbortSignal.timeout(5000));
+      await expect(olhar()).rejects.toThrow('chegou ao site');
+      deposito.mudar((d) => { porRegra(d.regras, 'nunca pesquise na internet', entenderRegra('nunca pesquise na internet')!, AGORA); });
+      await expect(olhar()).rejects.toThrow('Sua regra não deixa');
+      expect(pediu).toHaveLength(1);
+    } finally { await app.fechar(); }
+  });
+  it('voltar a trabalhar sozinho não solta nenhuma regra', async () => {
+    const m = montar([['gmail_ler', {}]], { regras: ['nunca leia o Gmail'], config: TUDO }), antes = structuredClone(m.deposito.ler().regras);
+    m.registro.adicionar(ferramentaDoSozinho({ deposito: m.deposito, fontes: () => ({ rotinas: [], tarefas: [], objetivos: { lista: [], andando: [], avanca: true } }), espera: () => null, mostrar: () => undefined }));
+    for (const args of [{ fazer: 'pausar' }, { fazer: 'voltar' }, { fazer: 'limite', limite: 100 }, { fazer: 'ver' }]) expect(await m.assistente.acaoDoPainel('trabalho_sozinho', args)).toBe(true);
+    expect(m.deposito.ler().regras).toEqual(antes);
+    await m.assistente.falar('a', 'vê se chegou algo na minha caixa'); await espera(() => m.pedidos.length >= 2); parou(m);
   });
   it('um objetivo', async () => {
     const m = montar([['ler_pagina', { url: 'https://exemplo.com/a' }]], { regras: ['nunca entre no site exemplo.com'], config: TUDO });
