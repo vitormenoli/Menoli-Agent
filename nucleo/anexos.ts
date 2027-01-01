@@ -32,6 +32,13 @@ export function citar(marcado: string): string {
 }
 /** Só o trecho, ou nulo quando é um texto colado. */
 export const trechoCitado = (anexo: string): string | null => (anexo.startsWith(CITADO) ? anexo.slice(CITADO.length) : null);
+/** Só as letras e os números, sem o que o Markdown põe em volta: na tela o trecho vem sem as marcas. */
+const soLetras = (t: string) => t.replace(/\]\([^)\s]*\)/g, ']').replace(/^\s*\d+[.)]\s/gm, '').replace(/[^\p{L}\p{N}]+/gu, '');
+/** O trecho saiu mesmo de uma destas respostas, e não de um texto colado que finge ser um. */
+export function saiuDaqui(anexo: string, respostas: readonly string[]): boolean {
+  const t = soLetras(trechoCitado(anexo) ?? '');
+  return t !== '' && respostas.some((r) => soLetras(r).includes(t));
+}
 /** Como a conversa mostra o que foi junto. */
 export function nomeDoAnexo(anexo: string): string {
   const t = trechoCitado(anexo)?.replace(/\s+/g, ' ');

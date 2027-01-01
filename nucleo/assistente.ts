@@ -5,7 +5,7 @@ import { mesmoEndereco, type Fonte } from './internet';
 import type { ComandoDoProjeto } from './comandosDoProjeto';
 import { guiaParaIa, type Habilidade } from './habilidades';
 import { MESMA_CASA } from './ajustes';
-import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
+import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, saiuDaqui, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
 import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
@@ -360,8 +360,8 @@ export class Assistente {
     const turno = this.comecar(id, 'comando', texto);
     turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
     turno.imagens = imagens;
-    // O que foi colado pode ter vindo de qualquer lugar, então vale como conteúdo de fora.
-    if (trouxe) this.temExterno = true;
+    // O que foi colado pode ter vindo de qualquer lugar, então vale como conteúdo de fora. Um trecho do que eu mesmo disse, não.
+    if (imagens.length || pronto || daPasta || colados.some((t) => !saiuDaqui(t, this.minhasRespostas()))) this.temExterno = true;
     try {
       if (plano === '' && !trouxe) return this.responder(turno, 'O que você quer que eu planeje? Escreva junto, como "/planejar organizar a pasta Downloads".');
       if (!texto && meta) return this.responder(turno, 'Qual é a meta? Escreva junto algo que dê para conferir, como "/meta os testes do site passando".');
@@ -609,6 +609,10 @@ export class Assistente {
   /** As pastas que a pessoa liberou para ler, para qual IA e em qual conversa. Só na memória. */
   private liberadas: Array<{ chave: string; ia: string; conversa: number }> = [];
 
+  private minhasRespostas(): string[] {
+    const falas = this.semCensura ? [] : this.d.conversas?.aberta?.falas ?? [];
+    return [...this.historico.flatMap((m) => (m.papel === 'assistente' ? [m.texto] : [])), ...falas.flatMap((f) => (f.de === 'assistente' && !f.agente ? [f.texto] : []))];
+  }
   get temporaria(): boolean { return !this.semCensura && this.d.conversas?.temporaria === true; }
 
   get emUso(): string { return this.habilidade?.nome ?? ''; }
