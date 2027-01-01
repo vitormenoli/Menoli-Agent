@@ -16,6 +16,16 @@ tem() { if [[ $2 == *"$3"* ]]; then certo "$1"; else tail -n 15 <<<"$2"; errado 
 pede() { curl -sk --noproxy localhost "$@"; }
 status() { pede -o /dev/null -w '%{http_code}' "$@"; }
 
+# Com outro programa na 80 ou na 443, o instalador entra atrás dele, e este teste confere o https próprio.
+# A máquina do GitHub às vezes vem com um site no ar: ela é descartável, então ele sai. Em outra máquina, só avisa.
+nas_portas() { $SUDO ss -Hltnp '( sport = :80 or sport = :443 )'; }
+if [[ -n $(nas_portas) ]]; then
+  echo 'Já tem gente na porta 80 ou 443:'; nas_portas
+  [[ -z ${GITHUB_ACTIONS:-} ]] || $SUDO systemctl stop nginx apache2 caddy 2>/dev/null || true
+  for _ in {1..20}; do [[ -n $(nas_portas) ]] || break; sleep 1; done
+  [[ -z $(nas_portas) ]] || { echo 'E continua lá. Libere as duas portas e rode de novo.'; nas_portas; exit 1; }
+fi
+
 python3 -m http.server 8899 --bind 127.0.0.1 >/dev/null 2>&1 & WEB=$!
 docker run -d --rm --name menoli-ci-loja -p 127.0.0.1:5000:5000 "$LOJA" >/dev/null
 limpar() { kill "$WEB" 2>/dev/null || true; docker rm -f menoli-ci-loja >/dev/null 2>&1 || true; rm -f "${BISCOITO:-}"; }
