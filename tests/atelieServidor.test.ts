@@ -1,0 +1,317 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import WebSocket from 'ws';
+import { TODOS_DO_ESTUDIO, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
+import { juntarConfig } from '../nucleo/config';
+import { fazerZip } from '../nucleo/documentos/zip';
+import type { DoCliente, DoServidor } from '../nucleo/protocolo';
+import { Aplicativo } from '../servidor/aplicativo';
+import { DepositoEmArquivo } from '../servidor/armazenamento';
+import { EstudioDoPc, medirMaquina, type OpcoesDoEstudio } from '../servidor/atelie';
+import { Cofre } from '../servidor/cofre';
+import { PcDeVerdade } from '../servidor/ferramentas/computador';
+import { Lugares } from '../servidor/lugares';
+import type { Modelo } from '../servidor/voz/modelos';
+
+const MOTOR = join(import.meta.dirname, 'motorFalso.mjs');
+const RTX: Maquina = { placa: 'NVIDIA GeForce RTX 3060', placaMb: 12_288, ramMb: 32_768, processador: 'Ryzen' };
+const conteudo = (nome: string): Buffer => Buffer.from(`modelo ${nome} `.repeat(200));
+const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
+let site = '';
+const motor: Modelo = { pasta: 'motor-falso', solto: true, url: '', bytes: 1, sha256: 'motor', precisa: ['sd-cli'] };
+const modelos: NonNullable<OpcoesDoEstudio['modelos']> = (m) => m.arquivos.map((a) => { const b = conteudo(a.nome); return { pasta: '', url: `${site}/${encodeURIComponent(a.nome)}`, bytes: b.length, sha256: sha(b), precisa: [`modelos/${a.nome}`] }; });
+const instalar = (pasta: string, ...ids: ModeloDoEstudioId[]): void => {
+  mkdirSync(join(pasta, 'modelos'), { recursive: true });
+  mkdirSync(join(pasta, 'motor-falso'), { recursive: true });
+  writeFileSync(join(pasta, 'motor-falso', 'sd-cli'), 'x');
+  for (const id of ids) for (const a of TODOS_DO_ESTUDIO.find((m) => m.id === id)!.arquivos) writeFileSync(join(pasta, 'modelos', a.nome), conteudo(a.nome));
+};
+const pedido = (p: Partial<PedidoDoEstudio> = {}): PedidoDoEstudio => ({ fazer: 'criar', modelo: 'klein4', titulo: 'um gato', descricao: 'a cat "on" the moon', forma: 'quadrada', quantas: 1, ...p });
+const semFim = (): AbortSignal => new AbortController().signal;
+/** A pessoa com acento no nome é o caso que quebra programa em C++ no Windows. */
+const novaPasta = (): string => { const p = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'ateliê-'))), 'João'); mkdirSync(p); return p; };
+
+beforeAll(async () => {
+  const pecas = new Map(TODOS_DO_ESTUDIO.flatMap((m) => m.arquivos).map((a) => [a.nome, conteudo(a.nome)]));
+  const zip = Buffer.from(fazerZip([['sd-cli', 'programa'], ['lib/ajuda.txt', 'oi']]));
+  servidor = createServer((q, r) => { const nome = decodeURIComponent(q.url!.slice(1)); pediram.push(nome); r.end(nome === 'motor.zip' ? zip : pecas.get(nome)); });
+  await new Promise<void>((ok) => { servidor.listen(0, '127.0.0.1', ok); });
+  site = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+  Object.assign(motor, { url: `${site}/motor.zip`, bytes: zip.length, sha256: sha(zip) });
+});
+let servidor: Server;
+const pediram: string[] = [];
+afterAll(() => { servidor.closeAllConnections(); servidor.close(); });
+
+describe('a fila do Estúdio', () => {
+  let pasta = '', saida = '', anota = '', programas = '', e: EstudioDoPc, env: Record<string, string> = {};
+  const sozinhas: TrabalhoDoEstudio[] = [], liberou: number[] = [];
+  const abrir = (o: Partial<OpcoesDoEstudio> = {}): EstudioDoPc => new EstudioDoPc({
+    pasta: () => pasta, saida: async () => { mkdirSync(saida, { recursive: true }); return saida; }, mudou: () => undefined, salvou: () => undefined, sozinho: (t) => { sozinhas.push({ ...t }); }, pc: { programas: async () => programas, memoriaLivre: async () => '9000' },
+    liberar: async (mb) => { liberou.push(mb); }, nuvem: false, tempos: join(dirname(pasta), 'tempos.json'), medir: async () => RTX, modelos, motor, agora: () => new Date(2027, 0, 1, 5, 30, 7),
+    abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde, env: { ...process.env, MOTOR_ANOTA: anota, ...env } }), ...o,
+  });
+  beforeEach(() => { pasta = novaPasta(); saida = join(dirname(pasta), 'Imagens'); anota = join(dirname(pasta), 'anota.json'); programas = ''; env = {}; sozinhas.length = 0; liberou.length = 0; instalar(pasta, 'klein4', 'aumentar'); e = abrir(); });
+  afterEach(async () => { e.fechar(); await vi.waitFor(() => { rmSync(dirname(pasta), { recursive: true, force: true }); }); });
+
+  it('cria, salva sem substituir, limpa a obra e guarda quanto levou', async () => {
+    const um = e.pedir(pedido()), dois = e.pedir(pedido({ titulo: 'outro', quantas: 2 }));
+    expect([um.t.estado, dois.t.estado]).toEqual(['fila', 'fila']);
+    expect(await um.esperar(semFim(), 20_000)).toBe(true);
+    const lido = JSON.parse(readFileSync(anota, 'utf8')) as { args: string[]; pasta: string; texto: string };
+    expect(lido.texto).toBe('a cat "on" the moon');
+    // Nada do caminho da pessoa chega ao programa, e o texto dela também não aparece na linha de comando.
+    expect(lido.args.join(' ')).not.toMatch(/João|moon/);
+    expect(await dois.esperar(semFim(), 20_000)).toBe(true);
+    expect([um.t.estado, dois.t.estado]).toEqual(['pronto', 'pronto']);
+    expect(readdirSync(saida).sort()).toEqual(['Imagem 2027-01-01 05h30m07 (2).png', 'Imagem 2027-01-01 05h30m07 (3).png', 'Imagem 2027-01-01 05h30m07.png']);
+    expect(dois.caminhos).toHaveLength(2);
+    await vi.waitFor(() => expect(readdirSync(pasta).filter((n) => n.startsWith('obra-'))).toEqual([]));
+    expect(e.quantoLeva('klein4')).toBeGreaterThan(0);
+    expect(liberou).toEqual([6500, 6500]);
+    await e.olhar();
+    expect(e.estado().galeria.map((g) => g.nome)).toHaveLength(3);
+    expect(e.estado().livre).toBeGreaterThan(0);
+    // Quem esperava já contou: nada chega de novo na conversa.
+    expect(sozinhas).toEqual([]);
+  });
+
+  it('espera o jogo ou a gravação fechar, e vai na hora se a pessoa mandar', async () => {
+    programas = '"obs64.exe","1","Console","1","9.000 K"';
+    const { t } = e.pedir(pedido());
+    await vi.waitFor(() => expect(t.estado).toBe('esperando'));
+    expect(t.agora).toContain('para não travar');
+    e.forcar(t.id);
+    await vi.waitFor(() => expect(t.estado).toBe('pronto'), 15_000);
+    expect(sozinhas.map((s) => s.id)).toEqual([t.id]);
+  });
+
+  it('parar mata o programa, não salva nada e a próxima da fila segue', async () => {
+    env = { MOTOR_PASSO_MS: '4000' };
+    const um = e.pedir(pedido());
+    await vi.waitFor(() => expect(existsSync(anota)).toBe(true));
+    const dois = e.pedir(pedido({ titulo: 'a que fica' }));
+    env = {};
+    e.parar(um.t.id);
+    expect(um.t.estado).toBe('parado');
+    await vi.waitFor(() => expect(dois.t.estado).toBe('pronto'), 15_000);
+    expect(readdirSync(saida)).toHaveLength(1);
+    expect(sozinhas.map((s) => s.id)).toEqual([dois.t.id]);
+    e.tirar(um.t.id);
+    expect(e.estado().trabalhos.map((t) => t.id)).toEqual([dois.t.id]);
+  });
+
+  it('a pessoa manda parar no meio da conversa, e a imagem para junto', async () => {
+    env = { MOTOR_PASSO_MS: '4000' };
+    const quem = new AbortController(), w = e.pedir(pedido()), espera = w.esperar(quem.signal, 20_000);
+    await vi.waitFor(() => expect(w.t.estado).toBe('rodando'));
+    quem.abort();
+    expect(await espera).toBe(true);
+    expect(w.t.estado).toBe('parado');
+  });
+
+  it('se demorar, a conversa segue e o resultado chega sozinho', async () => {
+    env = { MOTOR_PASSO_MS: '60' };
+    const w = e.pedir(pedido());
+    expect(await w.esperar(semFim(), 1)).toBe(false);
+    expect(w.t.naConversa).toBeUndefined();
+    await vi.waitFor(() => expect(sozinhas.map((s) => s.estado)).toEqual(['pronto']), 15_000);
+  });
+
+  it('mostra a imagem se formando, e o endereço antigo para de valer', async () => {
+    env = { MOTOR_PASSO_MS: '150' };
+    const w = e.pedir(pedido());
+    await vi.waitFor(() => expect(w.t.previa).toMatch(/^[\w-]{32}$/));
+    const antes = w.t.previa!;
+    await w.esperar(semFim(), 20_000);
+    expect(w.t.previa).toBeUndefined();
+    const res = { writeHead: vi.fn(), end: vi.fn() };
+    expect(e.caminhoDe(antes)).toBeUndefined();
+    expect(await e.servir('../../etc/passwd', { method: 'GET' } as never, res as never, {})).toBe(false);
+  });
+
+  it('conta por que não deu, e a fila continua', async () => {
+    env = { MOTOR_FALHA: 'ggml_vulkan: Device memory allocation failed, ErrorOutOfDeviceMemory' };
+    const w = e.pedir(pedido());
+    await w.esperar(semFim(), 20_000);
+    expect(w.t).toMatchObject({ estado: 'erro', agora: expect.stringContaining('Faltou memória na placa') as string });
+    env = {};
+    const outra = e.pedir(pedido());
+    await outra.esperar(semFim(), 20_000);
+    expect(outra.t.estado).toBe('pronto');
+    await vi.waitFor(() => expect(readdirSync(pasta).filter((n) => n.startsWith('obra-'))).toEqual([]));
+  });
+
+  it('aumentar parte de uma cópia: a original não muda', async () => {
+    const foto = join(dirname(pasta), 'minha foto.PNG');
+    writeFileSync(foto, 'original');
+    const w = e.pedir(pedido({ fazer: 'aumentar', modelo: 'aumentar', descricao: '', origem: foto }));
+    await w.esperar(semFim(), 20_000);
+    expect(w.t.estado).toBe('pronto');
+    expect(readFileSync(foto, 'utf8')).toBe('original');
+    expect((JSON.parse(readFileSync(anota, 'utf8')) as { args: string[] }).args).toContain('origem.png');
+    const sumiu = e.pedir(pedido({ fazer: 'aumentar', modelo: 'aumentar', descricao: '', origem: join(pasta, 'nada.png') }));
+    await sumiu.esperar(semFim(), 20_000);
+    expect(sumiu.t.agora).toContain('não está mais lá');
+  });
+
+  it('recusa na entrada, e de novo quando a descrição da IA chega', async () => {
+    expect(() => e.pedir(pedido({ descricao: 'nude child' }))).toThrow('Isso eu não crio');
+    expect(() => e.pedir(pedido({ modelo: 'zimage' }))).toThrow('ainda não foi baixado');
+    const w = e.pedir(pedido({ descricao: 'a girl' }), { descrever: async () => 'a little girl, sensual pose' });
+    await w.esperar(semFim(), 20_000);
+    expect(w.t).toMatchObject({ estado: 'erro', agora: expect.stringContaining('Isso eu não crio') as string });
+    expect(existsSync(anota)).toBe(false);
+  });
+
+  it('a fila tem limite', () => { programas = '"obs64.exe"'; for (let i = 0; i < 20; i++) e.pedir(pedido()); expect(() => e.pedir(pedido())).toThrow('fila do estúdio está cheia'); });
+
+  it('sem programa para este sistema, não promete nada', () => { const x = abrir({ motor: null }); expect(x.existe).toBe(false); expect(x.instalados()).toEqual([]); expect(() => x.pedir(pedido())).toThrow('Ainda não existe'); x.fechar(); });
+
+  it('apagar um modelo deixa o que outro também usa, e não apaga o que está trabalhando', async () => {
+    instalar(pasta, 'zimage');
+    env = { MOTOR_PASSO_MS: '4000' };
+    const { t } = e.pedir(pedido());
+    expect(e.remover('klein4')).toBe(false);
+    e.parar(t.id);
+    expect(e.remover('klein4')).toBe(true);
+    expect(readdirSync(join(pasta, 'modelos')).sort()).toEqual(['Qwen3-4B-Q4_K_M.gguf', 'RealESRGAN_x4plus.pth', 'ae.safetensors', 'z_image_turbo-Q6_K.gguf']);
+    expect(e.instalados()).toEqual(['zimage', 'aumentar']);
+    e.remover('zimage');
+    expect(existsSync(join(pasta, 'motor-falso', 'sd-cli'))).toBe(true);
+  });
+
+  it('baixa o programa e o modelo, conferindo, e não baixa de novo o que já tem', async () => {
+    rmSync(pasta, { recursive: true });
+    mkdirSync(pasta);
+    pediram.length = 0;
+    expect(await e.instaladores.klein4.instalar()).toBe(true);
+    expect(readFileSync(join(pasta, 'motor-falso', 'sd-cli'), 'utf8')).toBe('programa');
+    expect(readFileSync(join(pasta, 'motor-falso', 'lib', 'ajuda.txt'), 'utf8')).toBe('oi');
+    expect(pediram).toHaveLength(4);
+    expect(await e.instaladores.zimage.instalar()).toBe(true);
+    expect(pediram.slice(4).sort()).toEqual(['ae.safetensors', 'z_image_turbo-Q6_K.gguf']);
+    expect(e.instalados()).toEqual(['klein4', 'zimage']);
+    // O programa sai junto com o último modelo.
+    e.remover('klein4');
+    expect(existsSync(join(pasta, 'motor-falso'))).toBe(true);
+    e.remover('zimage');
+    expect(existsSync(join(pasta, 'motor-falso'))).toBe(false);
+  });
+});
+
+describe('medir a máquina', () => {
+  it('NVIDIA conta sozinha, e vale a maior', async () => { expect(await medirMaquina('win32', async (c) => (c === 'nvidia-smi' ? 'NVIDIA GeForce GT 1030, 2048\nNVIDIA GeForce RTX 3060, 12288\n' : ''))).toMatchObject({ placa: 'NVIDIA GeForce RTX 3060', placaMb: 12_288 }); });
+  it('AMD e Intel no Windows saem do registro, e a do processador não conta', async () => {
+    const reg = (nome: string, hex: string) => `HKEY_LOCAL_MACHINE\\SYSTEM\\x\\0000\r\n    DriverDesc    REG_SZ    ${nome}\r\n    HardwareInformation.qwMemorySize    REG_QWORD    ${hex}\r\n`;
+    expect(await medirMaquina('win32', async (c) => (c === 'reg' ? `\r\n${reg('AMD Radeon RX 7600', '0x1ff000000')}\r\n${reg('AMD Radeon(TM) Graphics', '0x20000000')}` : ''))).toMatchObject({ placa: 'AMD Radeon RX 7600', placaMb: 8176 });
+    expect(await medirMaquina('win32', async (c) => (c === 'reg' ? reg('Intel(R) UHD Graphics', '0x40000000') : ''))).toMatchObject({ placa: '', placaMb: 0 });
+  });
+});
+
+describe('o Estúdio no aplicativo', () => {
+  class PcFalso extends PcDeVerdade {
+    abertos: string[] = [];
+    override async abrirArquivo(c: string): Promise<void> { this.abertos.push(c); }
+    override async estado() { return { cpu: 1, ramUsada: 1, ramTotal: 2, discos: [], gpu: null, ligadoHa: 1 }; }
+    override async programas(): Promise<string> { return ''; }
+  }
+  let base = '', app: Aplicativo, porta = 0, ws: WebSocket;
+  const pc = new PcFalso(), chegou: DoServidor[] = [];
+  const mandar = (m: DoCliente): void => { ws.send(JSON.stringify(m)); };
+  const de = <T extends DoServidor['tipo']>(t: T) => chegou.filter((m): m is Extract<DoServidor, { tipo: T }> => m.tipo === t);
+  const ultimo = () => de('atelie').at(-1)!.atelie;
+  const pelaPorta = (caminho: string, cab: Record<string, string> = {}) => fetch(`http://127.0.0.1:${porta}${caminho}`, { headers: cab });
+  const casa = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+
+  beforeAll(async () => {
+    base = realpathSync.native(mkdtempSync(join(tmpdir(), 'atelie-app-')));
+    mkdirSync(join(base, 'web'));
+    writeFileSync(join(base, 'web', 'index.html'), 'oi');
+    instalar(join(base, 'estudio'), 'klein4', 'sd15', 'aumentar');
+    Object.assign(process.env, { HOME: base, USERPROFILE: base });
+    const deposito = new DepositoEmArquivo(join(base, 'dados.json'));
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { primeiraVez: false, cerebro: 'comandos', atelie: { modelo: 'klein4' } }); });
+    app = new Aplicativo({
+      deposito, cofre: new Cofre(join(base, 'chaves')), pc, lugares: new Lugares(base, [], false), pastaDados: base, pastasPlugins: [], pastaWeb: join(base, 'web'), token: 't', versao: '9.9.9',
+      estudio: { motor, modelos, medir: async () => RTX, abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde }) },
+    });
+    porta = await app.iniciar(0);
+    ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
+    // Aqui não tem janela para desenhar a miniatura. Ela diz isso na hora, e a imagem chega sem foto na conversa.
+    ws.on('message', (m) => { const x = JSON.parse(String(m)) as DoServidor; chegou.push(x); if (x.tipo === 'abrir_midia') mandar({ tipo: 'midia_vista', id: x.id, erro: 'sem janela' } as never); });
+    await new Promise<void>((ok, nao) => { ws.on('open', ok); ws.on('error', nao); });
+    mandar({ tipo: 'entrar', token: 't' });
+    await vi.waitFor(() => expect(de('retrato').length).toBeGreaterThan(0));
+  });
+  afterAll(async () => { ws.close(); await app.fechar(); for (const [k, v] of Object.entries(casa)) if (v === undefined) delete process.env[k]; else process.env[k] = v; await vi.waitFor(() => { rmSync(base, { recursive: true, force: true }); }); });
+
+  it('a tela pede, acompanha e recebe a imagem por um endereço sorteado', async () => {
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'criar', modelo: 'klein4', descricao: 'um gato', forma: 'deitada', quantas: 1, caprichar: true } });
+    await vi.waitFor(() => expect(ultimo().trabalhos.at(-1)?.estado).toBe('pronto'), 15_000);
+    const { id, nome } = ultimo().trabalhos.at(-1)!.imagens[0]!;
+    expect(id).toMatch(/^[\w-]{32}$/);
+    expect(JSON.stringify(ultimo().trabalhos)).not.toContain(base);
+    const r = await pelaPorta(`/estudio/${id}`);
+    expect([r.status, r.headers.get('content-type')]).toEqual([200, 'image/png']);
+    expect(Buffer.from(await r.arrayBuffer()).subarray(1, 4).toString()).toBe('PNG');
+    expect((await pelaPorta(`/estudio/${'a'.repeat(32)}`)).status).toBe(404);
+    expect((await pelaPorta('/estudio/..%2f..%2fdados.json')).status).not.toBe(200);
+    // Foi um clique: a conversa não ganha mensagem, só um aviso.
+    expect(de('resposta')).toEqual([]);
+    expect(de('aviso').at(-1)).toMatchObject({ titulo: 'Estúdio', tom: 'ok' });
+    mandar({ tipo: 'atelie', fazer: 'abrir', id });
+    await vi.waitFor(() => expect(pc.abertos.at(-1)?.endsWith(nome)).toBe(true));
+    expect(statSync(pc.abertos.at(-1)!).size).toBeGreaterThan(100);
+  });
+
+  it('muda uma da galeria, e não aceita caminho do disco vindo da tela', async () => {
+    const id = ultimo().galeria[0]!.id, antes = ultimo().trabalhos.length;
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'mudar', modelo: 'klein4', descricao: 'de noite', forma: 'quadrada', quantas: 1, caprichar: false, de: id } });
+    await vi.waitFor(() => { expect(ultimo().trabalhos.length).toBe(antes + 1); expect(ultimo().trabalhos.at(-1)!.estado).toBe('pronto'); }, 15_000);
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'mudar', modelo: 'klein4', descricao: 'x', forma: 'quadrada', quantas: 1, caprichar: false, de: join(base, 'dados.json') } });
+    await vi.waitFor(() => expect(de('aviso').at(-1)).toMatchObject({ titulo: 'Criar imagem', texto: 'Escolha a imagem de partida.', tom: 'erro' }));
+  });
+
+  it.each([
+    [{ modelo: 'klein4', descricao: '  ' }, 'Escreva como você quer a imagem.'], [{ modelo: 'qwen21', descricao: 'x' }, 'ainda não foi baixado'],
+    [{ fazer: 'mudar', modelo: 'sd15', descricao: 'x' }, 'não muda imagens prontas'], [{ modelo: 'klein4', descricao: 'criança nua' }, 'Isso eu não crio'],
+  ])('o que não dá aparece para a pessoa: %j', async (p, texto) => {
+    const antes = de('aviso').length;
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'criar', forma: 'quadrada', quantas: 1, caprichar: false, ...p } as never });
+    await vi.waitFor(() => expect(de('aviso').length).toBeGreaterThan(antes));
+    expect(de('aviso').at(-1)).toMatchObject({ titulo: 'Criar imagem', tom: 'erro', texto: expect.stringContaining(texto) as string });
+  });
+
+  it('lixo da tela não derruba nada', async () => {
+    for (const pedido of [null, 7, {}, { fazer: 'apagar' }, { fazer: 'criar', modelo: '__proto__' }, { fazer: 'aumentar', modelo: 'klein4' }]) mandar({ tipo: 'atelie', fazer: 'criar', pedido } as never);
+    for (const fazer of ['baixar', 'remover', 'parar', 'ja', 'tirar']) mandar({ tipo: 'atelie', fazer, id: {}, modelo: 'constructor' } as never);
+    const n = de('atelie').length;
+    mandar({ tipo: 'atelie', fazer: 'olhar' });
+    await vi.waitFor(() => expect(de('atelie').length).toBeGreaterThan(n));
+  });
+
+  it('baixar pela tela já deixa o modelo em uso', async () => {
+    mandar({ tipo: 'atelie', fazer: 'baixar', modelo: 'zimage' });
+    await vi.waitFor(() => expect(de('retrato').at(-1)!.retrato.config.atelie.modelo).toBe('zimage'), 15_000);
+    expect(de('aviso').at(-1)!.texto).toContain('Z-Image Turbo está pronto');
+  });
+
+  it('pedindo por texto, a imagem chega na conversa', async () => {
+    mandar({ tipo: 'falar', id: 'p', texto: 'cria uma imagem de um farol na chuva' });
+    await vi.waitFor(() => { const c = de('confirmacao').at(-1); if (c) mandar({ tipo: 'confirmar', id: c.pedido.id, aceita: true }); expect(de('resposta').find((m) => m.id === 'p')?.texto).toContain('criei a imagem'); }, 20_000);
+    expect(de('retrato').at(-1)!.retrato.atelie!.trabalhos.at(-1)!.titulo).toContain('farol');
+    expect(de('confirmacao')).toEqual([]);
+  });
+
+  it('"abre o estúdio" abre a tela', async () => {
+    mandar({ tipo: 'falar', id: 'q', texto: 'abre o estúdio' });
+    await vi.waitFor(() => expect(de('abrir_atelie').at(-1)).toMatchObject({ ver: 'criar' }));
+  });
+});

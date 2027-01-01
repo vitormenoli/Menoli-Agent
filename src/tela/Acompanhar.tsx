@@ -7,7 +7,7 @@ import { Etapas } from './Pecas';
 import { Texto } from './Texto';
 
 const DE: Record<NonNullable<Tarefa['por']>, string> = { terminal: 'Pelo terminal', celular: 'Pelo celular', pc: 'Pelo celular' };
-const abrir = (ver: 'tarefas' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver ? { previa: null } : {}) });
+const abrir = (ver: 'tarefas' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver ? { previa: null, atelie: '' } : {}) });
 
 /** "42 s", "3 min", "1 h 20 min". */
 function quanto(ms: number): string {
@@ -30,6 +30,7 @@ function parar(t: Tarefa): void {
   else if (t.tipo === 'agente') enviar({ tipo: 'agente', fazer: 'parar', id: t.alvo! });
   else if (t.tipo === 'codigo') enviar({ tipo: 'cancelar_servico', id: t.id });
   else if (t.tipo === 'comando') enviar({ tipo: 'parar_comando', numero: Number(t.alvo) });
+  else if (t.tipo === 'imagem') enviar({ tipo: 'atelie', fazer: 'parar', id: t.id });
 }
 
 function Linha({ t, agora }: { t: Tarefa; agora: number }) {
@@ -49,6 +50,7 @@ function Linha({ t, agora }: { t: Tarefa; agora: number }) {
         {vendo && t.resultado && <div className="resultado-da-tarefa"><Texto texto={t.resultado} /></div>}
         <p className="botoes">
           {viva && t.navegador && <button onClick={() => abrir('navegador')}>Ver o navegador</button>}
+          {t.tipo === 'imagem' && <button onClick={() => useEstado.setState({ atelie: 'criar', acompanhar: '', previa: null })}>Abrir no Estúdio</button>}
           {t.resultado && <button aria-expanded={vendo} onClick={() => setVendo(!vendo)}>{vendo ? 'Esconder' : t.estado === 'erro' ? 'Ver o erro' : 'Ver o resultado'}</button>}
           {t.estado === 'analise' && t.tipo === 'agente' && <button onClick={() => enviar({ tipo: 'quadro', fazer: 'olhei', id: t.id })}>Já olhei</button>}
           {daConversa && <button onClick={() => enviar(t.fundo ? { tipo: 'fundo', fazer: 'abrir', id: t.fundo } : { tipo: 'conversa', fazer: 'abrir', id: t.conversa! })}>Abrir a conversa</button>}

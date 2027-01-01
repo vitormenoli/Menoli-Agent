@@ -137,6 +137,9 @@ export class VozPronta {
     this.atual.fechar();
   }
 
+  /** Sai da placa agora, e volta sozinha quando couber. Quem está falando acaba a frase antes. */
+  largar(): void { this.vez++; this.preparando = false; this.largarNova(); this.atual.soltar(); }
+
   /** Para de vez, ao encerrar o programa. */
   encerrar(): void { this.alvo = null; this.fechar(); }
 }

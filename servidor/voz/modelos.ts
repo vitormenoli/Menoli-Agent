@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve, sep } from 'node:path';
+import { abrirPeca, pecas } from '../../nucleo/documentos/zip';
 import type { EstadoVozes } from '../../nucleo/protocolo';
 import type { PacoteId } from '../../nucleo/vozes';
+import { descomprimir } from '../documentos';
 
 const PAGINA = 'https://github.com/k2-fsa/sherpa-onnx/releases/download';
 /** Versão fixa do repositório: uma atualização do autor não muda nem quebra o download. */
@@ -81,7 +84,23 @@ const parteDe = (base: string, m: Modelo): string => join(base, `${m.pasta || m.
 const tamanhoDe = (arquivo: string): number => { try { return statSync(arquivo).size; } catch { return 0; } };
 export const vozesInstaladas = (base: string): boolean => MODELOS.every((m) => instalado(base, m));
 
-function descompactar(arquivo: string, destino: string, solto: boolean, sinal: AbortSignal): Promise<void> {
+/** Só para pacotes que já passaram pela conferência do código. Mesmo assim, nada sai da pasta. */
+async function abrirZip(arquivo: string, destino: string, sinal: AbortSignal): Promise<void> {
+  for (const p of pecas(await readFile(arquivo))) {
+    sinal.throwIfAborted();
+    const alvo = resolve(destino, p.nome);
+    if (!alvo.startsWith(resolve(destino) + sep)) throw new ErroModelo('O pacote tem um arquivo fora do lugar, então não usei.');
+    if (p.nome.endsWith('/')) continue;
+    const dados = abrirPeca(p, descomprimir, p.tamanho + 1);
+    if (dados.length !== p.tamanho) throw new ErroModelo('O pacote veio estragado. Tente de novo.');
+    await mkdir(dirname(alvo), { recursive: true });
+    await writeFile(alvo, dados, { mode: (p.modo ?? 0) & 0o111 ? 0o755 : 0o644 });
+  }
+}
+
+function descompactar(arquivo: string, destino: string, solto: boolean, zip: boolean, sinal: AbortSignal): Promise<void> {
+  // O tar do Linux não abre zip, e nem todo Linux traz o unzip.
+  if (zip && process.platform === 'linux') return abrirZip(arquivo, destino, sinal);
   const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
   return new Promise((ok, falha) => {
     execFile(tar, ['-xf', arquivo, '-C', destino, ...(solto ? [] : ['--strip-components=1'])], { windowsHide: true, signal: sinal }, (e) => (e ? falha(e) : ok()));
@@ -100,7 +119,7 @@ export class InstaladorDeVozes {
   constructor(
     private readonly pasta: () => string, private readonly aoMudar: () => void, private readonly modelos: readonly Modelo[] = MODELOS,
     /** O que outros pacotes também usam, e por isso só sai quando nenhum deles está instalado. */
-    private readonly comum: { modelos: readonly Modelo[]; emUso: () => boolean } = { modelos: [], emUso: () => false },
+    private readonly comum: { modelos: readonly Modelo[]; emUso: (m: Modelo) => boolean } = { modelos: [], emUso: () => false },
     private readonly esperaMs = 2000,
   ) {}
 
@@ -127,9 +146,9 @@ export class InstaladorDeVozes {
     if (InstaladorDeVozes.ocupado.has(base)) { this.erro = 'Espere o outro download terminar para apagar este.'; return this.aoMudar(); }
     try {
       for (const m of this.modelos) this.tirar(base, m);
-      if (!this.comum.emUso()) for (const m of this.comum.modelos) this.tirar(base, m);
+      for (const m of this.comum.modelos) if (!this.comum.emUso(m)) this.tirar(base, m);
       for (const m of this.todos) this.tirarVazias(base, dirname(m.pasta || m.precisa[0]!));
-    } catch { this.erro = 'Não consegui apagar tudo. Feche o que estiver usando a voz e tente de novo.'; }
+    } catch { this.erro = 'Não consegui apagar tudo. Feche o que estiver usando o modelo e tente de novo.'; }
     this.aoMudar();
   }
 
@@ -234,19 +253,19 @@ export class InstaladorDeVozes {
     if (!m.pasta) return renameSync(parte, join(base, m.precisa[0]!));
     const pronto = join(base, m.pasta);
     const montagem = `${pronto}.montando`;
-    if (existsSync(montagem) && !nossa(montagem)) throw new ErroModelo(`Já existe uma pasta "${m.pasta}.montando" que não é minha. Escolha outra pasta para as vozes.`);
+    if (existsSync(montagem) && !nossa(montagem)) throw new ErroModelo(`Já existe uma pasta "${m.pasta}.montando" que não é minha. Escolha outra pasta.`);
     try {
       rmSync(montagem, { recursive: true, force: true });
       mkdirSync(montagem);
       writeFileSync(join(montagem, MARCA), 'Pasta criada pelo assistente Menoli.\n');
-      await descompactar(parte, montagem, m.solto === true, sinal);
+      await descompactar(parte, montagem, m.solto === true, m.url.endsWith('.zip'), sinal);
       // Só chega aqui com a pasta incompleta. A nossa sai; a de outra pessoa é só renomeada.
       if (nossa(pronto)) rmSync(pronto, { recursive: true, force: true });
       else if (existsSync(pronto)) renameSync(pronto, `${pronto}.incompleta-${Date.now()}`);
       renameSync(montagem, pronto);
       const inicio = `${pronto.split(/[\\/]/).at(-1)!}.incompleta-`;
       for (const n of readdirSync(dirname(pronto))) if (n.startsWith(inicio) && nossa(join(dirname(pronto), n))) rmSync(join(dirname(pronto), n), { recursive: true, force: true });
-      if (!instalado(base, m)) throw new ErroModelo('O pacote de voz veio incompleto.');
+      if (!instalado(base, m)) throw new ErroModelo('O pacote veio incompleto.');
       rmSync(parte, { force: true });
     } finally { rmSync(montagem, { recursive: true, force: true }); }
   }

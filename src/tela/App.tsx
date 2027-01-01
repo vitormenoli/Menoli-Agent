@@ -22,6 +22,7 @@ import { Configuracoes } from './Configuracoes';
 import { Entregas } from './Entregas';
 import { semParar } from '../aoVivo';
 import { Acompanhar, BotaoAcompanhar } from './Acompanhar';
+import { BotaoEstudio, Estudio } from './Estudio';
 import { Paginas, PreviaAoLado } from './Previa';
 import { Icone } from './Icones';
 import { PainelCelular } from './EsteCelular';
@@ -511,6 +512,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const mutado = useMutado();
   const previa = useEstado((s) => s.previa);
   const acompanhar = useEstado((s) => s.acompanhar);
+  const atelie = useEstado((s) => s.atelie);
   const [gaveta, setGaveta] = useState(false);
   const [passosEscondidos, esconderPassos] = useState(false);
   const [reuniaoEscondida, esconderReuniao] = useState(false);
@@ -534,7 +536,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {!roteiro && <Palco />}
       {!retrato && <Espera />}
       {retrato && (
-        <div className={`tela${previa || acompanhar ? ' com-previa' : ''}${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
+        <div className={`tela${previa || acompanhar || atelie ? ' com-previa' : ''}${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
           <header className="topo">
             <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
@@ -552,6 +554,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <AvisoDoVideo />
               {ouve && <button className={mutado ? 'mutado' : ''} aria-label={mutado ? 'Ligar o microfone' : 'Mutar o microfone'} aria-pressed={mutado} title={`${mutado ? 'Ligar o microfone' : 'Mutar o microfone'} (Ctrl+Shift+M)`} onClick={() => voz.mutar(!mutado)}><Icone n={mutado ? 'semMic' : 'mic'} /></button>}
               <button aria-label={mudo ? 'Ligar a voz' : 'Desligar a voz'} title={mudo ? 'Ligar a voz' : 'Desligar a voz'} onClick={() => { voz.falante.calar(); enviar({ tipo: 'configurar', config: { voz: { falar: mudo ? (retrato.vozes.instaladas ? 'embutido' : 'navegador') : 'desligado' } } }); }}><Icone n={mudo ? 'mudo' : 'som'} /></button>
+              <BotaoEstudio />
               <BotaoAcompanhar />
               <button aria-label="Conversas" title="Conversas" onClick={() => useEstado.setState({ janela: 'conversa' })}><Icone n="conversa" /></button>
               {window.menoliApp?.mini && <button aria-label="Modo mini" title="Modo mini: fico pequeno no canto da tela" onClick={() => window.menoliApp!.mini!('mini')}><Icone n="mini" /></button>}
@@ -576,7 +579,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
-          {acompanhar ? <Acompanhar ver={acompanhar} /> : previa && <PreviaAoLado p={previa} />}
+          {atelie ? <Estudio ver={atelie} /> : acompanhar ? <Acompanhar ver={acompanhar} /> : previa && <PreviaAoLado p={previa} />}
           <aside className="lado direito">{retrato.aparelho ? <PainelCelular /> : <PainelPc />}<PainelRegistro /></aside>
           <BolinhaDosLimites />
           {retrato.demonstracao && <p className="faixa-demo">Demonstração: cérebro e PC simulados. <a href="../#baixar">Baixe o aplicativo</a> para usar de verdade.</p>}

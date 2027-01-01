@@ -1,0 +1,384 @@
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { copyFile, mkdir, readdir, readFile, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { constants, cpus, setPriority, totalmem } from 'node:os';
+import { basename, dirname, extname, join } from 'node:path';
+import {
+  argumentosDoEstudio, LeitorDeAndamento, modeloDeImagem, modeloDoEstudio, motivoDaFalha, recusaDoEstudio, TODOS_DO_ESTUDIO,
+  type EstadoDoEstudio, type EstadoDoTrabalho, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio,
+} from '../nucleo/atelie';
+import { nomeDaCaptura } from '../nucleo/captura';
+import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import { salvarSemSubstituir } from './print';
+import { olharPrograma, type OlhosDoPc } from './voz/estudio';
+import { InstaladorDeVozes, type Modelo } from './voz/modelos';
+
+const VERSAO = '0a45f1e';
+const MOTOR_EM = `https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-${VERSAO}/sd-master-${VERSAO}-bin`;
+const PASTA_DO_MOTOR = `motor-${VERSAO}`;
+/** stable-diffusion.cpp, licença MIT. O pacote usa a placa de vídeo de qualquer marca e, sem nenhuma, o processador. */
+const MOTORES: Readonly<Record<string, Modelo>> = {
+  'win32-x64': { pasta: PASTA_DO_MOTOR, solto: true, url: `${MOTOR_EM}-win-vulkan-x64.zip`, bytes: 32_977_078, sha256: 'c5243240d92027d2b59e835e8e863d83bfad5494b2ba551707189767ef56b8f8', precisa: ['sd-cli.exe', 'stable-diffusion.dll'] },
+  'linux-x64': { pasta: PASTA_DO_MOTOR, solto: true, url: `${MOTOR_EM}-Linux-Ubuntu-24.04-x86_64-vulkan.zip`, bytes: 48_913_075, sha256: '1ad5020b26750e9002e33926f6bcf2f9b94e9c5c3c0e83c04da697ddec0c31e8', precisa: ['sd-cli', 'libstable-diffusion.so'] },
+  'darwin-arm64': { pasta: PASTA_DO_MOTOR, solto: true, url: `${MOTOR_EM}-Darwin-macOS-26.7.3-arm64.zip`, bytes: 48_843_882, sha256: '01c76ce533a1b1071a6e9c790de6a48f0cbdf254b19f039948e4b94caa6b3b11', precisa: ['sd-cli', 'libstable-diffusion.dylib'] },
+};
+
+const MAX_NA_FILA = 20;
+const MAX_GUARDADOS = 12;
+const MAX_GALERIA = 60;
+const OLHAR_DE_NOVO_MS = 15_000;
+const TIPOS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/;
+const FIM_DO_PNG = Buffer.from('IEND');
+
+const rodar = (cmd: string, args: string[]): Promise<string> => new Promise((ok) => { execFile(cmd, args, { windowsHide: true, timeout: 6000, maxBuffer: 2_000_000 }, (e, saida) => ok(e ? '' : String(saida))); });
+
+/** Quanto a placa de vídeo e a memória têm. NVIDIA conta sozinha; das outras marcas, o Windows e o Linux guardam o número. */
+export async function medirMaquina(sistema = process.platform, comando = rodar): Promise<Maquina> {
+  const base = { ramMb: Math.round(totalmem() / 1_048_576), processador: cpus()[0]?.model.trim() ?? '' };
+  // No Mac com chip da Apple a memória é uma só, e o sistema deixa a placa usar até uns três quartos.
+  if (sistema === 'darwin') return { ...base, placa: base.processador, placaMb: Math.round(base.ramMb * 0.7) };
+  let melhor = { placa: '', placaMb: 0 };
+  const olhar = (placa: string, mb: number): void => { if (mb > melhor.placaMb) melhor = { placa: placa.trim(), placaMb: Math.round(mb) }; };
+  for (const l of (await comando('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'])).split('\n')) {
+    const i = l.lastIndexOf(',');
+    if (i > 0) olhar(l.slice(0, i), Number(l.slice(i + 1)));
+  }
+  if (!melhor.placaMb && sistema === 'win32') {
+    const saida = await comando('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}', '/s']);
+    for (const bloco of saida.split(/\r?\n(?=HKEY_)/)) {
+      const nome = /DriverDesc\s+REG_SZ\s+(.+)/.exec(bloco)?.[1], memoria = /HardwareInformation\.qwMemorySize\s+REG_QWORD\s+(0x[0-9a-f]+)/i.exec(bloco)?.[1];
+      if (nome && memoria) olhar(nome, Number(memoria) / 1_048_576);
+    }
+  }
+  if (!melhor.placaMb && sistema === 'linux') for (const c of await readdir('/sys/class/drm').catch(() => [])) {
+    if (/^card\d+$/.test(c)) olhar('Placa AMD', Number(await readFile(`/sys/class/drm/${c}/device/mem_info_vram_total`, 'utf8').catch(() => '0')) / 1_048_576);
+  }
+  // Abaixo disto é a parte da memória comum que o vídeo do processador usa, e não uma placa.
+  return { ...base, ...(melhor.placaMb >= 1500 ? melhor : { placa: '', placaMb: 0 }) };
+}
+
+/** Um arquivo que o download já conhece. */
+const paraBaixar = (m: { arquivos: ReadonlyArray<{ nome: string; url: string; bytes: number; sha256: string }> }): Modelo[] => m.arquivos.map((a) => ({ pasta: '', url: a.url, bytes: a.bytes, sha256: a.sha256, precisa: [`modelos/${a.nome}`] }));
+
+export type AbrirPrograma = (programa: string, args: string[], pasta: string) => ChildProcess;
+export interface OpcoesDoEstudio {
+  /** Onde ficam os modelos. */
+  pasta(): string;
+  /** Onde as imagens prontas são salvas. */
+  saida(): Promise<string>;
+  /** Mudou alguma coisa que a tela mostra. Vem muitas vezes por segundo. */
+  mudou(): void;
+  /** Uma imagem nova no disco. */
+  salvou(caminho: string, t: TrabalhoDoEstudio): void;
+  /** Ficou pronto, ou parou com erro, sem ninguém esperando a resposta. */
+  sozinho(t: TrabalhoDoEstudio, caminhos: string[]): void;
+  pc: OlhosDoPc;
+  /** Abre espaço na placa quando falta. */
+  liberar?(precisaMb: number): Promise<void>;
+  /** Devolve a placa a quem estava com ela. */
+  devolver?(): void;
+  nuvem: boolean;
+  tempos: string;
+  medir?: () => Promise<Maquina>;
+  abrir?: AbrirPrograma;
+  modelos?: (m: { arquivos: ReadonlyArray<{ nome: string; url: string; bytes: number; sha256: string }> }) => Modelo[];
+  motor?: Modelo | null;
+  agora?: () => Date;
+}
+
+/** Um pedido que já está na fila. */
+export interface TrabalhoPedido { t: Readonly<TrabalhoDoEstudio>; /** Verdadeiro quando acabou a tempo, com ou sem sucesso. */ esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[] }
+interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; forcar?: true; caminhos: string[]; previa?: string }
+const VIVOS: ReadonlySet<EstadoDoTrabalho> = new Set(['fila', 'esperando', 'rodando']);
+
+/** Cria imagens com um modelo que roda nesta máquina, uma de cada vez. */
+export class EstudioDoPc {
+  readonly existe: boolean;
+  readonly instaladores: Readonly<Record<ModeloDoEstudioId, InstaladorDeVozes>>;
+  private readonly motor: Modelo | null;
+  private maquina: Maquina = { placa: '', placaMb: 0, ramMb: Math.round(totalmem() / 1_048_576), processador: '' };
+  private medindo: Promise<void> | null = null;
+  private vivos: Vivo[] = [];
+  private andando = false;
+  private fechado = false;
+  private relogio: NodeJS.Timeout | undefined;
+  private livre = 0;
+  private galeria: Array<{ id: string; nome: string }> = [];
+  /** O endereço sorteado de cada imagem. Sem ele, ninguém abre nada do disco por aqui. */
+  private readonly enderecos = new Map<string, string>();
+  private readonly idDe = new Map<string, string>();
+  private tempos: EstadoDoEstudio['tempos'] = {};
+
+  constructor(private readonly o: OpcoesDoEstudio) {
+    this.motor = o.motor === undefined ? MOTORES[`${process.platform}-${process.arch}`] ?? null : o.motor;
+    this.existe = this.motor !== null;
+    const baixar = o.modelos ?? paraBaixar;
+    const lista = TODOS_DO_ESTUDIO.map((m) => ({ id: m.id, arquivos: baixar(m) }));
+    const mesmo = (a: Modelo, b: Modelo): boolean => a.sha256 === b.sha256;
+    const outros = (id: string, a: Modelo): boolean => lista.some((x) => x.id !== id && x.arquivos.some((b) => mesmo(a, b)));
+    this.instaladores = Object.fromEntries(lista.map(({ id, arquivos }) => {
+      const proprios = arquivos.filter((a) => !outros(id, a)), divididos = arquivos.filter((a) => outros(id, a));
+      const emUso = (a: Modelo): boolean => lista.some((x) => (a === this.motor || x.arquivos.some((b) => mesmo(a, b))) && this.instaladores[x.id].estado().instaladas);
+      return [id, new InstaladorDeVozes(() => this.o.pasta(), () => { this.o.mudou(); if (this.instaladores[id].estado().etapa === 'parado') void this.olharDisco(); }, this.motor ? proprios : [], { modelos: this.motor ? [this.motor, ...divididos] : [], emUso })];
+    })) as Record<ModeloDoEstudioId, InstaladorDeVozes>;
+    void readFile(o.tempos, 'utf8').then((t) => { const lido = Object(JSON.parse(t)) as Record<string, unknown>; for (const m of TODOS_DO_ESTUDIO) { const s = lido[m.id]; if (typeof s === 'number' && s > 0 && s < 86_400) this.tempos[m.id] = s; } }).catch(() => undefined);
+  }
+
+  private agora(): Date { return this.o.agora?.() ?? new Date(); }
+  /** Uma vez só: a placa não muda com o aplicativo aberto. */
+  medir(): Promise<void> { return this.medindo ??= (this.o.medir ?? medirMaquina)().then((m) => { this.maquina = m; this.o.mudou(); }).catch(() => undefined); }
+  get aMaquina(): Maquina { return this.maquina; }
+  instalados(): ModeloDoEstudioId[] { return TODOS_DO_ESTUDIO.filter((m) => this.instaladores[m.id].estado().instaladas).map((m) => m.id); }
+  get ocupado(): boolean { return this.vivos.some((v) => VIVOS.has(v.t.estado)); }
+  quantoLeva(id: ModeloDoEstudioId): number | undefined { return this.tempos[id]; }
+
+  estado(): EstadoDoEstudio {
+    return {
+      existe: this.existe, maquina: this.maquina, pasta: this.o.pasta(), livre: this.livre, tempos: this.tempos, galeria: this.galeria,
+      modelos: Object.fromEntries(TODOS_DO_ESTUDIO.map((m) => [m.id, this.instaladores[m.id].estado()])), trabalhos: this.vivos.map((v) => v.t),
+    };
+  }
+
+  /** A tela abriu: mede a máquina, o disco e o que já foi criado. */
+  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria()]); this.o.mudou(); }
+  private async olharDisco(): Promise<void> {
+    // A pasta pode ainda não existir. O disco dela, sim.
+    for (let p = this.o.pasta(); ; p = dirname(p)) {
+      const s = await statfs(p).catch(() => null);
+      if (s) { this.livre = s.bavail * s.bsize; break; }
+      if (dirname(p) === p) { this.livre = 0; break; }
+    }
+    this.o.mudou();
+  }
+  private async olharGaleria(): Promise<void> {
+    const pasta = await this.o.saida().catch(() => '');
+    const nomes = pasta ? (await readdir(pasta).catch(() => [])).filter((n) => NOSSA.test(n.normalize('NFC'))) : [];
+    this.galeria = nomes.sort((a, b) => b.localeCompare(a, 'pt-BR', { numeric: true })).slice(0, MAX_GALERIA).map((nome) => ({ id: this.enderecar(join(pasta, nome)), nome }));
+  }
+  private enderecar(caminho: string): string {
+    const tem = this.idDe.get(caminho);
+    if (tem) return tem;
+    const id = randomBytes(24).toString('base64url');
+    this.idDe.set(caminho, id);
+    this.enderecos.set(id, caminho);
+    return id;
+  }
+  caminhoDe(id: string): string | undefined { return this.enderecos.get(id); }
+
+  /** Põe na fila. `colada`: a imagem de partida, quando ela não está em um arquivo. `descrever`: a descrição ainda vai chegar. */
+  pedir(p: PedidoDoEstudio, { colada, descrever }: { colada?: Buffer; descrever?: () => Promise<string> } = {}): TrabalhoPedido {
+    if (!this.existe) throw new ErroFerramenta('Ainda não existe um programa de criar imagens para este sistema.');
+    const recusa = recusaDoEstudio(p.fazer, p.titulo, p.descricao);
+    if (recusa) throw new ErroFerramenta(recusa);
+    if (!this.instaladores[p.modelo].estado().instaladas) throw new ErroFerramenta(`O ${modeloDoEstudio(p.modelo)!.nome} ainda não foi baixado.`);
+    if (this.vivos.filter((v) => VIVOS.has(v.t.estado)).length >= MAX_NA_FILA) throw new ErroFerramenta('A fila do estúdio está cheia. Espere alguma terminar.');
+    let acabou = (): void => undefined;
+    const fim = new Promise<void>((ok) => { acabou = ok; });
+    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], ...(p.daTela ? { daTela: true as const } : {}) };
+    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
+    v.descrever?.catch(() => undefined);
+    const velhos = this.vivos.filter((x) => !VIVOS.has(x.t.estado)).slice(-MAX_GUARDADOS);
+    this.vivos = [...this.vivos.filter((x) => VIVOS.has(x.t.estado) || velhos.includes(x)), v];
+    this.o.mudou();
+    void this.andar();
+    return {
+      t, caminhos: v.caminhos,
+      esperar: async (sinal, ms) => {
+        v.esperam++;
+        t.naConversa = true;
+        let relogio: NodeJS.Timeout | undefined, cortou = (): void => undefined;
+        try {
+          await Promise.race([fim, new Promise<void>((ok) => { relogio = setTimeout(ok, ms); cortou = ok; sinal.addEventListener('abort', cortou, { once: true }); if (sinal.aborted) ok(); })]);
+          if (sinal.aborted) this.parar(t.id);
+          return !VIVOS.has(t.estado);
+        } finally { v.esperam--; if (VIVOS.has(t.estado)) { delete t.naConversa; this.o.mudou(); } clearTimeout(relogio); sinal.removeEventListener('abort', cortou); }
+      },
+    };
+  }
+
+  parar(id: string): void {
+    const v = this.vivos.find((x) => x.t.id === id);
+    if (!v || !VIVOS.has(v.t.estado)) return;
+    v.filho?.kill();
+    this.acabar(v, 'parado', '');
+  }
+  pararTudo(): number { const vivos = this.vivos.filter((v) => VIVOS.has(v.t.estado)); for (const v of vivos) this.parar(v.t.id); return vivos.length; }
+  /** A pessoa quer agora, mesmo com a gravação ou o jogo aberto. */
+  forcar(id: string): void {
+    const v = this.vivos.find((x) => x.t.id === id);
+    if (v?.t.estado !== 'esperando') return;
+    v.forcar = true;
+    clearTimeout(this.relogio);
+    void this.andar();
+  }
+  /** Tira da lista o que já acabou. A imagem continua no disco. */
+  tirar(id: string): void { this.vivos = this.vivos.filter((v) => v.t.id !== id || VIVOS.has(v.t.estado)); this.o.mudou(); }
+
+  private acabar(v: Vivo, estado: EstadoDoTrabalho, agora: string): void {
+    if (!VIVOS.has(v.t.estado)) return;
+    Object.assign(v.t, { estado, agora, fim: this.agora().toISOString(), ...(estado === 'pronto' ? { feito: 1 } : {}) });
+    if (v.t.previa) this.enderecos.delete(v.t.previa);
+    delete v.t.previa;
+    if (!v.esperam && estado !== 'parado' && !this.fechado) this.o.sozinho(v.t, v.caminhos);
+    v.acabou();
+    this.o.mudou();
+  }
+
+  private async andar(): Promise<void> {
+    if (this.andando || this.fechado) return;
+    this.andando = true;
+    try {
+      for (;;) {
+        const v = this.vivos.find((x) => x.t.estado === 'esperando' && x.forcar) ?? this.vivos.find((x) => VIVOS.has(x.t.estado));
+        if (!v || this.fechado) return;
+        if (!this.o.nuvem && !v.forcar && await olharPrograma(this.o.pc)) {
+          if (!VIVOS.has(v.t.estado)) continue;
+          v.t.estado = 'esperando';
+          v.t.agora = 'Esperando a gravação, o editor ou o jogo fechar, para não travar';
+          this.o.mudou();
+          clearTimeout(this.relogio);
+          this.relogio = setTimeout(() => void this.andar(), OLHAR_DE_NOVO_MS);
+          this.relogio.unref();
+          return;
+        }
+        await this.um(v).catch((e: unknown) => {
+          if (!(e instanceof ErroFerramenta)) console.error('[estudio de imagens]', (e as NodeJS.ErrnoException).code ?? (e instanceof Error ? e.name : 'erro'));
+          this.acabar(v, 'erro', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'O disco está cheio.' : 'Não consegui criar. Tente de novo.');
+        });
+      }
+    } finally { this.andando = false; }
+  }
+
+  private async um(v: Vivo): Promise<void> {
+    const vivo = (): boolean => VIVOS.has(v.t.estado);
+    if (v.descrever) v.p = { ...v.p, descricao: await v.descrever };
+    if (!vivo()) return;
+    const recusa = recusaDoEstudio(v.p.fazer, v.p.descricao);
+    if (recusa) throw new ErroFerramenta(recusa);
+    await this.medir();
+    const m = modeloDoEstudio(v.p.modelo)!;
+    const placa = this.maquina.placaMb > 0;
+    Object.assign(v.t, { estado: 'rodando', agora: 'Abrindo o modelo' });
+    this.o.mudou();
+    if (placa) await this.o.liberar?.(m.placaMb).catch(() => undefined);
+    const obra = join(this.o.pasta(), `obra-${v.t.id}`);
+    const previa = join(obra, 'previa.png');
+    try {
+      if (!vivo()) return;
+      await mkdir(obra, { recursive: true });
+      await writeFile(join(obra, 'descricao.txt'), v.p.descricao);
+      const p = { ...v.p };
+      if (p.fazer !== 'criar') {
+        const nome = `origem${v.colada ? (v.colada[0] === 0x89 ? '.png' : '.jpg') : extname(p.origem!).toLowerCase()}`;
+        if (v.colada) await writeFile(join(obra, nome), v.colada); else await copyFile(p.origem!, join(obra, nome)).catch(() => { throw new ErroFerramenta('A imagem de partida não está mais lá.'); });
+        p.origem = nome;
+      }
+      // Caminhos a partir daqui: um acento no nome da pasta da pessoa não chega ao programa.
+      const args = argumentosDoEstudio(p, { modelo: (nome) => `../modelos/${nome}`, descricao: 'descricao.txt', previa: 'previa.png', saida: p.quantas > 1 ? 'pronta-%d.png' : 'pronta.png' }, placa, randomInt(1, 2 ** 31));
+      const comeco = Date.now();
+      await this.rodar(v, args, obra, previa);
+      if (!vivo()) return;
+      await this.guardar(v, obra);
+      if (!vivo()) return;
+      const s = Math.max(1, Math.round((Date.now() - comeco) / 1000 / v.p.quantas));
+      this.tempos = { ...this.tempos, [v.p.modelo]: s };
+      await writeFile(this.o.tempos, JSON.stringify(this.tempos)).catch(() => undefined);
+      await this.olharGaleria();
+      this.acabar(v, 'pronto', '');
+    } finally {
+      this.o.devolver?.();
+      // No Windows, o programa que acabou de fechar ainda segura os arquivos por um instante.
+      await rm(obra, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
+    }
+  }
+
+  private rodar(v: Vivo, args: string[], obra: string, previa: string): Promise<void> {
+    const motor = join(this.o.pasta(), this.motor!.pasta);
+    const programa = join(motor, this.motor!.precisa[0]!);
+    const filho = (this.o.abrir ?? ((p, a, pasta) => spawn(p, a, { cwd: pasta, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })))(programa, args, obra);
+    v.filho = filho;
+    // Abaixo do normal: o resto do computador continua solto enquanto ele desenha.
+    if (filho.pid) try { setPriority(filho.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* fica como está */ }
+    const m = modeloDeImagem(v.p.modelo);
+    const leitor = new LeitorDeAndamento(m?.passos ?? 0, v.p.quantas, v.p.fazer === 'aumentar');
+    let fim = '', olhando = false;
+    const olharPrevia = async (): Promise<void> => {
+      if (olhando) return;
+      olhando = true;
+      const b = await readFile(previa).catch(() => null);
+      olhando = false;
+      // Pela metade, a tela mostraria uma imagem quebrada.
+      if (!b?.subarray(-16).includes(FIM_DO_PNG) || v.t.estado !== 'rodando') return;
+      if (v.t.previa) this.enderecos.delete(v.t.previa);
+      v.t.previa = randomBytes(24).toString('base64url');
+      this.previas = { id: v.t.previa, dados: b };
+      this.o.mudou();
+    };
+    const ouvir = (b: Buffer): void => {
+      const texto = b.toString('utf8');
+      fim = (fim + texto).slice(-6000);
+      if (!leitor.ler(texto) || v.t.estado !== 'rodando') return;
+      v.t.feito = leitor.agora.feito;
+      v.t.agora = leitor.agora.etapa;
+      this.o.mudou();
+      void olharPrevia();
+    };
+    filho.stdout?.on('data', ouvir);
+    filho.stderr?.on('data', ouvir);
+    return new Promise((ok, falha) => {
+      filho.once('error', (e) => { console.error('[estudio de imagens]', (e as NodeJS.ErrnoException).code ?? e.name); falha(new ErroFerramenta('O programa que cria imagens não abriu. Apague o modelo e baixe de novo.')); });
+      filho.once('close', (codigo) => {
+        delete v.filho;
+        if (codigo === 0 || !VIVOS.has(v.t.estado)) return ok();
+        falha(new ErroFerramenta(motivoDaFalha(fim, this.maquina)));
+      });
+    });
+  }
+  /** Só a última: ela muda a cada passo. */
+  private previas: { id: string; dados: Buffer } | null = null;
+
+  /** Leva as prontas para a pasta de imagens da pessoa, sem nunca substituir nada. */
+  private async guardar(v: Vivo, obra: string): Promise<void> {
+    const prontas = (await readdir(obra)).filter((n) => /^pronta.*\.png$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    if (!prontas.length) throw new ErroFerramenta('O programa terminou sem entregar a imagem. Tente de novo.');
+    const pasta = await this.o.saida(), quando = this.agora();
+    for (const n of prontas) {
+      const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Imagem', quando, 'png', vez), await readFile(join(obra, n)));
+      v.caminhos.push(caminho);
+      v.t.imagens.push({ id: this.enderecar(caminho), nome: basename(caminho) });
+      this.o.salvou(caminho, v.t);
+    }
+  }
+
+  /** Entrega uma imagem pelo endereço sorteado dela. */
+  async servir(id: string, req: IncomingMessage, res: ServerResponse, cab: Record<string, string>): Promise<boolean> {
+    if (this.previas?.id === id) {
+      res.writeHead(200, { ...cab, 'content-type': 'image/png', 'content-length': this.previas.dados.length, 'cache-control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : this.previas.dados);
+      return true;
+    }
+    const caminho = this.enderecos.get(id);
+    const s = caminho ? await stat(caminho).catch(() => null) : null;
+    if (!caminho || !s?.isFile()) return false;
+    res.writeHead(200, { ...cab, 'content-type': TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream', 'content-length': s.size, 'cache-control': 'private, max-age=3600' });
+    if (req.method === 'HEAD') res.end(); else createReadStream(caminho).on('error', () => res.destroy()).pipe(res);
+    return true;
+  }
+
+  /** Apaga o modelo, se ele não estiver trabalhando. */
+  remover(id: ModeloDoEstudioId): boolean {
+    if (this.vivos.some((v) => VIVOS.has(v.t.estado) && v.p.modelo === id)) return false;
+    this.instaladores[id].remover();
+    return true;
+  }
+
+  fechar(): void {
+    this.fechado = true;
+    clearTimeout(this.relogio);
+    for (const i of Object.values(this.instaladores)) i.cancelar();
+    for (const v of this.vivos) this.parar(v.t.id);
+  }
+}

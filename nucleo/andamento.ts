@@ -1,4 +1,5 @@
 import type { TrabalhoDeAgente } from './agentes';
+import type { EstadoDoTrabalho } from './atelie';
 import type { Etapa } from './etapas';
 import type { DoCliente, DoServidor, Retrato } from './protocolo';
 import { normalizar } from './texto';
@@ -26,7 +27,7 @@ export interface PedidoNoQuadro {
 
 /** Uma linha do quadro, venha de onde vier. */
 export interface Tarefa extends PedidoNoQuadro {
-  tipo: 'pedido' | 'agente' | 'codigo' | 'comando' | 'corte';
+  tipo: 'pedido' | 'agente' | 'codigo' | 'comando' | 'corte' | 'imagem';
   /** O nome do agente ou do programa que está fazendo. */
   quem?: string;
   /** O que ele entregou, para abrir e ler. */
@@ -147,10 +148,11 @@ export class Andamento {
 
 const NOMES: Record<AgenteId, string> = { 'claude-code': 'Claude Code', opencode: 'OpenCode' };
 const DO_AGENTE: Record<TrabalhoDeAgente['estado'], EstadoDaTarefa> = { rodando: 'andamento', esperando: 'esperando', pronto: 'concluida', erro: 'erro', parado: 'cancelada' };
+const DO_ESTUDIO: Record<EstadoDoTrabalho, EstadoDaTarefa> = { fila: 'andamento', esperando: 'andamento', rodando: 'andamento', pronto: 'concluida', erro: 'erro', parado: 'cancelada' };
 const DO_SERVICO: Record<Servico['estado'], EstadoDaTarefa> = { rodando: 'andamento', pronto: 'concluida', erro: 'erro', cancelado: 'cancelada' };
 
 /** Tudo que ele está fazendo e acabou de fazer, em uma lista só. */
-export function quadro(r: Pick<Retrato, 'equipe' | 'servicos' | 'comandos' | 'corte' | 'andamento' | 'navegador'>): Tarefa[] {
+export function quadro(r: Pick<Retrato, 'equipe' | 'servicos' | 'comandos' | 'corte' | 'andamento' | 'navegador' | 'atelie'>): Tarefa[] {
   const marcas = r.andamento?.marcas ?? {};
   const comEla = r.navegador?.usando === true && (r.navegador.assumido || r.navegador.vez !== '');
   const tarefas: Tarefa[] = (r.andamento?.pedidos ?? []).map((p) => ({ ...p, titulo: `${p.titulo.charAt(0).toUpperCase()}${p.titulo.slice(1)}`, tipo: 'pedido', ...(comEla && p.navegador ? { estado: 'esperando', agora: r.navegador!.assumido ? 'O navegador está com você' : r.navegador!.vez } : {}) }));
@@ -165,6 +167,11 @@ export function quadro(r: Pick<Retrato, 'equipe' | 'servicos' | 'comandos' | 'co
   for (const s of r.servicos) tarefas.push({ id: s.id, tipo: 'codigo', quem: NOMES[s.agente], titulo: titulo(s.pedido), estado: DO_SERVICO[s.estado], inicio: s.inicio, ...(s.fim ? { fim: s.fim } : {}), agora: s.estado === 'rodando' ? s.andamento : '', ...(s.resultado ? { resultado: s.resultado } : {}) });
   for (const c of r.comandos) tarefas.push({ id: `comando-${c.numero}`, tipo: 'comando', quem: c.administrador ? 'Terminal, como administrador' : 'Terminal', titulo: titulo(c.comando), estado: 'andamento', agora: c.pasta, inicio: new Date(c.inicio).toISOString(), alvo: String(c.numero) });
   if (r.corte) tarefas.push({ id: 'corte', tipo: 'corte', titulo: `Cortar os silêncios de ${r.corte.nome}`, estado: 'andamento', agora: `${Math.round(r.corte.feito * 100)}%`, inicio: '' });
+  for (const t of r.atelie?.trabalhos ?? []) {
+    if (t.naConversa) continue;
+    const vivo = DO_ESTUDIO[t.estado] === 'andamento';
+    tarefas.push({ id: t.id, tipo: 'imagem', quem: 'Estúdio', titulo: titulo(t.titulo), estado: DO_ESTUDIO[t.estado], inicio: t.inicio, ...(t.fim ? { fim: t.fim } : {}), agora: vivo ? `${t.agora}${t.feito > 0 ? `, ${Math.round(t.feito * 100)}%` : ''}` : '', ...(t.estado === 'erro' ? { resultado: t.agora } : {}) });
+  }
   const ordem = new Map(ESTADOS_DO_QUADRO.map((e, i) => [e.estado, i]));
   return tarefas.filter((t) => aberta(t.estado) || marcas[t.id] !== 'fora')
     .sort((a, b) => ordem.get(a.estado)! - ordem.get(b.estado)! || (b.fim ?? b.inicio).localeCompare(a.fim ?? a.inicio));
