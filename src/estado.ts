@@ -2,6 +2,7 @@ import type { Chamada, PorqueAcabou, RespostaDaChamada } from '../nucleo/chamada
 import type { PaginaDeAcoes, PedidoDeAcoes } from '../nucleo/acoesFeitas';
 import type { Fonte } from '../nucleo/internet';
 import type { Comparacao } from '../nucleo/comparar';
+import type { Fechamento } from '../nucleo/fechamento';
 import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
 import { nomeDoAnexo } from '../nucleo/anexos';
@@ -54,6 +55,7 @@ interface Estado {
   /** O que cada IA respondeu em uma segunda opinião, pelo id da resposta. */
   opinioes: Record<string, Opiniao[]>;
   comparacoes: Record<string, Comparacao>;
+  fechamentos: Record<string, Fechamento>;
   /** A lista de etapas de cada pedido comprido, pelo id da resposta. */
   etapas: Record<string, Etapa[]>;
   /** Na nuvem, o que dá para baixar de cada resposta, pelo id dela. */
@@ -152,7 +154,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -201,7 +203,7 @@ export function fecharRapida(): void {
 
 /** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
 let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } | null = null;
-const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, etapas: {}, entregas: {}, paginas: {}, ouviu: '', passo: '' };
+const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, ouviu: '', passo: '' };
 export const aprovarPlano = (qual?: true | 'revisao'): void => dizer(qual === 'revisao' ? CORRIJA : APROVEI);
 export const mudarPlano = (): void => mudar({ rascunho: { texto: '/planejar ', anexos: [] }, janela: 'nenhuma' });
 export const mostrarPrevia = (previa: Previa): void => mudar({ previa, acompanhar: '', atelie: '', janela: 'nenhuma' });
@@ -247,12 +249,12 @@ const deTras = (p: PedidoConfirmacao): boolean => p.agente !== undefined || p.co
 const GUARDADA = 'guardada-';
 const REABERTA = /^guardada-\d+-/;
 let reabertas = 0;
-function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'comparacoes' | 'etapas' | 'entregas' | 'paginas' | 'ouviu' | 'passo'> {
+function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'comparacoes' | 'fechamentos' | 'etapas' | 'entregas' | 'paginas' | 'ouviu' | 'passo'> {
   const n = ++reabertas;
   const fontes: Record<string, Fonte[]> = {};
   const etapas: Record<string, Etapa[]> = {};
   const entregas: Record<string, Entrega[]> = {};
-  const comparacoes: Record<string, Comparacao> = {};
+  const comparacoes: Record<string, Comparacao> = {}, fechamentos: Record<string, Fechamento> = {};
   const falas = guardadas.flatMap((f, i): Fala[] => {
     if (f.agente) return [];
     const agente = guardadas[i - 1]?.agente;
@@ -262,10 +264,11 @@ function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | '
     if (f.etapas?.length) etapas[id] = f.etapas;
     if (f.entregas?.length) entregas[id] = f.entregas;
     if (f.comparacao) comparacoes[id] = f.comparacao;
+    if (f.fechamento) fechamentos[id] = f.fechamento;
     const faltou = oQueFaltou(f);
     return [{ id, de: f.de, texto: agente ? doAgente(agente, f.texto) : f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) }];
   });
-  return { ...LIMPA, falas, fontes, etapas, entregas, comparacoes };
+  return { ...LIMPA, falas, fontes, etapas, entregas, comparacoes, fechamentos };
 }
 
 /** O pedido que ainda está no meio não está na conversa guardada: entra com o mesmo nome, e o resto do texto continua nele. */
@@ -340,6 +343,7 @@ export function receber(m: DoServidor): void {
     // A lista chega antes de qualquer texto: a resposta nasce vazia, e ela aparece nela.
     case 'etapas': return mudar((s) => ({ etapas: { ...s.etapas, [m.id]: m.etapas }, ...(s.falas.some((f) => f.id === m.id) ? {} : { falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente' as const, texto: '', pronta: false }] }) }));
     case 'comparacao': return mudar((s) => ({ comparacoes: { ...s.comparacoes, [m.id]: m.comparacao } }));
+    case 'fechamento': return mudar((s) => ({ fechamentos: { ...s.fechamentos, [m.id]: m.fechamento } }));
     case 'entregas': return mudar((s) => ({ entregas: { ...s.entregas, [m.id]: m.entregas } }));
     case 'previa': return mudar((s) => {
       const lista = s.paginas[m.id] ?? [];

@@ -827,6 +827,19 @@ O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem cres
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
 
+### Fechar o dia e a semana
+
+"Fecha o dia", "acabei por hoje", "como foi minha semana?". Ele mostra o que você fez, o que ele fez, o que ficou para depois e o que vem.
+
+- **O que ficou** tem três botões em cada tarefa: **Já fiz**, **Me lembra amanhã às 9h** e **Deixa comigo**, que [adianta a tarefa](#deixar-uma-tarefa-com-ele) enquanto você não está. Tarefa parada há uma semana ou mais aparece com a idade.
+- **Planejar amanhã com isto** pede para a IA dizer por onde começar.
+- **Na semana,** um gráfico mostra quanto foi feito em cada dia. Na segunda, ele fecha a semana que passou.
+- **De madrugada,** "fecha o dia" ainda é sobre o dia que acabou.
+
+Para virar costume: "todo dia às 18h fecha o dia".
+
+Ele conta as tarefas que você marcou como feitas, os compromissos que passaram, os arquivos que ele criou, os agentes e os pedidos que deram trabalho. Com a [memória do dia](#memória-do-dia) ligada, diz também quanto tempo foi em cada programa, sem os títulos das janelas. Funciona sem IA.
+
 ### Comparar antes de comprar
 
 "Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.

@@ -43,6 +43,7 @@ import type { EstadoDono } from './dono';
 import type { Entrega } from './entregas';
 import type { Etapa } from './etapas';
 import type { Comparacao } from './comparar';
+import type { Fechamento } from './fechamento';
 import type { Opiniao } from './opinioes';
 import type { Miniapp } from './miniapps';
 import type { Previa } from './previa';
@@ -393,6 +394,7 @@ export type DoServidor =
   | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
   | { tipo: 'comparacao'; id: string; comparacao: Comparacao }
+  | { tipo: 'fechamento'; id: string; fechamento: Fechamento }
   /** Uma página para ver aqui dentro. `id` é a resposta em que ela nasceu. `abrir` já mostra. */
   | { tipo: 'nomes'; busca: string; itens: Achado[] }
   | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }

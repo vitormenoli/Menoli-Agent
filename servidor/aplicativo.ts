@@ -91,7 +91,8 @@ import { ferramentasDaRonda } from '../nucleo/ferramentas/ronda';
 import { avisoDeFora, ferramentaDeAdiantar, ferramentaDoQueAconteceu } from '../nucleo/ferramentas/fora';
 import { AJUDANTE_DA_LISTA, LONGE_MS } from '../nucleo/adiantar';
 import { CuidarDaLista } from '../nucleo/cuidarDaLista';
-import { chegou, estaFora, foraParaTela } from '../nucleo/fora';
+import { soTrabalho } from '../nucleo/fechamento';
+import { chegou, estaFora, foraParaTela, novidades } from '../nucleo/fora';
 import { comEspera, emFolga, esperaDe, type Espera } from '../nucleo/sozinho';
 import { ferramentaDoSozinho } from '../nucleo/ferramentas/sozinho';
 import { ferramentasDePaineis } from '../nucleo/ferramentas/paineis';
@@ -687,7 +688,7 @@ export class Aplicativo {
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t), gatilho: async (g) => { if (g.tipo === 'chegou') await pastaDoGatilho(g.alvo); } });
     this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     const todas: Ferramenta[] = [
-      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDoGitHub(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
+      ...ferramentasDoDia({ novidades: (de, ate) => { const r = this.retrato(); return soTrabalho(novidades(r, de, ate), r.andamento?.pedidos ?? []); }, programas: (de, ate) => (deposito.ler().config.diario ? this.diario.diario.programas(+de, +ate) : []) }), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDoGitHub(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
         trazer: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.trazerDepois(atras); return atras !== null; },
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
       }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia, this.paginas), ferramentaDeVigiarPagina(this.paginas), ferramentaDeComparar({ ligada: () => deposito.ler().config.internet, ler: this.lerLoja }),
