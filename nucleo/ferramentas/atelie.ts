@@ -1,9 +1,10 @@
 import {
   acharModelo, acharModeloDeSom, acharModeloDeVideo, AUMENTAR, cabe, cabeDito, duracaoDe, escolherModelo, escolherModeloDeVideo, fazVideo, FORMAS_DE_IMAGEM, melhorParaTexto, pedeTexto, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MODELOS_DE_IMAGEM, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeImagem, modeloDeSom, modeloDeVideo, recomendado,
-  recomendadoDeVideo, recusaDoEstudio, temPartida, usoDito, type Fazer, type Forma, type Maquina, type ModeloDoEstudio, type ModeloDoEstudioId, type PedidoDoEstudio, type TipoDeCriacao, type TrabalhoDoEstudio,
+  recomendadoDeVideo, recusaDoEstudio, temPartida, usoDito, type Fazer, type Forma, type Maquina, type ModeloDoEstudio, type ModeloDoEstudioId, type PedidoDoEstudio, type QuemFaz, type TipoDeCriacao, type TrabalhoDoEstudio,
 } from '../atelie';
 import { esquema, type Args } from '../esquema';
 import type { Foto } from '../midia';
+import type { VozEmbutida } from '../vozes';
 import { ErroFerramenta, type Contexto, type Ferramenta, type Resultado } from './registro';
 
 /** De onde parte a mudança: um arquivo, ou uma imagem em base64. `forma`: a da foto, quando é ela que decide. */
@@ -20,7 +21,9 @@ export interface Atelie {
   /** A imagem que a pessoa quer mudar ou animar. Vazio: a colada agora ou a última que ele salvou. `para`: o modelo de vídeo que vai partir dela. */
   partida(qual: string, ctx: Contexto, para?: ModeloDoEstudioId): Promise<Partida>;
   pedir(p: PedidoDoEstudio, colada?: string): { t: Readonly<TrabalhoDoEstudio>; esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[] };
-  quantoLeva(id: ModeloDoEstudioId): number | undefined;
+  quantoLeva(id: QuemFaz): number | undefined;
+  /** As vozes do aplicativo, e como tirar o texto de um arquivo sem ele passar pela IA. */
+  narrar?: { prontas(): VozEmbutida[]; deSempre(): number; ler(a: Args, ctx: Contexto): Promise<{ titulo: string; texto: string }> };
   foto(caminho: string): Promise<Foto | null>;
   lixeira(caminhos: string[]): Promise<void>;
   mostrar(ver: 'criar' | 'modelos'): void;

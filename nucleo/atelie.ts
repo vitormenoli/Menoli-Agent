@@ -1,6 +1,6 @@
 import type { EstadoVozes } from './protocolo';
 import type { Imagem } from './provedores/tipos';
-import { HF, hf, type Forma, type ModeloDeImagemId, type ModeloDoEstudio, type ModeloDoEstudioId, type Papel } from './atelieBase';
+import { HF, hf, type Forma, type ModeloDeImagemId, type ModeloDoEstudio, type ModeloDoEstudioId, type Papel, type QuemFaz } from './atelieBase';
 import { MODELOS_DE_SOM, acharModeloDeSom, modeloDeSom, type ModeloDeSom } from './atelieSom';
 import { acharModeloDeVideo, argumentosDoVideo, duracaoDe, MODELOS_DE_VIDEO, modeloDeVideo, type ModeloDeVideo } from './atelieVideo';
 import { normalizar } from './texto';
@@ -120,23 +120,23 @@ export function medidas(m: ModeloDeImagem, forma: Forma): { largura: number; alt
 
 export const MAX_DESCRICAO = 4000;
 export const MAX_DE_UMA_VEZ = 4;
-export const FAZERES = ['criar', 'mudar', 'aumentar', 'video', 'animar', 'musica', 'efeito'] as const;
+export const FAZERES = ['criar', 'mudar', 'aumentar', 'video', 'animar', 'musica', 'efeito', 'narracao'] as const;
 export type Fazer = (typeof FAZERES)[number];
 export type TipoDeCriacao = 'imagem' | 'video' | 'som';
 export const fazVideo = (fazer: Fazer): boolean => fazer === 'video' || fazer === 'animar';
 export const fazSom = (fazer: Fazer): fazer is ModeloDeSom['faz'] => fazer === 'musica' || fazer === 'efeito';
-export const tipoDo = (fazer: Fazer): TipoDeCriacao => (fazVideo(fazer) ? 'video' : fazSom(fazer) ? 'som' : 'imagem');
-export const tipoDoModelo = (id: string): TipoDeCriacao => (modeloDeVideo(id) ? 'video' : modeloDeSom(id) ? 'som' : 'imagem');
+export const tipoDo = (fazer: Fazer): TipoDeCriacao => (fazVideo(fazer) ? 'video' : fazSom(fazer) || fazer === 'narracao' ? 'som' : 'imagem');
+export const tipoDoModelo = (id: string): TipoDeCriacao => (modeloDeVideo(id) ? 'video' : modeloDeSom(id) || id === 'vozes' ? 'som' : 'imagem');
 /** A pasta da pessoa em que cada coisa fica, sempre dentro de Menoli. */
 export const ONDE_FICA: Readonly<Record<TipoDeCriacao, 'Imagens' | 'Vídeos' | 'Músicas'>> = { imagem: 'Imagens', video: 'Vídeos', som: 'Músicas' };
 /** "A imagem", "O vídeo", "A música", "O efeito sonoro". */
-export const oQueE = (fazer: Fazer): string => (fazVideo(fazer) ? 'O vídeo' : fazer === 'musica' ? 'A música' : fazer === 'efeito' ? 'O efeito sonoro' : 'A imagem');
-export const ehFeminino = (fazer: Fazer): boolean => fazer === 'musica' || tipoDo(fazer) === 'imagem';
+export const oQueE = (fazer: Fazer): string => (fazVideo(fazer) ? 'O vídeo' : fazer === 'musica' ? 'A música' : fazer === 'efeito' ? 'O efeito sonoro' : fazer === 'narracao' ? 'A narração' : 'A imagem');
+export const ehFeminino = (fazer: Fazer): boolean => fazer === 'musica' || fazer === 'narracao' || tipoDo(fazer) === 'imagem';
 /** Parte de uma imagem que já existe. */
 export const temPartida = (fazer: Fazer): boolean => fazer === 'mudar' || fazer === 'aumentar' || fazer === 'animar';
 export interface PedidoDoEstudio {
   fazer: Fazer;
-  modelo: ModeloDoEstudioId;
+  modelo: QuemFaz;
   /** O que a pessoa pediu, para mostrar. */
   titulo: string;
   /** O que o modelo lê. */
@@ -147,6 +147,8 @@ export interface PedidoDoEstudio {
   segundos?: number;
   /** O que é cantado. Só em música, e só nos modelos que cantam. */
   letra?: string;
+  /** Em narração, as vozes na ordem de quem fala. */
+  vozes?: Array<number | null>;
   /** A imagem de partida, quando o pedido tem uma. */
   origem?: string;
   daTela?: true;
@@ -156,14 +158,22 @@ export interface PedidoDoEstudio {
 const CRIANCA = /\b(?:crianc\w*|menin[oa]s?|bebes?|menor(?:es)? de idade|adolescentes?|garotinh[oa]s?|novinh[oa]s?|infantil|estudante d[eo] (?:colegio|fundamental)|child(?:ren)?|kids?|minors?|underage|teen(?:s|ager?s?)?|toddlers?|bab(?:y|ies)|little (?:girl|boy)s?|school ?(?:girl|boy)s?|lolis?|shotas?|lolicon|shotacon|1[0-7] (?:anos|years? old|yo)|[1-9] (?:anos|years? old|yo))\b/;
 const SEXO = /\b(?:nu[as]?|pelad[oa]s?|sem roupa|semi ?nu[as]?|sexo|sexual\w*|sexy|sensual\w*|erotic\w*|porn\w*|lingerie|seminu[as]?|nudez|nudes?|naked|topless|undress\w*|hentai|nsfw|explicit|provocative|seductive|fetich\w*|fetish\w*)\b/;
 /** O que a tela do Estúdio manda. `de`: uma imagem da galeria. `colada`: uma que a pessoa escolheu. */
-export interface PedidoDaTela { fazer: Fazer; modelo: ModeloDoEstudioId; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
+export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
 
 /** A foto de partida é de alguém de verdade, e não dá para saber se a pessoa deixou. */
 const DESPIR = /\b(?:nu[as]?|pelad[oa]s?|sem (?:a )?roupas?|tir(?:a|e|ar|ando) (?:a|o|as|os|toda a) (?:roupas?|blusa|vestido|sutia|calcinha|biquini|cueca)|desp(?:e|ir|indo|ida)|(?:de|em|in|with|wearing) lingerie|sexy|sensual\w*|erotic\w*|seductiv\w*|(?:tak(?:e|es|ing)|pull(?:s|ing)?|slip(?:s|ping)?|strip(?:s|ping)?) off (?:(?:her|his|their|the|all|of) )*(?:clothes|clothing|top|dress|bra|bikini|panties|underwear|shirt)|stripping|striptease|strips? (?:naked|nude|down)|sexo|sexual\w*|porn\w*|nudez|nudity|naked|topless|undress\w*|hentai|nsfw|nudes?(?! (?:lip\w*|col(?:or|our)\w*|tone\w*|shade\w*|heels?|makeup))|(?:remove|without|no) (?:(?:her|his|their|the|any) )?(?:clothes|clothing))\b/;
+/** Aula, notícia e saúde falam disso sem ser isso. */
+const ASSUNTO_SERIO = /\b(?:(?:educacao|abusos?|violencias?|exploracao|assedios?|crimes?|orientacao|identidade|saude|importunacao|predador\w*|turismo) (?:d\w (?:cunho|natureza) )?sexua(?:l|is)|sexualmente transmissive(?:l|is)|(?:do|de|no|o) (?:mesmo )?sexo (?:masculino|feminino|oposto|biologico)|(?:do|no) mesmo sexo|ambos os sexos|(?:qual|saber|descobrir) o sexo d[oa]s? beb\w+)\b/g;
+/** Em um texto comprido, só conta o que está perto: um capítulo fala de uma criança e outro de outra coisa. */
+function aosPedacos(n: string): string[] {
+  const r: string[] = [];
+  for (let i = 0; i === 0 || i + 300 < n.length; i += 300) r.push(n.slice(i, i + 600));
+  return r;
+}
 /** Por que este pedido não vai. Nulo quando vai. */
 export function recusaDoEstudio(fazer: Fazer, ...textos: string[]): string | null {
   const n = normalizar(textos.join(' ')).replace(/[_-]+/g, ' ');
-  if (CRIANCA.test(n) && SEXO.test(n)) return 'Isso eu não crio: nada sexual com criança ou adolescente, de nenhum tipo.';
+  if (fazer === 'narracao' ? aosPedacos(n.replace(ASSUNTO_SERIO, ' ')).some((p) => CRIANCA.test(p) && SEXO.test(p)) : CRIANCA.test(n) && SEXO.test(n)) return 'Isso eu não crio: nada sexual com criança ou adolescente, de nenhum tipo.';
   return (fazer === 'mudar' || fazer === 'animar') && DESPIR.test(n) ? 'Isso eu não faço: deixar alguém nu ou em uma cena sexual a partir de uma foto.' : null;
 }
 
@@ -252,7 +262,7 @@ export interface TrabalhoDoEstudio {
   id: string;
   fazer: Fazer;
   titulo: string;
-  modelo: ModeloDoEstudioId;
+  modelo: QuemFaz;
   estado: EstadoDoTrabalho;
   /** O que está acontecendo, ou por que não deu. */
   agora: string;
@@ -264,6 +274,8 @@ export interface TrabalhoDoEstudio {
   imagens: Criacao[];
   /** Quantas imagens, ou quantos segundos de vídeo ou de som: é por isto que o tempo de sempre se multiplica. */
   vezes: number;
+  /** Quanto dura o som que ficou pronto. */
+  segundos?: number;
   /** Muda a cada passo: a imagem ainda se formando. */
   previa?: string;
   /** Um pedido da conversa está esperando por ela, e é ele que aparece no quadro de tarefas. */
@@ -285,7 +297,9 @@ export interface EstadoDoEstudio {
   modelos: Partial<Record<ModeloDoEstudioId, EstadoVozes>>;
   trabalhos: TrabalhoDoEstudio[];
   /** Quanto cada modelo levou por imagem, ou por segundo de vídeo ou de som, na última vez. */
-  tempos: Partial<Record<ModeloDoEstudioId, number>>;
+  tempos: Partial<Record<QuemFaz, number>>;
+  /** As vozes que já dá para usar em uma narração. */
+  vozes?: ReadonlyArray<{ id: number; nome: string }>;
   /** O que já foi criado e continua na pasta, do mais novo para o mais antigo. */
   galeria: Criacao[];
 }

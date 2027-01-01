@@ -33,6 +33,7 @@ import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
 import { interpretarLeitura } from './leitura';
+import { interpretarNarracao } from './narracao';
 import { interpretarConsulta } from './consultas';
 import { interpretarPrevia } from './previa';
 import { interpretarAFundo } from './aFundo';
@@ -334,6 +335,9 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const roteiro = interpretarTeleprompter(texto);
   if (roteiro) return roteiro;
+
+  const narracao = interpretarNarracao(texto);
+  if (narracao) return narracao;
 
   const leitura = interpretarLeitura(texto);
   if (leitura) return leitura;

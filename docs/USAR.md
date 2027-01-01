@@ -36,6 +36,7 @@
 | "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
+| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF" | Grava com as vozes dele, em WAV e com a legenda: veja [Narração e podcast](#narração-e-podcast) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -1066,7 +1067,7 @@ Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para se
 
 ### Estúdio
 
-Ele cria imagens, vídeos, músicas e efeitos sonoros com modelos que rodam na sua máquina, sem conta e sem pagar por uso. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
+Ele cria imagens, vídeos, músicas, efeitos sonoros e narrações com modelos que rodam na sua máquina, sem conta e sem pagar por uso. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
 
 **Antes, baixe um modelo.** A aba **Modelos** mostra todos, do mais simples ao melhor, com o tamanho do download, o que dá para fazer com o resultado e se roda bem na sua máquina. Ele mede a placa de vídeo e a memória e indica um de cada tipo. Baixar é sempre com o seu clique, e dá para parar e continuar depois.
 
@@ -1120,6 +1121,25 @@ O primeiro download traz junto o programa que cria, menor que 50 MB. Os de som u
 - **Palavras na imagem:** diga o texto entre aspas ou "com a palavra", como em "cria um cartaz com a palavra ABERTO". Se o modelo da vez costuma errar letras e o FLUX.2 klein estiver baixado, ele usa o FLUX.2 e avisa. Se não estiver, sugere. Dizer o modelo no pedido vale mais. Na tela do Estúdio, o modelo só troca com o seu clique.
 - **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista. O de imagem, o de vídeo, o de música e o de efeito são escolhas separadas.
 - **Disco cheio:** em **Pasta dos modelos**, ponha o caminho de uma pasta em outro disco antes de baixar.
+
+#### Narração e podcast
+
+Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com as vozes do próprio Menoli. Não precisa de nenhum modelo do Estúdio: bastam as vozes, que você baixa em Configurações, na aba **Voz**.
+
+- **De um arquivo:** "narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma". Serve txt, md, csv, docx, pptx e pdf. O texto vai direto do arquivo para a voz: nenhuma IA recebe.
+- **Podcast:** "lê esse PDF e faz um podcast com duas vozes". Aqui a IA lê, escreve a conversa e manda gravar.
+- **Na tela do Estúdio:** escolha **Narração** e cole o texto. Para mais de uma voz, comece cada fala com o nome de quem fala, até 4 pessoas:
+
+  ```
+  Ana: Oi, gente! Hoje é sobre café.
+  Beto: E eu vim só pelo pão de queijo.
+  ```
+
+  Ele sugere uma voz para cada nome, e você troca na lista. Com vozes do mesmo modelo fica bem mais rápido, porque ele não precisa carregar outro a cada fala.
+- **O que não é dito:** marcações para quem grava, como "(risos)" e "[vinheta]".
+- **O que sai:** um WAV com as vozes na mesma altura e as pausas no lugar, e uma legenda **SRT** com o mesmo nome, que todo editor de vídeo e o YouTube abrem. Ficam em Músicas, na pasta Menoli.
+- **Tamanho:** até 40 mil letras por vez, perto de 45 minutos. De um texto maior, ele grava o começo e avisa.
+- **Placa de vídeo ocupada:** se já estiver antes de começar, ele usa uma voz leve e diz. Se um jogo ou uma gravação abrir no meio, ele espera e continua com a mesma voz. Só com vozes leves, não espera nada.
 
 **Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.
 

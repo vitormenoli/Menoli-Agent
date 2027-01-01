@@ -148,7 +148,7 @@ import { htmlDe, lerPagina, type Baixado } from '../nucleo/pagina';
 import { baixar } from './rede';
 import { CopiasDoProjeto } from './copiaDoProjeto';
 import { Copias, MAX_COPIA } from './copias';
-import { ferramentasDeArquivos, procurarNomes } from './ferramentas/arquivos';
+import { ferramentasDeArquivos, procurarNomes, textoPeloNome } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
 import { Entregas } from './entregas';
 import { ferramentaDeEntregar } from './ferramentas/entregar';
@@ -200,8 +200,9 @@ import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
 import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
+import { amostras, vozesProntas } from '../nucleo/narracao';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, vozLeveParecida, VOZES, type PacoteId } from '../nucleo/vozes';
-import { pcDeVerdade, VozEstudio } from './voz/estudio';
+import { abrirWav, pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
 import { Conversas, paraATela } from '../nucleo/conversas';
@@ -248,6 +249,8 @@ export interface Opcoes {
   olharEscritorioMs?: number;
   /** Só nos testes: o programa que cria imagem e a medida da placa. */
   estudio?: PartesDoEstudio['motor'];
+  /** Só nos testes: a voz que narra. */
+  narrar?: Partial<NonNullable<PartesDoEstudio['narrar']>>;
   /** Só nos testes: quem responde sobre o limite, no lugar dos programas de verdade. */
   limites?: Partial<Pick<LigacoesDosLimites, 'programa' | 'claude' | 'codex'>>;
   /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
@@ -658,7 +661,12 @@ export class Aplicativo {
     this.conversas.eventos.em('apagou', (id) => { this.andamento.esquecer(id); void this.repete.conferir(); });
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
+    const lerPeloNome = textoPeloNome(lugares, vista);
     this.atelie = new Estudio({
+      narrar: {
+        prontas: () => vozesProntas(this.vozes.estado().instaladas, new Set(PACOTES.map((p) => p.id).filter((id) => this.estudio[id].estado().instaladas))), deSempre: () => deposito.ler().config.voz.vozEmbutida,
+        podeUsar: (voz) => this.vozEstudio.podeUsar(voz), dizer: (texto, voz, sinal) => this.dizer(texto, voz, sinal), ler: (a, { sinal }) => lerPeloNome(a, deposito.ler().config, sinal, 'narra o'), ...o.narrar,
+      },
       config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),
       ia: () => { const id = this.semCensura.estado === 'ligado' ? SEM_CENSURA : deposito.ler().config.cerebro; try { return id === 'comandos' ? null : this.iaDoClique(id, 'traduzir').ia; } catch { return null; } },
@@ -1214,6 +1222,17 @@ export class Aplicativo {
     const embutida = this.falaNoPc() && this.vozes.estado().instaladas;
     if (embutida) try { this.motor.prepararFala(); } catch { /* sem os modelos, a tela já explica */ }
     this.vozEstudio.querer(embutida && this.temEstudio(voz.vozEmbutida) ? voz.vozEmbutida : null, voz.semprePronta);
+  }
+
+  /** Uma frase inteira, para juntar em um arquivo. A velocidade é a normal: a da conversa é gosto de quem ouve. */
+  private async dizer(texto: string, voz: number, sinal: AbortSignal): Promise<{ taxa: number; pcm: Int16Array }> {
+    if (!pacoteDaVoz(voz)) {
+      const { taxa, pcm } = abrirWav(await this.motor.falar(texto, voz - 1, 1));
+      return { taxa, pcm: amostras(pcm) };
+    }
+    const som = await this.vozEstudio.falar(comNomeFalado(texto), voz, sinal), partes: Uint8Array[] = [];
+    for await (const p of som.pedacos) partes.push(p);
+    return { taxa: som.taxa, pcm: amostras(Buffer.concat(partes)) };
   }
 
   /** Falso quando a voz de estúdio não pode falar agora; nada foi enviado ainda e a voz leve assume. */
