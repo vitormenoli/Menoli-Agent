@@ -54,7 +54,7 @@ services:
     environment:
       MENOLI_ENDERECO: ${MENOLI_ENDERECO:-localhost}
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
-    configs: [{ source: caddy, target: /etc/caddy/Caddyfile }]
+    configs: [{ source: "${MENOLI_CADDY:-dominio}", target: /etc/caddy/Caddyfile }]
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes: ["certificados:/data"]
     networks: [dentro, rua]
@@ -62,12 +62,29 @@ services:
     logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
 
 configs:
-  caddy:
+  # Com um domínio, ou só nesta rede.
+  dominio:
     content: |
       {
         admin off
       }
       {$$MENOLI_ENDERECO} {
+        encode zstd gzip
+        reverse_proxy porta:8080
+      }
+  # Sem domínio: o certificado é do próprio IP. Ele vale 6 dias e se renova sozinho.
+  ip:
+    content: |
+      {
+        admin off
+        default_sni {$$MENOLI_ENDERECO}
+      }
+      {$$MENOLI_ENDERECO} {
+        tls {
+          issuer acme {
+            profile shortlived
+          }
+        }
         encode zstd gzip
         reverse_proxy porta:8080
       }

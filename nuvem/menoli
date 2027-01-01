@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Cuida do Menoli neste servidor. Quem põe este arquivo aqui é o nuvem/instalar.sh.
+set -euo pipefail
+
+PASTA=${MENOLI_PASTA:-/opt/menoli}
+COPIAS=$PASTA/copias
+VOLUMES=(dados trabalho porta)
+
+ajuda() {
+  cat <<'FIM'
+  menoli codigo              um código para entrar com outro aparelho
+  menoli senha               esqueci a senha: tira todos os aparelhos e cria outra
+  menoli aparelhos           quem está dentro
+  menoli situacao            se está tudo no ar, e quanto usa
+  menoli atualizar           baixa a versão nova, e volta sozinho se ela não abrir
+  menoli endereco [NOVO]     mostra ou troca o endereço (um domínio, ou o IP)
+  menoli copia               guarda a memória, os arquivos e a senha em um arquivo só
+  menoli restaurar ARQUIVO   volta uma cópia
+  menoli registro            o que ele escreveu nas últimas horas
+  menoli parar | ligar       desliga e liga, sem apagar nada
+  menoli remover             tira o Menoli daqui. A memória só sai se você pedir
+FIM
+}
+falhou() { printf '\n  %s\n\n' "$*" >&2; exit 1; }
+diz() { printf '  %s\n' "$*"; }
+# O teclado, mesmo quando a entrada é outra coisa. Sem ninguém no terminal, a resposta é não.
+pergunta() { local r=''; if { true </dev/tty; } 2>/dev/null; then read -rp "  $1 " r </dev/tty || true; fi; printf '%s' "$r"; }
+confirma() { local r; r=$(pergunta "$1 (s/n)"); [[ ${r,,} == s || ${r,,} == sim ]]; }
+
+[[ ${1:-ajuda} =~ ^(ajuda|--ajuda|-h|--help)$ ]] && { printf '\n'; ajuda; printf '\n'; exit 0; }
+[[ $EUID -eq 0 ]] || falhou "Rode com sudo: sudo menoli $*"
+cd "$PASTA" 2>/dev/null || falhou "Não achei o Menoli em $PASTA."
+do_env() { sed -n "s/^$1=//p" .env | tail -n 1; }
+# Troca uma linha do .env sem mexer nas outras.
+por_env() {
+  local novo; novo=$(mktemp "$PASTA/.env.XXXXXX")
+  grep -v "^$1=" .env >"$novo" || true
+  printf '%s=%s\n' "$1" "$2" >>"$novo"
+  chmod 600 "$novo" && mv "$novo" .env
+}
+saudavel() {
+  local i
+  for ((i = 0; i < ${1:-60}; i += 2)); do
+    docker compose exec -T porta node -e "require('http').get({socketPath:'/ponte/menoli.sock',path:'/'},r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))" >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
+}
+# Baixa inteiro antes de rodar: um pedaço de instalador pode fazer meia instalação.
+instalador() {
+  local arquivo versao; arquivo=$(mktemp); versao=$(do_env MENOLI_VERSAO)
+  curl -fsSL "${MENOLI_ORIGEM:-https://raw.githubusercontent.com/vitormenoli/Menoli-Agent/${versao:-main}}/nuvem/instalar.sh" -o "$arquivo" || { rm -f "$arquivo"; falhou 'Não consegui baixar a versão nova. Confira a internet do servidor e tente de novo.'; }
+  MENOLI_VERSAO=${versao:-main} MENOLI_ATUALIZANDO=1 bash "$arquivo" && rm -f "$arquivo"
+}
+volumes_em() { local v; for v in "${VOLUMES[@]}"; do printf '%s\n' -v "menoli_$v:/c/$v"; done; }
+no_cofre() { local m; mapfile -t m < <(volumes_em); docker run --rm --user 0 --network none --entrypoint sh "${m[@]}" -v "$COPIAS:/copias" "$(do_env MENOLI_IMAGEM)" -c "$1"; }
+guardar() {
+  local nome=$1 deu=0
+  mkdir -p "$COPIAS" && chmod 700 "$COPIAS"
+  docker compose stop menoli porta >/dev/null 2>&1
+  # Sem o ponto de encontro dos dois contêineres, que não é arquivo de ninguém.
+  no_cofre "umask 077; tar -czf /copias/$nome.parte --exclude='*.sock' -C /c . && mv /copias/$nome.parte /copias/$nome" || deu=1
+  docker compose up -d >/dev/null 2>&1 || true
+  ((deu == 0)) || falhou 'Não consegui fazer a cópia. Nada foi mudado.'
+}
+
+case $1 in
+  codigo | senha | aparelhos) docker compose exec -T porta node dist-servidor/porta.js "$1" ;;
+  situacao)
+    printf '\n'; diz "Endereço: https://$(do_env MENOLI_ENDERECO)"
+    docker compose ps --format '{{.Service}}: {{.Status}}' | sed 's/^/  /'
+    mapfile -t la < <(docker compose ps -q)
+    printf '\n'; docker stats --no-stream --format '{{.Name}}: {{.MemUsage}}, processador {{.CPUPerc}}' "${la[@]}" | sed 's/^/  /'
+    printf '\n'; df -h "$PASTA" | awk 'NR==2 { print "  Disco: " $4 " livres de " $2 }'; printf '\n'
+    ;;
+  registro) docker compose logs --no-log-prefix --tail "${2:-200}" menoli porta ;;
+  parar) docker compose stop >/dev/null 2>&1; diz 'Parei. Lembretes e rotinas não saem enquanto ele estiver parado. Para voltar: menoli ligar' ;;
+  ligar) docker compose up -d >/dev/null 2>&1; if saudavel; then diz "Está no ar: https://$(do_env MENOLI_ENDERECO)"; else falhou 'Ele não abriu. Veja o motivo com: menoli registro'; fi ;;
+  atualizar)
+    diz 'Procurando a versão nova.'
+    instalador
+    ;;
+  endereco)
+    [[ -n ${2:-} ]] || { diz "https://$(do_env MENOLI_ENDERECO)"; exit 0; }
+    MENOLI_ENDERECO=$2 MENOLI_SO_ENDERECO=1 instalador
+    ;;
+  copia | backup)
+    nome="menoli-$(date +%Y-%m-%d-%H%M%S).tar.gz"
+    diz 'Fazendo a cópia. Ele para por alguns segundos.'
+    guardar "$nome"
+    printf '\n'; diz "Cópia em $COPIAS/$nome ($(du -h "$COPIAS/$nome" | cut -f1))."
+    diz 'Dentro dela estão a sua memória e as suas chaves de IA. Guarde em um lugar só seu, fora deste servidor.'; printf '\n'
+    ;;
+  restaurar)
+    arquivo=${2:-}
+    [[ -f $arquivo ]] || arquivo=$COPIAS/${2:-}
+    [[ -n ${2:-} && -f $arquivo ]] || falhou 'Diga qual arquivo: menoli restaurar ARQUIVO'
+    arquivo=$(realpath "$arquivo")
+    tar -tzf "$arquivo" ./dados/ ./porta/ >/dev/null 2>&1 || falhou 'Esse arquivo não é uma cópia do Menoli, ou está estragado. Nada foi mudado.'
+    confirma 'Isto troca a memória, os arquivos e a senha de agora pelos da cópia. Continuar?' || falhou 'Tudo bem, nada foi mudado.'
+    antes="antes-de-restaurar-$(date +%Y-%m-%d-%H%M%S).tar.gz"
+    guardar "$antes"
+    diz "O que estava aqui ficou em $COPIAS/$antes."
+    cp "$arquivo" "$COPIAS/.voltando.tar.gz"
+    docker compose stop menoli porta >/dev/null 2>&1
+    # shellcheck disable=SC2016 # Quem troca o $v é o sh de dentro do contêiner.
+    # Primeiro abre tudo ao lado. Só depois de dar certo é que o de agora sai.
+    if no_cofre 'set -e; for v in dados trabalho porta; do rm -rf /c/$v/.novo; mkdir /c/$v/.novo; tar -xzf /copias/.voltando.tar.gz -C /c/$v/.novo --strip-components=2 ./$v; done; for v in dados trabalho porta; do find /c/$v -mindepth 1 -maxdepth 1 ! -name .novo -exec rm -rf {} +; find /c/$v/.novo -mindepth 1 -maxdepth 1 -exec mv {} /c/$v/ \;; rmdir /c/$v/.novo; done'; then certo=1; else certo=0; fi
+    rm -f "$COPIAS/.voltando.tar.gz"
+    docker compose up -d >/dev/null 2>&1
+    ((certo)) || falhou "Não consegui voltar a cópia. Para deixar como estava: menoli restaurar $antes"
+    saudavel || falhou 'Os arquivos voltaram, mas ele não abriu. Veja o motivo com: menoli registro'
+    diz 'Pronto. Entre de novo com a senha que valia na época da cópia.'
+    ;;
+  remover)
+    confirma 'Tirar o Menoli deste servidor?' || falhou 'Tudo bem, ele continua aqui.'
+    apagar=0
+    if [[ $(pergunta 'Apagar também a memória, os arquivos e as senhas? Isso não tem volta. Escreva "apagar tudo", ou aperte Enter para guardar:') == 'apagar tudo' ]]; then apagar=1; fi
+    if ((apagar)); then docker compose down --volumes --remove-orphans; else docker compose down --remove-orphans; fi
+    docker image rm "$(do_env MENOLI_IMAGEM)" menoli-agent:anterior >/dev/null 2>&1 || true
+    rm -f /usr/local/bin/menoli
+    if ((apagar)); then
+      rm -f "$PASTA"/{compose,coolify,atras}.yml "$PASTA/.env"
+      diz "Tirei tudo. As cópias que você fez continuam em $COPIAS."
+    else diz 'Tirei o programa. A memória e os arquivos ficaram guardados, e voltam se você instalar de novo.'; fi
+    ;;
+  *) printf '\n'; diz "Não conheço \"$1\"."; printf '\n'; ajuda; printf '\n'; exit 2 ;;
+esac
