@@ -1133,7 +1133,7 @@ Eu guardo uma ficha de quem você conhece: nome, apelidos, quem é, contato, ani
 - **Duas pessoas com o mesmo nome:** eu pergunto qual.
 - **Um nome novo precisa de letra maiúscula** quando você escreve. "Combinei com o cliente" não cria ninguém.
 - **Só entra o que você conta.** Se a ideia é da IA, ou se a conversa tem algo de um site, e-mail ou arquivo, aparece um cartão antes, mesmo com o "Acesso total".
-- **O que vai para a IA:** a ficha de quem você citou no pedido, uma por vez. As outras não saem daqui. No modo sem censura, nenhuma.
+- **O que vai para a IA:** a ficha de quem você citou no pedido, uma por vez. No bom dia e na ronda vai só o aniversário e o combinado do dia. O resto não sai daqui. No modo sem censura, nenhuma.
 - **No backup** elas vão junto. As de um arquivo de fora chegam marcadas, e a IA só lê depois que você abre, confere e salva.
 
 ### Ele confere o que sai do PC
