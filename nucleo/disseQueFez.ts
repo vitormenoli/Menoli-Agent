@@ -12,6 +12,10 @@ const SOBRE_ANTES = /\b(?:voce|vc|ja|que|quando|onde|quem)\b[^.!]*\b(?:fez|mudou
 
 /** Pedidos que só uma ferramenta resolve, ditos do jeito que for. */
 const PEDE = /\b(?:guard[ae]|anot[ae]|lembr[ae]|memoriz[ae]|registr[ae]|salv[ae]|poe|bot[ae]|coloc[ae]|mud[ae]|troc[ae]|troque|vir[ae]|ajust[ae]|aument[ae]|diminui|diminua|abaix[ae]|baix[ae]|reduz|lig[ae]|ligue|deslig[ae]|desligue|ativ[ae]|desativ[ae]|abr[ae]|abre|fech[ae]|apag[ae]|apague|tir[ae]|remov[ae]|mov[ae]|marc[ae]|marque|agend[ae]|cancel[ae]|adicion[ae]|minimiz[ae]|maximiz[ae]|renomei[ae]|(?:mudar|trocar|guardar|anotar|abrir|fechar|ligar|desligar|colocar|aumentar|diminuir|abaixar|baixar|apagar|marcar|agendar|salvar)|da uma (?:maneirada|abaixada|aumentada|arrumada|baixada)|cri[ae] (?:uma? )?(?:nova? )?(?:tarefa|lembrete|pasta|arquivo|rotina|compromisso|nota)|quer(?:o|ia) (?:que )?(?:voce|te ver))\b/;
+/** "Cria um miniapp de cronômetro": só fica pronto com a ferramenta. */
+const PEDE_CRIAR = /\b(?:cri[ae]|faz|faca|mont[ae]|quero|preciso de|ger[ae]|inventa)\b(?: \w+){0,4} (?:mini ?apps?|aplicativo|app|cronometro|pomodoro|calculadora|placar|contador|joguinho|painel|caderno|baralho|cartoes|habilidade|agente|rotina|lembrete|tarefa|nota)\b/;
+/** "Já está na lista com o nome Cronômetro", sem ter criado nem olhado a lista. */
+const DISSE_QUE_TEM = /(?<!\bnao )\b(?:ja (?:esta|ta|ficou|existe|tem|foi (?:criad|feit|adicionad|salv)[oa])|(?:esta|ta|ficou|foi) (?:agora )?(?:(?:n?a|em) (?:sua )?(?:lista|tela)|nos? (?:seus )?miniapps?|pront[oa]|criad[oa]))\b/;
 /** "Roda o npm test de novo": sem rodar agora, o resultado que ele conta é o da vez passada. */
 const PEDE_RODAR = /^(?:por favor |agora |entao |menoli )*(?:rod[ae]|execut[ae]|compil[ae]|test[ae])\b/;
 const RODOU = /\b(?:rodou|rodaram|executou|compilou|passou|passaram|falhou|falharam|codigo \d+)\b/;
@@ -35,6 +39,7 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
   if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
   if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
   if (PEDE_RODAR.test(p) && RODOU.test(r) && !NAO_DISSE.test(r)) return true;
+  if (p.length <= CURTA && PEDE_CRIAR.test(p) && !PERGUNTA.test(p) && DISSE_QUE_TEM.test(r) && !NAO_DISSE.test(r)) return true;
   const pediu = p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r);
   // 'Pronto. O título ficou "Vantagens"': com um arquivo no pedido, as aspas são do que ele diz que mudou.
   if (pediu && /[\w)-]\.[a-z]{2,4}\b/.test(p) && /\b(?:pronto|prontinho|ficou|ficaram)\b/.test(r)) return true;
@@ -65,7 +70,7 @@ export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizen
 
 const AFIRMOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:${FEITOS})\\b[^.!?\\n]{0,60}\\b(?:tarefas?|lembretes?|compromissos?|agenda|rotinas?|(?:n?a|sua) lista|lista de (?:compras|tarefas)|arquivos?|pastas?|notas?)\\b`);
 /** "Marquei a tarefa como feita" fala de uma coisa do app, e sem ferramenta é mentira. "Anotei mentalmente" não é. */
-export const afirmouQueFez = (resposta: string): boolean => AFIRMOU.test(normalizar(resposta));
+export const afirmouQueFez = (resposta: string): boolean => { const r = normalizar(resposta); return AFIRMOU.test(r) || DISSE_QUE_TEM.test(r); };
 
 /** Contou o resultado de um comando que não rodou neste pedido. */
 export const contouQueRodou = (resposta: string, pedido: string): boolean => PEDE_RODAR.test(normalizar(pedido).trim()) && disseQueFez(resposta, pedido);

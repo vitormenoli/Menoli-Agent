@@ -190,11 +190,27 @@ Regras:
 Responda só com este JSON, sem nada antes ou depois: {"titulos":[""],"descricao":"","hashtags":[""],"marcadores":[""],"comentario":""}`;
 
 /** O primeiro objeto inteiro da resposta. Cerca, conversa em volta e vírgula sobrando não atrapalham. */
+/** Modelo pequeno esquece as aspas em uma lista: ["hashtags": [computador, backup]]. Só mexe no que está fora de aspas. */
+function comAspas(t: string): string {
+  let r = '', em: string[] = [];
+  for (let i = 0; i < t.length;) {
+    const c = t[i]!;
+    if (c === '"') { let f = i + 1; while (f < t.length && t[f] !== '"') f += t[f] === '\\' ? 2 : 1; r += t.slice(i, f + 1); i = f + 1; continue; }
+    if (c === '[' || c === '{') em.push(c); else if (c === ']' || c === '}') em.pop();
+    if (/[\s,:[\]{}]/.test(c) || em.at(-1) !== '[') { r += c; i++; continue; }
+    const solto = /^[^,[\]{}"\n]+/.exec(t.slice(i))?.[0];
+    if (!solto) { r += c; i++; continue; }
+    r += /^(?:-?\d+(?:\.\d+)?|true|false|null)\s*$/.test(solto) ? solto : JSON.stringify(solto.trim());
+    i += solto.length;
+  }
+  return r;
+}
 export function lerObjeto(texto: string): Record<string, unknown> | null {
   const de = texto.indexOf('{'), ate = texto.lastIndexOf('}');
   if (de < 0 || ate <= de) return null;
   const cru = texto.slice(de, ate + 1);
-  for (const t of [cru, cru.replace(/,\s*([}\]])/g, '$1')]) try { const o: unknown = JSON.parse(t); if (o && typeof o === 'object' && !Array.isArray(o)) return o as Record<string, unknown>; } catch { /* tenta o outro jeito */ }
+  const semSobra = (t: string): string => t.replace(/,\s*([}\]])/g, '$1');
+  for (const t of [cru, semSobra(cru), semSobra(comAspas(cru))]) try { const o: unknown = JSON.parse(t); if (o && typeof o === 'object' && !Array.isArray(o)) return o as Record<string, unknown>; } catch { /* tenta o outro jeito */ }
   return null;
 }
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : []);
@@ -240,7 +256,9 @@ export async function escreverTextos(ia: Provedor, frases: readonly Frase[], dur
   }
   const capitulos = arrumarCapitulos(crus, dura), material = partes.length === 1 ? partes[0]! : [...resumos.map((r, i) => `Parte ${i + 1}: ${r}`), ...capitulos.map((c) => `${relogio(c.de)} ${c.titulo}`)].join('\n').slice(0, max);
   if (!material) throw erro ?? new Error('sem resposta');
-  const o = lerObjeto(await perguntarIa(ia, SISTEMA_DOS_TEXTOS, `<video>\n${material}\n</video>`, sinal));
+  const pedirTextos = async (): Promise<Record<string, unknown> | null> => { const o = lerObjeto(await perguntarIa(ia, SISTEMA_DOS_TEXTOS, `<video>\n${material}\n</video>`, sinal)); return o && (lista(o.titulos).length || typeof o.descricao === 'string') ? o : null; };
+  // Modelo pequeno às vezes erra o formato uma vez.
+  const o = await pedirTextos() ?? await pedirTextos();
   andou?.(1);
   const titulos = unicos(lista(o?.titulos).map((t) => umaLinha(typeof t === 'string' ? semLink(t).replace(/[<>]/g, '') : '', 100))).slice(0, 5), descricao = typeof o?.descricao === 'string' ? semLink(o.descricao.replace(/[<>]/g, '').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n')).slice(0, 2000) : '';
   if (!titulos.length && !descricao) throw new Error('resposta vazia');

@@ -6,7 +6,7 @@ import { esquema } from '../nucleo/esquema';
 import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
-import { contarRecados, lerRecado, MAX_RECADOS } from '../nucleo/recados';
+import { contarRecados, lerRecado, MAX_RECADOS, refaz } from '../nucleo/recados';
 
 describe('o que é sobre o trabalho de agora', () => {
   it('correções e acréscimos', () => {
@@ -79,6 +79,21 @@ describe('acrescentar no meio do trabalho', () => {
     expect(pedidos[1]!.mensagens.slice(-2)).toEqual([{ papel: 'assistente', texto: 'Notas.', chamadas: [] }, { papel: 'usuario', texto: contarRecados(['e em inglês']) }]);
   });
 
+  it('"na verdade, em inglês" no fim da resposta: fica só a nova, e ela precisa vir inteira', async () => {
+    expect([refaz('Na verdade faz em inglês'), refaz('e coloca o telefone'), refaz('também quero a data')]).toEqual([true, false, false]);
+    const ingles = 'Dear Marina, thank you for the meeting. See you on Friday.';
+    for (const novas of [[ingles], ['Troquei.', ingles], ['Ok.', 'Hi, Marina.']]) {
+      saidas = []; pedidos = []; soltar = [];
+      assistente = criar();
+      roda = (_, n) => (n === 1 ? espera() : diz(novas[n - 2]!));
+      const vai = assistente.falar('a', 'escreve um e-mail para a Marina');
+      await esperar(1);
+      assistente.juntar('na verdade faz em inglês');
+      soltar[0]!(diz('Querida Marina, obrigado pela reunião. Até sexta.'));
+      await vai;
+      expect([respostas().at(-1)!.texto, pedidos.length]).toEqual([novas.at(-1), novas.length + 1]);
+    }
+  });
   it('falar "aliás" junta; outro pedido troca', async () => {
     roda = (_, n) => (n === 1 ? espera() : diz('Pronto.'));
     const vai = assistente.falar('a', 'resume o arquivo de notas para mim');

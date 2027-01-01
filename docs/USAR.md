@@ -644,7 +644,7 @@ Um miniapp é uma telinha só sua, para o que você usa sempre: pomodoro, contro
 | "meus miniapps", ou `/miniapps` | A lista, em **Acompanhar**, na aba **Miniapps**, com ideias para começar |
 | "apaga o miniapp pomodoro" | Sai da lista com o que ele guardava. O arquivo continua na pasta, e "desfaz" traz tudo de volta |
 
-- **Confere antes de abrir.** Se a página tem um erro que impede ela de funcionar, a IA arruma primeiro. Se nem assim der certo, ele diz qual é o defeito, em vez de dizer que está pronto.
+- **Confere antes de abrir.** Ele abre a página escondida por uns 3 segundos, clica no botão de começar e olha se alguma coisa anda. Se não funciona, a IA arruma primeiro. Se nem assim der certo, ele diz qual é o defeito, em vez de dizer que está pronto.
 - **Sempre dá para ler.** Se a IA escrever letra escura em fundo escuro, ele troca a cor dela na hora.
 - **Ele roda preso**, como a [prévia](#prévia-de-páginas): sem acesso ao PC, e sem internet até você clicar em Deixar.
 - **Ele pode perguntar para a sua IA**, e só depois de você clicar em Deixar. A IA recebe só o texto que ele mandar, sem a sua memória, sem a conversa e sem poder fazer nada. São até 30 perguntas por hora, e gastam o uso da sua IA. Para cortar, clique em **IA** no cartão dele, na lista.
@@ -1241,7 +1241,7 @@ Foto é com [Editar imagens](#editar-imagens), que também muda o formato e o ta
 Para uma reunião, aula, entrevista, podcast ou mensagem de voz que já está gravada. "Transcreve o último áudio", "faz as notas da reuniao.m4a" ou "resume a gravação da aula e separa o que eu preciso fazer". Ele ouve o arquivo no seu computador e entrega:
 
 - **O resumo,** com os pontos principais e a hora em que cada um aparece.
-- **As decisões, as tarefas e o que ficou sem resposta.** Cada tarefa tem o botão **Criar tarefa** e, quando alguém disse um prazo, **Criar lembrete**. "Amanhã", dito na gravação, é contado a partir da data do arquivo. Nada entra na sua lista sem você clicar ou pedir.
+- **As decisões, as tarefas e o que ficou sem resposta.** Cada tarefa tem o botão **Criar tarefa** e, quando alguém disse um prazo, **Criar lembrete**. Dono e prazo só aparecem se foram ditos junto da tarefa. "Amanhã", dito na gravação, é contado a partir da data do arquivo. Nada entra na sua lista sem você clicar ou pedir.
 - **Tudo o que foi dito,** em parágrafos com a hora. Uma mensagem curta aparece inteira na conversa.
 - **Um documento do Word** com tudo isso, na pasta Menoli: dentro de Músicas se for áudio, dentro de Vídeos se for vídeo.
 

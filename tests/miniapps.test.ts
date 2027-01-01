@@ -172,6 +172,14 @@ describe('no disco', () => {
     expect(r.paraIa).toContain('não diga que está pronto');
     await expect(pede('outro pedido')).rejects.toThrow('Não criei');
   });
+  it('a página que abre mas não anda também volta, e só a da IA é testada', async () => {
+    const provar = vi.fn(async (html: string) => (html.includes('anda') ? [] : ['Cliquei em "Iniciar" e o relógio ficou parado em 00:00.']));
+    f = Object.fromEntries(ferramentasDeMiniapps(miniappsNoDisco({ deposito, lugares: new Lugares(casa, [], false), previas, guardado, provar, criados: () => [], lixeira: async () => undefined, emitir: () => undefined })).map((x) => [x.nome, x]));
+    await expect(fazer('criar_miniapp', { nome: 'Relógio', html: '<b>00:00</b>' }, { origem: 'ia', pedido: 'faz um relógio' })).rejects.toThrow('- Cliquei em "Iniciar" e o relógio ficou parado em 00:00.');
+    expect((await fazer('criar_miniapp', { nome: 'Relógio', html: '<b>anda</b>' }, { origem: 'ia', pedido: 'faz um relógio' })).texto).toContain('está pronto');
+    await fazer('criar_miniapp', { nome: 'Meu', html: '<b>00:00</b>' });
+    expect(provar).toHaveBeenCalledTimes(2);
+  });
   it('o que a IA cria aparece pela resposta, e não por cima do que a pessoa faz', async () => {
     await fazer('criar_miniapp', { nome: 'Placar', html: '<b>1</b>' }, { origem: 'ia' });
     expect(emitiu).toEqual([]);

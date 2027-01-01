@@ -31,6 +31,21 @@ describe('as notas de uma gravação', () => {
     expect([ehPortugues(REUNIAO), ehPortugues(ingles)]).toEqual([true, false]);
     expect((await escreverNotas(ia(() => JSON.stringify({ resumo: 'x', pontos: [{ linha: 1, texto: 'Entregar a capa antes de sexta.' }], decisoes: [], tarefas: [], duvidas: [] })), ingles, 60_000, sinal)).pontos).toEqual([{ de: 0, texto: 'Entregar a capa antes de sexta.' }]);
   });
+  const CONVERSA = ['Oi, Ana. Oi, Beto.', 'Vamos falar da planilha de custos da loja.', 'Ela está com os preços de dezembro ainda.', 'Beto, você atualiza a planilha de custos até quarta?', 'Atualizo sim, em dois dias eu mando.', 'Ana, e o fornecedor das caixas?', 'Eu ligo para o fornecedor amanhã às dez.', 'Ótimo.', 'A gente ficou duas semanas esperando a resposta deles.', 'Que demora.', 'E quem paga o frete da troca, a loja ou o cliente?', 'Isso eu não sei responder agora.', 'Então fica decidido que o desconto vai até o dia quinze.'].map((t, i) => frase(t, i * 5));
+  const notas = (extra: object, max = 7000) => escreverNotas(ia(() => JSON.stringify({ resumo: 'Custos da loja.', pontos: [], decisoes: [], tarefas: [], duvidas: [], ...extra })), CONVERSA, max, sinal);
+  it('com um modelo pequeno, o dono e o prazo só ficam quando foram ditos junto da tarefa', async () => {
+    const certas = [{ texto: 'Atualizar a planilha de custos', quem: 'Beto', prazo: 'quarta' }, { texto: 'Ligar para o fornecedor das caixas', quem: 'Ana', prazo: 'amanhã às dez' }];
+    expect((await notas({ tarefas: certas })).tarefas).toEqual(certas);
+    const trocadas = [{ texto: 'Atualizar a planilha de custos', quem: 'Ana', prazo: 'duas semanas' }, { texto: 'Ligar para o fornecedor das caixas', quem: 'Beto', prazo: '' }];
+    expect((await notas({ tarefas: trocadas })).tarefas).toEqual([{ texto: 'Atualizar a planilha de custos', quem: '', prazo: '' }, { texto: 'Ligar para o fornecedor das caixas', quem: '', prazo: '' }]);
+  });
+  it('com um modelo pequeno, a decisão que juntou pedaços de cantos diferentes sai', async () => {
+    expect((await notas({ decisoes: ['O desconto vai até o dia quinze.', 'Beto deve descobrir quem paga o frete da troca.'] })).decisoes).toEqual(['O desconto vai até o dia quinze.']);
+    expect((await notas({ decisoes: ['Beto deve descobrir quem paga o frete da troca.'] }, 60_000)).decisoes).toHaveLength(1);
+  });
+  it('o ponto com uma linha que não existe vai para onde as palavras dele foram ditas', async () => {
+    expect((await notas({ pontos: [{ linha: 84, texto: 'O fornecedor das caixas demorou duas semanas para dar a resposta.' }, { linha: 73, texto: 'O desconto vai até o dia quinze.' }] })).pontos.map((p) => p.de)).toEqual([40, 60]);
+  });
   it('a gravação comprida vai em partes e os resumos viram um', async () => {
     const longa = Array.from({ length: 60 }, (_, i) => frase(`Na parte ${i} a gente falou do contrato da gráfica com calma.`, i * 10));
     const x = ia((t) => (t.includes('<partes>') ? 'Um resumo só.' : JSON.stringify({ resumo: `Resumo ${x.pedidos.length}`, pontos: [], decisoes: [], tarefas: [], duvidas: [] })));

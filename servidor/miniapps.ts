@@ -106,7 +106,7 @@ export const espiaoDoMiniapp = (guardado: Record<string, string>): string => `((
 `;
 
 /** O que as ferramentas precisam do disco e da janela. */
-export function miniappsNoDisco(o: { deposito: Deposito; lugares: Lugares; previas: Previas; guardado: GuardadoDosMiniapps; criados: (busca: string) => string[]; lixeira: (c: string[]) => Promise<void>; emitir: (m: DoServidor) => void }): PartesDosMiniapps {
+export function miniappsNoDisco(o: { deposito: Deposito; lugares: Lugares; previas: Previas; guardado: GuardadoDosMiniapps; criados: (busca: string) => string[]; lixeira: (c: string[]) => Promise<void>; emitir: (m: DoServidor) => void; provar?: PartesDosMiniapps['provar'] }): PartesDosMiniapps {
   const { deposito, lugares, previas } = o;
   const achar = acharPaginas(o), acesso = (): Config => deposito.ler().config;
   const abrir = async (m: Miniapp): Promise<void> => {
@@ -114,7 +114,7 @@ export function miniappsNoDisco(o: { deposito: Deposito; lugares: Lugares; previ
     o.emitir({ tipo: 'previa', id: '', previa: await previas.abrir(caminho), abrir: true });
   };
   return {
-    deposito, guardado: o.guardado, abrir, defeitos: defeitosDaPagina, mostrar: () => o.emitir({ tipo: 'acompanhar', ver: 'miniapps' }),
+    deposito, guardado: o.guardado, abrir, defeitos: defeitosDaPagina, ...(o.provar ? { provar: o.provar } : {}), mostrar: () => o.emitir({ tipo: 'acompanhar', ver: 'miniapps' }),
     existe: async (arquivo) => stat(arquivo).then((e) => e.isFile(), () => false),
     escrever: async (nome, html) => {
       // Com só algumas pastas liberadas, Documentos pode não ser uma delas.

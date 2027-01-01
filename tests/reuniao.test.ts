@@ -9,7 +9,7 @@ import WebSocket from 'ws';
 import { interpretar } from '../nucleo/intencoes';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import {
-  acharReuniao, arquivosDaReuniao, cercar, destinoDaTarefa, ehRepetida, emPartes, interpretarReuniao, lerNomeDeReuniao, lerResumo, MAX_REUNIAO, ordemFalada, parteDoArquivo, Reuniao, resumirReuniao, soOQueFoiDito,
+  acharReuniao, arquivosDaReuniao, cercar, comoTarefa, destinoDaTarefa, ehRepetida, emPartes, interpretarReuniao, lerNomeDeReuniao, lerResumo, MAX_REUNIAO, ordemFalada, parteDoArquivo, Reuniao, resumirReuniao, soOQueFoiDito,
   type Fala, type ResumoDaReuniao,
 } from '../nucleo/reuniao';
 import { Aplicativo } from '../servidor/aplicativo';
@@ -184,6 +184,7 @@ describe('resumo', () => {
   it('tarefa com dia que ainda vem vira lembrete, e o dia conta da reunião', () => {
     const reuniao = new Date(2026, 11, 29, 9);
     expect(destinoDaTarefa(RESUMO.tarefas[0]!, reuniao, new Date(2026, 11, 29, 10))).toMatchObject({ acao: 'criar_lembrete', args: { texto: 'Comprar as cadeiras (Clara)' } });
+    expect(comoTarefa({ texto: 'Ligar', quem: 'Clara', prazo: 'amanhã às 10h' }, new Date(2026, 11, 29, 10), new Date(2026, 11, 29, 11))).toBe('Ligar (Clara), prazo: quarta-feira, 30 de dezembro às 10:00');
     expect(destinoDaTarefa({ texto: 'Ligar', quem: 'Você', prazo: '' }, reuniao, reuniao)).toEqual({ acao: 'criar_tarefa', args: { texto: 'Ligar' } });
     expect(destinoDaTarefa({ texto: 'Ligar', quem: '', prazo: 'quando der' }, reuniao, reuniao)).toEqual({ acao: 'criar_tarefa', args: { texto: 'Ligar, prazo: quando der' } });
   });

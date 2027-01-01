@@ -197,6 +197,10 @@ function bordas(frases: readonly Frase[], i: number, j: number, fim: number): Pe
   return [Math.max(0, Math.min(frases[i]!.de, Math.max(antes, frases[i]!.de - ANTES_S))), Math.max(frases[j]!.ate, Math.min(depois - 0.02, frases[j]!.ate + DEPOIS_S))];
 }
 
+/** "Três." ou "E outra coisa." no fim de um corte: é o começo da próxima ideia, e deixa quem vê esperando. */
+const PENDURADA = /^(?:(?:e|mas|entao|bom|agora|ai|numero|ponto|item|a|o) )*(?:um|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|\d{1,2}|primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|e|mas|entao|bom|agora|outra coisa|proxim[oa])$/;
+const pendurada = (texto: string): boolean => PENDURADA.test(normalizar(texto).replace(/[^a-z0-9]+/g, ' ').trim());
+
 export interface Corte { de: number; ate: number; titulo: string; descricao: string }
 /** Os melhores, sem um repetir pedaço do outro e com um tamanho que funciona. A IA erra a conta dos segundos, então quem acerta é aqui. */
 export function escolherCortes(momentos: readonly Momento[], frases: readonly Frase[], quantos: number, dura: number, comPausas = false): Corte[] {
@@ -209,6 +213,7 @@ export function escolherCortes(momentos: readonly Momento[], frases: readonly Fr
     // Curto demais: conta mais um pouco do que vem depois, se ainda for a mesma conversa.
     while (quanto(i, j) < CURTO_S && livre(j + 1) && frases[j + 1]!.de - frases[j]!.ate < 4 && quanto(i, j + 1) <= LONGO_S) j++;
     while (quanto(i, j) < CURTO_S && livre(i - 1) && frases[i]!.de - frases[i - 1]!.ate < 4 && quanto(i - 1, j) <= LONGO_S) i--;
+    while (j > i && pendurada(frases[j]!.texto) && quanto(i, j - 1) >= 5) j--;
     const total = quanto(i, j), minhas = Array.from({ length: j - i + 1 }, (_, k) => i + k);
     if (total < 5 || total > LONGO_S + 30 || minhas.some((k) => usadas.has(k))) continue;
     for (const k of minhas) usadas.add(k);

@@ -14,6 +14,7 @@ import type { DoServidor } from '../nucleo/protocolo';
 import { ferramentasDePrevia } from '../servidor/ferramentas/previa';
 import { Lugares } from '../servidor/lugares';
 import { comEspiao, ESPIAO, Previas } from '../servidor/previa';
+import { PROVA, ProvaDePaginas } from '../servidor/provaDaPagina';
 
 let pasta: string;
 let casa: Server;
@@ -102,6 +103,34 @@ describe('uma página do disco', () => {
     expect(comEspiao('<p>oi', '/x.js')).toBe('<script src="/x.js"></script><p>oi');
     expect(comEspiao('<html><header>a</header>', '/x.js')).toBe('<script src="/x.js"></script><html><header>a</header>');
   });
+});
+
+describe('o teste escondido', () => {
+  const sinal = new AbortController().signal;
+  it('a janela abre a página presa, conta o que viu, e depois ela some', async () => {
+    const saiu: DoServidor[] = [], provas = new ProvaDePaginas({ previas, emitir: (m) => saiu.push(m), temTela: () => true }), vai = provas.provar('<html><head></head><body>oi</body></html>', sinal), { id } = saiu[0] as { id: string };
+    const r = await pedir(`/previa/${id}/prova.html`), espiao = await pedir(`/previa/${id}/~espiao.js`);
+    expect(r.texto).toBe(`<html><head><script src="/previa/${id}/~espiao.js"></script></head><body>oi</body></html>`);
+    expect(String(r.cab['content-security-policy'])).toMatch(/^sandbox allow-scripts/);
+    expect(String(r.cab['content-security-policy'])).not.toMatch(/allow-same-origin|https:/);
+    expect(espiao.texto.endsWith(PROVA)).toBe(true);
+    expect((await pedir(`/previa/${id}/index.html`)).status).toBe(404);
+    provas.receber('outro', ['x']);
+    provas.receber(id, ['parou\n\u0007aqui', 3, 'x'.repeat(900), 'c', 'd']);
+    expect((await vai).map((x) => x.slice(0, 20))).toEqual(['parou aqui', 'x'.repeat(20), 'c']);
+    expect((await pedir(`/previa/${id}/prova.html`)).status).toBe(404);
+    expect(saiu.at(-1)).toEqual({ tipo: 'provar_pagina', id, acabou: true });
+  });
+  it('sem janela, ou sem resposta, não há defeito para contar', async () => {
+    const saiu: DoServidor[] = [];
+    expect(await new ProvaDePaginas({ previas, emitir: (m) => saiu.push(m), temTela: () => false }).provar('x', sinal)).toEqual([]);
+    expect(saiu).toEqual([]);
+    expect(await new ProvaDePaginas({ previas, emitir: (m) => saiu.push(m), temTela: () => true, prazoMs: 10 }).provar('x', sinal)).toEqual([]);
+    const corte = new AbortController(), vai = new ProvaDePaginas({ previas, emitir: () => undefined, temTela: () => true }).provar('x', corte.signal);
+    corte.abort();
+    expect(await vai).toEqual([]);
+  });
+  it('o código do teste abre', () => { expect(() => new Function(PROVA)).not.toThrow(); });
 });
 
 describe('pedir para ver', () => {

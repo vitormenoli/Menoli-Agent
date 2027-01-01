@@ -336,6 +336,7 @@ export function acharReuniao(todas: readonly ArquivoDeReuniao[], qual: string, a
 
 /** Modelo do PC costuma ter pouco espaço de leitura. */
 export const pedacoPara = (nuvem: boolean): number => (nuvem ? 60_000 : 7_000);
+const ehPouco = (max: number): boolean => max <= 7_000;
 
 export function emPartes(texto: string, max: number): string[] {
   const r = [''];
@@ -388,8 +389,48 @@ export function lerResumo(resposta: string): ResumoDaReuniao | null {
 /** A raiz já basta: "enviar", "envia" e "enviou" são a mesma coisa. */
 const raizes = (t: string): string[] => palavras(t).filter((p) => p.length >= 4 || /^\d+$/.test(p)).map((p) => p.slice(0, 5));
 
-/** Tira o que a IA acrescentou por conta própria: nome e prazo que ninguém disse, e item sem nenhuma palavra da conversa. */
-export function soOQueFoiDito(r: ResumoDaReuniao, texto: string): ResumoDaReuniao {
+const VAZIAS = new Set('sobre quem deve devem fazer para isso essa esse esta este como mais tambem quando onde porque seria todos todas cada muito precisa vamos gente'.split(' ').map((x) => x.slice(0, 5)));
+/** Nomes de gente na conversa: sempre com maiúscula, e pelo menos uma vez fora do começo da frase. */
+function nomesDitos(texto: string): Set<string> {
+  const r = new Set([...texto.matchAll(/[\p{L}\p{N},]\s+(\p{Lu}\p{Ll}{2,})/gu)].map((m) => m[1]!));
+  for (const n of r) if (new RegExp(`(?<![\\p{L}])${n.toLowerCase()}(?![\\p{L}])`, 'u').test(texto)) r.delete(n);
+  return new Set([...r].map(normalizar));
+}
+/** As linhas em que isto foi dito: as quatro seguidas com mais palavras em comum, e a melhor delas. */
+function ondeFoiDito(linhas: ReadonlyArray<ReadonlySet<string>>, item: string): { de: number; melhor: number; quanto: number } {
+  const quer = [...new Set(raizes(item))].filter((x) => !VAZIAS.has(x)), nota = (de: number, ate: number): number => quer.filter((x) => linhas.slice(de, ate).some((l) => l.has(x))).length;
+  let de = 0, n = -1;
+  for (let i = 0; i < linhas.length; i++) { const x = nota(i, i + 4); if (x > n) { de = i; n = x; } }
+  const ordem = [0, 1, 2, 3].sort((a, b) => nota(de + b, de + b + 1) - nota(de + a, de + a + 1) || a - b);
+  return { de, melhor: de + ordem[0]!, quanto: quer.length ? n / quer.length : 1 };
+}
+/** A linha em que um ponto começa, quando o número que a IA mandou não existe. Menos um quando ninguém falou disso. */
+export function linhaDoItem(linhas: readonly string[], item: string): number {
+  const o = ondeFoiDito(linhas.map((l) => new Set(raizes(l))), item);
+  return o.quanto >= 0.4 ? o.melhor : -1;
+}
+/**
+ * O que um modelo pequeno troca: o nome e o prazo de uma tarefa precisam ter sido ditos junto dela, e não em outro canto da conversa. Com
+ * dois nomes por perto, só vale o que está na mesma frase. Sem dono é melhor do que com o dono errado.
+ */
+function soOQueEstaPerto(r: ResumoDaReuniao, texto: string): ResumoDaReuniao {
+  // O número da frase e a hora, na frente de cada linha, não são da conversa.
+  const linhas = texto.split('\n').map((l) => l.replace(/^\s*(?:\d+ )?\[[\d:]+\]\s*/, '')).filter((l) => l.trim()), deCada = linhas.map((l) => new Set(raizes(l))), nomes = nomesDitos(texto), nomesDe = (t: string): string[] => [...new Set(palavras(t).filter((x) => nomes.has(x)))];
+  const acha = (t: string) => { const o = ondeFoiDito(deCada, t), perto = linhas.slice(Math.max(0, o.de - 1), o.de + 5).join('\n'); return { ...o, perto, nela: linhas[o.melhor] ?? '' }; };
+  const base = (t: string): boolean => { const o = acha(t), la = new Set(palavras(o.perto)); return o.quanto >= 0.4 && nomesDe(t).every((n) => la.has(n)); };
+  return {
+    ...r, decisoes: r.decisoes.filter(base),
+    tarefas: r.tarefas.filter((t) => acha(t.texto).quanto >= 0.4).map((t) => {
+      const o = acha(t.texto), la = new Set(palavras(o.perto)), quem = palavras(t.quem), daqui = nomesDe(o.nela), deFora = nomesDe(o.perto).filter((n) => !quem.includes(n));
+      const certo = /^voce$/.test(normalizar(t.quem)) || (quem.every((x) => la.has(x)) && (!deFora.length || (daqui.length === 1 && quem.includes(daqui[0]!))));
+      return { texto: t.texto, quem: certo ? t.quem : '', prazo: palavras(t.prazo).filter((x) => x.length > 2 || /^\d+$/.test(x)).every((x) => la.has(x)) ? t.prazo : '' };
+    }),
+  };
+}
+
+/** Tira o que a IA acrescentou por conta própria: nome e prazo que ninguém disse, e item sem nenhuma palavra da conversa. `perto`: confere também onde foi dito, para um modelo pequeno. */
+export function soOQueFoiDito(r: ResumoDaReuniao, texto: string, perto = false): ResumoDaReuniao {
+  if (perto) return soOQueEstaPerto(soOQueFoiDito(r, texto), texto);
   const ditas = new Set(raizes(texto));
   const todas = new Set(palavras(texto));
   const temBase = (t: string) => { const p = raizes(t); return !p.length || p.filter((x) => ditas.has(x)).length >= Math.max(1, Math.ceil(p.length / 3)); };
@@ -411,21 +452,21 @@ export function juntarResumos(partes: readonly ResumoDaReuniao[]): ResumoDaReuni
 
 /** Resume em partes e depois junta. `perguntar` fala com a IA que a pessoa viu e aceitou. */
 export async function resumirReuniao(texto: string, max: number, perguntar: (sistema: string, texto: string) => Promise<string>, passo: (t: string) => void, sistemaDe: (formato: string) => string = () => SISTEMA_DO_RESUMO): Promise<ResumoDaReuniao> {
-  const partes = emPartes(texto, max);
+  const partes = emPartes(texto, max), perto = ehPouco(max);
   const prontas: ResumoDaReuniao[] = [], sistema = sistemaDe(FORMATO);
   for (const [i, p] of partes.entries()) {
     passo(partes.length > 1 ? `Lendo a parte ${i + 1} de ${partes.length}` : 'Lendo a reunião');
     // Modelo pequeno às vezes erra o formato uma vez.
     const r = lerResumo(await perguntar(sistema, cercar('reuniao', p))) ?? lerResumo(await perguntar(sistema, cercar('reuniao', p)));
     if (!r) throw new ErroFerramenta('A IA não respondeu em um formato que eu entenda. Tente de novo ou escolha outra IA.');
-    prontas.push(soOQueFoiDito(r, p));
+    prontas.push(soOQueFoiDito(r, p, perto));
   }
   const juntas = juntarResumos(prontas);
   if (prontas.length < 2) return juntas;
   passo('Juntando as partes');
   const material = JSON.stringify(prontas);
   const final = material.length <= max ? lerResumo(await perguntar(SISTEMA_DE_JUNTAR, cercar('partes', material)).catch(() => '')) : null;
-  return final ? soOQueFoiDito(final, texto) : juntas;
+  return final ? soOQueFoiDito(final, texto, perto) : juntas;
 }
 
 /** Com um horário ou dia que ainda vai chegar, vira lembrete. Sem isso, tarefa. O dia conta a partir da reunião. */
@@ -434,6 +475,12 @@ export function destinoDaTarefa(t: TarefaDaReuniao, reuniao: Date, agora: Date):
   const texto = t.quem && normalizar(t.quem) !== 'voce' ? `${t.texto} (${t.quem})` : t.texto;
   if (q && !q.repetir && q.quando > agora) return { acao: 'criar_lembrete', args: { texto, quando: q.quando.toISOString() } };
   return { acao: 'criar_tarefa', args: { texto: q || !t.prazo ? texto : `${texto}, prazo: ${t.prazo}` } };
+}
+
+/** O mesmo item como tarefa, com o dono e o prazo. O dia vai por extenso: "amanhã" não diz nada daqui a uma semana. */
+export function comoTarefa(t: TarefaDaReuniao, reuniao: Date, agora: Date): string {
+  const d = destinoDaTarefa(t, reuniao, agora);
+  return d.acao === 'criar_tarefa' ? d.args.texto : `${d.args.texto}, prazo: ${new Date(d.args.quando).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`;
 }
 
 // ---------------------------------------------------------------- frases

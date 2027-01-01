@@ -134,6 +134,13 @@ describe('os textos para publicar', () => {
     await expect(escreverTextos(ia(() => 'não sei'), frases, 600, 60_000, sinal)).rejects.toThrow('resposta vazia');
     await expect(escreverTextos(ia(() => { throw new Error('caiu'); }), frases, 600, 2000, sinal)).rejects.toThrow('caiu');
     expect([lerObjeto('{"a":[1,2,],}'), lerObjeto('oi {"a":1} tchau'), lerObjeto('{'), lerObjeto('[1]')]).toEqual([{ a: [1, 2] }, { a: 1 }, null, null]);
+    // De um qwen3.5:4b de verdade: a lista veio sem as aspas.
+    expect(lerObjeto('{"titulos":["Backup, [parte 1]"],"hashtags": [computador,nunca perder dados, "ia", 3, true],"b":{"c":1},"comentario":"ok"}')).toEqual({ titulos: ['Backup, [parte 1]'], hashtags: ['computador', 'nunca perder dados', 'ia', 3, true], b: { c: 1 }, comentario: 'ok' });
+  });
+  it('os textos que vieram em formato errado ganham mais uma chance', async () => {
+    let vez = 0;
+    const t = await escreverTextos(ia((_t, s) => (s.includes('capítulos, como') ? '{"resumo":"r","capitulos":[]}' : ++vez === 1 ? 'Claro! Aqui vão os títulos' : textos)), frases, 60, 60_000, sinal);
+    expect([vez, t.titulos.length > 0]).toEqual([2, true]);
   });
 });
 

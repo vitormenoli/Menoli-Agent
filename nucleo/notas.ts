@@ -4,7 +4,7 @@ import { ErroFerramenta } from './ferramentas/registro';
 import { relogio } from './midia';
 import { perguntarIa } from './perguntarIa';
 import type { Provedor } from './provedores/tipos';
-import { arrumarResumo, emPartes, escreverTarefa, juntarResumos, soOQueFoiDito, type ResumoDaReuniao, type TarefaDaReuniao } from './reuniao';
+import { arrumarResumo, emPartes, escreverTarefa, juntarResumos, linhaDoItem, pedacoPara, soOQueFoiDito, type ResumoDaReuniao, type TarefaDaReuniao } from './reuniao';
 import { normalizar } from './texto';
 
 /** Uma gravação que já aconteceu, de reunião, aula, podcast ou mensagem de voz, vira texto, resumo e o que ficou para fazer. */
@@ -20,7 +20,7 @@ Regras:
 - resumo: do que se tratou e a que conclusão chegou, em até 4 frases.
 - pontos: ${pontos} O que vale lembrar, na ordem, cada um em uma ou duas frases com o conteúdo, e não só o assunto. linha: o número da frase em que ele começa.
 - decisoes: só o que ficou combinado de verdade.
-- tarefas: o que alguém ficou de fazer. "quem" e "prazo" só com as palavras que foram ditas. Se não foram, deixe vazio.
+- tarefas: o que alguém ficou de fazer, e compromisso marcado com dia ou hora. "quem" e "prazo" só com as palavras que foram ditas. Se não foram, deixe vazio.
 - duvidas: perguntas que ficaram sem resposta.
 - Aula, podcast e mensagem curta quase nunca têm decisão ou tarefa: a lista fica vazia.
 Responda só com este JSON, sem nada antes ou depois: ${FORMATO}`;
@@ -37,16 +37,18 @@ export function ehPortugues(frases: readonly Frase[]): boolean {
 }
 
 interface Lida { resumo: ResumoDaReuniao; pontos: Ponto[] }
-function ler(resposta: string, frases: readonly Frase[], parte: string, confere: boolean): Lida | null {
+function ler(resposta: string, frases: readonly Frase[], parte: string, confere: boolean, perto: boolean): Lida | null {
   const o = lerObjeto(resposta);
   if (!o) return null;
-  const cru = arrumarResumo({ ...o, frase: '' }), pontos: Ponto[] = [];
+  const cru = arrumarResumo({ ...o, frase: '' }), pontos: Ponto[] = [], textos = frases.map((f) => f.texto);
   for (const p of Array.isArray(o.pontos) ? o.pontos.slice(0, MAX_PONTOS) : []) {
-    const x = Object(p) as Record<string, unknown>, f = frases[Math.trunc(Number(x.linha)) - 1], texto = umTexto(typeof p === 'string' ? p : x.texto, 500);
+    const x = Object(p) as Record<string, unknown>, texto = umTexto(typeof p === 'string' ? p : x.texto, 500);
+    // Modelo pequeno conta errado e manda uma linha que não existe: o ponto vai para onde as palavras dele foram ditas.
+    const f = frases[Math.trunc(Number(x.linha)) - 1] ?? (texto ? frases[linhaDoItem(textos, texto)] : undefined);
     if (texto && f) pontos.push({ de: f.de, texto });
   }
   // O que não tem nenhuma palavra da conversa foi a IA que pôs.
-  const limpo = confere ? soOQueFoiDito(cru, parte) : cru, ditos = confere ? new Set(soOQueFoiDito({ frase: '', decisoes: pontos.map((p) => p.texto), tarefas: [], duvidas: [] }, parte).decisoes) : null;
+  const limpo = confere ? soOQueFoiDito(cru, parte, perto) : cru, ditos = confere ? new Set(soOQueFoiDito({ frase: '', decisoes: pontos.map((p) => p.texto), tarefas: [], duvidas: [] }, parte).decisoes) : null;
   const r = { resumo: { ...limpo, frase: umTexto(o.resumo ?? o.frase, MAX_RESUMO) }, pontos: pontos.filter((p) => !ditos || ditos.has(p.texto)) };
   return r.resumo.frase || r.pontos.length ? r : null;
 }
@@ -59,7 +61,7 @@ export async function escreverNotas(ia: Provedor, frases: readonly Frase[], max:
   for (const [n, parte] of partes.entries()) {
     sinal.throwIfAborted();
     try {
-      const pedir = async (): Promise<Lida | null> => ler(await perguntarIa(ia, regras, cercar('gravacao', parte), sinal), frases, parte, confere);
+      const pedir = async (): Promise<Lida | null> => ler(await perguntarIa(ia, regras, cercar('gravacao', parte), sinal), frases, parte, confere, max <= pedacoPara(false));
       // Modelo pequeno às vezes erra o formato uma vez.
       const l = await pedir() ?? await pedir();
       if (l) lidas.push(l);

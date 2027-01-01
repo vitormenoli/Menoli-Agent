@@ -7,6 +7,7 @@ import type { Previa } from '../nucleo/previa';
 import type { Miniapp } from '../nucleo/miniapps';
 import { LETRA_LEGIVEL } from './legivel';
 import { espiaoDoMiniapp } from './miniapps';
+import { PROVA } from './provaDaPagina';
 import { guardaSegredo } from './segredo';
 
 const MAX_ABERTAS = 30;
@@ -57,11 +58,19 @@ function politica(porta: number, id: string, internet: boolean, dev: string | un
   ].join('; ');
 }
 
+const cabecalhosDaPagina = (porta: number, id: string, internet: boolean, dev: string | undefined): Record<string, string> => ({
+  'content-security-policy': politica(porta, id, internet, dev), 'permissions-policy': 'microphone=(), camera=(), geolocation=(), clipboard-read=()', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
+  // A página presa conta como outro site. Quem tem o endereço, que é um segredo sorteado, é só ela.
+  'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
+});
+
 interface Guardada extends Previa { raiz: string; vigias: Map<string, FSWatcher>; relogio?: NodeJS.Timeout }
 
 /** Páginas do disco, mostradas dentro do app em um quadro sem poder nenhum. */
 export class Previas {
   private readonly abertas = new Map<string, Guardada>();
+  /** Páginas em teste, que ainda não foram para o disco. */
+  private readonly emTeste = new Map<string, string>();
   /** A última que a janela mostrou: é a "essa página" de quem está olhando para ela. */
   private vista = '';
 
@@ -107,6 +116,19 @@ export class Previas {
     return this.dados(p);
   }
 
+  /** A página fica em `/previa/<id>/prova.html` até a função devolvida rodar. */
+  emprestar(id: string, html: string): () => void {
+    this.emTeste.set(id, html);
+    return () => { this.emTeste.delete(id); };
+  }
+  private servirTeste(id: string, arquivo: string, html: string, res: ServerResponse, porta: number, dev?: string): boolean {
+    const js = arquivo === '~espiao.js';
+    if (!js && arquivo !== 'prova.html') return false;
+    res.writeHead(200, { ...cabecalhosDaPagina(porta, id, false, dev), 'content-type': TIPOS[js ? '.js' : '.html']! });
+    res.end(js ? espiaoDoMiniapp({}) + ESPIAO + PROVA : comEspiao(html, `/previa/${id}/~espiao.js`));
+    return true;
+  }
+
   fechar(id: string): void {
     const p = this.abertas.get(id);
     if (!p) return;
@@ -118,14 +140,11 @@ export class Previas {
 
   /** Atende /previa/<id>/<arquivo>. Falso: não existe. */
   async servir(caminho: string, req: IncomingMessage, res: ServerResponse, porta: number, dev?: string): Promise<boolean> {
-    const m = /^\/previa\/([\w-]{32})\/(.+)$/.exec(caminho);
+    const m = /^\/previa\/([\w-]{32})\/(.+)$/.exec(caminho), teste = m ? this.emTeste.get(m[1]!) : undefined;
+    if (m && teste !== undefined) return this.servirTeste(m[1]!, m[2]!, teste, res, porta, dev);
     const p = m ? this.abertas.get(m[1]!) : undefined;
     if (!m || !p?.raiz) return false;
-    const cab: Record<string, string> = {
-      'content-security-policy': politica(porta, p.id, p.internet, dev), 'permissions-policy': 'microphone=(), camera=(), geolocation=(), clipboard-read=()', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
-      // A página presa conta como outro site. Quem tem o endereço, que é um segredo sorteado, é só ela.
-      'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
-    };
+    const cab = cabecalhosDaPagina(porta, p.id, p.internet, dev);
     if (m[2] === '~espiao.js') {
       const mini = this.miniapps?.de(p.caminho);
       res.writeHead(200, { ...cab, 'content-type': TIPOS['.js']! });
