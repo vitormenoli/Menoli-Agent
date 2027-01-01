@@ -79,6 +79,28 @@ export function depoisDeRodar(segunda: string, pedido: string, rodou: boolean): 
   return !t || /^\(?ok\b/i.test(t) || contouQueRodou(t, pedido) ? NAO_RODEI : t;
 }
 
+const PEDE_AGENTE = /\b(?:mand[ae]|ped[ei]|pede|pec[ae]|cham[ae]|bot[ae]|coloc[ae]|coloque|poe|acion[ae]|pass[ae]|quero que)\b/;
+/** "Mandi" é de uma IA local de verdade. */
+const MANDOU = '(?:mandei|mandi|enviei|passei|chamei|acionei|deleguei|pedi|coloquei|botei|encaminhei)';
+const soPalavras = (t: string): string => normalizar(t).replace(/[^\p{L}\p{N}.!?\n]+/gu, ' ');
+/** O agente que ela disse que pôs para trabalhar neste pedido sem ter chamado. Vazio quando não há nenhum. */
+export function agenteSoPrometido(resposta: string, pedido: string, nomes: readonly string[], chamados: ReadonlySet<string>): string {
+  const [r, p] = [soPalavras(resposta.replace(/```[\s\S]*?```/g, '')), soPalavras(pedido).trim()];
+  if (!PEDE_AGENTE.test(p) || PERGUNTA.test(p) || SOBRE_ANTES.test(p)) return '';
+  return nomes.find((nome) => {
+    const n = soPalavras(nome).trim().replace(/[.!?]/g, '\\$&');
+    if (!n || chamados.has(normalizar(nome)) || !` ${p} `.replace(/[.!?]/g, ' ').includes(` ${soPalavras(nome).trim()} `)) return false;
+    return new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b${MANDOU}\\b[^.!?\\n]{0,60}(?<![\\p{L}\\p{N}])${n}(?![\\p{L}\\p{N}])`, 'u').test(r);
+  }) ?? '';
+}
+export const chameDeVerdade = (nome: string): string => `(Aviso do app, que a pessoa não vê: ${nome} não foi chamado neste pedido, e nenhum trabalho começou. Use agora chamar_agente com o agente ${nome}. Se ele já estava trabalhando nisso antes, ou se não der para chamar, diga isso em uma frase.)`;
+export const naoChamei = (nome: string): string => `Corrigindo: ${nome} ainda não foi chamado, e nenhum trabalho começou. Peça de novo, dizendo só "manda ${nome}" e o que fazer.`;
+/** O que dizer quando o aviso acima não resolveu. */
+export const depoisDeCobrarAgente = (segunda: string, pedido: string, nome: string): string => {
+  const t = segunda.trim();
+  return !t || /^\(?ok\b/i.test(t) || disseQueFez(t, '') || agenteSoPrometido(t, pedido, [nome], new Set()) ? naoChamei(nome) : t;
+};
+
 /** O que ainda falta dizer depois da conferência. Vazio quando a primeira resposta já ficou certa. */
 export function depoisDeConferir(segunda: string, pedido: string, agiu: boolean, falhou: boolean): string {
   const t = segunda.trim();
