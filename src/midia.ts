@@ -161,6 +161,7 @@ export function atenderPedidos(token: string): void {
     const devolver = async (pronta: Blob, grande: string): Promise<void> => {
       const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
       if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
+      await foi.arrayBuffer();
     };
     const ver = async (): Promise<VistoCru> => {
       const andou = (feito: number): void => void fetch(`/api/midia/${m.id}/andou`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: String(feito), signal: corte.signal }).catch(() => undefined);

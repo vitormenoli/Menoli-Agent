@@ -172,6 +172,27 @@ describe('a conversa', () => {
     expect(errada.falas()[0]).toMatchObject({ traducao: '', falhou: true });
     expect(errada.i.estado().aviso).toMatch(/não está conseguindo traduzir/);
   });
+  it('confere a hora e o valor: manda junto no pedido, pede de novo e não fala o que saiu trocado', async () => {
+    const certa = nova((p) => (/confira a hora/.test(p) ? 'EN\nO café é às quinze para as sete.' : 'EN\nO café é às duas e meia da manhã.'));
+    certa.i.chegou(fala('The breakfast is at a quarter to seven, thank you.')); certa.i.chegou(quieto); await certa.espera();
+    expect(certa.pedidos[0]).toContain('Em TRECHO: a hora 6:45. Na tradução fica igual.');
+    expect(certa.falas()[0]).toMatchObject({ lado: 'outra', traducao: 'O café é às quinze para as sete.' });
+    const errada = nova(() => 'PT\nIt costs sixty-eight reais and fifty cents.');
+    errada.i.chegou(fala('Custa cinquenta e oito reais e noventa centavos, com café da manhã.')); errada.i.chegou(quieto); await errada.espera();
+    expect(errada.pedidos).toHaveLength(2);
+    expect(errada.pedidos[0]).toContain('o valor 58,90 reais');
+    expect(errada.falas()[0]).toMatchObject({ traducao: '', falhou: true });
+    // Sem achar a hora na tradução, pode ser só um jeito de dizer que o programa não conhece: pede de novo uma vez e fala.
+    const outro = nova(() => 'EN\nO café é bem cedo.');
+    outro.i.chegou(fala('The breakfast is at a quarter to seven, thank you.')); outro.i.chegou(quieto); await outro.espera();
+    expect(outro.pedidos).toHaveLength(2);
+    expect(outro.falas()[0]).toMatchObject({ traducao: 'O café é bem cedo.' });
+  });
+  it('quem diz o próprio nome continua na primeira pessoa', () => {
+    expect(erroDaTraducao('My name is Sarah Collins.', 'O nome dela é Sarah Collins.', 'outra', 'en')).toMatch(/primeira pessoa/);
+    expect(erroDaTraducao('My name is Sarah Collins.', 'O nome dela é Sarah Collins.', 'outra', 'en', true)).toBe('');
+    expect(erroDaTraducao('My name is Sarah Collins.', 'Meu nome é Sarah Collins.', 'outra', 'en')).toBe('');
+  });
   it('trocou de IA: para na hora, com o motivo', async () => {
     const { i, espera } = nova(() => { throw new ErroFerramenta('A IA mudou.'); });
     i.chegou(fala('Oi, tudo bem?')); i.chegou(quieto); await espera();

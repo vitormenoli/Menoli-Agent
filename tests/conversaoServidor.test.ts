@@ -212,6 +212,13 @@ describe('a ferramenta', () => {
     await expect(m.rodar({ juntar: 'fala.mp3' })).rejects.toThrow('Junte só vídeos, ou só áudios.');
     expect((await montar({ estado: 'rodando' }, false).rodar({ juntar: 'b.mp4' })).texto).toBe('Estou juntando os 2. Aviso quando ficar pronto.');
   });
+  it('o que vai demorar responde cedo, e o que está quase pronto ele espera', async () => {
+    for (const [feito, esperas] of [[0.05, [6000]], [0.6, [6000, 14_000]]] as const) {
+      const quanto: number[] = [], f = ferramentaDeConversao({ pedir: () => ({ t: { estado: 'rodando', agora: 'Convertendo', feito, imagens: [] }, caminhos: [], esperar: async (_: AbortSignal, ms: number) => { quanto.push(ms); return false; } }), foto: async () => null, lixeira: async () => undefined } as never, { achar: async (d) => ({ caminho: `/v/${d}`, nome: d }), ultimos: async () => [] });
+      expect((await f.executar({ arquivo: 'live.mkv' } as never, ctx)).texto).toContain('Aviso quando ficar pronto');
+      expect(quanto).toEqual(esperas);
+    }
+  });
   it('o que demora avisa depois, e o erro é o do trabalho', async () => {
     expect((await montar({ estado: 'rodando' }, false).rodar({})).texto).toBe('Estou convertendo live.mkv. Aviso quando ficar pronto.');
     expect((await montar({ estado: 'esperando', agora: 'Esperando o OBS fechar' }, false).rodar({})).texto).toBe('Esperando o OBS fechar. Começo sozinho depois. Aviso quando ficar pronto.');

@@ -61,7 +61,7 @@ async function converter(p: PedidoDeConverter): Promise<Feito> {
         break;
       }
       // O que cabe na memória sai com o índice na frente, e aí toca antes de baixar inteiro.
-      const grande = !c.ateMb && (c.para === 'wav' ? dura * 200_000 > 3.5e9 : p.bytes > 1.5e9), naMemoria = (c.ateMb ?? Infinity) <= 400;
+      const grande = !c.ateMb && (c.para === 'wav' ? dura * 200_000 > 3.5e9 : p.bytes > 0.5e9), naMemoria = (c.ateMb ?? Infinity) <= 400;
       let ate2 = 0;
       const alvo = naMemoria ? new BufferTarget() : new StreamTarget(new WritableStream({ write: async ({ data, position }) => { await mandar(p, position, data); ate2 = Math.max(ate2, position + data.length); } }), { chunked: true, chunkSize: PEDACO });
       const formato = formatoDe(c.para, grande), saida = new Output({ format: formato, target: alvo });

@@ -40,7 +40,7 @@ import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
 import { avisoDeAgente, paraAIa, paraATela, somarUso, type ConversaGuardada, type Conversas } from './conversas';
 import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, PERGUNTAR, resumoDaEscolha, semInterrogacao, TERMINE_COM_OPCOES, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
-import { escreverOpcoes, MIN_OPCOES, produtosDe, querComparar, tituloDaCompra, type Comparacao } from './comparar';
+import { avisarPrecos, escreverOpcoes, MIN_OPCOES, precosSemFonte, produtosDe, querComparar, tituloDaCompra, type Comparacao } from './comparar';
 import type { Fechamento } from './fechamento';
 import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
@@ -1490,6 +1490,12 @@ export class Assistente {
           if (!falta) continue;
           final = `${final}\n\n${falta}`;
           if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
+        }
+        // O preço que não está em nenhuma página lida pode ser invenção: quem vai comprar precisa saber.
+        const soltos = !turno.controle.signal.aborted && (turno.comparacao || turno.fontes) && querComparar(texto) ? avisarPrecos(precosSemFonte(final, [texto, ...conversa.flatMap((m) => (m.papel === 'ferramentas' ? m.resultados.map((r) => r.texto) : m.papel === 'usuario' ? [m.texto] : []))])) : '';
+        if (soltos) {
+          final = `${final}\n\n${soltos}`;
+          if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${soltos}` });
         }
         if (ultimaConferencia) {
           const linha = contarConferencia(ultimaConferencia.comando, ultimaConferencia.c, voltas);

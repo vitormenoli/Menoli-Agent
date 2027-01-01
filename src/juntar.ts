@@ -46,7 +46,7 @@ export async function juntar(p: PedidoDeConverter): Promise<Feito> {
     }
     const um = comoUmSo(partes.map((x) => x.original), c.menor), muda = partes.filter((x) => x.video && (x.original.largura * um.altura !== x.original.altura * um.largura)).length;
     for (let aperto = 1, vez = 1; ; vez++) {
-      const plano = planejar(um, c, aperto), v = plano.video === 'copiar' ? null : plano.video, s = plano.som === 'copiar' ? null : plano.som, grande = !c.ateMb && (c.para === 'wav' ? um.dura * 200_000 > 3.5e9 : tamanhos.reduce((a, b) => a + b, 0) > 1.5e9);
+      const plano = planejar(um, c, aperto), v = plano.video === 'copiar' ? null : plano.video, s = plano.som === 'copiar' ? null : plano.som, grande = !c.ateMb && (c.para === 'wav' ? um.dura * 200_000 > 3.5e9 : tamanhos.reduce((a, b) => a + b, 0) > 0.5e9);
       let ate = 0;
       const alvo = (c.ateMb ?? Infinity) <= 400 ? new BufferTarget() : new StreamTarget(new WritableStream({ write: async ({ data, position }) => { await mandar(p, position, data); ate = Math.max(ate, position + data.length); } }), { chunked: true, chunkSize: PEDACO });
       const saida = new Output({ format: formatoDe(c.para, grande), target: alvo }), qualidade = v && new Quality({ bitrate: v.taxa }), somBom = s && (c.para === 'wav' ? null : new Quality({ bitrate: s.taxa }));
