@@ -174,8 +174,18 @@ export function refazer(corrigir: boolean): void {
   else dizer(veio.texto, false, veio.anexos, veio.vistos);
 }
 
+/** O nome do pedido de uma fala: o mesmo que o assistente guarda, na conversa de agora e em uma reaberta. */
+const pedidoDa = (f: Fala): string => f.id.replace(REABERTA, '').replace(/v$/, '');
+/** Segue de uma mensagem antiga em uma cópia da conversa. Em um pedido seu, ele volta para o campo para você mudar. */
+export function continuarDaqui(f: Fala): void {
+  const semEle = f.de === 'voce';
+  enviar({ tipo: 'conversa', fazer: 'continuar_de', id: pedidoDa(f), ...(semEle ? { semEle: true as const } : {}) });
+  if (semEle) mudar({ rascunho: { texto: f.texto, anexos: [] }, janela: 'nenhuma' });
+}
+
 const doAgente = (nome: string, texto: string): string => `Relatório do agente ${nome}:\n\n${texto}`;
 const GUARDADA = 'guardada-';
+const REABERTA = /^guardada-\d+-/;
 let reabertas = 0;
 function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'etapas' | 'paginas' | 'ouviu' | 'passo'> {
   const n = ++reabertas;
@@ -184,7 +194,8 @@ function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | '
   const falas = guardadas.flatMap((f, i): Fala[] => {
     if (f.agente) return [];
     const agente = guardadas[i - 1]?.agente;
-    const id = `${GUARDADA}${n}-${i}`;
+    const pedido = f.de === 'voce' ? f.id : guardadas[i - 1]?.id;
+    const id = `${GUARDADA}${n}-${pedido ? pedido + (f.de === 'voce' ? 'v' : '') : i}`;
     if (f.fontes?.length) fontes[id] = [...f.fontes];
     if (f.etapas?.length) etapas[id] = f.etapas;
     const faltou = oQueFaltou(f);

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
 import { juntarConfig } from '../nucleo/config';
+import { rodarNaMao } from '../servidor/comandoNaMao';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
@@ -237,6 +238,36 @@ describe('a conversa pelo terminal', () => {
     expect(await pedir({ tipo: 'abrir', id })).toMatchObject({ tipo: 'aberta', continua: { titulo: 'Cria uma tarefa lavar o carro azul' } });
     expect(await pedir({ tipo: 'abrir', id: '../../dados' })).toEqual({ tipo: 'aberta', continua: null });
     c.ws.close();
+  }, 30_000);
+
+  it('/voltar mostra os pedidos, desfaz o que foi feito e deixa a conversa inteira no histórico', async () => {
+    const c = await entrar();
+    const falou = async (id: string, texto: string) => { c.mandar({ tipo: 'falar', id, texto }); await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === id)).toBe(true)); };
+    const pedir = async (m: DoTerminal, tipo: string) => { c.mandar(m); await esperar(() => expect(c.chegou.at(-1)!.tipo).toBe(tipo)); return c.chegou.at(-1)!; };
+    const tarefas = () => deposito.ler().tarefas.map((t) => t.texto.toLowerCase());
+    await falou('v1', 'cria uma tarefa podar a roseira');
+    await falou('v2', 'cria uma tarefa regar a horta');
+    await falou('v3', 'cria uma tarefa adubar o limoeiro');
+    expect(await pedir({ tipo: 'voltar' }, 'pedidos')).toMatchObject({ pedidos: [{ id: 'v3', desfaz: true }, { id: 'v2', texto: 'cria uma tarefa regar a horta', desfaz: true }, { id: 'v1' }] });
+    expect(await pedir({ tipo: 'voltar', id: 'v2', desfazer: true }, 'voltou')).toMatchObject({ pedido: 'cria uma tarefa regar a horta', texto: expect.stringContaining('continua no histórico') as string });
+    expect(tarefas()).toContain('podar a roseira');
+    for (const t of ['regar a horta', 'adubar o limoeiro']) expect(tarefas()).not.toContain(t);
+    expect(await pedir({ tipo: 'voltar' }, 'pedidos')).toMatchObject({ pedidos: [{ id: 'v1' }] });
+    c.mandar({ tipo: 'voltar', id: 'nao-existe' });
+    await esperar(() => expect(c.chegou.at(-1)).toEqual({ tipo: 'voltou', texto: 'Não achei esse pedido nesta conversa.' }));
+    const [copia, inteira] = (await app.conversas.listar({ busca: 'podar a roseira' })).map((x) => x.falas).sort((x, y) => x - y);
+    expect([copia, inteira]).toEqual([2, 6]);
+    c.ws.close();
+  }, 30_000);
+
+  it('!comando mostra enquanto roda e conta para a IA como terminou', async () => {
+    let visto = '';
+    const mostrar = (t: string) => { visto += t; };
+    expect(await rodarNaMao('echo ação feita', mostrar)).toMatch(/\(código 0\): echo ação feita\n\nação feita$|\(código 0\)[^]*ação\s+feita/);
+    expect(visto).toMatch(/ação\s+feita/);
+    visto = '';
+    expect(await rodarNaMao('exit 3', mostrar)).toContain('(código 3): exit 3\n\n(sem saída)');
+    expect(visto).toContain('Terminou com código 3');
   }, 30_000);
 
   it('uma pasta que não existe não derruba a conversa, e tem um limite de terminais', async () => {

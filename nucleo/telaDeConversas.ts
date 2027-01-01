@@ -22,8 +22,13 @@ export async function mexerNasConversas(m: Pedido, d: { conversas: Conversas; as
     const n = await conversas.apagarTodas();
     return d.responder({ tipo: 'aviso', titulo: 'Histórico', texto: n ? `Apaguei ${n === 1 ? '1 conversa' : `${n} conversas`}.` : 'Não tinha nenhuma conversa guardada.', falar: false, tom: 'ok' });
   }
-  if (!('id' in m) || !ehIdDeConversa(m.id)) return;
   try {
+    if (m.fazer === 'continuar_de') {
+      const inteira = conversas.guardada;
+      await assistente.continuarDe(String(m.id), m.semEle === true);
+      return d.responder({ tipo: 'aviso', titulo: m.semEle ? 'Peça de outro jeito' : 'Continuando daqui', texto: inteira ? 'A conversa inteira continua no histórico.' : 'O que veio depois saiu desta conversa.', falar: false, tom: 'info' });
+    }
+    if (!('id' in m) || !ehIdDeConversa(m.id)) return;
     if (m.fazer === 'abrir') {
       assistente.cancelar();
       if (!await assistente.retomar(m.id)) throw new ErroFerramenta('Não consegui abrir essa conversa.');

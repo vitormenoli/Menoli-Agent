@@ -121,6 +121,14 @@ describe('na conversa', () => {
     passos = [dizer(inventado), dizer('Não consigo rodar: o terminal está desligado.')];
     expect(await falar(p)).toBe(`${inventado}\n\nNão consigo rodar: o terminal está desligado.`);
   });
+  it('disse que marcou a tarefa e não marcou: o "OK" não basta', async () => {
+    const mentira = 'Marquei como feita a tarefa "Comprar arroz".';
+    passos = [dizer(mentira), dizer('OK')];
+    expect(await falar('já comprei o arroz')).toBe(`${mentira}\n\n${NAO_FIZ}`);
+    expect(JSON.stringify(pedidos[1]!.mensagens.at(-1))).not.toContain('responda só OK');
+    passos = [dizer(mentira), usar('pintar'), dizer('Marquei.')];
+    expect(await falar('já comprei o arroz')).toBe(mentira);
+  });
   it('só leu e disse que salvou: ganha uma chance, e se insistir a pessoa fica sabendo', async () => {
     const claro = 'O texto está bom. Fiz a revisão e salvei a versão revisada no arquivo.';
     passos = [usar('ler'), dizer(claro), usar('pintar'), dizer('Salvei no arquivo.')];

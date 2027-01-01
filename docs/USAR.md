@@ -312,6 +312,7 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 - "Conversa temporária" começa uma que não fica guardada: ela não entra no histórico, a IA não recebe a sua memória nem guarda nada nela, e tudo some quando você começa outra ou fecha o app. Um aviso em cima do campo mostra que ela está ligada. As notas, tarefas e arquivos que você pedir nela continuam seus, e o que ele mudar no PC aparece na lista de atividades, para dar para desfazer. A IA que responde recebe o texto como sempre.
 - "O que a gente decidiu sobre o site semana passada?" procura nas antigas, sem sair desta.
 - **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
+- **Voltar a uma mensagem antiga.** Passe o mouse em um pedido seu e clique em **Pedir de outro jeito**, ou em uma resposta e clique em **Continuar daqui**. Abre uma cópia da conversa até aquele ponto, e a IA esquece o que veio depois. A conversa inteira continua no histórico.
 - Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
 - Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
 - O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
@@ -499,6 +500,8 @@ No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configuraçõe
 | `menoli -c` | Continua a última conversa desta pasta. Com um pedido depois, `menoli -c "e agora isto"`, faz só ele e sai |
 | `menoli conversas` | Mostra as conversas desta pasta e abre a que você escolher pelo número. Dentro de uma conversa, é `/conversas`; `/conversas todas` e `/conversas nota fiscal` procuram em todas |
 | `/mudancas`, dentro de uma conversa | Mostra em verde e vermelho, linha por linha, o que o último pedido mudou nos arquivos. `/desfazer` volta tudo |
+| `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
+| `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
@@ -889,6 +892,23 @@ Antes de ligar, eu mostro o programa que vai abrir ou o endereço com que vou fa
 **Cuidado.** Um conector que é um programa roda com o mesmo acesso que você tem no PC. Eu não consigo limitar isso, e as minhas permissões só valem para o que eu mando ele fazer. Ligue só os de quem você confia. Ele não recebe as chaves que estão no seu ambiente, só as que você preencher para ele.
 
 **Limites.** Até 20 conectores. Alguns precisam do Node.js, do uv, do Python ou do Docker instalado. Uma extensão vai até 200 MB. Conectores funcionam no PC, nas conversas da janela e do terminal e nos seus agentes, se você marcar. Na conversa ao vivo do Google e no celular, ainda não. Eles não entram no backup.
+
+### Trabalhar até conseguir
+
+Escreva `/meta` e o resultado que você quer, ou diga "arruma o login e não para até os testes passarem". Ele trabalha em voltas. No fim de cada uma, outra leitura da IA confere se a meta foi cumprida, olhando o que os comandos e os arquivos mostraram, e não o que ele disse. Se ainda falta algo, ele conta o que é e continua.
+
+Funciona melhor com uma meta que dá para conferir: "os testes passando", "todas as fotos em pastas por ano", "a planilha sem nenhum valor vazio". Vale na janela, no terminal e em um agente.
+
+Ele para quando:
+
+- a meta foi cumprida, e ele diz em quantas voltas e em quanto tempo;
+- depende de você, como uma senha ou uma escolha sua, ou você disse não em um cartão;
+- ficou 3 voltas sem conseguir avançar;
+- passou de 4 horas ou de 40 voltas. Mude o tempo no pedido, até 12 horas: "/meta os testes passando, por até 2 horas".
+
+Você também pode parar quando quiser, com o botão ou dizendo "para". Enquanto ele trabalha, o PC não entra em suspensão sozinho.
+
+**Cuidado.** As permissões continuam valendo, então um cartão sem resposta segura o trabalho. Se você vai sair, veja antes o **Modo autônomo** em Configurações, na aba Permissões. Cada volta também gasta do limite ou do crédito da sua IA, mais do que um pedido comum.
 
 ### Pensar mais ou responder mais rápido
 

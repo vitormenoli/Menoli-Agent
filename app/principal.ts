@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, powerSaveBlocker, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -167,6 +167,14 @@ async function iniciar(): Promise<void> {
   notarSeSaiu();
 }
 
+/** Enquanto ele trabalha, o PC não entra em suspensão sozinho. A tela pode apagar, e fechar a tampa continua valendo. */
+let sono = -1;
+function segurarOSono(sim: boolean): void {
+  if (sim === sono >= 0) return;
+  if (sim) sono = powerSaveBlocker.start('prevent-app-suspension');
+  else { powerSaveBlocker.stop(sono); sono = -1; }
+}
+
 function ligarServidor(): Promise<string> {
   return new Promise((ok, falha) => {
     let pronto = false;
@@ -185,6 +193,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'teclas') valerTeclas(m.m as ConfigTeclas);
       else if (m.tipo === 'teclas-livres') p.postMessage({ tipo: 'teclas-livres', n: m.n, sim: livres(String(m.m)) });
       else if (m.tipo === 'barra') barra?.abrir();
+      else if (m.tipo === 'acordado') segurarOSono(m.sim === true);
       else if (m.tipo === 'notificar') avisos.receber(m.m);
       else if (m.tipo === 'instalar') {
         const arquivo = String(m.m), pasta = join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'atualizacao');
@@ -208,6 +217,7 @@ function ligarServidor(): Promise<string> {
     });
     p.on('exit', (codigo) => {
       servidor = null;
+      segurarOSono(false);
       mao?.fechar();
       webcam?.fechar();
       maozinha?.fechar();

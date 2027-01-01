@@ -57,8 +57,15 @@ export const SO_LI = 'Corrigindo: eu só li. Nenhum arquivo mudou.';
 /** Vai como fala da pessoa, porque é ela que os modelos seguem. */
 export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se ela não pediu uma ação, responda só OK.)';
 /** O mesmo aviso, já com o nome da ferramenta quando dá para saber qual é: um modelo pequeno repetia que tinha salvado. */
-export const nadaFeito = (certa: string | undefined): string => (certa ? `${NADA_FEITO.slice(0, -1)} A ferramenta para este pedido é ${certa}: chame agora.)` : NADA_FEITO);
+export function nadaFeito(certa: string | undefined, afirmou = false): string {
+  const aviso = afirmou ? NADA_FEITO.replace(' Se ela não pediu uma ação, responda só OK.', '') : NADA_FEITO;
+  return certa ? `${aviso.slice(0, -1)} A ferramenta para este pedido é ${certa}: chame agora.)` : aviso;
+}
 export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizendo só o que mudar.';
+
+const AFIRMOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:${FEITOS})\\b[^.!?\\n]{0,60}\\b(?:tarefas?|lembretes?|compromissos?|agenda|rotinas?|(?:n?a|sua) lista|lista de (?:compras|tarefas)|arquivos?|pastas?|notas?)\\b`);
+/** "Marquei a tarefa como feita" fala de uma coisa do app, e sem ferramenta é mentira. "Anotei mentalmente" não é. */
+export const afirmouQueFez = (resposta: string): boolean => AFIRMOU.test(normalizar(resposta));
 
 /** Contou o resultado de um comando que não rodou neste pedido. */
 export const contouQueRodou = (resposta: string, pedido: string): boolean => PEDE_RODAR.test(normalizar(pedido).trim()) && disseQueFez(resposta, pedido);

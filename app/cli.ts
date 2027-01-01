@@ -9,11 +9,13 @@ import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
-import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal } from '../nucleo/linhaDeComando';
+import { AJUDA, buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
+import { pedidoDeMeta } from '../nucleo/meta';
 import { pedidoDePensar } from '../nucleo/pensar';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
+import { rodarNaMao } from '../servidor/comandoNaMao';
 
 /**
  * O comando `menoli`. Só conversa com o aplicativo aberto, pelo mesmo endereço local da tela.
@@ -111,6 +113,7 @@ async function main(): Promise<void> {
   let cartao = '';
   let etapas: string[] = [];
   let achadas: ResumoDeConversa[] = [];
+  let feitos: PedidoFeito[] = [];
   const passos: string[] = [];
   let mudou: { id: string; arquivos: ArquivoMudado[] } | null = null;
   const negados: string[] = [];
@@ -147,6 +150,8 @@ async function main(): Promise<void> {
       case 'agentes': if (uso.json) linha(emJson(m.agentes)); else mostrarAgentes(m.agentes); return listou?.();
       case 'achadas': achadas = m.conversas; if (uso.json) linha(emJson(achadas)); else mostrarConversas(achadas, m.todas === true); return listou?.();
       case 'aberta': if (m.continua) mostrarContinua(m.continua); else linha('Não consegui abrir essa conversa.'); return listou?.();
+      case 'pedidos': feitos = m.pedidos; return listou?.();
+      case 'voltou': linha(semComandos(m.texto)); if (m.pedido) linha(`${fraco('O pedido que saiu, para você mudar:')}\n${semComandos(m.pedido)}`); return listou?.();
       case 'mudou': mudou = m; return;
       case 'diferencas':
         for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
@@ -202,13 +207,29 @@ async function main(): Promise<void> {
     if (c) await listar({ tipo: 'abrir', id: c.id });
   };
 
+  const voltar = async (): Promise<void> => {
+    await listar({ tipo: 'voltar' });
+    if (!feitos.length) return linha('Esta conversa ainda não tem pedidos.');
+    linha(fraco('Seus pedidos, do mais novo para o mais antigo:'));
+    feitos.forEach((f, i) => linha(`${String(i + 1).padStart(2)}. ${semComandos(f.texto).replace(/\s+/g, ' ').slice(0, 100)}`));
+    linha(fraco('Escreva o número do pedido que você quer fazer de outro jeito, ou Enter para seguir.'));
+    escrever(`${pinta('32', 'Número:')} `);
+    const onde = Number((await proximaLinha())?.trim() || 0) - 1;
+    const f = feitos[onde];
+    if (!f) return;
+    let desfazer = false;
+    if (feitos.slice(0, onde + 1).some((x) => x.desfaz)) { escrever('Desfazer também o que eu fiz dali em diante? (s/N) '); desfazer = disseSim(await proximaLinha() ?? ''); }
+    await listar({ tipo: 'voltar', id: f.id, ...(desfazer ? { desfazer: true as const } : {}) });
+    mudou = null;
+  };
+
   const conversar = async ({ nome, ia, projeto, guia, continua, barras = [] }: Extract<ParaTerminal, { tipo: 'pronto' }>): Promise<void> => {
     if (uso.fazer === 'agentes') { await listar({ tipo: 'agentes' }); return sair(0); }
     if (uso.fazer === 'conversas' && !comPessoa) { await listar({ tipo: 'conversas' }); return sair(0); }
     if (uso.fazer === 'pedido' && uso.continuar && !continua) return desistir('Não achei uma conversa desta pasta para continuar.');
     if (uso.fazer === 'pedido') return sair(await pedir(uso.texto) ? 0 : 1);
     linha(`${pinta('1', semComandos(nome))} ${fraco(`com ${semComandos(ia)}, em ${process.cwd()}${projeto ? `, no projeto ${semComandos(projeto)}` : ''}`)}`);
-    linha(fraco('Escreva o pedido. /nova recomeça, /conversas abre uma antiga, /planejar só planeja, /pensar pensa com calma, /revisar revisa o código que mudou, /desfazer volta o último pedido, /agentes mostra os seus agentes, /sair fecha.'));
+    linha(fraco('Escreva o pedido. !comando roda aqui mesmo, /voltar recomeça de um pedido antigo, /conversas abre outra conversa, /ajuda mostra tudo e /sair fecha.'));
     if (guia) linha(fraco(`Esta pasta tem um ${semComandos(guia)}. Para eu seguir as instruções dele, escreva /projeto.`));
     if (uso.fazer === 'conversas') { linha(); await listar({ tipo: 'conversas' }); await escolher(); }
     if (continua) mostrarContinua(continua);
@@ -218,6 +239,16 @@ async function main(): Promise<void> {
       const l = (await proximaLinha())?.trim();
       if (l === undefined || /^\/?(?:sair|exit|quit)$/i.test(l)) return sair(0);
       if (!l) continue;
+      if (l.startsWith('!')) {
+        const comando = l.slice(1).trim();
+        if (!comando) { linha('Escreva o comando junto, como em: !npm test'); continue; }
+        if (/^cd(?:\s|$)/i.test(comando)) { linha('A pasta desta conversa não muda. Saia, entre na outra pasta e abra o menoli lá.'); continue; }
+        anexos.push(await rodarNaMao(comando, escrever));
+        if (anexos.length > MAX_ANEXOS) anexos.shift();
+        linha(fraco('Eu leio isso no seu próximo pedido.'));
+        continue;
+      }
+      if (/^\/voltar$/i.test(l)) { await voltar(); continue; }
       if (/^\/nova$/i.test(l)) { mandar({ tipo: 'nova' }); linha(fraco('Conversa nova.')); continue; }
       if (/^\/tempor[aá]ria$/i.test(l)) { mandar({ tipo: 'nova', temporaria: true }); linha(fraco('Conversa temporária: não entra no histórico nem usa a memória. /nova volta ao normal.')); continue; }
       const busca = buscaDeConversas(l);
@@ -231,7 +262,7 @@ async function main(): Promise<void> {
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
       if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
-      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
+      if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       await pedir(l);
     }
   };

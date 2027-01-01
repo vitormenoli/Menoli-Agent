@@ -104,6 +104,19 @@ export class Terminais {
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true);
       if (m.tipo === 'mudancas' && typeof m.id === 'string') return mandar({ tipo: 'diferencas', id: m.id, arquivos: a.diferencas(m.id) });
+      if (m.tipo === 'voltar') {
+        const meus = (this.historicos.get(s)!.conversas.aberta?.falas ?? []).filter((f) => f.de === 'voce' && !f.agente && f.id);
+        if (m.id === undefined) return mandar({ tipo: 'pedidos', pedidos: meus.slice(-NA_LISTA).reverse().map((f) => ({ id: f.id!, texto: f.texto.slice(0, 200), ...(a.temVolta(f.id!) ? { desfaz: true as const } : {}) })) });
+        const onde = meus.findIndex((f) => f.id === m.id);
+        if (onde < 0) return mandar({ tipo: 'voltou', texto: 'Não achei esse pedido nesta conversa.' });
+        const pedido = meus[onde]!.texto;
+        const ditas: string[] = [];
+        // Do mais novo para o mais antigo: cada um volta para o que o anterior tinha deixado.
+        if (m.desfazer === true) for (const f of meus.slice(onde).reverse()) if (a.temVolta(f.id!)) ditas.push(await a.desfazerPedido(f.id));
+        const inteira = this.historicos.get(s)!.conversas.guardada;
+        try { await a.continuarDe(String(m.id), true); } catch (e) { if (!(e instanceof ErroFerramenta)) throw e; return mandar({ tipo: 'voltou', texto: e.message }); }
+        return mandar({ tipo: 'voltou', texto: [...ditas, `Voltei para antes desse pedido.${inteira ? ' A conversa inteira continua no histórico.' : ''}`].join('\n'), pedido });
+      }
       if (m.tipo === 'nova') return a.novaConversa(m.temporaria === true);
       if (m.tipo === 'conversas') {
         const { pasta, conversas } = this.historicos.get(s)!;

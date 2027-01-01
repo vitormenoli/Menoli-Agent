@@ -1187,6 +1187,8 @@ export class Aplicativo {
     return '';
   }
 
+  /** Tem trabalho andando: um pedido na conversa ou um agente. Um cartão esperando o clique não conta, porque sem a pessoa nada anda. */
+  get trabalhando(): boolean { return (this.assistente.ocupado && !this.assistente.esperandoResposta) || this.equipe.algumRodando; }
   /** A pessoa voltou a mexer no PC depois de um tempo fora. */
   voltou(): void { this.gatilhos.voltou(); }
   /** Quais atalhos do computador inteiro o aplicativo conseguiu para ele. */
@@ -1693,9 +1695,9 @@ export class Aplicativo {
     const erro = t.estado === 'erro';
     const relatorio = { tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(erro ? { erro: true } : {}), ...(uso ? { uso } : {}) } as const;
     this.emitir(relatorio);
-    this.terminais.relatorio(relatorio, (a) => { if (!erro) a.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo); });
+    this.terminais.relatorio(relatorio, (a) => { if (!erro) a.contarRelatorio(relatorio.id, t.nome, t.pedido, t.resultado ?? '', externo); });
     this.emitir({ tipo: 'aviso', titulo: `Agente ${t.nome}`, texto: erro ? `${t.nome} parou com erro.` : `${t.nome} terminou. O relatório está na conversa.`, falar: true, tom: erro ? 'erro' : 'ok' });
-    if (!erro) this.assistente.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo);
+    if (!erro) this.assistente.contarRelatorio(relatorio.id, t.nome, t.pedido, t.resultado ?? '', externo);
   }
 
   /** O que se perderia se eu fechasse agora. */

@@ -125,6 +125,9 @@ gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
 console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
 aoPai({ tipo: 'pronto', url });
 teclas.valer(deposito.ler().config.teclas);
+// Um pedido comprido não pode morrer porque o PC dormiu no meio.
+let acordado = false;
+if (janela) setInterval(() => { if (app.trabalhando !== acordado) aoPai({ tipo: 'acordado', sim: (acordado = !acordado) }); }, 15_000).unref();
 
 let saindo = false;
 const sair = () => {
