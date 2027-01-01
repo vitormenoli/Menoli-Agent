@@ -1,13 +1,14 @@
 import type { Retrato } from './protocolo';
 import { emBarra, prontosDe, type ProntoDoConector } from './conectores/prontos';
 import { LOJA } from './lojaDeHabilidades';
-import { normalizar } from './texto';
+import { normalizar, separarLinhas } from './texto';
 
 export type FazAtalho =
   | { tipo: 'escrever'; texto: string }
   | { tipo: 'pedir'; texto: string }
   | { tipo: 'nova'; temporaria?: true }
   | { tipo: 'conversas' }
+  | { tipo: 'salvar' }
   | { tipo: 'teclado' }
   | { tipo: 'mudancas'; id: string }
   | { tipo: 'pronto'; p: ProntoDoConector }
@@ -36,6 +37,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },
     { id: 'temporaria', dica: 'Conversa que não fica guardada', faz: { tipo: 'nova', temporaria: true } },
     { id: 'conversas', dica: 'Procura e reabre uma conversa', faz: { tipo: 'conversas' } },
+    { id: 'salvar', dica: 'Salva esta conversa em um arquivo de texto', faz: { tipo: 'salvar' } },
     ...(mudou ? [{ id: 'mudancas', dica: 'O que eu mudei nos arquivos, linha por linha', faz: { tipo: 'mudancas' as const, id: mudou } }] : []),
     { id: 'desfazer', dica: 'Volta tudo que o último pedido mudou', faz: pedir('desfaz tudo') },
     { id: 'uso', dica: 'Quanto desta conversa já foi usado e gasto', faz: pedir('/uso') },
@@ -90,9 +92,10 @@ export function digitando(texto: string, cursor: number): { tipo: '/' | '@'; ter
 export const nomeDoCaminho = (caminho: string): string => caminho.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? caminho;
 
 export function citados(agentes: ReadonlyArray<{ id: string; nome: string; funcao?: string }>, achados: readonly Achado[], termo: string, sozinho: boolean): Citado[] {
+  const { linhas } = separarLinhas(termo);
   const equipe = filtrar(agentes.map((a) => ({ id: a.nome, nome: a.nome, dica: 'Seu agente', texto: sozinho ? `Pede para o agente ${a.nome}: ` : `o agente ${a.nome} ` })), termo).map((a) => ({ ...a, id: `agente:${a.nome}` }));
   return [...equipe, ...achados.map((x) => {
     const nome = nomeDoCaminho(x.caminho);
-    return { id: x.caminho, nome, dica: `${x.pasta ? 'Pasta em ' : ''}${x.caminho.replace(/[\\/]+$/, '').slice(0, -nome.length).replace(/(.)[\\/]$/, '$1')}`, texto: `"${x.caminho.replace(/(.)[\\/]+$/, '$1')}" ` };
+    return { id: x.caminho, nome, dica: `${x.pasta ? 'Pasta em ' : ''}${x.caminho.replace(/[\\/]+$/, '').slice(0, -nome.length).replace(/(.)[\\/]$/, '$1')}`, texto: `"${x.caminho.replace(/(.)[\\/]+$/, '$1')}" ${linhas && !x.pasta ? `${linhas} ` : ''}` };
   })];
 }

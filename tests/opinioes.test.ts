@@ -157,7 +157,7 @@ describe('no assistente', () => {
     expect(pedidos.find((p) => p.id === 'gemini')!.mensagens).toEqual([{ papel: 'usuario', texto: 'vale a pena alugar?' }]);
   });
   it('avisa quando a pergunta tinha algo junto', async () => {
-    await assistente.falar('1', 'o que acha disso?', false, [{ nome: 'x.txt', texto: 'colado secreto' } as never]);
+    await assistente.falar('1', 'o que acha disso?', false, ['colado secreto']);
     await assistente.falar('2', 'segunda opinião');
     expect(resposta().texto).toContain('Gemini recebeu só o texto da pergunta');
   });

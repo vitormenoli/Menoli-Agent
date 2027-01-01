@@ -276,6 +276,8 @@ Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem mand
 
 Colar mais de 2.000 caracteres vira um anexo acima do campo. Clique nele para ver o texto, no X para tirar, ou em "Colar como texto" para pôr no campo, se couber. São até 5 anexos de 200 mil caracteres cada um.
 
+Para falar de uma parte da resposta, marque o trecho e clique em **Responder a isto**. Ele vai para cima do campo, e o que você escrever é sobre ele. O trecho é material da conversa, não um pedido seu: sozinho ele não é enviado e não libera nada.
+
 O pedido é o que você digitou; se você só colou, o anexo é o pedido. Quem lê o anexo é a IA escolhida, então com uma IA na nuvem ele sai do seu PC. Como o texto pode ter vindo de qualquer lugar, a partir daí a IA pede confirmação para tudo que muda algo, até você começar uma conversa nova.
 
 ### Mudar o assistente falando
@@ -315,7 +317,7 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 - **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
 - **Voltar a uma mensagem antiga.** Passe o mouse em um pedido seu e clique em **Pedir de outro jeito**, ou em uma resposta e clique em **Continuar daqui**. Abre uma cópia da conversa até aquele ponto, e a IA esquece o que veio depois. A conversa inteira continua no histórico.
 - Enquanto a resposta chega, a conversa desce junto. Suba para ler outra parte e ela fica parada ali; volte ao fim e ela acompanha de novo.
-- Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
+- Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo**, ou `/salvar` no campo, leva a conversa em texto.
 - Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
 - O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
 
@@ -359,7 +361,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 ### Atalhos no campo de escrever
 
 - **`/`** no começo abre a lista de atalhos: pesquisa a fundo, revisar o código, conhecer um projeto, conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
-- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
+- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela. Para falar só de algumas linhas, escreva `@app.ts#L10-40`, ou `@app.ts#L10` para uma.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
 ### Atalhos do teclado
@@ -562,7 +564,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os comandos rodam nela, e um arquivo sem caminho, como `notas.txt`, é o dela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
-**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
+**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. Com `@app.ts#L10-40`, o pedido é sobre essas linhas. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
 Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 

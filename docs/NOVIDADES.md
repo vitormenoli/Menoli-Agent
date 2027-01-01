@@ -30,6 +30,7 @@ Em preparação: ainda não dá para baixar.
 - **Cole um print no terminal.** `Ctrl+V` ou `Alt+V` mandam a imagem que está copiada, e `/imagem foto.png` manda a de um arquivo.
 - **Escolha a IA em cada terminal.** `menoli --modelo opus` ou `/modelo` no meio da conversa: cada terminal pode usar uma IA diferente, sem mudar a da janela.
 - **Procure dentro da conversa.** `Ctrl+F` marca na tela cada lugar em que a palavra aparece, com ou sem acento, e o Enter pula para o próximo.
+- **Responda a um trecho.** Marque uma parte da resposta e clique em **Responder a isto**: o próximo pedido é sobre ela. E `@app.ts#L10-40`, na janela ou no terminal, fala só daquelas linhas.
 - **Letra do seu tamanho.** `Ctrl` com `+` e `-`, ou "aumenta a letra da tela": a janela inteira cresce até 160%, e ele lembra.
 - **Atalhos do teclado.** `Ctrl+/` mostra a lista: conversa nova, procurar nas conversas, mandar para segundo plano, copiar a resposta. Com o campo vazio, a seta para cima traz o seu pedido anterior.
 - **Quanto a conversa já usou.** `/uso` conta o espaço que ela ocupa na IA e os tokens gastos, sem gastar nada. `/compactar` resume o começo para responder mais rápido.

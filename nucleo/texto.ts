@@ -220,3 +220,11 @@ export function emFrases(texto: string, max = 140): string[] {
   }
   return junto;
 }
+
+/** "app.ts#L10-40" é o arquivo e as linhas dele. Sem um número no fim, o # é do nome. */
+export function separarLinhas(dito: string): { nome: string; linhas: string } {
+  const m = /^(.+)#L?(\d{1,7})(?:-L?(\d{1,7}))?$/i.exec(dito);
+  const a = Number(m?.[2]), b = Number(m?.[3] ?? m?.[2]);
+  if (!m || !a || !b) return { nome: dito, linhas: '' };
+  return { nome: m[1]!, linhas: a === b ? `(linha ${a})` : `(linhas ${Math.min(a, b)} a ${Math.max(a, b)})` };
+}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { atalhosDaBarra, citados, digitando, filtrar, type FazAtalho } from '../../nucleo/atalhos';
 import { escreverPronto, type ProntoDoConector } from '../../nucleo/conectores/prontos';
+import { separarLinhas } from '../../nucleo/texto';
 import { conversaNova, enviar, useEstado } from '../estado';
 import { trabalhando, type NaFila } from '../fila';
 import { Icone } from './Icones';
@@ -21,19 +22,21 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   const chave = d ? `${d.tipo}${d.de}` : '';
   const arquivos = d?.tipo === '@' && retrato?.aparelho === undefined;
   const termo = d?.termo ?? '';
+  const busca = separarLinhas(termo).nome;
   useEffect(() => { if (!chave) setFechado(''); }, [chave]);
   useEffect(() => { setOnde(0); }, [chave, termo]);
   useEffect(() => {
     if (!arquivos) return;
-    const espera = setTimeout(() => enviar({ tipo: 'procurar_nomes', busca: termo }), 140);
+    const espera = setTimeout(() => enviar({ tipo: 'procurar_nomes', busca }), 140);
     return () => clearTimeout(espera);
-  }, [arquivos, termo]);
+  }, [arquivos, busca]);
   const fazer = (faz: FazAtalho): void => {
     trocar(faz.tipo === 'escrever' ? faz.texto : '', faz.tipo === 'escrever' ? faz.texto.length : 0);
     if (faz.tipo === 'pedir') pedir(faz.texto);
     else if (faz.tipo === 'pronto') { if (faz.p.campos.length) setPreencher(faz.p); else pedir(escreverPronto(faz.p.barra, {})); }
     else if (faz.tipo === 'nova') conversaNova(faz.temporaria);
     else if (faz.tipo === 'conversas') useEstado.setState({ janela: 'conversa' });
+    else if (faz.tipo === 'salvar') enviar({ tipo: 'conversa', fazer: 'exportar', id: '' });
     else if (faz.tipo === 'teclado') useEstado.setState({ janela: 'teclado' });
     else if (faz.tipo === 'mudancas') useEstado.setState({ vendoMudancas: faz.id });
     else if (faz.tipo === 'ajustes') useEstado.setState({ janela: 'config', aba: faz.aba });
@@ -41,7 +44,7 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   };
   const itens: Item[] = !d || !retrato || fechado === chave ? []
     : d.tipo === '/' ? filtrar(atalhosDaBarra(retrato), d.termo).map((a) => ({ id: a.id, nome: `/${a.id}`, dica: a.dica, escolher: () => fazer(a.faz) }))
-      : citados(retrato.equipe.agentes, arquivos && nomes?.busca === d.termo ? nomes.itens : [], d.termo, d.de === 0 && cursor === texto.length)
+      : citados(retrato.equipe.agentes, arquivos && nomes?.busca === busca ? nomes.itens : [], d.termo, d.de === 0 && cursor === texto.length)
         .map((c) => ({ ...c, escolher: () => trocar(texto.slice(0, d.de) + c.texto + texto.slice(cursor).trimStart(), d.de + c.texto.length) }));
   const atual = Math.min(onde, itens.length - 1);
   const aberto = itens.length > 0;

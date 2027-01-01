@@ -244,7 +244,7 @@ export type DoCliente =
   | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
   | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
   /** Salvar em um arquivo de texto. */
-  | { tipo: 'conversa'; fazer: 'exportar'; id: string }
+  | { tipo: 'conversa'; fazer: 'exportar'; /** Vazio: a que está na tela. */ id: string }
   /** Só sai do segundo clique, que diz que não tem volta. */
   | { tipo: 'conversa'; fazer: 'apagar_todas' }
   /** Tira o último pedido, para mandar de novo. `id`: o do pedido, ou vazio logo depois de reabrir uma conversa. */

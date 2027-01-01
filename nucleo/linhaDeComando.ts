@@ -4,7 +4,7 @@ import type { ResumoDeConversa } from './conversas';
 import type { Diferenca } from './diferenca';
 import type { DoServidor } from './protocolo';
 import type { IaPronta } from './qualIa';
-import { normalizar } from './texto';
+import { normalizar, separarLinhas } from './texto';
 
 /** O que o comando `menoli` manda para o app aberto. */
 export type DoTerminal =
@@ -161,16 +161,26 @@ export function comArquivos(texto: string, achar: (nome: string) => string | nul
     if (m.index < de) continue;
     const resto = texto.slice(m.index + 1).split('\n', 1)[0]!;
     const aspas = /^"([^"]+)"/.exec(resto);
-    let achou: { nome: string; caminho: string } | null = null;
-    if (aspas) { const caminho = achar(aspas[1]!); if (caminho) achou = { nome: aspas[0], caminho }; }
+    let achou: { nome: string; caminho: string; linhas: string } | null = null;
+    /** Um arquivo pode mesmo se chamar "nota#2": as linhas só saem do nome quando ele não existe inteiro. */
+    const ver = (dito: string): { caminho: string; linhas: string } | null => {
+      const inteiro = achar(dito);
+      if (inteiro) return { caminho: inteiro, linhas: '' };
+      const { nome, linhas } = separarLinhas(dito), caminho = linhas && achar(nome);
+      return caminho ? { caminho, linhas } : null;
+    };
+    if (aspas) {
+      const fim = /^#L?\d+(?:-L?\d+)?/i.exec(resto.slice(aspas[0].length))?.[0] ?? '', r = ver(aspas[1]! + fim);
+      if (r) achou = { nome: aspas[0] + (r.linhas ? fim : ''), ...r };
+    }
     const fins = aspas ? [] : [...resto.matchAll(/\S(?=\s|$)/g)].slice(0, PALAVRAS).map((x) => x.index + 1).reverse();
     for (const fim of fins) {
       const inteiro = resto.slice(0, fim), semPonto = inteiro.replace(/[.,;:!?)]+$/, '');
-      const nome = [inteiro, semPonto].find((n, i) => n && (i === 0 || n !== inteiro) && achar(n));
-      if (nome) { achou = { nome, caminho: achar(nome)! }; break; }
+      for (const nome of new Set([inteiro, semPonto])) { const r = nome && ver(nome); if (r) { achou = { nome, ...r }; break; } }
+      if (achou) break;
     }
     if (!achou) continue;
-    saida += `${texto.slice(de, m.index)}"${achou.caminho}"`;
+    saida += `${texto.slice(de, m.index)}"${achou.caminho}"${achou.linhas && ` ${achou.linhas}`}`;
     de = m.index + 1 + achou.nome.length;
   }
   return saida + texto.slice(de);
