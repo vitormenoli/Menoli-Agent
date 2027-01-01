@@ -347,6 +347,10 @@ const DEMOROU = 4408;
 const MAX_AUDIO = 12 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
+/** O único arquivo da página que roda WebAssembly fora da leitura da mão. */
+const CONVERSOR = /^\/assets\/converter-[\w-]+\.js$/;
+/** Cada pedaço de um arquivo que a página converteu. */
+const MAX_DO_ARQUIVO_NOVO = 16 * 1024 * 1024;
 const MAX_VISTO = MAX_IMAGEM * MAX_FOLHAS + 3 * 1024 * 1024;
 
 /** Ordens que levam a pessoa para outra conversa: a de agora continua atrás. */
@@ -1360,7 +1364,7 @@ export class Aplicativo {
   }
 
   private async atender(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const cab = cabecalhos(this.porta, req.url === '/mao.html');
+    const cab = cabecalhos(this.porta, req.url === '/mao.html', CONVERSOR.test(req.url ?? ''));
     const json = (status: number, valor: unknown) => { res.writeHead(status, { ...cab, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(valor)); };
     try {
       const dev = this.o.origemDev !== undefined && req.headers.host === new URL(this.o.origemDev).host;
@@ -1387,6 +1391,12 @@ export class Aplicativo {
         const editada = /^\/api\/imagem\/([\w-]{20,64})$/.exec(caminho);
         if (editada) {
           if (!this.midia.esperaPronta(editada[1]!) || !this.midia.receberPronta(editada[1]!, await corpo(req, this.midia.eFilme(editada[1]!) ? MAX_FILME_BYTES : MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
+          return json(200, {});
+        }
+        const novo = /^\/api\/pedaco\/([\w-]{20,64})(\/fim)?$/.exec(caminho);
+        if (novo) {
+          const dados = await corpo(req, novo[2] ? 64 : MAX_DO_ARQUIVO_NOVO);
+          if (!(novo[2] ? this.midia.fecharPedacos(novo[1]!, Number(dados.toString('utf8'))) : await this.midia.guardarPedaco(novo[1]!, Number(req.headers['x-onde'] ?? NaN), dados))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
         if (this.entregas && caminho === '/api/baixar') {

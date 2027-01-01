@@ -8,6 +8,8 @@ import { soPastas, type Acesso, type Lugares } from './lugares';
 import { doMaisNovo, passear } from './passear';
 
 const MIDIA = new Set([...VIDEOS, ...SONS]);
+/** Vídeos e sons de verdade, que nenhuma parte daqui abre. */
+const ANTIGOS = /\.(?:avi|wmv|flv|mpe?g|vob|3gp|rmvb|divx|m2ts|mts|ts|wma|amr|aiff?)$/i;
 const ehMidia = (c: string) => MIDIA.has(extname(c).toLowerCase());
 /** `serve`: quem conta como "o último". `som`: um arquivo que só tem som também serve. */
 interface Filtro { serve?: (nome: string) => boolean; som?: boolean }
@@ -41,6 +43,6 @@ export async function acharMidia(lugares: Lugares, dito: string, acesso: Acesso,
   if (!caminho) throw new ErroFerramenta('Não achei esse arquivo.');
   // O que a busca trouxe passa pela mesma conferência de um caminho escrito.
   const real = (await lugares.conferir(caminho, acesso)).caminho;
-  if (!ehMidia(real)) throw new ErroFerramenta('Isso não é um vídeo nem um áudio que eu saiba cortar.');
+  if (!ehMidia(real)) throw new ErroFerramenta(ANTIGOS.test(real) ? `${extname(real).slice(1).toUpperCase()} é um formato que eu não consigo abrir. Eu abro ${[...VIDEOS, ...SONS].map((f) => f.slice(1).toUpperCase()).join(', ')}.` : 'Isso não é um vídeo nem um áudio que eu saiba abrir.');
   return real;
 }
