@@ -162,14 +162,16 @@ describe('a ferramenta', () => {
 });
 
 describe('os vídeos da pessoa', () => {
+  // No Mac a pasta de vídeos se chama Movies.
+  const VIDEOS = process.platform === 'darwin' ? 'Movies' : 'Videos';
   let casa = '';
   const pc: Acesso = { acessoArquivos: 'pc', pastasBusca: [] }, por = (c: string, quando: number, texto = 'x'): void => { const x = join(casa, c); mkdirSync(dirname(x), { recursive: true }); writeFileSync(x, texto); utimesSync(x, quando, quando); };
   beforeEach(() => {
     casa = novaPasta();
-    por('Videos/Lives/Quinta/live de quinta.mkv', 3000);
-    por('Videos/aula.mp4', 2000);
-    por('Videos/Menoli/Corte 2027-01-01 05h30m07.mp4', 9000);
-    por('Videos/vazio.mp4', 9000, '');
+    por(`${VIDEOS}/Lives/Quinta/live de quinta.mkv`, 3000);
+    por(`${VIDEOS}/aula.mp4`, 2000);
+    por(`${VIDEOS}/Menoli/Corte 2027-01-01 05h30m07.mp4`, 9000);
+    por(`${VIDEOS}/vazio.mp4`, 9000, '');
     por('Downloads/podcast.mp3', 9000);
     por('Downloads/Corte do cabelo.mp4', 1000);
   });
@@ -181,7 +183,7 @@ describe('os vídeos da pessoa', () => {
   });
   it('o último vídeo nunca é um corte, e um áudio não serve', async () => {
     const v = new VideosDoPc(new Lugares(casa, [], false));
-    expect(await v.achar('último vídeo', { acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Videos', 'Lives')] })).toContain('live de quinta.mkv');
+    expect(await v.achar('último vídeo', { acessoArquivos: 'pastas', pastasBusca: [join(casa, VIDEOS, 'Lives')] })).toContain('live de quinta.mkv');
     expect(await v.achar('aula', pc)).toContain('aula.mp4');
     await expect(v.achar('podcast.mp3', pc)).rejects.toThrow('só tem som');
   });
