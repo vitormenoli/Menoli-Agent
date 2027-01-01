@@ -38,7 +38,7 @@ O programa das vozes de estúdio, [audio.cpp](https://github.com/0xShug0/audio.c
 
 ## Estúdio
 
-O programa que cria imagens e vídeos, [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), usa a licença MIT. Ele e os modelos são baixados só quando você pede, e ele vem do pacote publicado pelo próprio projeto.
+O programa que cria imagens e vídeos, [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), usa a licença MIT. Ele e os modelos são baixados só quando você pede, e ele vem do pacote publicado pelo próprio projeto. Música e efeito sonoro usam o [audio.cpp](https://github.com/0xShug0/audio.cpp), licença Apache-2.0, do mesmo jeito.
 
 | Modelo | Autor | Licença | Dá para usar o resultado em trabalho? |
 |---|---|---|---|
@@ -52,11 +52,15 @@ O programa que cria imagens e vídeos, [stable-diffusion.cpp](https://github.com
 | [FastWan 2.2 5B](https://huggingface.co/FastVideo/FastWan2.2-TI2V-5B-FullAttn-Diffusers) | FastVideo, a partir do Wan 2.2 | Apache-2.0 | Sim |
 | [Wan2.2-Lightning](https://huggingface.co/lightx2v/Wan2.2-Lightning), que deixa o Wan 2.2 14B mais rápido | LightX2V | Apache-2.0 | Sim |
 | [LTX-2.3](https://huggingface.co/Lightricks/LTX-2.3) | Lightricks | [LTX-2 Community License](https://huggingface.co/unsloth/LTX-2.3-GGUF/blob/main/LICENSE) | Só quem ganha menos de US$ 10 milhões por ano, e quem publica precisa dizer que foi feito com IA |
+| [Stable Audio 3](https://huggingface.co/stabilityai/stable-audio-3-small-sfx) Small, Medium e Small SFX. Powered by Stability AI | Stability AI | [Stability AI Community License](https://huggingface.co/stabilityai/stable-audio-3-small-sfx/blob/main/LICENSE.md) | Só quem ganha menos de US$ 1 milhão por ano, com cadastro na Stability AI |
+| [ACE-Step 1.5](https://huggingface.co/ACE-Step/Ace-Step1.5) | ACE Studio, StepFun | MIT | Sim |
+| [ACE Music V1 Flash](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash), da [ACE Music](https://acemusic.ai) | TimeDomain | [ACE Music v1 Flash Community License](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) | Só quem ganha menos de US$ 500 mil por ano, e não em um serviço de criar músicas |
+| [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) | OpenMOSS | Apache-2.0 | Sim |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | Xintao Wang | BSD-3-Clause | Sim |
 
-Alguns deles leem a descrição com outro modelo: o [Qwen3](https://huggingface.co/Qwen), da Alibaba, e o [UMT5](https://huggingface.co/google/umt5-xxl), do Google, com licença Apache-2.0, e o [Gemma 3](https://huggingface.co/google/gemma-3-12b-it), do Google, com os [termos do Gemma](https://ai.google.dev/gemma/terms).
+Alguns deles leem a descrição com outro modelo: o [Qwen3](https://huggingface.co/Qwen), da Alibaba, e o [UMT5](https://huggingface.co/google/umt5-xxl), do Google, com licença Apache-2.0, e o [Gemma 3](https://huggingface.co/google/gemma-3-12b-it), do Google, com os [termos do Gemma](https://ai.google.dev/gemma/terms). O Stable Audio 3 também usa um Gemma.
 
-Quem passa o vídeo para MP4 é a [Mediabunny](https://github.com/Vanilagy/mediabunny), licença MPL-2.0, que vem junto sem mudanças. As licenças OpenRAIL proíbem, entre outras coisas, explorar menores, enganar ou prejudicar pessoas, assediar e se passar por alguém. Leia a licença do modelo antes de usar em trabalho.
+Quem passa o vídeo para MP4 é a [Mediabunny](https://github.com/Vanilagy/mediabunny), licença MPL-2.0, que vem junto sem mudanças. As licenças OpenRAIL proíbem, entre outras coisas, explorar menores, enganar ou prejudicar pessoas, assediar e se passar por alguém. A da ACE Music proíbe imitar a voz de um cantor sem consentimento. Leia a licença do modelo antes de usar em trabalho.
 
 ## Modelo da mão
 

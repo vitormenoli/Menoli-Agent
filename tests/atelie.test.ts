@@ -136,8 +136,8 @@ describe('caprichar na descrição', () => {
 
 it('a configuração só aceita modelo que existe e pasta deste computador', () => {
   const c = configPadrao();
-  expect(c.atelie).toEqual({ pasta: '', modelo: '', video: '' });
-  expect(juntarConfig(c, { atelie: { video: 'fast5' } }).atelie).toEqual({ pasta: '', modelo: '', video: 'fast5' });
+  expect(c.atelie).toEqual({ pasta: '', modelo: '', video: '', musica: '', efeito: '' });
+  expect(juntarConfig(c, { atelie: { video: 'fast5' } }).atelie).toEqual({ ...c.atelie, video: 'fast5' });
   expect(juntarConfig(c, { atelie: { video: 'zimage', modelo: 'ltx23' } }).atelie).toEqual(c.atelie);
   expect(juntarConfig(c, { atelie: { modelo: 'zimage' } }).atelie.modelo).toBe('zimage');
   expect(juntarConfig(c, { atelie: { modelo: 'aumentar' } }).atelie.modelo).toBe('');
@@ -160,7 +160,7 @@ describe('a ferramenta do Estúdio', () => {
   const feito = (x: Partial<TrabalhoDoEstudio> = {}): TrabalhoDoEstudio => ({ id: 't', fazer: 'criar', titulo: '', modelo: 'klein4', estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, imagens: [{ id: 'i', nome: 'Imagem 1.png' }], ...x });
   const montar = (x: Partial<Atelie> = {}) => {
     const a = {
-      existe: true, nuvem: false, medir: async () => RTX, instalados: () => ['klein4', 'aumentar'], preferido: () => ({ imagem: 'klein4', video: '' }), usar: vi.fn(async () => undefined), partida: vi.fn(async () => ({ caminho: '/f/foto.png' })),
+      existe: true, nuvem: false, medir: async () => RTX, instalados: () => ['klein4', 'aumentar'], preferido: () => ({ imagem: 'klein4', video: '', musica: '', efeito: '' }), usar: vi.fn(async () => undefined), partida: vi.fn(async () => ({ caminho: '/f/foto.png' })),
       pedir: vi.fn((p: PedidoDoEstudio) => ({ t: feito({ fazer: p.fazer }), caminhos: ['/i/Imagem 1.png'], esperar: async () => true })), quantoLeva: () => undefined, foto: async () => ({ nome: 'Imagem 1.png', mini: 'x' }), lixeira: vi.fn(async () => undefined), mostrar: vi.fn(), pararTudo: () => 2, semIa: () => false, ...x,
     } as unknown as Atelie & { pedir: ReturnType<typeof vi.fn>; mostrar: ReturnType<typeof vi.fn>; usar: ReturnType<typeof vi.fn>; lixeira: ReturnType<typeof vi.fn> };
     const f = ferramentasDoEstudio(a)[0]!;
@@ -185,7 +185,7 @@ describe('a ferramenta do Estúdio', () => {
     expect(a.pedir).not.toHaveBeenCalled();
   });
   it('na nuvem pede confirmação sempre e avisa que demora e por quê', async () => {
-    const { f, rodar } = montar({ nuvem: true, medir: async () => VPS, instalados: () => ['sd15', 'qwen21'], preferido: () => ({ imagem: 'sd15', video: '' }) });
+    const { f, rodar } = montar({ nuvem: true, medir: async () => VPS, instalados: () => ['sd15', 'qwen21'], preferido: () => ({ imagem: 'sd15', video: '', musica: '', efeito: '' }) });
     const quando = {} as never;
     expect(await f.exigeSempre!({ fazer: 'criar', descricao: 'x' }, configPadrao(), quando)).toBeTruthy();
     expect(await f.exigeSempre!({ fazer: 'abrir' }, configPadrao(), quando)).toBeNull();
@@ -195,7 +195,7 @@ describe('a ferramenta do Estúdio', () => {
   it('vídeo: cria com o de vídeo, dá movimento a uma foto e fala certo', async () => {
     const partida = vi.fn(async () => ({ colada: 'AAAA', forma: 'em_pe' as const })), feitoEm = (p: PedidoDoEstudio) => feito({ fazer: p.fazer, vezes: p.segundos!, imagens: [{ id: 'i', nome: 'Vídeo 1.mp4', tipo: 'video' }] });
     const pedir = vi.fn((p: PedidoDoEstudio) => ({ t: feitoEm(p), caminhos: ['/v/Vídeo 1.mp4'], esperar: async () => true }));
-    const { rodar } = montar({ instalados: () => ['klein4', 'wan13', 'fast5'], preferido: () => ({ imagem: 'klein4', video: 'wan13' }), partida, pedir } as Partial<Atelie>);
+    const { rodar } = montar({ instalados: () => ['klein4', 'wan13', 'fast5'], preferido: () => ({ imagem: 'klein4', video: 'wan13', musica: '', efeito: '' }), partida, pedir } as Partial<Atelie>);
     const r = await rodar({ fazer: 'video', descricao: 'a boat', quantas: 4, segundos: 3 });
     expect(pedir.mock.calls[0]![0]).toMatchObject({ fazer: 'video', modelo: 'wan13', forma: 'deitada', quantas: 1, segundos: 3 });
     expect(r.texto).toBe('Pronto, criei um vídeo de 3 segundos com o Wan 2.1 1.3B. Está na pasta Menoli, dentro de Vídeos.');

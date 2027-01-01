@@ -8,7 +8,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { lerRespostaDada } from '../nucleo/perguntas';
 import { Assistente, type Dependencias } from '../nucleo/assistente';
-import { modeloDeVideo } from '../nucleo/atelieVideo';
+import { modeloDeSom, modeloDeVideo, ONDE_FICA } from '../nucleo/atelie';
 import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
 import { prontosDe } from '../nucleo/conectores/prontos';
 import { juntarConfig } from '../nucleo/config';
@@ -510,7 +510,7 @@ export class Aplicativo {
       if (j.minimizada) { await janelas.mover(j, 'frente'); await new Promise((ok) => setTimeout(ok, 500)); }
       return { id: j.id, nome: nomeDaJanela(j) };
     };
-    const pastaDe = async (qual: 'Imagens' | 'Vídeos') => join((await lugares.deCostume()).find((l) => l.nome === qual)!.caminho, 'Menoli');
+    const pastaDe = async (qual: 'Imagens' | 'Vídeos' | 'Músicas') => join((await lugares.deCostume()).find((l) => l.nome === qual)!.caminho, 'Menoli');
     const salvou = (caminho: string) => { this.capturas.set(basename(caminho), caminho); };
     const impressora = new ImpressoraDoPc({
       nuncaVer: () => deposito.ler().config.nuncaVer, pasta: () => pastaDe('Imagens'), salvou, ...(o.semMini ? { semMini: o.semMini } : {}),
@@ -559,7 +559,7 @@ export class Aplicativo {
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
     this.atelie = new Estudio({
-      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(tipo === 'video' ? 'Vídeos' : 'Imagens'), pc: placa, nuvem: o.nuvem === true, midia: this.midia, imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
+      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),
       ia: () => { const id = this.semCensura.estado === 'ligado' ? SEM_CENSURA : deposito.ler().config.cerebro; try { return id === 'comandos' ? null : this.iaDoClique(id, 'traduzir').ia; } catch { return null; } },
       placa: { liberar: (mb) => this.liberarAPlaca(mb), devolver: () => this.vozEstudio.reservar(false) }, ...(o.estudio ? { motor: o.estudio } : {}),

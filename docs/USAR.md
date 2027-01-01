@@ -32,6 +32,7 @@
 | "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
 | "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
+| "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -856,9 +857,9 @@ Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para se
 
 ### Estúdio
 
-Ele cria imagens e vídeos com modelos que rodam na sua máquina, sem conta e sem pagar por uso. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
+Ele cria imagens, vídeos, músicas e efeitos sonoros com modelos que rodam na sua máquina, sem conta e sem pagar por uso. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
 
-**Antes, baixe um modelo.** A aba **Modelos** mostra todos, do mais simples ao melhor, com o tamanho do download, o que dá para fazer com o resultado e se roda bem na sua máquina. Ele mede a placa de vídeo e a memória e indica um de imagem e um de vídeo. Baixar é sempre com o seu clique, e dá para parar e continuar depois.
+**Antes, baixe um modelo.** A aba **Modelos** mostra todos, do mais simples ao melhor, com o tamanho do download, o que dá para fazer com o resultado e se roda bem na sua máquina. Ele mede a placa de vídeo e a memória e indica um de cada tipo. Baixar é sempre com o seu clique, e dá para parar e continuar depois.
 
 **Para imagens:**
 
@@ -882,18 +883,32 @@ Ele cria imagens e vídeos com modelos que rodam na sua máquina, sem conta e se
 
 O LTX-2.5, mais novo, só pode ser baixado com uma conta no Hugging Face, então ficou de fora.
 
-O primeiro download traz junto o programa que cria tudo isso, menor que 50 MB. Com menos placa de vídeo do que isso, ou sem nenhuma, ainda roda, só que devagar: sem placa, um vídeo pode levar horas.
+**Para músicas e efeitos sonoros:**
+
+| Modelo | Download | Para quê | Placa de vídeo | Uso em trabalho |
+| --- | --- | --- | --- | --- |
+| Stable Audio 3 Small | 1,7 GB | Música instrumental de até 2 minutos. O mais leve | 4 GB, ou nenhuma | Pode, se você ou a empresa ganham menos de US$ 1 milhão por ano |
+| Stable Audio 3 Medium | 3,6 GB | Música instrumental mais rica, de até 3 minutos | 6 GB | Pode, se você ou a empresa ganham menos de US$ 1 milhão por ano |
+| ACE-Step 1.5 | 6,2 GB | Música cantada com a sua letra, ou instrumental, de até 3 minutos | 8 GB | Pode |
+| ACE Music V1 Flash | 6,8 GB | O melhor da lista para música cantada, de até 3 minutos | 8 GB | Pode, se você ou a empresa ganham menos de US$ 500 mil por ano. Não pode virar um serviço de criar músicas |
+| Stable Audio 3 Small SFX | 1,7 GB | Efeitos de até 30 segundos. O mais leve | 4 GB, ou nenhuma | Pode, se você ou a empresa ganham menos de US$ 1 milhão por ano |
+| MOSS-SoundEffect v2 | 4,0 GB | Efeitos e ambientes mais fiéis ao pedido, de até 30 segundos | 6 GB | Pode |
+
+O primeiro download traz junto o programa que cria, menor que 50 MB. Os de som usam outro programa, de até 96 MB. Com menos placa de vídeo do que isso, ou sem nenhuma, ainda roda, só que devagar: sem placa, um vídeo pode levar horas.
 
 - **Peça na conversa:** "cria uma imagem de um farol na chuva, deitada", "troca o fundo dessa foto por uma praia", "aumenta essa imagem". Com uma IA ligada, ela escreve a descrição em inglês, que os modelos entendem melhor.
 - **Ou na tela:** escreva, escolha o formato, quantas (até 4) e o modelo. Dá para ver a imagem se formando, pôr outras na fila e parar.
 - **Mudar uma foto:** escolha uma do computador ou clique em **Mudar esta**. A original não muda.
 - **Vídeo:** na tela, troque **Imagem** por **Vídeo**. São 3 ou 5 segundos, deitado, em pé ou quadrado. **Dar movimento** parte de uma imagem pronta, e o vídeo fica do jeito dela.
 - **MP4:** quem monta o arquivo é a janela do Menoli. Se nenhuma estiver aberta, o vídeo fica em AVI e vira MP4 quando você abrir o Estúdio.
+- **Música:** escolha **Música** na tela e descreva o estilo. Se o modelo canta, aparece um campo para a letra: use uma sua ou peça na conversa para a IA escrever uma nova. Vazio, sai só instrumental. Não use a letra de uma música que já existe nem imite a voz de um artista: aí não é seu.
+- **Efeito sonoro:** descreva o som, o material e o lugar, como "porta de madeira velha rangendo em um corredor vazio". De 3 a 30 segundos.
+- **Som não toca sozinho:** quando fica pronto, ele espera o seu clique. Sai em WAV, que todo editor de vídeo abre.
 - **Aumentar 4 vezes:** usa o Real-ESRGAN, um download de 67 MB.
 - **O que sai da máquina:** pela tela do Estúdio, a foto não sai. A descrição só vai para a IA em uso se **A IA capricha na descrição** estiver marcado. Pela conversa, vai o que você escreveu e colou, como em qualquer pedido.
-- **Onde fica:** na pasta Menoli, dentro de Imagens ou de Vídeos. "Desfaz" manda para a Lixeira.
+- **Onde fica:** na pasta Menoli, dentro de Imagens, de Vídeos ou de Músicas. "Desfaz" manda para a Lixeira.
 - **Jogo, gravação ou editor aberto:** ele espera fechar, para não travar. **Criar assim mesmo** passa na frente.
-- **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista. O de imagem e o de vídeo são escolhas separadas.
+- **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista. O de imagem, o de vídeo, o de música e o de efeito são escolhas separadas.
 - **Disco cheio:** em **Pasta dos modelos**, ponha o caminho de uma pasta em outro disco antes de baixar.
 
 **Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.
