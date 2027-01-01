@@ -21,6 +21,8 @@ export const nomeDo = (codec: string): string => NOMES[codec] ?? codec.toUpperCa
 export async function mandar({ para, token }: PedidoDeConverter, onde: number, dados: Uint8Array<ArrayBuffer>): Promise<void> {
   const r = await fetch(para, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'x-onde': String(onde) }, body: dados });
   if (!r.ok) throw new ErroMidia(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? 'O arquivo novo não chegou inteiro. Tente de novo.');
+  // Sem ler a resposta, o navegador segura o pedaço inteiro na memória até o fim: juntando dois vídeos grandes, passava de 3 GB.
+  await r.arrayBuffer();
 }
 export async function mandarTudo(p: PedidoDeConverter, dados: Uint8Array<ArrayBuffer>): Promise<number> {
   for (let i = 0; i < dados.length; i += PEDACO) await mandar(p, i, dados.subarray(i, i + PEDACO));

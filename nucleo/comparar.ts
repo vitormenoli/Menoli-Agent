@@ -154,11 +154,28 @@ export function lerEscolha(cru: string, opcoes: readonly { nome: string }[]): st
 }
 
 export const lojaDe = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const SEM_CONFERIR = 'Da pesquisa, sem conferir';
 /** O que aparece no lugar do preço. */
 export function precoDito(o: OpcaoComparada): { valor: string; nota: string } {
   if (o.preco) return { valor: falarPreco(o.preco), nota: o.disponivel === false ? 'A loja diz que está sem estoque' : o.preco.certo ? 'Lido na loja agora' : 'Primeiro preço da página: confira' };
   const porque = o.sem === 'abrir' ? 'não consegui abrir a loja' : o.sem === 'outra' ? 'a página não é só deste produto' : 'a loja não mostra o preço para mim';
-  return o.dito ? { valor: falarPreco(o.dito), nota: `Da pesquisa, sem conferir: ${porque}` } : { valor: 'Sem preço', nota: porque.charAt(0).toUpperCase() + porque.slice(1) };
+  return o.dito ? { valor: falarPreco(o.dito), nota: `${SEM_CONFERIR}: ${porque}` } : { valor: 'Sem preço', nota: porque.charAt(0).toUpperCase() + porque.slice(1) };
+}
+const PRECO = /(?:(R\$|US\$|€|£)\s?(\d(?:[\d.,]*\d)?)(\s?mil(?!h)\b)?|(?<![\d.,])(\d(?:[\d.,]*\d)?)(\s?mil)?\s(?:reais|d[oó]lares|euros)\b)/gi;
+const precosDe = (t: string): Array<{ dito: string; centavos: number; em: number }> => [...t.matchAll(PRECO)].flatMap((m) => { const c = lerValor(m[2] ?? m[4]!); return c ? [{ dito: m[0].trim(), centavos: c * (m[3] ?? m[5] ? 1000 : 1), em: m.index }] : []; });
+/** "R$ 30 mais barato" e "os dois saem por R$ 538" são conta, e não um preço que alguém leu. */
+const CONTA_ANTES = /(?:diferenca|economi\w*|total|junt[oa]s?|soma\w*|desconto|\dx)[^.!?\n]{0,25}$/, CONTA_DEPOIS = /^\s*(?:(?:reais )?(?:mais (?:barat|car)|a menos|a mais|(?:de )?(?:diferenca|desconto|economia)))/;
+/** Os preços da resposta que não estão em nada do que foi lido. `fontes`: o pedido da pessoa e o que as ferramentas trouxeram. */
+export function precosSemFonte(resposta: string, fontes: readonly string[]): string[] {
+  // O preço que a própria IA mandou para a tabela volta escrito nela, e não prova nada.
+  const lido = fontes.join('\n').split('\n').filter((l) => !l.includes(SEM_CONFERIR)).join('\n');
+  const vistos = [...precosDe(lido).map((x) => x.centavos), ...[...lido.matchAll(/(?<![\d.,])\d[\d.,]*[.,]\d{2}(?![\d.,]*\d)/g)].flatMap(([x]) => lerValor(x) ?? [])];
+  const soltos = precosDe(resposta).filter((x) => !vistos.some((v) => Math.abs(v - x.centavos) < 100) && !CONTA_ANTES.test(normalizar(resposta.slice(Math.max(0, x.em - 40), x.em))) && !CONTA_DEPOIS.test(normalizar(resposta.slice(x.em + x.dito.length, x.em + x.dito.length + 30))));
+  return [...new Map(soltos.map((x) => [x.centavos, x.dito])).values()];
+}
+export function avisarPrecos(l: readonly string[]): string {
+  if (!l.length) return '';
+  return `${l.length === 1 ? `O preço de ${l[0]!} eu não achei` : `Estes preços eu não achei: ${l.slice(0, 6).join(', ')}. Eles não estão`} em nenhuma página que li. Confira na loja antes de comprar.`;
 }
 export function contarComparacao(c: Comparacao, deLonge = false): { texto: string; paraIa: string } {
   const barata = maisBarata(c.opcoes), lidos = c.opcoes.filter((o) => o.preco).length;

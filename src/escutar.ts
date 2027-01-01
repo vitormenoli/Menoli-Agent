@@ -53,6 +53,8 @@ async function escutar(p: PedidoDeEscuta): Promise<void> {
       indo = (async () => {
         const r = await fetch(`${p.som}${acabou ? '/fim' : ''}`, { method: 'POST', body: som, headers: { authorization: `Bearer ${p.token}` } });
         if (!r.ok) throw new ErroMidia((await r.json().catch(() => ({})) as { erro?: string }).erro ?? 'A escuta falhou. Tente de novo.');
+        // Sem ler a resposta, o pedaço enviado ficaria na memória até o fim.
+        await r.arrayBuffer();
         responder({ feito: Math.min(1, ate / total) });
       })();
       indo.catch(() => undefined);
