@@ -131,7 +131,7 @@ const app = new Aplicativo({
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
   ...(ponte ? { nuvem: true as const } : {}), ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, lerImagemCopiada, minhaJanela, imprimir, teclas, notificar } : {}),
-  ...(janela ? { navegador: (m: unknown) => aoPai({ tipo: 'navegador', m }) } : {}),
+  ...(janela ? { navegador: (m: unknown) => aoPai({ tipo: 'navegador', m }), paginas: (m: unknown) => aoPai({ tipo: 'pagina', m }) } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
@@ -169,6 +169,7 @@ janela?.on('message', (m) => {
   else if (d?.tipo === 'webcam') app.daWebcam(d.m);
   else if (d?.tipo === 'maozinha') app.daMaozinha(d.m);
   else if (d?.tipo === 'navegador') app.doNavegador(d.m);
+  else if (d?.tipo === 'pagina') app.daPagina(d.m);
   else if (d?.tipo === 'gravador') app.doGravador(d.m);
   else if (d?.tipo === 'imagem-copiada') copias.get(d.n ?? 0)?.(d.sim === true);
   else if (d?.tipo === 'imagem-lida') lidas.get(d.n ?? 0)?.(d.m instanceof Uint8Array ? d.m : null);

@@ -5,7 +5,7 @@ import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import type { Args } from '../nucleo/esquema';
 import { ferramentaDeComparar } from '../nucleo/ferramentas/comparar';
-import { ferramentasDaInternet } from '../nucleo/ferramentas/internet';
+import { ferramentasDaInternet, type Rede } from '../nucleo/ferramentas/internet';
 import { Registro, type Contexto } from '../nucleo/ferramentas/registro';
 import type { Leitura } from '../nucleo/paginasVigiadas';
 import type { DoServidor } from '../nucleo/protocolo';
@@ -125,12 +125,12 @@ describe('os produtos que a pesquisa achou', () => {
 
 describe('a IA que pesquisa e não monta a tabela', () => {
   const lojas = ['alfa', 'beta', 'gama'].map((n, i) => ({ titulo: `Teclado ${n} ${i + 1}0 | Loja`, endereco: `https://loja-${n}.com.br/produto/${i}1/teclado-${n}`, resumo: '' }));
-  const montar = (cerebro: string, roteiro: Array<Partial<Passo>>, achados = lojas) => {
+  const montar = (cerebro: string, roteiro: Array<Partial<Passo>>, achados = lojas, links?: Rede['links']) => {
     const deposito = new Deposito(), saiu: DoServidor[] = [], vistos: string[] = [];
     let buscas = 0;
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro, autonomo: 'sempre' }); });
     const registro = new Registro([
-      ...ferramentasDaInternet({ ligada: () => true, comIa: () => true, abrirPesquisa: () => undefined, buscar: async () => { buscas++; return { quem: 'tavily', achados }; }, ler: async () => { throw new Error('fora'); } }),
+      ...ferramentasDaInternet({ ligada: () => true, comIa: () => true, abrirPesquisa: () => undefined, buscar: async () => { buscas++; return { quem: 'tavily', achados }; }, ...(links ? { links } : {}), ler: async () => { throw new Error('fora'); } }),
       ferramentaDeComparar({ ligada: () => true, ler: async (url) => leitura(`Teclado ${/loja-(\w+)/.exec(url)![1]} ${/produto\/(\d)/.exec(url)![1]!.replace(/\d/, (x) => `${Number(x) + 1}0`)}`, 100 + url.length) }),
     ]);
     const a = new Assistente({ deposito, registro, emitir: (m) => { saiu.push(m); }, nomeProvedor: (i) => i, provedor: async () => ({ id: cerebro, listarModelos: async () => [], passo: async (p: PedidoPasso) => { vistos.push(JSON.stringify(p.mensagens.at(-1))); return { texto: '', chamadas: [], ...(roteiro.shift() ?? { chamadas: [{ id: 'z', nome: 'pesquisar_na_web', args: { termo: `t${buscas}` } }] }) }; } }) as never });
@@ -151,6 +151,17 @@ describe('a IA que pesquisa e não monta a tabela', () => {
     expect(t.vistos.some((v) => v.includes('Você já pesquisou o bastante') && v.includes('Teclado beta 20 | https://loja-beta.com.br/produto/11/teclado-beta'))).toBe(true);
     expect(t.tabelas()).toHaveLength(1);
     expect(t.resposta()).toMatch(/^Comparei 3 opções/);
+  });
+  it('a pesquisa só trouxe listas: os produtos saem de dentro delas', async () => {
+    const abertas: string[] = [];
+    const t = montar('ollama', [pesquisa, { texto: 'Pronto.' }], [{ titulo: 'Teclados na Amazon', endereco: 'https://www.amazon.com.br/s?k=teclado', resumo: '' }, { titulo: 'Os melhores', endereco: 'https://blog.com/melhores', resumo: '' }, { titulo: 'KaBuM', endereco: 'https://www.kabum.com.br/busca/teclado', resumo: '' }], async (url) => {
+      abertas.push(url);
+      if (url.includes('kabum')) throw new Error('não deixou');
+      return [{ titulo: 'Suporte para teclado', endereco: 'https://loja-suporte.com.br/produto/91/x' }, ...lojas];
+    });
+    await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
+    expect(abertas).toEqual(['https://www.amazon.com.br/s?k=teclado', 'https://www.kabum.com.br/busca/teclado']);
+    expect(t.tabelas()).toMatchObject([{ comparacao: { opcoes: [{ nome: 'Teclado alfa 10' }, { nome: 'Teclado beta 20' }, { nome: 'Teclado gama 30' }] } }]);
   });
   it('sem dois produtos, ou sem querer comprar, a resposta dela fica', async () => {
     for (const [pedido, achados] of [['compara um teclado mecânico barato pra mim', lojas.slice(0, 1)], ['o que é um teclado mecânico?', lojas]] as const) {

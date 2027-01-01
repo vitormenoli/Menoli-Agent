@@ -113,6 +113,12 @@ export function textoDoHtml(h: string, tudo = false, prazoMs = PRAZO_MS): { titu
   return { titulo, texto };
 }
 
+/** O valor de um atributo, com ou sem aspas. */
+export function atributo(tag: string, nome: string): string {
+  const m = new RegExp(`(?:^|[\\s"'])${nome}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag);
+  return semEntidades(m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim();
+}
+
 function decodificar(b: Uint8Array, tipo: string): string {
   const nome = /charset\s*=\s*["']?([\w-]+)/i.exec(tipo)?.[1] ?? /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(b.subarray(0, 4096)))?.[1] ?? 'utf-8';
   try { return new TextDecoder(nome).decode(b); } catch { return new TextDecoder().decode(b); }
@@ -129,6 +135,9 @@ function lerPdf(b: Baixado, max: number): Pagina {
 
 /** O HTML como veio, para ler o que o site declara. Vazio em PDF. */
 export const htmlDe = (b: Baixado): string => (ehPdf(b.tipo, b.endereco) ? '' : decodificar(b.dados, b.tipo));
+
+/** O site manda quase nada e monta o texto depois, com JavaScript: só um navegador de verdade mostra. */
+export const montadaDepois = (b: Baixado, p: Pagina): boolean => !b.cortado && p.texto.length < 400 && /<script\b/i.test(htmlDe(b));
 
 export function lerPagina(b: Baixado, max = MAX_TEXTO): Pagina {
   if (ehPdf(b.tipo, b.endereco)) return lerPdf(b, max);

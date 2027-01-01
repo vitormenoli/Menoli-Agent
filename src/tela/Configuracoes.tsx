@@ -581,7 +581,7 @@ function Internet() {
       {config.internet && !demonstracao && (
         <>
           <p className="dica">{config.cerebro === 'comandos' ? 'Sem uma IA ligada, eu só abro a pesquisa no seu navegador.'
-            : `Quem pesquisa agora: ${NOMES_BUSCADORES[busca.quem]}. As palavras pesquisadas vão para esse serviço.${busca.quem === 'claude-code' ? ' Gasta um pouco do limite do seu plano.' : busca.quem === 'wikipedia' ? ` Ela não tem notícias nem preços. Para pesquisar na web inteira, ${aparelho ? '' : 'use o Claude Code como cérebro ou '}cole uma chave abaixo.` : ''}`}</p>
+            : `Quem pesquisa agora: ${NOMES_BUSCADORES[busca.quem]}. As palavras pesquisadas vão para esse serviço.${busca.quem === 'claude-code' ? ' Gasta um pouco do limite do seu plano.' : busca.quem === 'duckduckgo' ? ' Não precisa de chave: eu abro a página dele escondida, sem login e sem cookie. Se ele pedir para provar que é uma pessoa, eu paro e fico com a Wikipédia por 15 minutos.' : busca.quem === 'wikipedia' ? ` Ela não tem notícias nem preços. Para pesquisar na web inteira, ${aparelho ? '' : 'use o Claude Code como cérebro ou '}cole uma chave abaixo.` : ''}`}</p>
           {BUSCADORES_COM_CHAVE.map((q) => <ChaveDeBusca key={q} quem={q} tem={busca.chaves.includes(q)} />)}
         </>
       )}

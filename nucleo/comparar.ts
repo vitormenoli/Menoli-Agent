@@ -1,4 +1,4 @@
-import { enderecosNoTexto, mesmoEndereco } from './internet';
+import { enderecosNoTexto, mesmoEndereco, type Fonte } from './internet';
 import { falarPreco, lerValor, type Leitura, type Preco } from './paginasVigiadas';
 import { normalizar } from './texto';
 
@@ -74,6 +74,27 @@ export function produtosDe(fontes: readonly { titulo: string; endereco: string }
     r.set(chave, { nome: nome.replace(/\|/g, ' '), url: f.endereco, bom: [], ruim: [] });
   }
   return [...r.values()].slice(0, MAX_OPCOES);
+}
+const LISTA_DE_LOJA = /(?:^|\.)(?:lista\.mercadolivre|amazon|kabum|magazineluiza|magazinevoce|casasbahia|americanas|pontofrio|extra|carrefour|shopee|aliexpress|buscape|zoom|pichau|terabyteshop|fastshop|kalunga|girafa|leroymerlin|decathlon|centauro|netshoes|dafiti|submarino|shoptime|mercadolivre)\.com(?:\.br)?$/;
+/** As listas de loja que a pesquisa achou: dentro delas estão os produtos, um por um. */
+export const listasDeLoja = (fontes: readonly Fonte[]): string[] => {
+  const lojas = new Set<string>();
+  return fontes.flatMap((f) => {
+    let u: URL;
+    try { u = new URL(f.endereco); } catch { return []; }
+    const loja = u.hostname.split('.').find((p) => !['www', 'lista', 'busca', 'm'].includes(p)) ?? '';
+    if (!LISTA_DE_LOJA.test(u.hostname) || PAGINA.test(u.pathname) || (u.pathname === '/' && !u.search) || lojas.has(loja)) return [];
+    lojas.add(loja);
+    return [u.href];
+  });
+};
+const SEM_PESO = new Set(['ate', 'reais', 'real', 'melhor', 'melhores', 'barato', 'barata', 'baratos', 'baratas', 'comprar', 'compra', 'preco', 'precos', 'bom', 'boa', 'bons', 'boas', 'com', 'para', 'pra', 'por', 'dos', 'das', 'custo', 'beneficio', 'loja', 'lojas', 'comparar', 'comparacao', 'comparativo', 'brasil', 'site', 'onde', 'qual', 'quais', 'sem', 'uns', 'umas', 'abaixo', 'menos', 'entre', 'review', 'vale', 'pena']);
+const raiz = (p: string): string => p.replace(/(?:es|s)$/, '');
+const ACESSORIO = /^(?:(?:kit|par|\d+|x|de) )*(capa|capinha|pelicula|case|suporte|cabo|almofada|espuma|adesivo|adaptador|refil|peca|estojo|bolsa|protetor|carregador|pilha|bateria)s?\b/;
+/** A lista da loja também traz capa, cabo e anúncio: fica o que tem as palavras do que a pessoa quer. */
+export function doQueProcura(termo: string, produtos: readonly OpcaoPedida[]): OpcaoPedida[] {
+  const quer = [...new Set(normalizar(termo).split(/[^a-z0-9]+/).filter((p) => p.length > 2 && !SEM_PESO.has(p) && !/^\d+$/.test(p)).map(raiz))];
+  return produtos.filter((o) => { const t = normalizar(o.nome); const acessorio = ACESSORIO.exec(t)?.[1]; return (!acessorio || quer.some((p) => acessorio.startsWith(p))) && (quer.length === 0 || (t.includes(quer[0]!) && quer.filter((p) => t.includes(p)).length >= Math.ceil(quer.length / 2))); });
 }
 export const escreverOpcoes = (l: readonly OpcaoPedida[]): string => l.map((o) => `${o.nome} | ${o.url}`).join('\n');
 /** "compara um teclado mecânico barato pra mim" vira "Teclado mecânico barato". */
