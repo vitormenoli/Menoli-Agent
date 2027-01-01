@@ -14,6 +14,7 @@ import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import { PENSARES } from './pensar';
 import { modeloDeImagem, modeloDeSom, modeloDeVideo, type ModeloDeSom } from './atelie';
 import { enderecoGuardado } from './hospedar';
+import { rondaPadrao } from './ronda';
 import { juntarTeclas, TECLAS } from './teclas';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -43,6 +44,7 @@ export function configPadrao(): Config {
     administrador: false,
     guardarCopiados: false,
     guardarConversas: true,
+    guardarAcoes: true,
     diario: false,
     celular: { ligado: false, avisos: true, arquivos: false },
     elo: { ligado: false, tela: false },
@@ -76,7 +78,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], agentes: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], ronda: rondaPadrao(), agentes: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>
@@ -190,6 +192,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     administrador: sim(m.administrador, atual.administrador),
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     guardarConversas: sim(m.guardarConversas, atual.guardarConversas),
+    guardarAcoes: sim(m.guardarAcoes, atual.guardarAcoes),
     diario: sim(m.diario, atual.diario),
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
     elo: { ligado: sim(elo.ligado, atual.elo.ligado), tela: sim(elo.tela, atual.elo.tela) },

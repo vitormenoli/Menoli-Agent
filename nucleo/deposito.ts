@@ -1,3 +1,4 @@
+import type { GuardaDeAcoes } from './acoesFeitas';
 import { dadosVazios } from './config';
 import { Eventos } from './eventos';
 import { Lembrancas } from './lembrancas';
@@ -8,6 +9,10 @@ export class Deposito {
   readonly eventos = new Eventos<{ mudou: Dados }>();
 
   constructor(protected dados: Dados = dadosVazios(), readonly lembrancas: Lembrancas = new Lembrancas()) {}
+
+  /** O histórico em disco do que ele faz. Não existe na demonstração. */
+  guardaDeAcoes?: GuardaDeAcoes;
+  acoes(): GuardaDeAcoes | undefined { return this.guardaDeAcoes; }
 
   ler(): Readonly<Dados> {
     return this.dados;

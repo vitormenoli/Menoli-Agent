@@ -9,6 +9,7 @@
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "quero vender meu carro até o fim do mês", "me ajuda a organizar a viagem de março" | Vira um objetivo: ele divide em passos e avança um pouco por dia, sozinho. Veja [Objetivos](#objetivos) |
+| "liga a ronda", "olha também os e-mails da Ana na ronda", "o que você achou na ronda?" | De tempos em tempos ele olha sozinho o que mudou e só fala quando importa. Veja [Ronda](#ronda) |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
 | "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
 | "me lembra às 9h e às 18h de tomar o remédio" | Dois lembretes em um pedido só |
@@ -367,6 +368,19 @@ Para o que leva dias ou semanas: vender o carro, organizar uma viagem, aprender 
 
 Precisa de uma IA ligada para ele trabalhar. Sem ela, os passos funcionam como uma lista com lembrete. Cada vez que ele avança gasta um pouco do uso da sua IA: são até 8 objetivos andando e 30 guardados. Eles entram no backup, e de um arquivo de fora voltam pausados. No aplicativo do celular ele guarda os passos, e quem trabalha neles é o Menoli do PC ou da [nuvem](#na-nuvem).
 
+### Ronda
+
+Nos horários que você escolher, ele olha sozinho o que mudou e só chama quando vale a pena: alguém esperando a sua resposta, um prazo perto, duas coisas marcadas na mesma hora. Vem desligada. Diga "liga a ronda", ou ligue a chave na aba **Ronda** da tela de [Acompanhar](#acompanhar).
+
+- **O que ele olha.** Sempre a agenda, as tarefas, os lembretes e os objetivos. O resto é você que põe: "olha também os e-mails da Ana na ronda", "na ronda, olha se abriu inscrição para o curso". São até 12 assuntos. Para e-mail e outros serviços, ligue o [conector](#conectores) e libere as consultas dele.
+- **Quando.** "Faz a ronda às 9, 14 e 19h", "a cada 2 horas das 8 às 20", "só de segunda a sexta". Com o PC desligado na hora, ele ainda faz se você ligar em até 3 horas. Ou peça: "faz uma ronda agora".
+- **Como ele avisa.** O que não pode esperar, ele fala. O que é para hoje aparece calado, em uma notificação. O resto fica na tela, e no seu bom dia. Se não achou nada, fica quieto. O que já contou, não repete.
+- **Ele só olha.** Na ronda não há ação que mande, mude, apague ou compre, nem com o **Permitir tudo** e o **Acesso total**. O que pediria a sua permissão é pulado, sem mostrar cartão. Quando acha algo, ele se oferece: clique em **Escrever a resposta**, por exemplo, e aí o pedido é seu.
+- **O que foi consultado.** Cada ronda mostra o que ele abriu de verdade, contado pelo aplicativo.
+- **Espera a vez.** Com gravação, reunião, jogo ou um pedido seu em andamento, ele deixa para depois.
+
+Precisa de uma IA ligada. Cada ronda é um pedido para ela, com a sua agenda e as suas tarefas dos próximos dias: gasta um pouco do seu uso e, se a IA for da internet, esses dados vão para lá. No aplicativo do celular ela não roda: quem faz é o Menoli do PC ou da [nuvem](#na-nuvem).
+
 ### Etapas de um pedido comprido
 
 Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".
@@ -401,6 +415,17 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 - As linhas e o botão valem enquanto o Menoli está aberto. Word, Excel, PowerPoint e PDF não aparecem linha por linha.
 - Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
 - Vale enquanto o Menoli estiver aberto.
+
+### Ver tudo que ele já fez
+
+Diga "o que você fez ontem?", "o que você mexeu no meu PC hoje?" ou "abre o histórico de ações". Ou clique em **Ver tudo**, no quadro **O que eu fiz**.
+
+- A lista começa pelo que mudou alguma coisa. Troque para ver consultas, o que você não autorizou, o que deu erro ou o que foi desfeito.
+- A busca procura na ação, no resumo, em quem pediu e no nome dos arquivos. As datas contam os dois dias.
+- A seta de desfazer aparece enquanto ainda dá para voltar. Depois de fechar o app, a ação continua na lista, mas sem a seta.
+- **Salvar em planilha** leva o que a busca achou, em um arquivo que o Excel abre.
+- Fica só neste PC, por um ano. Ele anota a ação, a hora, quem pediu, como terminou e os caminhos dos arquivos. Não anota a conversa nem o que está dentro dos arquivos, e troca por uma etiqueta o que parece chave, cartão, CPF ou senha. Em conversa temporária e no modo sem censura, anota só o nome da ação.
+- Para parar de guardar ou apagar tudo, use os botões no fim dessa janela.
 
 ### Atalhos no campo de escrever
 
@@ -696,6 +721,23 @@ A janela dele também obedece: "fica em tela cheia", "sai da tela cheia", "vai p
 O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
+
+### De olho em uma página
+
+Ele olha uma página da internet de tempos em tempos e avisa quando acontece o que você espera:
+
+- **Preço:** "me avisa quando loja.com/teclado baixar de 300 reais". Sem o valor, avisa a cada queda.
+- **Estoque:** "me avisa quando loja.com/teclado voltar ao estoque".
+- **Um texto:** "me avisa quando aparecer "Inscrições abertas" em site.com", ou quando sumir.
+- **Qualquer mudança:** "fica de olho em site.com/edital". Ele conta o que entrou e o que saiu.
+
+Com o endereço na frase, funciona até sem IA. Sem ele ("me avisa quando esse teclado baixar de 300 reais"), a IA procura a página antes.
+
+Olha de hora em hora, ou no tempo que você pedir, de 15 minutos a uma semana. São até 15 páginas, e a lista continua depois de fechar e abrir o app. Aberto, o que venceu é olhado em seguida. Antes de avisar, ele lê de novo três minutos depois, porque um preço errado por um instante não é promoção. O mesmo preço não vira aviso duas vezes.
+
+A lista aparece em **De olho**, no painel do dia. "O que você está vigiando?" conta tudo, e "para de vigiar o teclado" tira.
+
+O que não funciona: página que só aparece depois de entrar em uma conta, e loja que só mostra o preço depois de carregar. Ele diz isso na hora. Algumas lojas também recusam leitura automática: depois de oito tentativas, cada vez mais espaçadas, ele para e avisa. Quando o site não declara o preço, vale o primeiro escrito na página, e o aviso diz isso. Confira sempre antes de comprar.
 
 ### No celular
 

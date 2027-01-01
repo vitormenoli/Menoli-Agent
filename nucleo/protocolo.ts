@@ -1,9 +1,12 @@
+import type { PaginaDeAcoes, PedidoDeAcoes } from './acoesFeitas';
+import type { PaginaNaTela } from './ferramentas/paginasVigiadas';
 import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { Objetivo } from './objetivos';
+import type { Ronda } from './ronda';
 import type { ConversaDeFundo } from './palco';
 import type { EstadoDoAndamento } from './andamento';
 import type { Mexida, NavegadorAoVivo, ResumoDoNavegador } from './navegador';
@@ -122,8 +125,12 @@ export interface Retrato {
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
   rotinas: Rotina[];
+  /** As páginas da internet que ele olha de tempos em tempos. Só onde o servidor faz isso. */
+  vigiadas?: PaginaNaTela[];
   habilidades: HabilidadesNaTela;
   atividades: Atividade[];
+  /** Existe o histórico em disco do que ele fez. */
+  historico?: true;
   servicos: Servico[];
   /** Os agentes que a pessoa criou e o que cada um fez desde que o app abriu. */
   projetos: Projeto[];
@@ -136,6 +143,8 @@ export interface Retrato {
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
   /** O que leva dias. `andando`: em quais ele trabalha agora. `avanca`: este aparelho trabalha neles sozinho. */
   objetivos: { lista: Objetivo[]; andando: string[]; avanca: boolean };
+  /** A ronda. Sem isto, este aparelho não faz. */
+  ronda?: (Ronda & { andando: boolean }) | undefined;
   /** Em que pé está cada pedido, para a tela Acompanhar. */
   andamento?: EstadoDoAndamento;
   navegador?: ResumoDoNavegador;
@@ -264,6 +273,10 @@ export type DoCliente =
   | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }
   /** O histórico. Sem busca, vêm as mais novas. */
   | { tipo: 'conversas'; busca: string; projeto?: string }
+  /** O histórico do que ele fez. `exportar` leva tudo que a busca acha, em uma planilha. */
+  | { tipo: 'acoes'; fazer: 'procurar' | 'exportar'; pedido: PedidoDeAcoes }
+  /** Só sai do segundo clique, que diz que não tem volta. */
+  | { tipo: 'acoes'; fazer: 'apagar_tudo' }
   | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
   | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
   /** Salvar em um arquivo de texto. */
@@ -349,7 +362,7 @@ export type DoServidor =
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'navegador' }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'navegador' }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }
   | { tipo: 'navegador_quadro'; dados: string }
@@ -391,6 +404,8 @@ export type DoServidor =
   | { tipo: 'conversas_mudaram' }
   /** Abre o histórico na tela, já com a busca. */
   | { tipo: 'mostrar_conversas'; busca: string }
+  | { tipo: 'acoes'; pedido: PedidoDeAcoes; pagina: PaginaDeAcoes }
+  | { tipo: 'mostrar_acoes'; busca: string }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
   | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** É o vídeo cru do Estúdio: a página devolve ele em MP4. */ emMp4?: true; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
   | { tipo: 'soltar_midia'; id: string }

@@ -1,3 +1,4 @@
+import { interpretarAcoesFeitas } from './acoesFeitas';
 import { interpretarSorteio } from './acaso';
 import { interpretarCalendario } from './calendario';
 import { interpretarHoraEm } from './fusos';
@@ -35,6 +36,7 @@ import { interpretarConsulta } from './consultas';
 import { interpretarPrevia } from './previa';
 import { interpretarAFundo } from './aFundo';
 import { interpretarInternet } from './internet';
+import { interpretarPaginaVigiada } from './paginasVigiadas';
 import { interpretarVersao } from './versao';
 import { interpretarTeleprompter } from './teleprompter';
 import { limparPontas, normalizar, semGentileza } from './texto';
@@ -173,6 +175,9 @@ function interpretarVigia(texto: string, n: string): Pedido | null {
   if (/^(?:para|pare) de (?:vigiar|ficar de olho)(?: tudo| nisso)?$/.test(n)) return { acao: 'parar_de_vigiar', args: {} };
   const parar = /^(?:para|pare) de (?:vigiar |ficar de olho n?)(?:(?:o|a|os|as) )?(download|render|programa)s?$/.exec(n);
   if (parar) return { acao: 'parar_de_vigiar', args: { alvo: parar[1] === 'render' ? 'arquivo' : parar[1]! } };
+
+  const pararNome = /^(?:para|pare) de (?:vigiar|monitorar|ficar de olho (?:em|n[oa]s?)) (?:(?:o|a|os|as) )?(.{2,80})$/.exec(n);
+  if (pararNome) return { acao: 'parar_de_vigiar', args: { alvo: pararNome[1]! } };
 
   const inicio = /^(?:(?:me )?(?:avis[ae]|fal[ae]|cham[ae])(?: me)? (?:quando|assim que|na hora que) |fi(?:ca|que) de olho (?:n)?(?=[oa]s? ))/.exec(n);
   if (!inicio) return null;
@@ -367,7 +372,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };
 
   // O que ele mesmo fez vem antes de procurar no disco: a memória sabe o caminho.
-  const memoria = interpretarCriado(texto) ?? interpretarMemoria(texto, agora);
+  const memoria = interpretarAcoesFeitas(n) ?? interpretarCriado(texto) ?? interpretarMemoria(texto, agora);
   if (memoria) return memoria;
 
   const cancelar = /^(?:cancela|cancelar|desmarca|desmarcar|apaga|apagar) (?:o |a |meu |minha )?(lembrete|tarefa|compromisso|reuniao)\b(?: (?:de|do|da|com))?/.exec(n);
@@ -433,7 +438,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   // "A pasta do projeto" não é uma pasta chamada "projeto": a IA sabe em qual a conversa está.
   if (ver && !/^(?:(?:meu|nosso|seu|este|esse) )?(?:projeto|trabalho)(?: atual)?$/.test(normalizar(semGentileza(ver) || ver))) return { acao: 'listar_pasta', args: { caminho: semGentileza(ver) || ver } };
 
-  const daVigia = interpretarVigia(texto, n);
+  const daVigia = interpretarPaginaVigiada(texto) ?? interpretarVigia(texto, n);
   if (daVigia) return daVigia;
   const daPrevia = interpretarPrevia(texto);
   if (daPrevia) return daPrevia;

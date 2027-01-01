@@ -9,6 +9,7 @@ import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
+import type { Ronda } from './ronda';
 import type { Projeto } from './projetos';
 import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
@@ -189,6 +190,8 @@ export interface Config {
   guardarCopiados: boolean;
   /** Deixar as conversas no histórico deste aparelho. As do modo sem censura nunca ficam. */
   guardarConversas: boolean;
+  /** Anota em disco cada ação que ele faz. */
+  guardarAcoes: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
   diario: boolean;
   /** Conversa pelo Telegram. A chave do bot e quem está conectado ficam no cofre, não aqui. */
@@ -273,6 +276,8 @@ export interface Dados {
   projetos: Projeto[];
   /** O que leva dias, e ele ajuda a fazer andar. */
   objetivos: Objetivo[];
+  /** A olhada geral que ele dá sozinho algumas vezes por dia. */
+  ronda: Ronda;
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

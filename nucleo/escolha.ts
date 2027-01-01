@@ -20,7 +20,7 @@ const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
 const CRESCE = 27_500;
-const CRESCE_LOCAL = 23_500;
+const CRESCE_LOCAL = 23_900;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
@@ -71,6 +71,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
   [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\bcommit(?:a|ar|e)?\b/, 'gravar_commit'],
+  [/\b(?:avis\w+|saber|fica\w* de olho|vigi\w+|monitor\w+)\b.*\b(?:baixar|preco|promocao|estoque|site|pagina|link|disponivel)\b/, 'vigiar_pagina pesquisar_na_web'],
   [/\b(?:prs?|pull requests?)\b/, 'abrir_pr ver_pr'],
   [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
   [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b|\bduplic\w+\b/, 'copiar_arquivo'],
@@ -81,6 +82,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:voce|vc|menoli|seu|sua)\b.*\b(?:diagnostico|funcionando|configurad[oa])\b|\b(?:diagnostico|funcionando|configurad[oa])\b.*\b(?:voce|vc|menoli|em ti)\b/, 'diagnostico_menoli'],
   [/\bo que (?:mais )?(?:eu )?(?:falta|tenho|preciso|devo)\b.*\bfazer\b/, 'listar_tarefas meu_dia'],
   [/\bquando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)\b|\b(?:sempre que|toda vez que)\b/, 'salvar_rotina'],
+  [/\bo que (?:e que )?(?:voce|vc) (?:ja )?(?:fez|mexeu|mudou)\b/, 'ver_acoes'],
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],

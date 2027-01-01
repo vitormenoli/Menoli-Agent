@@ -1,3 +1,4 @@
+import type { GuardaDeAcoes } from '../nucleo/acoesFeitas';
 import { cortarFrase } from '../nucleo/mini';
 import { randomInt } from 'node:crypto';
 import { MAX_IMAGEM } from '../nucleo/anexos';
@@ -33,6 +34,7 @@ export class DepositoDoCelular extends Deposito {
   constructor(private readonly base: Deposito) { super(undefined, base.lembrancas); }
   override ler(): Readonly<Dados> { const d = this.base.ler(); return { ...d, config: { ...d.config, autonomo: '' } }; }
   override mudar(fn: (d: Dados) => void): void { this.base.mudar(fn); }
+  override acoes(): GuardaDeAcoes | undefined { return this.base.acoes(); }
 }
 
 /** As ferramentas do app, só as que estão na lista do celular. */
