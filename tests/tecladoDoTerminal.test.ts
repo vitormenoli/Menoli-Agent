@@ -140,6 +140,36 @@ describe('o teclado do comando menoli', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('uma pergunta com o pedido esperando: o que a pessoa escrevia volta, e o pedido continua valendo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { t, terminal, bater } = montar();
+    const pedido = t.pedido('> ');
+    bater('meu próximo');
+    vi.setSystemTime(Date.now() + 5000);
+    t.escrever('O comando 2 terminou.\n');
+    const sim = t.pergunta('Copiar? ');
+    expect(terminal.tela).toBe('O comando 2 terminou.\nCopiar?');
+    bater('s\r');
+    expect(await sim).toBe('s');
+    expect(terminal.tela).toBe('O comando 2 terminou.\nCopiar? s\n> meu próximo');
+    bater(' pedido\r');
+    expect(await pedido).toBe('meu próximo pedido');
+    // O Enter que saiu junto com a pergunta vale para o pedido.
+    const outro = t.pedido('> ');
+    bater('roda');
+    const nao = t.pergunta('Apagar? ', true);
+    bater(' de novo\r');
+    vi.setSystemTime(Date.now() + 5000);
+    t.largar();
+    expect(await outro).toBe('roda de novo');
+    void nao;
+    const fim = t.pedido('> ');
+    void t.pergunta('E agora? ');
+    bater('\u0004');
+    expect(await fim).toBeNull();
+    vi.useRealTimers();
+  });
+
   it('um texto colado com várias linhas vira uma marca, e vai inteiro', async () => {
     const { t, terminal, bater } = montar();
     const l = t.pedido('> ');

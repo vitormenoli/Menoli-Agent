@@ -132,7 +132,7 @@ export interface Retrato {
   /** O comando `menoli` no terminal da pessoa. */
   comandoMenoli: { existe: boolean; ligado: boolean; /** O que a pessoa ainda precisa colar no terminal dela, para ele achar o comando. */ falta?: string };
   /** Os comandos que ele deixou rodando no terminal. */
-  comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number; administrador?: true }>;
+  comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number; administrador?: true; /** O que eu faço sozinho quando ele acabar. */ depois?: string }>;
   /** O ajudante que roda comandos como administrador. */
   administrador: { existe: boolean; aberto: boolean };
   provedores: ResumoProvedor[];
@@ -275,7 +275,8 @@ export type DoCliente =
   /** Sai de um clique. `conteudo` é um arquivo que a pessoa escolheu, no lugar do nome. */
   | { tipo: 'copia'; fazer: 'restaurar'; modo: ModoDeVolta; nome?: string; conteudo?: string }
   | { tipo: 'cancelar_servico'; id: string }
-  | { tipo: 'parar_comando'; numero: number }
+  /** `soDepois`: ele continua rodando, e só o que eu faria quando ele acabasse é cancelado. */
+  | { tipo: 'parar_comando'; numero: number; soDepois?: true }
   /** Todos vêm de um clique. Com `id` em `salvar`, muda o que já existe. */
   | { tipo: 'comando_menoli'; ligar: boolean }
   | { tipo: 'fechar_administrador' }
@@ -322,8 +323,8 @@ export type DoServidor =
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao' }
   | { tipo: 'diferencas'; id: string; arquivos: Diferenca[] }
-  /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
-  | { tipo: 'rotina'; id: string; nome: string }
+  /** Um pedido que começou sem ninguém falar: uma rotina, ou o que ficou combinado para depois de um comando. `texto`: o que aparece no lugar do nome da rotina. */
+  | { tipo: 'rotina'; id: string; nome: string; texto?: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
   | { tipo: 'calado'; id: string }
   /** O relatório de um agente, que entra na conversa. */

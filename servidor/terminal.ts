@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import { type AoAcabar, ErroFerramenta } from '../nucleo/ferramentas/registro';
 import type { Administrador, Rodando } from './administrador';
 import { acharNoPath, ambienteLimpo, encerrar } from './processos';
 
@@ -28,6 +28,14 @@ export interface Comando {
   codigo?: number;
   parado?: 'pessoa' | 'prazo';
   administrador?: true;
+  /** Ficou rodando depois da resposta, então a pessoa é avisada quando ele acabar. */
+  ficou?: true;
+  /** O que foi combinado para quando ele acabar. */
+  depois?: string;
+  /** Quem combinou. */
+  entregar?: AoAcabar;
+  /** A IA está esperando por ele agora, então ela mesma conta. */
+  olhando?: true;
 }
 interface Aberto extends Comando { processo: Pick<Rodando, 'encerrar'> & { pid?: number | undefined }; saida: Saida; acabou: Promise<void> }
 
@@ -89,7 +97,8 @@ export class Terminal {
   private readonly lista: Aberto[] = [];
   private proximo = 1;
 
-  constructor(private readonly mudou: () => void = () => undefined) {}
+  /** `acabou`: um que tinha ficado rodando terminou sozinho. */
+  constructor(private readonly mudou: () => void = () => undefined, private readonly acabou: (c: Comando) => void = () => undefined) {}
 
   /** Aqui mesmo, com a conta da pessoa. */
   private naConta(qual: QualTerminal, comando: string, pasta: string): Rodando & { pid?: number | undefined } {
@@ -116,6 +125,7 @@ export class Terminal {
         c.codigo = codigo ?? 1;
         this.mudou();
         ok();
+        if (c.ficou && !c.parado && !c.olhando) this.acabou(c);
       };
       processo.once('error', (e) => { saida.por(`Não consegui abrir o terminal: ${(e as NodeJS.ErrnoException).code ?? 'erro'}`); fim(1); });
       processo.once('close', fim);
@@ -142,6 +152,25 @@ export class Terminal {
     return c.fim !== undefined;
   }
 
+  /** A resposta vai sair e ele continua. `depois`: o que fazer quando ele acabar. */
+  deixar(numero: number, depois = '', entregar?: AoAcabar): void {
+    const c = this.achar(numero);
+    if (c.fim !== undefined) return;
+    c.ficou = true;
+    if (depois) c.depois = depois;
+    if (entregar) c.entregar = entregar;
+    this.mudou();
+  }
+
+  /** Ele continua rodando, e eu só aviso quando acabar. Falso: não havia nada combinado. */
+  soAvisar(numero: number): boolean {
+    const c = this.achar(numero);
+    if (c.fim !== undefined || !c.depois) return false;
+    delete c.depois;
+    this.mudou();
+    return true;
+  }
+
   async parar(numero: number, por: 'pessoa' | 'prazo' = 'pessoa'): Promise<boolean> {
     const c = this.achar(numero);
     if (c.fim) return false;
@@ -164,4 +193,33 @@ export class Terminal {
   abertos(): Comando[] { return this.lista.filter((c) => !c.fim); }
   todos(): Comando[] { return this.lista; }
   fechar(): void { for (const c of this.lista) if (!c.fim) { c.parado = 'pessoa'; c.processo.encerrar(); } }
+}
+
+/** Quem mostra que um comando acabou: a conversa da janela. */
+interface NaFrente { comandoAcabou(c: Parameters<AoAcabar>[0]): true | 'ocupada' }
+
+/**
+ * Os comandos que acabaram sozinhos, até alguém receber. Vai para a conversa que combinou. Se ela fechou, para a que está na
+ * janela. Quem está ocupada recebe depois.
+ */
+export class ComandosProntos {
+  private readonly lista: Comando[] = [];
+  private relogio: NodeJS.Timeout | null = null;
+
+  constructor(private readonly p: { saida(numero: number): string; nome(comando: string): string; naFrente(): NaFrente; espera?: number }) {}
+
+  chegou(c: Comando): void { this.lista.push(c); this.entregar(); }
+
+  private entregar(): void {
+    this.relogio = null;
+    for (const c of this.lista.splice(0)) if (this.um(c) === 'ocupada') this.lista.push(c);
+    if (this.lista.length) this.relogio = setTimeout(() => this.entregar(), this.p.espera ?? 1000);
+  }
+
+  private um(c: Comando): boolean | 'ocupada' {
+    const pronto = { numero: c.numero, comando: this.p.nome(c.comando), codigo: c.codigo ?? 1, saida: this.p.saida(c.numero), fazer: c.depois ?? '' };
+    return c.entregar?.(pronto) || this.p.naFrente().comandoAcabou(pronto);
+  }
+
+  fechar(): void { if (this.relogio) clearTimeout(this.relogio); this.lista.length = 0; }
 }

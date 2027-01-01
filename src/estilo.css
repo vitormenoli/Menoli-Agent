@@ -122,7 +122,8 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .servicos li { padding: 5px 0; display: flex; flex-wrap: wrap; align-items: center; }
 .servicos .linha { flex: 1 1 70%; min-width: 0; text-align: left; padding: 0; color: inherit; }
 .servicos b { font-weight: 500; font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texto); }
-.servicos .rodando span { color: var(--cor); } .servicos .erro span { color: var(--ruim); }
+.servicos .depois { width: 100%; display: flex; align-items: center; gap: 8px; padding: 2px 0 4px; } .servicos .depois span { flex: 1; min-width: 0; } .servicos .depois button { flex: none; font-size: 13px; }
+.servicos .rodando .linha span { color: var(--cor); } .servicos .erro span { color: var(--ruim); }
 .servicos pre { width: 100%; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--fundo); border-radius: 8px; padding: 10px; margin-top: 6px; }
 
 .centro { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 18px; min-height: 0; min-width: 0; }

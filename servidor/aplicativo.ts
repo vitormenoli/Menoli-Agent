@@ -128,7 +128,7 @@ import { esconderChaves } from '../nucleo/provedores/compativel';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { ferramentasDeCodigo } from './ferramentas/codigo';
 import { ferramentasDeTerminal } from './ferramentas/terminal';
-import { Terminal } from './terminal';
+import { ComandosProntos, Terminal } from './terminal';
 import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
 import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
 import { MAX_EXTENSAO } from './extensoes';
@@ -299,7 +299,8 @@ export class Aplicativo {
   private readonly servicos: Servicos;
   private readonly equipe: Agentes;
   private readonly pastaDoAgente: (dita: string) => Promise<string>;
-  private readonly terminal = new Terminal(() => this.agendarRetrato());
+  private readonly terminal = new Terminal(() => this.agendarRetrato(), (c) => this.comandosProntos.chegou(c));
+  private readonly comandosProntos = new ComandosProntos({ saida: (n) => this.terminal.saida(n), nome: (c) => esconderChaves(c).slice(0, 120), naFrente: () => this.assistente });
   private readonly administrador: Administrador;
   /** Quem está usando o comando `menoli`. */
   private readonly terminais: Terminais;
@@ -626,6 +627,7 @@ export class Aplicativo {
       ...x, deposito, registro: this.registro, naPasta, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
       mexeuEm: (rastro, pedido) => { if (!x.noFundo()) void this.mostrarPaginas(rastro, pedido); }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto,
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(), prazoConfirmacaoMs: ESPERA_O_SIM,
+      semNinguem: () => this.aoVivo !== null || ![...this.clientes].some((s) => s.readyState === s.OPEN),
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
       nomesPrivados: nomesDestePc(),
@@ -1076,6 +1078,7 @@ export class Aplicativo {
     this.terminais.fechar();
     this.servicos.cancelarTodos();
     this.terminal.fechar();
+    this.comandosProntos.fechar();
     this.conectores.fechar();
     this.administrador.fechar();
     this.vozes.cancelar();
@@ -1659,7 +1662,7 @@ export class Aplicativo {
         }
         return;
       case 'cancelar_servico': if (texto(m.id)) this.servicos.cancelar(m.id); return;
-      case 'parar_comando': if (this.terminal.abertos().some((c) => c.numero === m.numero)) await this.terminal.parar(m.numero); return;
+      case 'parar_comando': if (this.terminal.abertos().some((c) => c.numero === m.numero)) { if (m.soDepois === true) this.terminal.soAvisar(m.numero); else await this.terminal.parar(m.numero); } return;
       case 'configurar': return this.naFila(() => this.configurar(m.config));
       case 'versao':
         if (m.fazer === 'dispensar') { if (this.atualizou) { this.atualizou = null; return this.agendarRetrato(); } return this.versoes.dispensar(); }
@@ -1780,7 +1783,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
