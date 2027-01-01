@@ -61,6 +61,7 @@ const PEDIDOS: string[][] = [
   ['o que os agentes estão fazendo no escritório?', 'ver_escritorio'],
   ['quero ouvir a opinião de outra inteligência sobre esse título', 'segunda_opiniao'],
   ['me avisa quando o download acabar', 'vigiar'],
+  ['me avisa quando esse teclado baixar de 300 reais', 'vigiar_pagina', 'pesquisar_na_web'],
   ['roda os testes do projeto no terminal', 'rodar_comando'],
   ['cria um agente que revisa os meus roteiros', 'criar_agente'],
   ['faz o commit do que eu mudei', 'rodar_comando'],

@@ -127,6 +127,9 @@ function lerPdf(b: Baixado, max: number): Pagina {
   return { titulo: nome.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim(), endereco: b.endereco, texto: texto.slice(0, max), cortado: b.cortado || texto.length > max };
 }
 
+/** O HTML como veio, para ler o que o site declara. Vazio em PDF. */
+export const htmlDe = (b: Baixado): string => (ehPdf(b.tipo, b.endereco) ? '' : decodificar(b.dados, b.tipo));
+
 export function lerPagina(b: Baixado, max = MAX_TEXTO): Pagina {
   if (ehPdf(b.tipo, b.endereco)) return lerPdf(b, max);
   const cru = decodificar(b.dados, b.tipo);

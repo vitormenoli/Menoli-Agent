@@ -100,7 +100,9 @@ import { ferramentasDeMidia } from '../nucleo/ferramentas/midia';
 import { VigiaDoEscritorio } from '../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../nucleo/ferramentas/escritorio';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
+import { ferramentaDeVigiarPagina, PaginasVigiadas, paginasNaTela } from '../nucleo/ferramentas/paginasVigiadas';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
+import { lerParaVigiar } from '../nucleo/paginasVigiadas';
 import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { naNuvem } from '../nucleo/nuvem';
 import type { DaEscuta, DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -117,7 +119,7 @@ import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { Estudio, type PartesDoEstudio } from './ligarEstudio';
-import { lerPagina } from '../nucleo/pagina';
+import { htmlDe, lerPagina, type Baixado } from '../nucleo/pagina';
 import { baixar } from './rede';
 import { CopiasDoProjeto } from './copiaDoProjeto';
 import { Copias, MAX_COPIA } from './copias';
@@ -136,6 +138,7 @@ import { ferramentasDeTela } from '../nucleo/ferramentas/tela';
 import { PcDeVerdade } from './ferramentas/computador';
 import { JanelasDoPc } from './ferramentas/janelas';
 import { OlheiroDoPc } from './ferramentas/vigia';
+import { armazemDePaginas } from './paginasVigiadas';
 import { MedicoDoPc } from './ferramentas/medico';
 import { EscritorioDoPc } from './escritorio';
 import { esconderChaves } from '../nucleo/provedores/compativel';
@@ -226,6 +229,9 @@ export interface Opcoes {
   camera?: { mandar(m: unknown): void; /** Pede uma foto da webcam à janelinha do aplicativo. */ foto(m: unknown): void; /** Trocado nos testes. */ carregador?: () => Carregador };
   /** Trocado nos testes: os programas abertos, no formato do tasklist. */
   programas?: () => Promise<string>;
+  /** Trocados nos testes: de onde vêm as páginas vigiadas, e de quanto em quanto tempo olhar se alguma venceu. */
+  baixarPagina?: (url: string, sinal: AbortSignal) => Promise<Baixado>;
+  olharPaginasMs?: number;
   /** Trocado nos testes: conta quais programas estão abertos, para as rotinas que esperam por um. */
   abertos?: typeof programasDoPc;
   /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
@@ -349,6 +355,7 @@ export class Aplicativo {
   private readonly pc: PcDeVerdade;
   private readonly janelas = new JanelasDoPc();
   private readonly vigia: Vigia;
+  private readonly paginas: PaginasVigiadas;
   private readonly aprendiz: Aprendiz;
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
@@ -500,6 +507,10 @@ export class Aplicativo {
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Controlar com a mão', texto, falar: false, tom }),
     });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
+    this.paginas = new PaginasVigiadas({
+      armazem: armazemDePaginas(join(o.pastaDados, 'paginas.json')), ligada: () => deposito.ler().config.internet, avisar: (a) => { this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }); this.agendarRetrato(); },
+      ler: async (url, sinal) => { const b = await (o.baixarPagina ?? baixar)(url, sinal), p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); },
+    });
     this.maozinha = new MaozinhaDoPc({
       cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
@@ -613,7 +624,7 @@ export class Aplicativo {
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDoGitHub(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
         trazer: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.trazerDepois(atras); return atras !== null; },
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
-      }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
+      }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia, this.paginas), ferramentaDeVigiarPagina(this.paginas),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, copiar: (pasta, nome) => this.copiasDoProjeto.criar(pasta, nome), cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ...ferramentasDeObjetivos({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', avancar: (id, novidade, externo) => this.objetivos.avancar(id, novidade, externo), parar: (id) => this.objetivos.parar(id), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
@@ -851,6 +862,7 @@ export class Aplicativo {
     this.relogios.push(
       setInterval(() => { if (alguem()) this.assistente.tique(); }, 1000),
       setInterval(() => { if (alguem()) void this.vigia.tique(); }, 5000),
+      setInterval(() => { if (alguem()) void this.paginas.tique(); }, this.o.olharPaginasMs ?? 20_000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => { if (alguem()) { this.objetivos.tique(); this.ronda.tique(); } }, 60_000),
       setInterval(() => void this.aprendiz.tique(), 1500),
@@ -1932,7 +1944,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos, ...this.ronda.trabalhos] }, ronda: { ...d.ronda, andando: this.ronda.andando }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { falarQuando } from '../../nucleo/datas';
 import { contaDaDiferenca } from '../../nucleo/diferenca';
 import { quandoRoda } from '../../nucleo/rotinas';
+import type { PaginaNaTela } from '../../nucleo/ferramentas/paginasVigiadas';
 import type { Rotina } from '../../nucleo/tipos';
 import { acao, enviar, useEstado } from '../estado';
 import { situacao } from './Equipe';
@@ -32,6 +33,24 @@ function PainelRotinas({ lista }: { lista: Rotina[] }) {
   );
 }
 
+function PainelVigiadas({ lista }: { lista: PaginaNaTela[] }) {
+  if (!lista.length) return null;
+  return (
+    <section className="painel">
+      <h2>De olho</h2>
+      <ul className="proximos">
+        {lista.map((p) => (
+          <li key={p.id}>
+            <Icone n="olho" />
+            <div><a href={p.url} target="_blank" rel="noreferrer noopener"><b>{p.nome}</b></a><span>{p.texto}</span></div>
+            <button aria-label={`Parar de vigiar ${p.nome}`} onClick={() => acao('parar_de_vigiar', { alvo: p.id })}><Icone n="fechar" /></button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function PainelDia() {
   const r = useEstado((s) => s.retrato)!;
   const [nova, setNova] = useState('');
@@ -54,6 +73,7 @@ export function PainelDia() {
         </ul>
       </section>
       <PainelRotinas lista={r.rotinas} />
+      <PainelVigiadas lista={r.vigiadas ?? []} />
       <section className="painel cresce">
         <h2>Tarefas <em>{r.tarefas.filter((t) => !t.feita).length}</em></h2>
         <ul className="tarefas">

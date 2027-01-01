@@ -1,3 +1,4 @@
+import type { PaginaNaTela } from './ferramentas/paginasVigiadas';
 import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
@@ -123,6 +124,8 @@ export interface Retrato {
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
   rotinas: Rotina[];
+  /** As páginas da internet que ele olha de tempos em tempos. Só onde o servidor faz isso. */
+  vigiadas?: PaginaNaTela[];
   habilidades: HabilidadesNaTela;
   atividades: Atividade[];
   servicos: Servico[];
