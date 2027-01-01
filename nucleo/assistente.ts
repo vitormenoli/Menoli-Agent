@@ -1176,7 +1176,7 @@ export class Assistente {
       if (!aceita) {
         turno.negadas.push(cartao);
         this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada', turno.separado, turno.id);
-        return { texto: turno.origem === 'ia' ? 'A pessoa não autorizou essa ação. Não tente de novo.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
+        return { texto: turno.origem === 'ia' ? 'A pessoa não deu o sim no cartão desta ação: disse não, ou o cartão venceu. Nada está bloqueado, e não falta liberar pasta nem permissão. Não tente de novo nem por outro caminho. Diga em uma frase que não fez porque ela não confirmou.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
       }
     }
 
