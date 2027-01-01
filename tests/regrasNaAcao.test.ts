@@ -7,6 +7,7 @@ import { Assistente, type Dependencias } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { aplicarCopia, lerCopia, montarCopia } from '../nucleo/copia';
 import { CuidarDaRonda } from '../nucleo/cuidarDaRonda';
+import { CuidarDosPaineis } from '../nucleo/cuidarDosPaineis';
 import { CuidarDosObjetivos } from '../nucleo/cuidarDosObjetivos';
 import { Deposito } from '../nucleo/deposito';
 import { esquema } from '../nucleo/esquema';
@@ -46,6 +47,7 @@ function montar(chamadas: Array<[string, Record<string, unknown>]>, o: { config?
     // Descobre o caminho só no meio: quem confere é o vigia, e não os argumentos.
     f('achar_sozinha', 'arquivos', { soLeitura: true, executar: async () => { await lugares.conferir(join(fotos, 'praia.txt'), acesso); fez.push('achou'); return { texto: 'ok' }; } }),
     f('apagar_arquivo', 'arquivos', { nivel: 'confirmar' }), f('rodar_comando', 'terminal', { nivel: 'confirmar' }), f('ler_pagina', 'pc', { soLeitura: true }),
+    f('cotacao', 'dia', { soLeitura: true, parametros: esquema({ de: { type: 'string', description: 'x' } }) }),
     f('gmail_ler', 'conectores', { nivel: 'confirmar', soLeitura: true, conector: { id: 'gmail', nome: 'Gmail', le: true } }),
     f('gmail_mandar', 'conectores', { nivel: 'confirmar', conector: { id: 'gmail', nome: 'Gmail' } }),
     f('gmail_apagar', 'conectores', { nivel: 'confirmar', conector: { id: 'gmail', nome: 'Gmail', apaga: true } }),
@@ -304,6 +306,21 @@ describe('todo caminho que executa uma ação', () => {
     const ronda = new CuidarDaRonda({ ...m.partes, comIa: () => true, livre: () => true, fatos: async () => [] });
     await ronda.fazer(); await espera(() => !ronda.andando);
     expect(m.fez).toEqual([]);
+  });
+  it('a busca de um painel, pela IA e sozinha', async () => {
+    const painel = (fonte: unknown) => [{ id: 'p1', nome: 'Meu', blocos: [{ id: 'b1', fonte }] }] as never;
+    const m = montar([['gmail_ler', {}]], { regras: ['nunca leia o Gmail'], config: TUDO });
+    m.deposito.mudar((d) => { d.paineis = painel({ de: 'ia', pedido: 'quantos e-mails', quando: null }); });
+    const c = new CuidarDosPaineis({ ...m.partes, comIa: () => true, livre: () => true });
+    c.atualizar(m.deposito.ler().paineis[0]!.blocos); await espera(() => m.pedidos.length >= 2 && !c.andando); parou(m);
+
+    for (const regra of ['nunca pesquise na internet', 'sempre me pergunte antes de pesquisar na internet']) {
+      const n = montar([], { regras: [regra] });
+      n.deposito.mudar((d) => { d.paineis = painel({ de: 'cotacao', moeda: 'dólar' }); });
+      const q = new CuidarDosPaineis({ ...n.partes, comIa: () => false, livre: () => true });
+      q.atualizar(n.deposito.ler().paineis[0]!.blocos); await espera(() => !q.buscando.size);
+      expect(n.fez).toEqual([]); expect(n.deposito.ler().paineis[0]!.blocos[0]!.erro).toContain(regra);
+    }
   });
   it('um objetivo', async () => {
     const m = montar([['ler_pagina', { url: 'https://exemplo.com/a' }]], { regras: ['nunca entre no site exemplo.com'], config: TUDO });

@@ -5,6 +5,8 @@ import { objetivosDoDisco } from './objetivos';
 import { projetosDoDisco } from './projetos';
 import { regrasDoDisco } from './regras';
 import { rondaDoDisco } from './ronda';
+import { cadernosDoDisco } from './cadernos';
+import { paineisDoDisco } from './paineis';
 import { lerRotinas } from './rotinas';
 import type { Dados } from './tipos';
 
@@ -17,7 +19,7 @@ export function lerDados(cru: string): Dados {
     config: juntarConfig(configPadrao(), j.config),
     desenhos: lista(j.desenhos).filter((d) => typeof d?.id === 'string' && typeof d.nome === 'string' && typeof d.pecas === 'string'),
     tarefas: lista(j.tarefas), lembretes: lista(j.lembretes), compromissos: lista(j.compromissos),
-    notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), regras: regrasDoDisco(j.regras), habilidades: habilidadesDoDisco(j.habilidades), agentes: agentesDoDisco(j.agentes), projetos: projetosDoDisco(j.projetos), objetivos: objetivosDoDisco(j.objetivos), ronda: rondaDoDisco(j.ronda), atividades: lista(j.atividades),
+    notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), regras: regrasDoDisco(j.regras), habilidades: habilidadesDoDisco(j.habilidades), agentes: agentesDoDisco(j.agentes), projetos: projetosDoDisco(j.projetos), objetivos: objetivosDoDisco(j.objetivos), ronda: rondaDoDisco(j.ronda), cadernos: cadernosDoDisco(j.cadernos), paineis: paineisDoDisco(j.paineis), atividades: lista(j.atividades),
     ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
     ...(typeof j.versaoDispensada === 'string' ? { versaoDispensada: j.versaoDispensada.slice(0, 20) } : {}),
     ...(typeof j.versaoUsada === 'string' ? { versaoUsada: j.versaoUsada.slice(0, 20) } : {}),

@@ -1,17 +1,12 @@
 import { Agentes, type PartesDosAgentes, type TrabalhoDeAgente } from './agentes';
-import { Deposito } from './deposito';
+import { DepositoDoAjudante, soOlhar } from './ajudante';
 import { ErroFerramenta, type Ferramenta } from './ferramentas/registro';
 import { ferramentaDeContarAchado } from './ferramentas/ronda';
 import { umaLinha } from './habilidades';
 import { AJUDANTE_DA_RONDA, ajudanteDaRonda, fatosDaRonda, guardarVolta, oQueOlhou, pedidoDaRonda, resumoDaVolta, vezDaRonda, type Achado, type Ronda, type Volta } from './ronda';
-import { novoId, type Dados } from './tipos';
+import { novoId } from './tipos';
 
-/** O ajudante da ronda entra no lugar dos que a pessoa criou. */
-class DepositoDaRonda extends Deposito {
-  constructor(private readonly base: Deposito) { super(undefined, base.lembrancas); }
-  override ler(): Readonly<Dados> { return { ...this.base.ler(), agentes: [ajudanteDaRonda()] }; }
-  override mudar(fn: (d: Dados) => void): void { this.base.mudar(fn); }
-}
+export { soOlhar } from './ajudante';
 
 export interface PartesDaRonda extends Omit<PartesDosAgentes, 'terminou' | 'extras' | 'troca'> {
   comIa(): boolean;
@@ -34,7 +29,7 @@ export class CuidarDaRonda {
 
   constructor(private readonly p: PartesDaRonda) {
     this.equipe = new Agentes({
-      ...p, deposito: new DepositoDaRonda(p.deposito), troca: (f) => this.anotando(soOlhar(f)),
+      ...p, deposito: new DepositoDoAjudante(p.deposito, ajudanteDaRonda()), troca: (f) => this.anotando(soOlhar(f)),
       extras: () => [ferramentaDeContarAchado(p.deposito, () => this.achados)],
       // Ninguém está ali para responder, e a ronda não vale um cartão na tela.
       emitir: (m) => { if (m.tipo === 'confirmacao') queueMicrotask(() => this.equipe.confirmar(m.pedido.id, false)); },
@@ -92,11 +87,4 @@ export class CuidarDaRonda {
     this.mudar((r) => ({ ...r, ultima: vez }));
     void this.fazer(false).catch((e) => { if (!(e instanceof ErroFerramenta)) throw e; });
   }
-}
-
-const DE_ARQUIVO = new Set(['ver_pr']);
-/** Só o que consulta. O que pediria um sim vira cartão, e cartão aqui é sempre não, mesmo com "Permitir tudo". */
-export function soOlhar(f: Ferramenta): Ferramenta | null {
-  if (!f.soLeitura || (f.grupo === 'arquivos' && !DE_ARQUIVO.has(f.nome)) || f.nome === 'pesquisar_a_fundo') return null;
-  return f.exige ? { ...f, exigeSempre: async (a, c, q) => (await f.exigeSempre?.(a, c, q)) ?? (await f.exige!(a, c, q)) } : f;
 }

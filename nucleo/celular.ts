@@ -49,7 +49,7 @@ export const codigoBonito = (c: string): string => c.replace(/^(\d{4})(\d{4})$/,
 /** Tudo que o celular pode usar. Ferramenta nova, plugin e o que mexe no PC ficam de fora até alguém pôr aqui. */
 export const DO_CELULAR: ReadonlySet<string> = new Set([
   'quem_me_criou', 'video_do_criador',
-  'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'remarcar', 'calendario', 'sortear', 'listar_rotinas', 'criar_objetivo', 'ver_objetivos', 'mudar_objetivo', 'ronda',
+  'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'remarcar', 'calendario', 'sortear', 'listar_rotinas', 'criar_objetivo', 'ver_objetivos', 'mudar_objetivo', 'ronda', 'anotar_valor', 'caderno', 'painel',
   'anotar', 'ler_notas', 'lembrar_fato', 'buscar_memoria', 'ver_criados', 'esquecer_fato', 'o_que_eu_fiz', 'onde_parei',
   'estado_pc', 'medico_pc', 'diagnostico_menoli', 'analisar_espaco', 'ver_lixeira', 'vigiar', 'ver_vigias', 'parar_de_vigiar',
   'regras', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'previsao_do_tempo', 'cotacao', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades', 'perguntar_com_opcoes',

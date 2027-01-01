@@ -65,7 +65,7 @@ const MANDA_NO_TERMINAL = /\b(?:git\s+push|gh\s+(?:pr|issue|release|gist)\s+(?:c
 const TELA = new Set(['ver_tela', 'acompanhar_tela', 'usar_tela']);
 const CAMERA = new Set(['ver_camera', 'mao', 'fotografar']);
 const GRAVA = new Set(['gravar_tela', 'reuniao', 'legenda', 'acompanhar_reuniao']);
-const PESQUISA = new Set(['pesquisar', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'vigiar_pagina', 'usar_navegador']);
+const PESQUISA = new Set(['pesquisar', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'vigiar_pagina', 'usar_navegador', 'cotacao', 'previsao_do_tempo']);
 const MANDAM = new Set(['mandar_mensagem', 'mandar_agente', 'mandar_para_o_celular', 'abrir_pr', 'ligar_para']);
 
 const noTerminal = (a: Ato): string => (a.f.nome === 'rodar_comando' ? String(a.args.comando ?? '') : '');

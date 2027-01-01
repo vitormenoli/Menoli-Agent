@@ -11,6 +11,8 @@ import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
 import type { Regra } from './regras';
 import type { Ronda } from './ronda';
+import type { Caderno } from './cadernos';
+import type { Painel } from './paineis';
 import type { Projeto } from './projetos';
 import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
@@ -281,6 +283,10 @@ export interface Dados {
   ronda: Ronda;
   /** O que a pessoa disse uma vez e vale para sempre. O código confere antes de cada ação. */
   regras: Regra[];
+  /** Números que a pessoa anota: gastos, peso, quilômetros. */
+  cadernos: Caderno[];
+  /** As telas que ela montou, com o que quer ver sempre. */
+  paineis: Painel[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

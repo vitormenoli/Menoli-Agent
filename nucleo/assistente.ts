@@ -42,6 +42,8 @@ import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } fro
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { interpretarRonda } from './ronda';
 import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
+import { interpretarCaderno } from './cadernos';
+import { interpretarPainel } from './paineis';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -307,6 +309,10 @@ export class Assistente {
     if (ronda) return [ronda];
     const regra = this.d.registro.obter('regras') ? interpretarRegra(texto, { ferramentas: this.d.registro.todas() }) : null;
     if (regra) return [regra];
+    if (this.d.registro.obter('caderno')) {
+      const { paineis, cadernos } = this.d.deposito.ler(), numeros = interpretarPainel(texto, paineis, cadernos, this.agora()) ?? interpretarCaderno(texto, cadernos);
+      if (numeros) return [numeros];
+    }
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
