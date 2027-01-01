@@ -39,6 +39,7 @@ tem 'depois da senha, o Menoli abre' "$(pede -b "$BISCOITO" https://localhost/)"
 igual 'a porta não enxerga a memória' "$($SUDO docker exec menoli-porta-1 sh -c 'find /dados /trabalho -mindepth 1 | wc -l')" 0
 igual 'o aplicativo não publica porta nenhuma' "$($SUDO docker port menoli-menoli-1 | wc -l)" 0
 
+igual 'o programa do Estúdio tem do que precisa' "$($SUDO docker exec menoli-menoli-1 sh -c 'ldconfig -p | grep -q libgomp.so.1 && grep -qa GLIBC_2.38 /lib/x86_64-linux-gnu/libc.so.6 && echo sim')" sim
 $SUDO docker exec menoli-menoli-1 sh -c 'echo guardado > /trabalho/nota.txt'
 $SUDO menoli copia >/dev/null && certo 'fez a cópia'
 printf 'FROM %s\nCMD ["node","-e","setInterval(()=>{},1e9)"]\n' "$IMAGEM" | docker build -q -t "$PRONTA" - >/dev/null; docker push -q "$PRONTA" >/dev/null; docker tag "$IMAGEM" "$PRONTA"
