@@ -7,6 +7,7 @@ import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
+import { PintorDeResposta, type Cor } from '../nucleo/cores';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
 import { AJUDA, buscaDeConversas, comArquivos, disseSim, emJson, lerArgumentos, pedidoDeQuadro, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
 import type { IaPronta } from '../nucleo/qualIa';
@@ -31,6 +32,9 @@ const noTeclado = process.env.MENOLI_TTY ? process.env.MENOLI_TTY === '1' : Bool
 const comPessoa = noTeclado && !uso.json;
 const pinta = (codigo: string, t: string): string => (comPessoa && !process.env.NO_COLOR ? `\u001b[${codigo}m${t}\u001b[0m` : t);
 const fraco = (t: string): string => pinta('2', t);
+const CORES: Record<Cor, string> = { '': '0', comentario: '2', texto: '32', numero: '33', palavra: '35', nome: '36', entra: '32', sai: '31' };
+/** As cores do código de uma resposta. Sem cor no terminal, tudo passa direto. */
+const pintor = new PintorDeResposta((cor, t) => pinta(CORES[cor], t));
 const escrever = (t: string): void => { if (teclado) teclado.escrever(t); else process.stdout.write(t); };
 const linha = (t = ''): void => escrever(`${t}\n`);
 /** Fora da resposta, para `menoli "..." > arquivo` guardar só ela. */
@@ -84,6 +88,8 @@ async function main(): Promise<void> {
   try { sessao = JSON.parse(readFileSync(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'sessao.json'), 'utf8')) as typeof sessao; } catch { return desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); }
 
   const anexos: string[] = [];
+  /** Os números das imagens que vão no próximo pedido. */
+  let imagens: number[] = [];
   if (uso.fazer === 'pedido' && uso.entrada) {
     if (noTeclado) return desistir('Não veio nada por |. Exemplo: git diff | menoli "explica" -');
     process.stdin.setEncoding('utf8');
@@ -162,6 +168,9 @@ async function main(): Promise<void> {
   s.on('message', (cru) => {
     const m = JSON.parse(String(cru)) as ParaTerminal;
     if ((m.tipo === 'trecho' || m.tipo === 'passo' || m.tipo === 'etapas' || m.tipo === 'resposta' || m.tipo === 'calado') && m.id !== atual) return;
+    // O que vai aparecer não pode passar na frente do pedaço que esperava a linha acabar.
+    const resto = m.tipo === 'resposta' || m.tipo === 'calado' || m.tipo === 'rotina' ? pintor.acabar() : m.tipo === 'trecho' || m.tipo === 'estado' ? '' : pintor.soltar();
+    if (resto) escrever(resto);
     switch (m.tipo) {
       case 'recusado': return desistir(m.porque);
       case 'pronto': pronto = true; return void conversar(m);
@@ -176,6 +185,7 @@ async function main(): Promise<void> {
       case 'trocou_ia': linha(semComandos(m.texto)); return listou?.();
       case 'mostrou': linha(semComandos(m.texto)); return listou?.();
       case 'inteira': inteira = m; return listou?.();
+      case 'imagem': if (m.porque) { teclado?.tirarImagem(m.n); linha(semComandos(m.porque)); } return;
       case 'mudou': mudou = m; return;
       case 'diferencas':
         for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
@@ -191,7 +201,7 @@ async function main(): Promise<void> {
         if (saiu && !saiu.endsWith('\n')) { linha(); saiu += '\n'; }
         return aviso(novas.map((l) => (l.startsWith('[>]') ? semComandos(l) : fraco(semComandos(l)))).join('\n'));
       }
-      case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
+      case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(pintor.juntar(t)); } return;
       case 'confirmacao': return void perguntar(m.pedido);
       case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; if (escolhendo) { escolhendo = false; linha(fraco('\nO tempo acabou, então eu decido.')); } else { negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); } teclado?.largar(); } return;
       case 'rotina': {
@@ -212,7 +222,7 @@ async function main(): Promise<void> {
           return acabou?.(m.erro === true);
         }
         if (m.erro && !comPessoa) process.stderr.write(`${texto}\n`);
-        else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${texto}`);
+        else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${pintor.juntar(texto)}${pintor.acabar()}`);
         else if (!saiu.endsWith('\n')) linha();
         saiu = '';
         if (mudou?.id === m.id && comPessoa) {
@@ -233,8 +243,9 @@ async function main(): Promise<void> {
     negou = false;
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
     atual = randomUUID();
-    mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}) });
+    mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}), ...(imagens.length ? { imagens: imagens.splice(0) } : {}) });
   });
+  const verImagem = (n: number, caminho?: string): void => mandar({ tipo: 'ver_imagem', n, ...(caminho ? { caminho } : {}) });
   const listar = (m: DoTerminal): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar(m); });
   /** O número só vale logo depois da lista. */
   const escolher = async (): Promise<void> => {
@@ -329,7 +340,7 @@ async function main(): Promise<void> {
   };
   if (comPessoa) {
     teclado = new Teclado({
-      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper, fechar: () => sair(130),
+      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper, fechar: () => sair(130), imagem: (n) => verImagem(n),
       completar: (l) => completar(l, process.cwd(), barrasDosConectores, (nomes) => linha(fraco(`${nomes.slice(0, 12).map(semComandos).join('\n')}${nomes.length > 12 ? `\ne mais ${nomes.length - 12}` : ''}`))),
     });
   }
@@ -368,6 +379,8 @@ async function main(): Promise<void> {
       if (qual) { await (qual[1] ? listar({ tipo: 'modelo', dito: qual[1] }) : escolherIa()); continue; }
       const quadro = barras.some((b) => `/${b.barra}` === l.toLowerCase()) ? null : pedidoDeQuadro(l);
       if (quadro) { await listar({ tipo: 'mostrar', ...quadro }); continue; }
+      const figura = /^\/imagem(?:\s+(.+))?$/i.exec(l);
+      if (figura) { const nome = figura[1]?.trim().replace(/^@?"(.*)"$|^@/, '$1'); verImagem(teclado!.porImagem(), nome ? caminhoDito(nome, process.cwd()) : undefined); continue; }
       if (/^\/copiar$/i.test(l)) { await listar({ tipo: 'copiar' }); continue; }
       const nome = /^\/salvar(?:\s+(.+))?$/i.exec(l);
       if (nome) { await salvar(nome[1]?.trim() ?? ''); continue; }
@@ -387,6 +400,7 @@ async function main(): Promise<void> {
       if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && pedidoDeUso(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       if (aberto.anexos.length) anexos.push(...aberto.anexos.flatMap((t) => Array.from({ length: Math.ceil(t.length / MAX_ANEXO) }, (_, i) => t.slice(i * MAX_ANEXO, (i + 1) * MAX_ANEXO))).slice(0, MAX_ANEXOS));
       while (anexos.length > MAX_ANEXOS) anexos.shift();
+      imagens = aberto.imagens;
       await pedir(l);
     }
   };

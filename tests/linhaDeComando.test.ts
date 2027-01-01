@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import type { DoServidor } from '../nucleo/protocolo';
 import { buscaDeConversas, disseSim, emJson, lerArgumentos, semComandos, type DoTerminal, type ParaTerminal } from '../nucleo/linhaDeComando';
 import { juntarConfig } from '../nucleo/config';
 import { rodarNaMao } from '../servidor/comandoNaMao';
@@ -82,6 +83,8 @@ describe('o que a pessoa escreveu depois de menoli', () => {
 describe('a conversa pelo terminal', () => {
   const TOKEN = 'token-do-teste';
   const copiado: string[] = [];
+  /** O que está na área de transferência, como PNG. */
+  let print: Uint8Array | null = null;
   const pasta = mkdtempSync(join(tmpdir(), 'menoli-cli-'));
   const trabalho = mkdtempSync(join(homedir(), 'menoli-cli-teste-'));
   let app: Aplicativo;
@@ -92,7 +95,7 @@ describe('a conversa pelo terminal', () => {
     mkdirSync(join(pasta, 'web'));
     writeFileSync(join(pasta, 'web', 'index.html'), 'oi');
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
-    app = new Aplicativo({ jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
+    app = new Aplicativo({ jogoAberto: () => false, lerImagemCopiada: async () => print, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
     porta = await app.iniciar(0);
   });
   afterAll(async () => { ia?.close(); await app.fechar(); for (const p of [pasta, trabalho]) rmSync(p, { recursive: true, force: true }); });
@@ -293,6 +296,65 @@ describe('a conversa pelo terminal', () => {
     for (const quadro of ['permissoes', 'conectores', 'memoria', 'ajustes', 'estado'] as const) expect(await mostrou({ tipo: 'mostrar', quadro })).toMatchObject({ tipo: 'mostrou', texto: expect.stringMatching(/\S{3}/) as string });
     expect(await mostrou({ tipo: 'mostrar', quadro: 'estado' })).toMatchObject({ texto: expect.stringContaining(realpathSync.native(trabalho)) as string });
     c.ws.close();
+  });
+
+  it('a imagem copiada e a de um arquivo vão com o pedido, na ordem da linha', async () => {
+    const vistas: string[][] = [];
+    const falsa = createServer((q, s) => {
+      let corpo = '';
+      q.on('data', (x) => { corpo += x; }).on('end', () => {
+        if (q.url === '/api/show') return void s.end(JSON.stringify({ capabilities: ['tools', 'completion', 'vision'] }));
+        if (q.url !== '/api/chat') { s.statusCode = 404; return void s.end('{}'); }
+        vistas.push((JSON.parse(corpo) as { messages: Array<{ images?: string[] }> }).messages.at(-1)!.images ?? []);
+        s.end(`${JSON.stringify({ model: 'v', message: { role: 'assistant', content: 'Certo, entendi.' }, done: true, done_reason: 'stop' })}\n`);
+      });
+    });
+    await new Promise<void>((ok) => { falsa.listen(0, '127.0.0.1', ok); });
+    const antes = deposito.ler().config;
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', provedores: { ollama: { modelo: 'v', url: `http://127.0.0.1:${(falsa.address() as AddressInfo).port}` } } }); });
+    const c = await entrar();
+    const pedir = async (m: Extract<DoTerminal, { tipo: 'ver_imagem' }>) => { c.mandar(m); await esperar(() => expect(c.chegou.some((x) => x.tipo === 'imagem' && x.n === m.n)).toBe(true)); return c.chegou.find((x) => x.tipo === 'imagem' && x.n === m.n); };
+    const falar = async (id: string, imagens: number[]) => { c.mandar({ tipo: 'falar', id, texto: 'o que tem aqui?', imagens }); await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === id)).toBe(true)); return c.chegou.find((m) => m.tipo === 'resposta' && m.id === id); };
+    expect(await pedir({ tipo: 'ver_imagem', n: 1 })).toMatchObject({ porque: expect.stringContaining('nenhuma imagem copiada') as string });
+    print = new Uint8Array([137, 80, 78, 71]);
+    expect(await pedir({ tipo: 'ver_imagem', n: 2 })).toMatchObject({ porque: expect.stringContaining('janela aberta') as string });
+    // A janela do aplicativo, que é quem abre e encolhe a imagem.
+    const abertas: Array<{ bytes: number; veio: Buffer }> = [];
+    const janela = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
+    const prontas = ['/9j/AAAA', '/9j/BBBB', '/9j/CCCC'];
+    janela.on('message', (cru) => {
+      const m = JSON.parse(String(cru)) as DoServidor;
+      if (m.tipo !== 'abrir_midia') return;
+      const qual = prontas[abertas.length]!;
+      void fetch(`http://127.0.0.1:${porta}/midia/${m.id}`).then(async (r) => {
+        abertas.push({ bytes: m.bytes, veio: Buffer.from(await r.arrayBuffer()) });
+        await fetch(`http://127.0.0.1:${porta}/api/midia/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, origin: `http://127.0.0.1:${porta}` }, body: JSON.stringify({ largura: 10, altura: 10, imagens: [qual], falas: [] }) });
+      });
+    });
+    await new Promise((ok) => janela.on('open', ok));
+    janela.send(JSON.stringify({ tipo: 'entrar', token: TOKEN }));
+    await new Promise((ok) => janela.once('message', ok));
+    expect(await pedir({ tipo: 'ver_imagem', n: 3 })).toEqual({ tipo: 'imagem', n: 3 });
+    expect(abertas[0]).toEqual({ bytes: 4, veio: Buffer.from(print) });
+    writeFileSync(join(trabalho, 'foto.png'), 'png de mentira');
+    expect(await pedir({ tipo: 'ver_imagem', n: 4, caminho: join(trabalho, 'foto.png') })).toEqual({ tipo: 'imagem', n: 4 });
+    expect(abertas[1]!.veio.toString()).toBe('png de mentira');
+    writeFileSync(join(trabalho, 'senhas.txt'), 'x');
+    expect(await pedir({ tipo: 'ver_imagem', n: 5, caminho: join(trabalho, 'senhas.txt') })).toMatchObject({ porque: expect.stringContaining('não é uma imagem') as string });
+    expect(await falar('im1', [4, 3])).toMatchObject({ texto: 'Certo, entendi.' });
+    expect(vistas.at(-1)).toEqual(['/9j/BBBB', '/9j/AAAA']);
+    expect(await falar('im2', [1])).toMatchObject({ erro: true, texto: expect.stringContaining('Cole de novo') as string });
+    expect(await falar('im3', Array.from({ length: 9 }, () => 3))).toMatchObject({ erro: true, texto: expect.stringContaining('até 8 imagens') as string });
+    // Parou enquanto a imagem ainda abria: o pedido não começa depois.
+    c.mandar({ tipo: 'ver_imagem', n: 6 });
+    c.mandar({ tipo: 'falar', id: 'im4', texto: 'e aqui?', imagens: [6] });
+    c.mandar({ tipo: 'parar' });
+    await esperar(() => expect(c.chegou.some((x) => x.tipo === 'imagem' && x.n === 6)).toBe(true));
+    expect(await falar('im5', [6])).toMatchObject({ texto: 'Certo, entendi.' });
+    expect(vistas).toHaveLength(2);
+    c.ws.close(); janela.close(); falsa.close();
+    print = null;
+    deposito.mudar((d) => { d.config = antes; });
   });
 
   it('/modelo troca a IA só deste terminal, e a conversa não vai sozinha de uma para a outra', async () => {

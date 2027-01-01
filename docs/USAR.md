@@ -276,6 +276,8 @@ Enter manda e Shift+Enter pula linha. No celular, o Enter pula linha e quem mand
 
 Colar mais de 2.000 caracteres vira um anexo acima do campo. Clique nele para ver o texto, no X para tirar, ou em "Colar como texto" para pôr no campo, se couber. São até 5 anexos de 200 mil caracteres cada um.
 
+Para falar de uma parte da resposta, marque o trecho e clique em **Responder a isto**. Ele vai para cima do campo, e o que você escrever é sobre ele. O trecho é material da conversa, não um pedido seu: sozinho ele não é enviado e não libera nada.
+
 O pedido é o que você digitou; se você só colou, o anexo é o pedido. Quem lê o anexo é a IA escolhida, então com uma IA na nuvem ele sai do seu PC. Como o texto pode ter vindo de qualquer lugar, a partir daí a IA pede confirmação para tudo que muda algo, até você começar uma conversa nova.
 
 ### Mudar o assistente falando
@@ -315,7 +317,7 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 - **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
 - **Voltar a uma mensagem antiga.** Passe o mouse em um pedido seu e clique em **Pedir de outro jeito**, ou em uma resposta e clique em **Continuar daqui**. Abre uma cópia da conversa até aquele ponto, e a IA esquece o que veio depois. A conversa inteira continua no histórico.
 - Enquanto a resposta chega, a conversa desce junto. Suba para ler outra parte e ela fica parada ali; volte ao fim e ela acompanha de novo.
-- Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
+- Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo**, ou `/salvar` no campo, leva a conversa em texto.
 - Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
 - O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
 
@@ -346,7 +348,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Ver o que mudou, e voltar
 
-- Mudou um arquivo de texto ou de código? A resposta ganha o botão **Ver mudanças +8 −2**. Ele mostra cada arquivo linha por linha: em verde o que entrou, em vermelho o que saiu. **Desfazer neste arquivo** volta só aquele. No campo de escrever, `/mudancas` abre o último.
+- Mudou um arquivo de texto ou de código? A resposta ganha o botão **Ver mudanças +8 −2**. Ele mostra cada arquivo linha por linha: em verde e com + o que entrou, em vermelho e com − o que saiu. **Desfazer neste arquivo** volta só aquele. No campo de escrever, `/mudancas` abre o último.
 - Quando ele pede para editar um arquivo, o cartão já mostra essas linhas antes de você autorizar. Se houver uma letra invisível no meio do código, ela aparece escrita, como em [U+202E].
 - Quando um pedido muda alguma coisa, a resposta ganha o botão **Desfazer tudo**. Ele volta tudo daquele pedido, da última ação para a primeira: arquivos, pastas, tarefas, lembretes e ajustes.
 - Falando ou escrevendo: "desfaz tudo", "desfaz o que você fez", "desfaz o último pedido". "Desfaz", sozinho, volta só a última ação.
@@ -358,8 +360,9 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Atalhos no campo de escrever
 
+- **Código nas respostas** aparece com cores, na janela e no comando `menoli`, nas linguagens mais comuns. Um bloco com mais de 100 mil letras aparece sem cor.
 - **`/`** no começo abre a lista de atalhos: pesquisa a fundo, revisar o código, conhecer um projeto, conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
-- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela.
+- **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela. Para falar só de algumas linhas, escreva `@app.ts#L10-40`, ou `@app.ts#L10` para uma.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.
 
 ### Atalhos do teclado
@@ -520,6 +523,12 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 **Gravar um commit.** `/commit`: ele lê o que mudou, escreve a mensagem no jeito das suas últimas e mostra em um cartão a mensagem, a branch e os arquivos. Só grava com o seu sim (com o "Permitir tudo" ligado, vai direto), e dá para desfazer. Se você já tinha usado o `git add`, entram só aqueles arquivos. Diga junto o que quiser: `/commit só a página de contato`. Arquivo que parece guardar senha não entra, e nada é enviado para o GitHub. Se o projeto roda conferências sozinho em cada commit, o cartão avisa que elas não vão rodar: nesse caso, rode antes ou faça pelo seu terminal.
 
+**Abrir um pull request.** `/pr`, ou "abre um PR disso": ele lê o que a branch mudou, oferece gravar o que ficou sem commit, escreve o título e a descrição no jeito do projeto e mostra tudo em um cartão: os commits que vão sair do seu computador, para qual repositório e se ele é público. Só envia com o seu sim, até com o "Permitir tudo". Se você estiver na `main`, ele cria uma branch nova. Com um PR já aberto, `/pr` envia só os commits novos. Ele nunca junta o PR, nunca força um envio e não envia commit que tenha arquivo de senha ou chave de acesso dentro. Em um fork, o PR vai para o projeto original, e o cartão avisa que ele é de outra conta.
+
+**Acompanhar um pull request.** "Como está o meu PR?" ou "por que o teste do PR 12 falhou?": ele conta os testes, lê o erro do que falhou e mostra as revisões e os comentários. Depois é só pedir "arruma isso e manda de novo".
+
+Os dois precisam do GitHub CLI, o programa gratuito do próprio GitHub ([cli.github.com](https://cli.github.com)), com a sua conta: instale e use `gh auth login` uma vez no terminal. O login fica com ele, e o Menoli não lê a sua senha nem a sua chave. Por enquanto, só funciona com o github.com. Projeto que usa Git LFS, ou que muda na configuração para onde o Git envia, é recusado.
+
 **Conhecer um projeto.** `/iniciar`, ou "cria o AGENTS.md deste projeto": ele olha as pastas, os comandos e o código, e escreve o arquivo que ensina qualquer IA a trabalhar ali. Se já existe um, melhora sem tirar o que você escreveu. Fora de um projeto, diga a pasta: `/iniciar Documentos/site`.
 
 **Uma pasta inteira com um clique.** Para abrir um arquivo, procurar no código ou mudar algo, ele pergunta. Se for precisar de vários, clique em **Ler o que precisar desta pasta** ou em **Mudar o que precisar desta pasta**, que já inclui ler. Vale para ela e as de dentro, até o fim da conversa e só para a IA que está em uso. O que roda sozinho, como um `.bat`, continua perguntando. Em um projeto aberto, ou no terminal, o botão é **Mudar o que precisar deste projeto**, e o código em `.js` e `.py` entra junto; o `package.json` e as configurações que outros programas leem ainda perguntam. Arquivos de senha e chave continuam recusados, e mover ou apagar continua perguntando. O botão não aparece para o disco inteiro, a sua pasta de usuário ou pastas como Documentos e Downloads. No terminal, responda `t`.
@@ -546,6 +555,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 | `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
 | `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado`, dentro de uma conversa | Mostram como está, sem gastar nada da IA. `/memoria café` procura. Para mudar, é só pedir: "libera a pasta D:\site", "volume 50" |
+| `/imagem foto.png`, dentro de uma conversa | Leva a imagem de um arquivo para o próximo pedido. Sem o nome, a que está copiada |
 | `/copiar`, dentro de uma conversa | Leva a última resposta para a área de transferência |
 | `/salvar`, dentro de uma conversa | Grava a conversa em um arquivo desta pasta. `/salvar reunião.md` escolhe o nome. Nunca grava por cima de outro arquivo |
 | `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
@@ -555,7 +565,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os comandos rodam nela, e um arquivo sem caminho, como `notas.txt`, é o dela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
-**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
+**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. Com `@app.ts#L10-40`, o pedido é sobre essas linhas. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
 Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 

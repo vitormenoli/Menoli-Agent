@@ -11,6 +11,7 @@ const PAUSA_MS = 400;
 /** O mesmo tamanho em que o campo da janela vira anexo. */
 const VIRA_ANEXO = 2000;
 const MARCA = /\[Colado (\d+): [^\]\n]*\]/g;
+const MARCA_DE_IMAGEM = /\[Imagem (\d+)\]/g;
 
 /** O que o readline tem e os tipos dele não contam. */
 type PorDentro = Interface & { line: string; cursor: number; prevRows: number; history: string[] };
@@ -23,6 +24,8 @@ export interface OpcoesDoTeclado extends ColaDoTerminal {
   /** Ctrl+C, ou Esc quando não é a vez de escrever um pedido. `escrevia`: havia um texto no campo, que foi apagado. */
   interromper(onde: 'pedido' | 'pergunta' | 'trabalho', escrevia: boolean): void;
   fechar(): void;
+  /** Ctrl+V ou Alt+V: a linha já mostra a marca da imagem `n`, e falta buscar. */
+  imagem(n: number): void;
   /** O que aparece antes do que é digitado enquanto eu trabalho. */
   marcaDaFila(fila: readonly string[]): string;
 }
@@ -40,6 +43,7 @@ export class Teclado {
   private adiada: Espera | null = null;
   private fila: string[] = [];
   private readonly colados: string[] = [];
+  private imagens = 0;
   /** A linha de digitar está na tela. */
   private visivel = false;
   /** O pedaço de linha que eu ainda não mostrei, porque a pessoa está digitando embaixo. */
@@ -140,17 +144,42 @@ export class Teclado {
     try { return await f(); } finally { if (!this.fechou) { entrada.setRawMode(true); entrada.resume(); } }
   }
 
-  /** Troca cada marca de cola pelo texto. O que é grande vai à parte. */
-  abrirColados(l: string): { texto: string; anexos: string[] } {
-    const anexos: string[] = [];
+  /** Põe a marca de uma imagem nova onde o cursor está, e devolve o número dela. */
+  porImagem(): number {
+    this.imagens += 1;
+    const { line, cursor } = this.r;
+    this.digitar(`${cursor && !/\s/.test(line[cursor - 1]!) ? ' ' : ''}[Imagem ${this.imagens}] `);
+    return this.imagens;
+  }
+
+  /** A imagem não veio, então a marca dela sai da linha. */
+  tirarImagem(n: number): void {
+    const marca = `[Imagem ${n}] `, sem = (l: string) => l.replace(marca, '');
+    this.rascunho = sem(this.rascunho);
+    const { line, cursor } = this.r, onde = line.indexOf(marca);
+    if (onde < 0) return;
+    const visivel = this.visivel;
+    if (visivel) this.esconder();
+    Object.assign(this.r, { line: sem(line), cursor: cursor > onde ? Math.max(onde, cursor - marca.length) : cursor });
+    if (visivel && (this.espera || this.r.line || this.fila.length)) this.mostrar();
+  }
+
+  /** Troca cada marca de cola pelo texto. O que é grande vai à parte. `imagens`: as que estão na linha, na ordem em que a IA vai ver. */
+  abrirColados(l: string): { texto: string; anexos: string[]; imagens: number[] } {
+    const anexos: string[] = [], imagens: number[] = [];
     const texto = l.replace(MARCA, (marca, n: string) => {
       const t = this.colados[Number(n) - 1];
       if (t === undefined) return marca;
       if (t.length <= VIRA_ANEXO) return t;
       anexos.push(t);
       return marca;
+    }).replace(MARCA_DE_IMAGEM, (marca, dito: string) => {
+      const n = Number(dito);
+      if (!n || n > this.imagens) return marca;
+      if (!imagens.includes(n)) imagens.push(n);
+      return `[Imagem ${imagens.indexOf(n) + 1}]`;
     });
-    return { texto, anexos };
+    return { texto, anexos, imagens };
   }
 
   private cru(t: string): void {
@@ -299,7 +328,7 @@ export class Teclado {
     }
   }
 
-  /** Ctrl+J, Alt+Enter ou uma barra invertida sozinha antes do Enter pulam linha. O Enter manda. */
+  /** Ctrl+J, Alt+Enter ou uma barra invertida sozinha antes do Enter pulam linha. O Enter manda. Ctrl+V e Alt+V colam uma imagem. */
   private teclas(t: string): void {
     const agora = Date.now(), pausa = agora - this.ultimaTecla;
     if (t) this.ultimaTecla = agora;
@@ -312,8 +341,9 @@ export class Teclado {
       return;
     }
     this.desvia = false;
-    for (const p of t.split(/(\u001b\r|\n|\r)/)) {
+    for (const p of t.split(/(\u001b\r|\n|\r|\u0016|\u001bv)/)) {
       if (p === '\n' || p === '\u001b\r') this.pularLinha();
+      else if (p === '\u0016' || p === '\u001bv') { if (!this.espera || this.espera.pedido) this.o.imagem(this.porImagem()); }
       else if (p === '\r' && /(?:^|\s)\\$/.test(this.r.line) && this.r.cursor === this.r.line.length) { this.por(this.r.line.slice(0, -1)); this.pularLinha(); }
       else this.digitar(p);
     }

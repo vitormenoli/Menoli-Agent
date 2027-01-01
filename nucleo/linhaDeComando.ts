@@ -4,12 +4,14 @@ import type { ResumoDeConversa } from './conversas';
 import type { Diferenca } from './diferenca';
 import type { DoServidor } from './protocolo';
 import type { IaPronta } from './qualIa';
-import { normalizar } from './texto';
+import { normalizar, separarLinhas } from './texto';
 
 /** O que o comando `menoli` manda para o app aberto. */
 export type DoTerminal =
   | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true; /** A IA ou o modelo só deste terminal, como a pessoa escreveu. */ modelo?: string }
-  | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
+  | { tipo: 'falar'; id: string; texto: string; anexos?: string[]; /** Os números das imagens que vão junto, na ordem. */ imagens?: number[] }
+  /** Guarda a imagem que está copiada, ou a deste arquivo, com o número que a linha mostra. */
+  | { tipo: 'ver_imagem'; n: number; caminho?: string }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   /** Ctrl+C ou Esc no meio de um pedido. */
   | { tipo: 'parar' }
@@ -44,12 +46,12 @@ export interface Continua { titulo: string; ultima: string }
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
 /** Um pedido desta conversa. `desfaz`: dá para desfazer algo que ele fez. */
 export interface PedidoFeito { id: string; texto: string; desfaz?: true }
-export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /** Vazio quando ninguém disse nada ainda. */ { tipo: 'inteira'; arquivo: string; texto: string } | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /** Com `porque`, não deu para pegar. */ { tipo: 'imagem'; n: number; porque?: string } | /** Vazio quando ninguém disse nada ainda. */ { tipo: 'inteira'; arquivo: string; texto: string } | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
 /** O que o Tab completa depois da barra. */
-export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pesquisar', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
+export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pr', 'pesquisar', 'imagem', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
@@ -68,11 +70,13 @@ A pasta em que você está vira a pasta de trabalho do pedido.
 O aplicativo Menoli precisa estar aberto. Na conversa: ${COMANDOS.slice(0, -1).map((c) => `/${c}`).join(', ')} e /sair.
 @ e o nome citam um arquivo desta pasta, como em: resume @notas/reunião.md. O Tab completa o nome, e também os comandos.
 As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e dá para colar um texto com várias linhas.
+Ctrl+V ou Alt+V colam a imagem que está copiada, como um print. /imagem foto.png manda a de um arquivo.
 Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc param o que estou fazendo, e Ctrl+C duas vezes sai.
 /planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /meta e o que você quer fazem ele trabalhar até conseguir, conferindo a cada volta: /meta os testes passando, por até 2 horas.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
 /commit escreve a mensagem e grava o que mudou, depois do seu sim. Aceita o que você quiser dizer junto: /commit só a página de contato.
+/pr envia a branch e abre o pull request no GitHub, depois do seu sim. Com um já aberto, envia os commits novos. "/pr como está" mostra os testes e os comentários.
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
 /conversas mostra as desta pasta. "/conversas todas" e "/conversas nota fiscal" procuram em todas. Depois é só escrever o número.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.
@@ -157,16 +161,26 @@ export function comArquivos(texto: string, achar: (nome: string) => string | nul
     if (m.index < de) continue;
     const resto = texto.slice(m.index + 1).split('\n', 1)[0]!;
     const aspas = /^"([^"]+)"/.exec(resto);
-    let achou: { nome: string; caminho: string } | null = null;
-    if (aspas) { const caminho = achar(aspas[1]!); if (caminho) achou = { nome: aspas[0], caminho }; }
+    let achou: { nome: string; caminho: string; linhas: string } | null = null;
+    /** Um arquivo pode mesmo se chamar "nota#2": as linhas só saem do nome quando ele não existe inteiro. */
+    const ver = (dito: string): { caminho: string; linhas: string } | null => {
+      const inteiro = achar(dito);
+      if (inteiro) return { caminho: inteiro, linhas: '' };
+      const { nome, linhas } = separarLinhas(dito), caminho = linhas && achar(nome);
+      return caminho ? { caminho, linhas } : null;
+    };
+    if (aspas) {
+      const fim = /^#L?\d+(?:-L?\d+)?/i.exec(resto.slice(aspas[0].length))?.[0] ?? '', r = ver(aspas[1]! + fim);
+      if (r) achou = { nome: aspas[0] + (r.linhas ? fim : ''), ...r };
+    }
     const fins = aspas ? [] : [...resto.matchAll(/\S(?=\s|$)/g)].slice(0, PALAVRAS).map((x) => x.index + 1).reverse();
     for (const fim of fins) {
       const inteiro = resto.slice(0, fim), semPonto = inteiro.replace(/[.,;:!?)]+$/, '');
-      const nome = [inteiro, semPonto].find((n, i) => n && (i === 0 || n !== inteiro) && achar(n));
-      if (nome) { achou = { nome, caminho: achar(nome)! }; break; }
+      for (const nome of new Set([inteiro, semPonto])) { const r = nome && ver(nome); if (r) { achou = { nome, ...r }; break; } }
+      if (achou) break;
     }
     if (!achou) continue;
-    saida += `${texto.slice(de, m.index)}"${achou.caminho}"`;
+    saida += `${texto.slice(de, m.index)}"${achou.caminho}"${achou.linhas && ` ${achou.linhas}`}`;
     de = m.index + 1 + achou.nome.length;
   }
   return saida + texto.slice(de);

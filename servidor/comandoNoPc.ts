@@ -53,7 +53,9 @@ try {
         elseif ($tecla -eq 'Delete') { $e = $esc + '[3~' }
         elseif ($tecla -eq 'Backspace') { $e = [string][char]$(if ($ctrl) { 23 } else { 127 }) }
         elseif ($tecla -eq 'Enter') { $e = $(if ($k.Modifiers) { "\`n" } else { "\`r" }) }
-        elseif ([int]$k.KeyChar -eq 22) { $e = $esc + '[200~' + ([string](Get-Clipboard -Raw)).Replace($esc, '') + $esc + '[201~' }
+        # Sem texto copiado, pode ser uma imagem. No Terminal do Windows, o Ctrl+V sem texto não chega aqui, e o Alt+V chega.
+        elseif ([int]$k.KeyChar -eq 22) { $c = ([string](Get-Clipboard -Raw)).Replace($esc, ''); $e = $(if ($c) { $esc + '[200~' + $c + $esc + '[201~' } else { [string][char]22 }) }
+        elseif ($tecla -eq 'V' -and [int]$k.Modifiers -eq 1) { $e = $esc + 'v' }
         elseif ([int]$k.KeyChar) { $e = [string]$k.KeyChar }
         else { $e = '' }
         [void]$t.Append($e)

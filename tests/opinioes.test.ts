@@ -151,13 +151,13 @@ describe('no assistente', () => {
   });
   it('depois de algo colado, vai só a pergunta', async () => {
     falas['claude-code'] = () => dizer('O contrato diz segredo.');
-    await assistente.falar('1', 'resume o que eu colei', false, [{ nome: 'x.txt', texto: 'colado secreto' } as never]);
+    await assistente.falar('1', 'resume o que eu colei', false, ['colado secreto']);
     pedidos = [];
     await assistente.falar('2', 'segunda opinião: vale a pena alugar?');
     expect(pedidos.find((p) => p.id === 'gemini')!.mensagens).toEqual([{ papel: 'usuario', texto: 'vale a pena alugar?' }]);
   });
   it('avisa quando a pergunta tinha algo junto', async () => {
-    await assistente.falar('1', 'o que acha disso?', false, [{ nome: 'x.txt', texto: 'colado secreto' } as never]);
+    await assistente.falar('1', 'o que acha disso?', false, ['colado secreto']);
     await assistente.falar('2', 'segunda opinião');
     expect(resposta().texto).toContain('Gemini recebeu só o texto da pergunta');
   });

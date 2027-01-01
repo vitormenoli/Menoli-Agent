@@ -63,6 +63,15 @@ const copiarImagem = (caminho: string): Promise<boolean> => new Promise((ok) => 
   copias.set(n, pronto);
   aoPai({ tipo: 'copiar-imagem', n, m: caminho });
 });
+const lidas = new Map<number, (png: Uint8Array | null) => void>();
+let lida = 0;
+const lerImagemCopiada = (): Promise<Uint8Array | null> => new Promise((ok) => {
+  const n = ++lida;
+  const pronto = (png: Uint8Array | null) => { clearTimeout(prazo); lidas.delete(n); ok(png); };
+  const prazo = setTimeout(() => pronto(null), 5000);
+  lidas.set(n, pronto);
+  aoPai({ tipo: 'ler-imagem', n });
+});
 const mexidas = new Map<number, (r: RespostaDaMinhaJanela) => void>();
 let mexida = 0;
 /** A janela do Menoli é do aplicativo: só ele a acha quando ela está pequena ou na bandeja. */
@@ -116,7 +125,7 @@ const app = new Aplicativo({
   } } : {}),
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir, teclas, notificar } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, lerImagemCopiada, minhaJanela, imprimir, teclas, notificar } : {}),
   ...(janela ? { navegador: (m: unknown) => aoPai({ tipo: 'navegador', m }) } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
@@ -153,6 +162,7 @@ janela?.on('message', (m) => {
   else if (d?.tipo === 'navegador') app.doNavegador(d.m);
   else if (d?.tipo === 'gravador') app.doGravador(d.m);
   else if (d?.tipo === 'imagem-copiada') copias.get(d.n ?? 0)?.(d.sim === true);
+  else if (d?.tipo === 'imagem-lida') lidas.get(d.n ?? 0)?.(d.m instanceof Uint8Array ? d.m : null);
   else if (d?.tipo === 'mexi-na-janela') mexidas.get(d.n ?? 0)?.(RESPOSTAS_DA_MINHA_JANELA.find((r) => r === d.m) ?? 'falhou');
   else if (d?.tipo === 'pdf-pronto') pdfs.get(d.n ?? 0)?.(d.m instanceof Uint8Array ? d.m : null);
   else if (d?.tipo === 'foto-pronta') fotos.get(d.n ?? 0)?.();

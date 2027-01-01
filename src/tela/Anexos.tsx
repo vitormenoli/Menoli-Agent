@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { contar, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGENS } from '../../nucleo/anexos';
+import { contar, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGENS, nomeDoAnexo, trechoCitado } from '../../nucleo/anexos';
 import { contarVisto, IMAGENS, MAX_FOLHAS, relogio, SONS, VIDEOS } from '../../nucleo/midia';
 import type { Enviado } from '../estado';
 import { ErroMidia, prepararImagem } from '../imagem';
@@ -12,16 +12,16 @@ export function Anexos({ lista, escrito, aoTirar, aoVirarTexto }: { lista: strin
   const [aberto, setAberto] = useState<string | null>(null);
   return (
     <>
-      <ul className="anexos" aria-label="Textos colados">
+      <ul className="anexos" aria-label="Textos que vão junto">
         {lista.map((texto, i) => (
           <li key={i}>
-            <button className="ver" title="Ver o texto" onClick={() => setAberto(texto)}><b>{texto.trim().slice(0, 60)}</b><small>Texto colado, {contar(texto)}</small></button>
-            {escrito + texto.length <= MAX_ESCRITO && <button className="link" onClick={() => aoVirarTexto(i)}>Colar como texto</button>}
+            <button className="ver" title="Ver o texto" onClick={() => setAberto(texto)}><b>{(trechoCitado(texto) ?? texto).trim().slice(0, 60)}</b><small>{trechoCitado(texto) === null ? nomeDoAnexo(texto) : 'Trecho desta conversa'}</small></button>
+            {trechoCitado(texto) === null && escrito + texto.length <= MAX_ESCRITO && <button className="link" onClick={() => aoVirarTexto(i)}>Colar como texto</button>}
             <button className="tirar" aria-label={`Tirar o anexo ${i + 1}`} title="Tirar" onClick={() => aoTirar(i)}><Icone n="fechar" /></button>
           </li>
         ))}
       </ul>
-      {aberto !== null && <Janela titulo={`Texto colado, ${contar(aberto)}`} aoFechar={() => setAberto(null)}><pre className="rolar texto-colado" tabIndex={0}>{aberto}</pre></Janela>}
+      {aberto !== null && <Janela titulo={trechoCitado(aberto) === null ? nomeDoAnexo(aberto) : 'Trecho desta conversa'} aoFechar={() => setAberto(null)}><pre className="rolar texto-colado" tabIndex={0}>{trechoCitado(aberto) ?? aberto}</pre></Janela>}
     </>
   );
 }

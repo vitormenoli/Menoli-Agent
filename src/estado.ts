@@ -1,7 +1,7 @@
 import type { Fonte } from '../nucleo/internet';
 import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
-import { contar } from '../nucleo/anexos';
+import { nomeDoAnexo } from '../nucleo/anexos';
 import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
@@ -20,7 +20,7 @@ import type { EstadoNucleo, EstadoPc } from '../nucleo/tipos';
 
 /** Uma imagem, um vídeo ou um áudio que a pessoa mandou, já preparado. */
 export interface Enviado { nome: string; mini: string; imagens: string[]; /** O que a IA lê sobre ele. */ texto?: string }
-export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** Tamanho de cada texto colado junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: true | 'revisao'; escolher?: ParaEscolher; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
+export interface Fala { id: string; de: 'voce' | 'assistente'; texto: string; /** O nome de cada texto que foi junto. */ colados?: string[]; vistos?: Array<Pick<Enviado, 'nome' | 'mini'>>; erro?: boolean; /** É um plano, que ela ainda pode mandar fazer. */ plano?: true | 'revisao'; escolher?: ParaEscolher; por?: string; custo?: number; pronta: boolean; /** O que foi junto e não ficou guardado, em uma conversa reaberta. */ faltou?: string }
 export interface Recado { id: number; titulo: string; texto: string; tom: 'info' | 'ok' | 'erro' }
 export type Janela = 'nenhuma' | 'config' | 'conversa' | 'teclado';
 
@@ -104,6 +104,8 @@ interface Estado {
   nomes: { busca: string; itens: Achado[] } | null;
   /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
   rascunho: { texto: string; anexos: string[] } | null;
+  /** O trecho que a pessoa marcou para responder. Entra no campo sem tirar o que já está lá. */
+  citado: string;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
   /** Os conectores do Claude Desktop, depois que a pessoa pediu para procurar. */
@@ -112,7 +114,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  citado: '', achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -142,7 +144,7 @@ export function dizer(texto: string, solto = false, anexos: string[] = [], visto
   if (!limpo && !anexos.length && !vistos.length) return;
   const id = crypto.randomUUID();
   ultimo = { id, texto: limpo, anexos, vistos };
-  mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(contar) } : {}), ...(vistos.length ? { vistos: vistos.map(({ nome, mini }) => ({ nome, mini })) } : {}) }], parcial: '', passo: '' }));
+  mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${id}v`, de: 'voce', texto: limpo, pronta: true, ...(anexos.length ? { colados: anexos.map(nomeDoAnexo) } : {}), ...(vistos.length ? { vistos: vistos.map(({ nome, mini }) => ({ nome, mini })) } : {}) }], parcial: '', passo: '' }));
   const textos = [...anexos, ...vistos.flatMap((v) => (v.texto ? [v.texto] : []))];
   const imagens = vistos.flatMap((v) => v.imagens);
   enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}), ...(textos.length ? { anexos: textos } : {}), ...(imagens.length ? { imagens } : {}) });
