@@ -2,7 +2,7 @@ import { extrairQuando } from '../datas';
 import { esquema } from '../esquema';
 import { SITES, type Pedido } from '../intencoes';
 import { normalizar } from '../texto';
-import { ferramentasDoPc, foiDito, gb } from './pc';
+import { ferramentasDoPc, foiDito, gb, PEDE_SITE } from './pc';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 /** O celular em que ele está rodando. */
@@ -112,6 +112,7 @@ export function ferramentasDoAparelho(a: Aparelho): Ferramenta[] {
       return {
         ...f, titulo: 'Abrir aplicativo ou site conhecido', descricao: `Abre um destes, no aplicativo se ele estiver instalado: ${Object.keys(SITES).join(', ')}.`,
         executar: async (args, ctx) => {
+          if (PEDE_SITE.test(normalizar(ctx.pedido ?? ''))) return f.executar(args, ctx);
           try { return { texto: `Abrindo ${await a.abrirAplicativo(String(args.site))}.` }; } catch (e) {
             if (!(e instanceof ErroFerramenta)) throw e;
             return f.executar(args, ctx);

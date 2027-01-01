@@ -31,7 +31,7 @@ npm start
 | macOS (Apple Silicon) | **Só no CI:** o pacote é montado e abre. Microfone, bandeja e uso real não foram testados |
 | Linux (x64) | **Só no CI:** o pacote é montado e abre. Microfone, bandeja e uso real não foram testados |
 
-Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e os atalhos do computador inteiro dependem do ambiente gráfico, e abrir programas pelo nome ainda não funciona. Sem bandeja, use **Fechar o assistente de vez**, em Configurações, na aba Memória.
+Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e os atalhos do computador inteiro dependem do ambiente gráfico. Sem bandeja, use **Fechar o assistente de vez**, em Configurações, na aba Memória.
 
 ## O que ele faz
 

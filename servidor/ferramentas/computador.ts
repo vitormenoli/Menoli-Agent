@@ -1,13 +1,13 @@
 import { cpus, freemem, totalmem, uptime } from 'node:os';
 import { statfs } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { ErroFerramenta } from '../../nucleo/ferramentas/registro';
 import type { Computador } from '../../nucleo/ferramentas/pc';
 import { normalizar } from '../../nucleo/texto';
 import type { EstadoPc } from '../../nucleo/tipos';
-import { iniciar, powershell, rodar } from '../processos';
+import { iniciar, rodar } from '../processos';
+import { instalados, type Programa } from '../programasInstalados';
 import { homedir } from 'node:os';
-
-interface Programa { nome: string; id: string }
 
 const REMOVEDOR = /\b(?:uninstall|desinstalar|remover|remove)\b/i;
 
@@ -35,10 +35,14 @@ function maisParecido(itens: Array<{ p: Programa; n: string }>, alvo: string): P
   return melhor && melhor.d <= Math.max(1, Math.floor(curto.length / 3)) ? melhor.p : null;
 }
 
+const simples = (t: string): string => normalizar(t).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+const ONDE = process.platform === 'win32' ? 'no menu Iniciar' : 'neste computador';
+
 /** Escolhe o programa pelo nome falado: igual, começo, todas as palavras. Empate vira pergunta. */
-export function escolherPrograma(lista: Programa[], pedido: string): Programa {
-  const alvo = normalizar(pedido).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
-  const itens = lista.filter((p) => !REMOVEDOR.test(p.nome)).map((p) => ({ p, n: normalizar(p.nome).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim() }));
+export function escolherPrograma(lista: Programa[], pedido: string, onde = 'no menu Iniciar'): Programa {
+  const alvo = simples(pedido);
+  const itens = lista.filter((p) => !REMOVEDOR.test(p.nome)).map((p) => ({ p, n: simples(p.nome) }));
   const junto = alvo.replace(/ /g, '');
   if (!junto) throw new ErroFerramenta('Qual programa?');
   const testes: Array<(n: string) => boolean> = [
@@ -55,8 +59,11 @@ export function escolherPrograma(lista: Programa[], pedido: string): Programa {
       throw new ErroFerramenta(`Achei mais de um: ${nomes.join(', ')}. Qual deles?`);
     }
   }
+  // "Calculator" em um sistema em português, que mostra "Calculadora".
+  const deFabrica = lista.filter((p) => p.original);
+  if (deFabrica.length) try { const q = escolherPrograma(deFabrica.map((p) => ({ nome: p.original!, id: p.id })), pedido, onde); return lista.find((p) => p.id === q.id)!; } catch { /* segue para a sugestão */ }
   const parecido = maisParecido(itens, alvo);
-  throw new ErroFerramenta(`Não achei o programa "${pedido.slice(0, 60)}" no menu Iniciar.${parecido ? ` Você quis dizer "${parecido.nome}"?` : ''}`);
+  throw new ErroFerramenta(`Não achei o programa "${pedido.slice(0, 60)}" ${onde}.${parecido ? ` Você quis dizer "${parecido.nome}"?` : ''}`);
 }
 
 export class PcDeVerdade implements Computador {
@@ -93,22 +100,35 @@ export class PcDeVerdade implements Computador {
     return this.soltar('xdg-open', ['trash:///']);
   }
 
-  async abrirPrograma(nome: string): Promise<string> {
-    if (process.platform === 'darwin') {
-      if (!/^[\p{L}\p{N} ._-]+$/u.test(nome) || nome.startsWith('-')) throw new ErroFerramenta('Nome de programa inválido.');
-      try { await rodar('open', ['-a', nome]); } catch { throw new ErroFerramenta(`Não achei o programa "${nome}".`); }
-      return nome;
-    }
-    if (process.platform !== 'win32') throw new ErroFerramenta('Abrir programas pelo nome ainda só funciona no Windows e no Mac.');
-    if (!this.programas || Date.now() - this.programas.quando > 5 * 60_000) {
-      const cru = JSON.parse(await powershell('ConvertTo-Json -Compress -InputObject @(Get-StartApps | Select-Object Name,AppID)')) as Array<{ Name: string; AppID: string }>;
-      this.programas = { quando: Date.now(), lista: cru.map((x) => ({ nome: x.Name, id: x.AppID })) };
-    }
-    const p = escolherPrograma(this.programas.lista, nome);
-    // O identificador vem do próprio Windows, nunca do que foi falado.
-    if (/^https?:\/\//i.test(p.id)) await this.abrirEndereco(p.id);
+  private async instalados(): Promise<Programa[]> {
+    if (!this.programas || Date.now() - this.programas.quando > 5 * 60_000) this.programas = { quando: Date.now(), lista: await instalados() };
+    return this.programas.lista;
+  }
+
+  private async abrir(p: Programa): Promise<string> {
+    if (process.platform === 'darwin') await rodar('open', [p.id]);
+    else if (process.platform !== 'win32') await this.soltar('gio', ['launch', p.id]).catch(() => this.soltar('gtk-launch', [basename(p.id, '.desktop')]));
+    else if (/^https?:\/\//i.test(p.id)) await this.abrirEndereco(p.id);
     else await this.soltar('explorer.exe', [`shell:AppsFolder\\${p.id}`]);
     return p.nome;
+  }
+
+  async abrirPrograma(nome: string): Promise<string> {
+    const lista = await this.instalados();
+    if (process.platform !== 'darwin') return this.abrir(escolherPrograma(lista, nome, ONDE));
+    let p: Programa;
+    try { p = escolherPrograma(lista, nome, ONDE); } catch (e) {
+      // O Mac ainda acha pelo nome traduzido, e em pastas que eu não olho.
+      if (!/^[\p{L}\p{N} ._-]+$/u.test(nome) || nome.startsWith('-')) throw e;
+      return rodar('open', ['-a', nome]).then(() => nome, () => { throw e; });
+    }
+    return this.abrir(p);
+  }
+
+  /** "Abre o Spotify" com ele instalado. Só com o nome igual: "Claude" não pode abrir "Claude Code". */
+  async abrirInstalado(nome: string): Promise<string | null> {
+    const p = (await this.instalados()).find((x) => simples(x.nome) === simples(nome));
+    return p ? this.abrir(p) : null;
   }
 
   async estado(): Promise<EstadoPc> {
