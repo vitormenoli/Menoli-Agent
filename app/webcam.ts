@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
+import { JANELINHAS } from './janelinhas';
 import { Canto } from './canto';
 
 interface Fontes { raiz: string; arquivo: string; origem: string; anotar(linha: string): void; aoServidor(m: unknown): void; aoMudar(): void }
@@ -136,7 +137,7 @@ export class FotoDaWebcam {
     this.f.aoMudar();
   }
 
-  private pagina(): Electron.WebPreferences { return { preload: join(this.f.raiz, 'dist-app', 'ponteMao.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false }; }
+  private pagina(): Electron.WebPreferences { return { preload: join(this.f.raiz, 'dist-app', 'ponteMao.cjs'), partition: JANELINHAS, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false }; }
 
   private cuidar(j: BrowserWindow, falhou: (motivo: string) => void): void {
     j.webContents.on('will-navigate', (e) => e.preventDefault());

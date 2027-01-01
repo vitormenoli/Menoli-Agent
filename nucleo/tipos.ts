@@ -156,6 +156,8 @@ export interface Config {
   tamanho: number;
   /** Luz do núcleo, de 0,2 a 1,6. */
   brilho: number;
+  /** Tamanho de tudo na janela do aplicativo, de 0,8 a 1,6. */
+  letra: number;
   /** Guarda sozinho o que a pessoa conta e vale para depois. Desligado, só quando ela pedir. */
   aprender: boolean;
   /** Um backup por dia, e a pasta onde ele deixa uma segunda cópia. Vazia, fica só na pasta de dados. */

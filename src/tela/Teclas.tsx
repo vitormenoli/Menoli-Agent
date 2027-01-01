@@ -42,10 +42,10 @@ export function JanelaDoTeclado() {
   return (
     <Janela titulo="Atalhos do teclado" estreita curta>
       <div className="rolar teclado">
-        {listaDoTeclado({ mac: MAC, nome: config.nome, config: config.teclas, valem }).map((g) => (
+        {listaDoTeclado({ mac: MAC, nome: config.nome, letra: window.menoliApp?.letra !== undefined, config: config.teclas, valem }).map((g) => (
           <section key={g.nome}>
             <h3>{g.nome}</h3>
-            <dl>{g.linhas.map((l) => <div key={l.teclas + l.faz}><dt>{l.teclas.split(/\+(?=.)/).map((t) => <kbd key={t}>{t}</kbd>)}</dt><dd>{l.faz}</dd></div>)}</dl>
+            <dl>{g.linhas.map((l) => <div key={l.teclas + l.faz}><dt>{l.teclas.split(/\+(?=.)/).map((t) => <kbd key={t}>{t.trim()}</kbd>)}</dt><dd>{l.faz}</dd></div>)}</dl>
           </section>
         ))}
       </div>

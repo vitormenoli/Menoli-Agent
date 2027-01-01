@@ -33,6 +33,7 @@ import { FaixaDaVersao } from './FaixaDaVersao';
 import { Teleprompter } from './Teleprompter';
 import { JanelaDoTeclado, MAC } from './Teclas';
 import { copiarTexto, Texto } from './Texto';
+import { LETRA_DO_APP } from '../../nucleo/ajustes';
 import { fazDaTecla, pedidoDeAntes } from '../../nucleo/teclado';
 import { Aprender, FaixaAprender } from './Aprender';
 import { FaixaLegenda, LegendaNaPagina, PedidoDeLegenda } from './Legenda';
@@ -380,7 +381,10 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       // Com um cartão aberto, só a voz. Trocar de conversa ali responderia por ele.
       if (s.confirmacao && faz !== 'falar' && faz !== 'mutar') return;
       if (faz === 'parar') return voz.interromper();
+      const letra = faz === 'maior' || faz === 'menor' || faz === 'normal';
+      if (letra && !window.menoliApp?.letra) return;
       e.preventDefault();
+      if (letra) { const antes = s.retrato?.config.letra ?? 1; return configurar({ letra: faz === 'normal' ? 1 : Math.min(LETRA_DO_APP.max, Math.max(LETRA_DO_APP.min, Math.round((antes + (faz === 'maior' ? 0.1 : -0.1)) * 10) / 10)) }); }
       if (e.repeat) return;
       const abrir = (janela: Janela, mais: Partial<ReturnType<typeof useEstado.getState>> = {}) => useEstado.setState({ ...mais, janela: s.janela === janela ? 'nenhuma' : janela });
       if (faz === 'escrever') campo.current?.focus();
@@ -477,6 +481,8 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const tema = retrato?.config.tema ?? 'verde';
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
   useEffect(() => { if (retrato) document.title = retrato.config.nome; }, [retrato?.config.nome]);
+  const letra = retrato?.config.letra;
+  useEffect(() => { if (letra) window.menoliApp?.letra?.(letra); }, [letra]);
 
   if (ligado === 'sem-token') return (
     <main className="fora"><h1>Esta janela perdeu a chave de acesso</h1><p>O assistente só atende a janela aberta por ele. No terminal, dentro da pasta do projeto, rode de novo:</p><code>npm start</code></main>

@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron';
 import { join } from 'node:path';
 import { lerEstadoMini, MINI_VAZIA, PEDIDOS_DA_MINI, quemAparece, type EstadoMini, type ModoDaJanela, type PedidoDaMini } from '../nucleo/mini';
+import { JANELINHAS } from './janelinhas';
 import { Canto } from './canto';
 
 const LADO = 160;
@@ -126,7 +127,7 @@ export class Mini {
       focusable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Mini Menoli',
       // "toolbar" tira do Alt+Tab no Windows. No Mac, "panel" não ativa o aplicativo.
       ...(process.platform === 'win32' ? { type: 'toolbar' } : process.platform === 'darwin' ? { type: 'panel' } : {}),
-      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteMini.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
+      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteMini.cjs'), partition: JANELINHAS, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
     });
     this.j = j;
     j.setAlwaysOnTop(true, 'floating');

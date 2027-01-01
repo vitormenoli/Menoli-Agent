@@ -1,6 +1,7 @@
 import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { lerQuadro, MAO_ESQUECIDA, nosMonitores, type ConfigMao, type Gesto, type Quadro } from '../nucleo/mao';
+import { JANELINHAS } from './janelinhas';
 
 interface Fontes {
   raiz: string; origem: string;
@@ -176,7 +177,7 @@ export class CameraDaMao {
   private nova(ancora: string, o: Electron.BrowserWindowConstructorOptions): BrowserWindow {
     const j = new BrowserWindow({
       ...janelinha, ...o, ...(process.platform === 'win32' ? { type: 'toolbar' } : {}),
-      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteMao.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false },
+      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteMao.cjs'), partition: JANELINHAS, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false },
     });
     j.setAlwaysOnTop(true, 'screen-saver');
     j.webContents.on('will-navigate', (e) => e.preventDefault());

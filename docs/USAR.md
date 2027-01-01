@@ -362,6 +362,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 | `Ctrl+B` | Continua este pedido em segundo plano |
 | `Ctrl+,` | Configurações |
 | `Ctrl+Shift+C` | Copia a última resposta |
+| `Ctrl` com `+`, `-` ou `0` | Aumenta, diminui e volta ao normal o tamanho das letras e dos botões. Também em Configurações, ou com "aumenta a letra da tela" |
 | `Ctrl+Espaço` e `Ctrl+Shift+M` | Abre o microfone, e muta |
 | `Esc` | Para o que ele está fazendo ou falando |
 | Seta para cima | Com o campo vazio, traz os seus pedidos de antes |

@@ -1,3 +1,4 @@
+import { LETRA_DO_APP } from '../../nucleo/ajustes';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from '../../nucleo/escritorio';
 import { MEMORIA_MB, PACOTES, pacoteDaVoz, VOZ_LEVE_PADRAO, VOZES, type Pacote, type PacoteId } from '../../nucleo/vozes';
 import { LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from '../../nucleo/legenda';
@@ -837,6 +838,7 @@ export function Aparencia({ simples }: { simples?: boolean }) {
       <EscolherForma simples={simples} />
       {!simples && <Campo nome={`Tamanho: ${Math.round(c.tamanho * 100)}%`}><input type="range" min={0.6} max={1.4} step={0.05} value={c.tamanho} onChange={(e) => configurar({ tamanho: Number(e.target.value) })} /></Campo>}
       {!simples && <Campo nome={`Brilho: ${Math.round(c.brilho * 100)}%`}><input type="range" min={0.2} max={1.6} step={0.05} value={c.brilho} onChange={(e) => configurar({ brilho: Number(e.target.value) })} /></Campo>}
+      {window.menoliApp?.letra && <Campo nome={`Tamanho das letras: ${Math.round(c.letra * 100)}%`} dica="Muda tudo nesta janela. Também com Ctrl e +, Ctrl e -, ou dizendo &quot;aumenta a letra da tela&quot;."><input type="range" min={LETRA_DO_APP.min} max={LETRA_DO_APP.max} step={0.1} value={c.letra} onChange={(e) => configurar({ letra: Number(e.target.value) })} /></Campo>}
       {!simples && <div className="campo"><span>Qualidade</span><Escolha nome="Qualidade" valor={c.qualidade} opcoes={[['leve', 'Leve'], ['normal', 'Normal'], ['alta', 'Alta']]} aoMudar={(qualidade) => configurar({ qualidade })} /><small>A leve quase não usa a placa de vídeo. Se a tela engasgar, eu diminuo sozinho.</small></div>}
       {!simples && <AtalhosDoTeclado />}
       {!simples && percebeJogo && <Chave nome="Entrar sozinho no modo jogo" dica="Com um jogo em tela cheia, a animação para, a voz pesada sai da placa de vídeo e os avisos esperam o fim. Lembretes continuam. Desligado, só entra quando você fala &quot;modo jogo&quot;." ligada={c.jogoSozinho} aoMudar={(jogoSozinho) => configurar({ jogoSozinho })} />}

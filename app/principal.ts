@@ -4,10 +4,12 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { TECLAS, type ConfigTeclas, type EstadoDasTeclas } from '../nucleo/teclas';
 import { AvisosDoSistema } from './avisos';
+import { LETRA_DO_APP } from '../nucleo/ajustes';
 import { Barra } from './barra';
 import { InicioLinux } from './inicio';
 import { Gravador } from './gravador';
 import { imprimir } from './impressora';
+import { JANELINHAS } from './janelinhas';
 import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
@@ -108,10 +110,8 @@ function liberarSomDoPc(): void {
   });
 }
 
-async function iniciar(): Promise<void> {
-  const url = await ligarServidor();
-  origem = new URL(url).origin;
-  const s = session.defaultSession;
+/** Microfone, câmera e som do PC: só para a janela que precisa de cada um. */
+function guardar(s: Electron.Session): void {
   s.setPermissionRequestHandler((c, permissao, responder, d) => {
     const tipos = (d as { mediaTypes?: string[] }).mediaTypes ?? [];
     // A janelinha do canto e a faixa da legenda não usam o microfone.
@@ -124,6 +124,12 @@ async function iniciar(): Promise<void> {
     else responder(pode);
   });
   s.setPermissionCheckHandler((c, permissao, de, d) => (permissao === 'display-capture' ? podeOuvirOPc(c) : permissao === 'media' && daCamera(c) ? daCasa(de) && d.mediaType === 'video' : !pequena(c) && permissao === 'media' && daCasa(de) && d.mediaType !== 'video'));
+}
+
+async function iniciar(): Promise<void> {
+  const url = await ligarServidor();
+  origem = new URL(url).origin;
+  for (const s of [session.defaultSession, session.fromPartition(JANELINHAS)]) guardar(s);
   // Sem este menu, o Mac não tem Copiar, Colar nem Sair pelo teclado.
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   criarBandeja();
@@ -137,6 +143,7 @@ async function iniciar(): Promise<void> {
   // Fora do pacote, o que abriria seria o Electron puro.
   ipcMain.handle('como-inicia', (e) => (e.senderFrame && daCasa(e.senderFrame.url) && app.isPackaged ? abreSozinho() : null));
   // O teleprompter pedido por voz não tem o clique que o navegador exige para abrir em tela cheia.
+  ipcMain.on('letra', (e, quanto: unknown) => { if (daPrincipal(e) && typeof quanto === 'number' && quanto >= LETRA_DO_APP.min && quanto <= LETRA_DO_APP.max) janela!.webContents.setZoomFactor(quanto); });
   ipcMain.on('tela-cheia', (e, sim: unknown) => {
     if (e.senderFrame && daCasa(e.senderFrame.url) && typeof sim === 'boolean') minha.roteiro(sim);
   });

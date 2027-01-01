@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'notificacoes', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela', 'atalho'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'letra', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'notificacoes', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela', 'atalho'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -27,6 +27,8 @@ export const VOLUME: Faixa = { min: 0.05, max: 1.5, passo: 0.2, normal: 1 };
 export const VELOCIDADE: Faixa = { min: 0.6, max: 1.8, passo: 0.15, normal: 1.05 };
 export const TAMANHO: Faixa = { min: 0.6, max: 1.4, passo: 0.2, normal: 1 };
 export const BRILHO: Faixa = { min: 0.2, max: 1.6, passo: 0.25, normal: 1 };
+
+export const LETRA_DO_APP: Faixa = { min: 0.8, max: 1.6, passo: 0.1, normal: 1 };
 
 export const TOM_DA_FALA: Faixa = { min: -4, max: 4, passo: 1.5, normal: 0 };
 
@@ -50,6 +52,10 @@ export function novoNumero(texto: string, atual: number, f: Faixa): number | nul
   const forca = /\b(?:um pouco|pouquinho|tiquinho|leve)\b/.test(n) ? 0.5 : /\b(?:muito|bem|bastante)\b/.test(n) ? 2 : 1;
   return certo(atual + (menos ? -1 : 1) * f.passo * forca);
 }
+
+const DO_APP = '(?:d[ao] (?:sua |seu |minha )?(?:tela|app|aplicativo|janela|menoli|assistente)|n[ao] (?:sua |seu )?(?:tela|app|aplicativo|janela|menoli)|aqui(?: n[ao] (?:tela|app|menoli))?)';
+const O_TAMANHO = '(?:(?:um pouco|bem|muito|mais) )?(?:mais )?(?:maior(?:es)?|menor(?:es)?|grandes?|pequen[ao]s?|normal|normais)';
+const DA_MINHA_LETRA = new RegExp(`^(?:(?:aumenta|aumente|diminui|diminua|reduz|reduza) (?:um pouco |bem )?(?:o tamanho d)?(?:a|as|sua|suas) (?:letras?|fonte) ${DO_APP}(?: um pouco| (?:para|pra|em) \\d{2,3} ?%)?|(?:(?:deixa|deixe|coloca|coloque|poe|bota|quero) )?(?:(?:a|as|sua|suas) )?(?:letras?|fonte) ${DO_APP} (?:${O_TAMANHO}|no (?:maximo|minimo|normal)|em \\d{2,3} ?%)|(?:deixa|deixe|coloca|coloque|poe|bota|quero) (?:a|as) (?:letras?|fonte) ${O_TAMANHO} ${DO_APP})$`);
 
 const CORES: ReadonlyArray<readonly [RegExp, Tema]> = [
   [/\bverde\b/, 'verde'], [/\b(?:ambar|amarel[oa]|laranja|dourad[oa])\b/, 'ambar'], [/\b(?:oceano|azul)\b/, 'oceano'], [/\b(?:violeta|rox[oa]|lilas)\b/, 'violeta'], [/\b(?:clar[oa]|branc[oa])\b/, 'claro'],
@@ -343,6 +349,9 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   const cor = /\b(?:paginas?|sites?|html|css|slides?|documento|planilha|titulos?|texto|botao|botoes|imagem|foto|logo)\b|\w\.[a-z]{2,4}\b/.test(n) ? null : acharCor(n);
   if (cor && (new RegExp(`^${MUDA}\\b(?: (?:a|sua|para|pra|de|do|o|seu|nucleo)\\b)* cor\\b`).test(n) || new RegExp(`^(?:fica|fique|${MUDA} (?:o |seu )*(?:nucleo|tema))\\b(?: (?:para|pra|na cor|em|de))* \\p{L}+$`, 'u').test(n))) return ajuste('cor', cor);
   if (/^(?:fica|fique) (?:(?:um pouco|bem|muito) )?(?:maior|menor)$|^(?:aumenta|aumente|diminui|diminua|deixa|deixe) (?:o )?(?:seu )?(?:nucleo|tamanho)(?: do (?:seu )?nucleo)?(?: (?:maior|menor|no maximo|no minimo|normal))?$/.test(n) && novoNumero(n, 1, TAMANHO) !== null) return ajuste('tamanho', n);
+
+  // "Aumenta a letra", sozinho, pode ser da página que ele acabou de fazer.
+  if (DA_MINHA_LETRA.test(n)) return ajuste('letra', n.replace(/\bn[ao]\b/g, '').replace(/\b(maior|menor|grande|pequena)e?s\b/g, '$1'));
 
   // O brilho do monitor é outra coisa.
   if (n.split(' ').length <= 10 && /\b(?:brilho|brilhando|brilha|brilhe)\b/.test(n) && !/\b(?:tela|monitor|windows|pc|computador|notebook|celular|video|foto|imagem)\b/.test(n)) {

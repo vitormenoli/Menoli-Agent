@@ -1,6 +1,7 @@
 import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { lerFaixa, lugarDaFaixa, type EstadoDaFaixa, type Retangulo } from '../nucleo/legenda';
+import { JANELINHAS } from './janelinhas';
 
 interface Fontes { raiz: string; origem: string; anotar(linha: string): void; /** Ligou ou desligou: o menu da bandeja acompanha. */ aoMudar(): void }
 
@@ -61,7 +62,7 @@ export class FaixaDaLegenda {
       width: 800, height: 200, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, movable: false, maximizable: false, minimizable: false, fullscreenable: false,
       focusable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Legenda do Menoli',
       ...(process.platform === 'win32' ? { type: 'toolbar' } : process.platform === 'darwin' ? { type: 'panel' } : {}),
-      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteLegenda.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false },
+      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteLegenda.cjs'), partition: JANELINHAS, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false },
     });
     this.j = j;
     this.onde = '';
