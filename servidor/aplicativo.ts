@@ -896,6 +896,7 @@ export class Aplicativo {
         this.aoVivo?.encerrar();
         return texto;
       },
+      ...(this.o.nuvem ? {} : { nestePc: true as const }),
       aparelhos: () => this.aparelhos, ...(this.o.teclas ? { teclasLivres: this.o.teclas.livres, abrirBarra: this.o.teclas.barra } : {}),
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,

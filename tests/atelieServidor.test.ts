@@ -220,7 +220,6 @@ describe('o Estúdio no aplicativo', () => {
     abertos: string[] = [];
     override async abrirArquivo(c: string): Promise<void> { this.abertos.push(c); }
     override async estado() { return { cpu: 1, ramUsada: 1, ramTotal: 2, discos: [], gpu: null, ligadoHa: 1 }; }
-    override async programas(): Promise<string> { return ''; }
   }
   let base = '', app: Aplicativo, porta = 0, ws: WebSocket;
   const pc = new PcFalso(), chegou: DoServidor[] = [];
@@ -245,7 +244,7 @@ describe('o Estúdio no aplicativo', () => {
     porta = await app.iniciar(0);
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
     // Aqui não tem janela para desenhar a miniatura. Ela diz isso na hora, e a imagem chega sem foto na conversa.
-    ws.on('message', (m) => { const x = JSON.parse(String(m)) as DoServidor; chegou.push(x); if (x.tipo === 'abrir_midia') mandar({ tipo: 'midia_vista', id: x.id, erro: 'sem janela' } as never); });
+    ws.on('message', (m) => { const x = JSON.parse(String(m)) as DoServidor; chegou.push(x); if (x.tipo === 'abrir_midia') void fetch(`http://127.0.0.1:${porta}/api/midia/${x.id}`, { method: 'POST', headers: { authorization: 'Bearer t', origin: `http://127.0.0.1:${porta}` }, body: JSON.stringify({ erro: 'formato' }) }); });
     await new Promise<void>((ok, nao) => { ws.on('open', ok); ws.on('error', nao); });
     mandar({ tipo: 'entrar', token: 't' });
     await vi.waitFor(() => expect(de('retrato').length).toBeGreaterThan(0));

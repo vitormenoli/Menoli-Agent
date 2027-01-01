@@ -709,6 +709,12 @@ Por voz, no PC: "desliga o celular" (fecha o Telegram e o aplicativo), "para de 
 
 Ele também roda em um servidor, ligado o dia inteiro, e você fala com ele pelo navegador. Um comando instala: veja [Menoli na nuvem](NUVEM.md).
 
+Em **Configurações**, na aba **PC ou nuvem**, clique em **Na nuvem**. São cinco passos: o que muda, onde hospedar, o comando, o endereço do servidor com um botão **Testar** e a confirmação. Nada muda antes do último.
+
+Depois disso, **Abrir o Menoli da nuvem** aparece ali e no menu da bandeja. Ele abre em uma janela separada, e a senha você digita nela. O Menoli deste PC continua funcionando, com a memória dele. Clicar em **Neste PC** desliga a nuvem só aqui, sem apagar nada no servidor.
+
+Por voz: "quero usar na nuvem" abre essa tela, e "volta para este PC" volta. Ligar a nuvem e mudar o endereço é só com o seu clique.
+
 ### Ver a sua tela
 
 Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**, ou diga "liga ver a tela" e confirme no cartão. "Desliga ver a tela" vale na hora.

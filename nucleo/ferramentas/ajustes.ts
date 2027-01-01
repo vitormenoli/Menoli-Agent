@@ -83,6 +83,8 @@ export interface Painel {
   teclasLivres?(teclas: string): Promise<boolean>;
   /** Abre a barra rápida por cima do programa que estiver na frente. */
   abrirBarra?(): void;
+  /** Este é o Menoli do computador, e não o do celular nem o da nuvem. */
+  nestePc?: true;
 }
 
 type Mudanca = Record<string, unknown>;
@@ -90,14 +92,14 @@ const SEM_GRAVADOR = 'Gravar a tela funciona no aplicativo para Windows.';
 /** O degrau acima do modo autônomo. */
 const SO_COM_CLIQUE_TOTAL = 'O "Acesso total" só liga com um clique seu, em Configurações, na aba Permissões. Para desligar, basta dizer "desliga o acesso total".';
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'letra', 'citarCriador', 'avisarVersao', 'direto', 'pensar', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'usarNavegador', 'gravarTela', 'gravador', 'administrador', 'teclas', 'notificacoes', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'guardarConversas', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'letra', 'citarCriador', 'avisarVersao', 'direto', 'pensar', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'usarNavegador', 'gravarTela', 'gravador', 'administrador', 'teclas', 'notificacoes', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'guardarConversas', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'enderecoNuvem', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela, o histórico do copiar e a memória do dia só ligam depois do clique na confirmação. */
 export function soPermitido(m: Mudanca): Mudanca {
   const certo = Object.keys(m).every((k) => RAIZ.includes(k))
     // Falando, só desliga.
-    && !m.administrador
+    && !m.administrador && !m.enderecoNuvem
     && Object.keys((m.voz ?? {}) as Mudanca).every((k) => DA_VOZ.includes(k))
     && Object.keys((m.teleprompter ?? {}) as Mudanca).every((k) => k in TELEPROMPTER)
     && Object.keys((m.escritorio ?? {}) as Mudanca).every((k) => k === 'avisar')
@@ -327,6 +329,15 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
         if (p.aparelhos().iniciaSozinho === null) throw new ErroFerramenta('Isso só funciona no aplicativo instalado.');
         p.emitir({ tipo: 'iniciar_sozinho', ligar: quer });
         return semMudar(quer ? 'Pronto, vou abrir junto com o computador, escondido na bandeja.' : 'Certo, não abro mais sozinho.');
+      }
+      case 'onde_roda': {
+        if (!p.nestePc) throw new ErroFerramenta('Isso se escolhe no aplicativo do computador, em Configurações, na aba PC ou nuvem.');
+        if (/\b(?:nuvem|servidor|vps)\b/.test(normalizar(valor)) && !/^(?:nao|desl)/.test(normalizar(valor))) {
+          p.emitir({ tipo: 'mostrar', aba: 'onde' });
+          return { texto: c.enderecoNuvem ? 'Abri a tela. Clique em "Abrir o Menoli da nuvem".' : 'Abri a tela. Clique em "Na nuvem" e eu mostro como hospedar, passo a passo. Ligar é só com o seu clique.' };
+        }
+        if (!c.enderecoNuvem) return semMudar('Eu já rodo neste PC.');
+        return { m: { enderecoNuvem: '' }, texto: 'Pronto, voltei para este PC. O Menoli do servidor continua lá, do jeito que estava.' };
       }
       case 'avisar_versao': {
         const quer = ligar(valor);
@@ -569,7 +580,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
       descricao: `Muda um ajuste seu, só quando a pessoa pedir.
 Sim ou não, com * quando ligar mostra uma confirmação: voz_pronta (deixar a voz carregada), mutar ("sim" fecha o microfone), sem_nome (atender tudo que ouvir sem precisar do nome), iniciar_com_o_sistema, citar_criador, avisar_versao (quando sair uma versão nova sua), notificacoes (do sistema), modo_direto, internet (pesquisar na web e ler páginas), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), jogo_sozinho (entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar* (lembrar dos últimos textos copiados), guardar_conversas (no histórico), memoria_do_dia* (anotar quais programas a pessoa usa), celular* (responder no celular já conectado), avisos_no_celular (lembretes e avisos também lá), arquivos_no_celular* (pedir arquivos por lá), tela_pelo_celular* (ver a tela deste PC e mexer nela pelo celular), avisos_do_escritorio (quando um agente do Escritório 3D terminar ou esperar a pessoa), reuniao_microfone e reuniao_som_do_pc (o que já vem ligado no cartão de anotar reunião), ver_tela* (olhar a tela quando a pessoa pedir), tela_sempre* (olhar sem perguntar sempre que ela falar da tela), ver_camera* (olhar pela webcam quando a pessoa pedir), camera_sempre* (webcam ligada o tempo todo), camera_na_tela (imagem da webcam em um canto da tela), usar_tela* (usar o mouse e o teclado quando a pessoa pedir), usar_navegador* (usar o navegador próprio), gravar_tela (gravar a tela sem perguntar), gravar_som e gravar_microfone (o que entra nas gravações da tela).
-Com valor: voz (nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), ensinar_nome, microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos", "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), letra (das minhas telas: "maior", "125%"), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto, ou "nenhuma"), pensar ("rápido", "normal", "muito": em todo pedido), jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), perguntar_antes ("sim"), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), legenda (ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), limites (bolinha com o limite de uso da IA: "mostrar", "esconder", "em cima à esquerda"), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande"; "sumir"; "aparecer"; "barra"), atalho ("barra: ctrl alt k" ou "falar: nenhum"), gravar_monitor (número ou "em uso"), gravar_qualidade (leve, normal, alta), gravar_minutos (tempo máximo de cada gravação), autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar; o app mostra o que muda e a pessoa aprova na tela).
+Com valor: voz (nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), ensinar_nome, microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos", "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), letra (das minhas telas: "maior", "125%"), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto, ou "nenhuma"), pensar ("rápido", "normal", "muito": em todo pedido), jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), perguntar_antes ("sim"), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), legenda (ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), limites (bolinha com o limite de uso da IA: "mostrar", "esconder", "em cima à esquerda"), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande"; "sumir"; "aparecer"; "barra"), atalho ("barra: ctrl alt k" ou "falar: nenhum"), onde_roda ("neste pc"; "nuvem" só abre a tela), gravar_monitor (número ou "em uso"), gravar_qualidade (leve, normal, alta), gravar_minutos (tempo máximo de cada gravação), autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar; o app mostra o que muda e a pessoa aprova na tela).
 Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       // Com "Permitir tudo", o que a própria pessoa mandou ligar liga direto. Quando foi a IA que pediu, estes seguem com o clique.
@@ -632,6 +643,7 @@ Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissõe
           const dito = new Set(normalizar(pedido).match(/[\p{L}\p{N}]+/gu) ?? []);
           if (acharJeito(String(a.valor))?.jeito === 'meu' && !(normalizar(String(a.valor)).match(/[\p{L}\p{N}]+/gu) ?? []).every((p) => dito.has(p))) throw new ErroFerramenta('Use só as palavras que a pessoa disse para descrever o jeito.');
         }
+        if (origem === 'ia' && a.opcao === 'onde_roda' && !/\b(?:nuvem|servidor|vps|hosped\w*|pc|computador|local\w*)\b/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou de onde eu rodo.');
         if (origem === 'ia' && a.opcao === 'internet' && !/\b(?:internet|web|pesquis\w*|online)\b/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou da internet.');
         // Mandar as respostas para o Google é escolha da pessoa, nunca ideia da IA.
         if (origem === 'ia' && a.opcao === 'voz' && p.ler().voz.falar !== 'google' && doGoogle(String(a.valor)) && !falouDoGoogle(pedido) && !acharVozGoogle(pedido, '', false)) throw new ErroFerramenta('A pessoa não pediu a voz do Google.');
@@ -645,6 +657,7 @@ Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissõe
         // Antes de mudar: a prévia cobre o tempo de a voz nova carregar.
         if (previa) p.emitir({ tipo: 'previas', vozes: [{ id: previa, nome: nomeDaVoz(previa) }], agora: true });
         await p.mudar(m);
+        if ('enderecoNuvem' in m) return { texto };
         // Desfazer nunca pode ligar de novo a memória do dia, o histórico do copiar, o modo autônomo nem ver a tela: para isso existe o clique.
         if ('guardarCopiados' in m) return { texto, ...(m.guardarCopiados ? { desfazer: async () => { await p.mudar({ guardarCopiados: false }); return 'Pronto, desliguei e esqueci o que estava guardado.'; } } : {}) };
         if ('diario' in m) return { texto, ...(m.diario ? { desfazer: async () => { await p.mudar({ diario: false }); return 'Pronto, parei de anotar.'; } } : {}) };

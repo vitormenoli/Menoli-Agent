@@ -4,6 +4,7 @@ import { quadro } from '../nucleo/andamento';
 import { capricharNaImagem } from '../nucleo/caprichar';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { ferramentasDoEstudio, tamanhoDoModelo, tempoDito, type Atelie } from '../nucleo/ferramentas/atelie';
+import type { Args } from '../nucleo/esquema';
 import type { Contexto } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import type { Provedor } from '../nucleo/provedores/tipos';
@@ -156,7 +157,7 @@ describe('a ferramenta do Estúdio', () => {
       pedir: vi.fn((p: PedidoDoEstudio) => ({ t: feito({ fazer: p.fazer }), caminhos: ['/i/Imagem 1.png'], esperar: async () => true })), quantoLeva: () => undefined, foto: async () => ({ nome: 'Imagem 1.png', mini: 'x' }), lixeira: vi.fn(async () => undefined), mostrar: vi.fn(), pararTudo: () => 2, semIa: () => false, ...x,
     } as unknown as Atelie & { pedir: ReturnType<typeof vi.fn>; mostrar: ReturnType<typeof vi.fn>; usar: ReturnType<typeof vi.fn>; lixeira: ReturnType<typeof vi.fn> };
     const f = ferramentasDoEstudio(a)[0]!;
-    return { a, f, rodar: (args: Record<string, unknown>, c: Partial<Contexto> = {}) => f.executar(args, { pedido: 'faz aí', sinal: new AbortController().signal, ...c } as Contexto) };
+    return { a, f, rodar: (args: Args, c: Partial<Contexto> = {}) => f.executar(args, { pedido: 'faz aí', sinal: new AbortController().signal, ...c } as Contexto) };
   };
 
   it('cria, mostra a foto, diz onde ficou e desfaz pela Lixeira', async () => {

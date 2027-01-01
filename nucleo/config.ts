@@ -13,6 +13,7 @@ import { CANTOS, LIMITES } from './limites';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import { PENSARES } from './pensar';
 import { modeloDeImagem } from './atelie';
+import { enderecoGuardado } from './hospedar';
 import { juntarTeclas, TECLAS } from './teclas';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -22,6 +23,7 @@ export function configPadrao(): Config {
   return {
     nome: NOME_PADRAO,
     primeiraVez: true,
+    enderecoNuvem: '',
     tema: 'verde',
     corpo: 'nucleo', forma: 'esfera',
     tamanho: 1,
@@ -169,6 +171,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   return {
     nome: nome.length >= 2 ? nome : atual.nome,
     primeiraVez: typeof m.primeiraVez === 'boolean' ? m.primeiraVez : atual.primeiraVez,
+    enderecoNuvem: enderecoGuardado(m.enderecoNuvem) ?? atual.enderecoNuvem,
     tema: um(m.tema, ['verde', 'ambar', 'oceano', 'violeta', 'claro'], atual.tema),
     tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
     brilho: faixa(m.brilho, 0.2, 1.6, atual.brilho),

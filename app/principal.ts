@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, i
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { TECLAS, type ConfigTeclas, type EstadoDasTeclas } from '../nucleo/teclas';
 import { AvisosDoSistema } from './avisos';
 import { LETRA_DO_APP } from '../nucleo/ajustes';
@@ -15,6 +16,7 @@ import { CameraDaMao } from './mao';
 import { Mini } from './mini';
 import { MinhaJanela } from './minhaJanela';
 import { Navegador } from './navegador';
+import { JanelaDaNuvem } from './nuvem';
 import { Registro } from './registro';
 import { comoAtualiza, ehAtualizacao, instalador, type EsteAplicativo } from './atualizar';
 import { FotoDaWebcam } from './webcam';
@@ -24,6 +26,7 @@ const raiz = app.getAppPath();
 const MAC = process.platform === 'darwin';
 const LINUX = process.platform === 'linux';
 const teste = process.env.MENOLI_TESTE === '1';
+const SAIDA_MS = 6000;
 
 let servidor: UtilityProcess | null = null;
 let janela: BrowserWindow | null = null;
@@ -38,6 +41,7 @@ let webcam: FotoDaWebcam | null = null;
 let maozinha: Maozinha | null = null;
 let gravador: Gravador | null = null;
 let navegador: Navegador | null = null;
+let nuvem: JanelaDaNuvem | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -75,6 +79,7 @@ else {
   app.on('web-contents-created', (_e, c) => {
     // As páginas do navegador do Menoli têm as regras delas, em navegador.ts. Nenhuma tem ponte com o aplicativo.
     if (navegador?.ehPagina(c)) return;
+    if (nuvem?.ehPagina(c)) return nuvem.guardar(c);
     c.setWindowOpenHandler(({ url }) => {
       if (/^https:\/\//.test(url)) void shell.openExternal(url);
       return { action: 'deny' };
@@ -168,6 +173,10 @@ async function iniciar(): Promise<void> {
   maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); webcam?.liberarATela('mao', sim); montarMenu(); } });
   gravador = new Gravador({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'gravador', m }), aoMudar: mostrarEscuta });
   navegador = new Navegador({ raiz, origem, arquivo: join(app.getPath('userData'), 'navegador.json'), grande: () => janela, porCima, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'navegador', m }), aoMudar: montarMenu });
+  nuvem = new JanelaDaNuvem({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
+  ipcMain.on('nuvem-contar', (e, v: unknown) => { if (daPrincipal(e)) nuvem?.contar(v); });
+  ipcMain.on('nuvem-abrir', (e) => { if (daPrincipal(e)) nuvem?.abrir(); });
+  ipcMain.handle('nuvem-testar', (e, v: unknown, casa: unknown) => (janela && e.sender === janela.webContents && e.senderFrame && daCasa(e.senderFrame.url) ? nuvem!.testar(v, casa === true) : 'endereco'));
   ipcMain.on('mini-parar-gravacao', (e) => { if (mini?.ehDela(e.sender)) gravador?.pedirParaParar(); });
   ipcMain.on('maozinha-parar', (e) => { if (maozinha?.ehDela(e.sender)) maozinha.parar(); });
   ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(e.sender, m); });
@@ -401,6 +410,7 @@ function montarMenu(): void {
     ...(webcam?.ligada ? [{ label: 'Desligar a câmera', click: () => webcam?.desligar() }] : []),
     ...(gravador?.ligado ? [{ label: 'Parar de gravar a tela', click: () => gravador?.pedirParaParar() }] : []),
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
+    ...(nuvem?.endereco ? [{ label: 'Abrir o Menoli da nuvem', click: () => nuvem?.abrir() }] : []),
     { type: 'separator' },
     {
       label: MAC ? 'Abrir quando o Mac ligar' : LINUX ? 'Abrir quando o computador ligar' : 'Abrir com o Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.isPackaged && abreSozinho(),
@@ -423,6 +433,7 @@ async function encerrar(): Promise<void> {
     p.once('exit', () => { clearTimeout(prazo); ok(); });
     p.postMessage({ tipo: 'sair' });
   });
+  nuvem?.fechar();
   legenda?.fechar();
   barra?.destruir();
   mao?.fechar();
@@ -431,7 +442,13 @@ async function encerrar(): Promise<void> {
   navegador?.fechar();
   bandeja?.destroy();
   await depois?.().catch((e: unknown) => registro.anotar(`[aplicativo] A atualização não entrou: ${e instanceof Error ? e.message : 'erro desconhecido'}`));
+  garantirASaida();
   app.exit(0);
+}
+
+/** No Linux, às vezes o Electron trava depois do `exit`, e quem espera este fechar para abrir o novo fica esperando para sempre. Tudo já foi gravado. */
+function garantirASaida(): void {
+  if (LINUX) new Worker(`setTimeout(() => process.kill(process.pid, 'SIGKILL'), ${SAIDA_MS})`, { eval: true }).unref();
 }
 
 function falhar(texto: string): void {

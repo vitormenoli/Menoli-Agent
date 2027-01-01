@@ -27,6 +27,12 @@ contextBridge.exposeInMainWorld('menoliApp', {
     contar: (e: unknown) => ipcRenderer.send('barra-contar', e),
     aoPedir: (f: (m: unknown) => void) => { ipcRenderer.on('barra-pedido', (_e, m: unknown) => f(m)); },
   },
+  /** O Menoli do servidor da pessoa. Ele abre em outra janela, sem esta ponte. */
+  nuvem: {
+    contar: (endereco: string) => ipcRenderer.send('nuvem-contar', endereco),
+    testar: (endereco: string, casa: boolean) => ipcRenderer.invoke('nuvem-testar', endereco, casa),
+    abrir: () => ipcRenderer.send('nuvem-abrir'),
+  },
   // O Electron só entrega o som do sistema no Windows.
   ...(process.platform === 'win32' ? { somDoPc: () => ipcRenderer.invoke('som-do-pc') } : {}),
   sair: () => ipcRenderer.send('sair'),

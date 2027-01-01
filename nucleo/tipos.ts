@@ -151,6 +151,8 @@ export interface ConfigProvedor { modelo: string; url: string }
 export interface Config {
   nome: string;
   primeiraVez: boolean;
+  /** O Menoli da pessoa em um servidor. Vazio quando ela usa só este PC. Só muda com um clique. */
+  enderecoNuvem: string;
   tema: Tema;
   /** Tamanho do núcleo na tela, de 0,6 a 1,4. */
   tamanho: number;
