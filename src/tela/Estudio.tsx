@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AUMENTAR, CABE, cabe, escolherModelo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MODELOS_DE_IMAGEM, recomendado, USOS, type EstadoDoEstudio, type Forma, type ModeloDoEstudio, type PedidoDaTela, type TrabalhoDoEstudio } from '../../nucleo/atelie';
+import { avisoDaNuvem } from '../../nucleo/ferramentas/atelie';
 import { configurar, enviar, useEstado } from '../estado';
 import { prepararImagem } from '../imagem';
 import { Icone } from './Icones';
@@ -46,6 +47,8 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
   const temIa = config.cerebro !== 'comandos';
   const [texto, setTexto] = useState(''), [forma, setForma] = useState<Forma>('quadrada'), [quantas, setQuantas] = useState('1'), [caprichar, setCaprichar] = useState(true);
   const [vista, setVista] = useState(''), [partida, setPartida] = useState<Partida | null>(null), [erro, setErro] = useState('');
+  /** No servidor, a primeira criação depois de abrir o Estúdio avisa que demora e espera o sim. */
+  const [ciente, setCiente] = useState(!nuvem), [espera, setEspera] = useState<{ pedido: PedidoDaTela; partida: Partida | null } | null>(null);
   const campo = useRef<HTMLTextAreaElement>(null), arquivo = useRef<HTMLInputElement>(null);
   const instalados = MODELOS_DE_IMAGEM.filter((m) => atelie.modelos[m.id]?.instaladas), daqui = instalados.filter((m) => !partida || m.edita);
   const ficha = escolherModelo('', config.atelie.modelo, daqui.map((m) => m.id), partida !== null), modelo = ficha?.id;
@@ -55,7 +58,8 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
   const podeMudar = instalados.some((m) => m.edita), podeAumentar = atelie.modelos.aumentar?.instaladas === true;
   const pedir = (fazer: PedidoDaTela['fazer'], qual: PedidoDaTela['modelo'], de?: Partida) => {
     setVista('');
-    enviar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer, modelo: qual, descricao: texto.trim(), forma, quantas: Number(quantas), caprichar: caprichar && temIa, ...(de?.de ? { de: de.de } : {}), ...(de?.colada ? { colada: de.colada } : {}) } });
+    const pedido: PedidoDaTela = { fazer, modelo: qual, descricao: texto.trim(), forma, quantas: Number(quantas), caprichar: caprichar && temIa, ...(de?.de ? { de: de.de } : {}), ...(de?.colada ? { colada: de.colada } : {}) };
+    if (ciente) enviar({ tipo: 'atelie', fazer: 'criar', pedido }); else setEspera({ pedido, partida });
   };
   const mudar = (p: Partida) => { setPartida(p); campo.current?.focus(); };
   const escolher = async (f: File | undefined) => {
@@ -76,6 +80,10 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
           </p>
         </> : <div className="nada-no-quadro"><p>{instalados.length ? 'O que você vai criar?' : 'Falta baixar um modelo'}</p><p>{instalados.length ? `A imagem é feita ${nuvem ? 'no seu servidor' : 'neste PC'}, sem pagar por uso. Escreva embaixo ou peça na conversa: "cria uma imagem de um gato astronauta".` : `É ele que desenha, ${nuvem ? 'no seu servidor' : 'neste PC'} e sem pagar por uso. Tem do mais leve ao melhor, e eu mostro qual roda bem aqui.`}</p>{!instalados.length && <button className="principal" onClick={() => abrir('modelos')}>Ver os modelos</button>}</div>}
       </div>
+      {espera && <div className="aviso-da-nuvem" role="alert">
+        <p>{avisoDaNuvem(atelie.maquina, atelie.tempos[espera.pedido.modelo])}</p>
+        <span className="junto"><button className="principal" onClick={() => { enviar({ tipo: 'atelie', fazer: 'criar', pedido: espera.pedido }); setCiente(true); setEspera(null); }}>Criar assim mesmo</button><button autoFocus onClick={() => { setTexto(espera.pedido.descricao); setPartida(espera.partida); setEspera(null); }}>Agora não</button></span>
+      </div>}
       {falhou && <p className="falhou" role="alert"><span>{falhou.agora}</span><button onClick={() => enviar({ tipo: 'atelie', fazer: 'tirar', id: falhou.id })}>Ok</button></p>}
       {(atelie.galeria.length > 1 || (agora && atelie.galeria.length > 0)) && <ul className="galeria" aria-label="Imagens criadas">
         {agora && <li><button className="a-que-nasce" aria-pressed={!foto} onClick={() => setVista('')} title="A que está sendo criada"><i aria-hidden="true" /><span>Criando</span></button></li>}

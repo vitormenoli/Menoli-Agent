@@ -29,6 +29,7 @@
 | "pesquisa a fundo sobre…", "faz uma pesquisa completa de… e salva em PDF" | Lê várias páginas e escreve um relatório com as fontes: veja [Pesquisa a fundo](#pesquisa-a-fundo) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
+| "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -832,7 +833,38 @@ Diga o que mudar e ele salva **outro arquivo**, com "(editada)" no nome, do lado
 - **"Borra o e-mail", "põe uma seta no botão":** ele precisa olhar a imagem para achar o lugar, então vale a mesma permissão de ver imagens, e a foto vai para a IA em uso. Depois de editar, ele olha de novo para conferir.
 - **Sem IA também funciona**, na última imagem: "gira a imagem", "corta a imagem em quadrado", "deixa a imagem em preto e branco", "converte a imagem para JPG", "diminui a imagem pela metade".
 
-Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para senha e documento, peça para **cobrir** em vez de borrar. Trocar o fundo, apagar um objeto e criar imagens do zero ele ainda não faz, e um GIF animado vira uma imagem parada.
+Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para senha e documento, peça para **cobrir** em vez de borrar. Um GIF animado vira uma imagem parada. Para trocar o fundo, tirar um objeto ou criar do zero, use o [Estúdio](#estúdio).
+
+### Estúdio
+
+Ele cria imagens com um modelo que roda na sua máquina, sem conta e sem pagar por imagem. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
+
+**Antes, baixe um modelo.** A aba **Modelos** mostra os seis, do mais simples ao melhor, com o tamanho do download, o que dá para fazer com as imagens e se roda bem na sua máquina. Ele mede a placa de vídeo e a memória e indica um. Baixar é sempre com o seu clique, e dá para parar e continuar depois.
+
+| Modelo | Download | Para quê | Placa de vídeo | Uso em trabalho |
+| --- | --- | --- | --- | --- |
+| Stable Diffusion 1.5 | 1,8 GB | O mais leve. Erra mãos, rostos e textos | 4 GB, ou nenhuma | Pode |
+| Stable Diffusion XL | 7,3 GB | Arte e ilustração | 8 GB | Pode |
+| FLUX.2 klein 4B | 7,1 GB | O mais rápido. Também muda fotos | 8 GB | Pode |
+| Z-Image Turbo | 8,1 GB | Fotos reais e texto legível | 8 GB | Pode |
+| FLUX.3 Image klein | 7,7 GB | Um dos melhores abertos. Também muda fotos | 8 GB | Pode, se você ou a empresa ganham menos de US$ 5 milhões por ano |
+| Qwen-Image 2.1 Turbo | 14,1 GB | O melhor da lista. Também muda fotos | 12 GB | Não: só estudo e teste |
+
+O primeiro download traz junto o programa que cria as imagens, menor que 50 MB. Com menos placa de vídeo do que isso, ou sem nenhuma, ainda roda, só que devagar.
+
+- **Peça na conversa:** "cria uma imagem de um farol na chuva, deitada", "troca o fundo dessa foto por uma praia", "aumenta essa imagem". Com uma IA ligada, ela escreve a descrição em inglês, que os modelos entendem melhor.
+- **Ou na tela:** escreva, escolha o formato, quantas (até 4) e o modelo. Dá para ver a imagem se formando, pôr outras na fila e parar.
+- **Mudar uma foto:** escolha uma do computador ou clique em **Mudar esta**. A original não muda.
+- **Aumentar 4 vezes:** usa o Real-ESRGAN, um download de 67 MB.
+- **O que sai da máquina:** pela tela do Estúdio, a foto não sai. A descrição só vai para a IA em uso se **A IA capricha na descrição** estiver marcado. Pela conversa, vai o que você escreveu e colou, como em qualquer pedido.
+- **Onde fica:** na pasta Menoli, dentro de Imagens. "Desfaz" manda para a Lixeira.
+- **Jogo, gravação ou editor aberto:** ele espera fechar, para não travar. **Criar assim mesmo** passa na frente.
+- **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista.
+- **Disco cheio:** em **Pasta dos modelos**, ponha o caminho de uma pasta em outro disco antes de baixar.
+
+**Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.
+
+Funciona no Windows, no Linux de 64 bits (Intel ou AMD) e no Mac com chip da Apple. Ele recusa imagem sexual com criança ou adolescente e recusa deixar alguém nu a partir de uma foto, em qualquer modo. O resto é responsabilidade de quem pede: não use para enganar nem para se passar por outra pessoa.
 
 ### Como ele escuta
 

@@ -33,11 +33,13 @@ const TIPOS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': '
 const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/;
 const FIM_DO_PNG = Buffer.from('IEND');
 
+/** No servidor, o contêiner pode ter um limite menor que a memória da máquina. */
+const memoriaMb = (): number => { const limite = process.constrainedMemory(); return Math.round((limite > 0 && limite < totalmem() ? limite : totalmem()) / 1_048_576); };
 const rodar = (cmd: string, args: string[]): Promise<string> => new Promise((ok) => { execFile(cmd, args, { windowsHide: true, timeout: 6000, maxBuffer: 2_000_000 }, (e, saida) => ok(e ? '' : String(saida))); });
 
 /** Quanto a placa de vídeo e a memória têm. NVIDIA conta sozinha; das outras marcas, o Windows e o Linux guardam o número. */
 export async function medirMaquina(sistema = process.platform, comando = rodar): Promise<Maquina> {
-  const base = { ramMb: Math.round(totalmem() / 1_048_576), processador: cpus()[0]?.model.trim() ?? '' };
+  const base = { ramMb: memoriaMb(), processador: cpus()[0]?.model.trim() ?? '' };
   // No Mac com chip da Apple a memória é uma só, e o sistema deixa a placa usar até uns três quartos.
   if (sistema === 'darwin') return { ...base, placa: base.processador, placaMb: Math.round(base.ramMb * 0.7) };
   let melhor = { placa: '', placaMb: 0 };
@@ -99,7 +101,7 @@ export class EstudioDoPc {
   readonly existe: boolean;
   readonly instaladores: Readonly<Record<ModeloDoEstudioId, InstaladorDeVozes>>;
   private readonly motor: Modelo | null;
-  private maquina: Maquina = { placa: '', placaMb: 0, ramMb: Math.round(totalmem() / 1_048_576), processador: '' };
+  private maquina: Maquina = { placa: '', placaMb: 0, ramMb: memoriaMb(), processador: '' };
   private medindo: Promise<void> | null = null;
   private vivos: Vivo[] = [];
   private andando = false;
