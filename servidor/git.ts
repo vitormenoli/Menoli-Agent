@@ -13,6 +13,8 @@ export class Git {
   private readonly travas: string[] = [];
   /** O projeto configura programas que o Git roda ao trocar de branch ou gravar um commit. */
   temGanchos = false;
+  /** O projeto troca o conteúdo dos arquivos por um programa próprio. Aqui ele não roda, então gravar sairia diferente. */
+  get temFiltros(): boolean { return this.travas.length > 0; }
   /** A pasta do projeto inteiro, e onde `pasta` fica dentro dela. */
   raiz = '';
   dentro = '';

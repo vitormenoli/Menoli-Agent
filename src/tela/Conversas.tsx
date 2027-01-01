@@ -12,6 +12,8 @@ import { aprovarPlano, continuarDaqui, conversaNova, enviar, recado, refazer, ul
 import { Icone } from './Icones';
 import { Etapas, Fontes, Fotos, Janela, Opinioes } from './Pecas';
 import { FichaDoProjeto, ProjetosNaLista, type EmEdicao } from './Projetos';
+import { Achar } from './Achar';
+import { useSeguir } from './seguir';
 import { copiarTexto, Texto } from './Texto';
 
 const GRUPOS = ['Fixadas', 'Hoje', 'Ontem', 'Últimos 7 dias', 'Últimos 30 dias', 'Mais antigas'] as const;
@@ -142,20 +144,21 @@ function Atual() {
   const minha = useEstado((s) => s.retrato?.meuPc?.conversando !== true);
   const livre = useEstado((s) => s.servidor === 'dormindo' && s.aoVivo === null);
   const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
-  const fim = useRef<HTMLDivElement>(null);
-  // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
-  useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length, falas[0]?.id]);
+  const caixa = useRef<HTMLDivElement>(null);
+  const { aoRolar } = useSeguir(caixa, falas.at(-1)?.texto, `${falas[0]?.id} ${falas.length}`);
   const u = minha && livre ? ultimoPedido(falas) : null;
   const ultima = falas.at(-1);
   const ateAqui = u && !semCensura ? falas.indexOf(u.fala) : 0;
-  return (
-    <div className="rolar conversa">
+  const achando = useEstado((s) => s.achar > 0);
+  useEffect(() => () => useEstado.setState({ achar: 0 }), []);
+  return <>
+    {achando && falas.length > 0 && <Achar caixa={caixa} mudou={`${falas[0]!.id} ${falas.length} ${ultima!.texto.length}`} />}
+    <div className="rolar conversa" ref={caixa} onScroll={aoRolar}>
       {!falas.length && <p className="nada">{temporaria ? 'Esta conversa é temporária: ela não entra no histórico, a memória fica de fora, e tudo some quando você começar outra.' : 'O que vocês conversarem aparece aqui.'}</p>}
       {falas.map((f, i) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
         acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : f.pronta && i < ateAqui ? 'daqui' : ''} />)}
-      <div ref={fim} />
     </div>
-  );
+  </>;
 }
 
 export function JanelaDeConversas() {
@@ -171,6 +174,8 @@ export function JanelaDeConversas() {
   const [lado, setLado] = useState(() => useEstado.getState().buscaDeConversas !== null || useEstado.getState().procurar);
   const pedida = useEstado((s) => s.buscaDeConversas);
   useEffect(() => { if (pedida !== null) setLado(true); }, [pedida]);
+  const achar = useEstado((s) => s.achar);
+  useEffect(() => { if (achar) { setFicha(null); setLado(false); } }, [achar]);
   // Aberta agora e já guardada: dá para levar em um arquivo.
   const guardada = temFalas && lista?.atual && lista.itens.some((c) => c.id === lista.atual) ? lista.atual : '';
   return (
@@ -182,9 +187,10 @@ export function JanelaDeConversas() {
         </div>
         <Anteriores visto={visto} aoVer={setVisto} aoAbrir={() => { setFicha(null); setLado(false); }} aoEditar={(p) => { setFicha(p); setLado(false); }} />
         <div className="atual">{ficha ? <FichaDoProjeto key={ficha.id} projeto={ficha} aoFechar={() => setFicha(null)} /> : <><Atual />
-          {(guardada || (temFalas && projetos.length > 0)) && !semCensura && <footer className="rodape">
-            {guardada && <button onClick={() => enviar({ tipo: 'conversa', fazer: 'exportar', id: guardada })}>Salvar em um arquivo</button>}
-            {temFalas && projetos.length > 0 && <label>Projeto <select value={dentro} onChange={(e) => { enviar({ tipo: 'projeto', fazer: 'levar', id: e.target.value }); if (!e.target.value) setVisto(''); }}>
+          {temFalas && <footer className="rodape">
+            <button onClick={() => useEstado.setState({ achar: achar ? 0 : 1 })} aria-pressed={achar > 0} title="Procurar nesta conversa (Ctrl+F)">Procurar aqui</button>
+            {guardada && !semCensura && <button onClick={() => enviar({ tipo: 'conversa', fazer: 'exportar', id: guardada })}>Salvar em um arquivo</button>}
+            {projetos.length > 0 && !semCensura && <label>Projeto <select value={dentro} onChange={(e) => { enviar({ tipo: 'projeto', fazer: 'levar', id: e.target.value }); if (!e.target.value) setVisto(''); }}>
               <option value="">Nenhum</option>
               {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
             </select></label>}

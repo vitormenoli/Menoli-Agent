@@ -1,5 +1,5 @@
-import { mkdir, readdir, realpath, rm, rmdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, readFile, realpath, rm, rmdir, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { CopiaDoProjeto } from '../nucleo/agentes';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { normalizar } from '../nucleo/texto';
@@ -11,13 +11,17 @@ const ONDE = ['.menoli', 'copias'] as const;
 /** Mais do que isso não é trabalho do agente: é algo que ele instalou, em um projeto que não manda o Git ignorar. */
 const MUITOS = 3000;
 
+/** As cópias que já foram gravadas, mas que um programa não deixou apagar. Saem na próxima vez. */
+const SOBRAS = '.sobras';
+const apagarPasta = (raiz: string): Promise<void> => rm(raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+
 /** Uma cópia do projeto para cada agente, com a branch dela. Dois agentes no mesmo projeto não mexem no mesmo arquivo. */
 export class CopiasDoProjeto {
   /** O Git trava se duas cópias nascem ao mesmo tempo no mesmo projeto. */
   private vez: Promise<unknown> = Promise.resolve();
   private readonly parar = new AbortController();
 
-  constructor(private readonly git?: string) {}
+  constructor(private readonly git?: string, private readonly apagar: (raiz: string) => Promise<void> = apagarPasta) {}
 
   criar(pasta: string, nome: string): Promise<CopiaDoProjeto> { return this.naVez(() => this.fazer(pasta, nome)); }
   private naVez<T>(f: () => Promise<T>): Promise<T> {
@@ -37,6 +41,7 @@ export class CopiasDoProjeto {
     // Um atalho no lugar de `.menoli` levaria a cópia para outra pasta.
     if (await realpath(casa) !== casa) throw new ErroFerramenta('A pasta .menoli desse projeto aponta para outro lugar, então eu não faço a cópia.');
     await writeFile(join(casa, '.gitignore'), '*\n');
+    await this.varrer(casa);
     const curto = normalizar(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'agente';
     const prefixo = await g.existe('refs/heads/menoli') ? 'menoli-' : 'menoli/';
     const usados = new Set(await readdir(casa));
@@ -51,7 +56,7 @@ export class CopiasDoProjeto {
     const dentro = g.dentro ? join(raiz, g.dentro) : raiz;
     // A pasta pode ainda não estar em nenhum commit.
     await mkdir(dentro, { recursive: true });
-    return { pasta: dentro, original: g.raiz, branch, semCommit: fora, guardar: (titulo) => this.naVez(() => this.guardar(g, raiz, branch, base, titulo)) };
+    return { pasta: dentro, raiz, original: g.raiz, branch, semCommit: fora, guardar: (titulo) => this.naVez(() => this.guardar(g, raiz, branch, base, titulo)) };
   }
 
   /** O que o agente mudou vira um commit na branch dele, e a cópia sai do disco. Devolve o que dizer no relatório. */
@@ -83,11 +88,22 @@ export class CopiasDoProjeto {
   }
 
   private async tirar(g: Git, raiz: string, branch: string): Promise<boolean> {
-    const saiu = await rm(raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).then(() => true, () => false);
+    const casa = join(g.raiz, ...ONDE);
+    const saiu = await this.apagar(raiz).then(() => true, () => false);
+    await this.varrer(casa, saiu ? '' : basename(raiz));
     await g.mudar(['worktree', 'prune']).catch(() => undefined);
     if (branch && saiu) await g.mudar(['branch', '-D', '--quiet', branch]).catch(() => undefined);
-    const casa = join(g.raiz, ...ONDE);
     if ((await readdir(casa).catch(() => [''])).every((x) => x === '.gitignore')) await rm(casa, { recursive: true, force: true }).then(() => rmdir(join(g.raiz, ONDE[0]))).catch(() => undefined);
     return saiu;
+  }
+
+  /** Só apaga o que está na lista: são pastas que já deviam ter saído. */
+  private async varrer(casa: string, mais = ''): Promise<void> {
+    const lista = join(casa, SOBRAS);
+    const antes = (await readFile(lista, 'utf8').catch(() => '')).split('\n').filter((x) => /^[a-z0-9-]+-\d+$/.test(x) && x !== mais);
+    const ficam = mais ? [mais] : [];
+    for (const x of antes) await this.apagar(join(casa, x)).catch(() => ficam.push(x));
+    if (ficam.length) await writeFile(lista, ficam.join('\n')).catch(() => undefined);
+    else if (antes.length) await rm(lista, { force: true }).catch(() => undefined);
   }
 }

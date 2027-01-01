@@ -81,6 +81,7 @@ describe('o que a pessoa escreveu depois de menoli', () => {
 
 describe('a conversa pelo terminal', () => {
   const TOKEN = 'token-do-teste';
+  const copiado: string[] = [];
   const pasta = mkdtempSync(join(tmpdir(), 'menoli-cli-'));
   const trabalho = mkdtempSync(join(homedir(), 'menoli-cli-teste-'));
   let app: Aplicativo;
@@ -91,7 +92,7 @@ describe('a conversa pelo terminal', () => {
     mkdirSync(join(pasta, 'web'));
     writeFileSync(join(pasta, 'web', 'index.html'), 'oi');
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
-    app = new Aplicativo({ jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
+    app = new Aplicativo({ jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
     porta = await app.iniciar(0);
   });
   afterAll(async () => { ia?.close(); await app.fechar(); for (const p of [pasta, trabalho]) rmSync(p, { recursive: true, force: true }); });
@@ -182,7 +183,7 @@ describe('a conversa pelo terminal', () => {
     const falsa = createServer((q, s) => {
       q.resume().on('end', () => {
         if (q.url !== '/api/chat') return void s.end(JSON.stringify({ models: [{ name: 'falso' }], capabilities: ['tools', 'completion'] }));
-        const message = vez++ ? { role: 'assistant', content: 'Pronto.' } : { role: 'assistant', content: '', tool_calls: [{ function: { name: 'editar_arquivo', arguments: { caminho: arquivo, modo: 'trocar', trecho: 'dois', novo: 'três' } } }] };
+        const message = vez++ ? { role: 'assistant', content: 'Pronto.' } : { role: 'assistant', content: '', tool_calls: [{ function: { name: 'editar_arquivo', arguments: { caminho: 'conta.ts', modo: 'trocar', trecho: 'dois', novo: 'três' } } }] };
         s.end(`${JSON.stringify({ model: 'falso', message, done: true, done_reason: 'stop' })}\n`);
       });
     });
@@ -276,6 +277,23 @@ describe('a conversa pelo terminal', () => {
     expect([copia, inteira]).toEqual([2, 6]);
     c.ws.close();
   }, 30_000);
+
+  it('mostra os quadros, copia a última resposta e entrega a conversa em texto', async () => {
+    const c = await entrar();
+    const mostrou = async (m: DoTerminal) => { const antes = c.chegou.length; c.mandar(m); await esperar(() => expect(c.chegou.slice(antes).some((x) => x.tipo === 'mostrou' || x.tipo === 'inteira')).toBe(true)); return c.chegou.findLast((x) => x.tipo === 'mostrou' || x.tipo === 'inteira')!; };
+    expect(await mostrou({ tipo: 'copiar' })).toEqual({ tipo: 'mostrou', texto: 'Ainda não respondi nada nesta conversa.' });
+    expect(await mostrou({ tipo: 'inteira' })).toEqual({ tipo: 'inteira', arquivo: '', texto: '' });
+    c.mandar({ tipo: 'falar', id: 'q', texto: 'cria uma tarefa molhar as plantas' });
+    await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'q')).toBe(true));
+    const resposta = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 'q');
+    expect(await mostrou({ tipo: 'copiar' })).toEqual({ tipo: 'mostrou', texto: 'Copiei a última resposta.' });
+    expect(copiado.at(-1)).toBe(resposta?.tipo === 'resposta' && resposta.texto);
+    const inteira = await mostrou({ tipo: 'inteira' });
+    expect(inteira).toMatchObject({ tipo: 'inteira', arquivo: expect.stringMatching(/plantas\.md$/) as string, texto: expect.stringContaining('cria uma tarefa molhar as plantas') as string });
+    for (const quadro of ['permissoes', 'conectores', 'memoria', 'ajustes', 'estado'] as const) expect(await mostrou({ tipo: 'mostrar', quadro })).toMatchObject({ tipo: 'mostrou', texto: expect.stringMatching(/\S{3}/) as string });
+    expect(await mostrou({ tipo: 'mostrar', quadro: 'estado' })).toMatchObject({ texto: expect.stringContaining(realpathSync.native(trabalho)) as string });
+    c.ws.close();
+  });
 
   it('/modelo troca a IA só deste terminal, e a conversa não vai sozinha de uma para a outra', async () => {
     const usados: string[] = [];

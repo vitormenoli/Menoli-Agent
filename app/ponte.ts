@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('menoliApp', {
   comoInicia: () => ipcRenderer.invoke('como-inicia'),
   aoMudarInicio: (f: () => void) => { ipcRenderer.on('inicio-mudou', () => f()); },
   telaCheia: (sim: boolean) => ipcRenderer.send('tela-cheia', sim),
+  letra: (quanto: number) => ipcRenderer.send('letra', quanto),
   mini: (pedido: string) => ipcRenderer.send('mini-pedir', pedido),
   contarLegenda: (e: unknown) => ipcRenderer.send('legenda-contar', e),
   aoPararLegenda: (f: () => void) => { ipcRenderer.on('parar-legenda', () => f()); },

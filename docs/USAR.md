@@ -313,6 +313,7 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 - "O que a gente decidiu sobre o site semana passada?" procura nas antigas, sem sair desta.
 - **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
 - **Voltar a uma mensagem antiga.** Passe o mouse em um pedido seu e clique em **Pedir de outro jeito**, ou em uma resposta e clique em **Continuar daqui**. Abre uma cópia da conversa até aquele ponto, e a IA esquece o que veio depois. A conversa inteira continua no histórico.
+- Enquanto a resposta chega, a conversa desce junto. Suba para ler outra parte e ela fica parada ali; volte ao fim e ela acompanha de novo.
 - Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
 - Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
 - O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
@@ -357,9 +358,11 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 | --- | --- |
 | `Ctrl+N` | Conversa nova |
 | `Ctrl+K` | Procura nas conversas |
+| `Ctrl+F` | Procura dentro da conversa aberta, sem ligar para acento. `Enter` vai para o próximo e `Shift+Enter` volta |
 | `Ctrl+B` | Continua este pedido em segundo plano |
 | `Ctrl+,` | Configurações |
 | `Ctrl+Shift+C` | Copia a última resposta |
+| `Ctrl` com `+`, `-` ou `0` | Aumenta, diminui e volta ao normal o tamanho das letras e dos botões. Também em Configurações, ou com "aumenta a letra da tela" |
 | `Ctrl+Espaço` e `Ctrl+Shift+M` | Abre o microfone, e muta |
 | `Esc` | Para o que ele está fazendo ou falando |
 | Seta para cima | Com o campo vazio, traz os seus pedidos de antes |
@@ -390,7 +393,7 @@ Um projeto junta as conversas de um mesmo assunto e tem instruções que valem e
 
 - "Cria um projeto chamado Site da padaria" ou, na janela **Conversas**, **Novo projeto**. "Abre o projeto site da padaria" começa uma conversa nele, e "sai do projeto" volta ao normal. O nome dele fica em cima do campo de escrever enquanto vale.
 - **Instruções:** o que ele precisa saber e como deve trabalhar, como "respostas curtas, o site é de uma padaria de bairro".
-- **Pasta**, no PC: os pedidos e os comandos do projeto usam ela. Salvar a pasta já libera os arquivos dela para o Menoli.
+- **Pasta**, no PC: os pedidos e os comandos do projeto usam ela, e um arquivo sem caminho, como `src/app.js`, é o de dentro dela. Salvar a pasta já libera os arquivos dela para o Menoli.
 - **Seguir o AGENTS.md:** se a pasta tem um `MENOLI.md`, `AGENTS.md` ou `CLAUDE.md`, dá para mandar ele seguir. Vem desligado, porque o arquivo pode ter sido escrito por outra pessoa: leia antes. Ele vale para o jeito de trabalhar e não libera permissão nenhuma.
 - **Conferir depois de mexer**, no PC: o comando que mostra se algo quebrou, como `npm test`. Diga "depois de mexer no projeto, roda o npm test" ou preencha na janela do projeto. No fim de cada pedido que mudar o código, ele roda esse comando, arruma o que quebrou em até duas tentativas e escreve se passou. Você aprova o comando uma vez, e ele volta a perguntar se a conversa leu algo de fora do projeto. "Para de conferir o projeto" desliga.
 - **Comandos do projeto**, no PC: se a pasta tem pedidos prontos em `.claude/commands` ou habilidades em `.claude/skills`, eles aparecem quando você digita `/`, na janela e no terminal. `.menoli/commands` e `.menoli/skills` também servem. Um comando é um arquivo de texto: `.claude/commands/publicar.md` vira `/publicar`, e `$ARGUMENTS` no texto é o que você escrever depois. Ele só roda quando você escolhe e não libera permissão nenhuma: o que precisa do seu sim continua perguntando. Como o texto pode ser de outra pessoa, ele também pergunta antes de ler arquivos depois de um comando destes, e dá para liberar a pasta até o fim da conversa. Um nome que já é do Menoli ganha um final, como `/review-do-projeto`.
@@ -500,6 +503,8 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 **Revisar o que mudou.** `/revisar`, ou "revisa as mudanças do projeto": ele lê o que está sem commit, abre o que usa aquele código e conta o que pode quebrar, do mais grave para o menos grave, com arquivo e linha. Não mexe em nada: o botão **Corrigir** é que começa. Também vale "/revisar o último commit" e "/revisar a branch". Precisa do Git e de uma IA.
 
+**Gravar um commit.** `/commit`: ele lê o que mudou, escreve a mensagem no jeito das suas últimas e mostra em um cartão a mensagem, a branch e os arquivos. Só grava com o seu sim (com o "Permitir tudo" ligado, vai direto), e dá para desfazer. Se você já tinha usado o `git add`, entram só aqueles arquivos. Diga junto o que quiser: `/commit só a página de contato`. Arquivo que parece guardar senha não entra, e nada é enviado para o GitHub. Se o projeto roda conferências sozinho em cada commit, o cartão avisa que elas não vão rodar: nesse caso, rode antes ou faça pelo seu terminal.
+
 **Conhecer um projeto.** `/iniciar`, ou "cria o AGENTS.md deste projeto": ele olha as pastas, os comandos e o código, e escreve o arquivo que ensina qualquer IA a trabalhar ali. Se já existe um, melhora sem tirar o que você escreveu. Fora de um projeto, diga a pasta: `/iniciar Documentos/site`.
 
 **Uma pasta inteira com um clique.** Para abrir um arquivo, procurar no código ou mudar algo, ele pergunta. Se for precisar de vários, clique em **Ler o que precisar desta pasta** ou em **Mudar o que precisar desta pasta**, que já inclui ler. Vale para ela e as de dentro, até o fim da conversa e só para a IA que está em uso. O que roda sozinho, como um `.bat`, continua perguntando. Em um projeto aberto, ou no terminal, o botão é **Mudar o que precisar deste projeto**, e o código em `.js` e `.py` entra junto; o `package.json` e as configurações que outros programas leem ainda perguntam. Arquivos de senha e chave continuam recusados, e mover ou apagar continua perguntando. O botão não aparece para o disco inteiro, a sua pasta de usuário ou pastas como Documentos e Downloads. No terminal, responda `t`.
@@ -525,12 +530,15 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 | `menoli --modelo opus` | Usa outra IA ou outro modelo só neste terminal. Aceita o pedido junto: `menoli --modelo opus "revisa este texto"` |
 | `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
+| `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado`, dentro de uma conversa | Mostram como está, sem gastar nada da IA. `/memoria café` procura. Para mudar, é só pedir: "libera a pasta D:\site", "volume 50" |
+| `/copiar`, dentro de uma conversa | Leva a última resposta para a área de transferência |
+| `/salvar`, dentro de uma conversa | Grava a conversa em um arquivo desta pasta. `/salvar reunião.md` escolhe o nome. Nunca grava por cima de outro arquivo |
 | `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
 | `menoli --json "quantos arquivos tem aqui"` | Responde em uma linha de JSON, para outro programa ler |
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
 
-A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
+A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os comandos rodam nela, e um arquivo sem caminho, como `notas.txt`, é o dela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
 **No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
@@ -558,7 +566,7 @@ Um agente é um ajudante com nome, instruções, IA, pasta e ferramentas só del
 - "Cria um agente que revisa código": eu monto a ficha, você confere e salva. Dá para criar e editar em **Configurações > Seus agentes**.
 - "Manda o Revisor olhar a pasta D:\site": ele começa. "O que os agentes estão fazendo?", "como está o Revisor?" e "para o Revisor" também funcionam. "Para os agentes" encerra todos.
 - "O Revisor olha o código e a Ana confere os preços, e me conta os dois juntos": eu mando, espero os dois terminarem e respondo com o resultado. Sem esperar, o relatório aparece depois na conversa que pediu, mesmo que você esteja em outra.
-- "Manda o Revisor arrumar o login em uma cópia separada": ele trabalha em uma cópia do projeto, em outra branch do Git, e a sua pasta não muda. Assim dois agentes mexem no mesmo projeto sem um atrapalhar o outro. No fim o relatório diz a branch: "mostra o que mudou na branch menoli/revisor-1" e "junta a branch menoli/revisor-1". A cópia parte do último commit, então o que ainda está sem commit não vai junto.
+- "Manda o Revisor arrumar o login em uma cópia separada": ele trabalha em uma cópia do projeto, em outra branch do Git, e a sua pasta não muda. Mesmo que o pedido traga o caminho da sua pasta, ele usa a cópia, e um comando com esse caminho é recusado. Assim dois agentes mexem no mesmo projeto sem um atrapalhar o outro. No fim o relatório diz a branch: "mostra o que mudou na branch menoli/revisor-1" e "junta a branch menoli/revisor-1". A cópia parte do último commit, então o que ainda está sem commit não vai junto.
 - "O que ele achou?": o relatório entra na conversa, então dá para perguntar sobre ele.
 
 **Limites.** Até 20 agentes, 4 trabalhando ao mesmo tempo, um pedido por vez para cada um, e até 60 passos por pedido (150 com o "Acesso total"). Cada um lembra da própria conversa até você começar uma nova ou fechar o app.

@@ -239,7 +239,7 @@ describe('nome mal transcrito pela voz', () => {
 describe('o nome dito de vários jeitos', () => {
   it.each(['Menóli', 'Menôli', 'Menori', 'Menore', 'Monoli', 'Manoli', 'Minóri', 'Benoli', 'Venoli', 'Enoli', 'Noli', 'Nóli', 'Mendoli', 'Menolis', 'Menolim', 'Menuli', 'Meloni', 'Emenoli', 'Me noli', 'Menor e', 'Ei Menori'])('"%s, abre o Chrome" chama', (t) =>
     expect(separarAtivacao(`${t}, abre o Chrome`, 'Menoli')).toEqual({ chamou: true, resto: 'abre o Chrome' }));
-  it.each(['Menor e mais barato', 'Menor que isso', 'Menos um', 'Melhor eu ir', 'Menino chegou', 'Memória do computador', 'Manolo chegou', 'Minoria das pessoas', 'Meu nome é Vitor', 'Manual do carro', 'Não li o texto', 'Mano, liga lá', 'Monitor novo', 'Menorzinho', 'No link da descrição', 'Meloni venceu a eleição', 'Emanuele ligou'])('"%s" não chama', (t) =>
+  it.each(['deixa as letras menores', 'Menores de 18 não entram', 'Menor e mais barato', 'Menor que isso', 'Menos um', 'Melhor eu ir', 'Menino chegou', 'Memória do computador', 'Manolo chegou', 'Minoria das pessoas', 'Meu nome é Vitor', 'Manual do carro', 'Não li o texto', 'Mano, liga lá', 'Monitor novo', 'Menorzinho', 'No link da descrição', 'Meloni venceu a eleição', 'Emanuele ligou'])('"%s" não chama', (t) =>
     expect(separarAtivacao(t, 'Menoli').chamou).toBe(false));
   it('vale para outros nomes', () => {
     expect(separarAtivacao('Jarbis, que horas são?', 'Jarvis').chamou).toBe(true);

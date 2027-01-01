@@ -1,3 +1,4 @@
+import { LETRA_DO_APP } from './ajustes';
 import { GRAVADOR_PADRAO, MINUTOS_DO_VIDEO, QUALIDADES_DO_VIDEO } from './captura';
 import { MAX_MONITOR } from './monitores';
 import { IDS_JEITO, limparJeito } from './personalidades';
@@ -24,6 +25,7 @@ export function configPadrao(): Config {
     corpo: 'nucleo', forma: 'esfera',
     tamanho: 1,
     brilho: 1,
+    letra: 1,
     aprender: true,
     copias: { automatica: true, pasta: '' },
     citarCriador: true,
@@ -167,6 +169,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     tema: um(m.tema, ['verde', 'ambar', 'oceano', 'violeta', 'claro'], atual.tema),
     tamanho: faixa(m.tamanho, 0.6, 1.4, atual.tamanho),
     brilho: faixa(m.brilho, 0.2, 1.6, atual.brilho),
+    letra: faixa(m.letra, LETRA_DO_APP.min, LETRA_DO_APP.max, atual.letra),
     aprender: typeof m.aprender === 'boolean' ? m.aprender : atual.aprender,
     copias: { automatica: typeof k.automatica === 'boolean' ? k.automatica : atual.copias.automatica, pasta: typeof k.pasta === 'string' && (k.pasta === '' || CAMINHO_LOCAL.test(k.pasta)) ? texto(k.pasta, 300, '') : atual.copias.pasta },
     citarCriador: typeof m.citarCriador === 'boolean' ? m.citarCriador : atual.citarCriador,

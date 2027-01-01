@@ -6,8 +6,6 @@ def raiz = rootProject.projectDir.parentFile.parentFile
 def versao = new JsonSlurper().parse(new File(raiz, 'package.json')).version
 def (maior, menor, conserto) = versao.tokenize('.-').take(3)*.toInteger()
 def pagina = new File(raiz, 'dist-celular')
-// A chave que assina as versões públicas é do dono do projeto e nunca entra no repositório.
-def chave = System.getenv('MENOLI_ANDROID_CHAVE')
 
 android {
     namespace = 'com.vitormenoli.menoli'
@@ -20,17 +18,8 @@ android {
         versionName = versao
     }
     buildFeatures { buildConfig = true }
-    signingConfigs {
-        if (chave) publica {
-            storeFile = file(chave)
-            storePassword = System.getenv('MENOLI_ANDROID_SENHA')
-            keyAlias = System.getenv('MENOLI_ANDROID_NOME') ?: 'menoli'
-            keyPassword = System.getenv('MENOLI_ANDROID_SENHA')
-        }
-    }
-    buildTypes {
-        release { minifyEnabled = false; if (chave) signingConfig = signingConfigs.publica }
-    }
+    // Sai sem assinatura. A chave é do dono do projeto e nunca entra no repositório: veja scripts/assinar-apk.mjs.
+    buildTypes { release { minifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { abortOnError = true; textReport = true; checkReleaseBuilds = false; disable += ['GradleDependency', 'AndroidGradlePluginVersion', 'OldTargetApi'] }
     // As imagens e fontes já vêm comprimidas.

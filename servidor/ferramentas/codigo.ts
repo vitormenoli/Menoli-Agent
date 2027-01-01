@@ -4,6 +4,7 @@ import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { lerDeUmaVez } from '../deUmaVez';
 import type { Acesso, Lugares } from '../lugares';
+import { Commit } from '../commit';
 import { Mudancas, type QualMudanca } from '../mudancas';
 import { guardaSegredo } from '../segredo';
 import { PULAR } from './arquivos';
@@ -152,6 +153,25 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
         const r = await (await Mudancas.abrir(raiz, sinal)).ver((a.qual ?? 'agora') as QualMudanca, a.arquivo ? String(a.arquivo) : undefined, a.outra ? String(a.outra) : undefined);
         const fala = r.quantos ? `${r.quantos === 1 ? '1 arquivo mudou' : `${r.quantos} arquivos mudaram`}.` : 'Nada mudou.';
         return { externo: true, resumo: `${basename(raiz) || raiz}: ${fala.toLowerCase()}`, fala, texto: r.texto };
+      },
+    },
+    {
+      nome: 'gravar_commit', titulo: 'Gravar um commit', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', naPasta: true,
+      descricao: 'Grava um commit no Git do projeto, só neste computador: não envia nada. Veja antes com ver_mudancas.',
+      parametros: esquema({
+        mensagem: { type: 'string', description: 'A mensagem inteira. Se precisar explicar, pule uma linha depois da primeira', maxLength: 4000 },
+        arquivos: { type: 'string', description: 'Os que entram, um por linha, com os nomes de ver_mudancas. Vazio só quando já há arquivos preparados', maxLength: 30_000 },
+        pasta,
+      }, ['mensagem']),
+      detalhe: async (a, c) => (await Commit.preparar(await pastaDe(a, c), String(a.mensagem), String(a.arquivos ?? ''), AbortSignal.timeout(30_000))).detalhe,
+      botao: () => 'Gravar o commit',
+      // Tem volta e não sai do computador: com "Permitir tudo", vai direto.
+      exige: () => 'Confira a mensagem e os arquivos.',
+      executar: async (a, { deposito, sinal }) => {
+        const c = await Commit.preparar(await pastaDe(a, deposito.ler().config), String(a.mensagem), String(a.arquivos ?? ''), sinal);
+        const { numero, desfazer } = await c.gravar();
+        const quantos = c.arquivos.length === 1 ? '1 arquivo' : `${c.arquivos.length} arquivos`;
+        return { texto: [`Gravei o commit ${numero}, com ${quantos}: ${c.mensagem.split('\n')[0]}`, ...c.avisos.map((x) => x.replace('não vai rodar', 'não rodou').replace('vai sem', 'foi sem'))].join('\n'), fala: `Gravei o commit, com ${quantos}.`, resumo: `${numero} ${c.mensagem.split('\n')[0]!.slice(0, 120)}`, desfazer };
       },
     },
     {

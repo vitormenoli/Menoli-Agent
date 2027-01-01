@@ -26,12 +26,14 @@ import { pegarToken } from '../ligacao';
 import { JanelaDeConversas, Temporaria } from './Conversas';
 import { Fila, MenuDoCampo, NoFundo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opinioes, Recados, Veu } from './Pecas';
+import { useSeguir } from './seguir';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { FaixaDaVersao } from './FaixaDaVersao';
 import { Teleprompter } from './Teleprompter';
 import { JanelaDoTeclado, MAC } from './Teclas';
 import { copiarTexto, Texto } from './Texto';
+import { LETRA_DO_APP } from '../../nucleo/ajustes';
 import { fazDaTecla, pedidoDeAntes } from '../../nucleo/teclado';
 import { Aprender, FaixaAprender } from './Aprender';
 import { FaixaLegenda, LegendaNaPagina, PedidoDeLegenda } from './Legenda';
@@ -113,12 +115,14 @@ function Legenda() {
   const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
   const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
-  useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
+  const { solta, aoRolar } = useSeguir(caixa, resposta?.texto, resposta?.id);
+  // Pronta, ela volta para o começo, a não ser que a pessoa já esteja lendo em outro ponto.
+  useEffect(() => { if (resposta?.pronta && !solta.current) caixa.current?.scrollTo({ top: 0 }); }, [resposta?.id, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto} />
@@ -377,7 +381,10 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       // Com um cartão aberto, só a voz. Trocar de conversa ali responderia por ele.
       if (s.confirmacao && faz !== 'falar' && faz !== 'mutar') return;
       if (faz === 'parar') return voz.interromper();
+      const letra = faz === 'maior' || faz === 'menor' || faz === 'normal';
+      if (letra && !window.menoliApp?.letra) return;
       e.preventDefault();
+      if (letra) { const antes = s.retrato?.config.letra ?? 1; return configurar({ letra: faz === 'normal' ? 1 : Math.min(LETRA_DO_APP.max, Math.max(LETRA_DO_APP.min, Math.round((antes + (faz === 'maior' ? 0.1 : -0.1)) * 10) / 10)) }); }
       if (e.repeat) return;
       const abrir = (janela: Janela, mais: Partial<ReturnType<typeof useEstado.getState>> = {}) => useEstado.setState({ ...mais, janela: s.janela === janela ? 'nenhuma' : janela });
       if (faz === 'escrever') campo.current?.focus();
@@ -385,6 +392,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       else if (faz === 'mutar') voz.mutar(!s.retrato?.config.voz.mutado);
       else if (faz === 'nova') { conversaNova(); useEstado.setState({ janela: 'nenhuma' }); setTimeout(() => campo.current?.focus()); }
       else if (faz === 'conversas') abrir('conversa', { procurar: true });
+      else if (faz === 'achar') { if (s.falas.length) useEstado.setState({ janela: 'conversa', achar: s.achar + 1 }); }
       else if (faz === 'ajustes') abrir('config');
       else if (faz === 'teclado') abrir('teclado');
       else if (faz === 'atras') { if (podeLevar.current) voz.paraOFundo(); }
@@ -473,6 +481,8 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const tema = retrato?.config.tema ?? 'verde';
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
   useEffect(() => { if (retrato) document.title = retrato.config.nome; }, [retrato?.config.nome]);
+  const letra = retrato?.config.letra;
+  useEffect(() => { if (letra) window.menoliApp?.letra?.(letra); }, [letra]);
 
   if (ligado === 'sem-token') return (
     <main className="fora"><h1>Esta janela perdeu a chave de acesso</h1><p>O assistente só atende a janela aberta por ele. No terminal, dentro da pasta do projeto, rode de novo:</p><code>npm start</code></main>

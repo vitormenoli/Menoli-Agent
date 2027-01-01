@@ -45,7 +45,7 @@ xcrun -sdk "$sdk" swiftc -module-name Menoli -parse-as-library -swift-version 5 
 xcrun actool Icones.xcassets --compile "$app" --platform "$sdk" --minimum-deployment-target "$minimo" --target-device iphone --app-icon AppIcon \
   --output-partial-info-plist "saida/$onde/icones.plist" --output-format human-readable-text >/dev/null
 cp Info.plist "$app/Info.plist"
-/usr/libexec/PlistBuddy -c "Merge saida/$onde/icones.plist" -c "Set :CFBundleShortVersionString $versao" -c "Set :CFBundleVersion $numero" \
+/usr/libexec/PlistBuddy -c "Merge saida/$onde/icones.plist" -c "Set :CFBundleShortVersionString ${versao%%-*}" -c "Set :MenoliVersao $versao" -c "Set :CFBundleVersion $numero" \
   -c "Add :CFBundleSupportedPlatforms array" -c "Add :CFBundleSupportedPlatforms:0 string $plataforma" "$app/Info.plist"
 plutil -convert binary1 "$app/Info.plist"
 printf 'APPL????' > "$app/PkgInfo"

@@ -1,5 +1,6 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { basename, dirname, isAbsolute, join, normalize, parse, relative, sep } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { tudoLiberado } from '../nucleo/autonomo';
@@ -39,6 +40,11 @@ async function caminhoReal(p: string): Promise<string> {
     if (dirname(base) === base) return p;
   }
 }
+
+/** A pasta de trabalho do pedido que está rodando: a do projeto, a do terminal ou a do agente. */
+const daVez = new AsyncLocalStorage<string>();
+export const naPasta = <T>(pasta: string, f: () => Promise<T>): Promise<T> => daVez.run(pasta, f);
+export const pastaDaVez = (): string => daVez.getStore() ?? '';
 
 /** Decide onde o assistente pode mexer. Toda ferramenta de arquivos passa por aqui. */
 export class Lugares {
@@ -101,8 +107,10 @@ export class Lugares {
     return limpo;
   }
 
-  /** Sem pasta no pedido, vai para Documentos, ou para a primeira pasta liberada. */
+  /** Sem pasta no pedido, vale a pasta de trabalho dele. Sem ela, Documentos, ou a primeira pasta liberada. */
   private base(acesso: Acesso): string {
+    const trabalho = pastaDaVez();
+    if (trabalho && (!soPastas(acesso) || acesso.pastasBusca.some((p) => estaDentro(p, trabalho)))) return trabalho;
     const doc = this.conhecidas.documentos;
     if (!soPastas(acesso) || acesso.pastasBusca.some((p) => estaDentro(p, doc))) return doc;
     if (!acesso.pastasBusca[0]) throw new ErroFerramenta('Nenhuma pasta foi liberada ainda. Escolha as pastas nas configurações, em Arquivos e agentes.');

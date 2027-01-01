@@ -11,6 +11,7 @@ Em preparação: ainda não dá para baixar.
 - **Trabalhos maiores até o fim.** Ele faz bem mais ações em um pedido só, e com IA local não se perde mais quando lê muitos arquivos. Se ficar repetindo a mesma ação, para sozinho.
 - **Projetos.** Junte as conversas de um assunto com instruções que valem em todas: "cria um projeto chamado Site da padaria". No PC, o projeto pode ter uma pasta, e ele segue o `AGENTS.md` ou o `CLAUDE.md` dela se você mandar. No terminal, `/projeto` faz isso com a pasta em que você está, e `menoli -c` continua a última conversa dela.
 - **Comandos do seu projeto.** Os pedidos prontos que a pasta já tem em `.claude/commands` e `.claude/skills` aparecem no `/`, na janela e no terminal. Só rodam quando você escolhe, e não liberam nada.
+- **`/commit`.** Ele lê o que mudou no projeto, escreve a mensagem e grava depois do seu sim. Dá para desfazer, e nada é enviado para o GitHub.
 - **Prévia de páginas.** Peça uma página e ela aparece funcionando ao lado da conversa, muda na hora a cada ajuste e mostra os erros, com um botão para ele arrumar. Também mostra um projeto que está rodando no seu PC.
 - **Trabalha até conseguir.** "Arruma o login e não para até os testes passarem", ou `/meta` e o resultado que você quer. Ele trabalha em voltas, outra leitura confere cada uma, e ele só para quando cumprir, quando depender de você ou quando acabar o tempo. Enquanto isso, o PC não dorme.
 - **Mais de uma conversa ao mesmo tempo.** Um pedido demorado continua em segundo plano enquanto você faz outro: use o botão ao lado do parar ou diga "deixa isso em segundo plano". Até 3 juntas, cada uma com o andamento na tela, e ele avisa quando terminam.
@@ -20,8 +21,11 @@ Em preparação: ainda não dá para baixar.
 - **Avisa quando termina.** Com a janela escondida, uma notificação diz que ele terminou, que precisa do seu sim ou que chegou um lembrete. Antes o cartão esperava só 2 minutos, sem ninguém saber. Com o OBS aberto, ela não mostra o texto.
 - **Volte a qualquer ponto da conversa.** Em um pedido antigo, **Pedir de outro jeito**. Em uma resposta antiga, **Continuar daqui**. Abre uma cópia até aquele ponto, e a conversa inteira continua no histórico. No terminal, `/voltar` também desfaz o que mudou nos arquivos dali em diante.
 - **Escolha a IA em cada terminal.** `menoli --modelo opus` ou `/modelo` no meio da conversa: cada terminal pode usar uma IA diferente, sem mudar a da janela.
+- **Procure dentro da conversa.** `Ctrl+F` marca na tela cada lugar em que a palavra aparece, com ou sem acento, e o Enter pula para o próximo.
+- **Letra do seu tamanho.** `Ctrl` com `+` e `-`, ou "aumenta a letra da tela": a janela inteira cresce até 160%, e ele lembra.
 - **Atalhos do teclado.** `Ctrl+/` mostra a lista: conversa nova, procurar nas conversas, mandar para segundo plano, copiar a resposta. Com o campo vazio, a seta para cima traz o seu pedido anterior.
 - **Quanto a conversa já usou.** `/uso` conta o espaço que ela ocupa na IA e os tokens gastos, sem gastar nada. `/compactar` resume o começo para responder mais rápido.
+- **Tudo à vista no terminal.** `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado` mostram como está sem gastar nada da IA. `/copiar` leva a última resposta e `/salvar` grava a conversa em um arquivo.
 - **`!comando` no terminal.** Dentro do `menoli`, `!npm test` roda na hora, sem passar pela IA, e ela lê o resultado no seu próximo pedido.
 - **Ver mudanças.** Depois de mexer em um arquivo de texto ou de código, a resposta mostra **Ver mudanças +8 −2**: linha por linha, em verde o que entrou e em vermelho o que saiu, com um botão para voltar só aquele arquivo. O pedido de permissão para editar já vem assim. No terminal, é `/mudancas`.
 - **Rotina quando algo acontece.** "Sempre que eu abrir o OBS, fecha o Discord", "sempre que chegar arquivo em Downloads, me avisa", "quando o Premiere fechar, abre a pasta Vídeos". Também quando o Menoli abre e quando você volta ao PC. Os passos seguem as mesmas permissões de sempre.
@@ -30,6 +34,8 @@ Em preparação: ainda não dá para baixar.
 - **Atalhos com / e @.** No campo de escrever, `/` abre projetos, rotinas, habilidades e configurações, e `@` acha um arquivo ou um agente pelo nome.
 - **Pedidos na fila.** Escreva o próximo pedido enquanto ele trabalha: vai sozinho quando o atual terminar. Antes, escrever cortava o que ele estava fazendo.
 - **Respostas organizadas.** Títulos, listas, tabelas, links e código aparecem formatados, no centro e na janela **Conversas**. Antes os sinais do Markdown apareciam crus. A voz lê sem os sinais.
+- **A conversa desce junto com a resposta.** Suba para ler outra parte e ela fica onde você deixou. Antes a resposta comprida crescia para baixo, fora da vista.
+- **Arquivo sem caminho é o da pasta em que você está.** Em um projeto ou no terminal, "cria o notas.txt" cria ali. Antes ele ia para Documentos.
 - **Etapas na tela.** Em um pedido comprido, ele mostra a lista do que vai fazer e risca cada parte que termina. Se parar no meio, o próximo pedido sabe o que ficou faltando: diga "continua".
 - **Leve em qualquer aparelho.** O desenho 3D mede o próprio ritmo: se a tela engasgar, ele diminui o que desenha e volta quando sobrar. Em um computador sem placa de vídeo, isso levou a tela de 7 para 60 quadros por segundo. A qualidade que você escolheu continua sendo o máximo.
 - **Terminal.** "Roda os testes do projeto", "faz o commit", "liga o servidor": ele roda comandos no PowerShell, no cmd ou no bash, lê o resultado e continua o trabalho, sem precisar do Claude Code. Cada comando aparece inteiro e só roda com o seu clique. Também acha arquivos por padrão, procura texto dentro de um projeto e lê um arquivo grande por partes.

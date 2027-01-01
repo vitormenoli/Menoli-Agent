@@ -48,6 +48,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'permissoes', dica: 'O que eu posso fazer sem perguntar', faz: ajustes('permissoes') },
     ...(pc ? [
       { id: 'revisar', dica: 'Procura erros no código que mudou, sem mexer', faz: noProjeto('revisar') },
+      { id: 'commit', dica: 'Escreve a mensagem e grava o que mudou, com o seu sim', faz: noProjeto('commit') },
       { id: 'iniciar', dica: 'Conhece um projeto de código e escreve o AGENTS.md dele', faz: noProjeto('iniciar') },
       { id: 'agentes', dica: 'Os seus agentes', faz: ajustes('equipe') },
       { id: 'conectores', dica: 'Outros programas ligados a mim', faz: ajustes('conectores') },

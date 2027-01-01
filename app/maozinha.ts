@@ -1,6 +1,7 @@
 import { BrowserWindow, globalShortcut, screen } from 'electron';
 import { join } from 'node:path';
 import { MINI_VAZIA, type EstadoMini } from '../nucleo/mini';
+import { JANELINHAS } from './janelinhas';
 
 type Corpo = Pick<EstadoMini, 'forma' | 'pecas' | 'cor'>;
 
@@ -183,7 +184,7 @@ export class Maozinha {
   private nova(ancora: string, o: Electron.BrowserWindowConstructorOptions): BrowserWindow {
     const j = new BrowserWindow({
       ...janelinha, ...o, ...(process.platform === 'win32' ? { type: 'toolbar' } : {}),
-      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteMaozinha.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false },
+      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteMaozinha.cjs'), partition: JANELINHAS, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, backgroundThrottling: false },
     });
     if (this.fotos) j.setContentProtection(true);
     j.webContents.on('will-navigate', (e) => e.preventDefault());

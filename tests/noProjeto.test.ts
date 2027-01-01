@@ -16,6 +16,8 @@ describe('o que é um pedido sobre o código', () => {
   it.each(['revisa as mudanças do projeto', 'Revisa o código que eu mudei', 'confere as minhas alterações antes de commitar', 'revisa o meu último commit', 'faz um code review da minha branch', 'dá uma olhada no que eu mudei no projeto'.replace('no que', 'nas mudanças que').replace('eu mudei no', 'eu fiz no'), 'procura bugs no último commit'])('revisa: %s', (t) => expect(pedidoNoProjeto(t)?.fazer).toBe('revisar'));
   it.each(['cria o AGENTS.md deste projeto', 'escreve o CLAUDE.md', 'atualiza o AGENTS.md do site', 'faz um agents.md para esse projeto'])('inicia: %s', (t) => expect(pedidoNoProjeto(t)?.fazer).toBe('iniciar'));
   it.each(['revisa esse texto', 'revisa as mudanças do contrato', 'revisa o roteiro', 'cria um arquivo claude.md com o texto oi', 'abre o AGENTS.md', 'iniciar o modo live', '/iniciante', 'o que mudou no projeto?', 'faz o commit', 'inicia o cronômetro'])('outra coisa: %s', (t) => expect(pedidoNoProjeto(t)).toBeNull());
+  it.each(['/commit', '/commitar só a página', '/Commit'])('commit: %s', (t) => expect(pedidoNoProjeto(t)?.fazer).toBe('commit'));
+  it.each(['/commits', '/committer'])('não é commit: %s', (t) => expect(pedidoNoProjeto(t)).toBeNull());
   it('o que a pessoa disse vai inteiro, e o Corrigir não vira outra coisa', () => {
     expect(falaDoPedido({ fazer: 'revisar', resto: 'a branch' })).toBe('Revise o que mudou no código deste projeto. a branch');
     expect(interpretar(CORRIJA, new Date())).toBeNull(); expect(pedidoNoProjeto(CORRIJA)).toBeNull(); expect(pedidoDePlano(CORRIJA)).toBeNull();
@@ -38,13 +40,23 @@ describe('o pedido inteiro', () => {
   const resposta = () => saidas.findLast((s) => s.tipo === 'resposta') as Extract<DoServidor, { tipo: 'resposta' }>;
   const montar = (pasta: string, ferramentas = ['criar_arquivo', 'ler_arquivo', 'ver_mudancas']) => {
     const f = (nome: string, extra: Partial<Ferramenta> = {}): Ferramenta => ({ nome, titulo: nome, descricao: '', grupo: 'arquivos', nivel: 'livre', parametros: esquema({ pasta: { type: 'string', description: '' } }), executar: (a) => { fez(nome, a.pasta); return { texto: `feito ${nome}` }; }, ...extra });
-    const todas = [f('criar_arquivo'), f('ler_arquivo', { soLeitura: true }), f('ver_mudancas', { soLeitura: true, naPasta: true })].filter((x) => ferramentas.includes(x.nome));
+    const todas = [f('criar_arquivo'), f('ler_arquivo', { soLeitura: true }), f('ver_mudancas', { soLeitura: true, naPasta: true }), f('gravar_commit', { naPasta: true }), f('rodar_comando')].filter((x) => ferramentas.includes(x.nome));
     assistente = new Assistente({
       deposito, registro: new Registro(todas), emitir: (m: DoServidor) => saidas.push(m), nomeProvedor: (id: string) => id, ...(pasta ? { terminal: { pasta: () => pasta } } : {}),
       provedor: () => ({ passo: async (p: PedidoPasso) => { pedidos.push({ ...p, mensagens: [...p.mensagens] }); const r = roda(pedidos.length); if (r.texto) p.aoTexto(r.texto); return r; } }) as never,
     } as never);
   };
   beforeEach(() => { fez.mockClear(); saidas = []; pedidos = []; deposito = new Deposito(); deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', autonomo: 'tudo' }); }); });
+
+  it('commit só lê o código e grava, e recusa outra ação', async () => {
+    montar('/site', ['criar_arquivo', 'ler_arquivo', 'ver_mudancas', 'gravar_commit', 'rodar_comando']);
+    roda = (n) => (n === 1 ? chamar('ver_mudancas') : n === 2 ? chamar('rodar_comando') : n === 3 ? chamar('gravar_commit') : dizer('Gravei "Arruma", com 1 arquivo.'));
+    await assistente.falar('a', '/commit');
+    expect(pedidos[0]!.ferramentas.map((f) => f.nome)).toEqual(['ler_arquivo', 'ver_mudancas', 'gravar_commit']);
+    expect(JSON.stringify(pedidos[0])).toContain('A pessoa quer um commit');
+    expect(fez.mock.calls).toEqual([['ver_mudancas', '/site'], ['gravar_commit', '/site']]);
+    expect(resposta().plano).toBeUndefined();
+  });
 
   it('revisar olha a pasta certa, não muda nada e oferece corrigir', async () => {
     montar('/site');
