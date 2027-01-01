@@ -79,6 +79,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\barquivos?\b.*\b(?:pesad\w+|maiores|grandes)\b/, 'arquivos_grandes'],
   // Frases do dia a dia que não têm nenhuma palavra da ferramenta.
   [/\b(?:quero|queria|preciso|pretendo|planejo|me ajuda a)\b.*\b(?:ate (?:o |a |no )?(?:fim|final|meio) d\w+|ate (?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)|(?:n?ess[ae]|n?est[ae]|ate o fim do|ate o) ano|ano que vem|em \d+ (?:mes|meses|semanas))\b|\bminhas? metas?\b/, 'criar_objetivo'],
+  [/\b(?:(?:es)?t(?:ou|o|amos)|ando|andei) gastando\b|\b(?:de peso|quilos|kg|emagreci|engordei)\b/, 'caderno'],
   [/\b(?:voce|vc|menoli|seu|sua)\b.*\b(?:diagnostico|funcionando|configurad[oa])\b|\b(?:diagnostico|funcionando|configurad[oa])\b.*\b(?:voce|vc|menoli|em ti)\b/, 'diagnostico_menoli'],
   [/\bo que (?:mais )?(?:eu )?(?:falta|tenho|preciso|devo)\b.*\bfazer\b/, 'listar_tarefas meu_dia'],
   [/\bquando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)\b|\b(?:sempre que|toda vez que)\b/, 'salvar_rotina'],
