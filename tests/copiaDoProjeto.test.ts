@@ -74,6 +74,24 @@ describe('a cópia do projeto para um agente', () => {
     expect(readFileSync(join(d.pasta, '.env'), 'utf8')).toBe('CHAVE=1\n');
   });
 
+  it('a cópia que um programa não deixou apagar sai na próxima, e só ela', async () => {
+    let preso = true;
+    const c = new CopiasDoProjeto(undefined, async (raiz) => { if (preso && raiz.endsWith('ana-1')) throw new Error('EBUSY'); rmSync(raiz, { recursive: true, force: true }); });
+    const casa = join(p, '.menoli', 'copias'), a = await c.criar(p, 'Ana');
+    por(a.pasta, 'src/conta.js', 'exports.soma = (a, b) => a + b;\n');
+    expect(await a.guardar('Ana: soma')).toContain('porque algum programa está usando ela');
+    // Uma pasta que a pessoa pôs ali não entra na limpeza.
+    por(casa, 'minha-2/nota.txt', 'guarda');
+    const b = await c.criar(p, 'Beto');
+    expect(existsSync(join(casa, 'ana-1'))).toBe(true);
+    preso = false;
+    const d = await c.criar(p, 'Ana');
+    expect([d.branch, existsSync(join(casa, 'ana-1')), existsSync(b.pasta), existsSync(join(casa, '.sobras'))]).toEqual(['menoli/ana-2', false, true, false]);
+    await d.guardar('x'); await b.guardar('x');
+    expect(readFileSync(join(casa, 'minha-2/nota.txt'), 'utf8')).toBe('guarda');
+    expect(git('show', '--name-only', '--format=', a.branch).trim()).toBe('src/conta.js');
+  });
+
   it('nenhum programa do projeto roda sozinho', async () => {
     const marca = join(base, 'rodou'), gancho = `#!/bin/sh\necho oi > "${marca.replace(/\\/g, '/')}"\n`;
     for (const g of ['post-checkout', 'pre-commit', 'post-commit', 'commit-msg']) { const f = join(p, '.git', 'hooks', g); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, gancho); chmodSync(f, 0o755); }
