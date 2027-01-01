@@ -164,7 +164,7 @@ describe('entende o pedido', () => {
 });
 
 describe('as respostas', () => {
-  const dados = (mais: Partial<Dados> = {}): Dados => ({ config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], rotinas: [], objetivos: [], ronda: rondaPadrao(), cadernos: [], paineis: [], fatos: [], atividades: [], desenhos: [], ...mais }) as Dados;
+  const dados = (mais: Partial<Dados> = {}): Dados => ({ config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], rotinas: [], objetivos: [], ronda: rondaPadrao(), sozinho: { teto: 0.8 }, cadernos: [], paineis: [], fatos: [], atividades: [], desenhos: [], ...mais }) as Dados;
   const rodar = async (nome: string, args: Record<string, string>, o: { diario?: Diario; d?: Dados; h?: Date; existe?: boolean; ligado?: boolean; alerta?: string; salvou?: boolean; vezes?: number } = {}): Promise<Resultado> => {
     const f = ferramentasDeDiario({ diario: o.diario ?? cheio(), existe: o.existe ?? true, ligado: () => o.ligado ?? true, alerta: async () => o.alerta ?? '', salvar: async () => o.salvou ?? true }).find((x) => x.nome === nome)!;
     const ctx = { deposito: { ler: () => o.d ?? dados(), lembrancas: { todas: () => [] } }, agora: () => o.h ?? new Date(em(30, 10, 25)), origem: 'comando', pedido: '', sinal: new AbortController().signal, conversa: 1 } as unknown as Contexto;
