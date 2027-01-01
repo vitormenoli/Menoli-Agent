@@ -6,6 +6,7 @@ import { Agentes, agentesDoDisco, configDoAgente, falouDoAgente, guardarAgente, 
 import { Assistente } from '../nucleo/assistente';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
+import { agenteSoPrometido, naoChamei } from '../nucleo/disseQueFez';
 import { esquema } from '../nucleo/esquema';
 import { ferramentasDosAgentes, pediuCopia, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
 import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
@@ -259,6 +260,40 @@ describe('pela conversa e pelos cliques', () => {
     await espera(() => m.fim.length === 1);
     expect(c.saiu.filter((x) => x.tipo === 'relatorio')).toMatchObject([{ texto: 'O site está bom assim.' }]);
   });
+  // A primeira resposta é de uma IA local de verdade, que só tinha usado ver_agentes.
+  const PROMETEU = 'Mandi pro Revisor, pra consertar o dobro.js em uma cópia separada do projeto. Vou esperar o resultado voltar.';
+  const PEDIU = 'manda o Revisor consertar o dobro.js em uma cópia separada do projeto, e me conta';
+  it('disse que mandou sem mandar: o app cobra, e aí ela manda', async () => {
+    const m = montar(async () => passo('Consertei.'));
+    m.criar();
+    const lidas: string[] = [];
+    const c = conversa(m, (vez, p) => {
+      lidas.push(JSON.stringify(p.mensagens.at(-1)));
+      return vez === 0 ? passo('', ['ver_agentes', {}]) : vez === 1 ? passo(PROMETEU) : vez === 2 ? passo('', ['chamar_agente', { agente: 'o revisor', pedido: 'conserta o dobro.js' }]) : passo('Mandei para o Revisor.');
+    });
+    await c.a.falar('1', PEDIU);
+    expect(lidas[2]).toContain('Revisor não foi chamado neste pedido');
+    await espera(() => m.fim.length === 1);
+    const dita = c.saiu.flatMap((x) => (x.tipo === 'resposta' ? [x.texto] : [])).at(-1);
+    expect(dita).toBe(PROMETEU);
+  });
+  it.each(['Já mandei para o Revisor, pode deixar.', 'OK', ''])('se insiste sem mandar (%s), a pessoa fica sabendo', async (insiste) => {
+    const m = montar(async () => passo('Consertei.'));
+    m.criar();
+    const c = conversa(m, (vez) => (vez === 0 ? passo('', ['ver_agentes', {}]) : vez === 1 ? passo(PROMETEU) : passo(insiste)));
+    await c.a.falar('1', PEDIU);
+    expect(c.saiu.flatMap((x) => (x.tipo === 'resposta' ? [x.texto] : [])).at(-1)).toBe(`${PROMETEU}\n\n${naoChamei('Revisor')}`);
+    expect(m.pedidos).toHaveLength(0);
+  });
+  it.each([
+    ['Mandei a Ana e o Beto.', 'manda a Ana ver o site e o Beto ver o preço', ['Ana'], 'Beto'],
+    ['Chamei a Ana.', 'chama a Ana para ver o site', ['Ana'], ''],
+    ['Não mandei para o Beto: falta a pasta.', 'manda o Beto ver o site', [], ''],
+    ['O Beto pode fazer isso. Quer que eu mande?', 'manda o Beto ver o site', [], ''],
+    ['Mandei o Beto ver o site ontem.', 'quando você mandou o Beto ver o site?', [], ''],
+    ['Mandei para o Betone.', 'manda o Beto ver o site', [], ''],
+    ['Mandei o e-mail para o Beto.', 'escreve um e-mail', [], ''],
+  ])('só prometeu? %s', (r, p, chamados, quem) => expect(agenteSoPrometido(r, p, ['Ana', 'Beto'], new Set(chamados.map((x) => x.toLowerCase())))).toBe(quem));
   it('em uma cópia: trabalha nela, e o relatório diz onde ficou', async () => {
     const guardou: string[] = [];
     const m = montar((_p, vez) => (vez === 0 ? passo('', ['rodar_comando', { comando: 'type /projeto/a.js', pasta: '/projeto' }], ['rodar_comando', { comando: 'npm test', pasta: '/projeto' }]) : passo('A soma está certa agora.')), { autonomo: 'tudo' },

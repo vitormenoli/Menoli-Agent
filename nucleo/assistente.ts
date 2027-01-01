@@ -1,5 +1,5 @@
 import { AVISA_ANTES, falarQuando, proximaVez } from './datas';
-import { interpretarAgentes, type TrabalhoDeAgente } from './agentes';
+import { acharAgente, interpretarAgentes, type TrabalhoDeAgente } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco, type Fonte } from './internet';
 import type { ComandoDoProjeto } from './comandosDoProjeto';
@@ -8,7 +8,7 @@ import { MESMA_CASA } from './ajustes';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
-import { afirmouQueFez, contouQueRodou, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
+import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
@@ -1045,6 +1045,9 @@ export class Assistente {
     /** Alguma ferramenta que muda coisas funcionou. Ler não conta. */
     let mudou = false;
     let soLeu = false;
+    /** Os agentes que começaram a trabalhar neste pedido, e o que ela disse que mandou sem mandar. */
+    const chamados = new Set<string>();
+    let prometido = '';
     let falhou = false;
     /** O texto da última ferramenta que deu certo, para quando a IA age e não diz nada. */
     let feito = '';
@@ -1073,6 +1076,7 @@ export class Assistente {
       naosAntes = turno.negadas.length;
       [n, fala, feito, dito, ultima, iguais, voltas, encolhidas, aberturas, marcacoes] = [0, '', '', null, '', 0, 0, 0, 0, 0];
       agiu = mudou = soLeu = falhou = cobrei = direto = false;
+      prometido = '';
       ultimaConferencia = null;
       erros.clear();
       return true;
@@ -1096,6 +1100,15 @@ export class Assistente {
           continue;
         }
         if (turno.solto && n === 0 && NAO_ERA_COMIGO.test(fala)) return { texto: '', calado: true };
+        // "Mandei para o Beto", sem chamar o Beto: a pessoa ficaria esperando um relatório que não vem.
+        const promessa = dito === null && !turno.solto && !turno.erro && !turno.plano && !turno.negadas.length && n < passos - 1 && !this.d.agente && abertas.some((f) => f.nome === 'chamar_agente') ? agenteSoPrometido(fala, texto, this.d.deposito.ler().agentes.map((a) => a.nome), chamados) : '';
+        if (promessa) {
+          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: chameDeVerdade(promessa) });
+          prometido = promessa;
+          dito = fala;
+          fala = '';
+          continue;
+        }
         // Os modelos pequenos às vezes dizem "pronto, mudei" sem mudar nada. O app sabe, e dá mais uma chance.
         // Com um anexo, "arruma isso" é sobre o texto, e a resposta já é o que foi pedido.
         if (dito === null && !agiu && !turno.solto && !turno.erro && !turno.plano && disseQueFez(fala, turno.anexos.length || turno.imagens.length ? '' : texto)) {
@@ -1131,7 +1144,7 @@ export class Assistente {
         }
         let final = fala || feito || 'Fiquei sem resposta para isso.';
         if (dito !== null) {
-          const falta = soLeu && !mudou ? (!fala.trim() || disseQueSalvou(fala, '') || disseQueFez(fala, '') ? SO_LI : fala.trim()) : contouQueRodou(dito, texto) ? depoisDeRodar(fala || feito, texto, mudou) : !agiu && afirmouQueFez(dito) && /^\(?ok\b/i.test(fala.trim()) ? NAO_FIZ : depoisDeConferir(fala, texto, agiu, falhou);
+          const falta = prometido && !chamados.has(normalizar(prometido)) ? depoisDeCobrarAgente(fala, texto, prometido) : soLeu && !mudou ? (!fala.trim() || disseQueSalvou(fala, '') || disseQueFez(fala, '') ? SO_LI : fala.trim()) : contouQueRodou(dito, texto) ? depoisDeRodar(fala || feito, texto, mudou) : !agiu && afirmouQueFez(dito) && /^\(?ok\b/i.test(fala.trim()) ? NAO_FIZ : depoisDeConferir(fala, texto, agiu, falhou);
           final = falta ? `${dito}\n\n${falta}` : dito;
           if (falta && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
         }
@@ -1175,6 +1188,7 @@ export class Assistente {
         if (turno.controle.signal.aborted) return null;
         if (c.nome !== MARCAR_ETAPAS) agiu = true;
         falhou ||= r.erro;
+        if (!r.erro && c.nome === 'chamar_agente') chamados.add(normalizar(acharAgente(this.d.deposito.ler().agentes, String((c.args as { agente?: unknown } | null)?.agente ?? ''))?.nome ?? ''));
         mudou ||= !r.erro && !pedida?.soLeitura && c.nome !== MARCAR_ETAPAS;
         if (!r.erro && !r.externo && c.nome !== MARCAR_ETAPAS) feito = (r.fala ?? r.texto).trim().slice(0, 600);
         somarUso(uso, r.uso);
