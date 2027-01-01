@@ -295,7 +295,7 @@ const QUEM = '(?:(?:o |um |meu |nosso )?(?:modo )?interprete)';
 const DE = '(?: (?:(?:de|entre|em) portugues (?:e|para o|para|pro)|de|do|em|para o|para|pro|pra|no) (?<lingua>\\p{L}+))?';
 const FIM = '(?: (?:agora|aqui|pra mim|para mim|pra gente|para a gente|por favor|na hora|ao vivo|em voz alta|entre (?:a gente|nos|nos dois)))*';
 const LIGA = new RegExp(`^(?:pode )?(?:(?:liga|ligue|ligar|ativa|ative|ativar|abre|abra|abrir|comeca|comece|comecar|inicia|inicie|quero|preciso de|preciso do|chama|usa|use|seja|ser|vira|vire|faz|faca|entra no|entre no|me serve de|trabalha como|funciona como) (?:de )?)?${QUEM}${DE}${FIM}$`, 'u');
-const CONVERSA = new RegExp(`^(?:pode )?(?:traduz|traduza|traduzir|interpreta|interprete|interpretar) (?:(?:a )?(?:nossa|minha) conversa|(?:a |essa |esta )?conversa(?= (?:com|entre)))(?: (?:com|entre) (?:ele|ela|eles|elas|a gente|nos dois|nos|(?:o |a |um |uma |meu |minha )?[\\p{L}]+))?${DE}${FIM}$`, 'u');
+const CONVERSA = new RegExp(`^(?:pode )?(?:traduz|traduza|traduzir|interpreta|interprete|interpretar) (?:(?:a )?(?:nossa|minha) conversa|(?:a |essa |esta )?conversa(?= (?:com|entre)))(?: (?:com|entre) (?:ele|ela|eles|elas|a gente|nos dois|nos|(?:o |a |um |uma |meu |minha )?(?<quem>[\\p{L}]+)))?${DE}${FIM}$`, 'u');
 const COM_ALGUEM = /^(?:(?:eu )?(?:quero|preciso|vou|queria|tenho que|me ajuda a|me ajude a)) (?:conversar|falar|negociar) (?:com|em) (?:(?:um|uma|uns|o|a|meu|minha|alguem|ele|ela|[\p{L}]+) ){0,4}?(?:que (?:so )?fala |em |de )?(?<lingua>\p{L}+)(?: e (?:voce|vc) (?:traduz|traduza|vai traduzindo|interpreta))$/u;
 const PARA = new RegExp(`^(?:pode )?(?:para|pare|parar|encerra|encerre|encerrar|desliga|desligue|desligar|fecha|feche|fechar|termina|termine|terminar|acaba com|chega de|sai do|desativa) (?:de )?${QUEM}$|^(?:para|pare) de (?:traduzir|interpretar)(?: (?:a |nossa |a nossa |essa )?conversa)?$`);
 
@@ -311,7 +311,9 @@ export function interpretarInterprete(texto: string): PedidoDeInterprete | null 
   if (/interprete|conversa/.test(n) && PARA.test(n)) return { acao: 'legenda', args: { fazer: 'desligar' } };
   const m = LIGA.exec(n) ?? CONVERSA.exec(n) ?? COM_ALGUEM.exec(n);
   if (!m) return null;
-  const dita = m.groups?.lingua;
+  const quem = m.groups?.quem;
+  // "com um alemão" já diz a língua.
+  const dita = m.groups?.lingua ?? (quem && lerLingua(quem) ? quem : undefined);
   // "intérprete de libras" e "traduz a conversa do grupo" não são isto, a não ser que a palavra seja uma língua.
   if (dita && !lerLingua(dita)) return null;
   return { acao: 'legenda', args: { fazer: 'intérprete', ...(dita ? { lingua: dita } : {}) } };

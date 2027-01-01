@@ -67,7 +67,8 @@ export class SomAoVivo {
     this.linha = null;
     this.fonte?.fechar();
     this.fonte = null;
-    void this.ctx?.close();
+    // O microfone já pode ter fechado este som ao sair.
+    void this.ctx?.close().catch(() => undefined);
     this.ctx = null;
   }
 

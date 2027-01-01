@@ -27,7 +27,7 @@ function porqueNao(): string {
   if (gravando({ gravacao: r.gravacao ?? undefined })) return 'O modo gravação está ligado. Diga "terminei de gravar" e peça de novo.';
   if (r.ditado?.ligado) return 'O ditado está ligado. Pare ele e peça de novo.';
   if (['anotando', 'pausada', 'fechando'].includes(r.reuniao?.etapa ?? '')) return 'Estou anotando uma reunião. Termine ela e peça de novo.';
-  if (r.interprete.etapa === 'ligado') return 'O intérprete está ligado. Encerre ele e peça de novo.';
+  if (r.interprete?.etapa === 'ligado') return 'O intérprete está ligado. Encerre ele e peça de novo.';
   if (r.jogo?.ligado) return 'O modo jogo está ligado. Desligue ele e peça de novo.';
   return teleprompter ? 'Feche o teleprompter e peça de novo.' : '';
 }

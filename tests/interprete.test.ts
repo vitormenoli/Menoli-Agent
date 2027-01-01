@@ -172,7 +172,7 @@ describe('a conversa', () => {
 
 describe('pedidos', () => {
   const acao = (t: string) => { const r = interpretar(t, new Date(2027, 0, 1, 12)); return r && 'acao' in r ? { acao: r.acao, args: r.args } : r; };
-  it.each([['seja meu intérprete de inglês', 'ingles'], ['liga o intérprete de espanhol, por favor', 'espanhol'], ['modo intérprete em francês', 'frances'], ['intérprete de português e alemão', 'alemao'], ['vira meu intérprete de italiano', 'italiano'],
+  it.each([['seja meu intérprete de inglês', 'ingles'], ['liga o intérprete de espanhol, por favor', 'espanhol'], ['modo intérprete em francês', 'frances'], ['intérprete de português e alemão', 'alemao'], ['traduz minha conversa com um alemão', 'alemao'], ['traduz a conversa com uma americana', 'americana'], ['vira meu intérprete de italiano', 'italiano'],
     ['traduz a nossa conversa para o inglês', 'ingles'], ['traduz a conversa com ele pro russo', 'russo'], ['quero conversar com um cliente que fala inglês e você traduz', 'ingles'], ['preciso falar com uma pessoa em espanhol e você vai traduzindo', 'espanhol']])('"%s" abre o cartão', (t, lingua) => expect(acao(t)).toEqual({ acao: 'legenda', args: { fazer: 'intérprete', lingua } }));
   it.each(['modo intérprete', 'liga o intérprete', 'abre o intérprete pra mim', 'traduz a nossa conversa'])('"%s" abre com a língua da última vez', (t) => expect(acao(t)).toEqual({ acao: 'legenda', args: { fazer: 'intérprete' } }));
   it.each(['para o intérprete', 'encerra o intérprete', 'desliga o modo intérprete', 'para de traduzir a conversa'])('"%s" encerra', (t) => expect(acao(t)).toEqual({ acao: 'legenda', args: { fazer: 'desligar' } }));

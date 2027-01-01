@@ -139,6 +139,8 @@ const PEDIDOS: string[][] = [
   ['faz uns shorts da live de ontem', 'fazer_cortes'],
   ['pega as melhores partes desse vídeo e faz cortes pro TikTok', 'fazer_cortes'],
   ['faz a legenda desse vídeo em inglês', 'fala_do_video'],
+  ['seja meu intérprete de inglês com esse hóspede', 'legenda'],
+  ['vou conversar com um alemão, traduz pra nós dois', 'legenda'],
   ['me dá títulos e descrição pro vídeo que eu gravei hoje', 'fala_do_video'],
   ['em que parte da live eu falei de docker', 'fala_do_video'],
   ['transcreve esse áudio que o cliente mandou', 'fala_do_video'],

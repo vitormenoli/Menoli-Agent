@@ -18,14 +18,14 @@ function Pedido() {
   const [comVoz, setComVoz] = useState(true);
   const [abrindo, setAbrindo] = useState(false);
   const [erro, setErro] = useState('');
-  useEffect(() => setLingua(pedida), [pedida]);
+  useEffect(() => { setLingua(pedida); }, [pedida]);
   const nao = mutado ? 'O microfone está no mudo. Ligue ele no alto da tela.' : destino ? '' : 'Para traduzir eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.';
   const comecar = async () => { setAbrindo(true); setErro(await comecarInterprete(lingua, comVoz, destino!.id)); setAbrindo(false); };
   return (
     <Veu aoSair={parar}>
       <section className="confirmar pedir-interprete" role="dialog" aria-modal="true" aria-labelledby="int-t">
         <h2 id="int-t">Intérprete</h2>
-        <p className="aprender-texto">Você fala português, a outra pessoa fala a língua dela, e eu digo a tradução em voz alta para cada um. Escuto aqui no seu PC e não guardo nada: nem o som, nem o texto.</p>
+        <p className="aprender-texto">Você fala português, a outra pessoa fala a língua dela, e eu digo a tradução em voz alta para cada um. Escuto aqui no seu PC e não guardo nada: nem o som, nem o texto. Posso ouvir um número errado, então confira preço e horário na tela.</p>
         <label className="lingua-da-outra"><span>A outra pessoa fala</span>
           <select value={lingua} onChange={(e) => setLingua(e.target.value as CodigoDeLingua)}>{LINGUAS.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select>
         </label>
@@ -69,7 +69,7 @@ function Conversa() {
   useEffect(() => { const l = lista.current; if (l && colado.current) l.scrollTop = l.scrollHeight; }, [c.falas]);
   const nome = nomeDaLingua(e.lingua);
   const ultima = c.falas.findLast((f) => f.traducao);
-  const estado = mudo ? 'O microfone está no mudo' : e.pausado ? 'Pausado' : falando ? 'Falando a tradução' : c.falando || c.ouvindo ? 'Ouvindo' : c.traduzindo ? 'Traduzindo' : 'Podem falar';
+  const estado = mudo ? 'O microfone está no mudo' : e.pausado ? 'Pausado' : falando ? (c.falas.length ? 'Falando a tradução' : 'Avisando a outra pessoa') : c.falando || c.ouvindo ? 'Ouvindo' : c.traduzindo ? 'Traduzindo' : 'Podem falar';
   const copiar = () => void navigator.clipboard.writeText(conversaEmTexto(c.falas, e.lingua)).then(() => recado('Copiado', 'A conversa está na área de transferência.', 'ok'), () => recado('Intérprete', 'Não consegui copiar.', 'erro'));
   return (
     <section className="interprete" role="region" aria-label={`Intérprete de português e ${nome}`}>

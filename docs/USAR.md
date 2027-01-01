@@ -51,6 +51,7 @@
 | "põe o Discord do lado esquerdo", "minimiza tudo" | Arruma as janelas, e "desfaz" volta |
 | "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
 | "começa o ditado", "escreve o que eu falar" | Escreve a sua fala no programa que estiver na frente: veja [Ditado](#ditado) |
+| "seja meu intérprete de inglês", "traduz minha conversa com um alemão" | Ouve os dois e diz a tradução em voz alta para cada um: veja [Intérprete](#intérprete) |
 | "me avisa quando o render terminar" | Fala quando o render, o download ou o programa acabar |
 | "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca pelo nome, só onde você liberou |
@@ -268,7 +269,22 @@ Diga "liga a legenda", "legenda esse vídeo" ou "traduz o que ele está falando"
 
 A legenda fica por cima dos outros programas, até de vídeo em tela cheia, e o mouse passa por ela. No navegador, ela aparece só na página do Menoli. Para mudar, diga "legenda em cima", "legenda embaixo", "legenda maior", "legenda no outro monitor" ou use **Configurações**, na aba **Tela**. Para parar, diga "desliga a legenda" ou clique em **Parar** na faixa. Fechar a janela do Menoli não para: ela continua na tela, e o menu do ícone perto do relógio tem **Desligar a legenda**.
 
-Ele escreve no idioma do vídeo e entende 25 línguas europeias, como inglês, espanhol, francês e alemão. Japonês, chinês e coreano não. Música com letra e várias pessoas falando juntas costumam sair erradas. Depois de uma hora sem ninguém falar, ela desliga sozinha. Não funciona junto com a anotação de reunião.
+Ele escreve no idioma do vídeo e entende 25 línguas europeias, como inglês, espanhol, francês e alemão. Japonês, chinês e coreano não. Música com letra e várias pessoas falando juntas costumam sair erradas. Depois de uma hora sem ninguém falar, ela desliga sozinha. Não funciona junto com a anotação de reunião nem com o intérprete.
+
+### Intérprete
+
+Para conversar com quem fala outra língua. Diga "seja meu intérprete de inglês", "traduz minha conversa com um alemão" ou "liga o intérprete". Aparece um cartão, e o microfone só abre quando você clica em **Começar**. Ele avisa a outra pessoa, na língua dela, e daí cada um fala normalmente. Depois de uma pausa, ele diz a tradução em voz alta: o que você falou, na língua dela; o que ela falou, em português.
+
+- **Na tela:** duas colunas, a sua e a da outra pessoa, com o que foi dito e a tradução. **Repetir** fala a última de novo, e **Copiar conversa** leva o texto.
+- **Falando:** "Menoli, espera um pouco" pausa e "Menoli, pode parar" encerra. Pausado, ele não ouve nada: para voltar, clique em **Continuar**.
+- **Ele trocou quem falou?** Clique em **Isso era português** (ou na outra língua) e ele traduz de novo no outro sentido.
+- **Sem voz:** desligue no cartão ou no botão **Voz ligada**, e a tradução aparece só na tela.
+
+Ele ouve e fala 23 línguas, além do português: inglês, espanhol, francês, italiano, alemão, holandês, polonês, russo, ucraniano, búlgaro, grego, romeno, tcheco, eslovaco, esloveno, croata, húngaro, finlandês, sueco, dinamarquês, estoniano, letão e lituano. Japonês, chinês, coreano, árabe e turco não.
+
+A escuta e a voz rodam neste PC, e precisam das vozes baixadas na aba **Voz**. Só o texto de cada frase vai para a IA em uso, e o cartão diz qual é. Nada é guardado, nem o som nem o texto: feche e a conversa some. Ele entende errado às vezes, principalmente número: **confira preço e horário na tela**. Não use em consulta médica, contrato ou emergência.
+
+Uma pessoa fala por vez, perto do microfone. Enquanto ele fala, o microfone fica em silêncio para ele não traduzir a si mesmo, então espere ele terminar ou clique em **Parar de falar**. Não funciona junto com a legenda, o ditado ou a anotação de reunião. Depois de meia hora sem ninguém falar, ele encerra sozinho.
 
 ### Controlar com a mão
 

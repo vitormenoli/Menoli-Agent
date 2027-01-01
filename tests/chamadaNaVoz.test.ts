@@ -144,9 +144,9 @@ describe('encerrar', () => {
     controle.pedir('encerra a chamada');
     expect(chamada()).toBeNull();
   });
-  it('uma reunião que começa toma o lugar dela', async () => {
+  it.each([['uma reunião', { reuniao: { etapa: 'anotando' } }], ['um intérprete', { interprete: { etapa: 'ligado' } }]])('%s que começa toma o lugar dela', async (_n, r) => {
     comecarChamada(); await respiro();
-    useEstado.setState((s) => ({ retrato: { ...s.retrato!, reuniao: { etapa: 'anotando' } } as never }));
+    useEstado.setState((s) => ({ retrato: { ...s.retrato!, ...r } as never }));
     await vi.waitFor(() => expect(chamada()).toBeNull(), 2500);
   });
   it('três minutos parada', async () => {

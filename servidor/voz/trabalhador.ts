@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import type { Trecho } from '../../nucleo/midia';
-import { palavrasOuvidas, type Ouvida } from '../../nucleo/ouvidas';
+import { palavrasOuvidas, soltarMoeda, type Ouvida } from '../../nucleo/ouvidas';
 import type { DoTrabalhador, ParaTrabalhador } from './motor';
 
 /** Roda fora da linha principal, porque transcrever e falar ocupam o processador. */
@@ -57,7 +57,7 @@ if (papel === 'ouvir') {
     const fluxo = ouvido.createStream();
     fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
     ouvido.decode(fluxo);
-    return ouvido.getResult(fluxo).text.trim();
+    return soltarMoeda(ouvido.getResult(fluxo).text.trim());
   };
   const comFolga = (ini: number, n: number): Float32Array => {
     const de = Math.max(0, total - guarda.length, ini - 5600);
@@ -126,7 +126,7 @@ if (papel === 'ouvir') {
     fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
     ouvido.decode(fluxo);
     const r = ouvido.getResult(fluxo);
-    return { texto: r.text.trim(), palavras: aoVivo ? [] : palavrasOuvidas(r, de / 16_000) };
+    return { texto: aoVivo ? soltarMoeda(r.text.trim()) : r.text.trim(), palavras: aoVivo ? [] : palavrasOuvidas(r, de / 16_000) };
   };
   porta.on('message', (m: ParaTrabalhador) => {
     if (m.tipo === 'sair') process.exit(0);
