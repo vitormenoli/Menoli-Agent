@@ -10,6 +10,8 @@ import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
 import type { Ronda } from './ronda';
+import type { Presenca } from './fora';
+import type { Adiantar, Adianto } from './adiantar';
 import type { Caderno } from './cadernos';
 import type { Painel } from './paineis';
 import type { Projeto } from './projetos';
@@ -25,7 +27,7 @@ export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
 export type Origem = 'comando' | 'ia' | 'painel';
 export type EstadoNucleo = 'dormindo' | 'ouvindo' | 'pensando' | 'falando' | 'trabalhando' | 'erro';
 
-export interface Tarefa { id: string; texto: string; feita: boolean; criadaEm: string; feitaEm?: string }
+export interface Tarefa { id: string; texto: string; feita: boolean; criadaEm: string; feitaEm?: string; /** O que ele já deixou pronto dela. */ adianto?: Adianto; /** Nasceu de um site, e-mail ou arquivo que ele leu, e não da pessoa. */ deFora?: true }
 export interface Lembrete { id: string; texto: string; quando: string; avisado: boolean; repetir?: 'diario' | 'semanal' | 'mensal'; /** O dia do mês, no mensal. */ noDia?: number; /** Minutos entre um aviso e outro. */ cada?: number; /** Só avisa entre estas horas do dia. */ entre?: [number, number] }
 export interface Compromisso { id: string; titulo: string; inicio: string; /** Minutos antes para avisar. Sem isto, 10. */ avisar?: number; /** Foi marcado para daqui a pouco, e o aviso encurtou sozinho. Ao remarcar, volta ao padrão. */ curto?: true; avisado?: true }
 export interface Nota { id: string; texto: string; criadaEm: string }
@@ -280,6 +282,10 @@ export interface Dados {
   objetivos: Objetivo[];
   /** A olhada geral que ele dá sozinho algumas vezes por dia. */
   ronda: Ronda;
+  /** Trabalhar na lista de tarefas sozinho, com a pessoa longe. */
+  adiantar: Adiantar;
+  /** Quando a pessoa mexeu aqui por último, para contar o que ela perdeu. */
+  presenca: Presenca;
   /** Números que a pessoa anota: gastos, peso, quilômetros. */
   cadernos: Caderno[];
   /** As telas que ela montou, com o que quer ver sempre. */

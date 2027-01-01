@@ -47,6 +47,10 @@ import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
 import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
 import { AJUDANTE_DOS_PAINEIS, CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
 import { AJUDANTE_DA_RONDA } from '../../nucleo/ronda';
+import { AJUDANTE_DA_LISTA, COMO_ADIANTAR } from '../../nucleo/adiantar';
+import { CuidarDaLista } from '../../nucleo/cuidarDaLista';
+import { chegou, estaFora, foraParaTela } from '../../nucleo/fora';
+import { avisoDeFora, ferramentaDeAdiantar, ferramentaDoQueAconteceu } from '../../nucleo/ferramentas/fora';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -146,6 +150,7 @@ class CerebroSimulado implements Provedor {
     await esperar(1100, p.sinal);
     const parte = parteDaPesquisa(p.sistema);
     if (parte) return { texto: parte === 'notas' && ultima?.papel === 'usuario' ? (ultima.texto.match(/\[\d+\](?=:)/g) ?? []).map((n) => `${PESQUISA.notas} ${n}`).join('\n') : PESQUISA[parte], chamadas: [] };
+    if (p.sistema.includes(COMO_ADIANTAR.split('\n')[0]!)) { await esperar(2500, p.sinal); return { texto: ADIANTADO, chamadas: [] }; }
     if (!p.ferramentas.length) return { texto: OPINIOES[/\bplacas?\b/.test(pergunta) ? 'placa' : 'outra'][p.sistema === SISTEMA_DA_COMPARACAO ? 2 : this.segundo ? 1 : 0]!, chamadas: [] };
     if (ultima?.papel === 'usuario' && ultima.imagens?.length) { const t = 'Recebi! Aqui na demonstração eu não tenho uma IA para ver de verdade. No seu PC, eu te conto o que tem na imagem ou no vídeo.'; p.aoTexto(t); return { texto: t, chamadas: [] }; }
     const pedido = p.mensagens.findLastIndex((m) => m.papel === 'usuario');
@@ -165,13 +170,19 @@ class CerebroSimulado implements Provedor {
   }
 }
 
+const TRIPE = 'Três que cabem em R$ 200, com preços de exemplo:\n\n| Tripé | Altura | Peso | Preço |\n|---|---|---|---|\n| Alumínio básico | 1,35 m | 900 g | R$ 89 |\n| Com bolha e suporte de celular | 1,60 m | 1,3 kg | R$ 139 |\n| De mesa, flexível | 30 cm | 350 g | R$ 59 |\n\nPara gravar em pé, o **de 1,60 m** é o único que chega na altura do rosto.\n\nFalta você: escolher e comprar.';
+const ADIANTADO = 'Aqui na demonstração eu não pesquiso de verdade. No seu PC, este espaço traz a parte pronta: o texto escrito, a comparação com preços e endereços, ou o passo a passo.\n\nFalta você: ler, mudar o que quiser e concluir.';
+
 export function ligarDemo(): void {
   const agora = new Date();
   const em = (h: number, m = 0, dias = 0) => new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + dias, h, m).toISOString();
   const deposito = new Deposito();
   deposito.mudar((d) => {
     d.config = juntarConfig(d.config, { cerebro: 'ollama', opiniao: 'gemini', primeiraVez: false, voz: { falar: 'desligado' }, trabalhador: { pastas: ['~/projetos/site'] } });
-    d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
+    d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários', 'Escolher um tripé de até R$ 200'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
+    d.tarefas[3]!.adianto = { estado: 'pronto', em: new Date(+agora - 2 * 3_600_000).toISOString(), texto: TRIPE, deFora: true };
+    // A página abre como se a pessoa tivesse acabado de voltar.
+    d.presenca = { vista: agora.toISOString(), desde: new Date(+agora - 9 * 3_600_000).toISOString(), ate: agora.toISOString() };
     d.compromissos = [{ id: 'c1', titulo: 'Reunião com a equipe', inicio: new Date(+agora + 95 * 60_000).toISOString() }, { id: 'c2', titulo: 'Dentista', inicio: em(9, 30, 1) }];
     d.lembretes = [{ id: 'l1', texto: 'Beber água', quando: new Date(+agora + 25 * 60_000).toISOString(), avisado: false }];
     const daqui = (n: number) => diaLocal(new Date(+agora + n * 86_400_000));
@@ -381,7 +392,7 @@ export function ligarDemo(): void {
       perguntar: async () => { await new Promise((ok) => setTimeout(ok, 1200)); return 'Resposta de mentira, porque isto é a demonstração: terminei a página inicial e agora estou acertando as cores.'; },
     }),
     ferramentaDeOpiniao, ...ferramentasDeVersao({ perguntar: async () => ({ atual: 'de demonstração', nova: null, olhou: true }) }, () => undefined),
-    ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; } }),
+    ...ferramentasDeDiario({ diario, existe: true, ligado: () => true, alerta: async () => '', salvar: async () => { entregar({ tipo: 'retrato', retrato: retrato() }); return true; }, fora: (h) => avisoDeFora({ deposito, fontes: () => retrato() }, h) }),
     ...ferramentasDoCriador(async () => ''), ...ferramentasDeVigia(vigia), ...ferramentasDeGravacao(), ...ferramentasDeJogo(jogo),
     ...ferramentasDaInternet({
       ligada: () => deposito.ler().config.internet, comIa: () => true, abrirPesquisa: () => undefined,
@@ -412,6 +423,7 @@ export function ligarDemo(): void {
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(conversas, (busca) => entregar({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, pasta: async (p) => p, mostrar: () => entregar({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDeObjetivos({ deposito, comIa: () => true, avancar: (id, novidade, externo) => objetivos.avancar(id, novidade, externo), parar: (id) => objetivos.parar(id), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'objetivos' }) }),
     ...ferramentasDaRonda({ deposito, fazer: () => ronda.fazer(), parar: () => ronda.parar(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'ronda' }) }),
+    ferramentaDoQueAconteceu({ deposito, fontes: () => retrato(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'tarefas' }) }), ferramentaDeAdiantar({ deposito, lista: () => lista, mostrar: () => entregar({ tipo: 'acompanhar', ver: 'tarefas' }) }),
     ...ferramentasDePaineis({ deposito, mostrar: (painel) => entregar({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => paineis.atualizar(b), salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) }),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ferramentaDeAcompanhar({ tarefas: () => quadro(retrato()).filter((t) => t.id !== assistente.pedidoDeAgora?.id), mostrar: (ver) => entregar({ tipo: 'acompanhar', ver }), navegador: () => false }),
@@ -464,6 +476,7 @@ export function ligarDemo(): void {
   const objetivos: CuidarDosObjetivos = new CuidarDosObjetivos({ deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado', comIa: () => true, livre: () => false });
   const ronda: CuidarDaRonda = new CuidarDaRonda({ deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado', comIa: () => true, livre: () => false });
   const paineis: CuidarDosPaineis = new CuidarDosPaineis({ deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado', comIa: () => true, livre: () => false });
+  const lista: CuidarDaLista = new CuidarDaLista({ deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado', comIa: () => true, livre: () => false, longe: () => false });
   const andamento = new Andamento({ mudou: () => mandar() });
   conversas.eventos.em('apagou', (id) => andamento.esquecer(id));
   const assistente: Assistente = new Assistente({ deposito, conversas, projetos: { guia: async () => GUIA_DA_DEMO, mudou: () => mandar() }, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: (m) => { andamento.ouvir(m, { cena: 'demo', pedido: assistente.pedidoDeAgora, parou: assistente.parou, passageira: assistente.temporaria, conversa: conversas.aberta?.id, parar: () => assistente.cancelar() }); entregar(m); }, provedor: provedorDaDemo, nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
@@ -506,7 +519,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos, ...paineis.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, paineis: paineisNaTela(d), gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos, ...paineis.trabalhos, ...lista.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: lista.fazendo, fila: lista.naFila }, ...foraParaTela(d.presenca), paineis: paineisNaTela(d), gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -525,9 +538,10 @@ export function ligarDemo(): void {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
       case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); objetivos.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita, m.sempre, lerRespostaDada(m));
-      case 'agente': if (m.fazer === 'parar' && m.id === AJUDANTE_DA_RONDA) { ronda.parar(); return mandar(); } if (m.fazer === 'parar' && m.id === AJUDANTE_DOS_PAINEIS) { paineis.parar(); return; } if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
+      case 'agente': if (m.fazer === 'parar' && m.id === AJUDANTE_DA_RONDA) { ronda.parar(); return mandar(); } if (m.fazer === 'parar' && m.id === AJUDANTE_DOS_PAINEIS) { paineis.parar(); return; } if (m.fazer === 'parar' && m.id === AJUDANTE_DA_LISTA) { lista.parar(); return; } if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();
       case 'painel': { const d = deposito.ler(), p = d.paineis.find((x) => x.id === m.id); if (p) paineis.abriu(p); return entregar({ tipo: 'painel', id: m.id, painel: abrirPainel(d, m.id, m.quando ?? '', new Date(), paineis.buscando) }); }
+      case 'presente': { const h = new Date(); if (m.vi || estaFora(deposito.ler().presenca, h, 50_000)) deposito.mudar((d) => { const nova = chegou(d.presenca, h); d.presenca = m.vi && nova.desde ? { ...nova, visto: true } : nova; }); return; }
       case 'quadro': return mexerNoQuadro(andamento, m, () => quadro(retrato()));
       case 'nova_conversa': return assistente.novaConversa(m.temporaria === true);
       case 'projeto': return void mexerNosProjetos({ deposito, assistente, pasta: async (p) => p, guia: async () => GUIA_DA_DEMO, responder: entregar, emitir: entregar }, m, new Date()).then(mandar);

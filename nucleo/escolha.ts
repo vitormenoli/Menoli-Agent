@@ -246,7 +246,8 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
     // Perto do limite, entram só as que mais combinam: ainda é bem melhor do que recomeçar.
     for (const quantasFortes of falta ? [FORTES, 4, 2] : [0]) {
       const vai = new Set(pelosNomes(p.abertas));
-      const fortes = notas.slice(0, quantasFortes).filter(forte(0.35)).map((x) => x.f);
+      // Quem só combina um pouco enche a lista à toa, e ela recomeça antes da hora. Em modelo local isso custa mais.
+      const fortes = notas.slice(0, quantasFortes).filter(forte(p.local ? 0.45 : 0.4)).map((x) => x.f);
       for (const f of comPares(new Set([...fortes, ...citadas]))) vai.add(f);
       if ([...vai].reduce((s, f) => s + tamanho(f), 0) <= (p.local ? CRESCE_LOCAL : CRESCE)) return separar(vai);
     }

@@ -51,7 +51,7 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
   return [{
     nome: 'usar_tela', titulo: 'Usar a tela com a mãozinha', grupo: 'tela', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo', sigilosa: true,
     descricao: f.celular ? 'Toca, escreve e rola na tela do celular pela pessoa, com ela vendo, em qualquer aplicativo: manda mensagem para alguém pelo nome, preenche, procura, muda uma opção. Use quando o pedido precisa de algo que nenhuma outra ferramenta faz. Mande o pedido inteiro de uma vez no objetivo, com tudo que a pessoa disse. Para só abrir um aplicativo ou site, use as outras.'
-      : 'Mexe no mouse e no teclado pela pessoa, com ela vendo: clica, preenche, navega em sites, usa qualquer programa e joga. Use quando o pedido precisa de algo na tela que nenhuma outra ferramenta faz. Mande o pedido inteiro de uma vez no objetivo, com tudo que a pessoa disse. Para só abrir programa, site ou pesquisa, ou arrumar janelas, use as outras.',
+      : 'Mexe no mouse e no teclado pela pessoa, com ela vendo: clica, preenche, navega em sites, usa qualquer programa e joga. Use só para o que nenhuma outra ferramenta faz na tela. Mande o pedido inteiro de uma vez no objetivo, com tudo que a pessoa disse. Para abrir programa, site ou pesquisa, ou arrumar janelas, use as outras.',
     parametros: esquema({ objetivo: { type: 'string', description: 'O que deve estar feito no fim, com todos os detalhes que a pessoa deu', maxLength: 1500 } }, ['objetivo']),
     liberada: (_a, c, { pedido }) => c.usarTela && pediuMaozinha(pedido),
     // A primeira vez pergunta sempre, até com "Permitir tudo": é o mouse e o teclado da pessoa.

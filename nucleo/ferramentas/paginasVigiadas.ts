@@ -105,10 +105,10 @@ export class PaginasVigiadas {
 }
 
 /** O que a tela mostra. O texto da página fica no servidor. */
-export interface PaginaNaTela { nome: string; id: string; url: string; texto: string }
+export interface PaginaNaTela { nome: string; id: string; url: string; texto: string; /** O último aviso que ela deu. */ avisou?: { texto: string; quando: string } }
 const comMaiuscula = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export const paginasNaTela = (l: readonly PaginaVigiada[]): PaginaNaTela[] => l.map((p) => ({
-  id: p.id, nome: p.nome, url: p.url,
+  id: p.id, nome: p.nome, url: p.url, ...(p.ultimoAviso ? { avisou: p.ultimoAviso } : {}),
   texto: p.parada === 'cumprida' ? p.ultimoAviso?.texto ?? 'Chegou no que você queria.' : p.parada ? `Parei: não consegui ler. ${p.motivo ?? ''}`.trim() : `${p.espera === 'preco' && p.preco ? `${falarPreco(p.preco)} agora. ` : ''}${comMaiuscula(`aviso ${esperaDita(p)}`)}${p.falhas ? '. A última leitura falhou, vou tentar de novo' : ''}`,
 }));
 export const falarPagina = (p: PaginaVigiada): string => (p.parada === 'cumprida' ? `${p.nome}, que já chegou no que você queria` : p.parada ? `${p.nome}, mas parei porque não consegui ler` : `${p.nome}, ${esperaDita(p)}${p.espera === 'preco' && p.preco ? ` (agora ${falarPreco(p.preco)})` : ''}`);
