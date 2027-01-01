@@ -91,9 +91,10 @@ describe('na conversa', () => {
     const m = montar([]);
     await m.fala('combinei com a Ana de mandar o orçamento até sexta');
     await m.fala('o aniversário da Ana é 12 de março');
+    await m.fala('falei com a Ana ontem sobre o contrato');
     expect(m.lista()).toHaveLength(1);
     const r = await m.fala('o que eu combinei com a Ana?');
-    expect(r).toContain('mandar o orçamento, até sexta'); expect(r).toContain('12 de março, faltam 70 dias');
+    expect(r).toContain('mandar o orçamento, até sexta'); expect(r).toContain('12 de março, faltam 70 dias'); expect(r).toContain('Última conversa, ontem: o contrato.');
     await m.fala('cumpri o combinado com a Ana'); expect(m.lista()[0]!.combinados[0]!.feitoEm).toBeTruthy();
     await m.fala('esquece a Ana'); expect(m.lista()).toHaveLength(0);
     await m.fala('desfaz'); expect(m.lista()).toMatchObject([{ nome: 'Ana', aniversario: { dia: 12, mes: 3 } }]);

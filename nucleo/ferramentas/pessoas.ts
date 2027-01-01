@@ -120,7 +120,7 @@ export function ferramentasDePessoas({ deposito, mostrar }: PartesDasPessoas): F
       }
       if (fazer === 'combinado' || fazer === 'conversa') {
         if (!texto) throw new ErroFerramenta(fazer === 'combinado' ? 'O que ficou combinado?' : 'Sobre o que vocês conversaram?');
-        const prazo = a.ate ? extrairQuando(String(a.ate), agora)?.quando ?? (/^\d{4}-\d{2}-\d{2}/.test(String(a.ate)) ? new Date(`${String(a.ate).slice(0, 10)}T00:00`) : undefined) : undefined;
+        const prazo = a.ate ? /^ontem$/i.test(String(a.ate).trim()) ? new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 1, 12) : extrairQuando(String(a.ate), agora)?.quando ?? (/^\d{4}-\d{2}-\d{2}/.test(String(a.ate)) ? new Date(`${String(a.ate).slice(0, 10)}T00:00`) : undefined) : undefined;
         if (a.ate && (!prazo || Number.isNaN(+prazo))) throw new ErroFerramenta('Não entendi o dia. Diga, por exemplo, "sexta" ou "12/03".');
         if (fazer === 'combinado') {
           const c = { ...separarPrazo(texto, agora), ...(prazo ? { ate: diaIso(prazo) } : {}) }, de = a.de === 'ela' ? 'ela' as const : 'eu' as const;
