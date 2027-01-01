@@ -23,13 +23,16 @@ export const PARAMETROS_DA_PERGUNTA = esquema({
 const cortar = (t: string, max: number): string => (t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t);
 const MARCA = /^(?:[-*•]|\[[ x]?\]|\(?\d{1,2}[.)]|[a-f]\))\s+/i;
 /** O app já oferece as duas: a resposta livre e deixar a IA decidir. */
-const SOBRA = /^(?:outr[ao]s?|nenhuma(?: das anteriores)?|outra (?:opcao|resposta)|voce (?:escolhe|decide))$/;
+const SOBRA = /^(?:outr[ao]s?|nenhuma(?: das anteriores)?|outra (?:opcao|resposta)|(?:qualquer )?outra coisa(?: que .{1,40})?|voce (?:escolhe|decide))$/;
 
 /** Uma opção por linha. Alguns modelos mandam a lista como JSON, ou tudo na mesma linha. */
 export function lerOpcoes(texto: string): Opcao[] {
   let linhas = texto.replace(/\\n/g, '\n').split('\n');
   if (/^\s*\[\s*"/.test(texto)) try { const l: unknown = JSON.parse(texto); if (Array.isArray(l)) linhas = l.filter((x): x is string => typeof x === 'string'); } catch { /* não era JSON */ }
   if (linhas.filter((l) => l.trim()).length === 1) linhas = (linhas.find((l) => l.trim()) ?? '').split(/\s*[;|]\s*/);
+  // Uma IA pequena repete a pergunta na primeira linha, e ela virava um botão.
+  const cheias = linhas.filter((l) => l.trim());
+  if (cheias.length > 2 && /\?\W*$/.test(cheias[0]!) && !cheias.slice(1).some((l) => /\?\W*$/.test(l))) linhas = cheias.slice(1);
   const vistas = new Set<string>();
   const opcoes: Opcao[] = [];
   for (const linha of linhas) {

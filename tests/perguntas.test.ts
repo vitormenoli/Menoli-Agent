@@ -27,6 +27,11 @@ describe('as opções que a IA manda', () => {
     expect(nomes('Azul\nazul\nOutra\nOutra opção\nVocê decide\nVerde')).toEqual(['Azul', 'Verde']);
     expect(nomes('a1\na2\na3\na4\na5\na6\na7\na8')).toHaveLength(6);
   });
+  it('a pergunta repetida na primeira linha não vira opção', () => {
+    expect(nomes('Quando vai ser a festa?\nEste mês\nNo próximo mês')).toEqual(['Este mês', 'No próximo mês']);
+    expect(nomes('Com login?\nSem login?\nTanto faz?')).toHaveLength(3);
+    expect(nomes('Uma loja\nUm blog\nQualquer outra coisa que você imaginar')).toEqual(['Uma loja', 'Um blog']);
+  });
   it('um endereço não é partido nos dois-pontos', () => expect(nomes('https://a.com/x\nhttp://localhost:3000')).toEqual(['https://a.com/x', 'http://localhost:3000']));
   it('a pergunta vira título e fala', () => {
     expect(semInterrogacao('  Qual  cor ? ')).toBe('Qual cor');
