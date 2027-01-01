@@ -65,9 +65,11 @@ export function criar(epoca, o = {}) {
         if (m.params.name === 'code_review') return a.code === 'ruim' ? erro(-32602, 'Esse código não serve') : ok({ messages: [{ role: 'user', content: { type: 'text', text: `Revise com tom ${a.tom ?? 'normal'}: ${a.code}` } }] });
         return ok({ messages: [{ role: 'user', content: { type: 'text', text: 'Resuma o meu dia.' } }, { role: 'assistant', content: { type: 'text', text: 'Por onde começo?' } }] });
       }
-      case 'resources/list': return ok({ resources: [{ uri: 'nota://1', name: 'lista', title: 'Lista de compras', description: 'O que falta' }] });
+      case 'resources/list': return ok(m.params?.cursor
+        ? { resources: [{ uri: 'nota://a/README.md', name: 'README.md' }, { uri: 'nota://b/README.md', name: 'README.md' }, { uri: 'nota://grande', name: 'grande' }, { uri: 'nota://sumiu', name: 'sumiu' }, { uri: 7, name: 'sem endereço' }] }
+        : { resources: [{ uri: 'nota://1', name: 'lista', title: 'Lista de compras', description: 'O que falta' }, { uri: 'nota://foto', name: 'foto', title: 'Foto [da\u202e geladeira]' }], nextCursor: 'resto' });
       case 'resources/templates/list': return ok({ resourceTemplates: [{ uriTemplate: 'nota://{numero}', name: 'Uma nota' }] });
-      case 'resources/read': return m.params.uri === 'nota://1' ? ok({ contents: [{ uri: 'nota://1', mimeType: 'text/plain', text: 'arroz e feijão' }] }) : m.params.uri === 'nota://foto' ? ok({ contents: [{ uri: 'nota://foto', mimeType: 'image/png', blob: PONTO }] }) : erro(-32602, 'Resource not found');
+      case 'resources/read': contagem.chamadas.push(m.params.uri); return m.params.uri === 'nota://grande' ? ok({ contents: [{ uri: 'nota://grande', text: 'x'.repeat(250_000) }] }) : m.params.uri === 'nota://1' ? ok({ contents: [{ uri: 'nota://1', mimeType: 'text/plain', text: 'arroz e feijão' }] }) : m.params.uri === 'nota://foto' ? ok({ contents: [{ uri: 'nota://foto', mimeType: 'image/png', blob: PONTO }] }) : erro(-32602, 'Resource not found');
     }
     return erro(-32601, 'Method not found');
   }

@@ -12,6 +12,7 @@ import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
 import type { Achado } from '../nucleo/atalhos';
+import type { RecursoAchado } from '../nucleo/conectores/recursos';
 import type { Entrega } from '../nucleo/entregas';
 import type { Etapa } from '../nucleo/etapas';
 import type { NaFila } from './fila';
@@ -154,7 +155,7 @@ interface Estado {
   /** O pedido da fila que a pessoa mandou juntar ao que está em andamento. */
   juntando: number;
   /** O que o @ achou no PC, com a busca que trouxe. */
-  nomes: { busca: string; itens: Achado[] } | null;
+  nomes: { busca: string; itens: Achado[]; recursos: RecursoAchado[] } | null;
   /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
   rascunho: { texto: string; anexos: string[] } | null;
   /** O trecho que a pessoa marcou para responder. Entra no campo sem tirar o que já está lá. */
@@ -318,7 +319,7 @@ export function receber(m: DoServidor): void {
     case 'conversa_limpa': return mudar((s) => ({ ...LIMPA, ...(m.fundo && s.fila.length ? { filaParada: 'outra' as const } : {}) }));
     case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(comAndamento(reabrir(m.falas), m.andando));
     case 'diferencas': return mudar({ mudancas: { id: m.id, arquivos: m.arquivos } });
-    case 'nomes': return mudar({ nomes: { busca: m.busca, itens: m.itens } });
+    case 'nomes': return mudar({ nomes: { busca: m.busca, itens: m.itens, recursos: m.recursos ?? [] } });
     case 'conversas': return mudar({ conversas: { busca: m.busca, projeto: m.projeto, itens: m.itens, total: m.total, atual: m.atual } });
     case 'regra_entendida': return mudar({ regraEntendida: m });
     case 'mostrar_pessoas': window.menoliApp?.mini?.('ver'); return mudar({ janela: 'config', aba: 'memoria', pessoaParaVer: m.id ?? '' });

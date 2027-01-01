@@ -1,3 +1,4 @@
+import type { RecursoAchado } from './conectores/recursos';
 import type { RespostaDada } from './perguntas';
 import type { TrabalhoDeAgente } from './agentes';
 import type { ResumoDeConversa } from './conversas';
@@ -33,6 +34,8 @@ export type DoTerminal =
   /** Sem nada, as IAs prontas. Com `ia`, os modelos dela. Com `modelo`, ou com um nome em `dito`, troca só neste terminal. */
   | { tipo: 'modelo'; dito?: string; ia?: string; modelo?: string }
   | { tipo: 'agentes' }
+  /** O que os conectores têm para citar com @. */
+  | { tipo: 'citaveis'; busca: string }
   /** Um quadro pronto, sem gastar nada da IA. `busca` só vale para a memória. */
   | { tipo: 'mostrar'; quadro: Quadro; busca?: string }
   /** A última resposta vai para a área de transferência. */
@@ -51,7 +54,7 @@ export interface Continua { titulo: string; ultima: string }
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
 /** Um pedido desta conversa. `desfaz`: dá para desfazer algo que ele fez. */
 export interface PedidoFeito { id: string; texto: string; desfaz?: true }
-export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /** Com `porque`, não deu para pegar. */ { tipo: 'imagem'; n: number; porque?: string } | /** Vazio quando ninguém disse nada ainda. */ { tipo: 'inteira'; arquivo: string; texto: string } | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+export type ParaTerminal = DoServidor | { tipo: 'citaveis'; busca: string; recursos: RecursoAchado[] } | { tipo: 'mostrou'; texto: string } | /** Com `porque`, não deu para pegar. */ { tipo: 'imagem'; n: number; porque?: string } | /** Vazio quando ninguém disse nada ainda. */ { tipo: 'inteira'; arquivo: string; texto: string } | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
@@ -73,7 +76,7 @@ export const AJUDA = `Uso:
 
 A pasta em que você está vira a pasta de trabalho do pedido.
 O aplicativo Menoli precisa estar aberto. Na conversa: ${COMANDOS.slice(0, -1).map((c) => `/${c}`).join(', ')} e /sair.
-@ e o nome citam um arquivo desta pasta, como em: resume @notas/reunião.md. O Tab completa o nome, e também os comandos.
+@ e o nome citam um arquivo desta pasta, como em: resume @notas/reunião.md. O Tab completa o nome, o que os seus conectores têm para ler e também os comandos.
 As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e dá para colar um texto com várias linhas.
 Ctrl+V ou Alt+V colam a imagem que está copiada, como um print. /imagem foto.png manda a de um arquivo.
 Enquanto eu trabalho, você já pode escrever o próximo pedido. Com + na frente, ele entra no que eu estou fazendo: + faz em azul. Ctrl+C ou Esc param o que estou fazendo, e Ctrl+C duas vezes sai.

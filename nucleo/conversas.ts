@@ -9,6 +9,7 @@ import { palavrasDe } from './lembrancas';
 import { tirarChaves } from './provedores/compativel';
 import type { Mensagem } from './provedores/tipos';
 import { ehIdDeProjeto } from './projetos';
+import { semMarcas, soPalavras } from './conectores/recursos';
 import { normalizar } from './texto';
 
 /** Uma fala como a tela mostra. O que a pessoa colou, as imagens e as miniaturas não ficam guardados: só a conta de quantos eram. */
@@ -63,7 +64,7 @@ const novoIdDeConversa = (d: Date): string => `${d.getFullYear()}${dois(d.getMon
 const CUMPRIMENTO = /^(?:(?:oi+|ola|opa|e ai|eai|fala|salve|hey|bom dia|boa tarde|boa noite|tudo bem|beleza|blz)\b[\s,.!?]*)+/i;
 /** O começo do primeiro pedido que diz alguma coisa. "Oi, tudo bem?" não diz do que é a conversa. */
 export function tituloDe(falas: readonly FalaGuardada[]): string {
-  const minhas = falas.filter((f) => f.de === 'voce' && !f.agente).slice(0, 3).map((f) => f.texto.replace(/\s+/g, ' ').trim());
+  const minhas = falas.filter((f) => f.de === 'voce' && !f.agente).slice(0, 3).map((f) => semMarcas(f.texto).replace(/\s+/g, ' ').trim());
   const limpas = minhas.map((t) => { const r = t.slice(CUMPRIMENTO.exec(normalizar(t).length === t.length ? normalizar(t) : t)?.[0].length ?? 0).trim(); return r.length > 3 ? r : ''; });
   const t = limpas.find((x) => x.split(' ').length > 2) ?? limpas.find(Boolean) ?? minhas.find(Boolean) ?? (falas[0]?.agente ? `Relatório de ${falas[0].agente}` : 'Conversa');
   const curto = t.length <= MAX_TITULO ? t : `${t.slice(0, MAX_TITULO).replace(/\s+\S*$/, '')}…`;
@@ -386,7 +387,8 @@ export function paraAIa(c: Readonly<ConversaGuardada>, pedidos: number): Mensage
     if (dono) return [];
     if (f.agente) return avisoDeAgente(f.agente, f.texto, falas[i + 1]?.texto ?? '');
     if (f.de === 'assistente') return [{ papel: 'assistente', texto: f.paraIa ?? f.texto, chamadas: [], ...(f.por ? { por: f.por } : {}) }];
-    return [{ papel: 'usuario', texto: oQueFaltou(f) ? `${f.texto}\n\n(Aqui a pessoa mandou ${oQueFaltou(f)}, que não ficou guardado nesta conversa.)`.trim() : f.texto }];
+    const faltou = [oQueFaltou(f) ? `Aqui a pessoa mandou ${oQueFaltou(f)}, que não ficou guardado nesta conversa.` : '', soPalavras(f.texto) !== f.texto ? 'O que ela citou com @ não ficou guardado. Se precisar, leia de novo no conector.' : ''].filter(Boolean).join(' ');
+    return [{ papel: 'usuario', texto: faltou ? `${f.texto}\n\n(${faltou})`.trim() : f.texto }];
   });
 }
 

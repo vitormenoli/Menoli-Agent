@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { atalhosDaBarra, citados, digitando, filtrar, type FazAtalho } from '../../nucleo/atalhos';
 import { escreverPronto, type ProntoDoConector } from '../../nucleo/conectores/prontos';
+import { semMarcas } from '../../nucleo/conectores/recursos';
 import { separarLinhas } from '../../nucleo/texto';
 import { conversaNova, enviar, useEstado } from '../estado';
 import { trabalhando, type NaFila } from '../fila';
@@ -44,7 +45,7 @@ export function useMenuDoCampo(texto: string, cursor: number, trocar: (texto: st
   };
   const itens: Item[] = !d || !retrato || fechado === chave ? []
     : d.tipo === '/' ? filtrar(atalhosDaBarra(retrato), d.termo).map((a) => ({ id: a.id, nome: `/${a.id}`, dica: a.dica, escolher: () => fazer(a.faz) }))
-      : citados(retrato.equipe.agentes, arquivos && nomes?.busca === busca ? nomes.itens : [], d.termo, d.de === 0 && cursor === texto.length)
+      : citados(retrato.equipe.agentes, arquivos && nomes?.busca === busca ? nomes.itens : [], d.termo, d.de === 0 && cursor === texto.length, arquivos && nomes?.busca === busca ? nomes.recursos : [])
         .map((c) => ({ ...c, escolher: () => trocar(texto.slice(0, d.de) + c.texto + texto.slice(cursor).trimStart(), d.de + c.texto.length) }));
   const atual = Math.min(onde, itens.length - 1);
   const aberto = itens.length > 0;
@@ -143,7 +144,7 @@ export function Fila({ aoEditar, aoJuntar, aoMandar, aoTirar }: { aoEditar(x: Na
           const junto = x.anexos.length + x.vistos.length;
           return (
             <li key={x.id}>
-              <span>{x.texto || x.vistos[0]?.nome || 'Texto colado'}{x.texto && junto > 0 && <small>{junto === 1 ? '1 anexo' : `${junto} anexos`}</small>}</span>
+              <span>{semMarcas(x.texto) || x.vistos[0]?.nome || 'Texto colado'}{x.texto && junto > 0 && <small>{junto === 1 ? '1 anexo' : `${junto} anexos`}</small>}</span>
               {ocupado && !junto && <button disabled={juntando === x.id} title="Entra no que estou fazendo agora, sem interromper" onClick={() => aoJuntar(x)}>Juntar a este</button>}
               <button title={ocupado ? 'Interrompe o que estou fazendo e manda este' : 'Manda este agora'} onClick={() => aoMandar(x)}>Mandar agora</button>
               {!x.vistos.length && <button title="Volta para o campo" onClick={() => aoEditar(x)}>Editar</button>}
