@@ -8,6 +8,7 @@ export type FazAtalho =
   | { tipo: 'pedir'; texto: string }
   | { tipo: 'nova'; temporaria?: true }
   | { tipo: 'conversas' }
+  | { tipo: 'teclado' }
   | { tipo: 'mudancas'; id: string }
   | { tipo: 'pronto'; p: ProntoDoConector }
   | { tipo: 'ajustes'; aba: string }
@@ -49,6 +50,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
       { id: 'agentes', dica: 'Os seus agentes', faz: ajustes('equipe') },
       { id: 'conectores', dica: 'Outros programas ligados a mim', faz: ajustes('conectores') },
       { id: 'pastas', dica: 'As pastas em que eu mexo', faz: ajustes('agentes') },
+      { id: 'teclado', dica: 'Os atalhos do teclado', faz: { tipo: 'teclado' as const } },
     ] : []),
     ...r.projetos.filter((p) => p.id !== r.projeto).map((p): Atalho => ({ id: `projeto-${emBarra(p.nome)}`, dica: `Entra no projeto ${p.nome}`, faz: { tipo: 'projeto', id: p.id } })),
     ...(r.projeto ? [{ id: 'projeto-sair', dica: 'Sai do projeto e começa outra conversa', faz: { tipo: 'projeto' as const, id: '' } }] : []),

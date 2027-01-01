@@ -1,9 +1,10 @@
 import { useState, type KeyboardEvent } from 'react';
 import { lerTeclas, nomeDasTeclas, TECLAS, teclasDoEvento, type ConfigTeclas } from '../../nucleo/teclas';
 import { configurar, useEstado } from '../estado';
-import { Campo, Chave } from './Pecas';
+import { listaDoTeclado } from '../../nucleo/teclado';
+import { Campo, Chave, Janela } from './Pecas';
 
-const MAC = /Mac/.test(navigator.platform);
+export const MAC = /Mac/.test(navigator.platform);
 
 function Teclas({ qual, nome, dica }: { qual: keyof ConfigTeclas; nome: string; dica: string }) {
   const valor = useEstado((s) => s.retrato!.config.teclas[qual]);
@@ -35,6 +36,23 @@ function Teclas({ qual, nome, dica }: { qual: keyof ConfigTeclas; nome: string; 
   );
 }
 
+export function JanelaDoTeclado() {
+  const config = useEstado((s) => s.retrato!.config);
+  const valem = useEstado((s) => s.retrato!.teclas);
+  return (
+    <Janela titulo="Atalhos do teclado" estreita curta>
+      <div className="rolar teclado">
+        {listaDoTeclado({ mac: MAC, nome: config.nome, config: config.teclas, valem }).map((g) => (
+          <section key={g.nome}>
+            <h3>{g.nome}</h3>
+            <dl>{g.linhas.map((l) => <div key={l.teclas + l.faz}><dt>{l.teclas.split(/\+(?=.)/).map((t) => <kbd key={t}>{t}</kbd>)}</dt><dd>{l.faz}</dd></div>)}</dl>
+          </section>
+        ))}
+      </div>
+    </Janela>
+  );
+}
+
 /** Só no aplicativo do computador. */
 export function AtalhosDoTeclado() {
   const tem = useEstado((s) => s.retrato!.teclas !== null);
@@ -43,6 +61,7 @@ export function AtalhosDoTeclado() {
   return <>
     <Teclas qual="barra" nome="Atalho da barra rápida" dica="Abre um campo para me pedir algo por cima de qualquer programa. Clique aqui e aperte as teclas. Para desligar, aperte Backspace." />
     <Teclas qual="falar" nome="Atalho para falar" dica="Abre o microfone com qualquer programa na frente." />
+    <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => useEstado.setState({ janela: 'teclado' })}>Ver todos os atalhos do teclado</button>
     <Chave nome="Notificações" dica="Com a minha janela fora da frente, aviso quando termino algo demorado, preciso do seu sim ou chega um lembrete. Gravando ou transmitindo, o aviso não mostra o que diz." ligada={notificacoes} aoMudar={(sim) => configurar({ notificacoes: sim })} />
   </>;
 }

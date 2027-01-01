@@ -9,7 +9,7 @@ import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { Voltar } from './Voltar';
 import { DiferencaNaTela, JanelaDeMudancas, VerMudancas } from './Mudancas';
-import { acao, aprovarPlano, configurar, dizer, enviar, estadoVisual, mudarPlano, recado, useEstado, type Enviado } from '../estado';
+import { acao, aprovarPlano, configurar, conversaNova, dizer, enviar, estadoVisual, mudarPlano, recado, useEstado, type Enviado, type Janela } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
@@ -30,7 +30,9 @@ import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { FaixaDaVersao } from './FaixaDaVersao';
 import { Teleprompter } from './Teleprompter';
-import { Texto } from './Texto';
+import { JanelaDoTeclado, MAC } from './Teclas';
+import { copiarTexto, Texto } from './Texto';
+import { fazDaTecla, pedidoDeAntes } from '../../nucleo/teclado';
 import { Aprender, FaixaAprender } from './Aprender';
 import { FaixaLegenda, LegendaNaPagina, PedidoDeLegenda } from './Legenda';
 import { BolinhaDosLimites } from './Limites';
@@ -300,6 +302,18 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     setAviso(`Já tem ${MAX_NA_FILA} pedidos na fila. Tire um ou espere eu terminar.`);
     return false;
   };
+  const deAntes = useRef<number | null>(null);
+  /** Como em um terminal: com o campo vazio, a seta para cima traz o que já foi pedido. */
+  const seta = (e: React.KeyboardEvent): boolean => {
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return false;
+    const pedidos = useEstado.getState().falas.flatMap((f) => (f.de === 'voce' && f.texto ? [f.texto] : []));
+    const r = pedidoDeAntes(pedidos, texto, deAntes.current, e.key === 'ArrowUp' ? 'cima' : 'baixo');
+    if (!r) return false;
+    e.preventDefault();
+    deAntes.current = r.onde;
+    trocar(r.texto, r.texto.length);
+    return true;
+  };
   const mandar = () => {
     if (!podeMandar) return;
     // Sem conexão a mensagem se perderia: o que foi escrito continua no campo.
@@ -352,13 +366,29 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   }, []);
   const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
   const podeIrAtras = useEstado((s) => s.servidor !== 'dormindo' && !s.aoVivo && s.retrato?.fundo !== undefined && !s.retrato.temporaria && s.retrato.semCensura.estado === 'desligado');
+  const podeLevar = useRef(podeIrAtras);
+  podeLevar.current = podeIrAtras;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const digitando = e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
-      if (e.key === 'Escape' && useEstado.getState().janela === 'nenhuma' && !useEstado.getState().confirmacao) voz.interromper();
-      else if (e.key === '/' && !digitando) { e.preventDefault(); campo.current?.focus(); }
-      else if (e.code === 'Space' && e.ctrlKey) { e.preventDefault(); voz.alternar(); }
-      else if (e.code === 'KeyM' && e.ctrlKey && e.shiftKey && useEstado.getState().retrato?.config.voz.ouvir !== 'desligado') { e.preventDefault(); if (!e.repeat) voz.mutar(!useEstado.getState().retrato?.config.voz.mutado); }
+      const faz = fazDaTecla(e, { mac: MAC, digitando });
+      const s = useEstado.getState();
+      if (!faz || (faz === 'parar' && s.janela !== 'nenhuma') || (faz === 'mutar' && s.retrato?.config.voz.ouvir === 'desligado')) return;
+      // Com um cartão aberto, só a voz. Trocar de conversa ali responderia por ele.
+      if (s.confirmacao && faz !== 'falar' && faz !== 'mutar') return;
+      if (faz === 'parar') return voz.interromper();
+      e.preventDefault();
+      if (e.repeat) return;
+      const abrir = (janela: Janela, mais: Partial<ReturnType<typeof useEstado.getState>> = {}) => useEstado.setState({ ...mais, janela: s.janela === janela ? 'nenhuma' : janela });
+      if (faz === 'escrever') campo.current?.focus();
+      else if (faz === 'falar') voz.alternar();
+      else if (faz === 'mutar') voz.mutar(!s.retrato?.config.voz.mutado);
+      else if (faz === 'nova') { conversaNova(); useEstado.setState({ janela: 'nenhuma' }); setTimeout(() => campo.current?.focus()); }
+      else if (faz === 'conversas') abrir('conversa', { procurar: true });
+      else if (faz === 'ajustes') abrir('config');
+      else if (faz === 'teclado') abrir('teclado');
+      else if (faz === 'atras') { if (podeLevar.current) voz.paraOFundo(); }
+      else { const f = s.falas.findLast((x) => x.de === 'assistente' && x.texto && !x.erro); if (f) recado(copiarTexto(f.texto) ? 'Copiei a última resposta' : 'Não copiei', f.texto.slice(0, 80)); }
     };
     addEventListener('keydown', tecla);
     return () => removeEventListener('keydown', tecla);
@@ -384,7 +414,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
         <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} {...menu.campo} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
-          onKeyDown={(e) => { if (menu.tecla(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+          onKeyDown={(e) => { if (menu.tecla(e) || seta(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
         {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
         {podeIrAtras && <button type="button" className="clipe" aria-label="Continuar em segundo plano" title="Continuar em segundo plano: eu termino este pedido e você já pode pedir outra coisa" onClick={() => voz.paraOFundo()}><Icone n="atras" /></button>}
@@ -507,6 +537,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       )}
       {janela === 'config' && <Configuracoes />}
       {janela === 'conversa' && <JanelaDeConversas />}
+      {janela === 'teclado' && <JanelaDoTeclado />}
       <JanelaDeMudancas />
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}

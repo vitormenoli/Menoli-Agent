@@ -57,6 +57,8 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
   const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
   const [busca, setBusca] = useState(pedida ?? '');
   const termo = busca.trim();
+  const procurar = useEstado((s) => s.procurar);
+  useEffect(() => () => useEstado.setState({ procurar: false }), []);
   useEffect(() => { if (pedida !== null) { setBusca(pedida); useEstado.setState({ buscaDeConversas: null }); } }, [pedida]);
   useEffect(() => { const t = setTimeout(() => enviar({ tipo: 'conversas', busca: termo, ...(so ? { projeto: so } : {}) }), termo ? 250 : 0); return () => clearTimeout(t); }, [termo, mudaram, so]);
   const grupos = useMemo(() => {
@@ -71,7 +73,7 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
     <aside className="anteriores">
       <div className="comecar"><button className="nova" onClick={() => { if (so !== dentro) enviar(so ? { tipo: 'projeto', fazer: 'entrar', id: so } : { tipo: 'projeto', fazer: 'sair' }); else conversaNova(); aoAbrir(); }}><Icone n="nova" />Conversa nova</button>
         <button className="nova" title="Não entra no histórico e não usa a memória" onClick={() => { conversaNova(true); aoAbrir(); }}><Icone n="fantasma" />Temporária</button></div>
-      {total > 0 && <input type="search" aria-label="Procurar nas conversas" placeholder="Procurar" value={busca} maxLength={200} onChange={(e) => setBusca(e.target.value)} />}
+      {total > 0 && <input type="search" autoFocus={procurar} data-foco={procurar || undefined} aria-label="Procurar nas conversas" placeholder="Procurar" value={busca} maxLength={200} onChange={(e) => setBusca(e.target.value)} />}
       <div className="lista">
         {!termo && <ProjetosNaLista visto={projeto} aoVer={aoVer} aoEditar={aoEditar} />}
         {!termo && !so && soAtras.length > 0 && <section><h3>Em segundo plano</h3><ul>{soAtras.map((c) => <li key={c.id}><button className="abrir" onClick={() => { enviar({ tipo: 'fundo', fazer: 'abrir', id: c.id }); aoAbrir(); }}><b>{c.titulo}</b><small className="atras">{c.estado === 'esperando' ? 'Esperando o seu sim' : 'Trabalhando'}</small></button></li>)}</ul></section>}
@@ -166,7 +168,7 @@ export function JanelaDeConversas() {
   const [ficha, setFicha] = useState<EmEdicao | null>(null);
   // Entrou em um projeto, ou acabou de criar um: a lista mostra o que é dele.
   useEffect(() => { if (dentro) setVisto(dentro); }, [dentro]);
-  const [lado, setLado] = useState(() => useEstado.getState().buscaDeConversas !== null);
+  const [lado, setLado] = useState(() => useEstado.getState().buscaDeConversas !== null || useEstado.getState().procurar);
   const pedida = useEstado((s) => s.buscaDeConversas);
   useEffect(() => { if (pedida !== null) setLado(true); }, [pedida]);
   // Aberta agora e já guardada: dá para levar em um arquivo.
