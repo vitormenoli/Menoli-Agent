@@ -1,4 +1,4 @@
-import { conferirOpcao, contarComparacao, lerEscolha, lerOpcoes, lojaDe, MAX_OPCOES, MIN_OPCOES, repetidas, type Comparacao, type OpcaoComparada } from '../comparar';
+import { conferirOpcao, contarComparacao, lerEscolha, lerOpcoes, lojaDe, MAX_OPCOES, MIN_OPCOES, nomeNaPagina, repetidas, type Comparacao, type OpcaoComparada } from '../comparar';
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco } from '../internet';
 import type { Leitura } from '../paginasVigiadas';
@@ -18,7 +18,7 @@ export function ferramentaDeComparar(p: PartesDaComparacao): Ferramenta {
       opcoes: { type: 'string', description: `De ${MIN_OPCOES} a ${MAX_OPCOES}, uma por linha: Nome | endereço da página do produto na loja | preço: 199 | bom: ponto; ponto | ruim: ponto. Cada uma com a sua página, e não a de uma matéria ou busca. Pontos curtos, só o que você leu`, maxLength: 12_000 },
       escolha: { type: 'string', description: 'O nome da que você recomenda', maxLength: 300 },
     }, ['titulo', 'opcoes']),
-    detalhe: (a) => lerOpcoes(String(a.opcoes)).map((o) => `${o.nome}\n${enderecoSeguro(o.url)?.href ?? o.url}`).join('\n\n'),
+    detalhe: (a) => lerOpcoes(String(a.opcoes)).map((o) => `${o.nome && `${o.nome}\n`}${enderecoSeguro(o.url)?.href ?? o.url}`).join('\n\n'),
     // Um endereço pode levar dados da pessoa embora: o que não veio da pesquisa nem dela, ela confere.
     exigeSempre: (a, _config, quando) => {
       if (!quando.externo) return null;
@@ -28,7 +28,7 @@ export function ferramentaDeComparar(p: PartesDaComparacao): Ferramenta {
     executar: async (a, ctx) => {
       const pedidas = lerOpcoes(String(a.opcoes)).flatMap((o) => { const u = enderecoSeguro(o.url); return u ? [{ ...o, url: u.href }] : []; });
       if (pedidas.length < MIN_OPCOES) throw new ErroFerramenta(`Preciso de pelo menos ${MIN_OPCOES} opções, uma por linha: Nome | endereço da página na loja | bom: ... | ruim: ...`);
-      const iguais = repetidas(pedidas), opcoes: OpcaoComparada[] = [];
+      const iguais = repetidas(pedidas), todas: OpcaoComparada[] = [];
       let feitas = 0, proxima = 0;
       const lojas = [...new Set(pedidas.map((o) => lojaDe(o.url)))].length;
       ctx.contar?.(`Conferindo o preço em ${lojas} ${lojas === 1 ? 'loja' : 'lojas'}`);
@@ -36,12 +36,14 @@ export function ferramentaDeComparar(p: PartesDaComparacao): Ferramenta {
         for (let i = proxima++; i < pedidas.length; i = proxima++) {
           const o = pedidas[i]!;
           const l = iguais[i] || ctx.sinal.aborted ? null : await p.ler(o.url, AbortSignal.any([ctx.sinal, AbortSignal.timeout(ESPERA_MS)])).catch(() => null);
-          opcoes[i] = conferirOpcao(o, l, iguais[i]!);
+          todas[i] = conferirOpcao(o.nome || !l ? o : { ...o, nome: nomeNaPagina(l.titulo) }, l, iguais[i]!);
           ctx.contar?.(`Conferindo os preços: ${++feitas} de ${pedidas.length}`);
         }
       };
       await Promise.all(Array.from({ length: Math.min(JUNTAS, pedidas.length) }, trabalhar));
       if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
+      const opcoes = todas.filter((o) => o.nome);
+      if (opcoes.length < MIN_OPCOES) throw new ErroFerramenta('Faltou o nome de cada produto. Mande de novo, uma por linha: Nome do produto | endereço da página na loja | bom: ... | ruim: ...');
       const escolha = lerEscolha(String(a.escolha ?? ''), opcoes);
       const comparacao: Comparacao = { titulo: String(a.titulo).replace(/\s+/g, ' ').trim().slice(0, 90), quando: (p.agora?.() ?? new Date()).toISOString(), opcoes, ...(escolha ? { escolha } : {}) };
       return { ...contarComparacao(comparacao, ctx.deLonge), resumo: comparacao.titulo, externo: true, comparacao };

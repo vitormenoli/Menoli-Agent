@@ -59,5 +59,12 @@ export function horasDasPalavras(textos: readonly string[], ouvidas: readonly Ou
   return r;
 }
 
+const OUTRAS_LETRAS = /[\u0370-\u03ff\u0400-\u04ff]/;
+/** Um ruído no meio da fala em português às vezes sai em russo ou em grego ("Ой, ене"). Num vídeo que é quase todo em outro alfabeto, nada muda. */
+export function semOutroAlfabeto(palavras: readonly Ouvida[]): Ouvida[] {
+  const outras = palavras.filter(([t]) => OUTRAS_LETRAS.test(t)).length;
+  return outras && outras <= palavras.length * 0.1 ? palavras.filter(([t]) => !OUTRAS_LETRAS.test(t)) : [...palavras];
+}
+
 /** A escuta cola a moeda na palavra de antes: "costs$90". R$ e US$ ficam como estão. */
 export const soltarMoeda = (texto: string): string => texto.replace(/(?<=\p{Ll})(?=[$€£]\d)/gu, ' ');

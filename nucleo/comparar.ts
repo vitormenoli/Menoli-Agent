@@ -29,28 +29,43 @@ export function lerDito(v: unknown): Preco | undefined {
   const t = linha(v, 40), m = /(R\$|US\$|€|£)?\s*(\d[\d.,]*)/i.exec(t), centavos = typeof v === 'number' ? Math.round(v * 100) : m ? lerValor(m[2]!) : null;
   return centavos && centavos > 0 ? { centavos, moeda: ({ 'US$': 'USD', '€': 'EUR', '£': 'GBP' } as Record<string, string>)[m?.[1]?.toUpperCase() ?? ''] ?? 'BRL', certo: false } : undefined;
 }
+/** Nome vazio: a IA mandou só o número da opção, e quem diz o nome é a página da loja. */
+const SO_NUMERO = /^(?:(?:op[cç][aã]o|produto|item|n[º°o.]*)\s*)?\d{1,2}[.)º°]?$/i;
 const pedida = (nome: string, url: string, dito: Preco | undefined, bom: string[], ruim: string[]): OpcaoPedida[] => (nome && mesmoEndereco(url) ? [{ nome, url, ...(dito ? { dito } : {}), bom, ruim }] : []);
 
 const ROTULOS: Array<[RegExp, 'preco' | 'bom' | 'ruim']> = [
-  [/^(?:preco|valor|custa)\s*[:=]\s*/, 'preco'],
-  [/^(?:(?:pontos? )?(?:bom|bons|boa|fortes?|positivos?|a favor)|vantage(?:m|ns)|pros?)\s*[:=]\s*/, 'bom'],
-  [/^(?:(?:pontos? )?(?:ruim|ruins|fracos?|negativos?|contras?)|desvantage(?:m|ns))\s*[:=]\s*/, 'ruim'],
+  [/^(?:preco|valor|custa)(?:\s*[:=]\s*|\s+[-–]\s+)/, 'preco'],
+  [/^(?:(?:pontos? )?(?:bom|bons|boa|fortes?|positivos?|a favor)|vantage(?:m|ns)|pros?)(?:\s*[:=]\s*|\s+[-–]\s+)/, 'bom'],
+  [/^(?:(?:pontos? )?(?:ruim|ruins|fracos?|negativos?|contras?)|desvantage(?:m|ns))(?:\s*[:=]\s*|\s+[-–]\s+)/, 'ruim'],
 ];
+const rotulo = (t: string): { qual: 'preco' | 'bom' | 'ruim'; resto: string } | null => { const n = normalizar(t), r = ROTULOS.find(([re]) => re.test(n)); return r ? { qual: r[1], resto: t.slice(r[0].exec(n)![0].length).trim() } : null; };
+/** "bom: leve; ruim: caro" na mesma coluna: cada ponto vai para o lado que ele mesmo diz. */
+function separar(bons: unknown, ruins: unknown): { bom: string[]; ruim: string[] } {
+  const r = { bom: [] as string[], ruim: [] as string[] };
+  for (const [de, lista] of [['bom', bons], ['ruim', ruins]] as const) for (const p of pontos(lista)) {
+    const q = rotulo(p);
+    if (q?.qual !== 'preco' && (q ? q.resto : p)) r[q?.qual ?? de].push(q ? q.resto : p);
+  }
+  return { bom: r.bom.slice(0, MAX_PONTOS), ruim: r.ruim.slice(0, MAX_PONTOS) };
+}
+/** Como `pedida`, e aceita a opção sem nome. */
+const lida = (nome: string, url: string, dito: Preco | undefined, bons: unknown, ruins: unknown): OpcaoPedida[] => { const { bom, ruim } = separar(bons, ruins); return pedida(nome || '-', url, dito, bom, ruim).map((o) => ({ ...o, nome: SO_NUMERO.test(nome) ? '' : nome })); };
 function daLinha(l: string): OpcaoPedida[] {
   const url = enderecosNoTexto(l)[0];
   if (!url) return [];
-  let nome = '', dito: Preco | undefined, bom: string[] = [], ruim: string[] = [];
+  let nome = '', dito: Preco | undefined;
+  const bom: string[] = [], ruim: string[] = [];
   for (const cru of l.replace(url, '').split('|')) {
-    const t = cru.trim(), n = normalizar(t), r = ROTULOS.find(([re]) => re.test(n)), valor = r ? t.slice(r[0].exec(n)![0].length) : t;
-    if (!r) { if (!nome) nome = linha(t.replace(/^(?:[-*•]|\d{1,2}[.)])\s+/, '').replace(/[\s:,(–-]+$/, ''), 90); } else if (r[1] === 'preco') dito = lerDito(valor); else if (r[1] === 'bom') bom = pontos(valor); else ruim = pontos(valor);
+    const t = cru.trim(), r = rotulo(t);
+    if (!r) { if (!nome || SO_NUMERO.test(nome)) nome = linha(t.replace(/^(?:[-*•]|\d{1,2}[.)])\s+/, '').replace(/[\s:,(–-]+$/, ''), 90) || nome; } else if (r.qual === 'preco') dito = lerDito(r.resto); else (r.qual === 'bom' ? bom : ruim).push(...pontos(r.resto));
   }
-  return pedida(nome, url, dito, bom, ruim);
+  return lida(nome, url, dito, bom, ruim);
 }
 /** Uma opção por linha, "Nome | endereço | bom: a; b | ruim: c". Alguns modelos mandam uma lista em JSON, e ela também serve. */
 export function lerOpcoes(cru: string): OpcaoPedida[] {
   let j: unknown;
   try { j = JSON.parse(cru.trim().replace(/^```(?:json)?|```$/g, '')); } catch { /* são linhas */ }
-  const lista = Array.isArray(j) ? j.flatMap((x: unknown) => { const o = Object(x) as Record<string, unknown>; return pedida(linha(o.nome ?? o.produto ?? o.titulo, 90), linha(o.url ?? o.endereco ?? o.link, 2000), lerDito(o.preco), pontos(o.bom ?? o.pros), pontos(o.ruim ?? o.contras)); }) : cru.split('\n').flatMap(daLinha);
+  const lista = Array.isArray(j) ? j.flatMap((x: unknown) => { const o = Object(x) as Record<string, unknown>; return lida(linha(o.nome ?? o.produto ?? o.titulo, 90), linha(o.url ?? o.endereco ?? o.link, 2000), lerDito(o.preco), o.bom ?? o.pros, o.ruim ?? o.contras); }) : cru.split('\n').flatMap(daLinha);
   return lista.slice(0, MAX_OPCOES);
 }
 
@@ -61,6 +76,9 @@ const LOJAS_SEM_MARCA = /(?:^|\.)(?:pichau|terabyteshop|fastshop|kalunga|girafa|
 const nomeDoProduto = (titulo: string): string => linha(titulo, 300)
   .replace(/^(?:amazon(?:\.com(?:\.br)?)?\s*[:|-]\s*|compr[ae]r?\s+)/i, '').split(/\s+[|–—]\s+/)[0]!
   .replace(/\s+-\s+(?:[\w.]+\.com(?:\.br)?|amazon|kabum!?|magalu|magazine luiza|mercado ?livre|shopee|americanas|casas bahia|pichau|terabyte\w*|aliexpress)\b.*$/i, '').slice(0, 90).replace(/[\s,:;(-]+$/, '');
+const E_LISTA = /^(?:os |as )?(?:\d+ )?melhores\b|\bem oferta\b/;
+/** O nome que a própria loja dá, para a opção que veio sem nome. Vazio quando a página é uma lista. */
+export const nomeNaPagina = (titulo: string): string => { const n = nomeDoProduto(titulo).replace(/\|/g, ' '); return E_LISTA.test(normalizar(n)) ? '' : n; };
 /** As páginas de produto que a pesquisa achou. Matéria, lista e busca da loja ficam de fora: nelas o preço seria de outra coisa. */
 export function produtosDe(fontes: readonly { titulo: string; endereco: string }[]): OpcaoPedida[] {
   const r = new Map<string, OpcaoPedida>();
@@ -68,7 +86,7 @@ export function produtosDe(fontes: readonly { titulo: string; endereco: string }
     let u: URL;
     try { u = new URL(f.endereco); } catch { continue; }
     const nome = nomeDoProduto(f.titulo), chave = normalizar(nome);
-    if (!nome || /^(?:os |as )?(?:\d+ )?melhores\b|\bem oferta\b/.test(chave) || /^(?:lista|busca)\./.test(u.hostname)) continue;
+    if (!nome || E_LISTA.test(chave) || /^(?:lista|busca)\./.test(u.hostname)) continue;
     if (!(PAGINA.test(u.pathname) || (LOJAS_SEM_MARCA.test(u.hostname) && u.pathname.split('-').length > 4)) || (LISTA.test(u.pathname) && !PAGINA.test(u.pathname))) continue;
     if (r.has(chave) || [...r.values()].some((o) => mesmoEndereco(o.url) === mesmoEndereco(f.endereco))) continue;
     r.set(chave, { nome: nome.replace(/\|/g, ' '), url: f.endereco, bom: [], ruim: [] });
@@ -110,11 +128,14 @@ export function falaDele(nome: string, l: Pick<Leitura, 'titulo' | 'texto'>): bo
   return quer.length === 0 || quer.filter((p) => tem.has(p)).length >= Math.ceil(quer.length / 2);
 }
 
+const PEDE_ENTRAR = /\b(?:(?:faca|fazer) (?:o )?login|(?:acesse|entre (?:em|na)|entrar na) (?:a )?sua conta|ja tenho (?:uma )?conta|inici[ae]r? sessao|sign in to|log in to)\b/;
+/** No lugar do produto, a loja mostrou a página de entrar na conta. */
+const naoMostrou = (l: Pick<Leitura, 'titulo' | 'texto'>): boolean => l.texto.trim().length < 2_000 && PEDE_ENTRAR.test(normalizar(`${l.titulo} ${l.texto}`));
 /** Junta o que a IA escreveu com o que eu li na loja. O preço que vale é sempre o lido. */
 export function conferirOpcao(o: OpcaoPedida, l: Leitura | null, repetida: boolean): OpcaoComparada {
   if (repetida) return { ...o, disponivel: null, sem: 'outra' };
   if (!l) return { ...o, disponivel: null, sem: 'abrir' };
-  if (!falaDele(o.nome, l)) return { ...o, disponivel: null, sem: 'outra' };
+  if (!falaDele(o.nome, l)) return { ...o, disponivel: null, sem: naoMostrou(l) ? 'abrir' : 'outra' };
   return { ...o, disponivel: l.disponivel, ...(l.preco ? { preco: l.preco } : { sem: 'preco' as const }) };
 }
 /** Uma matéria com dez produtos não diz o preço de cada um. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
-import { conversaEmTexto, conviteNaLingua, INTERPRETE_ESQUECIDO, Interprete, ladoDaFala, lerLingua, lerResposta, LINGUAS, ordemAoInterprete, pedidoAoInterprete, sistemaDoInterprete, type CodigoDeLingua, type ConversaInterpretada } from '../nucleo/interprete';
+import { conversaEmTexto, conviteNaLingua, erroDaTraducao, INTERPRETE_ESQUECIDO, Interprete, ladoDaFala, lerLingua, lerResposta, LINGUAS, ordemAoInterprete, pedidoAoInterprete, sistemaDoInterprete, type CodigoDeLingua, type ConversaInterpretada } from '../nucleo/interprete';
 
 const NOSSAS = ['Bom dia, onde fica a estação de trem mais próxima?', 'Sim, pode ser.', 'Quanto custa o quarto por noite?', 'Não sei, deixa eu ver com ela.', 'Obrigado.', 'A gente chega amanhã de manhã.', 'Tem desconto pagando em dinheiro?', 'Eu gostei, mas é muito caro para mim.', 'Você pode repetir mais devagar, por favor?', 'Meu voo saiu atrasado.', 'Até logo!', 'Tudo bem?', 'Ele trabalha com isso faz dez anos.'];
 const DELAS: Partial<Record<CodigoDeLingua, string[]>> = {
@@ -35,12 +35,26 @@ describe('a resposta da IA', () => {
     expect(lerResposta('PT\nWhere is the station?', 'Onde fica a estação?', 'en')).toEqual({ lado: 'voce', traducao: 'Where is the station?' });
     expect(lerResposta('EN\n\n"Onde fica a estação?"', 'Where is the station?', 'en')).toEqual({ lado: 'outra', traducao: 'Onde fica a estação?' });
     expect(lerResposta('<think>PT?</think>\n**EN**: Claro.', 'Sure.', 'en')).toEqual({ lado: 'outra', traducao: 'Claro.' });
-    expect(lerResposta('PL\nTak.', 'x', 'pl').lado).toBe('outra');
+    expect(lerResposta('PL\nClaro.', 'x', 'pl').lado).toBe('outra');
     expect(lerResposta('Polonês: sim.', 'Tak.', 'pl')).toEqual({ lado: 'outra', traducao: 'sim.' });
     expect(lerResposta('português do Brasil\nYes.', 'Sim.', 'en')).toEqual({ lado: 'voce', traducao: 'Yes.' });
     // A tradução que começa com as mesmas letras não perde o começo.
-    expect(lerResposta('Entre, por favor.', 'Come in, please.', 'en')).toEqual({ lado: null, traducao: 'Entre, por favor.' });
+    expect(lerResposta('Entre, por favor.', 'Come in, please.', 'en')).toEqual({ lado: 'outra', traducao: 'Entre, por favor.' });
     expect(lerResposta('Italiano bom é aquele ali.', 'Quello è buono.', 'it')).toEqual({ lado: null, traducao: 'Italiano bom é aquele ali.' });
+    expect(lerResposta('Hotel Plaza.', 'Hotel Plaza.', 'en').lado).toBe(null);
+  });
+  it('a sigla colada na frase não é falada, e a língua da tradução diz de que lado ela veio', () => {
+    expect(lerResposta('EN Breakfast is at half past six.', 'O café é às seis e meia.', 'en')).toEqual({ lado: 'voce', traducao: 'Breakfast is at half past six.' });
+    expect(lerResposta('PT Queremos uma mesa para quatro às oito e meia.', 'Queremos una mesa', 'es')).toEqual({ lado: 'outra', traducao: 'Queremos uma mesa para quatro às oito e meia.' });
+    expect(lerResposta('PT\nEN. Good evening, yes we do.', 'Boa noite. Temos sim.', 'en').traducao).toBe('Good evening, yes we do.');
+    expect(lerResposta('En el hotel no hay desayuno.', 'No hotel não tem café.', 'es').traducao).toBe('En el hotel no hay desayuno.');
+  });
+  it('percebe a moeda trocada e a frase que ficou na mesma língua', () => {
+    expect(erroDaTraducao('custa 320 reais com café da manhã', 'el precio es de trescientos veinte euros', 'voce', 'es')).toMatch(/está em reais/);
+    expect(erroDaTraducao('sai por R$ 58,00', 'it costs fifty-eight dollars', 'voce', 'en')).toMatch(/está em reais/);
+    expect(erroDaTraducao('it costs$90', 'custa noventa reais', 'outra', 'en')).toMatch(/está em dólares/);
+    expect(erroDaTraducao('Sem problema, o prato custa 58 reais.', 'Não há problema, o prato custa cinquenta e oito reais.', 'voce', 'es')).toMatch(/precisa estar em espanhol/);
+    for (const [o, t, lado, l] of [['custa 320 reais', 'cuesta trescientos veinte reales', 'voce', 'es'], ['sai por R$ 58,00', 'it costs fifty-eight reais', 'voce', 'en'], ['It is the real deal for 90 dollars', 'É o melhor negócio, por noventa dólares', 'outra', 'en'], ['quanto pesa a mala?', 'how many pounds is the bag?', 'voce', 'en'], ['é 20 euros', 'это двадцать евро', 'voce', 'ru']] as const) expect(erroDaTraducao(o, t, lado, l)).toBe('');
   });
   it('conversa do modelo não vira tradução', () => {
     expect(lerResposta('PT', 'Oi.', 'en').traducao).toBe('');
@@ -147,6 +161,16 @@ describe('a conversa', () => {
     i.pausar(false); i.tentar(2); await espera();
     expect(i.estado().aviso).toBe('');
     expect(falas()[1]).toEqual({ id: 2, lado: 'voce', original: 'Você está aí?', traducao: 'Hi.' });
+  });
+  it('pede de novo quando a moeda muda, e na segunda vez errada não fala o preço', async () => {
+    const certa = nova((p) => (/o valor está em reais/.test(p) ? 'PT\nIt costs ninety reais.' : 'PT\nIt costs ninety euros.'));
+    certa.i.chegou(fala('Custa noventa reais, com café da manhã.')); certa.i.chegou(quieto); await certa.espera();
+    expect(certa.falas()[0]).toMatchObject({ lado: 'voce', traducao: 'It costs ninety reais.' });
+    expect(certa.pedidos).toHaveLength(2);
+    const errada = nova(() => 'PT\nIt costs ninety euros.');
+    for (let n = 0; n < 3; n++) { errada.i.chegou(fala('Custa noventa reais, com café da manhã.')); errada.i.chegou(quieto); await errada.espera(); }
+    expect(errada.falas()[0]).toMatchObject({ traducao: '', falhou: true });
+    expect(errada.i.estado().aviso).toMatch(/não está conseguindo traduzir/);
   });
   it('trocou de IA: para na hora, com o motivo', async () => {
     const { i, espera } = nova(() => { throw new ErroFerramenta('A IA mudou.'); });

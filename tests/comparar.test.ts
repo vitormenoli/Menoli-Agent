@@ -30,9 +30,18 @@ describe('o que a IA mandou', () => {
       { nome: 'Fone Gama', url: 'https://loja-c.com.br/gama', bom: [], ruim: ['caro', 'grande'] },
     ]);
   });
-  it('uma lista em JSON também serve, e o que não tem nome ou endereço fica de fora', () => {
-    expect(lerOpcoes(JSON.stringify([{ nome: 'A', url: 'https://a.com/1', preco: 19.9, bom: ['x'] }, { nome: 'sem endereço' }, { url: 'https://b.com/2' }, 7]))).toEqual([{ nome: 'A', url: 'https://a.com/1', dito: { centavos: 1990, moeda: 'BRL', certo: false }, bom: ['x'], ruim: [] }]);
+  it('uma lista em JSON também serve, e o que não tem endereço fica de fora', () => {
+    expect(lerOpcoes(JSON.stringify([{ nome: 'A', url: 'https://a.com/1', preco: 19.9, bom: ['x'] }, { nome: 'sem endereço' }, 7]))).toEqual([{ nome: 'A', url: 'https://a.com/1', dito: { centavos: 1990, moeda: 'BRL', certo: false }, bom: ['x'], ruim: [] }]);
     expect(lerOpcoes('nada aqui')).toEqual([]);
+  });
+  it('o número da opção não é o nome, e um ponto vai para o lado que ele diz', () => {
+    expect(lerOpcoes('1 | JLab Go | https://a.com/p/1 | bom: leve\n2 | https://b.com/p/2 | preço - 99 | bom: ruim - som abafado; pros: barato\nOpção 3. | https://c.com/p/3')).toEqual([
+      { nome: 'JLab Go', url: 'https://a.com/p/1', bom: ['leve'], ruim: [] },
+      { nome: '', url: 'https://b.com/p/2', dito: { centavos: 9900, moeda: 'BRL', certo: false }, bom: ['barato'], ruim: ['som abafado'] },
+      { nome: '', url: 'https://c.com/p/3', bom: [], ruim: [] },
+    ]);
+    expect(lerOpcoes(JSON.stringify([{ nome: 2, url: 'https://b.com/2' }, { url: 'https://c.com/3' }])).map((o) => o.nome)).toEqual(['', '']);
+    expect(lerOpcoes('iPhone 15 | https://a.com/p/1\n206 | https://b.com/p/2').map((o) => o.nome)).toEqual(['iPhone 15', '206']);
   });
   it('o preço dito', () => {
     expect(lerDito('US$ 20')).toMatchObject({ centavos: 2000, moeda: 'USD' });
@@ -59,6 +68,7 @@ describe('o que vale é o que eu li', () => {
   });
   it('a página de outra coisa, ou a mesma para duas opções, não dá preço a ninguém', () => {
     expect(conferirOpcao(alfa, leitura('Página não encontrada', 10), false)).toMatchObject({ sem: 'outra' });
+    expect(conferirOpcao(alfa, leitura('Loja', null, { texto: 'Olá! Para continuar, acesse a sua conta. Sou novo. Já tenho conta.' }), false)).toMatchObject({ sem: 'abrir' });
     expect(conferirOpcao(alfa, leitura('Fone Alfa 20', 10), true)).not.toHaveProperty('preco');
     expect(repetidas([alfa, beta, { ...beta, url: `${alfa.url}#b` }])).toEqual([true, false, true]);
     expect(falaDele('Fone Alfa 20', { titulo: 'Os melhores fones', texto: 'Fone Alfa 20 é leve' })).toBe(true);
@@ -85,6 +95,11 @@ describe('a ferramenta', () => {
     expect(r).toMatchObject({ externo: true, texto: 'Comparei 3 opções, e li o preço de 2 na loja. A mais barata agora é Fone Beta Pro, por R$ 180.', comparacao: { titulo: 'Fone sem fio', escolha: 'Fone Beta Pro' } });
     expect(r.paraIa).toContain('Fone Gama (loja-c.com.br): Sem preço. Não consegui abrir a loja.');
     expect(conferirComparacao(JSON.parse(JSON.stringify(r.comparacao)))).toEqual(r.comparacao);
+  });
+  it('a opção sem nome ganha o que a loja diz, e sem abrir a página ela sai', async () => {
+    const r = await f.executar({ titulo: 'x', opcoes: '1 | https://loja-a.com.br/fone-alfa-20\n2 | https://loja-b.com.br/p/9\n3 | https://loja-c.com.br/gama' }, ctx());
+    expect(r.comparacao?.opcoes).toMatchObject([{ nome: 'Fone Alfa 20', preco: { centavos: 21000 } }, { nome: 'Fone Beta Pro' }]);
+    await expect(f.executar({ titulo: 'x', opcoes: '1 | https://loja-a.com.br/fone-alfa-20\n3 | https://loja-c.com.br/gama' }, ctx())).rejects.toThrow('nome de cada produto');
   });
   it('precisa de duas opções, e para quando a pessoa manda', async () => {
     await expect(f.executar({ titulo: 'x', opcoes: LINHAS.split('\n')[0]! }, ctx())).rejects.toThrow('pelo menos 2');
@@ -162,6 +177,14 @@ describe('a IA que pesquisa e não monta a tabela', () => {
     await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
     expect(abertas).toEqual(['https://www.amazon.com.br/s?k=teclado', 'https://www.kabum.com.br/busca/teclado']);
     expect(t.tabelas()).toMatchObject([{ comparacao: { opcoes: [{ nome: 'Teclado alfa 10' }, { nome: 'Teclado beta 20' }, { nome: 'Teclado gama 30' }] } }]);
+  });
+  it('ela mandou matérias no lugar das lojas: o app troca pelas páginas de produto, e só quando ganha com isso', async () => {
+    const materias = { chamadas: [{ id: '2', nome: 'comparar_compra', args: { titulo: 'Teclado', opcoes: 'Teclado top | https://blog.com/melhores\nTeclado bom | https://site.com/dicas' } }] };
+    const t = montar('ollama', [pesquisa, materias, { texto: 'O alfa sai mais barato.' }], [{ titulo: 'Os melhores', endereco: 'https://blog.com/melhores', resumo: '' }, { titulo: 'Dicas', endereco: 'https://site.com/dicas', resumo: '' }, ...lojas]);
+    await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
+    expect(t.tabelas().at(-1)).toMatchObject({ comparacao: { opcoes: [{ nome: 'Teclado alfa 10', preco: {} }, { nome: 'Teclado beta 20' }, { nome: 'Teclado gama 30' }] } });
+    expect(t.vistos.at(-1)).toMatch(/páginas que você mandou não mostravam o preço[\s\S]*Conteúdo externo/);
+    expect(t.resposta()).toBe('O alfa sai mais barato.');
   });
   it('sem dois produtos, ou sem querer comprar, a resposta dela fica', async () => {
     for (const [pedido, achados] of [['compara um teclado mecânico barato pra mim', lojas.slice(0, 1)], ['o que é um teclado mecânico?', lojas]] as const) {
