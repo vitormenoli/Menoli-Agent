@@ -2004,7 +2004,8 @@ export class Aplicativo {
     // Só espera o que ele falaria sozinho no meio do jogo. Resposta e lembrete passam.
     if (m.tipo === 'aviso' && m.falar && !m.urgente && this.jogo.ligado) return this.jogo.guardar(`${m.titulo}: ${m.texto}`);
     if (m.tipo === 'aviso' && m.falar) { this.celular.avisar(m.titulo, m.texto); this.elo.avisar(m); }
-    if (m.tipo === 'aviso' && this.o.nuvem && !this.clientes.size) this.perdidos = [...this.perdidos, m].slice(-MAX_PERDIDOS);
+    // Uma janela que está fechando ainda está na lista, e não recebe mais nada.
+    if (m.tipo === 'aviso' && this.o.nuvem && ![...this.clientes].some((c) => c.readyState === c.OPEN)) this.perdidos = [...this.perdidos, m].slice(-MAX_PERDIDOS);
     this.mandarATodos(m);
   }
 
