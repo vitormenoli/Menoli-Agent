@@ -2,6 +2,9 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, i
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { TECLAS, type ConfigTeclas, type EstadoDasTeclas } from '../nucleo/teclas';
+import { AvisosDoSistema } from './avisos';
+import { Barra } from './barra';
 import { InicioLinux } from './inicio';
 import { Gravador } from './gravador';
 import { imprimir } from './impressora';
@@ -13,7 +16,6 @@ import { Registro } from './registro';
 import { FotoDaWebcam } from './webcam';
 import { Maozinha } from './maozinha';
 
-const ATALHO = 'Control+Alt+M';
 const raiz = app.getAppPath();
 const MAC = process.platform === 'darwin';
 const LINUX = process.platform === 'linux';
@@ -22,6 +24,10 @@ const teste = process.env.MENOLI_TESTE === '1';
 let servidor: UtilityProcess | null = null;
 let janela: BrowserWindow | null = null;
 let mini: Mini | null = null;
+let barra: Barra | null = null;
+/** Os atalhos do computador inteiro que a pessoa escolheu, e quais estão valendo. */
+let teclas: ConfigTeclas = TECLAS;
+let valendo: EstadoDasTeclas = { falar: false, barra: false };
 let legenda: FaixaDaLegenda | null = null;
 let mao: CameraDaMao | null = null;
 let webcam: FotoDaWebcam | null = null;
@@ -34,6 +40,7 @@ let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
 let vendoTela = false;
+const avisos = new AvisosDoSistema({ grande: () => janela, respostaAVista: () => barra?.aVista === true || mini?.aVista === true, mostrar: () => mostrar() });
 const minha = new MinhaJanela({ janela: () => janela, mostrar: () => mostrar(), guardada: () => mini !== null && mini.modo !== 'grande', miniOutroMonitor: () => mini?.outroMonitor() ?? false });
 /** O som do PC só é entregue uma vez por clique em Começar, na reunião ou na legenda. Fora disso, é negado. */
 let somDoPcAte = 0;
@@ -77,7 +84,7 @@ function daCasa(url: string): boolean {
 const contarModo = (): void => { janela?.webContents.send('mini-modo', mini !== null && mini.modo !== 'grande'); };
 const daPrincipal = (e: Electron.IpcMainEvent): boolean => janela !== null && e.sender === janela.webContents && e.senderFrame !== null && daCasa(e.senderFrame.url);
 
-const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || legenda?.ehDela(c) === true || mao?.ehDela(c) === true || webcam?.ehDela(c) === true || maozinha?.ehDela(c) === true;
+const pequena = (c: Electron.WebContents | null): boolean => mini?.ehDela(c) === true || barra?.ehDela(c) === true || legenda?.ehDela(c) === true || mao?.ehDela(c) === true || webcam?.ehDela(c) === true || maozinha?.ehDela(c) === true;
 /** As duas janelinhas que podem pedir a câmera. As duas só existem por pedido da pessoa. */
 const daCamera = (c: Electron.WebContents | null): boolean => mao?.ehDaCamera(c) === true || webcam?.ehDela(c) === true;
 const podeOuvirOPc = (c: Electron.WebContents | null): boolean => Date.now() < somDoPcAte && janela !== null && c === janela.webContents && daCasa(c.getURL());
@@ -136,6 +143,9 @@ async function iniciar(): Promise<void> {
   mini = new Mini({
     raiz, origem, arquivo: join(app.getPath('userData'), 'mini.json'), grande: () => janela, minha, mostrar: trazer, saindo: () => saindo, aoMudar: () => { montarMenu(); contarModo(); }, anotar: (l) => registro.anotar(l),
   });
+  barra = new Barra({ raiz, origem, grande: () => janela, mostrar, porCima, anotar: (l) => registro.anotar(l) });
+  ipcMain.on('barra-contar', (e, m: unknown) => { if (daPrincipal(e)) barra?.contar(m); });
+  ipcMain.on('barra-da-pagina', (e, m: unknown) => { if (barra?.ehDela(e.sender) && e.senderFrame !== null && daCasa(e.senderFrame.url)) barra.daPagina(m); });
   legenda = new FaixaDaLegenda({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   mao = new CameraDaMao({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'mao', m }), aoMudar: montarMenu, grande: () => janela });
   webcam = new FotoDaWebcam({ raiz, origem, arquivo: join(app.getPath('userData'), 'camera.json'), anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'webcam', m }), aoMudar: () => { montarMenu(); mostrarEscuta(); } });
@@ -151,7 +161,6 @@ async function iniciar(): Promise<void> {
   ipcMain.on('mini-contar', (e, m: unknown) => { if (!daPrincipal(e) || !mini) return; mini.contar(m); maozinha?.vestir(mini.corpo); webcam?.liberarATela('jogo', mini.jogo); });
   criarJanela(url);
   notarSeSaiu();
-  if (!globalShortcut.register(ATALHO, falarAgora)) console.warn(`O atalho ${ATALHO} já é usado por outro programa.`);
 }
 
 function ligarServidor(): Promise<string> {
@@ -169,6 +178,10 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'gravador') gravador?.receber(m.m);
       else if (m.tipo === 'minha-janela') void minha.mexer(m.m).catch(() => 'falhou').then((r) => p.postMessage({ tipo: 'mexi-na-janela', n: m.n, m: r }));
+      else if (m.tipo === 'teclas') valerTeclas(m.m as ConfigTeclas);
+      else if (m.tipo === 'teclas-livres') p.postMessage({ tipo: 'teclas-livres', n: m.n, sim: livres(String(m.m)) });
+      else if (m.tipo === 'barra') barra?.abrir();
+      else if (m.tipo === 'notificar') avisos.receber(m.m);
       else if (m.tipo === 'pdf') void imprimir(String(m.m)).then((pdf) => p.postMessage({ tipo: 'pdf-pronto', n: m.n, m: pdf }));
       else if (m.tipo === 'copiar-imagem') {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
@@ -176,6 +189,7 @@ function ligarServidor(): Promise<string> {
       }
       else if (m.tipo === 'foto') {
         mini?.esconderDaFoto(m.sim === true);
+        barra?.esconderDaFoto(m.sim === true);
         maozinha?.esconderDaFoto(m.sim === true);
         webcam?.esconderDaFoto(m.sim === true);
         // O Windows leva um instante para tirar a janelinha da imagem.
@@ -219,6 +233,7 @@ function criarJanela(url: string): void {
   j.webContents.on('before-input-event', (e, i) => { if (i.key === 'F11' && i.type === 'keyDown' && !i.isAutoRepeat) { e.preventDefault(); minha.alternar(); } });
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
+  j.on('focus', () => { j.flashFrame(false); avisos.limpar(); });
   j.webContents.on('did-finish-load', () => { avisar(); contarModo(); });
   // Página nova ou caída: a legenda que estava na tela era da antiga.
   j.webContents.on('did-navigate', () => legenda?.contar(null));
@@ -259,6 +274,34 @@ function trazer(): void {
   if (janela.isMinimized()) janela.restore();
   janela.show();
   janela.focus();
+}
+
+/** À frente dos outros programas, mas sem tomar o teclado. Pequena ou sumida, quem decide é a janelinha. */
+function porCima(): void {
+  if (!janela || (mini && mini.modo !== 'grande')) return;
+  if (janela.isMinimized()) janela.restore();
+  janela.setAlwaysOnTop(true);
+  janela.showInactive();
+  janela.setAlwaysOnTop(false);
+}
+
+function registrar(t: string, f: () => void): boolean { try { return t !== '' && globalShortcut.register(t, f); } catch { return false; } }
+
+/** Só os dois daqui: o Esc da mãozinha também é um atalho, e continua valendo. */
+function valerTeclas(novas: ConfigTeclas): void {
+  for (const k of ['falar', 'barra'] as const) if (valendo[k]) globalShortcut.unregister(teclas[k]);
+  teclas = novas;
+  valendo = { falar: registrar(teclas.falar, falarAgora), barra: registrar(teclas.barra, () => barra?.alternar()) };
+  for (const k of ['falar', 'barra'] as const) if (teclas[k] && !valendo[k]) registro.anotar(`[atalho] ${teclas[k]} já é usado por outro programa.`);
+  servidor?.postMessage({ tipo: 'teclas-valendo', m: valendo });
+  montarMenu();
+}
+
+function livres(t: string): boolean {
+  if ((['falar', 'barra'] as const).some((k) => valendo[k] && teclas[k] === t)) return true;
+  if (globalShortcut.isRegistered(t) || !registrar(t, () => undefined)) return false;
+  globalShortcut.unregister(t);
+  return true;
 }
 
 /** Mutado, o atalho não abre o microfone: a janela aparece e diz por quê. */
@@ -307,7 +350,8 @@ function montarMenu(): void {
     { label: 'Abrir', click: mostrar },
     { label: 'Modo mini, no canto da tela', type: 'checkbox', checked: mini?.modo === 'mini', click: () => mini?.pedir(mini.modo === 'mini' ? 'grande' : 'mini') },
     ...(mini && mini.modo !== 'grande' ? [{ label: mini.modo === 'sumida' ? 'Aparecer na tela' : 'Sumir da tela', click: () => mini?.pedir(mini.modo === 'sumida' ? 'aparecer' : 'sumir') }] : []),
-    { label: 'Falar agora', accelerator: ATALHO, click: falarAgora },
+    { label: 'Falar agora', ...(valendo.falar ? { accelerator: teclas.falar } : {}), click: falarAgora },
+    { label: 'Barra rápida', ...(valendo.barra ? { accelerator: teclas.barra } : {}), click: () => barra?.abrir() },
     { label: escuta.ouvindo ? 'Mutar o microfone' : escuta.mutado ? 'Ligar o microfone' : 'Voltar a ouvir', click: () => { if (!escuta.ouvindo && !escuta.pode) mostrar(); janela?.webContents.send('alternar-escuta'); } },
     // Com a janela fechada na bandeja, a legenda continua por cima dos outros programas.
     ...(legenda?.ligada ? [{ label: 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
@@ -339,6 +383,7 @@ async function encerrar(): Promise<void> {
     p.postMessage({ tipo: 'sair' });
   });
   legenda?.fechar();
+  barra?.destruir();
   mao?.fechar();
   webcam?.fechar();
   maozinha?.fechar();

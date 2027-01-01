@@ -21,6 +21,11 @@ contextBridge.exposeInMainWorld('menoliApp', {
   aoMudarMini: (f: (pequeno: boolean) => void) => { ipcRenderer.on('mini-modo', (_e, sim: boolean) => f(sim)); },
   aoPararDitado: (f: () => void) => { ipcRenderer.on('parar-ditado', () => f()); },
   aoMandarNaReuniao: (f: (fazer: 'pausar' | 'continuar' | 'terminar') => void) => { ipcRenderer.on('mandar-na-reuniao', (_e, fazer: 'pausar' | 'continuar' | 'terminar') => f(fazer)); },
+  /** A barra rápida: daqui sai o que ela mostra, e por aqui chega o que a pessoa escreveu nela. */
+  barra: {
+    contar: (e: unknown) => ipcRenderer.send('barra-contar', e),
+    aoPedir: (f: (m: unknown) => void) => { ipcRenderer.on('barra-pedido', (_e, m: unknown) => f(m)); },
+  },
   // O Electron só entrega o som do sistema no Windows.
   ...(process.platform === 'win32' ? { somDoPc: () => ipcRenderer.invoke('som-do-pc') } : {}),
   sair: () => ipcRenderer.send('sair'),

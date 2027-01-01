@@ -71,6 +71,13 @@ describe('datas do calendário', () => {
     expect(interpretar('marca uma ortodontista sexta às 9h', AGORA)?.args.titulo).toBe('Ortodontista');
     expect(extrairQuando('eu trabalho à noite', AGORA)).toBeNull();
   });
+  it('a IA não marca uma vez só o que se repete, e separa do outro pedido da mesma frase', async () => {
+    const registro = new Registro(ferramentasDoDia());
+    const marcar = async (pedido: string, titulo: string) => registro.obter('criar_compromisso')!.executar({ titulo, inicio: '2027-01-08T09:00' }, { deposito: new Deposito(), agora: () => AGORA, origem: 'ia', pedido } as never);
+    await expect(async () => marcar('põe academia na minha agenda toda sexta às 9h', 'Academia')).rejects.toThrow(/criar_lembrete/);
+    await expect(async () => marcar('academia às 9h na agenda, toda sexta', 'Academia')).rejects.toThrow(/criar_lembrete/);
+    expect((await marcar('marca dentista sexta às 9h e me lembra todo dia de beber água', 'Dentista')).texto).toContain('Dentista');
+  });
   it('data que não existe não vira hoje', () => { for (const t of ['dentista 31 de fevereiro às 9h', 'dentista dia 40 às 9h', 'dentista 10/13 às 9h']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
   it('número que não é data fica no texto', () => { for (const t of ['funciona 24/7', 'comprar 1/2 quilo de farinha', 'fazer os 5 de ontem']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
   it('aniversário continua sendo um fato, e não um lembrete', () => {

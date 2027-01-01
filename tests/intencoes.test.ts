@@ -163,6 +163,7 @@ describe('mais intenções', () => {
     ['marca dentista amanhã às 9', { acao: 'criar_compromisso', args: { titulo: 'Dentista', inicio: em(31, 12, 9) } }],
     ['lembra que eu prefiro café sem açúcar', { acao: 'lembrar_fato', args: { texto: 'eu prefiro café sem açúcar' } }],
     ['lembra de mim que eu tenho alergia a camarão', { acao: 'lembrar_fato', args: { texto: 'eu tenho alergia a camarão' } }],
+    ['lembra de mim que toda sexta eu jogo bola', { acao: 'lembrar_fato', args: { texto: 'toda sexta eu jogo bola' } }],
     ['não esquece que eu sou canhoto', { acao: 'lembrar_fato', args: { texto: 'eu sou canhoto' } }],
     ['me lembra todo dia às 8 de tomar água', { acao: 'criar_lembrete', args: { texto: 'tomar água', quando: em(31, 12, 8), repetir: 'diario' } }],
     ['me lembra toda sexta às 18h de fazer backup', { acao: 'criar_lembrete', args: { texto: 'fazer backup', quando: em(1, 1, 18, 0, 2027), repetir: 'semanal' } }],
@@ -271,6 +272,7 @@ describe('lista de compras e de tarefas', () => {
     ['coloca comprar pilha e ligar pro contador na lista de tarefas', ['Comprar pilha', 'Ligar pro contador']],
     ['adiciona ligar pro João e Maria na minha lista de tarefas', ['Ligar pro João e Maria']],
   ])('%s', (t, sim) => expect(itens(t)).toEqual(sim));
+  it('"não esquece que" com data é da agenda, e não da memória', () => expect(interpretarVarios('não esquece que amanhã tem dentista às 15h', agora)).toBe(null));
   it('com arquivo, ou outro pedido junto, não é com a regra', () => {
     for (const t of ['cria uma lista de compras com arroz e café em um arquivo txt', 'cria uma lista de compras com arroz e me avisa amanhã', 'cria uma lista de compras']) expect(itens(t)?.some((x) => String(x).startsWith('Comprar')) ?? false, t).toBe(false);
   });

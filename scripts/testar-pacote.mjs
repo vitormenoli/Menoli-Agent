@@ -56,7 +56,8 @@ async function testarCliques(porta) {
   await new Promise((ok, falha) => { ws.on('open', ok); ws.on('error', falha); });
   let n = 0;
   const mandar = (method, params = {}) => new Promise((ok, falha) => {
-    const id = ++n, prazo = setTimeout(() => falha(new Error(`${method} não respondeu`)), 10_000);
+    // Sem placa de vídeo e com a máquina cheia, o primeiro desenho 3D prende a página por mais de 10 segundos.
+    const id = ++n, prazo = setTimeout(() => falha(new Error(`${method} não respondeu`)), 40_000);
     ws.on('message', function ler(m) { const r = JSON.parse(String(m)); if (r.id !== id) return; clearTimeout(prazo); ws.off('message', ler); if (r.error) falha(new Error(r.error.message)); else ok(r.result); });
     ws.send(JSON.stringify({ id, method, params }));
   });

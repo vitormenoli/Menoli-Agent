@@ -246,7 +246,7 @@ describe('muda e desfaz', () => {
   });
   it('parar de ouvir diz como voltar', async () => {
     deposito.mudar((d) => { d.config.voz.ouvir = 'embutido'; d.config.voz.sempreOuvindo = true; });
-    expect(await falar('só me ouve quando eu apertar')).toMatch(/Ctrl, Alt e M/);
+    expect(await falar('só me ouve quando eu apertar')).toMatch(/aperte Ctrl\+Alt\+M/);
     expect(cfg().voz.sempreOuvindo).toBe(false);
     await falar('tira o apertar pra falar');
     expect(cfg().voz.sempreOuvindo).toBe(true);

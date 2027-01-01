@@ -6,6 +6,7 @@ import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
 import { interpretarMini } from './mini';
+import { interpretarTeclas } from './teclas';
 import { interpretarMinhaJanela } from './minhaJanela';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
@@ -289,6 +290,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const mini = interpretarMini(texto);
   if (mini) return mini;
+  const teclas = interpretarTeclas(texto);
+  if (teclas) return { acao: 'ajustar', args: teclas.args };
   const minhaJanela = interpretarMinhaJanela(texto);
   if (minhaJanela) return minhaJanela;
 
@@ -344,7 +347,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   }
 
   const fato = depois(/^(?:lembra|lembre(?:-se)?|guarda|guarde|memoriza|grava|nao (?:se )?(?:esquece|esqueca))(?: na memoria)?(?: (?:sobre|de) mim)?(?: de)? que\b/);
-  if (fato && !temPrazo(fato, agora)) return { acao: 'lembrar_fato', args: { texto: fato } };
+  // "Lembra de mim que toda sexta eu jogo bola" é sobre a pessoa. Sem isso, uma data é da agenda.
+  if (fato && (/^\S+(?: na memoria)? (?:sobre|de) mim\b/.test(n) || !temPrazo(fato, agora))) return { acao: 'lembrar_fato', args: { texto: fato } };
   const esquece = depois(/^(?:esquece|esqueca)(?: que| de que)\b/);
   if (esquece) return { acao: 'esquecer_fato', args: { texto: esquece } };
 

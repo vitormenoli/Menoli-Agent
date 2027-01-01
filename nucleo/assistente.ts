@@ -1466,7 +1466,8 @@ export class Assistente {
         resolver(aceita);
       };
       const aoCancelar = () => fim(false);
-      const relogio = setTimeout(() => fim(false), this.d.prazoConfirmacaoMs ?? 120_000);
+      // Uma rotina não fica esperando: a pessoa pode nem estar no PC, e as próximas ficariam na fila.
+      const relogio = setTimeout(() => fim(false), turno.rotina ? Math.min(this.d.prazoConfirmacaoMs ?? 120_000, 120_000) : this.d.prazoConfirmacaoMs ?? 120_000);
       turno.controle.signal.addEventListener('abort', aoCancelar);
       this.esperando.set(id, fim);
       this.d.emitir({ tipo: 'confirmacao', pedido: { id, ...pedido } });

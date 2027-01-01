@@ -90,6 +90,12 @@ export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: 
 }
 
 const SE_REPETE = /\b(?:todo (?:santo )?dia|todos os (?:dias|domingos|sabados)|toda semana|todo mes|todas as (?:segundas|tercas|quartas|quintas|sextas)|tod[oa] (?:domingo|segunda|terca|quarta|quinta|sexta|sabado)|diariamente|semanalmente|mensalmente)\b/;
+/** "Marca dentista sexta e me lembra todo dia de beber água": o que se repete é a água, e não o dentista. */
+function repete(pedido: string, titulo: string): boolean {
+  const parte = normalizar(pedido).split(/[,;.]| e /).find((t) => SE_REPETE.test(t));
+  const deste = () => normalizar(titulo).split(/\s+/).some((p) => p.length > 3 && parte!.includes(p));
+  return parte !== undefined && (deste() || !/\b(?:lembr|avis|marc|agend|coloc|cri[ae])/.test(parte));
+}
 const PEDE_NOVO = /\b(?:marc\w+|agend\w+|cri[ae]\w*|anot\w+|coloc\w+|poe|ponha|bota\w*|adicion\w+|outr[oa]s?|tambem|mais um\w*|todo|toda)\b/;
 
 const lerMinutos = (v: unknown): number => {
@@ -208,14 +214,14 @@ export function ferramentasDoDia(): Ferramenta[] {
     },
     {
       nome: 'criar_compromisso', titulo: 'Marcar na agenda', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
-      descricao: 'Marca um compromisso na agenda local do aplicativo (não mexe no Google Agenda).',
+      descricao: 'Marca um compromisso de um dia só na agenda local (não mexe no Google Agenda). O que se repete é criar_lembrete.',
       parametros: esquema({
         titulo: { type: 'string', description: 'Nome do compromisso', maxLength: 200 },
         inicio: { type: 'string', description: 'Data e hora locais em ISO ou em português', maxLength: 80 },
         avisar: { type: 'number', description: `Minutos antes para avisar. Padrão: ${AVISA_ANTES}` },
       }, ['titulo', 'inicio']),
       executar: (a, ctx) => {
-        if (ctx.origem === 'ia' && SE_REPETE.test(normalizar(ctx.pedido))) throw new ErroFerramenta('A agenda guarda um dia só. Como isto se repete, use criar_lembrete com repetir.');
+        if (ctx.origem === 'ia' && repete(ctx.pedido, String(a.titulo))) throw new ErroFerramenta('A agenda guarda um dia só. Como isto se repete, use criar_lembrete com repetir.');
         const inicio = lerQuando(String(a.inicio), ctx);
         // Uma IA pequena marca de novo quando a pessoa só quis mudar a hora, e a agenda fica com vários iguais.
         const igual = ctx.origem === 'ia' && !PEDE_NOVO.test(normalizar(ctx.pedido)) ? ctx.deposito.ler().compromissos.find((x) => normalizar(x.titulo) === normalizar(String(a.titulo)).trim() && new Date(x.inicio) > ctx.agora()) : undefined;
