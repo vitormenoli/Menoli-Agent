@@ -65,7 +65,7 @@ export function Pessoas() {
   return (
     <section className="fatos pessoas" id="suas-pessoas" ref={aqui}>
       <h3>Pessoas</h3>
-      <p className="dica">Diga "combinei com o João de mandar o orçamento até sexta" ou "o aniversário da Ana é 12 de março". Eu lembro no seu resumo do dia. A ficha só vai para a IA quando você fala daquela pessoa.</p>
+      <p className="dica">Diga "combinei com o João de mandar o orçamento até sexta" ou "o aniversário da Ana é 12 de março". Eu lembro no seu resumo do dia. A ficha só vai para a IA quando você fala daquela pessoa, ou no resumo, com o que é do dia.</p>
       {pessoas.length > 6 && <input type="search" className="busca" aria-label="Procurar uma pessoa" placeholder="Procurar" value={busca} onChange={(e) => setBusca(e.target.value)} />}
       {nova ? <Campos aoFechar={() => setNova(false)} /> : <button onClick={() => setNova(true)}>Adicionar pessoa</button>}
       {lista.length > 0 && <ul>{lista.map((p) => (

@@ -6,7 +6,7 @@ import { Deposito } from '../nucleo/deposito';
 import { agendaDe, ferramentasDoDia, resumoDeHoje } from '../nucleo/ferramentas/dia';
 import { ferramentasDePessoas, mexerNasPessoas } from '../nucleo/ferramentas/pessoas';
 import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
-import { acharPessoas, citadas, contarPessoa, interpretarPessoas, lerAniversario, MAX_PESSOAS, mudarPessoa, pessoasDoDisco, pessoasParaIa, proximoAniversario, separarPrazo, type Pessoa } from '../nucleo/pessoas';
+import { acharPessoas, citadas, contarPessoa, diaIso, interpretarPessoas, lerAniversario, MAX_PESSOAS, mudarPessoa, pessoasDoDisco, pessoasDeHoje, pessoasNoPeriodo, pessoasParaIa, proximoAniversario, separarPrazo, type Pessoa } from '../nucleo/pessoas';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 
@@ -71,6 +71,10 @@ describe('achar', () => {
     expect(pessoasParaIa(l, 'oi, tudo bem?', agora)).toEqual([]);
     expect(pessoasParaIa(l, 'chama a Bia e a Ana Paula', agora)).toHaveLength(1);
     expect(pessoasParaIa([pessoa('Bia', { deFora: true })], 'e a Bia?', agora)).toEqual([]);
+    // No resumo do dia e na ronda também não: o texto dela chegaria à IA sem ninguém ter conferido.
+    const fora = pessoa('Bia', { deFora: true, aniversario: { dia: agora.getDate(), mes: agora.getMonth() + 1 }, combinados: [{ id: 'c1', texto: 'x', de: 'eu', ate: diaIso(agora), criadoEm: agora.toISOString() }] });
+    expect([pessoasDeHoje([fora], agora), pessoasNoPeriodo([fora], agora, new Date(+agora + 7 * 86_400_000), agora)]).toEqual([[], []]);
+    expect(pessoasDeHoje([{ ...fora, deFora: undefined }], agora)).toHaveLength(2);
   });
 });
 
