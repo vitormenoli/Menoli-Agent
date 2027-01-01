@@ -130,6 +130,12 @@ export class Terminais {
       }
       const a = this.abertos.get(s);
       if (!a) return;
+      if (m.tipo === 'rapida') {
+        if (typeof m.id !== 'string' || m.id.length > 64 || typeof m.texto !== 'string' || m.texto.length > MAX_ESCRITO) return;
+        const impede = this.p.impede();
+        return impede ? mandar({ tipo: 'rapida', id: m.id, texto: impede, fim: true, erro: true }) : a.perguntaRapida(m.id, m.texto, mandar);
+      }
+      if (m.tipo === 'parar_rapida') return a.pararRapida();
       if (m.tipo === 'falar') {
         if (typeof m.id !== 'string' || m.id.length > 64) return;
         const anexos = conferirAnexos(m.anexos);

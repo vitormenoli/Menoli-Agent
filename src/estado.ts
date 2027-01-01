@@ -106,6 +106,8 @@ interface Estado {
   rascunho: { texto: string; anexos: string[] } | null;
   /** O trecho que a pessoa marcou para responder. Entra no campo sem tirar o que já está lá. */
   citado: string;
+  /** A pergunta ao lado da conversa, aberta em um quadro. */
+  rapida: { id: string; pergunta: string; texto: string; fim?: true; erro?: true; por?: string } | null;
   /** Nulo enquanto a lista não chegou. */
   semCensura: { modelos: ModeloSemCensura[]; erro?: string } | null;
   /** Os conectores do Claude Desktop, depois que a pessoa pediu para procurar. */
@@ -114,7 +116,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  citado: '', achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -148,6 +150,17 @@ export function dizer(texto: string, solto = false, anexos: string[] = [], visto
   const textos = [...anexos, ...vistos.flatMap((v) => (v.texto ? [v.texto] : []))];
   const imagens = vistos.flatMap((v) => v.imagens);
   enviar({ tipo: 'falar', id, texto: limpo, ...(solto ? { solto: true } : {}), ...(textos.length ? { anexos: textos } : {}), ...(imagens.length ? { imagens } : {}) });
+}
+
+/** Abre o quadro da pergunta rápida. A conversa e o pedido em andamento continuam como estão. */
+export function perguntarRapido(pergunta: string): void {
+  const id = crypto.randomUUID();
+  mudar({ rapida: { id, pergunta, texto: '' } });
+  enviar({ tipo: 'rapida', id, texto: pergunta });
+}
+export function fecharRapida(): void {
+  if (useEstado.getState().rapida?.fim === undefined) enviar({ tipo: 'parar_rapida' });
+  mudar({ rapida: null });
 }
 
 /** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
@@ -313,6 +326,7 @@ export function receber(m: DoServidor): void {
     case 'relatorio': return mudar((s) => ({
       falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: doAgente(m.nome, m.texto), pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) }], gasto: s.gasto + (m.uso?.custoUsd ?? 0),
     }));
+    case 'rapida': return mudar((s) => (s.rapida?.id !== m.id || s.rapida.fim ? {} : { rapida: { ...s.rapida, texto: m.fim ? m.texto : s.rapida.texto + m.texto, ...(m.fim ? { fim: true as const } : {}), ...(m.erro ? { erro: true as const } : {}), ...(m.por ? { por: m.por } : {}) }, gasto: s.gasto + (m.uso?.custoUsd ?? 0) }));
     case 'aviso': return recado(m.titulo, m.texto, m.tom);
     case 'modelos': return mudar((s) => ({ modelos: { ...s.modelos, [m.provedor]: { lista: m.modelos, ...(m.erro ? { erro: m.erro } : {}) } } }));
     case 'teste': return mudar((s) => ({ testes: { ...s.testes, [m.provedor]: { ok: m.ok, texto: m.texto } } }));

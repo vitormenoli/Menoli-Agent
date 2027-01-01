@@ -194,6 +194,9 @@ export type DoCliente =
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   | { tipo: 'cancelar' }
+  /** Uma pergunta ao lado da conversa, que não para o pedido em andamento. */
+  | { tipo: 'rapida'; id: string; texto: string }
+  | { tipo: 'parar_rapida' }
   | { tipo: 'parar_de_ver' }
   | { tipo: 'parar_de_gravar' }
   /** Só abre print e vídeo que ele mesmo salvou desde que foi aberto. Com `pasta`, a pasta onde está. */
@@ -331,6 +334,8 @@ export type DoServidor =
   | { tipo: 'relatorio'; id: string; nome: string; texto: string; erro?: boolean; uso?: Uso }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
+  /** A resposta da pergunta rápida, em pedaços. Com `fim`, o texto é ela inteira. */
+  | { tipo: 'rapida'; id: string; texto: string; fim?: true; erro?: true; por?: string; uso?: Uso }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro'; /** Lembrete: não espera o fim do jogo. */ urgente?: true }
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }>; /** Toca já, no lugar da resposta falada. */ agora?: true }
   /** Um texto longo para a tela ler em voz alta. Não passa pela IA nem entra na conversa. */
