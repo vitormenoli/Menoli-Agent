@@ -11,6 +11,7 @@ import { contarParaLegenda } from './resumoLegenda';
 import { ligarBarra } from './resumoBarra';
 import { contarParaMini } from './resumoMini';
 import { contarNuvem } from './nuvem';
+import { encerrarChamada } from './chamada';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
@@ -33,7 +34,9 @@ if (window.menoliApp) {
   window.menoliApp.aoGirarNucleo?.((g) => { giro.segura = g !== null; if (g) { giro.dx += g.dx; giro.dy += g.dy; } giro.f = g?.f ?? 1; });
   window.menoliApp.aoPararLegenda?.(() => enviar({ tipo: 'legenda', fazer: 'parar' }));
   window.menoliApp.aoPararDitado?.(() => acao('ajustar', { opcao: 'ditado', valor: 'desligar' }));
+  // Os mesmos dois botões da janelinha servem para a reunião e para a chamada, que nunca acontecem juntas.
   window.menoliApp.aoMandarNaReuniao?.((fazer) => {
+    if (useEstado.getState().chamada) { if (fazer === 'terminar') { voz.falante.calar(); encerrarChamada('pessoa'); } else voz.mutar(fazer === 'pausar'); return; }
     if (fazer === 'continuar') return void continuarReuniao();
     enviar({ tipo: 'reuniao', fazer });
     // O texto para conferir só existe na janela grande.
@@ -44,7 +47,7 @@ if (window.menoliApp) {
     const c = s.retrato?.config;
     const ve = (s.retrato?.tela.ate ?? 0) > 0 || Boolean(c?.verTela && c.telaSempre);
     if (ve !== via) window.menoliApp!.contarTela(via = ve);
-    const agora = { ouvindo: s.atento, pode: (s.retrato?.config.voz.ouvir ?? 'desligado') !== 'desligado', mutado: s.retrato?.config.voz.mutado === true };
+    const agora = { ouvindo: s.atento, pode: (s.retrato?.config.voz.ouvir ?? 'desligado') !== 'desligado', mutado: s.retrato?.config.voz.mutado === true || s.chamada?.mudo === true };
     if (JSON.stringify(agora) === antes) return;
     antes = JSON.stringify(agora);
     window.menoliApp!.contarEscuta(agora);

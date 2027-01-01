@@ -11,6 +11,7 @@ import { regrasDoDisco } from './regras';
 import { rondaDoDisco } from './ronda';
 import { cadernosDoDisco } from './cadernos';
 import { paineisDoDisco } from './paineis';
+import { miniappsDoDisco } from './miniapps';
 import { lerRotinas } from './rotinas';
 import type { Dados } from './tipos';
 
@@ -23,7 +24,7 @@ export function lerDados(cru: string): Dados {
     config: juntarConfig(configPadrao(), j.config),
     desenhos: lista(j.desenhos).filter((d) => typeof d?.id === 'string' && typeof d.nome === 'string' && typeof d.pecas === 'string'),
     tarefas: lista(j.tarefas).map(({ adianto: _a, deFora: _d, ...t }, i) => ({ ...t, ...extrasDaTarefa(j.tarefas![i]!) })), lembretes: lista(j.lembretes), compromissos: lista(j.compromissos),
-    notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), regras: regrasDoDisco(j.regras), pessoas: pessoasDoDisco(j.pessoas), habilidades: habilidadesDoDisco(j.habilidades), agentes: agentesDoDisco(j.agentes), projetos: projetosDoDisco(j.projetos), objetivos: objetivosDoDisco(j.objetivos), ronda: rondaDoDisco(j.ronda), adiantar: adiantarDoDisco(j.adiantar), sozinho: sozinhoDoDisco(j.sozinho), presenca: presencaDoDisco(j.presenca), cadernos: cadernosDoDisco(j.cadernos), paineis: paineisDoDisco(j.paineis), atividades: lista(j.atividades),
+    notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), regras: regrasDoDisco(j.regras), pessoas: pessoasDoDisco(j.pessoas), miniapps: miniappsDoDisco(j.miniapps), habilidades: habilidadesDoDisco(j.habilidades), agentes: agentesDoDisco(j.agentes), projetos: projetosDoDisco(j.projetos), objetivos: objetivosDoDisco(j.objetivos), ronda: rondaDoDisco(j.ronda), adiantar: adiantarDoDisco(j.adiantar), sozinho: sozinhoDoDisco(j.sozinho), presenca: presencaDoDisco(j.presenca), cadernos: cadernosDoDisco(j.cadernos), paineis: paineisDoDisco(j.paineis), atividades: lista(j.atividades),
     ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
     ...(typeof j.versaoDispensada === 'string' ? { versaoDispensada: j.versaoDispensada.slice(0, 20) } : {}),
     ...(typeof j.versaoUsada === 'string' ? { versaoUsada: j.versaoUsada.slice(0, 20) } : {}),

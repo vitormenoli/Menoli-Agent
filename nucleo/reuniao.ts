@@ -410,13 +410,13 @@ export function juntarResumos(partes: readonly ResumoDaReuniao[]): ResumoDaReuni
 }
 
 /** Resume em partes e depois junta. `perguntar` fala com a IA que a pessoa viu e aceitou. */
-export async function resumirReuniao(texto: string, max: number, perguntar: (sistema: string, texto: string) => Promise<string>, passo: (t: string) => void): Promise<ResumoDaReuniao> {
+export async function resumirReuniao(texto: string, max: number, perguntar: (sistema: string, texto: string) => Promise<string>, passo: (t: string) => void, sistemaDe: (formato: string) => string = () => SISTEMA_DO_RESUMO): Promise<ResumoDaReuniao> {
   const partes = emPartes(texto, max);
-  const prontas: ResumoDaReuniao[] = [];
+  const prontas: ResumoDaReuniao[] = [], sistema = sistemaDe(FORMATO);
   for (const [i, p] of partes.entries()) {
     passo(partes.length > 1 ? `Lendo a parte ${i + 1} de ${partes.length}` : 'Lendo a reunião');
     // Modelo pequeno às vezes erra o formato uma vez.
-    const r = lerResumo(await perguntar(SISTEMA_DO_RESUMO, cercar('reuniao', p))) ?? lerResumo(await perguntar(SISTEMA_DO_RESUMO, cercar('reuniao', p)));
+    const r = lerResumo(await perguntar(sistema, cercar('reuniao', p))) ?? lerResumo(await perguntar(sistema, cercar('reuniao', p)));
     if (!r) throw new ErroFerramenta('A IA não respondeu em um formato que eu entenda. Tente de novo ou escolha outra IA.');
     prontas.push(soOQueFoiDito(r, p));
   }

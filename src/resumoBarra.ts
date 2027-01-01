@@ -3,6 +3,7 @@ import { ordemDeFala } from '../nucleo/texto';
 import { estadoVisual, useEstado } from './estado';
 import { MAX_NA_FILA, porNaFila, trabalhando } from './fila';
 import { temCartao } from './resumoMini';
+import { ordemDaChamada } from './chamada';
 import type { ControleDeVoz } from './voz/controle';
 
 type Estado = ReturnType<typeof useEstado.getState>;
@@ -51,6 +52,7 @@ export function ligarBarra(voz: Pick<ControleDeVoz, 'pedir' | 'interromper' | 'f
     else if (m.tipo === 'pedir') {
       const livre = !trabalhando(s) || s.leitura !== null;
       if (!livre && ordemDeFala(m.texto) === 'parar') return voz.interromper();
+      if (!livre && ordemDaChamada(m.texto, '')) return;
       pedido = { texto: m.texto.trim(), antes: new Set(s.falas.map((f) => f.id)), janela: temJanela(s), andou: false, aviso: '' };
       if (s.ligado !== 'sim') pedido.aviso = 'Estou sem conexão com o programa. Tente de novo em instantes.';
       else if (!livre) { if (!porNaFila(m.texto, [], [])) pedido.aviso = `Já tem ${MAX_NA_FILA} pedidos na fila. Espere eu terminar um.`; }

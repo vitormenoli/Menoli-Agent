@@ -58,6 +58,7 @@
 | "abre o arquivo que você acabou de criar" | Abre o último. Também: "abre o site da padaria que você criou" e "abre o contrato.pdf" |
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
 | "o que você lembra sobre o canal?" | Procura na memória dele: veja [Memória e backup](#memória-e-backup) |
+| "cria um miniapp de pomodoro", "abre o pomodoro" | Uma telinha sua, que lembra o que você pôs: veja [Miniapps](#miniapps) |
 | "faz um backup" | Guarda o que ele sabe em um arquivo |
 | "fica pequeno", "fica grande", "some da tela" | Vira uma janelinha no canto da tela: veja [Modo mini](#modo-mini) |
 | "fala mais alto", "fala mais grosso", "coloca a voz 3", "volta como estava" | Muda os ajustes dele e desfaz |
@@ -193,6 +194,19 @@ Ligado, ele não responde e nada do que você fala vai para a IA. Ele fica mudo,
 Ele não escreve em campo de senha, terminal, Executar, Explorador de Arquivos, janelas do sistema nem programa aberto como administrador. Também não escreve quando o programa não conta ao Windows onde está o campo de texto. "Nova linha" usa Shift+Enter, que pula a linha sem mandar a mensagem na maioria dos programas de conversa. Em um campo de uma linha só, como uma busca, pode enviar.
 
 Se outra pessoa falar perto do microfone, a fala dela também é escrita. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz).
+
+### Conversar por voz, em chamada
+
+Diga ou escreva "vamos conversar" ou "modo chamada", ou clique no telefone ao lado do campo. Ele fica ouvindo direto, e você não precisa dizer o nome dele a cada pedido. Uma faixa no alto mostra o tempo, com **Mudo** e **Encerrar**.
+
+- **Para encerrar:** "pode desligar", "encerra a chamada", "tchau" ou o botão. Funciona até com ele falando. O trabalho que ele estava fazendo continua. Com um cartão aberto na tela, ou se ele perguntou se pode desligar alguma coisa, só a frase com a palavra "chamada" encerra.
+- **Encerra sozinha:** depois de 3 minutos sem ninguém falar, com um aviso na faixa 15 segundos antes, ou depois de 2 horas. Ele falando ou trabalhando não conta como silêncio. Começar uma reunião, um ditado, uma gravação ou o modo jogo também encerra.
+- **Depois dela, a escuta volta a ser a que você configurou,** também se o aplicativo fechar no meio. O **Mudo** da faixa vale só para a chamada. Se o microfone já estava no mudo, ele continua fechado até você clicar em **Ligar o microfone**.
+- **O resumo:** se vocês conversaram de verdade, aparece do que se tratou, o que foi decidido, o que ficou para fazer e o que ficou sem resposta. Cada item para fazer tem um botão para virar tarefa, e outro para virar lembrete quando você disse o dia. Nada é criado sem o clique. O resumo some quando você fecha.
+
+O som não é gravado. A chamada usa a escuta que você escolheu na aba Voz, e não a conversa ao vivo do Google. Quem resume é a mesma IA da conversa; no modo sem censura, é o modelo deste PC. Sem IA escolhida, a chamada funciona e não tem resumo.
+
+Outra pessoa falando perto também é ouvida, porque o nome não é pedido. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz). Por enquanto funciona só no aplicativo do computador: no celular, na nuvem, no terminal e no Telegram ele diz isso e não começa.
 
 ### Anotar uma reunião
 
@@ -550,6 +564,28 @@ Quando ele cria uma página HTML ou um SVG, ela abre viva ao lado da conversa, e
 
 A prévia não tem acesso ao Menoli nem ao resto do PC, só aos arquivos da pasta da própria página. Um servidor local roda com as regras dele, como no navegador.
 
+### Miniapps
+
+Um miniapp é uma telinha só sua, para o que você usa sempre: pomodoro, controle de água, placar, sorteio, quanto cobrar por um serviço. Você descreve, a IA escreve, e ele fica guardado. Abre ao lado da conversa, pelo nome, e **lembra o que você pôs** depois de fechar.
+
+| Você diz | O que eu faço |
+| --- | --- |
+| "cria um miniapp de pomodoro com aviso em voz alta" | Crio a página em `Documentos\Miniapps` e abro |
+| "abre o pomodoro", "fecha o miniapp" | Na hora, sem gastar IA |
+| "põe um botão de zerar no pomodoro" | Mudo a página. O que você já pôs continua |
+| "quantos copos eu já bebi hoje?" | Leio o que está guardado no miniapp e respondo |
+| "guarda essa página como miniapp" | Vale para qualquer página HTML que esteja na prévia |
+| "meus miniapps", ou `/miniapps` | A lista, em **Acompanhar**, na aba **Miniapps**, com ideias para começar |
+| "apaga o miniapp pomodoro" | Sai da lista com o que ele guardava. O arquivo continua na pasta, e "desfaz" traz tudo de volta |
+
+- **Ele roda preso**, como a [prévia](#prévia-de-páginas): sem acesso ao PC, e sem internet até você clicar em Deixar.
+- **Ele pode perguntar para a sua IA**, e só depois de você clicar em Deixar. A IA recebe só o texto que ele mandar, sem a sua memória, sem a conversa e sem poder fazer nada. São até 30 perguntas por hora, e gastam o uso da sua IA. Para cortar, clique em **IA** no cartão dele, na lista.
+- **Ele fala**: pode avisar em voz alta enquanto está aberto na tela. Fechado, ele não faz nada. Para algo que precisa tocar com a janela fechada, peça um lembrete ou um alarme.
+- **No backup** vão a página e o que ela guardou, até 1 MB cada. Imagens e outros arquivos da pasta dela não vão, e as permissões você dá de novo.
+- **Do celular** dá para criar e perguntar o que ele guardou. Ele abre na janela do PC.
+
+Quem programa pode escrever o seu: é um HTML comum. `localStorage` funciona e fica guardado, `menoli.avisar(texto)` fala, `await menoli.perguntar(texto)` traz a resposta da IA, e as cores do tema estão em `var(--app-cor)`, `--app-fundo`, `--app-chapa`, `--app-texto` e `--app-suave`.
+
 ### Projetos
 
 Um projeto junta as conversas de um mesmo assunto e tem instruções que valem em todas elas.
@@ -576,7 +612,7 @@ Ele guarda o que vale para depois: preferências, regras, decisões, projetos e 
 
 **Backup.** Em **Configurações > Memória** ficam os botões **Fazer backup agora** e **Restaurar backup**. Ele também faz um por dia e guarda os 14 últimos. Os que você pede nunca são apagados.
 
-- Vão a memória, os arquivos criados (só o caminho, não o arquivo), notas, tarefas, agenda, rotinas, formas e o jeito dele. Chaves, a medida da sua voz, pastas liberadas e permissões ficam de fora.
+- Vão a memória, os arquivos criados (só o caminho, não o arquivo), notas, tarefas, agenda, rotinas, pessoas, objetivos, painéis, [miniapps](#miniapps), formas e o jeito dele. Chaves, a medida da sua voz, pastas liberadas e permissões ficam de fora.
 - **Juntar** traz só o que falta. **Trocar tudo** volta ao que era no dia do backup. Antes dos dois, ele guarda um backup de como está agora.
 - Em **Guardar outra cópia em**, escolha outro disco ou a pasta do seu OneDrive ou Google Drive. Para levar para outro PC, use **Salvar em outro lugar** e, no outro, **Escolher um arquivo de backup**.
 - O backup é um texto sem senha. Guarde onde só você entra.
@@ -790,6 +826,16 @@ A janela dele também obedece: "fica em tela cheia", "sai da tela cheia", "vai p
 O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem crescer. Se o editor fizer pausas longas, ele espera mais. "O que você está vigiando?" mostra a lista, e "para de vigiar" cancela.
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
+
+### Comparar antes de comprar
+
+"Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.
+
+- **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
+- **Avisar quando baixar** põe a opção [de olho](#de-olho-em-uma-página).
+- **Menor preço** só aparece entre as que ele conseguiu ler e que têm estoque. Frete e cupom não entram na conta.
+
+Ele não compra nada e não entra em conta nenhuma. A comparação fica guardada na conversa, com a data dos preços. Precisa de uma IA. Algumas lojas recusam leitura automática, e a opção dela aparece sem o preço conferido.
 
 ### De olho em uma página
 

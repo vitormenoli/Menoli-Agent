@@ -1,3 +1,4 @@
+import type { FalaDaChamada, RespostaDaChamada } from './chamada';
 import type { PaginaDeAcoes, PedidoDeAcoes } from './acoesFeitas';
 import type { PaginaNaTela } from './ferramentas/paginasVigiadas';
 import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
@@ -41,7 +42,9 @@ import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
 import type { Entrega } from './entregas';
 import type { Etapa } from './etapas';
+import type { Comparacao } from './comparar';
 import type { Opiniao } from './opinioes';
+import type { Miniapp } from './miniapps';
 import type { Previa } from './previa';
 import type { Diferenca } from './diferenca';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
@@ -162,6 +165,8 @@ export interface Retrato {
   sozinho?: (Sozinho & { espera?: Espera }) | undefined;
   /** Os painéis e os cadernos, só com o nome. O que tem dentro vem quando a tela pede. */
   paineis: PaineisNaTela;
+  /** Sem isto, este aparelho não mostra miniapps. */
+  miniapps?: Miniapp[];
   /** Em que pé está cada pedido, para a tela Acompanhar. */
   andamento?: EstadoDoAndamento;
   navegador?: ResumoDoNavegador;
@@ -236,6 +241,8 @@ export type DoCliente =
   | { tipo: 'cancelar' }
   /** Uma pergunta ao lado da conversa, que não para o pedido em andamento. */
   | { tipo: 'rapida'; id: string; texto: string }
+  /** A chamada por voz acabou, e a tela pede o resumo do que foi dito. `separado`: teve parte no modo sem censura. */
+  | { tipo: 'resumir_chamada'; id: string; falas: FalaDaChamada[]; separado?: true }
   | { tipo: 'parar_rapida' }
   | { tipo: 'parar_de_ver' }
   | { tipo: 'parar_de_gravar' }
@@ -246,6 +253,8 @@ export type DoCliente =
   /** O que tem um nome parecido, para o @ do campo. */
   | { tipo: 'procurar_nomes'; busca: string }
   | { tipo: 'previa'; fazer: 'internet' | 'sem_internet' | 'navegador' | 'pasta'; id: string }
+  /** `ia` e `sem_ia`: a pessoa deixou, ou tirou, as perguntas dele para a IA. `vez` volta na resposta. */
+  | { tipo: 'miniapp'; fazer: 'pasta' | 'ia' | 'sem_ia' | 'guardar' | 'perguntar' | 'avisar'; id: string; texto?: string; vez?: number }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
   | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }
@@ -383,13 +392,15 @@ export type DoServidor =
   /** Miniaturas do que ele fez neste pedido, para aparecer na conversa. */
   | { tipo: 'fotos'; id: string; fotos: Foto[] }
   | { tipo: 'opinioes'; id: string; opinioes: Opiniao[] }
+  | { tipo: 'comparacao'; id: string; comparacao: Comparacao }
   /** Uma página para ver aqui dentro. `id` é a resposta em que ela nasceu. `abrir` já mostra. */
   | { tipo: 'nomes'; busca: string; itens: Achado[] }
   | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
+  | { tipo: 'miniapp_resposta'; id: string; vez: number; texto: string; erro?: true }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
   | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }
@@ -409,6 +420,7 @@ export type DoServidor =
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   /** A resposta da pergunta rápida, em pedaços. Com `fim`, o texto é ela inteira. */
+  | { tipo: 'resumo_da_chamada'; id: string; resposta: RespostaDaChamada }
   | { tipo: 'rapida'; id: string; texto: string; fim?: true; erro?: true; por?: string; uso?: Uso }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro'; /** Lembrete: não espera o fim do jogo. */ urgente?: true }
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }>; /** Toca já, no lugar da resposta falada. */ agora?: true }

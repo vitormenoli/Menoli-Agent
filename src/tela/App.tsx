@@ -50,6 +50,9 @@ import { FaixaLegenda, LegendaNaPagina, PedidoDeLegenda } from './Legenda';
 import { BolinhaDosLimites } from './Limites';
 import { FaixaMao, PedidoDaMao } from './Mao';
 import { FaixaReuniao, Reuniao } from './Reuniao';
+import { FaixaChamada, ResumoDaChamada } from './Chamada';
+import { Comparado } from './Comparacao';
+import { comecarChamada, ordemDaChamada } from '../chamada';
 
 /** O que o aviso da câmera quer dizer agora. */
 const NA_CAMERA = (c: { etapa: string; motivo: string }): string => (c.etapa === 'ligada' ? 'Câmera ligada: vejo você quando o assunto é você ou o que você mostra.' : c.etapa === 'abrindo' ? 'Abrindo a câmera.' : c.motivo);
@@ -124,6 +127,7 @@ function Legenda() {
   const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
   const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
   const entregas = useEstado((s) => (resposta ? s.entregas[resposta.id] : undefined));
+  const comparou = useEstado((s) => resposta !== undefined && s.comparacoes[resposta.id] !== undefined);
   const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
   const { solta, aoRolar } = useSeguir(caixa, resposta?.texto, resposta?.id);
@@ -138,13 +142,14 @@ function Legenda() {
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas || entregas?.length ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || comparou || etapas || paginas || entregas?.length ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto} />
           <Paginas lista={paginas} />
           <Entregas lista={entregas} />
           <Opinioes lista={opinioes} />
+          <Comparado id={resposta.id} />
           <Fontes lista={fontes} texto={resposta.texto} />
           {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={() => aprovarPlano(resposta.plano)}>{resposta.plano === 'revisao' ? 'Corrigir' : 'Pode fazer'}</button>{resposta.plano === true && <button onClick={mudarPlano}>Mudar o plano</button>}</p>}
           {resposta.escolher && resposta.pronta && servidor === 'dormindo' && <Opcoes key={resposta.id} {...resposta.escolher} />}
@@ -161,7 +166,7 @@ function Legenda() {
 }
 
 /** Só existe quando ele ouve de algum jeito. */
-const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado === true && s.retrato.config.voz.ouvir !== 'desligado');
+const useMutado = (): boolean => useEstado((s) => (s.retrato?.config.voz.mutado === true || s.chamada?.mudo === true) && s.retrato?.config.voz.ouvir !== 'desligado');
 
 const NO_CELULAR = ['Resumo do meu dia', 'Abre o YouTube', 'Me lembra de beber água daqui a 1 hora', 'Como está a bateria?'];
 const NA_NUVEM = ['Resumo do meu dia', 'Como está o servidor?', 'Todo dia às 8 me dá bom dia com as notícias', 'Cria um site simples na pasta de trabalho'];
@@ -290,8 +295,10 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
   const semNome = useEstado((s) => s.retrato?.config.voz.semNome);
+  const emChamada = useEstado((s) => s.chamada !== null);
   const mutado = useMutado();
   const podeDitar = useEstado((s) => s.retrato?.ditado.pode === true && !s.retrato.ditado.ligado);
+  const podeChamar = useEstado((s) => s.retrato !== null && !s.retrato.aparelho && !s.retrato.nuvem && !s.retrato.demonstracao && s.retrato.config.voz.ouvir !== 'desligado' && !s.chamada);
   const avisoVoz = useEstado((s) => s.avisoVoz);
   const [anexos, setAnexos] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
@@ -333,6 +340,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       perguntarRapido(rapida);
       return true;
     }
+    if (!junto.length && !vistos.length && ordemDaChamada(escrito, '')) { voz.falante.calar(); return true; }
     if (!trabalhando(s) || s.leitura) { pedir(escrito, junto, vistos); return true; }
     if (!junto.length && !vistos.length && ordemDeFala(escrito) === 'parar') { voz.interromper(); return true; }
     if (!junto.length && !vistos.length && pedeSegundoPlano(escrito)) { voz.paraOFundo(); return true; }
@@ -466,8 +474,9 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
         <input ref={seletor} type="file" hidden multiple accept={nuvem ? undefined : ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart); if (iaNoPc && e.target.value.length < 2000) enviar({ tipo: 'rascunho', texto: e.target.value }); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} {...menu.campo} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
-          onKeyDown={(e) => { if (menu.tecla(e) || seta(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+          onKeyDown={(e) => { if (menu.tecla(e) || seta(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : emChamada || sempre ? (emChamada || semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
+        {podeChamar && <button type="button" className="clipe" aria-label="Conversar por voz" title="Chamada por voz: eu fico ouvindo, e você não precisa dizer o meu nome" onClick={() => comecarChamada()}><Icone n="chamada" /></button>}
         {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
         {podeIrAtras && <button type="button" className="clipe" aria-label="Continuar em segundo plano" title="Continuar em segundo plano: eu termino este pedido e você já pode pedir outra coisa" onClick={() => voz.paraOFundo()}><Icone n="atras" /></button>}
         {ocupado && podeMandar && estado !== 'falando' && <button className="enviar" aria-label="Pôr na fila" title="Mando quando terminar este"><Icone n="enviar" /></button>}
@@ -516,6 +525,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const estado = useEstado(estadoVisual);
   const janela = useEstado((s) => s.janela);
   const esperandoNome = useEstado((s) => s.atento) && estado === 'dormindo';
+  const emChamada = useEstado((s) => s.chamada !== null);
   const gasto = useEstado((s) => s.gasto);
   const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const mutado = useMutado();
@@ -548,7 +558,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {retrato && (
         <div className={`tela${previa || acompanhar || atelie ? ' com-previa' : ''}${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
           <header className="topo">
-            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? (emChamada ? 'Em chamada' : 'Ouvindo o nome') : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
@@ -586,6 +596,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
             </div>
           )}
           {!retrato.config.primeiraVez && <><FaixaDaVersao /><FaixaDeFora /></>}
+          <FaixaChamada voz={voz} /><ResumoDaChamada />
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>

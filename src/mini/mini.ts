@@ -1,6 +1,7 @@
 import '@fontsource-variable/space-grotesk';
 import './mini.css';
 import { MINI_VAZIA, type EstadoMini } from '../../nucleo/mini';
+import { avisoDeSilencio, tempoDaChamada } from '../../nucleo/chamada';
 import { nivelDoLimite, porCento } from '../../nucleo/limites';
 import { tempoDaMarca } from '../../nucleo/gravacao';
 import { arrastavel } from './arrastar';
@@ -40,6 +41,10 @@ function animar(): void { if (volta) clearTimeout(volta); quadro(); }
 function textoDaFaixa(): string {
   const video = e.gravando ? `Gravando a tela ${tempoDaMarca(Date.now() - e.gravando)}` : '';
   if (e.reuniao) return `${video && `${video}. `}${e.reuniao.desde ? 'Anotando' : 'Pausada'} ${tempoDaMarca(e.reuniao.tempo + (e.reuniao.desde ? Math.max(0, Date.now() - e.reuniao.desde) : 0))}`;
+  if (e.chamada) {
+    const faltam = avisoDeSilencio(e.chamada, e.estado !== 'dormindo', Date.now());
+    return `${video && `${video}. `}${faltam ? `Encerro em ${faltam} s` : `${e.chamada.mudo ? 'No mudo' : 'Chamada'} ${tempoDaChamada(Date.now() - e.chamada.desde)}`}`;
+  }
   if (video) return e.ditado ? `${video}. Ditando` : video;
   return e.ditado ? e.ditado.aviso || (e.ditado.programa ? `Ditando em ${e.ditado.programa}` : 'Ditando: clique onde quer escrever') : e.frase;
 }
@@ -74,14 +79,16 @@ function mostrar(novo: EstadoMini): void {
   const texto = textoDaFaixa();
   escrever(texto);
   clearInterval(relogio);
-  if (e.reuniao?.desde || e.gravando) relogio = setInterval(() => escrever(textoDaFaixa()), 1000);
+  const comBotoes = e.reuniao !== null || e.chamada !== null;
+  if (e.reuniao?.desde || e.chamada || e.gravando) relogio = setInterval(() => escrever(textoDaFaixa()), 1000);
   faixa.classList.toggle('tem', texto !== '');
-  faixa.classList.toggle('ditando', e.ditado !== null || e.reuniao !== null || e.gravando > 0);
-  faixa.classList.toggle('reuniao', e.reuniao !== null);
-  parar.hidden = (e.ditado === null || e.reuniao !== null) && !e.gravando;
+  faixa.classList.toggle('ditando', e.ditado !== null || comBotoes || e.gravando > 0);
+  faixa.classList.toggle('reuniao', comBotoes);
+  parar.hidden = (e.ditado === null || comBotoes) && !e.gravando;
   parar.textContent = e.gravando ? 'Parar vídeo' : 'Parar';
-  pausar.hidden = terminar.hidden = e.reuniao === null;
-  pausar.textContent = e.reuniao?.desde ? 'Pausar' : 'Continuar';
+  pausar.hidden = terminar.hidden = !comBotoes;
+  pausar.textContent = e.reuniao ? (e.reuniao.desde ? 'Pausar' : 'Continuar') : e.chamada?.mudo ? 'Ligar' : 'Mudo';
+  terminar.textContent = e.reuniao ? 'Terminar' : 'Encerrar';
   if (e.frase !== antes.frase && e.frase) {
     faixa.classList.add('agora');
     clearTimeout(some);
@@ -99,7 +106,7 @@ animar();
 
 const botao = (alvo: EventTarget | null) => alvo instanceof HTMLButtonElement;
 parar.addEventListener('click', () => (e.gravando ? ponte?.pararGravacao() : ponte?.pararDitado()));
-pausar.addEventListener('click', () => ponte?.reuniao(e.reuniao?.desde ? 'pausar' : 'continuar'));
+pausar.addEventListener('click', () => ponte?.reuniao((e.reuniao ? e.reuniao.desde : !e.chamada?.mudo) ? 'pausar' : 'continuar'));
 terminar.addEventListener('click', () => ponte?.reuniao('terminar'));
 mini.addEventListener('dblclick', (ev) => { if (!botao(ev.target)) ponte?.voltar(); });
 arrastavel(mini, (fase) => ponte?.arrastar(fase));
