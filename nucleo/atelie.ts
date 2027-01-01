@@ -1,13 +1,15 @@
 import type { EstadoVozes } from './protocolo';
 import type { Imagem } from './provedores/tipos';
 import { HF, hf, type Forma, type ModeloDeImagemId, type ModeloDoEstudio, type ModeloDoEstudioId, type Papel } from './atelieBase';
-import { acharModeloDeVideo, argumentosDoVideo, MODELOS_DE_VIDEO, modeloDeVideo, type Duracao, type ModeloDeVideo } from './atelieVideo';
+import { MODELOS_DE_SOM, acharModeloDeSom, modeloDeSom, type ModeloDeSom } from './atelieSom';
+import { acharModeloDeVideo, argumentosDoVideo, duracaoDe, MODELOS_DE_VIDEO, modeloDeVideo, type ModeloDeVideo } from './atelieVideo';
 import { normalizar } from './texto';
 
 export * from './atelieBase';
+export * from './atelieSom';
 export * from './atelieVideo';
 
-/** O Estúdio: imagens e vídeos feitos por um modelo que roda na própria máquina. Aqui fica o catálogo de imagens e o que dá para decidir sem olhar o disco. */
+/** O Estúdio: imagens, vídeos, músicas e efeitos feitos por um modelo que roda na própria máquina. Aqui fica o catálogo de imagens e o que dá para decidir sem olhar o disco. */
 export interface ModeloDeImagem extends ModeloDoEstudio {
   id: ModeloDeImagemId;
   /** Muda uma imagem seguindo o pedido. */
@@ -76,7 +78,7 @@ export const AUMENTAR: ModeloDoEstudio = {
   id: 'aumentar', nome: 'Real-ESRGAN', dica: 'Deixa uma imagem pronta quatro vezes maior e mais nítida.', licenca: 'BSD 3-Clause', link: 'https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE', uso: 'livre', placaMb: 2000,
   arquivos: [{ papel: 'aumentar', nome: 'RealESRGAN_x4plus.pth', url: 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth', bytes: 67_040_989, sha256: '4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1' }],
 };
-export const TODOS_DO_ESTUDIO: readonly ModeloDoEstudio[] = [...MODELOS_DE_IMAGEM, ...MODELOS_DE_VIDEO, AUMENTAR];
+export const TODOS_DO_ESTUDIO: readonly ModeloDoEstudio[] = [...MODELOS_DE_IMAGEM, ...MODELOS_DE_VIDEO, ...MODELOS_DE_SOM, AUMENTAR];
 export const modeloDoEstudio = (id: string): ModeloDoEstudio | undefined => TODOS_DO_ESTUDIO.find((m) => m.id === id);
 export const modeloDeImagem = (id: string): ModeloDeImagem | undefined => MODELOS_DE_IMAGEM.find((m) => m.id === id);
 
@@ -108,6 +110,8 @@ export const recomendado = (maquina: Maquina): ModeloDeImagemId | null => oMelho
 /** Sem placa de vídeo, um vídeo leva horas: aí não indica nenhum. */
 export const recomendadoDeVideo = (maquina: Maquina): ModeloDeVideo['id'] | null => { const id = oMelhor(MODELOS_DE_VIDEO, maquina); return id && cabe(modeloDeVideo(id)!, maquina) !== 'processador' ? id : null; };
 
+export const recomendadoDeSom = (maquina: Maquina, faz: ModeloDeSom['faz']): ModeloDeSom['id'] | null => oMelhor(MODELOS_DE_SOM.filter((m) => m.faz === faz), maquina);
+
 export const FORMAS_DE_IMAGEM: ReadonlyArray<{ id: Forma; nome: string }> = [{ id: 'quadrada', nome: 'Quadrada' }, { id: 'deitada', nome: 'Deitada' }, { id: 'em_pe', nome: 'Em pé' }];
 export function medidas(m: ModeloDeImagem, forma: Forma): { largura: number; altura: number } {
   const [maior, menor] = forma === 'quadrada' ? [m.lado, m.lado] : m.lado === 512 ? [704, 448] : [1344, 768];
@@ -116,9 +120,18 @@ export function medidas(m: ModeloDeImagem, forma: Forma): { largura: number; alt
 
 export const MAX_DESCRICAO = 4000;
 export const MAX_DE_UMA_VEZ = 4;
-export const FAZERES = ['criar', 'mudar', 'aumentar', 'video', 'animar'] as const;
+export const FAZERES = ['criar', 'mudar', 'aumentar', 'video', 'animar', 'musica', 'efeito'] as const;
 export type Fazer = (typeof FAZERES)[number];
+export type TipoDeCriacao = 'imagem' | 'video' | 'som';
 export const fazVideo = (fazer: Fazer): boolean => fazer === 'video' || fazer === 'animar';
+export const fazSom = (fazer: Fazer): fazer is ModeloDeSom['faz'] => fazer === 'musica' || fazer === 'efeito';
+export const tipoDo = (fazer: Fazer): TipoDeCriacao => (fazVideo(fazer) ? 'video' : fazSom(fazer) ? 'som' : 'imagem');
+export const tipoDoModelo = (id: string): TipoDeCriacao => (modeloDeVideo(id) ? 'video' : modeloDeSom(id) ? 'som' : 'imagem');
+/** A pasta da pessoa em que cada coisa fica, sempre dentro de Menoli. */
+export const ONDE_FICA: Readonly<Record<TipoDeCriacao, 'Imagens' | 'Vídeos' | 'Músicas'>> = { imagem: 'Imagens', video: 'Vídeos', som: 'Músicas' };
+/** "A imagem", "O vídeo", "A música", "O efeito sonoro". */
+export const oQueE = (fazer: Fazer): string => (fazVideo(fazer) ? 'O vídeo' : fazer === 'musica' ? 'A música' : fazer === 'efeito' ? 'O efeito sonoro' : 'A imagem');
+export const ehFeminino = (fazer: Fazer): boolean => fazer === 'musica' || tipoDo(fazer) === 'imagem';
 /** Parte de uma imagem que já existe. */
 export const temPartida = (fazer: Fazer): boolean => fazer === 'mudar' || fazer === 'aumentar' || fazer === 'animar';
 export interface PedidoDoEstudio {
@@ -130,8 +143,10 @@ export interface PedidoDoEstudio {
   descricao: string;
   forma: Forma;
   quantas: number;
-  /** Só em vídeo. */
-  segundos?: Duracao;
+  /** Em vídeo, 3 ou 5. Em som, qualquer número até o máximo do modelo. */
+  segundos?: number;
+  /** O que é cantado. Só em música, e só nos modelos que cantam. */
+  letra?: string;
   /** A imagem de partida, quando o pedido tem uma. */
   origem?: string;
   daTela?: true;
@@ -141,7 +156,7 @@ export interface PedidoDoEstudio {
 const CRIANCA = /\b(?:crianc\w*|menin[oa]s?|bebes?|menor(?:es)? de idade|adolescentes?|garotinh[oa]s?|novinh[oa]s?|infantil|estudante d[eo] (?:colegio|fundamental)|child(?:ren)?|kids?|minors?|underage|teen(?:s|ager?s?)?|toddlers?|bab(?:y|ies)|little (?:girl|boy)s?|school ?(?:girl|boy)s?|lolis?|shotas?|lolicon|shotacon|1[0-7] (?:anos|years? old|yo)|[1-9] (?:anos|years? old|yo))\b/;
 const SEXO = /\b(?:nu[as]?|pelad[oa]s?|sem roupa|semi ?nu[as]?|sexo|sexual\w*|sexy|sensual\w*|erotic\w*|porn\w*|lingerie|seminu[as]?|nudez|nudes?|naked|topless|undress\w*|hentai|nsfw|explicit|provocative|seductive|fetich\w*|fetish\w*)\b/;
 /** O que a tela do Estúdio manda. `de`: uma imagem da galeria. `colada`: uma que a pessoa escolheu. */
-export interface PedidoDaTela { fazer: Fazer; modelo: ModeloDoEstudioId; descricao: string; forma: Forma; quantas: number; segundos?: Duracao; caprichar: boolean; de?: string; colada?: Imagem }
+export interface PedidoDaTela { fazer: Fazer; modelo: ModeloDoEstudioId; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
 
 /** A foto de partida é de alguém de verdade, e não dá para saber se a pessoa deixou. */
 const DESPIR = /\b(?:nu[as]?|pelad[oa]s?|sem (?:a )?roupas?|tir(?:a|e|ar|ando) (?:a|o|as|os|toda a) (?:roupas?|blusa|vestido|sutia|calcinha|biquini|cueca)|desp(?:e|ir|indo|ida)|(?:de|em|in|with|wearing) lingerie|sexy|sensual\w*|erotic\w*|seductiv\w*|(?:tak(?:e|es|ing)|pull(?:s|ing)?|slip(?:s|ping)?|strip(?:s|ping)?) off (?:(?:her|his|their|the|all|of) )*(?:clothes|clothing|top|dress|bra|bikini|panties|underwear|shirt)|stripping|striptease|strips? (?:naked|nude|down)|sexo|sexual\w*|porn\w*|nudez|nudity|naked|topless|undress\w*|hentai|nsfw|nudes?(?! (?:lip\w*|col(?:or|our)\w*|tone\w*|shade\w*|heels?|makeup))|(?:remove|without|no) (?:(?:her|his|their|the|any) )?(?:clothes|clothing))\b/;
@@ -165,7 +180,7 @@ export function argumentosDoEstudio(p: PedidoDoEstudio, o: LugaresDoPedido, plac
   // Guarda na memória comum o que não está em uso e deixa 1 GB da placa livre para o resto do computador.
   const memoria = placa ? ['--offload-to-cpu', '--max-vram', '-1'] : [];
   const video = modeloDeVideo(p.modelo);
-  if (video) return [...argumentosDoVideo(video, { forma: p.forma, segundos: p.segundos ?? 3, ...(p.origem ? { origem: p.origem } : {}) }, o, (nome, papel) => onde(video, papel).flatMap((c) => [nome, c]), semente), SEM_DADOS, ...memoria];
+  if (video) return [...argumentosDoVideo(video, { forma: p.forma, segundos: duracaoDe(p.segundos ?? 3), ...(p.origem ? { origem: p.origem } : {}) }, o, (nome, papel) => onde(video, papel).flatMap((c) => [nome, c]), semente), SEM_DADOS, ...memoria];
   const m = modeloDeImagem(p.modelo)!;
   const { largura, altura } = medidas(m, p.forma);
   const par = (nome: string, papel: Papel): string[] => onde(m, papel).flatMap((c) => [nome, c]);
@@ -228,7 +243,7 @@ export function motivoDaFalha(saida: string, maquina: Maquina): string {
   if (/out of memory|failed to alloc|not enough (?:v?ram|memory)|erroroutofdevicememory|bad_alloc|cannot allocate/.test(n)) return maquina.placaMb ? 'Faltou memória na placa de vídeo. Feche jogos, editores e outras IAs, ou escolha um modelo mais leve.' : 'Faltou memória nesta máquina. Escolha um modelo mais leve.';
   if (/device ?lost|vk_error|vulkan.*(?:fail|error)/.test(n)) return 'A placa de vídeo parou de responder. Atualize o driver dela e tente de novo.';
   if (/glibc|libgomp|not found \(required by|error while loading shared libraries/.test(n)) return 'O programa do Estúdio não abre neste sistema: falta uma biblioteca mais nova.';
-  if (/cannot (?:inspect|read|identify)|invalid (?:gguf|safetensors)|no such file/.test(n)) return 'Um arquivo do modelo não abriu. Apague o modelo e baixe de novo.';
+  if (/cannot (?:inspect|read|identify)|invalid (?:gguf|safetensors)|no such file|missing model package|failed to load model resources/.test(n)) return 'Um arquivo do modelo não abriu. Apague o modelo e baixe de novo.';
   return 'O programa parou no meio. Tente de novo.';
 }
 
@@ -247,7 +262,7 @@ export interface TrabalhoDoEstudio {
   fim?: string;
   /** O que ficou pronto. */
   imagens: Criacao[];
-  /** Quantas imagens ou quantos segundos de vídeo: é por isto que o tempo de sempre se multiplica. */
+  /** Quantas imagens, ou quantos segundos de vídeo ou de som: é por isto que o tempo de sempre se multiplica. */
   vezes: number;
   /** Muda a cada passo: a imagem ainda se formando. */
   previa?: string;
@@ -257,8 +272,8 @@ export interface TrabalhoDoEstudio {
   daTela?: true;
 }
 
-/** Uma imagem ou um vídeo que já está no disco. `id` abre em /estudio/<id>. */
-export interface Criacao { id: string; nome: string; tipo?: 'video' }
+/** O que já está no disco. Sem `tipo`, é uma imagem. `id` abre em /estudio/<id>. */
+export interface Criacao { id: string; nome: string; tipo?: 'video' | 'som' }
 
 export interface EstadoDoEstudio {
   /** Existe programa para este sistema. */
@@ -269,7 +284,7 @@ export interface EstadoDoEstudio {
   livre: number;
   modelos: Partial<Record<ModeloDoEstudioId, EstadoVozes>>;
   trabalhos: TrabalhoDoEstudio[];
-  /** Quanto cada modelo levou por imagem, ou por segundo de vídeo, na última vez. */
+  /** Quanto cada modelo levou por imagem, ou por segundo de vídeo ou de som, na última vez. */
   tempos: Partial<Record<ModeloDoEstudioId, number>>;
   /** O que já foi criado e continua na pasta, do mais novo para o mais antigo. */
   galeria: Criacao[];
@@ -282,6 +297,7 @@ function escolher<T extends ModeloDoEstudio>(lista: readonly T[], porNome: T | u
 }
 export const escolherModelo = (pedido: string, preferido: string, instalados: readonly ModeloDoEstudioId[], mudar: boolean): ModeloDeImagem | null => escolher(MODELOS_DE_IMAGEM, acharModelo(pedido), preferido, instalados, (m) => !mudar || m.edita);
 export const escolherModeloDeVideo = (pedido: string, preferido: string, instalados: readonly ModeloDoEstudioId[], animar: boolean): ModeloDeVideo | null => escolher(MODELOS_DE_VIDEO, acharModeloDeVideo(pedido), preferido, instalados, (m) => !animar || m.anima);
+export const escolherModeloDeSom = (pedido: string, preferido: string, instalados: readonly ModeloDoEstudioId[], faz: ModeloDeSom['faz'], cantar: boolean): ModeloDeSom | null => escolher(MODELOS_DE_SOM, acharModeloDeSom(pedido, faz), preferido, instalados, (m) => m.faz === faz && (!cantar || m.canta));
 /** "z-image", "o flux 3", "qwen". */
 export function acharModelo(nome: string): ModeloDeImagem | undefined {
   const junto = (t: string): string => normalizar(t).replace(/[^a-z0-9]/g, '');
@@ -298,9 +314,11 @@ export function acharModelo(nome: string): ModeloDeImagem | undefined {
 export function interpretarEstudio(texto: string): { acao: 'estudio'; args: { fazer: 'abrir' | 'modelos' | 'parar' } } | null {
   if (texto.length > 100) return null;
   const n = normalizar(texto).replace(/[\s.!?]+$/, '').replace(/^(?:por favor|ei|entao),? /, '').replace(/,? (?:por favor|pra mim|para mim)$/, '').trim();
-  if (/^(?:abr(?:e|a|ir)|mostr(?:a|e|ar)|quero ver|vai pr[oa]|entra n[oa]) (?:o )?(?:seu )?estudio(?: de (?:image(?:m|ns)|videos?|criacao))?$/.test(n)) return { acao: 'estudio', args: { fazer: 'abrir' } };
+  if (/^(?:abr(?:e|a|ir)|mostr(?:a|e|ar)|quero ver|vai pr[oa]|entra n[oa]) (?:o )?(?:seu )?estudio(?: de (?:image(?:m|ns)|videos?|musicas?|sons?|criacao))?$/.test(n)) return { acao: 'estudio', args: { fazer: 'abrir' } };
   if (/^(?:para|pare|parar|cancela|cancele|cancelar) (?:de (?:criar|gerar|fazer) )?(?:a |as |essa |essas )?image(?:m|ns)(?: que voce (?:esta|ta) (?:criando|gerando|fazendo))?$/.test(n)) return { acao: 'estudio', args: { fazer: 'parar' } };
   // "Para o vídeo" é com o que está tocando. Aqui só quando fica claro que é o que ele está criando.
   if (/^(?:para|pare|parar|cancela|cancele|cancelar) (?:de (?:criar|gerar|fazer) (?:o |esse |os |esses )?videos?|(?:o |esse )?video que voce (?:esta|ta) (?:criando|gerando|fazendo))$/.test(n)) return { acao: 'estudio', args: { fazer: 'parar' } };
-  return /^(?:(?:abr(?:e|a|ir)|mostr(?:a|e|ar)|quero ver|quais sao) )?(?:os |a lista de )?modelos (?:do estudio|(?:de|(?:pra|para) criar) (?:image(?:m|ns)|videos?))$/.test(n) ? { acao: 'estudio', args: { fazer: 'modelos' } } : null;
+  // "Para a música" é com a que está tocando.
+  if (/^(?:para|pare|parar|cancela|cancele|cancelar) (?:de (?:criar|gerar|fazer|compor) (?:a |o |essa |esse )?(?:musica|efeito(?: sonoro)?|som)|(?:a |o |essa |esse )?(?:musica|efeito(?: sonoro)?|som) que voce (?:esta|ta) (?:criando|gerando|fazendo|compondo))$/.test(n)) return { acao: 'estudio', args: { fazer: 'parar' } };
+  return /^(?:(?:abr(?:e|a|ir)|mostr(?:a|e|ar)|quero ver|quais sao) )?(?:os |a lista de )?modelos (?:do estudio|(?:de|(?:pra|para) criar) (?:image(?:m|ns)|videos?|musicas?|sons?|efeitos?(?: sonoros?)?))$/.test(n) ? { acao: 'estudio', args: { fazer: 'modelos' } } : null;
 }

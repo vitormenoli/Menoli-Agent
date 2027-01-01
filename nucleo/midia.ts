@@ -20,7 +20,7 @@ export interface Visto {
 }
 
 /** Uma imagem pequena que aparece na conversa. `mini` é JPEG em base64. */
-export interface Foto { nome: string; mini: string; /** Um print ou vídeo que ele salvou agora: ganha os botões de abrir. */ abrir?: true; /** É um quadro de um vídeo. */ video?: true }
+export interface Foto { nome: string; mini: string; /** Um print ou vídeo que ele salvou agora: ganha os botões de abrir. */ abrir?: true; /** É um quadro de um vídeo. */ video?: true; /** É um som, sem imagem nenhuma: onde a janela busca para tocar, enquanto o aplicativo estiver aberto. */ som?: string }
 
 export const IMAGENS = '.png .jpg .jpeg .webp .gif .bmp .avif'.split(' ');
 export const VIDEOS = '.mp4 .m4v .mov .mkv .webm'.split(' ');

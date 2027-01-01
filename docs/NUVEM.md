@@ -22,7 +22,7 @@ Dá para ter os dois. A memória de um não passa sozinha para o outro: faça um
 - Linux de 64 bits. Ubuntu 24.04 ou Debian 12 são os mais simples.
 - 2 GB de memória para conversar e usar rotinas com folga. Para projetos e agentes juntos, 4 GB ou mais. Parado, ele gasta perto de 100 MB.
 - 4 GB livres no disco.
-- Para criar imagens no [Estúdio](USAR.md#estúdio), 5 GB de memória e mais 2 GB no disco, só com o modelo mais leve. Sem placa de vídeo, cada imagem leva vários minutos. Vídeo, na prática, só no PC: ali levaria horas.
+- Para criar imagens no [Estúdio](USAR.md#estúdio), 5 GB de memória e mais 2 GB no disco, só com o modelo mais leve. Para música e efeito, é parecido. Sem placa de vídeo, cada imagem ou som leva vários minutos. Vídeo, na prática, só no PC: ali levaria horas.
 - Uma chave de IA (Claude, Gemini, OpenAI, OpenRouter e outras). Servidor comum não tem placa de vídeo, então IA local fica lenta ali.
 - Um domínio é melhor, mas não é obrigatório.
 

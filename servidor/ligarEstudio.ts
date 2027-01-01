@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { conferirImagens } from '../nucleo/anexos';
-import { duracaoDe, FAZERES, fazVideo, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, medidasDoVideo, modeloDeImagem, modeloDeVideo, modeloDoEstudio, temPartida, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
+import { duracaoDe, ehFeminino, FAZERES, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, medidasDoVideo, modeloDeImagem, modeloDeSom, modeloDeVideo, modeloDoEstudio, ONDE_FICA, oQueE, temPartida, tipoDo, tipoDoModelo, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
 import { caprichar } from '../nucleo/caprichar';
-import { ferramentasDoEstudio, type Partida } from '../nucleo/ferramentas/atelie';
+import { ferramentasDoEstudio, type Atelie, type Partida } from '../nucleo/ferramentas/atelie';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
+import { ferramentaDeSom } from '../nucleo/ferramentas/som';
 import type { Foto } from '../nucleo/midia';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
@@ -39,7 +40,7 @@ export interface PartesDoEstudio {
   ia(): Provedor | null;
   placa: Pick<OpcoesDoEstudio, 'liberar' | 'devolver'>;
   /** Só nos testes. */
-  motor?: Partial<Pick<OpcoesDoEstudio, 'medir' | 'abrir' | 'modelos' | 'motor' | 'agora'>>;
+  motor?: Partial<Pick<OpcoesDoEstudio, 'medir' | 'abrir' | 'modelos' | 'motor' | 'motorDeSom' | 'agora'>>;
 }
 
 /** O Estúdio inteiro: o que trabalha, as ferramentas da conversa e o que a tela manda. */
@@ -57,11 +58,12 @@ export class Estudio {
       pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...o.motor,
     });
     const e = this.trabalho;
-    this.ferramentas = ferramentasDoEstudio({
-      existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => ({ imagem: o.config().atelie.modelo, video: o.config().atelie.video }), usar: (id) => o.usar(id),
+    const para: Atelie = {
+      existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => { const { modelo: imagem, video, musica, efeito } = o.config().atelie; return { imagem, video, musica, efeito }; }, usar: (id) => o.usar(id),
       partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: o.lixeira,
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
-    });
+    };
+    this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para)];
   }
 
   /** Muda várias vezes por segundo. O quadro só precisa saber quando algo começa, anda de verdade ou acaba. */
@@ -115,6 +117,7 @@ export class Estudio {
   private async foto(caminho: string): Promise<Foto | null> {
     const mini = this.minis.get(caminho);
     if (mini) return { nome: basename(caminho), mini, abrir: true, video: true };
+    if (/\.wav$/i.test(caminho)) return { nome: basename(caminho), mini: '', abrir: true, som: this.trabalho.enderecoDe(caminho) };
     if (!/\.(?:png|jpe?g|webp)$/i.test(caminho)) return null;
     const { visto } = await this.o.midia.editar(caminho, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(15_000));
     const pequena = visto.imagens[1] ?? visto.imagens[0];
@@ -125,11 +128,11 @@ export class Estudio {
   private async contarSozinho(t: TrabalhoDoEstudio, caminhos: string[]): Promise<void> {
     if (t.estado === 'erro') return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: t.agora, falar: false, tom: 'erro' });
     this.o.lembrar(t, caminhos);
-    const um = caminhos.length === 1, video = fazVideo(t.fazer), fim = t.agora ? ` ${t.agora}` : '';
-    const pronta = video ? `O vídeo ficou pronto. Está na pasta Menoli, dentro de Vídeos.${fim}` : um ? 'A imagem ficou pronta. Está na pasta Menoli, dentro de Imagens.' : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
+    const um = caminhos.length === 1, fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(t.fazer)} ficou ${ehFeminino(t.fazer) ? 'pronta' : 'pronto'}`;
+    const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(t.fazer)]}.${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
     if (t.daTela) return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: false, tom: 'ok' });
     const fotos = (await Promise.all(caminhos.map((c) => this.foto(c).catch(() => null)))).filter((f) => f !== null);
-    this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${video ? 'O vídeo ficou pronto' : um ? 'A imagem ficou pronta' : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}${fim && `\n\n${t.agora}`}`, fala: ' ' });
+    this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${um ? ficou : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}${fim && `\n\n${t.agora}`}`, fala: ' ' });
     if (fotos.length) this.o.emitir({ tipo: 'fotos', id: t.id, fotos });
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: true, tom: 'ok' });
   }
@@ -163,10 +166,10 @@ export class Estudio {
     const p = Object(cru) as Record<string, unknown>;
     const fazer = FAZERES.find((x) => x === p.fazer), modelo = modeloDoEstudio(String(p.modelo));
     if (!fazer || !modelo) return;
-    const video = modeloDeVideo(modelo.id);
-    if ((fazer === 'aumentar') !== (modelo.id === 'aumentar') || fazVideo(fazer) !== (video !== undefined)) return;
+    const video = modeloDeVideo(modelo.id), som = modeloDeSom(modelo.id);
+    if ((fazer === 'aumentar') !== (modelo.id === 'aumentar') || tipoDo(fazer) !== tipoDoModelo(modelo.id) || (som && som.faz !== fazer)) return;
     const escrito = typeof p.descricao === 'string' ? p.descricao.trim().slice(0, MAX_DESCRICAO) : '';
-    if (fazer !== 'aumentar' && !escrito) throw new ErroFerramenta(fazer === 'animar' ? 'Escreva o que se mexe na foto.' : video ? 'Escreva como você quer o vídeo.' : 'Escreva como você quer a imagem.');
+    if (fazer !== 'aumentar' && !escrito) throw new ErroFerramenta(fazer === 'animar' ? 'Escreva o que se mexe na foto.' : fazer === 'musica' ? 'Escreva como você quer a música.' : fazer === 'efeito' ? 'Escreva que som você quer.' : video ? 'Escreva como você quer o vídeo.' : 'Escreva como você quer a imagem.');
     if (fazer === 'mudar' && !modeloDeImagem(modelo.id)!.edita) throw new ErroFerramenta(`O ${modelo.nome} não muda imagens prontas. Escolha outro.`);
     if (fazer === 'animar' && !video!.anima) throw new ErroFerramenta(`O ${modelo.nome} não parte de uma foto. Escolha outro.`);
     let partida: Partida | null = null;
@@ -178,8 +181,9 @@ export class Estudio {
       if (!partida) throw new ErroFerramenta('Escolha a imagem de partida.');
       if (video) partida = await this.noQuadro(partida, modelo.id);
     }
+    const letra = som?.canta && typeof p.letra === 'string' ? p.letra.trim().slice(0, MAX_LETRA) : '';
     const pedido: PedidoDoEstudio = {
-      daTela: true, fazer, modelo: modelo.id, titulo: escrito || 'Aumentar a imagem', descricao: escrito, forma: partida?.forma ?? FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'quadrada', quantas: fazer === 'criar' ? Math.min(MAX_DE_UMA_VEZ, Math.max(1, Math.trunc(Number(p.quantas)) || 1)) : 1, ...(video ? { segundos: duracaoDe(p.segundos) } : {}),
+      daTela: true, fazer, modelo: modelo.id, titulo: escrito || 'Aumentar a imagem', descricao: escrito, forma: partida?.forma ?? FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'quadrada', quantas: fazer === 'criar' ? Math.min(MAX_DE_UMA_VEZ, Math.max(1, Math.trunc(Number(p.quantas)) || 1)) : 1, ...(video ? { segundos: duracaoDe(p.segundos) } : som ? { segundos: Number(p.segundos) } : {}), ...(letra ? { letra } : {}),
       ...(partida && 'caminho' in partida ? { origem: partida.caminho } : {}),
     };
     const ia = p.caprichar === true && fazer !== 'aumentar' ? this.o.ia() : null;

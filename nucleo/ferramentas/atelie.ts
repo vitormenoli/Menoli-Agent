@@ -1,6 +1,6 @@
 import {
-  acharModelo, acharModeloDeVideo, AUMENTAR, cabe, cabeDito, duracaoDe, escolherModelo, escolherModeloDeVideo, fazVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MODELOS_DE_IMAGEM, MODELOS_DE_VIDEO, modeloDeVideo, recomendado,
-  recomendadoDeVideo, recusaDoEstudio, temPartida, usoDito, type Fazer, type Forma, type Maquina, type ModeloDoEstudio, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio,
+  acharModelo, acharModeloDeSom, acharModeloDeVideo, AUMENTAR, cabe, cabeDito, duracaoDe, escolherModelo, escolherModeloDeVideo, fazVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MODELOS_DE_IMAGEM, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, recomendado,
+  recomendadoDeVideo, recusaDoEstudio, temPartida, usoDito, type Fazer, type Forma, type Maquina, type ModeloDoEstudio, type ModeloDoEstudioId, type PedidoDoEstudio, type TipoDeCriacao, type TrabalhoDoEstudio,
 } from '../atelie';
 import { esquema, type Args } from '../esquema';
 import type { Foto } from '../midia';
@@ -15,7 +15,7 @@ export interface Atelie {
   /** O que esta máquina tem. */
   medir(): Promise<Maquina>;
   instalados(): ModeloDoEstudioId[];
-  preferido(): { imagem: string; video: string };
+  preferido(): { imagem: string; video: string; musica: string; efeito: string };
   usar(id: ModeloDoEstudioId): Promise<void>;
   /** A imagem que a pessoa quer mudar ou animar. Vazio: a colada agora ou a última que ele salvou. `para`: o modelo de vídeo que vai partir dela. */
   partida(qual: string, ctx: Contexto, para?: ModeloDoEstudioId): Promise<Partida>;
@@ -31,21 +31,24 @@ export interface Atelie {
 }
 
 /** Depois disto a conversa segue, e o aviso vem quando ficar pronta. */
-const ESPERA_MS = 90_000;
+export const ESPERA_MS = 90_000;
 
 /** "6,2 GB", "67 MB". A mesma conta da tela. */
 export const tamanhoDoModelo = (m: ModeloDoEstudio): string => { const b = m.arquivos.reduce((s, a) => s + a.bytes, 0); return b < 1e9 ? `${Math.round(b / 1e6)} MB` : `${(b / 1e9).toFixed(1).replace('.', ',')} GB`; };
 /** "40 segundos", "6 minutos". */
 export const tempoDito = (s: number): string => (s < 90 ? `${Math.max(1, Math.round(s))} segundo${Math.round(s) > 1 ? 's' : ''}` : `${Math.round(s / 60)} minutos`);
 
+export const SEM_PROGRAMA = 'Ainda não tenho como criar isso neste sistema. O Estúdio funciona no Windows, no Linux de 64 bits da Intel ou da AMD e no Mac com chip da Apple.';
+
 const gb = (mb: number): string => `${Math.round(mb / 1024)} GB`;
 export function naoCabe(m: ModeloDoEstudio, maquina: Maquina, nuvem: boolean): string {
-  const leve = (modeloDeVideo(m.id) ? MODELOS_DE_VIDEO : MODELOS_DE_IMAGEM).find((x) => cabe(x, maquina) !== 'nao');
-  return `O ${m.nome} não cabe ${nuvem ? 'neste servidor, que tem hardware fraco para isso' : 'neste computador'}: são ${tamanhoDoModelo(m)} de modelo para ${gb(maquina.ramMb)} de memória. ${leve && leve.id !== m.id ? `O ${leve.nome} cabe.` : nuvem ? 'Dá para criar no Menoli instalado no seu computador.' : `Aqui nenhum modelo de ${modeloDeVideo(m.id) ? 'vídeo' : 'imagem'} da lista cabe.`}`;
+  const som = modeloDeSom(m.id), lista: readonly ModeloDoEstudio[] = som ? MODELOS_DE_SOM.filter((x) => x.faz === som.faz) : modeloDeVideo(m.id) ? MODELOS_DE_VIDEO : MODELOS_DE_IMAGEM;
+  const leve = lista.find((x) => cabe(x, maquina) !== 'nao');
+  return `O ${m.nome} não cabe ${nuvem ? 'neste servidor, que tem hardware fraco para isso' : 'neste computador'}: são ${tamanhoDoModelo(m)} de modelo para ${gb(maquina.ramMb)} de memória. ${leve && leve.id !== m.id ? `O ${leve.nome} cabe.` : nuvem ? 'Dá para criar no Menoli instalado no seu computador.' : `Aqui nenhum modelo de ${som ? 'som' : modeloDeVideo(m.id) ? 'vídeo' : 'imagem'} da lista cabe.`}`;
 }
 
 /** O aviso que a nuvem dá antes de cada criação. */
-export const avisoDaNuvem = (maquina: Maquina, segundos?: number, video = false): string => `Aqui eu rodo em um servidor${maquina.placaMb ? '' : ' sem placa de vídeo'}, e isso é pesado para ele. ${segundos ? `Da última vez levou ${tempoDito(segundos)} por ${video ? 'segundo de vídeo' : 'imagem'}` : video ? `Pode levar ${maquina.placaMb ? 'muitos minutos' : 'horas'} por vídeo` : 'Pode levar vários minutos por imagem'}, e enquanto isso eu respondo mais devagar. Se não der certo, é porque o hardware dele é fraco: no Menoli instalado no seu computador vai bem mais rápido.`;
+export const avisoDaNuvem = (maquina: Maquina, segundos?: number, tipo: TipoDeCriacao = 'imagem'): string => `Aqui eu rodo em um servidor${maquina.placaMb ? '' : ' sem placa de vídeo'}, e isso é pesado para ele. ${segundos && tipo !== 'som' ? `Da última vez levou ${tempoDito(segundos)} por ${tipo === 'video' ? 'segundo de vídeo' : 'imagem'}` : tipo === 'video' ? `Pode levar ${maquina.placaMb ? 'muitos minutos' : 'horas'} por vídeo` : `Pode levar vários minutos por ${tipo === 'som' ? 'som' : 'imagem'}`}, e enquanto isso eu respondo mais devagar. Se não der certo, é porque o hardware dele é fraco: no Menoli instalado no seu computador vai bem mais rápido.`;
 
 export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
   const fazerDe = (a: Args): string => String(a.fazer ?? 'criar');
@@ -80,7 +83,7 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
 
   return [{
     nome: 'estudio', titulo: 'Estúdio', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
-    descricao: 'Cria uma imagem, arte, logo ou ilustração do zero, muda uma que já existe (troca o fundo ou o estilo, põe ou tira algo) e aumenta a resolução. Cria um vídeo curto do zero ou dá movimento a uma foto. Cortar, borrar e escrever em cima: editar_imagem. Só se pedirem.',
+    descricao: 'Cria uma imagem, arte, logo ou ilustração do zero, muda uma que já existe (troca o fundo ou o estilo, põe ou tira algo) e aumenta a resolução. Cria um vídeo curto do zero ou dá movimento a uma foto. Cortar, borrar e escrever em cima: editar_imagem. Música e efeito: criar_som. Só se pedirem.',
     parametros: esquema({
       fazer: { type: 'string', description: '"animar": vídeo a partir de uma foto; "abrir": mostra a tela; "modelos": a lista; "usar_modelo": troca o de sempre; "parar": o que está criando', enum: ['criar', 'mudar', 'aumentar', 'video', 'animar', 'parar', 'abrir', 'modelos', 'usar_modelo'] },
       descricao: { type: 'string', description: 'O que o modelo lê: em inglês, com assunto, cenário, luz, estilo e enquadramento. Texto que aparece escrito vai entre aspas, no idioma da pessoa. Em "mudar", só o que muda. Em vídeo, também a ação e a câmera; em "animar", só isso', maxLength: MAX_DESCRICAO },
@@ -96,7 +99,7 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
     exigeSempre: async (a) => (f.nuvem && cria(a) && modeloPara(a) ? 'Neste servidor isso demora.' : null),
     detalhe: async (a) => {
       const m = modeloPara(a), oque = a.fazer === 'video' ? 'Criar o vídeo' : a.fazer === 'animar' ? 'Dar movimento à foto' : a.fazer === 'aumentar' ? 'Aumentar a imagem' : a.fazer === 'mudar' ? 'Mudar a imagem' : 'Criar a imagem';
-      return `${oque}${m ? ` com o ${m.nome}` : ''}${a.descricao ? `: ${String(a.descricao).slice(0, 400)}` : ''}${f.nuvem && m ? `\n\n${avisoDaNuvem(await f.medir(), f.quantoLeva(m.id), ehVideo(a))}` : ''}`;
+      return `${oque}${m ? ` com o ${m.nome}` : ''}${a.descricao ? `: ${String(a.descricao).slice(0, 400)}` : ''}${f.nuvem && m ? `\n\n${avisoDaNuvem(await f.medir(), f.quantoLeva(m.id), ehVideo(a) ? 'video' : 'imagem')}` : ''}`;
     },
     executar: async (a, ctx) => {
       const fazer = fazerDe(a);
@@ -106,13 +109,13 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
         return { texto: fazer === 'abrir' ? 'Abri o Estúdio.' : 'Estes são os modelos, do mais leve ao melhor.' };
       }
       if (fazer === 'parar') { const n = f.pararTudo(); return { texto: n ? 'Parei de criar.' : 'Não estou criando nada agora.' }; }
-      if (!f.existe) throw new ErroFerramenta('Ainda não tenho como criar imagens nem vídeos neste sistema. Funciona no Windows, no Linux de 64 bits da Intel ou da AMD e no Mac com chip da Apple.');
+      if (!f.existe) throw new ErroFerramenta(SEM_PROGRAMA);
       if (fazer === 'usar_modelo') {
-        const m = acharModelo(String(a.modelo ?? '')) ?? acharModeloDeVideo(String(a.modelo ?? ''));
-        if (!m) throw new ErroFerramenta(`Não conheço esse modelo. Os que eu tenho: ${[...MODELOS_DE_IMAGEM, ...MODELOS_DE_VIDEO].map((x) => x.nome).join(', ')}.`);
+        const m = acharModelo(String(a.modelo ?? '')) ?? acharModeloDeVideo(String(a.modelo ?? '')) ?? acharModeloDeSom(String(a.modelo ?? ''));
+        if (!m) throw new ErroFerramenta(`Não conheço esse modelo. Os que eu tenho: ${[...MODELOS_DE_IMAGEM, ...MODELOS_DE_VIDEO, ...MODELOS_DE_SOM].map((x) => x.nome).join(', ')}.`);
         if (!f.instalados().includes(m.id)) { if (!ctx.deLonge) f.mostrar('modelos'); return { texto: `O ${m.nome} ainda não foi baixado. São ${tamanhoDoModelo(m)}, e baixar é só com o seu clique, no Estúdio.` }; }
         await f.usar(m.id);
-        return { texto: `Certo, agora eu crio ${modeloDeVideo(m.id) ? 'vídeos' : 'imagens'} com o ${m.nome}. ${usoDito(m)}` };
+        return { texto: `Certo, agora eu crio ${{ musica: 'músicas', efeito: 'efeitos sonoros', nada: modeloDeVideo(m.id) ? 'vídeos' : 'imagens' }[modeloDeSom(m.id)?.faz ?? 'nada']} com o ${m.nome}. ${usoDito(m)}` };
       }
       const qual = fazer as Fazer, video = fazVideo(qual), descricao = String(a.descricao ?? '').trim();
       if (fazer !== 'aumentar' && !descricao) throw new ErroFerramenta(fazer === 'mudar' ? 'O que eu mudo na imagem?' : fazer === 'animar' ? 'O que se mexe na foto?' : video ? 'Como você quer o vídeo?' : 'Como você quer a imagem?');

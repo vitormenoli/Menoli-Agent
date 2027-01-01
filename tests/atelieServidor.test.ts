@@ -26,11 +26,14 @@ const conteudo = (nome: string): Buffer => Buffer.from(`modelo ${nome} `.repeat(
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 let site = '';
 const motor: Modelo = { pasta: 'motor-falso', solto: true, url: '', bytes: 1, sha256: 'motor', precisa: ['sd-cli'] };
+const motorDeSom: Modelo = { pasta: 'motor-de-som', solto: true, url: '', bytes: 1, sha256: 'motor-de-som', precisa: ['audiocpp_cli'] };
 const modelos: NonNullable<OpcoesDoEstudio['modelos']> = (m) => m.arquivos.map((a) => { const b = conteudo(a.nome); return { pasta: '', url: `${site}/${encodeURIComponent(a.nome)}`, bytes: b.length, sha256: sha(b), precisa: [`modelos/${a.nome}`] }; });
 const instalar = (pasta: string, ...ids: ModeloDoEstudioId[]): void => {
   mkdirSync(join(pasta, 'modelos'), { recursive: true });
   mkdirSync(join(pasta, 'motor-falso'), { recursive: true });
   writeFileSync(join(pasta, 'motor-falso', 'sd-cli'), 'x');
+  mkdirSync(join(pasta, 'motor-de-som'), { recursive: true });
+  writeFileSync(join(pasta, 'motor-de-som', 'audiocpp_cli'), 'x');
   for (const id of ids) for (const a of TODOS_DO_ESTUDIO.find((m) => m.id === id)!.arquivos) writeFileSync(join(pasta, 'modelos', a.nome), conteudo(a.nome));
 };
 const pedido = (p: Partial<PedidoDoEstudio> = {}): PedidoDoEstudio => ({ fazer: 'criar', modelo: 'klein4', titulo: 'um gato', descricao: 'a cat "on" the moon', forma: 'quadrada', quantas: 1, ...p });
@@ -40,10 +43,11 @@ const novaPasta = (): string => { const p = join(realpathSync.native(mkdtempSync
 
 beforeAll(async () => {
   const pecas = new Map(TODOS_DO_ESTUDIO.flatMap((m) => m.arquivos).map((a) => [a.nome, conteudo(a.nome)]));
-  const zip = Buffer.from(fazerZip([['sd-cli', 'programa'], ['lib/ajuda.txt', 'oi']]));
-  servidor = createServer((q, r) => { const nome = decodeURIComponent(q.url!.slice(1)); pediram.push(nome); r.end(nome === 'motor.zip' ? zip : pecas.get(nome)); });
+  const zip = Buffer.from(fazerZip([['sd-cli', 'programa'], ['lib/ajuda.txt', 'oi']])), zipDoSom = Buffer.from(fazerZip([['audiocpp_cli', 'programa']]));
+  servidor = createServer((q, r) => { const nome = decodeURIComponent(q.url!.slice(1)); pediram.push(nome); r.end(nome === 'motor.zip' ? zip : nome === 'som.zip' ? zipDoSom : pecas.get(nome)); });
   await new Promise<void>((ok) => { servidor.listen(0, '127.0.0.1', ok); });
   site = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+  Object.assign(motorDeSom, { url: `${site}/som.zip`, bytes: zipDoSom.length, sha256: sha(zipDoSom) });
   Object.assign(motor, { url: `${site}/motor.zip`, bytes: zip.length, sha256: sha(zip) });
 });
 let servidor: Server;
@@ -54,10 +58,10 @@ describe('a fila do Estúdio', () => {
   let pasta = '', saida = '', anota = '', programas = '', e: EstudioDoPc, env: Record<string, string> = {};
   const sozinhas: TrabalhoDoEstudio[] = [], liberou: number[] = [], salvas: Array<[string, string | undefined]> = [];
   let emMp4: OpcoesDoEstudio['emMp4'] = async () => null;
-  const videos = (): string => join(dirname(saida), 'Vídeos');
+  const videos = (): string => join(dirname(saida), 'Vídeos'), sons = (): string => join(dirname(saida), 'Músicas');
   const abrir = (o: Partial<OpcoesDoEstudio> = {}): EstudioDoPc => new EstudioDoPc({
-    pasta: () => pasta, saida: async (tipo) => { const p = tipo === 'video' ? videos() : saida; mkdirSync(p, { recursive: true }); return p; }, mudou: () => undefined, salvou: (c, mini) => { salvas.push([basename(c), mini]); }, emMp4: (b, s) => emMp4(b, s), descartar: async (c) => { rmSync(c); }, sozinho: (t) => { sozinhas.push({ ...t }); }, pc: { programas: async () => programas, memoriaLivre: async () => '9000' },
-    liberar: async (mb) => { liberou.push(mb); }, nuvem: false, tempos: join(dirname(pasta), 'tempos.json'), medir: async () => RTX, modelos, motor, agora: () => new Date(2027, 0, 1, 5, 30, 7),
+    pasta: () => pasta, saida: async (tipo) => { const p = tipo === 'video' ? videos() : tipo === 'som' ? sons() : saida; mkdirSync(p, { recursive: true }); return p; }, mudou: () => undefined, salvou: (c, mini) => { salvas.push([basename(c), mini]); }, emMp4: (b, s) => emMp4(b, s), descartar: async (c) => { rmSync(c); }, sozinho: (t) => { sozinhas.push({ ...t }); }, pc: { programas: async () => programas, memoriaLivre: async () => '9000' },
+    liberar: async (mb) => { liberou.push(mb); }, nuvem: false, tempos: join(dirname(pasta), 'tempos.json'), medir: async () => RTX, modelos, motor, motorDeSom, agora: () => new Date(2027, 0, 1, 5, 30, 7),
     abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde, env: { ...process.env, MOTOR_ANOTA: anota, ...env } }), ...o,
   });
   beforeEach(() => { pasta = novaPasta(); saida = join(dirname(pasta), 'Imagens'); anota = join(dirname(pasta), 'anota.json'); programas = ''; env = {}; sozinhas.length = 0; liberou.length = 0; salvas.length = 0; emMp4 = async () => null; instalar(pasta, 'klein4', 'aumentar'); e = abrir(); });
@@ -225,6 +229,55 @@ describe('a fila do Estúdio', () => {
     expect(existsSync(anota)).toBe(false);
   });
 
+  it('som: manda o pedido em um arquivo, salva em Músicas e guarda o tempo por segundo', async () => {
+    instalar(pasta, 'acestep', 'sfx3');
+    const w = e.pedir(pedido({ fazer: 'musica', modelo: 'acestep', descricao: 'forró "animado"', letra: 'Eu não vou\n[chorus]', segundos: 30 })), x = e.pedir(pedido({ fazer: 'efeito', modelo: 'sfx3', segundos: 500 }));
+    expect([w.t.vezes, x.t.vezes]).toEqual([30, 30]);
+    expect(await w.esperar(semFim(), 20_000)).toBe(true);
+    const lido = JSON.parse(readFileSync(anota, 'utf8')) as { args: string[]; pedido: Record<string, unknown> };
+    expect(lido.args).toEqual(['--config-file', 'pedido.json']);
+    expect(lido.pedido).toMatchObject({ family: 'ace_step', model: '../modelos/ace-step-1.5-turbo-q8_0.gguf', text: 'forró "animado"', out: 'pronta.wav' });
+    expect(lido.pedido['request-option']).toContain('lyrics=Eu não vou\n[chorus]');
+    expect(await x.esperar(semFim(), 20_000)).toBe(true);
+    expect([w.t.estado, x.t.estado, w.t.imagens[0]!.tipo]).toEqual(['pronto', 'pronto', 'som']);
+    expect(readdirSync(sons()).map((n) => n.normalize('NFC')).sort()).toEqual(['Efeito 2027-01-01 05h30m07.wav', 'Música 2027-01-01 05h30m07.wav']);
+    expect(e.quantoLeva('acestep')).toBeLessThan(1);
+    expect(liberou).toEqual([8000, 3000]);
+    await e.olhar();
+    expect(e.estado().galeria.map((g) => g.tipo)).toEqual(['som', 'som']);
+    await vi.waitFor(() => expect(readdirSync(pasta).filter((n) => n.startsWith('obra-'))).toEqual([]));
+  });
+
+  it('som: estima quanto falta pelo tempo da última vez, e arquivo mudo não é entregue', async () => {
+    instalar(pasta, 'musica3p');
+    writeFileSync(join(dirname(pasta), 'tempos.json'), JSON.stringify({ musica3p: 0.1 }));
+    e.fechar(); e = abrir();
+    await vi.waitFor(() => expect(e.quantoLeva('musica3p')).toBe(0.1));
+    env = { MOTOR_PASSO_MS: '220', MOTOR_MUDO: '1' };
+    const w = e.pedir(pedido({ fazer: 'musica', modelo: 'musica3p', segundos: 30 }));
+    await vi.waitFor(() => { expect(w.t.feito).toBeGreaterThan(0.2); expect(w.t.agora).toBe('Criando o som'); }, 6000);
+    expect(await w.esperar(semFim(), 20_000)).toBe(true);
+    expect([w.t.estado, w.t.agora]).toEqual(['erro', 'O som saiu mudo. Tente de novo ou escolha outro modelo.']);
+    expect(existsSync(sons()) ? readdirSync(sons()) : []).toEqual([]);
+  });
+
+  it('o programa do som só baixa e só sai com os modelos de som', async () => {
+    rmSync(join(pasta, 'motor-de-som'), { recursive: true });
+    pediram.length = 0;
+    expect(await e.instaladores.sfx3.instalar()).toBe(true);
+    expect(await e.instaladores.musica3p.instalar()).toBe(true);
+    expect(pediram.sort()).toEqual(['som.zip', 'stable-audio-3-small-music-q8_0.gguf', 'stable-audio-3-small-sfx-q8_0.gguf']);
+    e.remover('sfx3');
+    expect(existsSync(join(pasta, 'motor-de-som'))).toBe(true);
+    e.remover('musica3p');
+    expect([existsSync(join(pasta, 'motor-de-som')), existsSync(join(pasta, 'motor-falso'))]).toEqual([false, true]);
+    const x = abrir({ motorDeSom: null });
+    instalar(pasta, 'sfx3');
+    expect(x.instalados()).not.toContain('sfx3');
+    expect(x.instalados()).toContain('klein4');
+    x.fechar();
+  });
+
   it('a fila tem limite', () => { programas = '"obs64.exe"'; for (let i = 0; i < 20; i++) e.pedir(pedido()); expect(() => e.pedir(pedido())).toThrow('fila do Estúdio está cheia'); });
 
   it('sem programa para este sistema, não promete nada', () => { const x = abrir({ motor: null }); expect(x.existe).toBe(false); expect(x.instalados()).toEqual([]); expect(() => x.pedir(pedido())).toThrow('ainda não funciona neste sistema'); x.fechar(); });
@@ -296,13 +349,13 @@ describe('o Estúdio no aplicativo', () => {
     base = realpathSync.native(mkdtempSync(join(tmpdir(), 'atelie-app-')));
     mkdirSync(join(base, 'web'));
     writeFileSync(join(base, 'web', 'index.html'), 'oi');
-    instalar(join(base, 'estudio'), 'klein4', 'sd15', 'aumentar', 'fast5', 'wan13');
+    instalar(join(base, 'estudio'), 'klein4', 'sd15', 'aumentar', 'fast5', 'wan13', 'musica3p', 'moss2');
     Object.assign(process.env, { HOME: base, USERPROFILE: base });
     const deposito = new DepositoEmArquivo(join(base, 'dados.json'));
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { primeiraVez: false, cerebro: 'comandos', atelie: { modelo: 'klein4' } }); });
     app = new Aplicativo({
       deposito, cofre: new Cofre(join(base, 'chaves')), pc, lugares: new Lugares(base, [], false), pastaDados: base, pastasPlugins: [], pastaWeb: join(base, 'web'), token: 't', versao: '9.9.9',
-      estudio: { motor, modelos, medir: async () => RTX, abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde }) },
+      estudio: { motor, motorDeSom, modelos, medir: async () => RTX, abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde }) },
     });
     porta = await app.iniciar(0);
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
@@ -402,6 +455,26 @@ describe('o Estúdio no aplicativo', () => {
     await vi.waitFor(() => expect(de('resposta').find((m) => m.id === 'v')?.texto).toContain('criei um vídeo de 5 segundos'), 20_000);
     expect(de('fotos').find((m) => m.id === 'v')!.fotos).toMatchObject([{ mini: MINI, video: true, nome: expect.stringMatching(/^Vídeo .*\.mp4$/) as string }]);
     janela = null;
+  });
+
+  it('pedindo por texto, a música chega na conversa e toca dali, em pedaços', async () => {
+    mandar({ tipo: 'falar', id: 'm', texto: 'cria uma música de forró para festa junina' });
+    await vi.waitFor(() => expect(de('resposta').find((m) => m.id === 'm')?.texto).toContain('criei uma música de 1 minuto'), 20_000);
+    const [f] = de('fotos').find((m) => m.id === 'm')!.fotos;
+    expect(f).toMatchObject({ mini: '', abrir: true, nome: expect.stringMatching(/^Música .*\.wav$/) as string });
+    const r = await pelaPorta(`/estudio/${f!.som}`, { range: 'bytes=0-3' });
+    expect([r.status, r.headers.get('content-type'), await r.text()]).toEqual([206, 'audio/wav', 'RIFF']);
+    mandar({ tipo: 'abrir_captura', nome: f!.nome, pasta: false });
+    await vi.waitFor(() => expect(pc.abertos.at(-1)).toMatch(/Música .*\.wav$/));
+  });
+
+  it('a tela pede um efeito, e modelo trocado de lugar não passa', async () => {
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'musica', modelo: 'moss2', descricao: 'x', forma: 'quadrada', quantas: 1, segundos: 5, caprichar: false } });
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'efeito', modelo: 'klein4', descricao: 'x', forma: 'quadrada', quantas: 1, segundos: 5, caprichar: false } });
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'efeito', modelo: 'moss2', descricao: 'porta rangendo', letra: 'não vai', forma: 'quadrada', quantas: 1, segundos: 10, caprichar: false } });
+    await vi.waitFor(() => expect(ultimo().trabalhos.at(-1)).toMatchObject({ fazer: 'efeito', estado: 'pronto' }), 15_000);
+    expect(ultimo().trabalhos.filter((t) => t.titulo === 'x')).toEqual([]);
+    expect(de('aviso').at(-1)).toMatchObject({ texto: 'O efeito sonoro ficou pronto. Está na pasta Menoli, dentro de Músicas.' });
   });
 
   it('"abre o estúdio" abre a tela', async () => {
