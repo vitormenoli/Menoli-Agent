@@ -350,6 +350,8 @@ export class Aplicativo {
   private notificando: Promise<void> = Promise.resolve();
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
+  private esperaIa: NodeJS.Timeout | undefined;
+  private rascunho = '';
   private agentes: Retrato['agentes'] = [];
   private filaConfig: Promise<void> = Promise.resolve();
   private readonly livre: OllamaSemCensura;
@@ -988,6 +990,21 @@ export class Aplicativo {
     return this.falaNoPc() && this.temEstudio(voz.vozEmbutida) && !this.vozEstudio.estaPronta(voz.vozEmbutida);
   }
 
+  /** Com jogo ou gravação, a placa é deles até a pessoa mandar o pedido. */
+  private adiantarIa(texto: string): void {
+    const { config } = this.o.deposito.ler();
+    if (config.cerebro !== 'ollama' || !soDestePc(config.provedores.ollama?.url || provedorPorId('ollama')!.url)) return;
+    this.rascunho = texto;
+    // De tempos em tempos, e não depois da última tecla: quem digita sem parar só pararia no Enter.
+    this.esperaIa ??= setTimeout(() => {
+      this.esperaIa = undefined;
+      const rascunho = this.rascunho;
+      this.rascunho = '';
+      if (this.jogo.ligado || this.jogoAberto() || gravando(this.o.deposito.ler()) || this.semCensura.estado !== 'desligado') return;
+      void this.assistente.adiantar(rascunho).catch(() => undefined);
+    }, 300).unref();
+  }
+
   private aquecerVoz(): void { if (this.vozFria()) this.vozEstudio.adiantar(); }
 
   /** A voz escolhida fica carregada desde a abertura, para a primeira fala não esperar. */
@@ -1036,6 +1053,7 @@ export class Aplicativo {
     this.celular.fechar();
     this.elo.fechar();
     if (this.agendado) clearTimeout(this.agendado);
+    clearTimeout(this.esperaIa);
     this.assistente.cancelar();
     this.maozinha.fechar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
@@ -1198,7 +1216,7 @@ export class Aplicativo {
         escuta = this.motor.ouvir((x) => mandar(this.semConversaDaReuniao(this.paraDitar(x, this.dono.filtrar(x, () => void this.configurar({ voz: { soMinha: true } }))))), () => { this.dono.parar(); s.close(); }, {
           // Já olha a placa enquanto a pessoa fala, para não gastar esse tempo depois de ouvir o nome.
           quer: () => { if (this.ditado.ligado || this.reuniao.reuniao.ligada) return false; const fria = this.vozFria(); if (fria) void this.vozEstudio.podeUsar(this.o.deposito.ler().config.voz.vozEmbutida); return fria; },
-          ouviu: (texto) => { if (this.reuniao.reuniao.ligada) return; const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) { this.aquecerVoz(); this.vozEstudio.acordar(); } },
+          ouviu: (texto) => { if (this.reuniao.reuniao.ligada) return; const c = this.o.deposito.ler().config; if (separarAtivacao(texto, c.nome, c.voz.grafias).chamou) { this.aquecerVoz(); this.vozEstudio.acordar(); this.adiantarIa(texto); } },
         });
         if (this.o.deposito.ler().config.voz.falar === 'embutido') this.motor.prepararFala();
       } catch (e) { mandar({ tipo: 'erro', texto: e instanceof ErroVoz ? e.message : 'A escuta não conseguiu começar.' }); s.close(); }
@@ -1541,6 +1559,7 @@ export class Aplicativo {
         if (m.maior === true && texto(m.modelo) && m.modelo) await this.ligarSemCensura(m.modelo);
         return;
       case 'preparar_voz': return this.aquecerVoz();
+      case 'rascunho': if (texto(m.texto, MAX_ESCRITO)) this.adiantarIa(m.texto); return;
       case 'fundo': {
         if (m.fazer === 'levar') { if (this.assistente.ocupado) this.aoFundo(responder); return; }
         if (!texto(m.id, 64)) return;

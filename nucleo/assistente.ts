@@ -172,6 +172,11 @@ const dormir = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((o
   if (sinal.aborted) fim();
 });
 
+/** O Ollama tira o modelo da placa depois de 5 minutos parado. */
+const VALE_ADIANTAR_MS = 4 * 60_000;
+/** Com menos letras do que isto, ainda não dá para saber o assunto. */
+const COMECO_DO_PEDIDO = 12;
+
 /** Depois de tantos nãos no mesmo pedido, a IA para de mostrar cartão. */
 const CHEGA_DE_NAO = 3;
 /** Uma IA local refez a mesma planilha oito vezes, e ficaram oito arquivos na pasta. */
@@ -183,6 +188,9 @@ export class Assistente {
   /** Conversa normal, guardada de lado enquanto o modo sem censura está ligado. Nulo: modo desligado. */
   private normal: { historico: Mensagem[]; antigas: string[]; temExterno: boolean; viuErro: boolean; ultimo: Assistente['ultimoGuardado'] } | null = null;
   private historico: Mensagem[] = [];
+  private adiantado: { chave: string; nomes: string[]; comeco: string; quando: number; controle: AbortController } | null = null;
+  /** O modelo está indo para a placa. `depois`: o que foi escrito nesse meio tempo. */
+  private carregandoIa: { depois?: string } | null = null;
   /** O que já saiu do histórico, uma linha para cada pedido. */
   private antigas: string[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
@@ -904,14 +912,66 @@ export class Assistente {
     this.responder(turno, r.texto, r);
   }
 
-  /** Conversa com a IA até ela terminar. Nulo quando o pedido foi cancelado no meio. */
-  private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
+  /** O começo de um pedido para a IA, que não depende do que foi pedido: as ações que ela pode ter e as instruções. */
+  private async montar(turno: Pick<Turno, 'separado'> & Partial<Turno>): Promise<{ config: Config; ferramentas: Ferramenta[]; extras: string; pensar: Config['pensar']; sistema: string }> {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)) && (turno.noProjeto !== 'commit' || soOlha(f) || f.nome === 'gravar_commit'));
     const projeto = turno.separado ? null : this.projetoDeAgora();
     const extras = (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const pensar = turno.pensar ?? config.pensar;
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
+    return { config, ferramentas, extras, pensar, sistema };
+  }
+
+  /** A pessoa começou a escrever ou a falar. A IA deste PC já carrega e lê as ações, que é o que mais demora. O texto só serve para escolher quais: não vai para ela. */
+  async adiantar(texto: string): Promise<void> {
+    const { cerebro } = this.d.deposito.ler().config;
+    if (this.turno || this.semCensura || cerebro !== 'ollama') return;
+    // Carregando, o pedido seguinte espera na mesma fila. Só o texto mais novo interessa depois.
+    if (this.carregandoIa) { this.carregandoIa.depois = texto; return; }
+    const provedor = await this.d.provedor(cerebro);
+    if (!provedor.adiantar || !provedor.carregar || this.carregandoIa) return;
+    const este: { depois?: string } = this.carregandoIa = {};
+    const fria = await provedor.carregar(AbortSignal.timeout(PRAZO_OPINIAO_MS)).catch(() => false);
+    this.carregandoIa = null;
+    const agora = este.depois ?? texto;
+    // Com o modelo na placa, a conversa em andamento já está lida, e ler outro começo a tiraria de lá.
+    if (this.turno || agora.trim().length < COMECO_DO_PEDIDO || (this.historico.length && !fria)) return;
+    const { ferramentas, extras, pensar, sistema } = await this.montar({ separado: false });
+    const { abertas, guardadas } = this.escolher(ferramentas, agora, extras, true);
+    const nomes = abertas.map((f) => f.nome);
+    const chave = [sistema, ...nomes].join('\n');
+    const quando = this.agora().getTime();
+    if (this.turno || (this.adiantado?.chave === chave && quando - this.adiantado.quando < VALE_ADIANTAR_MS)) return;
+    this.adiantado?.controle.abort();
+    const novo = { chave, nomes, comeco: agora.trim().slice(0, COMECO_DO_PEDIDO), quando, controle: new AbortController() };
+    this.adiantado = novo;
+    await provedor.adiantar({
+      sistema, mensagens: [{ papel: 'usuario', texto: '.' }], ferramentas: [...(guardadas.length ? [pegarFerramentas(ferramentas)] : []), ...abertas.map(descrever)],
+      ...(pensar === 'normal' ? {} : { pensar }), sinal: novo.controle.signal, aoTexto: () => undefined,
+    }).catch(() => { if (this.adiantado === novo && !novo.controle.signal.aborted) this.adiantado = null; });
+  }
+
+  /** A lista que a IA já leu para este mesmo pedido. Com outra, mesmo que por uma ação, muito modelo relê tudo. */
+  private jaLidas(texto: string): readonly string[] {
+    if (this.abertas.length) return this.abertas;
+    const a = this.adiantado;
+    return a && texto.trim().startsWith(a.comeco) && this.agora().getTime() - a.quando < VALE_ADIANTAR_MS ? a.nomes : [];
+  }
+
+  private escolher(ferramentas: Ferramenta[], texto: string, extras: string, local: boolean): { abertas: Ferramenta[]; guardadas: Ferramenta[] } {
+    const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
+    const falado = ` ${normalizar(texto)} `;
+    const chamaAgente = this.d.deposito.ler().agentes.some((a) => falado.includes(` ${normalizar(a.nome)} `)) ? ' chamar_agente' : '';
+    return escolherFerramentas(ferramentas, { texto, antes, abertas: local ? this.jaLidas(texto) : this.abertas, usadas: this.usadas, citadas: extras + chamaAgente, local });
+  }
+
+  /** Conversa com a IA até ela terminar. Nulo quando o pedido foi cancelado no meio. */
+  private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
+    // Se a lista for a mesma, o que já foi lido continua valendo.
+    this.adiantado?.controle.abort();
+    const { config, ferramentas, extras, pensar, sistema } = await this.montar(turno);
+    if (turno.controle.signal.aborted) return null;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
     turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? [] : lembrancas.resumo(texto), [...this.jaFeito, ...turno.feito], this.historico);
@@ -961,10 +1021,7 @@ export class Assistente {
     let fala = '';
 
     const passos = this.d.agente ? this.d.agente.passos() : turno.separado ? MAX_PASSOS : acessoTotal(config) ? MAX_PASSOS_TOTAL : turno.meta || autonomoLigado(config, this.agora()) ? MAX_PASSOS_AUTONOMO : MAX_PASSOS;
-    const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
-    const falado = ` ${normalizar(texto)} `;
-    const chamaAgente = this.d.deposito.ler().agentes.some((a) => falado.includes(` ${normalizar(a.nome)} `)) ? ' chamar_agente' : '';
-    const escolha = escolherFerramentas(ferramentas, { texto, antes, abertas: this.abertas, usadas: this.usadas, citadas: extras + chamaAgente + (comeco.length ? ' ler_conversa' : ''), local });
+    const escolha = this.escolher(ferramentas, texto, extras + (comeco.length ? ' ler_conversa' : ''), local);
     const guardar = () => { this.abertas = escolha.abertas.map((f) => f.nome); };
     guardar();
     const abrir = (fs: Ferramenta[]) => {
@@ -1175,6 +1232,7 @@ export class Assistente {
       let falou = false;
       try {
         const provedor = id === SEM_CENSURA ? this.d.semCensura!() : await this.d.provedor(id);
+        turno.controle.signal.throwIfAborted();
         const passo = await provedor.passo({
           ...pedido,
           sinal: turno.controle.signal,
