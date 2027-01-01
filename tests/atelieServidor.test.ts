@@ -500,6 +500,21 @@ describe('o Estúdio no aplicativo', () => {
     janela = null;
   });
 
+  it('quem entrou por último sem dizer que é janela não segura o pedido', async () => {
+    const ordem: string[] = [], outras: WebSocket[] = [];
+    for (const [nome, mp4] of [['janela', { mp4: false }], ['programa', {}]] as const) {
+      const w = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
+      outras.push(w);
+      w.on('message', (x) => { const m = JSON.parse(String(x)) as DoServidor; if (m.tipo === 'abrir_midia') { ordem.push(nome); if (nome === 'janela') void fetch(`http://127.0.0.1:${porta}/api/midia/${m.id}`, { method: 'POST', headers: { authorization: 'Bearer t', origin: `http://127.0.0.1:${porta}` }, body: JSON.stringify({ erro: 'x' }) }); } });
+      await new Promise<void>((ok) => { w.once('open', () => { w.send(JSON.stringify({ tipo: 'entrar', token: 't', ...mp4 })); w.once('message', () => ok()); }); });
+    }
+    mandar({ tipo: 'falar', id: 'f9', texto: 'cria uma imagem de um farol' });
+    await vi.waitFor(() => expect(de('resposta').find((m) => m.id === 'f9')).toBeDefined(), 15_000);
+    await vi.waitFor(() => expect(ordem.length).toBeGreaterThan(0));
+    expect(ordem).toEqual(['janela']);
+    for (const w of outras) w.close();
+  });
+
   it('pedindo por texto, a música chega na conversa e toca dali, em pedaços', async () => {
     mandar({ tipo: 'falar', id: 'm', texto: 'cria uma música de forró para festa junina' });
     await vi.waitFor(() => expect(de('resposta').find((m) => m.id === 'm')?.texto).toContain('criei uma música de 1 minuto'), 20_000);

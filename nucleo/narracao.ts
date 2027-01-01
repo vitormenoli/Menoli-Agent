@@ -156,7 +156,7 @@ export function montar(ditos: readonly Dito[]): Pronto {
   return { taxa, pcm: tudo, tempos };
 }
 
-const hora = (s: number): string => { const ms = Math.round(s * 1000), p = (n: number, c = 2): string => String(n).padStart(c, '0'); return `${p(Math.floor(ms / 3_600_000))}:${p(Math.floor(ms / 60_000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
+export const hora = (s: number): string => { const ms = Math.round(s * 1000), p = (n: number, c = 2): string => String(n).padStart(c, '0'); return `${p(Math.floor(ms / 3_600_000))}:${p(Math.floor(ms / 60_000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
 const quantas = (t: string): number => t.split(/\s+/).filter(Boolean).length;
 /** A legenda do que foi dito, em blocos curtos. O tempo dentro de um trecho vem da hora de cada palavra; sem ela, é dividido pelo tamanho do texto. */
 export function legendaDa(p: Pronto, palavras: ReadonlyArray<{ de: number; ate: number }> = []): string {
@@ -172,7 +172,7 @@ export function legendaDa(p: Pronto, palavras: ReadonlyArray<{ de: number; ate: 
   return blocos.map((b, i) => `${i + 1}\n${hora(b.de)} --> ${hora(b.ate)}\n${emDuas(b.texto)}\n`).join('\n');
 }
 /** Duas linhas de tamanho parecido cabem melhor do que uma comprida. */
-function emDuas(t: string): string {
+export function emDuas(t: string): string {
   if (t.length <= 42) return t;
   const meio = t.length / 2, onde = [...t.matchAll(/ /g)].map((m) => m.index).sort((a, b) => Math.abs(a - meio) - Math.abs(b - meio))[0];
   return onde === undefined ? t : `${t.slice(0, onde)}\n${t.slice(onde + 1)}`;

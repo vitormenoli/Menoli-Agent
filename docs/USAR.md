@@ -37,6 +37,7 @@
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
 | "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci", "narra o conto.txt com a chuva.mp3 de fundo" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, desenha as cenas e põe música atrás se você quiser: veja [Narração e podcast](#narração-e-podcast) |
+| "faz 3 cortes da live de ontem pra Shorts", "corta de 3:20 a 4:10 do aula.mp4 em pé" | Acha os melhores momentos de um vídeo comprido e monta os curtos, com legenda e título: veja [Cortes para Shorts](#cortes-para-shorts) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -1158,6 +1159,22 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
   - Vai publicar? Use música que você pode usar. As do Estúdio dependem da licença do modelo, que aparece na biblioteca.
 - **Tamanho:** até 40 mil letras por vez, perto de 45 minutos. De um texto maior, ele grava o começo e avisa.
 - **Placa de vídeo ocupada:** se já estiver antes de começar, ele usa uma voz leve e diz. Se um jogo ou uma gravação abrir no meio, ele espera e continua com a mesma voz. Só com vozes leves, não espera nada.
+
+#### Cortes para Shorts
+
+"Faz 3 cortes da live de ontem pra Shorts". Ele ouve o vídeo inteiro, escolhe os momentos que funcionam sozinhos e monta um vídeo curto de cada um: em pé, com a palavra acendendo na hora em que é dita e um título em cima. Junto vem um texto pronto para publicar, com botão de copiar. O vídeo original só é lido, nunca mudado.
+
+- **O que procurar:** "faz cortes das partes engraçadas da live.mp4", "5 cortes com as dicas de carreira dessa aula". Sem dizer, ele escolhe o que prende mais. Até 10 cortes por vez.
+- **Um trecho que você já sabe:** "corta de 3:20 a 4:10 do aula.mp4 em pé". Vai até 3 minutos e funciona mesmo sem IA.
+- **Na tela:** botão de quadro no alto, **Cortes**. A lista mostra os vídeos de Vídeos, Downloads e Área de Trabalho, do mais novo para o mais antigo.
+- **Formato:** em pé, quadrado ou deitado. **Vídeo inteiro** mostra tudo, com o fundo desfocado em volta. **Preencher** enche a tela e corta os lados, pelo meio, pela esquerda ou pela direita: bom quando a pessoa aparece de um lado.
+- **Pausas:** nos melhores momentos ele tira os silêncios compridos. No trecho que você disser, fica como foi gravado, a não ser que você peça.
+- **Volume:** gravação baixa sobe e alta desce, sem estourar.
+- **Onde fica:** em Vídeos, na pasta Menoli, um MP4 para cada corte com a legenda SRT do lado.
+- **Quem ouve e quem escolhe:** a escuta roda na sua máquina, e o som e a imagem não saem daqui. O texto do que foi dito vai para a IA que você usa na conversa, que escolhe os momentos. Com IA no seu computador, nada sai.
+- **O que precisa:** a janela do Menoli aberta, porque é ela que monta o vídeo, e a escuta baixada em Configurações, na aba Voz. Sem a escuta, ele ainda corta o trecho que você disser, só que sem legenda.
+- **Tamanho:** ouve vídeos de até 4 horas, em MP4, MOV, MKV ou WEBM. Se o vídeo estiver em um formato que ele não abre, ele avisa: converta para MP4.
+- Ele escolhe pelo que é falado. Uma cena muda, um gol sem narração ou uma careta ele não percebe: nesse caso, diga o trecho. Confira cada corte antes de publicar.
 
 **Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.
 

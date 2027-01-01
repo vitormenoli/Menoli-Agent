@@ -6,6 +6,8 @@ import { aoReceber } from './ligacao';
 import type { DoFilme } from './filme';
 import type { DaFilmagem } from './filmar';
 import type { DaMistura } from './misturar';
+import type { DaEscuta, PedidoDeEscuta } from './escutar';
+import type { DoRecorte, PedidoDeRecorte } from './recortar';
 import type { DaOficina } from './oficina';
 
 /** O que a página tirou de um arquivo, pronto para ir ao servidor. */
@@ -140,6 +142,9 @@ const noFilme = (arquivo: Blob, sinal: AbortSignal): Promise<Feita<DoFilme>> => 
 const naFilmagem = (arquivo: Blob, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<DoFilme>> => la<DaFilmagem>(new Worker(new URL('./filmar.ts', import.meta.url), { type: 'module' }), arquivo, sinal, andou) as Promise<Feita<DoFilme>>;
 const naMistura = (arquivo: Blob, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Blob; duracao: number }> => la<DaMistura>(new Worker(new URL('./misturar.ts', import.meta.url), { type: 'module' }), arquivo, sinal, andou) as Promise<{ pronta: Blob; duracao: number }>;
 
+const naEscuta = (p: PedidoDeEscuta, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ duracao: number; largura: number; altura: number; semSom: string }> => la<DaEscuta>(new Worker(new URL('./escutar.ts', import.meta.url), { type: 'module' }), p, sinal, andou) as Promise<{ duracao: number; largura: number; altura: number; semSom: string }>;
+const noRecorte = (p: PedidoDeRecorte, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<DoFilme>> => la<DoRecorte>(new Worker(new URL('./recortar.ts', import.meta.url), { type: 'module' }), p, sinal, andou) as Promise<Feita<DoFilme>>;
+
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
   const abertos = new Map<string, AbortController>();
@@ -161,8 +166,10 @@ export function atenderPedidos(token: string): void {
         await devolver(pronta, 'O áudio ficou grande demais.');
         return { duracao, largura: 0, altura: 0, imagens: [], de: 0, ate: duracao, falas: [], semSom: '' };
       }
-      if (m.emMp4 || m.filmar) {
-        const { pronta, mini, ...p } = await (m.filmar ? naFilmagem(await baixar(), corte.signal, andou) : noFilme(await baixar(), corte.signal));
+      const inteiro = new URL(onde, location.origin).href;
+      if (m.escutar) return { ...await naEscuta({ onde: inteiro, som: new URL(`/api/som/${m.id}`, location.origin).href, token, inicio: m.inicio ?? 0, fim: m.fim ?? 0, soMedir: m.escutar === 'medir' }, corte.signal, andou), imagens: [], de: 0, ate: 0, falas: [] };
+      if (m.emMp4 || m.filmar || m.recortar) {
+        const { pronta, mini, ...p } = await (m.recortar ? noRecorte({ onde: inteiro, recorte: m.recortar }, corte.signal, andou) : m.filmar ? naFilmagem(await baixar(), corte.signal, andou) : noFilme(await baixar(), corte.signal));
         await devolver(pronta, 'O vídeo ficou grande demais.');
         return { ...p, imagens: [mini], de: 0, ate: p.duracao, falas: [], semSom: '' };
       }

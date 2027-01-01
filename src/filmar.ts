@@ -1,17 +1,14 @@
 import { AudioSampleSource, BufferTarget, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
-import fonte from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
-import { desempacotar, fundoEm, MEDIDAS, QUADROS_POR_SEGUNDO as FPS, reamostrar, TAXA_DO_FILME, taxaDoVideo, volumeEm, type Bloco, type Cena } from '../nucleo/filmagem';
+import { desempacotar, fundoEm, MEDIDAS, QUADROS_POR_SEGUNDO as FPS, reamostrar, TAXA_DO_FILME, taxaDoVideo, volumeEm, type Cena } from '../nucleo/filmagem';
 import { porSom } from './emMp4';
 import type { DoFilme } from './filme';
 import { ErroMidia, prepararImagem } from './imagem';
+import { blocoDaVez, carregarLetra, corDe as cor, LETRA, letreiro } from './letreiro';
 
 /** Roda fora da página: desenha a narração quadro a quadro e entrega um MP4. Enquanto trabalha, conta quanto já fez. */
 export type DaFilmagem = DoFilme | { feito: number };
 const responder = (m: DaFilmagem): void => { (self as unknown as { postMessage(m: DaFilmagem): void }).postMessage(m); };
 
-/** Uma cor para cada pessoa da conversa. */
-const CORES = ['#77dd77', '#6cb8ff', '#ffc65c', '#ff9ab0'];
-const LETRA: Readonly<Record<Cena['forma'], { tamanho: number; altura: number }>> = { em_pe: { tamanho: 108, altura: 0.64 }, deitada: { tamanho: 66, altura: 0.84 }, quadrada: { tamanho: 78, altura: 0.76 } };
 const BARRAS = 41;
 
 /** Cada imagem já cortada no tamanho do quadro, com uma sobra para a câmera chegar perto sem perder nitidez. */
@@ -25,24 +22,11 @@ async function preparar(b: Uint8Array, largura: number, altura: number): Promise
 }
 
 function desenhista(c: OffscreenCanvasRenderingContext2D, cena: Cena, fundos: readonly OffscreenCanvas[], pcm: Int16Array): (t: number) => void {
-  const { width: L, height: A } = c.canvas, { tamanho, altura } = LETRA[cena.forma], cor = (quem: number): string => CORES[quem % CORES.length]!;
-  const fonteDe = (px: number): string => `700 ${px}px Menoli, 'Segoe UI', 'Helvetica Neue', sans-serif`;
+  const { width: L, height: A } = c.canvas, { altura } = LETRA[cena.forma], daVez = blocoDaVez(cena.blocos), escrever = letreiro(c, LETRA[cena.forma], cena.pessoas);
   const sombra = c.createLinearGradient(0, 0, 0, A);
   for (const [onde, forca] of [[0, 0.3], [altura - 0.3, 0.1], [altura, 0.55], [1, 0.75]] as const) sombra.addColorStop(Math.max(0, onde), `rgb(0 0 0 / ${forca})`);
-  /** Uma palavra comprida demais diminui o bloco inteiro dela. */
-  const tamanhos = new Map<Bloco, number>();
-  const tamanhoDe = (b: Bloco): number => {
-    const tem = tamanhos.get(b);
-    if (tem) return tem;
-    c.font = fonteDe(tamanho);
-    const maior = Math.max(...b.linhas.map((l) => c.measureText(l.map((p) => p.texto).join(' ')).width)), px = Math.floor(tamanho * Math.min(1, (L * 0.88) / maior));
-    tamanhos.set(b, px);
-    return px;
-  };
-  let atual = 0;
   return (t) => {
-    while (atual < cena.blocos.length - 1 && cena.blocos[atual + 1]!.de <= t) atual++;
-    const b = cena.blocos[atual], visivel = b && t >= b.de - 0.001 && t < b.ate ? b : undefined, quem = b?.quem ?? 0;
+    const { atual, visivel } = daVez(t), quem = atual?.quem ?? 0;
     c.globalAlpha = 1;
     c.fillStyle = '#080b09';
     c.fillRect(0, 0, L, A);
@@ -70,39 +54,7 @@ function desenhista(c: OffscreenCanvasRenderingContext2D, cena: Cena, fundos: re
       }
       c.globalAlpha = 1;
     }
-    if (!visivel) return;
-    const px = tamanhoDe(visivel), vao = px * 1.2, topo = A * altura - ((visivel.linhas.length - 1) * vao) / 2, entra = Math.min(1, (t - visivel.de) / 0.12);
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
-    c.strokeStyle = '#050706';
-    const nome = cena.pessoas[visivel.quem];
-    if (nome) {
-      const p = Math.round(px * 0.46);
-      c.font = fonteDe(p);
-      const largo = c.measureText(nome).width, y = topo - vao * 1.02;
-      c.fillStyle = cor(visivel.quem);
-      c.beginPath();
-      c.roundRect((L - largo) / 2 - p * 0.7, y - p * 0.82, largo + p * 1.4, p * 1.64, p * 0.82);
-      c.fill();
-      c.fillStyle = '#080b09';
-      c.fillText(nome, (L - largo) / 2, y + p * 0.06);
-    }
-    c.font = fonteDe(px);
-    c.lineWidth = px * 0.2;
-    c.save();
-    c.translate(L / 2, A * altura);
-    c.scale(0.94 + 0.06 * entra, 0.94 + 0.06 * entra);
-    c.translate(-L / 2, -A * altura);
-    const espaco = c.measureText(' ').width, dita = visivel.linhas.flat().findLast((p) => t >= p.de - 0.03 && t < p.ate + 0.06);
-    visivel.linhas.forEach((l, i) => {
-      const larguras = l.map((p) => c.measureText(p.texto).width), y = topo + i * vao;
-      let x = (L - larguras.reduce((n, w) => n + w, 0) - espaco * (l.length - 1)) / 2;
-      const postas = l.map((p, j) => { const r = { p, x }; x += larguras[j]! + espaco; return r; });
-      for (const { p, x: onde } of postas) c.strokeText(p.texto, onde, y);
-      for (const { p, x: onde } of postas) { c.fillStyle = p === dita ? cor(visivel.quem) : '#fff'; c.fillText(p.texto, onde, y); }
-    });
-    c.restore();
+    escrever(t, visivel);
   };
 }
 
@@ -110,9 +62,7 @@ async function filmar(b: Uint8Array): Promise<DoFilme> {
   const tudo = desempacotar(b);
   if (!tudo) throw new ErroMidia('A narração não chegou inteira. Tente de novo.');
   const { cena, pcm, fundos } = tudo, { largura, altura } = MEDIDAS[cena.forma];
-  const letra = new FontFace('Menoli', `url(${fonte})`, { weight: '300 700' });
-  // Sem ela, entra a letra do sistema.
-  await letra.load().then((f) => (self as unknown as { fonts: FontFaceSet }).fonts.add(f)).catch(() => undefined);
+  await carregarLetra();
   const prontos = await Promise.all(fundos.map((f) => preparar(f, largura, altura)));
   const bitrate = taxaDoVideo(cena.dura), codec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width: largura, height: altura, bitrate, frameRate: FPS });
   if (!codec) throw new ErroMidia('Este navegador não consegue montar o vídeo em MP4.');

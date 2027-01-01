@@ -7,6 +7,8 @@ import type { OlhosDeArquivo } from '../nucleo/ferramentas/midia';
 import { tipoDaImagem, type Edicao } from '../nucleo/edicao';
 import { conferirVisto, IMAGENS, SEM_ESCUTA, SONS, VIDEOS, type Trecho, type Visto } from '../nucleo/midia';
 import { vozesInstaladas } from './voz/modelos';
+import type { Recorte } from '../nucleo/cortes';
+import type { Ouvida } from '../nucleo/ouvidas';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Lugares } from './lugares';
 import { guardaSegredo } from './segredo';
@@ -24,8 +26,15 @@ const TIPOS: Record<string, string> = {
 
 /** Um arquivo aberto do PC ou uma imagem que só existe na conversa. */
 type Fonte = Pick<FileHandle, 'read' | 'close'>;
-interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void }
+interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[] }
+/** O que a página precisa saber para abrir um arquivo. */
+type Abertura = Omit<Extract<DoServidor, { tipo: 'abrir_midia' }>, 'tipo' | 'id' | 'bytes'>;
+/** O que foi dito em um vídeo, e o tamanho dele. */
+export interface Escutado { dura: number; largura: number; altura: number; palavras: Ouvida[]; semSom: boolean }
 
+const EH_MP4 = (p: Buffer | undefined, v: Visto): boolean => p?.toString('latin1', 4, 8) === 'ftyp' && v.imagens[0] !== undefined;
+interface Aberto { arquivo: Fonte; tamanho: number; tipo: string }
+const daqui = (cru: Buffer, tipo: string) => async (): Promise<Aberto> => ({ arquivo: daMemoria(cru), tamanho: cru.length, tipo });
 const daMemoria = (dados: Buffer): Fonte => ({
   close: async () => undefined,
   read: (async (para: Buffer, _de: number, _n: number | null, onde: number) => ({ buffer: para, bytesRead: dados.copy(para, 0, onde) })) as unknown as FileHandle['read'],
@@ -93,23 +102,35 @@ export class MidiaDoPc implements OlhosDeArquivo {
   }
   /** A narração com uma música atrás, no mesmo som cru que entrou. É a página que sabe abrir MP3. Nulo quando não há janela aberta. */
   async misturar(pacote: Uint8Array, bytes: number, sinal: AbortSignal): Promise<Buffer | null> {
-    const r = await this.emUmaJanela(Buffer.from(pacote.buffer, pacote.byteOffset, pacote.byteLength), 'application/octet-stream', { misturar: true }, sinal, () => undefined, (p) => p?.length === bytes);
+    const r = await this.emUmaJanela(daqui(Buffer.from(pacote.buffer, pacote.byteOffset, pacote.byteLength), 'application/octet-stream'), { misturar: true }, sinal, () => undefined, (p) => p?.length === bytes);
     return r?.pronta ?? null;
   }
-  private async filme(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
-    const r = await this.emUmaJanela(cru, tipo, como, sinal, andou, (p, v) => p?.toString('latin1', 4, 8) === 'ftyp' && v.imagens[0] !== undefined);
-    return r && { pronta: r.pronta, mini: r.visto.imagens[0]!.dados };
+  /** Ouve um vídeo do disco, do tamanho que for: a página manda o som em pedaços, e o arquivo não cabe inteiro em lugar nenhum. `soMedir`: nem ouve. Nulo quando não há janela aberta. */
+  async escutar(caminho: string, { de = 0, ate = 0, soMedir }: { de?: number; ate?: number; soMedir?: boolean }, sinal: AbortSignal, andou: (feito: number) => void): Promise<Escutado | null> {
+    const ouvidas: Ouvida[] = [];
+    const r = await this.emUmaJanela(() => { ouvidas.length = 0; return this.abrir(caminho); }, { escutar: soMedir ? 'medir' : 'ouvir', ...(de ? { inicio: de } : {}), ...(ate ? { fim: ate } : {}) }, sinal, andou, (_, v) => v.duracao > 0, ouvidas);
+    return r && { dura: r.visto.duracao, largura: r.visto.largura, altura: r.visto.altura, palavras: ouvidas.map(([t, a, b]) => [t, a + de, b + de]), semSom: r.visto.semSom !== '' };
   }
-  private async emUmaJanela(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true } | { misturar: true }, sinal: AbortSignal, andou: ((feito: number) => void) | undefined, inteiro: (pronta: Buffer | undefined, visto: Visto) => boolean): Promise<{ pronta: Buffer; visto: Visto } | null> {
+  /** Um pedaço de um vídeo do disco vira outro vídeo, em pé, com a legenda e o título. O original só é lido. */
+  async recortar(caminho: string, recortar: Recorte, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
+    const r = await this.emUmaJanela(() => this.abrir(caminho), { recortar }, sinal, andou, EH_MP4);
+    return r && { pronta: r.pronta!, mini: r.visto.imagens[0]!.dados };
+  }
+  private async filme(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
+    const r = await this.emUmaJanela(daqui(cru, tipo), como, sinal, andou, EH_MP4);
+    return r && { pronta: r.pronta!, mini: r.visto.imagens[0]!.dados };
+  }
+  /** `abrir` roda de novo a cada janela: a que não conseguiu fecha o arquivo. */
+  private async emUmaJanela(abrir: () => Promise<Aberto>, como: Omit<Abertura, 'especie'>, sinal: AbortSignal, andou: ((feito: number) => void) | undefined, inteiro: (pronta: Buffer | undefined, visto: Visto) => boolean, ouvidas?: Ouvida[]): Promise<{ pronta: Buffer | undefined; visto: Visto } | null> {
     if (!this.o.temTela()) return null;
     // Uma janela pode não ter o codificador, ou estar travada: a próxima tenta.
     const foram = new Set<object>();
     for (let erro: unknown; ;) {
       const antes = foram.size;
       try {
-        const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(cru), tamanho: cru.length, tipo }, { especie: 'video', ...como }, sinal, foram, andou);
+        const { pronta, visto } = await this.pelaPagina(await abrir(), { especie: 'video', ...como }, sinal, foram, andou, ouvidas);
         if (!inteiro(pronta, visto)) throw new ErroFerramenta(`O ${'misturar' in como ? 'som' : 'vídeo'} não chegou inteiro. Tente de novo.`);
-        return { pronta: pronta!, visto };
+        return { pronta, visto };
       } catch (e) {
         if (sinal.aborted || foram.size === antes) throw erro ?? e;
         erro = e;
@@ -117,18 +138,18 @@ export class MidiaDoPc implements OlhosDeArquivo {
     }
   }
 
-  private async fonte(de: string | Buffer): Promise<{ arquivo: Fonte; tamanho: number; tipo: string }> {
+  private async fonte(de: string | Buffer): Promise<Aberto> {
     return typeof de === 'string' ? this.abrir(de) : { arquivo: daMemoria(de), tamanho: de.length, tipo: 'image/jpeg' };
   }
 
-  private async abrir(caminho: string): Promise<{ arquivo: Fonte; tamanho: number; tipo: string }> {
+  private async abrir(caminho: string): Promise<Aberto> {
     const arquivo = await open(caminho, 'r').catch(() => { throw new ErroFerramenta('Não consegui abrir esse arquivo.'); });
     const s = await arquivo.stat().catch(() => null);
     if (!s?.isFile() || !s.size) { await arquivo.close().catch(() => undefined); throw new ErroFerramenta('Esse arquivo está vazio.'); }
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; filmar?: true; misturar?: true; regua?: true }, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: Aberto, pedido: Abertura, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void, ouvidas?: Ouvida[]): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;
@@ -137,7 +158,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
       const visto = await new Promise<Visto>((ok, falha) => {
         const vivo = () => { clearTimeout(relogio); relogio = setTimeout(() => falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.')), this.silencioMs); };
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}) });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}) });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));
@@ -148,6 +169,8 @@ export class MidiaDoPc implements OlhosDeArquivo {
       throw e;
     } finally {
       clearTimeout(relogio);
+      // Parou no meio, ou a janela fechou: a escuta não fica presa a ele.
+      if (this.escuta?.id === id) this.pararDeOuvir(this.escuta);
       if (this.bilhetes.delete(id)) this.o.pedirATela({ tipo: 'soltar_midia', id });
       await f.arquivo.close().catch(() => undefined);
     }
@@ -224,6 +247,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     try {
       const r = await e.som.ouvir(new Uint8Array(som).buffer, fim);
       certo = true;
+      this.bilhetes.get(id)?.ouvidas?.push(...r.flatMap((f) => f.palavras ?? []));
       return r;
     } finally {
       for (const b of this.bilhetes.values()) b.vivo();

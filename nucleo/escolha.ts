@@ -30,7 +30,7 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 
 /** Quem precisa de quem para dar conta do pedido. */
 const JUNTO: Array<[RegExp, string[]]> = [
-  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
+  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|fazer_cortes|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
   // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
   [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],

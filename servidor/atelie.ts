@@ -10,14 +10,16 @@ import {
   type Criacao, type EstadoDoEstudio, type EstadoDoTrabalho, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type QuemFaz, type TipoDeCriacao, type TrabalhoDoEstudio,
 } from '../nucleo/atelie';
 import { nomeDaCaptura } from '../nucleo/captura';
+import { escolherCortes, frasesDe, legendaDoCorte, montarRecorte, type Corte, type Frase, type Momento, type PedidoDeCortes, type Recorte } from '../nucleo/cortes';
 import { duraUns, partesDe, partir, quantasCenas, trocasDosCortes } from '../nucleo/cenas';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
 import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe, type Palavra } from '../nucleo/filmagem';
 import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto, type Trecho } from '../nucleo/narracao';
+import { relogio, SEM_ESCUTA } from '../nucleo/midia';
 import type { Ouvida } from '../nucleo/ouvidas';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
-import { pedaco } from './midia';
+import { pedaco, type Escutado } from './midia';
 import { salvarSemSubstituir } from './print';
 import { olharPrograma, type OlhosDoPc } from './voz/estudio';
 import { InstaladorDeVozes, type Modelo } from './voz/modelos';
@@ -48,7 +50,7 @@ const MAX_GALERIA = 60;
 const TROCAR_MS = 5 * 60_000;
 const OLHAR_DE_NOVO_MS = 15_000;
 const TIPOS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav' };
-const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/, NOSSO = /^(?:Vídeo|Narração) \d{4}-\d{2}-\d{2} .*\.mp4$/, NOSSO_SOM = /^(?:Música|Efeito|Narração) \d{4}-\d{2}-\d{2} .*\.wav$/;
+const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/, NOSSO = /^(?:Vídeo|Narração|Corte) \d{4}-\d{2}-\d{2} .*\.mp4$/, NOSSO_SOM = /^(?:Música|Efeito|Narração) \d{4}-\d{2}-\d{2} .*\.wav$/;
 /** O vídeo que ficou no formato do programa porque nenhuma janela estava aberta para trocar. */
 const CRU = /^Vídeo \d{4}-\d{2}-\d{2} .*\.avi$/;
 const SEM_JANELA = 'Ficou em AVI, porque nenhuma janela minha estava aberta. Abra o Estúdio que eu passo para MP4.', NAO_TROCOU = 'Ficou em AVI, porque não consegui passar para MP4. Abra o Estúdio que eu tento de novo.';
@@ -103,6 +105,16 @@ export interface OpcoesDoEstudio {
   filmar?(pacote: Uint8Array, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null>;
   /** A narração com uma música atrás. Nulo quando não há nenhuma janela para fazer isso. `bytes`: o tamanho que tem que voltar. */
   misturar?(pacote: Uint8Array, bytes: number, sinal: AbortSignal): Promise<Buffer | null>;
+  /** Ouve um vídeo do disco. `soMedir`: só o tamanho dele. Nulo quando não há janela aberta. */
+  escutar?(caminho: string, trecho: { de?: number; ate?: number; soMedir?: boolean }, sinal: AbortSignal, andou: (feito: number) => void): Promise<Escutado | null>;
+  /** Monta um corte desse vídeo. Nulo quando não há janela aberta. */
+  recortar?(caminho: string, recorte: Recorte, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null>;
+  /** A IA em uso diz os melhores momentos do que foi dito. Nulo quando não há nenhuma. */
+  acharMomentos?(frases: Frase[], quantos: number, assunto: string, sinal: AbortSignal, andou: (feito: number) => void): Promise<Momento[] | null>;
+  /** A escuta do PC já foi baixada. */
+  temEscuta?(): boolean;
+  /** Os vídeos da pessoa, do mais novo para o mais antigo. */
+  videos?(): Promise<Array<{ caminho: string; nome: string }>>;
   /** As músicas da pessoa, da mais nova para a mais antiga. */
   musicas?(): Promise<Array<{ caminho: string; nome: string }>>;
   /** Depois que o MP4 foi salvo, o arquivo cru não serve para mais nada. */
@@ -154,7 +166,7 @@ interface Fase { de: number; ate: number; nome?: string }
 interface Desenhos { fundos: Array<{ caminho: string }>; cortes: number[]; falta: string }
 /** Ler um modelo do disco pode levar minutos. Depois ele fica um tempo na memória do sistema, e a próxima vez é bem mais rápida. */
 const ESFRIA_MS = 20 * 60_000;
-const QUEM_FAZ: readonly QuemFaz[] = [...TODOS_DO_ESTUDIO.map((m) => m.id), 'vozes'];
+const QUEM_FAZ: readonly QuemFaz[] = [...TODOS_DO_ESTUDIO.map((m) => m.id), 'vozes', 'escuta'];
 const VIVOS: ReadonlySet<EstadoDoTrabalho> = new Set(['fila', 'esperando', 'rodando']);
 
 /** Cria imagens, vídeos e sons com um modelo que roda nesta máquina, um pedido de cada vez. */
@@ -172,6 +184,7 @@ export class EstudioDoPc {
   private livre = 0;
   private galeria: Criacao[] = [];
   private musicas: NonNullable<EstadoDoEstudio['musicas']> = [];
+  private videos: NonNullable<EstadoDoEstudio['videos']> = [];
   private trocando = false;
   private faltaMp4 = false;
   /** O endereço sorteado de cada arquivo. Sem ele, ninguém abre nada do disco por aqui. */
@@ -213,7 +226,7 @@ export class EstudioDoPc {
   /** Guarda quanto levou. Quem saiu do disco agora conta separado: a próxima vez não vai pagar por isso. */
   private async aprender(id: QuemFaz, total: number, vezes: number): Promise<void> {
     if (this.frio(id)) this.frios = { ...this.frios, [id]: { total, vezes } };
-    else this.tempos = { ...this.tempos, [id]: modeloDeSom(id) || id === 'vozes' ? Math.max(0.01, Math.round((total / vezes) * 100) / 100) : Math.max(1, Math.round(total / vezes)) };
+    else this.tempos = { ...this.tempos, [id]: modeloDeSom(id) || id === 'vozes' || id === 'escuta' ? Math.max(0.01, Math.round((total / vezes) * 100) / 100) : Math.max(1, Math.round(total / vezes)) };
     this.usados.set(id, Date.now());
     await writeFile(this.o.tempos, JSON.stringify({ ...this.tempos, frios: this.frios })).catch(() => undefined);
   }
@@ -229,12 +242,13 @@ export class EstudioDoPc {
     return {
       existe: this.existe, maquina: this.maquina, pasta: this.o.pasta(), livre: this.livre, tempos: Object.fromEntries(QUEM_FAZ.flatMap((id) => { const f = this.frios[id], s = this.tempos[id] ?? (f && f.total / f.vezes); return s === undefined ? [] : [[id, s]]; })), aMais: Object.fromEntries(QUEM_FAZ.flatMap((id) => { const s = this.aMais(id); return s ? [[id, s]] : []; })), soFrios: QUEM_FAZ.filter((id) => this.frios[id] && this.tempos[id] === undefined), galeria: this.galeria,
       modelos: Object.fromEntries(TODOS_DO_ESTUDIO.map((m) => [m.id, this.instaladores[m.id].estado()])), trabalhos: this.vivos.map((v) => v.t),
-      ...(this.o.narrar ? { vozes: this.o.narrar.prontas().map(({ id, nome }) => ({ id, nome })), musicas: this.musicas } : {}),
+      ...(this.o.narrar ? { vozes: this.o.narrar.prontas().map(({ id, nome }) => ({ id, nome })), musicas: this.musicas } : {}), ...(this.o.recortar && this.o.videos ? { videos: this.videos, escuta: this.o.temEscuta?.() === true } : {}),
     };
   }
 
   /** A tela abriu: mede a máquina, o disco e o que já foi criado. */
-  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria(), this.olharMusicas()]); this.o.mudou(); void this.trocarPendentes(); }
+  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria(), this.olharMusicas(), this.olharVideos()]); this.o.mudou(); void this.trocarPendentes(); }
+  private async olharVideos(): Promise<void> { this.videos = (await this.o.videos?.().catch(() => []) ?? []).map(({ caminho, nome }) => ({ id: this.enderecar(caminho), nome })); }
   private async olharMusicas(): Promise<void> { this.musicas = (await this.o.musicas?.().catch(() => []) ?? []).map(({ caminho, nome }) => ({ id: this.enderecar(caminho), nome })); }
   private async olharDisco(): Promise<void> {
     // A pasta pode ainda não existir. O disco dela, sim.
@@ -290,11 +304,12 @@ export class EstudioDoPc {
 
   /** Põe na fila. `colada`: a imagem de partida, quando ela não está em um arquivo. `descrever`: a descrição ainda vai chegar. */
   pedir(p: PedidoDoEstudio, { colada, descrever }: { colada?: Buffer; descrever?: () => Promise<string> } = {}): TrabalhoPedido {
-    const narra = p.modelo === 'vozes';
-    if (!this.existe && !narra) throw new ErroFerramenta('O Estúdio ainda não funciona neste sistema.');
-    const recusa = recusaDoEstudio(p.fazer, p.titulo, p.descricao, p.letra ?? '');
+    const narra = p.modelo === 'vozes', corta = p.cortes !== undefined;
+    if (!this.existe && !narra && !corta) throw new ErroFerramenta('O Estúdio ainda não funciona neste sistema.');
+    const recusa = recusaDoEstudio(p.fazer, p.titulo, p.descricao, p.letra ?? '', p.cortes?.assunto ?? '', p.cortes?.titulo ?? '');
     if (recusa) throw new ErroFerramenta(recusa);
-    if (p.modelo === 'vozes') { if (!this.o.narrar?.prontas().length) throw new ErroFerramenta(SEM_VOZES); }
+    if (p.modelo === 'escuta') this.podeCortar(p.cortes);
+    else if (p.modelo === 'vozes') { if (!this.o.narrar?.prontas().length) throw new ErroFerramenta(SEM_VOZES); }
     else if (!this.instaladores[p.modelo].estado().instaladas) throw new ErroFerramenta(`O ${modeloDoEstudio(p.modelo)!.nome} ainda não foi baixado.`);
     if (p.cenas) {
       if (!this.existe || !this.instaladores[p.cenas.modelo].estado().instaladas) throw new ErroFerramenta('Para desenhar as cenas eu preciso de um modelo de imagem, e ele ainda não foi baixado.');
@@ -388,6 +403,7 @@ export class EstudioDoPc {
     if (!vivo()) return;
     const recusa = recusaDoEstudio(v.p.fazer, v.p.descricao, v.p.letra ?? '');
     if (recusa) throw new ErroFerramenta(recusa);
+    if (v.p.cortes) return this.cortar(v, v.p.cortes);
     if (v.p.modelo === 'vozes') return this.narrar(v);
     await this.medir();
     const m = modeloDoEstudio(v.p.modelo)!;
@@ -425,6 +441,75 @@ export class EstudioDoPc {
       // No Windows, o programa que acabou de fechar ainda segura os arquivos por um instante.
       await rm(obra, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
     }
+  }
+
+  /** Sabendo o trecho, só falta a janela. Para achar os momentos, precisa também da escuta. */
+  private podeCortar(c: PedidoDeCortes | undefined): void {
+    if (!c || !this.o.escutar || !this.o.recortar) throw new ErroFerramenta('Aqui eu não consigo cortar vídeos.');
+    if (c.de === undefined && !this.o.temEscuta?.()) throw new ErroFerramenta(`Para achar os melhores momentos eu preciso ouvir o vídeo. ${SEM_ESCUTA} Sem ela, me diga o trecho, como "de 3:20 a 4:10".`);
+  }
+  /** Ouve, escolhe e monta um vídeo curto de cada momento. O original só é lido. */
+  private async cortar(v: Vivo, c: PedidoDeCortes): Promise<void> {
+    const { forma } = v.p, sinal = v.corte.signal, comeco = Date.now(), vivo = (): boolean => VIVOS.has(v.t.estado), direto = c.de !== undefined && c.ate !== undefined, escuta = this.o.temEscuta?.() === true;
+    const fase = (de: number, ate: number, nome: string): void => { v.fase = { de, ate, nome }; this.andou(v, nome, 0); };
+    /** `falta`: quantos segundos ainda vão passar, quando já dá para saber. Ouvir e montar andam em ritmos bem diferentes. */
+    const passo = (feito: number, falta?: number): void => { if (v.t.estado !== 'rodando') return; this.andou(v, '', feito); v.t.leva = falta === undefined ? 0 : Math.round(falta / Math.max(0.01, 1 - v.t.feito)); };
+    const passou = (desde: number): number => (Date.now() - desde) / 1000, uns = (direto ? c.ate! - c.de! : c.quantos * 35) * (this.tempos.escuta ?? 0);
+    v.t.estado = 'rodando';
+    fase(0, direto ? 0.25 : 0.6, direto ? 'Ouvindo o trecho' : 'Ouvindo o vídeo');
+    const ouviu = await this.o.escutar!(c.caminho, { ...(direto ? { de: Math.max(0, c.de! - 1), ate: c.ate! + 1 } : {}), ...(escuta ? {} : { soMedir: true }) }, sinal, (f) => passo(f, f > 0.05 && uns ? (passou(comeco) * (1 - f)) / f + uns : undefined));
+    if (!vivo()) return;
+    if (!ouviu) throw new ErroFerramenta('Para cortar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.');
+    const { palavras, dura } = ouviu, frases = frasesDe(palavras), faltas: string[] = [];
+    if (!ouviu.largura) throw new ErroFerramenta('Esse arquivo só tem som. Os cortes saem de um vídeo.');
+    if (direto && c.de! >= dura) throw new ErroFerramenta(`Esse vídeo tem ${relogio(dura)}, então não chega em ${relogio(c.de!)}.`);
+    fase(v.t.feito, direto ? 0.3 : 0.68, direto ? 'Escrevendo o título' : 'Escolhendo os melhores momentos');
+    const escolher = async (quais: Frase[], quantos: number): Promise<Momento[] | null> => (quais.length && this.o.acharMomentos ? this.o.acharMomentos(quais, quantos, c.assunto ?? '', sinal, (f) => passo(f, uns || undefined)) : null);
+    let cortes: Corte[];
+    if (direto) {
+      const ate = Math.min(c.ate!, dura), [m] = (c.titulo ? null : await escolher(frases, 1).catch(() => null)) ?? [];
+      cortes = [{ de: c.de!, ate, titulo: c.titulo || (m?.titulo ?? ''), descricao: m?.descricao ?? '' }];
+    } else {
+      if (!frases.length) throw new ErroFerramenta('Não ouvi ninguém falando nesse vídeo, e é pela fala que eu escolho. Me diga o trecho, como "de 3:20 a 4:10".');
+      const momentos = await escolher(frases, c.quantos).catch((e: unknown) => { if (sinal.aborted) return []; console.error('[cortes, momentos]', e instanceof Error ? e.name : 'erro'); throw new ErroFerramenta('A IA não respondeu na hora de escolher os momentos. Tente de novo, ou me diga o trecho, como "de 3:20 a 4:10".'); });
+      if (!vivo()) return;
+      if (!momentos) throw new ErroFerramenta('Para escolher os melhores momentos eu preciso de uma IA ligada. Sem ela, me diga o trecho, como "de 3:20 a 4:10".');
+      cortes = escolherCortes(momentos, frases, c.quantos, dura, c.comPausas === true);
+      if (!cortes.length) throw new ErroFerramenta('Não achei nesse vídeo um trecho que funcione sozinho. Se você tem um em mente, me diga, como "de 3:20 a 4:10".');
+      if (cortes.length < c.quantos) faltas.push(cortes.length === 1 ? 'Só um trecho funcionava sozinho.' : `Só ${cortes.length} trechos funcionavam sozinhos.`);
+    }
+    if (!vivo()) return;
+    if (!escuta) faltas.push('Ficou sem legenda: a escuta ainda não foi baixada, em Configurações, na aba Voz.');
+    v.t.cortes = [];
+    const inicio = v.t.feito, naoSairam: number[] = [], total = cortes.length, recortes = cortes.map((corte) => montarRecorte(corte, palavras, { forma, quadro: c.quadro, comPausas: c.comPausas === true })), segundos = recortes.reduce((n, r) => n + r.dura, 0);
+    /** Quanto de vídeo já foi montado, e em quanto tempo. */
+    let montados = 0, montando = 0;
+    for (const [i, corte] of cortes.entries()) {
+      if (i && !await this.passarAVez(v)) return;
+      fase(inicio + ((1 - inicio) * i) / total, inicio + ((1 - inicio) * (i + 1)) / total, total === 1 ? 'Montando o corte' : `Montando o corte ${i + 1} de ${total}`);
+      const recorte = recortes[i]!, desde = Date.now();
+      try {
+        const r = await this.o.recortar!(c.caminho, recorte, sinal, (f) => { const ja = montados + recorte.dura * f, porSegundo = ja > 3 ? (montando + passou(desde)) / ja : this.tempos.escuta; passo(f, porSegundo && (segundos - ja) * porSegundo); });
+        if (!vivo()) return;
+        if (!r) throw new ErroFerramenta('A janela do Menoli fechou no meio. Abra e peça de novo.');
+        const caminho = await salvarSemSubstituir(await this.o.saida('video'), (vez) => nomeDaCaptura('Corte', this.agora(), 'mp4', vez), r.pronta);
+        if (recorte.blocos.length) await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDoCorte(recorte.blocos), { flag: 'wx' }).catch(() => undefined);
+        montados += recorte.dura;
+        montando += passou(desde);
+        v.t.cortes.push({ titulo: corte.titulo, descricao: corte.descricao, de: corte.de, ate: corte.ate, dura: recorte.dura });
+        this.pronto(v, caminho, 'video', r.mini);
+        await this.olharGaleria();
+      } catch (e) {
+        if (!vivo()) return;
+        // O que já saiu continua valendo.
+        if (i === total - 1 && !v.caminhos.length) throw e;
+        console.error('[cortes, montar]', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code ?? 'erro');
+        naoSairam.push(i + 1);
+      }
+    }
+    if (montados) { this.usados.set('escuta', Date.now()); await this.aprender('escuta', montando, montados); }
+    if (naoSairam.length) faltas.push(naoSairam.length === 1 ? 'Um corte não saiu.' : `${naoSairam.length} cortes não saíram.`);
+    this.acabar(v, 'pronto', faltas.join(' '));
   }
 
   private vozesDe(v: Vivo): VozEmbutida[] { const n = this.o.narrar; return n ? escolherVozes(lerRoteiro(v.p.descricao).pessoas, v.p.vozes ?? [], n.deSempre(), n.prontas()) : []; }

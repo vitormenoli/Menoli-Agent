@@ -4,8 +4,8 @@ export type ModeloDeVideoId = 'wan13' | 'fast5' | 'wan14' | 'ltx23';
 export type ModeloDeSomId = 'sfx3' | 'moss2' | 'musica3p' | 'musica3m' | 'acestep' | 'acemusic';
 /** O último aumenta uma imagem pronta. Não cria nada, então fica fora da lista dos que criam. */
 export type ModeloDoEstudioId = ModeloDeImagemId | ModeloDeVideoId | ModeloDeSomId | 'aumentar';
-/** A narração não tem modelo próprio: quem faz são as vozes do aplicativo. */
-export type QuemFaz = ModeloDoEstudioId | 'vozes';
+/** Nem tudo tem modelo próprio: quem narra são as vozes do aplicativo, e os cortes de um vídeo começam pela escuta dele. */
+export type QuemFaz = ModeloDoEstudioId | 'vozes' | 'escuta';
 
 /** O que dá para fazer com o que sai dele, pela licença. */
 export type UsoDaLicenca = 'livre' | 'limite' | 'pessoal';
