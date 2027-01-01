@@ -35,7 +35,11 @@ const pinta = (codigo: string, t: string): string => (comPessoa && !process.env.
 const fraco = (t: string): string => pinta('2', t);
 const CORES: Record<Cor, string> = { '': '0', comentario: '2', texto: '32', numero: '33', palavra: '35', nome: '36', entra: '32', sai: '31' };
 /** As cores do código de uma resposta. Sem cor no terminal, tudo passa direto. */
-const pintor = new PintorDeResposta((cor, t) => pinta(CORES[cor], t));
+/** Carrega enquanto a IA pensa. Até ficar pronto, um diagrama sai como texto. */
+let desenhista: ((codigo: string, colunas: number) => string | null) | null = null;
+const chamarDesenhista = (): void => { if (comPessoa && !desenhista) void import('../dist-servidor/diagrama.js' as string).then(async (d: typeof import('../servidor/diagrama')) => { desenhista = await d.desenhistaDeTexto(); }).catch(() => undefined); };
+const desenharNoTerminal = (codigo: string): string | null => desenhista?.(codigo, Math.min(teclado?.colunas ?? process.stdout.columns ?? 100, 120) - 1) ?? null;
+const pintor = new PintorDeResposta((cor, t) => pinta(CORES[cor], t), desenharNoTerminal);
 const escrever = (t: string): void => { if (teclado) teclado.escrever(t); else process.stdout.write(t); };
 const linha = (t = ''): void => escrever(`${t}\n`);
 /** Fora da resposta, para `menoli "..." > arquivo` guardar só ela. */
@@ -131,6 +135,7 @@ async function main(): Promise<void> {
     if (!pergunta) { rapidas.push(FALTOU_A_PERGUNTA); mostrarRapidas(); return ok(); }
     rapida?.acabou();
     rapida = { id: randomUUID(), pergunta, acabou: ok };
+    chamarDesenhista();
     mandar({ tipo: 'rapida', id: rapida.id, texto: pergunta });
   });
   const acabouSozinho = (): void => { sozinho = ''; liberar?.(); liberar = null; };
@@ -181,7 +186,7 @@ async function main(): Promise<void> {
     if ((m.tipo === 'trecho' || m.tipo === 'passo' || m.tipo === 'etapas' || m.tipo === 'resposta' || m.tipo === 'calado') && m.id !== atual) return;
     if (m.tipo === 'rapida') {
       if (!m.fim || m.id !== rapida?.id) return;
-      const { pergunta, acabou: fim } = rapida, cores = new PintorDeResposta((cor, t) => pinta(CORES[cor], t));
+      const { pergunta, acabou: fim } = rapida, cores = new PintorDeResposta((cor, t) => pinta(CORES[cor], t), desenharNoTerminal);
       rapida = null;
       rapidas.push(`\n${fraco(`Pergunta rápida: ${semComandos(pergunta).replace(/\s+/g, ' ').slice(0, 100)}`)}\n${cores.juntar(semComandos(m.texto).trim())}${cores.acabar()}\n${fraco('Fim da resposta rápida. Ela não entra na conversa.')}\n`);
       mostrarRapidas();
@@ -263,6 +268,7 @@ async function main(): Promise<void> {
     negou = false;
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
     atual = randomUUID();
+    chamarDesenhista();
     mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}), ...(imagens.length ? { imagens: imagens.splice(0) } : {}) });
   });
   const verImagem = (n: number, caminho?: string): void => mandar({ tipo: 'ver_imagem', n, ...(caminho ? { caminho } : {}) });
