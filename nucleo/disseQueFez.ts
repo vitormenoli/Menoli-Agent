@@ -53,6 +53,18 @@ export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferrame
 export const nadaFeito = (certa: string | undefined): string => (certa ? `${NADA_FEITO.slice(0, -1)} A ferramenta para este pedido é ${certa}: chame agora.)` : NADA_FEITO);
 export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizendo só o que mudar.';
 
+/** Contou o resultado de um comando que não rodou neste pedido. */
+export const contouQueRodou = (resposta: string, pedido: string): boolean => PEDE_RODAR.test(normalizar(pedido).trim()) && disseQueFez(resposta, pedido);
+/** Sem a saída do "responda só OK": a IA local respondia OK, e o resultado inventado ficava valendo. */
+export const NADA_RODOU = '(Aviso do app, que a pessoa não vê: nada rodou neste pedido. O resultado que você contou é de antes. Rode agora com rodar_comando e conte o resultado novo. Se não der para rodar, diga isso em uma frase.)';
+export const NAO_RODEI = 'Corrigindo: eu não rodei agora, e esse resultado não vale. Peça de novo.';
+/** O resultado de verdade aparece sempre, porque o que já foi dito era inventado. */
+export function depoisDeRodar(segunda: string, pedido: string, rodou: boolean): string {
+  const t = segunda.trim();
+  if (rodou) return `Agora rodei de verdade. ${t}`.trim();
+  return !t || /^\(?ok\b/i.test(t) || contouQueRodou(t, pedido) ? NAO_RODEI : t;
+}
+
 /** O que ainda falta dizer depois da conferência. Vazio quando a primeira resposta já ficou certa. */
 export function depoisDeConferir(segunda: string, pedido: string, agiu: boolean, falhou: boolean): string {
   const t = segunda.trim();

@@ -31,6 +31,7 @@ const LOTE = 10;
 
 export const existe = (c: string): Promise<boolean> => lstat(c).then(() => true, () => false);
 export const tamanho = (b: number): string => {
+  if (b < 1024) return b === 1 ? '1 byte' : `${b} bytes`;
   const [v, u] = b >= 1024 ** 3 ? [b / 1024 ** 3, 'GB'] : b >= 1024 ** 2 ? [b / 1024 ** 2, 'MB'] : [b / 1024, 'KB'];
   return `${v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${u}`;
 };
