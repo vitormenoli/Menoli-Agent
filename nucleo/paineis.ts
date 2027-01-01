@@ -131,7 +131,8 @@ export function lerBloco(dita: string, cadernos: readonly Caderno[], agora: Date
   const saldo = DE_SALDO.exec(n);
   if (saldo) return { titulo: '', fonte: { de: 'saldo', quando: quandoDe(saldo[1]) } };
   const moeda = acharMoeda(semArtigo.replace(/^(?:cotacao|preco|valor) d[oae] /, ''));
-  if (moeda && moeda.codigo !== 'BRL') return { titulo: '', fonte: { de: 'cotacao', moeda: moeda.codigo } };
+  // "Peso" sozinho é o da balança, e não a moeda.
+  if (moeda && moeda.codigo !== 'BRL' && semArtigo !== 'peso') return { titulo: '', fonte: { de: 'cotacao', moeda: moeda.codigo } };
   const clima = /^(?:previsao(?: do tempo)?|tempo|clima)(?: de hoje| hoje)?(?: (?:de|em|n[oa]|d[oa]|para|pra) (.+))?$/.exec(semArtigo);
   if (clima) return { titulo: '', fonte: { de: 'tempo', cidade: clima[1] ? umaLinha(t.slice(t.length - clima[1].length), 80) : '' } };
   const c = DE_CADERNO.exec(n);
@@ -258,7 +259,7 @@ function vistoDoCaderno(c: Caderno | undefined, nome: string, mostra: Mostra, qu
     ...(meta ? { parte: meta.parte, ...(ehTeto(c) ? { teto: true as const } : {}) } : {}),
   };
 }
-const item = (a: Anotacao, c: Caderno) => ({ id: a.id, texto: a.oQue || a.grupo || c.nome, detalhe: [diaCurto(a.dia), a.oQue && a.grupo].filter(Boolean).join(', '), valor: falarValor(a.valor, c.unidade), tirar: c.id });
+const item = (a: Anotacao, c: Caderno) => ({ id: a.id, texto: a.oQue || a.grupo || porExtensoDia(a.dia), ...(a.oQue || a.grupo ? { detalhe: [diaCurto(a.dia), a.oQue && a.grupo].filter(Boolean).join(', ') } : {}), valor: falarValor(a.valor, c.unidade), tirar: c.id });
 /** Gráfico com barras demais não se lê: o fim da fila vira "Outros". */
 function emPoucas(g: ReadonlyArray<{ nome: string; valor: number }>, unidade: string): Ponto[] {
   const outros = g.filter((x) => x.nome === SEM_GRUPO), com = g.filter((x) => x.nome !== SEM_GRUPO), cabem = com.slice(0, 7), resto = [...com.slice(7), ...outros].reduce((s, x) => s + x.valor, 0), total = g.reduce((s, x) => s + x.valor, 0);

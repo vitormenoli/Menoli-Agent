@@ -56,7 +56,7 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
       parametros: esquema({
         caderno: { type: 'string', description: '"Gastos", "Ganhos", "Peso" ou outro nome', maxLength: 40 },
         valor: { type: 'number', description: 'O número' },
-        o_que: { type: 'string', description: 'Com o quê, em poucas palavras', maxLength: 80 },
+        o_que: { type: 'string', description: 'Com o quê', maxLength: 80 },
         grupo: { type: 'string', description: 'Categoria, como "Mercado"', maxLength: 30 },
         quando: { type: 'string', description: 'O dia. Vazio: hoje', maxLength: 30 },
         unidade: { type: 'string', description: 'Em caderno novo: "R$", "kg", "km"', maxLength: 12 },
@@ -88,9 +88,9 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
       descricao: 'O que a pessoa anotou em números: total, por categoria, limite do mês.',
       parametros: esquema({
         caderno: { type: 'string', description: 'Nome. Vazio em ver: todos', maxLength: 40 },
-        fazer: { type: 'string', description: 'tirar: uma anotação; meta: o limite ou alvo do mês', enum: [...COM_CADERNO] },
-        texto: { type: 'string', description: 'ver: só esta categoria; tirar: qual, ou "última"; meta: o valor, ou "nenhuma"; renomear: o nome', maxLength: 80 },
-        quando: { type: 'string', description: 'Em ver: "semana", "mês passado", "ano". Vazio: este mês', maxLength: 40 },
+        fazer: { type: 'string', description: 'meta: o limite do mês', enum: [...COM_CADERNO] },
+        texto: { type: 'string', description: 'ver: só esta categoria; tirar: qual; meta: o valor; renomear: o nome', maxLength: 80 },
+        quando: { type: 'string', description: '"semana", "mês passado", "ano". Vazio: este mês', maxLength: 40 },
       }, ['fazer']),
       exigeSempre: (a) => { if (a.fazer !== 'apagar') return null; const c = procurarCaderno(cadernos(), String(a.caderno ?? '')); return c ? `Apaga o caderno ${c.nome} e ${c.anotacoes.length === 1 ? 'a anotação dele' : `as ${c.anotacoes.length} anotações dele`}.` : null; },
       detalhe: (a) => (a.fazer === 'apagar' ? `Apagar o caderno ${String(a.caderno)}` : a.fazer === 'meta' ? `${String(a.caderno)}: ${String(a.texto)} por mês` : String(a.caderno ?? '')),
@@ -126,6 +126,7 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
           case 'renomear': {
             const nome = nomeDoCaderno(texto), outro = procurarCaderno(cadernos(), nome);
             if (normalizar(nome).length < 2) throw new ErroFerramenta('Qual é o nome novo?');
+            if (nome === c.nome && normalizar(texto) !== normalizar(nome)) throw new ErroFerramenta(`Para mim, ${texto} e ${nome} são o mesmo caderno. Escolha um nome bem diferente.`);
             if (outro && outro.id !== c.id && normalizar(outro.nome) === normalizar(nome)) throw new ErroFerramenta(`Você já tem o caderno ${outro.nome}.`);
             const nosPaineis = (de: string, para: string): void => deposito.mudar((x) => { x.paineis = x.paineis.map((p) => ({ ...p, blocos: p.blocos.map((b) => (b.fonte.de === 'caderno' && b.fonte.caderno === de ? { ...b, fonte: { ...b.fonte, caderno: para } } : b)) })); });
             mudarCaderno(deposito, c.id, (y) => ({ ...y, nome }));
@@ -139,11 +140,11 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
     },
     {
       nome: 'painel', titulo: 'Painéis', grupo: 'dia', nivel: 'livre', autonoma: 'sem-externo',
-      descricao: 'Uma tela que a pessoa monta com o que quer ver sempre: gráficos dos cadernos, agenda, dólar, ou o que você busca sozinho.',
+      descricao: 'Tela com o que a pessoa quer ver sempre: gráficos dos cadernos, agenda, dólar, ou o que você busca sozinho.',
       parametros: esquema({
         painel: { type: 'string', description: 'Nome do painel', maxLength: 40 },
         fazer: { type: 'string', description: 'por e tirar: blocos do painel', enum: [...COM_PAINEL] },
-        texto: { type: 'string', description: 'criar e por: um bloco por linha, como "gastos por categoria", "peso ao longo do tempo", "agenda", "dólar", "tempo em Recife", ou o que buscar na internet, com horário. Nos outros: qual bloco, ou o nome novo', maxLength: 2000 },
+        texto: { type: 'string', description: 'criar e por: um bloco por linha: "gastos por categoria", "agenda", "dólar", ou o que buscar na internet, com horário. Nos outros: qual bloco, ou o nome novo', maxLength: 2000 },
       }, ['fazer']),
       exige: (a) => (novos(a).some(daIa) && !paineis().some((p) => p.blocos.some(daIa)) ? 'É a primeira vez que um bloco vai ser preenchido pela IA sozinha. Cada vez gasta um pouco do uso dela.' : null),
       exigeSempre: (a, _c, q) => {
