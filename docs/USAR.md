@@ -814,11 +814,14 @@ O Menoli pergunta ao próprio Claude Code e ao próprio Codex, a cada 5 minutos 
 
 ### Versão nova
 
-Duas vezes por dia eu olho no GitHub se saiu uma versão nova minha. Só faço a pergunta: nada seu vai junto. Quando sai, aparece uma faixa no alto da tela com **O que mudou** e **Baixar**. O X esconde o aviso daquela versão.
+Duas vezes por dia eu olho no GitHub se saiu uma versão nova minha. Só faço a pergunta: nada seu vai junto. Quando sai, aparece uma faixa no alto da tela:
 
-- "Tem versão nova?" e "qual a sua versão?" olham na hora. "Baixa a versão nova" abre o arquivo do seu sistema no navegador.
-- Eu nunca baixo nem instalo sozinho. Quando o arquivo chegar, feche o Menoli e abra o que baixou: conversas, memória e configurações continuam.
-- Para desligar: "para de avisar de versão nova", ou em Configurações, Aparência.
+1. **Atualizar** baixa o arquivo do GitHub do projeto e confere se ele é igual ao publicado. Você continua usando enquanto isso, e dá para cancelar.
+2. **Reabrir** fecha, troca e abre de novo em alguns segundos. Conversas, memória e configurações continuam. Se eu estiver gravando ou no meio de um trabalho, peço para esperar.
+
+- "Tem versão nova?" e "qual a sua versão?" olham na hora. "Baixa a versão nova" faz o passo 1. O passo 2 é sempre um clique seu: nem a IA nem a voz instalam.
+- No Mac, o passo 2 abre o instalador, e você arrasta o Menoli novo para Aplicativos. No celular, e se você usa uma pasta copiada em vez do instalador, o botão é **Baixar**, no navegador.
+- O X esconde o aviso daquela versão. Para desligar: "para de avisar de versão nova", ou em Configurações, Aparência.
 
 ### Segunda opinião
 

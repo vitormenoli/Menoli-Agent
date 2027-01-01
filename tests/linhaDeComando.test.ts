@@ -82,7 +82,7 @@ describe('a conversa pelo terminal', () => {
     mkdirSync(join(pasta, 'web'));
     writeFileSync(join(pasta, 'web', 'index.html'), 'oi');
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
-    app = new Aplicativo({ jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso() });
+    app = new Aplicativo({ jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
     porta = await app.iniciar(0);
   });
   afterAll(async () => { ia?.close(); await app.fechar(); for (const p of [pasta, trabalho]) rmSync(p, { recursive: true, force: true }); });

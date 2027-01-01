@@ -68,7 +68,12 @@ describe('olhar de vez em quando', () => {
     const x = montar({ ligado: false });
     x.v.tique(); await espera();
     expect(x.pegar).not.toHaveBeenCalled();
+    await x.v.olhar();
+    expect(x.v.estado()).toBeNull();
     expect((await x.v.perguntar()).nova?.versao).toBe('0.5.0');
+    // Quem perguntou precisa do botão.
+    expect(x.v.estado()?.versao).toBe('0.5.0');
+    x.v.dispensar();
     expect(x.v.estado()).toBeNull();
   });
   it('dispensada some, a próxima versão aparece, e perguntar traz de volta', async () => {
@@ -90,9 +95,16 @@ describe('olhar de vez em quando', () => {
 describe('perguntando', () => {
   const pedir = async (x: ReturnType<typeof montar>, args = {}) => { const abertos: string[] = []; const r = await ferramentasDeVersao(x.v, (u) => { abertos.push(u); })[0]!.executar(args, {} as Contexto); return { ...r, abertos }; };
   it('conta a versão e o que a nova traz, e só abre se pedirem', async () => {
-    expect(await pedir(montar())).toMatchObject({ abertos: [], texto: 'Estou na 0.4.0, e já saiu a 0.5.0. O que mudou: Pesquisa a fundo; Word, Excel e PDF; Um(https://x.com) link. O botão para baixar está na tela.' });
+    expect(await pedir(montar())).toMatchObject({ abertos: [], texto: 'Estou na 0.4.0, e já saiu a 0.5.0. O que mudou: Pesquisa a fundo; Word, Excel e PDF; Um(https://x.com) link. O botão está no alto da tela.' });
     expect((await pedir(montar(), { baixar: 'sim' })).abertos).toEqual(['https://github.com/vitormenoli/Menoli-Agent/releases/download/v0.5.0/Menoli-Windows.exe']);
     expect((await pedir(montar({ atual: '0.5.0' }), { baixar: 'sim' }))).toMatchObject({ abertos: [], texto: 'Estou na versão 0.5.0, a mais nova que saiu.' });
+  });
+  it('no aplicativo instalado, baixa sozinho e deixa o último clique para a pessoa', async () => {
+    const baixar = vi.fn(() => true), abrir = vi.fn();
+    const r = await ferramentasDeVersao(montar().v, abrir, baixar)[0]!.executar({ baixar: 'sim' }, {} as Contexto);
+    expect(baixar).toHaveBeenCalledWith(expect.objectContaining({ versao: '0.5.0' }));
+    expect(abrir).not.toHaveBeenCalled();
+    expect(r.texto).toContain('o último clique é seu');
   });
   it('sem internet, diz a versão e o motivo', async () => {
     const x = montar(); x.pegar.mockRejectedValue(new Error('rede'));

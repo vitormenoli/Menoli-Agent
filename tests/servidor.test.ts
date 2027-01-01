@@ -38,7 +38,7 @@ beforeAll(async () => {
   writeFileSync(join(pasta, 'segredo.txt'), 'não pode sair');
   deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
   cofre = new Cofre(join(pasta, 'chaves'));
-  app = new Aplicativo({ jogoAberto: () => jogando, areaDeCopia: { vigia: (f) => { copiarNoPc = f; return { existe: true, ligar: (sim) => { vigiando = sim; }, fechar() {} }; }, copiar: async () => undefined }, deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso() });
+  app = new Aplicativo({ jogoAberto: () => jogando, areaDeCopia: { vigia: (f) => { copiarNoPc = f; return { existe: true, ligar: (sim) => { vigiando = sim; }, fechar() {} }; }, copiar: async () => undefined }, deposito, cofre, token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [{ pasta: join(process.cwd(), 'plugins'), origem: 'exemplo' }], pc: new PcFalso(async () => []) });
   porta = await app.iniciar(0);
 });
 afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });

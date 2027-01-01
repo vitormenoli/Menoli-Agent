@@ -25,7 +25,8 @@
     "check": "npm run typecheck && npm run test && npm run build && npm run build:pages",
     "app": "npm run build && electron .",
     "instalador": "npm run build && electron-builder --publish never",
-    "testar-pacote": "node scripts/testar-pacote.mjs"
+    "testar-pacote": "node scripts/testar-pacote.mjs",
+    "testar-atualizacao": "node scripts/testar-atualizacao.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

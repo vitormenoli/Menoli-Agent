@@ -499,7 +499,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (aberto && !new RegExp(` (?:e|depois) (?:depois )?${VERBO_JANELA}[a-z]* `).test(`${normalizar(aberto)} `)) {
     // O espaço depois do artigo é obrigatório: sem ele, "OBS" virava "BS" e "aí" virava "í".
     const alvo = limparPontas(aberto.replace(/^(?:(?:o|a|os|as)\s+)?(?:(?:meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
-    const chave = normalizar(alvo);
+    const chave = normalizar(alvo).replace(/ (?:no navegador|na (?:internet|web))$/, '');
     if (Object.hasOwn(SITES, chave)) return { acao: 'abrir_site', args: { site: chave } };
     if (alvo) return { acao: 'abrir_programa', args: { nome: alvo } };
   }
