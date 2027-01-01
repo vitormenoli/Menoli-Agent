@@ -1,5 +1,6 @@
 import { dizerVem, falarPc, lembrarQuando, type Falta, type QueFecha } from '../../nucleo/fechamento';
 import { falarQuando } from '../../nucleo/datas';
+import { falarMinutos } from '../../nucleo/foco';
 import { acao, dizer, useEstado } from '../estado';
 import { NoTempo } from './MeusPaineis';
 import { lerAdiantado } from './SuaLista';
@@ -50,7 +51,7 @@ export function Fechado({ id }: { id: string }) {
         {f.falta.length > 0 && <div className="ficou"><h5>Ficou para depois</h5><ul>{f.falta.map((x, i) => <li key={x.id ?? i}><span>{x.texto}{x.nota && <small>{x.nota}</small>}</span><Resolver f={x} que={f.que} /></li>)}<Mais n={f.mais[1]} /></ul></div>}
       </div>
       {vazio && <p className="dica">Eu conto as tarefas que você marca como feitas, os compromissos da agenda, os arquivos que eu crio e o trabalho dos agentes.</p>}
-      {f.pc && <p className="dica">{falarPc(f.pc)}</p>}
+      {(f.foco || f.pc) && <p className="dica">{[f.foco ? `${falarMinutos(f.foco)} em foco.` : '', f.pc ? falarPc(f.pc) : ''].filter(Boolean).join(' ')}</p>}
       {comIa && f.falta.length > 1 && <button className="planejar" onClick={() => dizer(f.que === 'dia' ? 'Me ajuda a planejar amanhã com o que ficou para depois. Diga por onde eu começo e por quê.' : 'Me ajuda a planejar a próxima semana com o que ficou para depois. Diga por onde eu começo e por quê.')}>{f.que === 'dia' ? 'Planejar amanhã com isto' : 'Planejar a semana com isto'}</button>}
     </section>
   );

@@ -32,6 +32,7 @@ const PEDIDOS: string[][] = [
   ['quero uma tela com os inscritos do meu canal, o dólar e a minha agenda', 'painel'],
   ['monta um gráfico dos meus gastos por mês', 'painel', 'caderno'],
   ['pega o extrato do banco que eu baixei e separa pra mim', 'caderno'],
+  ['preciso me concentrar no roteiro, não me interrompe na próxima hora', 'foco'],
   ['cria um aplicativozinho de pomodoro pra eu usar aqui', 'criar_miniapp'],
   ['faz um mini app pra eu marcar os pontos do truco', 'criar_miniapp'],
   ['no miniapp de água, põe um botão de zerar', 'miniapp', 'editar_arquivo'],

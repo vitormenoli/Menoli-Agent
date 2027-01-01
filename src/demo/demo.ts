@@ -47,6 +47,8 @@ import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
 import { DA_JANELA, ExtratoNaMao } from '../../nucleo/extrato';
 import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
 import { AJUDANTE_DOS_PAINEIS, CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
+import { CuidarDoFoco, focoParaTela } from '../../nucleo/foco';
+import { ferramentasDeFoco } from '../../nucleo/ferramentas/foco';
 import { AJUDANTE_DA_RONDA } from '../../nucleo/ronda';
 import { ferramentasDePessoas, mexerNasPessoas } from '../../nucleo/ferramentas/pessoas';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
@@ -377,6 +379,7 @@ export function ligarDemo(): void {
     tarefas: [{ texto: 'Gravar a aula de apresentação', quem: 'Você', prazo: 'sexta' }, { texto: 'Mandar as fotos', quem: 'Clara', prazo: 'amanhã' }], duvidas: ['Quanto o curso vai custar'],
   });
   const salvos = new Map<string, string>();
+  const foco = new CuidarDoFoco({ deposito, emitir: (m) => entregar(m), mudou: () => mandar(), veJanelas: false });
   const registro: Registro = new Registro([
     ...ferramentasDeLimites({ lista: () => limitesDeExemplo, olhar: async () => undefined, cerebro: () => 'claude-code', prontas: () => [{ id: 'claude-code', nome: 'Claude Code (exemplo)' }, { id: 'codex', nome: 'ChatGPT (exemplo)' }] }),
     ...ferramentasDaMao({ mao, semPoder: () => 'Controlar com a mão funciona no aplicativo para Windows, com uma webcam.', parar: () => mao.parar() }),
@@ -432,6 +435,7 @@ export function ligarDemo(): void {
     ...ferramentasDaRonda({ deposito, fazer: () => ronda.fazer(), parar: () => ronda.parar(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'ronda' }) }),
     ferramentaDoQueAconteceu({ deposito, fontes: () => retrato(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'tarefas' }) }), ferramentaDeAdiantar({ deposito, lista: () => lista, mostrar: () => entregar({ tipo: 'acompanhar', ver: 'tarefas' }) }),
     ferramentaDoSozinho({ deposito, fontes: () => retrato(), espera: () => esperaDe(deposito.ler().sozinho, [], { id: '', nome: '' }, new Date()), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'sozinho' }) }),
+    ...ferramentasDeFoco({ deposito, foco }),
     ...ferramentasDePaineis({ deposito, mostrar: (painel, quando) => entregar({ tipo: 'acompanhar', ver: 'paineis', painel, ...(quando ? { quando } : {}) }), extrato: async (_dito, agora) => naMao.ler(agora), avisar: (titulo, texto) => entregar({ tipo: 'aviso', titulo, texto, falar: false, tom: 'ok' }), atualizar: (b) => paineis.atualizar(b), salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) }),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ferramentaDeAcompanhar({ tarefas: () => quadro(retrato()).filter((t) => t.id !== assistente.pedidoDeAgora?.id), mostrar: (ver) => entregar({ tipo: 'acompanhar', ver }), navegador: () => false }),
@@ -527,9 +531,9 @@ export function ligarDemo(): void {
   ];
 
   const retrato = (): Retrato => {
-    const d = structuredClone(deposito.ler());
+    const { foco: emFoco, ...d } = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos, ...paineis.trabalhos, ...lista.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: lista.fazendo, fila: lista.naFila }, sozinho: comEspera(d.sozinho, esperaDe(d.sozinho, [], { id: '', nome: '' }, new Date())), ...foraParaTela(d.presenca), paineis: paineisNaTela(d), gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      ...focoParaTela(emFoco), versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos, ...paineis.trabalhos, ...lista.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: lista.fazendo, fila: lista.naFila }, sozinho: comEspera(d.sozinho, esperaDe(d.sozinho, [], { id: '', nome: '' }, new Date())), ...foraParaTela(d.presenca), paineis: paineisNaTela(d), gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       regras: regrasNaTela({ deposito, ferramentas: () => registro.todas() }),
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
@@ -610,5 +614,5 @@ export function ligarDemo(): void {
   mandar();
   mandarPc();
   setInterval(mandarPc, 2500);
-  setInterval(() => assistente.tique(), 2000);
+  setInterval(() => { assistente.tique(); foco.tique(); }, 2000);
 }

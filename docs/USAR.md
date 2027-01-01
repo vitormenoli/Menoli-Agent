@@ -182,6 +182,21 @@ Enquanto está ligado, a animação do núcleo para, a voz de estúdio sai da pl
 
 Jogo em janela sem borda pode não ser reconhecido. Nesse caso, ligue falando. Se você usa uma IA local pelo Ollama e pedir algo no meio do jogo, ela volta para a placa de vídeo.
 
+### Modo foco
+
+Um tempo para trabalhar sem interrupção.
+
+- **Começar:** "foco por 50 minutos", "foco no roteiro até as 15h", "pomodoro de 25 minutos" ou só "modo foco", que dura 50 minutos.
+- **Ficar longe de algo:** "foco por uma hora sem YouTube nem Discord". Se você ficar em um deles, ele chama de volta: no máximo três vezes, com cinco minutos entre uma e outra. YouTube Studio não conta como YouTube.
+- **No meio:** "quanto falta?", "mais 15 minutos", ou os botões da faixa do alto.
+- **Sair:** "sai do foco" ou **Encerrar**.
+
+Enquanto dura, os avisos dele esperam, e no fim ele conta o que chegou. Lembretes, compromissos e rotinas continuam na hora, e ele responde normalmente se você falar com ele. Os avisos dos outros programas não mudam: para esses, use o "Não perturbe" do seu sistema.
+
+Cada foco de 5 minutos ou mais entra sozinho no caderno **Foco**, em [Painéis e cadernos](#painéis-e-cadernos). Pergunte "quanto eu foquei essa semana?", ou veja no [fechamento do dia](#fechar-o-dia-e-a-semana).
+
+Chamar de volta só funciona no Windows. Para isso ele lê o nome do programa e o título da janela da frente a cada 10 segundos, só durante um foco em que você pediu para ficar longe de algo. Nada disso é guardado nem vai para a IA.
+
 ### Teleprompter
 
 - **Abrir:** "abre o teleprompter com o roteiro vídeo de terça" ou "abre o teleprompter com o que eu colei". Só "abre o teleprompter" mostra um espaço para colar. Lê txt, md, csv, docx, pptx e pdf das pastas liberadas, até 120 mil letras.
@@ -862,7 +877,7 @@ Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nun
 
 Para virar costume: "todo dia às 18h fecha o dia".
 
-Ele conta as tarefas que você marcou como feitas, os compromissos que passaram, os arquivos que ele criou, os agentes e os pedidos que deram trabalho. Com a [memória do dia](#memória-do-dia) ligada, diz também quanto tempo foi em cada programa, sem os títulos das janelas. Funciona sem IA.
+Ele conta as tarefas que você marcou como feitas, os compromissos que passaram, os arquivos que ele criou, os agentes e os pedidos que deram trabalho. Com a [memória do dia](#memória-do-dia) ligada, diz também quanto tempo foi em cada programa, sem os títulos das janelas. O tempo em [modo foco](#modo-foco) aparece junto. Funciona sem IA.
 
 ### Comparar antes de comprar
 

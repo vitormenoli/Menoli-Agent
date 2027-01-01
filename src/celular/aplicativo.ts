@@ -24,6 +24,8 @@ import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
 import { DA_JANELA, ExtratoNaMao } from '../../nucleo/extrato';
 import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
 import { CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
+import { CuidarDoFoco, focoParaTela } from '../../nucleo/foco';
+import { ferramentasDeFoco } from '../../nucleo/ferramentas/foco';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -126,6 +128,7 @@ export class AplicativoDoCelular {
   private conferirAvisos: () => void = () => undefined;
   private relogios: Array<ReturnType<typeof setInterval>> = [];
   private readonly versoes: Versoes;
+  private readonly foco: CuidarDoFoco;
   private readonly andamento = new Andamento({ mudou: () => this.mandar() });
   // Existem só no PC. Aqui ficam parados, para a tela ler o mesmo retrato.
   private readonly parados = { jogo: new ModoJogo(() => undefined), aprender: new Aprendiz({ listar: async () => [], mudou: () => undefined }), reuniao: new Reuniao({ mudou: () => undefined }), legenda: new Legenda({ mudou: () => undefined, escreveu: () => undefined }) };
@@ -150,12 +153,14 @@ export class AplicativoDoCelular {
       pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE, accept: 'application/vnd.github+json' } }),
       dispensada: () => deposito.ler().versaoDispensada, dispensar: (v) => { deposito.mudar((d) => { if (v) d.versaoDispensada = v; else delete d.versaoDispensada; }); },
     });
+    this.foco = new CuidarDoFoco({ deposito, emitir: (m) => this.emitir(m), mudou: () => this.mandar(), veJanelas: false });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ferramentaDeAcompanhar({ tarefas: () => this.tarefas().filter((t) => t.id !== this.assistente.pedidoDeAgora?.id), mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => false }),
       ...ferramentasDeObjetivos({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
       ...ferramentasDePessoas({ deposito, mostrar: (id) => this.emitir({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
+      ...ferramentasDeFoco({ deposito, foco: this.foco }),
       ...ferramentasDePaineis({ deposito, mostrar: (painel, quando) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel, ...(quando ? { quando } : {}) }), extrato: async (_dito, agora) => this.extrato.ler(agora), avisar: (titulo, texto) => this.emitir({ tipo: 'aviso', titulo, texto, falar: false, tom: 'ok' }), atualizar: (b) => this.paineis.atualizar(b.filter((x) => x.fonte.de !== 'ia')) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
@@ -206,7 +211,7 @@ export class AplicativoDoCelular {
     void this.pc.abrir();
     void this.mandarEstado();
     void this.copias.reler().then(() => this.copias.diaria()).catch((e: unknown) => console.error('[backup]', e instanceof Error ? e.message : e));
-    this.relogios = [setInterval(() => { if (this.naFrente) this.assistente.tique(); }, 2000), setInterval(() => { if (this.naFrente) this.versoes.tique(); }, 60_000), setInterval(() => { if (this.naFrente) void this.mandarEstado(); }, 10_000)];
+    this.relogios = [setInterval(() => { if (this.naFrente) { this.assistente.tique(); this.foco.tique(); } }, 2000), setInterval(() => { if (this.naFrente) this.versoes.tique(); }, 60_000), setInterval(() => { if (this.naFrente) void this.mandarEstado(); }, 10_000)];
   }
   fechar(): void { this.relogios.forEach(clearInterval); this.pc.fechar(); }
 
@@ -237,6 +242,7 @@ export class AplicativoDoCelular {
 
   /** Longe da tela dele, a resposta chega por notificação e a pergunta traz ele de volta. */
   private emitir(m: DoServidor): void {
+    if (m.tipo === 'aviso' && m.falar && !m.urgente && this.foco.atual) return this.foco.guardar(`${m.titulo}: ${m.texto}`);
     this.l.entregar(m);
     if (this.naFrente) return;
     if (m.tipo === 'confirmacao') void this.l.ponte.pedir('voltar_app').catch(() => undefined);
@@ -453,12 +459,12 @@ export class AplicativoDoCelular {
   }
 
   private retrato(): Retrato {
-    const d = structuredClone(this.l.deposito.ler());
+    const { foco, ...d } = structuredClone(this.l.deposito.ler());
     const { app, ouvido: _, ...aparelho } = this.sobre;
     const semModelo = { instaladas: false, pasta: '', etapa: 'parado' as const, feito: 0, total: 0, parcial: 0 };
     const chaves = this.buscadores();
     return {
-      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, regras: regrasNaTela({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }), atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
+      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, ...focoParaTela(foco), regras: regrasNaTela({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }), atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
       memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), teclas: null, provedores: this.provedores(),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },

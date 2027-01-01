@@ -119,6 +119,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:adi[ae]r?|antecip\w+|remar\w+|empurr\w+|(?:uma|meia|\d+) horas? (?:antes|depois)|(?:mud[ae]r?|pass[ae]r?)\b.*\b(?:reuniao|compromisso|lembrete|consulta|horario|amanha|\d{1,2} ?h)\b)/, 'mudar horario compromisso'],
   [/\b(?:aniversari\w+|combin(?:ei|ou|ado|ados)|promet\w+|ficou de|irm[ao]|amig[ao]|conheco)\b/, 'pessoa ficha aniversario combinado'],
   [/\b(?:extratos?|fatura|ofx)\b/, 'caderno numeros categoria'],
+  [/\b(?:focar|focad[oa]|concentrar|concentrad[oa]|pomodoro|sem interrupc\w+|nao me (?:interromp\w+|atrapalh\w+))\b/, 'foco modo avisos'],
   [/\b(?:chov\w+|chuva|frio|calor|graus|temperatura|guarda[- ]chuva|casaco|praia)\b/, 'previsao tempo'],
   [/\b(?:compar\w+|custo[- ]beneficio|vale a pena|mais barat\w+|qual (?:e )?(?:o |a )?melhor)\b/, 'comparar compra preco'],
   [/\b(?:dolar(?:es)?|euros?|libras?|bitcoins?|cambio|reais)\b/, 'cotacao moeda'],

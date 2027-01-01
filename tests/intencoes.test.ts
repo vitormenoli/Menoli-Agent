@@ -289,6 +289,8 @@ describe('lista de compras e de tarefas', () => {
     ['cria uma lista de compras com arroz, feijão e café', ['Comprar arroz', 'Comprar feijão', 'Comprar café']],
     ['coloca pilha e pão de queijo na lista de compras', ['Comprar pilha', 'Comprar pão de queijo']],
     ['coloca comprar pilha e ligar pro contador na lista de tarefas', ['Comprar pilha', 'Ligar pro contador']],
+    ['põe leite na lista', ['Leite']],
+    ['adiciona comprar pão na lista', ['Comprar pão']],
     ['adiciona ligar pro João e Maria na minha lista de tarefas', ['Ligar pro João e Maria']],
   ])('%s', (t, sim) => expect(itens(t)).toEqual(sim));
   it('"não esquece que" com data é da agenda, e não da memória', () => expect(interpretarVarios('não esquece que amanhã tem dentista às 15h', agora)).toBe(null));
