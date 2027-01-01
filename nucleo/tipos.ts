@@ -9,6 +9,7 @@ import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
+import type { Pessoa } from './pessoas';
 import type { Regra } from './regras';
 import type { Ronda } from './ronda';
 import type { Projeto } from './projetos';
@@ -277,6 +278,8 @@ export interface Dados {
   projetos: Projeto[];
   /** O que leva dias, e ele ajuda a fazer andar. */
   objetivos: Objetivo[];
+  /** Quem a pessoa conhece: aniversário, combinados e conversas. */
+  pessoas: Pessoa[];
   /** A olhada geral que ele dá sozinho algumas vezes por dia. */
   ronda: Ronda;
   /** O que a pessoa disse uma vez e vale para sempre. O código confere antes de cada ação. */

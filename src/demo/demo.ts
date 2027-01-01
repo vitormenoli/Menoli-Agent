@@ -44,6 +44,7 @@ import { ehDeObjetivo, objetivosParaTela } from '../../nucleo/objetivos';
 import { CuidarDaRonda } from '../../nucleo/cuidarDaRonda';
 import { ferramentasDaRonda } from '../../nucleo/ferramentas/ronda';
 import { AJUDANTE_DA_RONDA } from '../../nucleo/ronda';
+import { ferramentasDePessoas, mexerNasPessoas } from '../../nucleo/ferramentas/pessoas';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
@@ -396,7 +397,8 @@ export function ligarDemo(): void {
     ...ferramentasDaRonda({ deposito, fazer: () => ronda.fazer(), parar: () => ronda.parar(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'ronda' }) }),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ferramentaDeAcompanhar({ tarefas: () => quadro(retrato()).filter((t) => t.id !== assistente.pedidoDeAgora?.id), mostrar: (ver) => entregar({ tipo: 'acompanhar', ver }), navegador: () => false }),
-    ...ferramentasDasRegras({ deposito, ferramentas: () => registro.todas(), mostrar: (frase = '') => entregar({ tipo: 'mostrar_regras', frase }) }),
+    ...ferramentasDePessoas({ deposito, mostrar: (id) => entregar({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
+      ...ferramentasDasRegras({ deposito, ferramentas: () => registro.todas(), mostrar: (frase = '') => entregar({ tipo: 'mostrar_regras', frase }) }),
     ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
@@ -507,6 +509,7 @@ export function ligarDemo(): void {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
       case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); objetivos.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita, m.sempre, lerRespostaDada(m));
+      case 'pessoa': { const r = mexerNasPessoas(deposito, m, new Date()); if (r) entregar(r); return mandar(); }
       case 'regra': return void mexerNasRegras({ deposito, ferramentas: () => registro.todas() }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'agente': if (m.fazer === 'parar' && m.id === AJUDANTE_DA_RONDA) { ronda.parar(); return mandar(); } if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();

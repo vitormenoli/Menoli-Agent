@@ -5,6 +5,7 @@ import { quandoFoi, type ResumoCopia } from '../../nucleo/ferramentas/copias';
 import { caminhosDaLembranca, diaFalado, type Lembranca } from '../../nucleo/lembrancas';
 import { acao, configurar, enviar, useEstado } from '../estado';
 import { Icone } from './Icones';
+import { Pessoas } from './Pessoas';
 import { Campo, Chave, Escolha, Texto } from './Pecas';
 
 const DE_ONDE = { pedida: 'você pediu', automatica: 'automático', antes: 'antes de restaurar' };
@@ -161,6 +162,7 @@ export function Memoria() {
     <div className="grade">
       <Backup />
       <OQueEleSabe />
+      <Pessoas />
       <Conversas />
       <MemoriaDoDia />
       <HistoricoDoCopiar />

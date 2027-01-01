@@ -41,6 +41,7 @@ import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { interpretarRonda } from './ronda';
+import { interpretarPessoas, pessoasParaIa } from './pessoas';
 import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -305,6 +306,8 @@ export class Assistente {
     if (objetivo) return [objetivo];
     const ronda = this.d.registro.obter('ronda') ? interpretarRonda(texto) : null;
     if (ronda) return [ronda];
+    const pessoa = this.d.registro.obter('pessoas') ? interpretarPessoas(texto, this.d.deposito.ler().pessoas) : null;
+    if (pessoa) return [pessoa];
     const regra = this.d.registro.obter('regras') ? interpretarRegra(texto, { ferramentas: this.d.registro.todas() }) : null;
     if (regra) return [regra];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
@@ -519,6 +522,12 @@ export class Assistente {
   private objetivosDeAgora(): ParteDaMemoria[] {
     const linhas = this.d.agente || !this.d.registro.obter('mudar_objetivo') ? [] : objetivosParaIa(this.d.deposito.ler().objetivos, this.agora());
     return linhas.length ? [{ nome: 'Objetivos em andamento', linhas }] : [];
+  }
+
+  /** A ficha de quem foi citado, e só dela. */
+  private pessoasDeAgora(texto: string): ParteDaMemoria[] {
+    const linhas = this.d.registro.obter('pessoas') ? pessoasParaIa(this.d.deposito.ler().pessoas, texto, this.agora()) : [];
+    return linhas.length ? [{ nome: 'Pessoas citadas', linhas }] : [];
   }
 
   /** Só conta: quem confere é o código, antes de cada ação. Sabendo delas, a IA nem propõe o que não pode. */
@@ -1166,7 +1175,7 @@ export class Assistente {
     if (turno.controle.signal.aborted) return null;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
-    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? this.regrasDeAgora() : [...this.regrasDeAgora(), ...lembrancas.resumo(texto), ...this.objetivosDeAgora()], [...this.jaFeito, ...turno.feito], this.historico);
+    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? this.regrasDeAgora() : [...this.regrasDeAgora(), ...lembrancas.resumo(texto), ...this.pessoasDeAgora(texto), ...this.objetivosDeAgora()], [...this.jaFeito, ...turno.feito], this.historico);
     if (this.retomada) turno.momento.retomada = horaPorExtenso(new Date(this.retomada));
     const aberta = porFazer(this.etapas).length ? emLinhas(this.etapas) : '';
     if (aberta && !this.historico.some((m) => m.papel === 'usuario' && m.momento?.etapas === aberta)) turno.momento.etapas = aberta;
