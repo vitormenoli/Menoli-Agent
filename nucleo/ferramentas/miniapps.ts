@@ -48,7 +48,7 @@ export function ferramentasDeMiniapps(p: PartesDosMiniapps): Ferramenta[] {
       parametros: esquema({
         nome: { type: 'string', description: 'Nome curto, como "Pomodoro"', maxLength: 40 },
         icone: { type: 'string', description: 'Um emoji', maxLength: 16 },
-        html: { type: 'string', description: 'A página inteira em um arquivo só, com CSS e JavaScript dentro, sem nada da internet, que caiba em tela estreita. Guarde com localStorage. Cores do app: var(--app-cor), --app-fundo, --app-chapa, --app-texto e --app-suave. menoli.avisar(texto) fala em voz alta. await menoli.perguntar(texto) devolve a resposta da IA', maxLength: 200_000 },
+        html: { type: 'string', description: 'A página inteira em um arquivo só, com CSS e JavaScript dentro, sem nada da internet, que caiba em tela estreita. Só o que foi pedido: cronômetro conta para cima, timer para baixo. Guarde com localStorage. Cores do app: var(--app-cor), --app-fundo, --app-chapa, --app-texto e --app-suave. menoli.avisar(texto) fala em voz alta. await menoli.perguntar(texto) devolve a resposta da IA', maxLength: 200_000 },
         pagina: { type: 'string', description: 'No lugar de html: uma página que já existe', maxLength: 1000 },
       }),
       detalhe: (a) => (a.html ? `${nomeDoMiniapp(a.nome) || 'Miniapp'}\n\nUma página nova na pasta Miniapps, em Documentos. Ela roda presa: sem internet e sem acesso ao PC.` : `Guardar como miniapp: ${String(a.pagina || 'a última página que eu criei')}`),

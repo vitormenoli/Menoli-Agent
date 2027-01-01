@@ -30,7 +30,7 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 
 /** Quem precisa de quem para dar conta do pedido. */
 const JUNTO: Array<[RegExp, string[]]> = [
-  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
+  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|fazer_cortes|fala_do_video|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
   // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
   [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
@@ -91,6 +91,9 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
+  // "Um vídeo de um barco na chuva" não é sobre o tempo.
+  [/\b(?:cri[ae]|criar|ger[ae]|gerar|faz|faca|fazer|desenha)\b(?: me)?(?: (?:uma?s?|outr[oa]s?|mais|\d+))* (?:videos?|imagem|imagens|desenhos?|ilustrac\w+) (?:de|d[oa]s?|com|em)\b/, 'estudio'],
+  [/\b(?:narr[ae]|narrar|narracao|locucao|locutor|podcast)\b/, 'criar_som'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];

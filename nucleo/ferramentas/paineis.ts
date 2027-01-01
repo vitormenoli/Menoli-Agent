@@ -1,4 +1,4 @@
-import { acharCaderno, anotar, ehDinheiro, ensinarLugar, mesDito, daMeta, diaQuePassou, doTrecho, ehTeto, emPlanilha, falarCaderno, falarValor, grupoDe, mudarCaderno, mudou, nomeDoCaderno, procurarCaderno, somar, trechoDito, ultimaDe, valorDito, type Anotacao, type Caderno } from '../cadernos';
+import { acharCaderno, anotar, criarCaderno, jeitoDoCaderno, ehDinheiro, ensinarLugar, mesDito, daMeta, diaQuePassou, doTrecho, ehTeto, emPlanilha, falarCaderno, falarValor, grupoDe, mudarCaderno, mudou, nomeDoCaderno, procurarCaderno, somar, trechoDito, ultimaDe, valorDito, type Anotacao, type Caderno } from '../cadernos';
 import { MESES } from '../datas';
 import type { Deposito } from '../deposito';
 import { esquema } from '../esquema';
@@ -10,7 +10,7 @@ import { normalizar } from '../texto';
 import { novoId } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta, type Resultado } from './registro';
 
-const COM_CADERNO = ['ver', 'importar', 'categoria', 'tirar', 'meta', 'renomear', 'apagar', 'planilha'] as const;
+const COM_CADERNO = ['ver', 'criar', 'importar', 'categoria', 'tirar', 'meta', 'renomear', 'apagar', 'planilha'] as const;
 const COM_PAINEL = ['ver', 'criar', 'por', 'tirar', 'subir', 'descer', 'atualizar', 'renomear', 'apagar'] as const;
 
 export interface PartesDosPaineis {
@@ -91,8 +91,7 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
         if (!Number.isFinite(valor) || valor === 0 || Math.abs(valor) > 1e12) throw new ErroFerramenta('Não entendi o valor.');
         const dia = diaQuePassou(String(a.quando ?? ''), agora);
         if (!dia) throw new ErroFerramenta('Não entendi o dia. Diga, por exemplo, "ontem" ou "dia 3".');
-        const dinheiro = /^(?:Gastos|Ganhos)$/.test(nome), dita = umaLinha(String(a.unidade ?? ''), 12), oQue = umaLinha(String(a.o_que ?? ''), 80);
-        const novo = { unidade: dita ? (/^(?:r\$|brl|reais|real)$/i.test(dita) ? 'R$' : dita) : dinheiro ? 'R$' : nome === 'Peso' ? 'kg' : '', conta: nome === 'Peso' || /^(?:altura|pressao|glicose|nota|seguidores|inscritos|saldo)\b/.test(normalizar(nome)) ? 'medida' as const : 'soma' as const };
+        const oQue = umaLinha(String(a.o_que ?? ''), 80), novo = jeitoDoCaderno(nome, umaLinha(String(a.unidade ?? ''), 12)), dinheiro = /^(?:Gastos|Ganhos)$/.test(nome);
         const grupo = umaLinha(String(a.grupo ?? ''), 30) || (tem ?? dinheiro ? grupoDe(tem ?? { anotacoes: [], unidade: novo.unidade }, oQue) : '');
         const antes = tem ? daMeta(tem, agora) : null;
         const { caderno, id, criou } = anotar(deposito, String(a.caderno), { dia, valor, oQue: oQue && oQue[0]!.toUpperCase() + oQue.slice(1), ...(grupo ? { grupo: grupo[0]!.toUpperCase() + grupo.slice(1) } : {}) }, novo);
@@ -108,7 +107,7 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
     },
     {
       nome: 'caderno', titulo: 'Cadernos de números', grupo: 'dia', nivel: 'livre', autonoma: 'sem-externo',
-      descricao: 'O que a pessoa anotou em números: total, por categoria, limite do mês.',
+      descricao: 'O que a pessoa já anotou em números: total, por categoria, limite do mês. Anotar um valor: anotar_valor.',
       parametros: esquema({
         caderno: { type: 'string', description: 'Nome. Vazio em ver: todos', maxLength: 40 },
         fazer: { type: 'string', description: 'importar: o extrato do banco ou a fatura; meta: o limite do mês', enum: [...COM_CADERNO] },
@@ -126,13 +125,22 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
           const t = trechoDito(String(a.quando ?? ''), agora) ?? trechoDito('', agora)!;
           return { texto: cadernos().length ? cadernos().map((c) => falarCaderno(c, c.conta === 'medida' ? trechoDito('tudo', agora)! : t).texto).join('\n') : 'Você ainda não tem cadernos. Diga, por exemplo, "gastei 50 reais no mercado" ou "meu peso é 72,5".' };
         }
+        if (fazer === 'criar') {
+          const dito = String(a.caderno || texto), tem = procurarCaderno(cadernos(), dito), anote = 'Para anotar um valor nele, use anotar_valor.';
+          if (normalizar(nomeDoCaderno(dito)).replace(/[^a-z0-9]/g, '').length < 2) throw new ErroFerramenta('Qual é o nome do caderno?');
+          if (tem) return { texto: `Você já tem o caderno ${tem.nome}.`, paraIa: `O caderno ${tem.nome} já existe. ${anote}` };
+          const novo = criarCaderno(deposito, dito), exemplo = ehDinheiro(novo) ? '35 reais' : novo.nome === 'Peso' ? '72 kg' : '5';
+          mostrar(`caderno:${novo.id}`, ctx);
+          return { texto: `Criei o caderno ${novo.nome}. Para anotar, diga "anota ${exemplo} no caderno ${novo.nome.toLowerCase()}".`, paraIa: `Criei o caderno ${novo.nome}, ainda vazio. ${anote}`, resumo: novo.nome, desfazer: () => { deposito.mudar((x) => { x.cadernos = x.cadernos.filter((y) => y.id !== novo.id || y.anotacoes.length); }); return `Tirei o caderno ${novo.nome}.`; } };
+        }
         const c = acharCaderno(cadernos(), String(a.caderno ?? '')), voltar = (): string => { mudarCaderno(deposito, c.id, () => c); return `${c.nome} voltou como estava.`; };
         switch (fazer) {
           case 'ver': {
             const t = trechoDito(String(a.quando ?? (c.conta === 'medida' ? 'tudo' : '')), agora);
             if (!t) throw new ErroFerramenta('Não entendi o período. Diga, por exemplo, "esta semana", "mês passado" ou "em março".');
             mostrar(`caderno:${c.id}`, ctx);
-            const r = falarCaderno(c, t, texto);
+            // O nome do próprio caderno não é uma categoria dele.
+            const r = falarCaderno(c, t, /^cadernos?$/.test(normalizar(texto)) || normalizar(texto) === normalizar(c.nome) ? '' : texto);
             return { texto: r.texto, ...(r.detalhe ? { paraIa: `${r.texto}\n${r.detalhe}` } : {}) };
           }
           case 'categoria': {

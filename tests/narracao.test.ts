@@ -9,9 +9,9 @@ import type { Atelie } from '../nucleo/ferramentas/atelie';
 import type { Contexto } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
 import { desempacotar } from '../nucleo/filmagem';
-import { interpretar } from '../nucleo/intencoes';
+import { interpretar, interpretarVarios } from '../nucleo/intencoes';
 import {
-  acharVoz, amostras, caberNaNarracao, escolherVozes, interpretarNarracao, legendaDa, lerRoteiro, lerVozes, MAX_NARRACAO, montar, semSilencio, usaPlaca, vozesProntas, type Dito,
+  acharVoz, amostras, caberNaNarracao, escolherVozes, interpretarNarracao, narracaoColada, legendaDa, lerRoteiro, lerVozes, MAX_NARRACAO, montar, semSilencio, usaPlaca, vozesProntas, type Dito,
 } from '../nucleo/narracao';
 import type { DoCliente, DoServidor, Retrato } from '../nucleo/protocolo';
 import { TOM, VOZES } from '../nucleo/vozes';
@@ -146,6 +146,14 @@ describe('o que a pessoa fala', () => {
     for (const [dito, arquivo] of [['narra o roteiro.docx em áudio', 'roteiro.docx'], ['Narre o arquivo Aula 3.pdf', 'Aula 3.pdf'], ['grava uma narração do roteiro final.txt', 'roteiro final.txt'], ['transforma o Café da Manhã.pdf em áudio', 'Café da Manhã.pdf'], ['faz um áudio do texto.md', 'texto.md'], ['passa o D:\\Roteiros\\um.txt para mp3', 'D:\\Roteiros\\um.txt']] as const) expect(interpretarNarracao(dito), dito).toEqual({ acao: 'criar_som', args: { tipo: 'narracao', arquivo } });
     expect(interpretarNarracao('narra o roteiro.docx com a voz da mulher calma')?.args).toEqual({ tipo: 'narracao', arquivo: 'roteiro.docx', vozes: 'mulher calma' });
     expect(interpretar('narra o roteiro.docx em áudio', new Date())).toMatchObject({ acao: 'criar_som', args: { arquivo: 'roteiro.docx' } });
+  });
+  it('um texto colado depois dos dois pontos vai palavra por palavra', () => {
+    const args = (t: string) => interpretarVarios(t, new Date())?.map((p) => [p.acao, p.args]);
+    expect(args('narra este texto em vídeo em pé: Oi, eu sou o Menoli e abro o YouTube. Me lembra às 15:30.')).toEqual([['criar_som', { tipo: 'narracao', texto: 'Oi, eu sou o Menoli e abro o YouTube. Me lembra às 15:30.', video: 'em_pe' }]]);
+    expect(args('Narra isso com a voz da mulher calma:\n"Era uma vez."')).toEqual([['criar_som', { tipo: 'narracao', texto: 'Era uma vez.', vozes: 'mulher calma' }]]);
+    expect(args('grava uma narração desse texto com a chuva.mp3 de fundo\nAna: Oi!\nBeto: Tudo bem?')).toEqual([['criar_som', { tipo: 'narracao', texto: 'Ana: Oi!\nBeto: Tudo bem?', trilha: 'chuva.mp3' }]]);
+    expect(args('transforma esse texto em áudio: bom dia, pessoal')).toEqual([['criar_som', { tipo: 'narracao', texto: 'bom dia, pessoal' }]]);
+    for (const t of ['narra: roteiro.docx', 'narra este texto:', 'narra o resumo desse texto: oi, gente', 'transforma esse texto em pdf: bom dia', 'me explica este texto: bom dia', 'narra o jogo: Brasil e Chile', 'grava a tela: agora']) expect(narracaoColada(t), t).toBeNull();
   });
   it('o resto fica com quem já cuida', () => {
     for (const t of ['lê o roteiro.docx', 'passa o roteiro.txt', 'faz um podcast sobre o relatorio.pdf', 'narra o resumo do contrato.pdf', 'narra uma história de terror', 'transforma a foto.png em desenho', 'grava a tela', 'grava um áudio', 'transforma o texto.docx em pdf', 'narra o jogo']) expect(interpretarNarracao(t), t).toBeNull();

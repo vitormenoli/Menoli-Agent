@@ -128,7 +128,7 @@ export function taxaDe(fps: number): Taxa {
 }
 
 type PedidoDeCorte = { acao: 'cortar_silencios'; args: { arquivo: string; pausa?: number; para?: 'editor' } } | { acao: 'medir_silencios'; args: { arquivo: string } } | { acao: 'parar_corte'; args: Record<string, never> };
-const ULTIMO = /^(?:meu |o |do meu |do )?ultimo (?:video|arquivo)(?: que (?:eu )?(?:gravei|fiz|criei))?$|^(?:o |do )?video (?:que (?:eu )?)?acabei de gravar$/;
+const ULTIMO = /^(?:meu |minha |o |a |do meu |da minha |do |da )?ultim[oa] (?:video|arquivo|gravacao|live)(?: que (?:eu )?(?:gravei|fiz|criei))?$|^(?:o |do )?video (?:que (?:eu )?)?acabei de gravar$/;
 export const pedeOUltimo = (pedido: string): boolean => ULTIMO.test(normalizar(limparPontas(pedido)));
 
 export function interpretarSilencios(texto: string): PedidoDeCorte | null {

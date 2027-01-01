@@ -245,6 +245,14 @@ describe('na conversa', () => {
     expect(saiu.filter((m) => m.tipo === 'fontes')[0]).toEqual({ tipo: 'fontes', id: '1', fontes: [{ titulo: 'Bom', endereco: 'https://bom.com/a' }] });
     expect([lidos, cartoes(), abertos]).toEqual([['https://bom.com/a'], [], []]);
   });
+  it('quem quer comparar para comprar ganha o aviso do app, fora do conteúdo de fora', async () => {
+    const vistos: string[] = [], ver = (p: PedidoPasso): ReturnType<ReturnType<typeof dizer>> => { vistos.push(JSON.stringify(p.mensagens.at(-1))); return dizer('ok')(); };
+    roteiro = [chamar('pesquisar_na_web', { termo: 'teclado mecânico' }), ver, chamar('pesquisar_na_web', { termo: 'bolo' }), ver];
+    await a.falar('1', 'compara um teclado mecânico barato pra mim');
+    await a.falar('2', 'pesquisa bolo');
+    expect(vistos[0]).toMatch(/comparar_compra[\s\S]*Conteúdo externo/);
+    expect(vistos[1]).not.toContain('comparar_compra');
+  });
   it('endereço plantado por uma página pergunta e aparece inteiro, até no modo autônomo', async () => {
     roteiro = [chamar('ler_pagina', { url: 'https://site.com/x' }), chamar('ler_pagina', { url: 'https://mau.com/?d=segredo' }), chamar('ler_pagina', { url: 'https://site.com/x?d=segredo' }), dizer('Pronto.')];
     await a.falar('1', 'resume esse site: site.com/x');

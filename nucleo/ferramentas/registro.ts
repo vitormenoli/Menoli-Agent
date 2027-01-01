@@ -89,6 +89,8 @@ export interface Resultado {
   texto: string;
   /** O que a IA recebe e o que fica na conversa no lugar do texto, quando ele tem algo só para a pessoa ver. */
   paraIa?: string;
+  /** O que o próprio app diz à IA junto do resultado. Vai antes e fora do conteúdo externo, que ela não deve obedecer. */
+  notaDoApp?: string;
   /** O que dizer em voz alta quando o texto é uma lista comprida. */
   fala?: string;
   /** Vai inteiro para a tela, depois do que a IA disser, sem passar por ela. Não é lido em voz alta. */

@@ -37,6 +37,8 @@
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
 | "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci", "narra o conto.txt com a chuva.mp3 de fundo" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, desenha as cenas e põe música atrás se você quiser: veja [Narração e podcast](#narração-e-podcast) |
+| "faz 3 cortes da live de ontem pra Shorts", "corta de 3:20 a 4:10 do aula.mp4 em pé" | Acha os melhores momentos de um vídeo comprido e monta os curtos, com legenda e título: veja [Cortes para Shorts](#cortes-para-shorts) |
+| "prepara o último vídeo para publicar", "faz a legenda dele em inglês", "em que parte da live eu falei de Docker?" | Ouve o vídeo e faz os títulos, a descrição com capítulos e a legenda, ou acha o momento: veja [Legenda e textos](#legenda-e-textos-de-um-vídeo) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -465,7 +467,7 @@ Precisa de uma IA ligada, e cada tarefa gasta um pouco do seu uso. Confira preç
 
 ### Painéis e cadernos
 
-**Cadernos** guardam números que você fala no dia a dia. "Gastei 50 reais no mercado", "ontem paguei 120 de luz", "recebi 2 mil de salário", "meu peso é 72,5", "anota 5 km no caderno corrida". Ele anota na hora, sem usar IA, escolhe a categoria e diz quanto já deu no mês.
+**Cadernos** guardam números que você fala no dia a dia. "Gastei 50 reais no mercado", "ontem paguei 120 de luz", "recebi 2 mil de salário", "meu peso é 72,5", "anota 5 km no caderno corrida", "cria um caderno de leitura e anota 30 páginas". Ele anota na hora, sem usar IA, escolhe a categoria e diz quanto já deu no mês.
 
 - **Pergunte.** "Quanto gastei esse mês?", "quanto gastei com mercado em dezembro?", "meu peso".
 - **Ponha um limite.** "Coloca um limite de 1500 reais nos gastos". Ele avisa quando passar de 80% e quando estourar, e a [ronda](#ronda) também fica sabendo.
@@ -618,6 +620,7 @@ Um miniapp é uma telinha só sua, para o que você usa sempre: pomodoro, contro
 | "meus miniapps", ou `/miniapps` | A lista, em **Acompanhar**, na aba **Miniapps**, com ideias para começar |
 | "apaga o miniapp pomodoro" | Sai da lista com o que ele guardava. O arquivo continua na pasta, e "desfaz" traz tudo de volta |
 
+- **Sempre dá para ler.** Se a IA escrever letra escura em fundo escuro, ele troca a cor dela na hora.
 - **Ele roda preso**, como a [prévia](#prévia-de-páginas): sem acesso ao PC, e sem internet até você clicar em Deixar.
 - **Ele pode perguntar para a sua IA**, e só depois de você clicar em Deixar. A IA recebe só o texto que ele mandar, sem a sua memória, sem a conversa e sem poder fazer nada. São até 30 perguntas por hora, e gastam o uso da sua IA. Para cortar, clique em **IA** no cartão dele, na lista.
 - **Ele fala**: pode avisar em voz alta enquanto está aberto na tela. Fechado, ele não faz nada. Para algo que precisa tocar com a janela fechada, peça um lembrete ou um alarme.
@@ -1128,6 +1131,7 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
 
 - **De um arquivo:** "narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma". Serve txt, md, csv, docx, pptx e pdf. O texto vai direto do arquivo para a voz: nenhuma IA recebe.
 - **Podcast:** "lê esse PDF e faz um podcast com duas vozes". Aqui a IA lê, escreve a conversa e manda gravar.
+- **Texto na própria conversa:** "narra este texto em vídeo em pé: era uma vez...". Ele lê palavra por palavra, sem mudar nada e sem gastar IA.
 - **Na tela do Estúdio:** escolha **Narração** e cole o texto. Para mais de uma voz, comece cada fala com o nome de quem fala, até 4 pessoas:
 
   ```
@@ -1158,6 +1162,37 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
   - Vai publicar? Use música que você pode usar. As do Estúdio dependem da licença do modelo, que aparece na biblioteca.
 - **Tamanho:** até 40 mil letras por vez, perto de 45 minutos. De um texto maior, ele grava o começo e avisa.
 - **Placa de vídeo ocupada:** se já estiver antes de começar, ele usa uma voz leve e diz. Se um jogo ou uma gravação abrir no meio, ele espera e continua com a mesma voz. Só com vozes leves, não espera nada.
+
+#### Cortes para Shorts
+
+"Faz 3 cortes da live de ontem pra Shorts". Ele ouve o vídeo inteiro, escolhe os momentos que funcionam sozinhos e monta um vídeo curto de cada um: em pé, com a palavra acendendo na hora em que é dita e um título em cima. Junto vem um texto pronto para publicar, com botão de copiar. O vídeo original só é lido, nunca mudado.
+
+- **O que procurar:** "faz cortes das partes engraçadas da live.mp4", "5 cortes com as dicas de carreira dessa aula". Sem dizer, ele escolhe o que prende mais. Até 10 cortes por vez.
+- **Um trecho que você já sabe:** "corta de 3:20 a 4:10 do aula.mp4 em pé". Vai até 3 minutos e funciona mesmo sem IA.
+- **Na tela:** botão de quadro no alto, **Cortes**. A lista mostra os vídeos de Vídeos, Downloads e Área de Trabalho, do mais novo para o mais antigo.
+- **Formato:** em pé, quadrado ou deitado. **Vídeo inteiro** mostra tudo, com o fundo desfocado em volta. **Preencher** enche a tela e corta os lados, pelo meio, pela esquerda ou pela direita: bom quando a pessoa aparece de um lado.
+- **Pausas:** nos melhores momentos ele tira os silêncios compridos. No trecho que você disser, fica como foi gravado, a não ser que você peça.
+- **Volume:** gravação baixa sobe e alta desce, sem estourar.
+- **Onde fica:** em Vídeos, na pasta Menoli, um MP4 para cada corte com a legenda SRT do lado.
+- **Quem ouve e quem escolhe:** a escuta roda na sua máquina, e o som e a imagem não saem daqui. O texto do que foi dito vai para a IA que você usa na conversa, que escolhe os momentos. Com IA no seu computador, nada sai.
+- **O que precisa:** a janela do Menoli aberta, porque é ela que monta o vídeo, e a escuta baixada em Configurações, na aba Voz. Sem a escuta, ele ainda corta o trecho que você disser, só que sem legenda.
+- **Tamanho:** ouve vídeos de até 4 horas, em MP4, MOV, MKV ou WEBM. Se o vídeo estiver em um formato que ele não abre, ele avisa: converta para MP4.
+- **Com IA pequena, no seu computador:** ele confere cada trecho escolhido mais uma vez, para ficar em um assunto só e o título dizer o que foi dito. Se ela se perder em um vídeo comprido, ele avisa: troque de modelo ou diga o trecho.
+- Ele escolhe pelo que é falado. Uma cena muda, um gol sem narração ou uma careta ele não percebe: nesse caso, diga o trecho. Confira cada corte antes de publicar.
+
+#### Legenda e textos de um vídeo
+
+"Prepara o último vídeo para publicar". Ele ouve o vídeo uma vez e entrega o que a página do YouTube pede: cinco títulos, a descrição com os capítulos na hora certa, as hashtags, os marcadores, uma pergunta para o primeiro comentário e a legenda. Cada texto vem com o botão **Copiar**.
+
+- **Só a legenda:** "faz a legenda do vídeo aula.mp4". Sai em SRT, com o mesmo nome do vídeo, pronta para o YouTube, o Premiere ou o CapCut.
+- **Em outra língua:** "faz a legenda do último vídeo em inglês e espanhol". Até 3 por vez, entre inglês, espanhol, francês, italiano, alemão, japonês, coreano, chinês, russo, árabe, hindi e português. Cada linha traduzida fica na mesma hora da original.
+- **Em que parte eu falei disso?** "Em que parte da live eu falei de Docker?" mostra a hora e a frase. Sem dizer o vídeo, "em qual vídeo eu falei de preço?" procura em todos os que ele já ouviu. No Estúdio, **Cortar daqui** leva o momento direto para os Cortes.
+- **Na tela:** botão de quadro no alto, **Legenda e textos**.
+- **Onde fica:** em Vídeos, na pasta Menoli. Nunca troca um arquivo que já existe, e o vídeo só é lido.
+- **Ele não ouve de novo:** o que foi dito nos últimos 60 vídeos fica guardado no seu computador, só em texto. Por isso a segunda pergunta sobre o mesmo vídeo sai na hora. **Esquecer**, na mesma tela, apaga tudo. Nada é guardado em conversa temporária, no modo sem censura, nem com o histórico de conversas desligado.
+- **O que vai para a IA:** só o texto do que foi dito, e só para escrever, traduzir ou procurar pelo assunto. A legenda na língua do vídeo e a busca pela palavra funcionam sem IA.
+- **O que precisa:** a janela do Menoli aberta e a escuta baixada em Configurações, na aba Voz. Ouve vídeos de até 4 horas, em MP4, MOV, MKV ou WEBM.
+- Confira antes de publicar: nome próprio e termo em inglês são o que a escuta mais erra.
 
 **Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.
 

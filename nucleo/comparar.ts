@@ -16,6 +16,12 @@ export interface OpcaoComparada extends OpcaoPedida {
 }
 export interface Comparacao { titulo: string; quando: string; opcoes: OpcaoComparada[]; /** O nome da que ele recomenda. */ escolha?: string }
 
+/** "Compara um teclado mecânico barato", "qual o melhor fone até 300 reais": coisa de comprar, com preço no meio. */
+export function querComparar(pedido: string): boolean {
+  const n = normalizar(pedido), compra = /\b(?:comprar?|compro|barat[oa]s?|car[oa]s?|precos?|custo.beneficio|lojas?|promoca?o|promocoes|ate (?:r\$ ?)?\d+|\d+ reais|amazon|mercado livre|shopee|magalu|kabum)\b/.test(n);
+  return compra && /\b(?:compar[ae]\w*|melhor(?:es)?|vale (?:mais )?a pena|qual (?:compro|comprar|devo)|opcoes)\b/.test(n);
+}
+
 const linha = (v: unknown, max: number): string => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').replace(/\*\*|`/g, '').trim().slice(0, max).trim() : '');
 const pontos = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/;|\n/) : []).map((x) => linha(x, 90).replace(/^[-+•]\s*/, '').replace(/\.$/, '')).filter(Boolean).slice(0, MAX_PONTOS);
 /** "R$ 1.299,90", "US$ 20", "199.9" */

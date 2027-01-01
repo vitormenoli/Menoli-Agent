@@ -10,7 +10,7 @@ const LUGAR = new Set(['caminho', 'pasta', 'origem', 'destino', 'arquivo', 'arqu
 /** Mexem na pasta inteira: a que tem a proibida dentro também conta. */
 const INTEIRAS = new Set(['apagar_arquivo', 'mover_arquivo', 'copiar_arquivo', 'renomear_arquivo', 'mandar_servico', 'chamar_agente']);
 /** Guardam em Imagens, Vídeos ou Músicas sem a pessoa dizer onde. */
-const GUARDAM: Record<string, readonly string[]> = { tirar_print: ['Imagens'], gravar_tela: ['Vídeos'], estudio: ['Imagens', 'Vídeos', 'Músicas'], criar_som: ['Músicas'] };
+const GUARDAM: Record<string, readonly string[]> = { tirar_print: ['Imagens'], gravar_tela: ['Vídeos'], estudio: ['Imagens', 'Vídeos', 'Músicas'], criar_som: ['Músicas'], fazer_cortes: ['Vídeos'], fala_do_video: ['Vídeos'] };
 const ABSOLUTO = /(?:[a-z]:[\\/]|\\\\|~[\\/]|\/(?:[a-z]\/|mnt\/|home\/|users\/|volumes\/|media\/))[^"'`<>|*?\r\n]*/gi;
 
 const NA_ARVORE = /(?:^|[\s;&|({])(?:rm|del|erase|rd|rmdir|remove-item|ri|move|mv|move-item|mi|ren|rename|rename-item|robocopy|xcopy|cp|copy|copy-item|cpi|tar|7z|zip|compress-archive|rsync|scp|find|findstr|grep|rg|tree|icacls|attrib|takeown|chmod|chown|explorer|code)(?:\.exe)?(?=\s|$)|\s\/s\b|\s-r(?:ecurse)?\b|\s-[a-z]*r[a-z]*\b(?=.*\b(?:ls|dir)\b)/i;

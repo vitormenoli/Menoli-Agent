@@ -202,11 +202,27 @@ export function porGrupo(l: readonly Anotacao[]): Array<{ nome: string; valor: n
 }
 export const ultimaDe = (c: Pick<Caderno, 'anotacoes'>): Anotacao | undefined => c.anotacoes.at(-1);
 
+/** Como um caderno novo conta: dinheiro soma em reais, peso e saldo são medidas. */
+export function jeitoDoCaderno(nome: string, dita = ''): Pick<Caderno, 'unidade' | 'conta'> {
+  return {
+    unidade: dita ? (/^(?:r\$|brl|reais|real)$/i.test(dita) ? 'R$' : dita) : /^(?:Gastos|Ganhos)$/.test(nome) ? 'R$' : nome === 'Peso' ? 'kg' : '',
+    conta: nome === 'Peso' || /^(?:altura|pressao|glicose|nota|seguidores|inscritos|saldo)\b/.test(normalizar(nome)) ? 'medida' : 'soma',
+  };
+}
+/** Um caderno ainda sem nenhuma anotação. */
+export function criarCaderno(deposito: Deposito, dito: string): Caderno {
+  const nome = nomeDoCaderno(dito), lista = deposito.ler().cadernos;
+  if (lista.length >= MAX_CADERNOS) throw new ErroFerramenta(`Você já tem ${MAX_CADERNOS} cadernos. Apague um antes.`);
+  const c: Caderno = { id: novoId(), nome, ...jeitoDoCaderno(nome), anotacoes: [] };
+  deposito.mudar((d) => { d.cadernos = [...d.cadernos, c]; });
+  return c;
+}
 export function anotar(deposito: Deposito, nome: string, a: Omit<Anotacao, 'id'>, novo: Pick<Caderno, 'unidade' | 'conta'>): { caderno: Caderno; id: string; criou: boolean } {
   const lista = deposito.ler().cadernos, tem = procurarCaderno(lista, nome), id = novoId();
   if (!tem && lista.length >= MAX_CADERNOS) throw new ErroFerramenta(`Você já tem ${MAX_CADERNOS} cadernos. Apague um antes.`);
   if (tem && tem.anotacoes.length >= MAX_ANOTACOES) throw new ErroFerramenta(`O caderno ${tem.nome} está cheio. Passe para uma planilha e apague as antigas.`);
-  const c: Caderno = tem ?? { id: novoId(), nome: nomeDoCaderno(nome), ...novo, anotacoes: [] };
+  // Um caderno criado vazio pega a unidade da primeira anotação.
+  const c: Caderno = tem ? (tem.anotacoes.length || tem.unidade ? tem : { ...tem, unidade: novo.unidade }) : { id: novoId(), nome: nomeDoCaderno(nome), ...novo, anotacoes: [] };
   const caderno = { ...c, anotacoes: emOrdem([...c.anotacoes, { id, ...a }]) };
   deposito.mudar((d) => { d.cadernos = tem ? d.cadernos.map((x) => (x.id === c.id ? caderno : x)) : [...d.cadernos, caderno]; });
   return { caderno, id, criou: !tem };
@@ -268,6 +284,27 @@ const NAO_E_DINHEIRO = /\b(?:tokens?|bateria|uso|tempo|horas?|minutos?|energia d
 const DE_GANHO = /^(?:de |d[oa] |meu )?(?:salario|pagamento|pix|freela\w*|cliente|comissao|venda|aluguel|adiantamento|bonus|ferias|decimo terceiro|reembolso)\b/;
 const MANDA_ANOTAR = /^(?:anot[ae]|registr[ae]|marc[ae]|bot[ae]|poe|coloc[ae])(?: ai| isso)?(?: que)? (?=(?:hoje |ontem )?(?:eu )?(?:gastei|paguei|recebi|ganhei|pesei|meu peso)\b)/;
 
+const ANOTA = '(?:anot[ae]|registr[ae]|lanc[ae]|marc[ae]|bot[ae]|poe|coloc[ae]|soma|some)';
+/** "Cria um caderno de gastos e anota 35 reais de almoço": o caderno nasce com a primeira anotação. */
+const CRIA_E_ANOTA = new RegExp(`^(?:cri[ae]|faz|faca|abr[ae]|comec[ae]|quero) (?:um |outro )?(?:novo )?caderno(?: novo)? (?:(?:d[eoa]s?|pr[oa]s?|para(?: [oa]s?)?|chamado) )?([^,]{2,40}?)(?:,? e|,) (?:ja |tambem )?${ANOTA} (?:nele |la |ai )?(?:que )?(?:(?:eu )?(?:gastei|paguei|recebi) )?(.+)$`);
+const SO_O_CADERNO = /^(?:cri[ae]|faz|faca|abr[ae]|comec[ae]|quero) (?:um |outro )?(?:novo )?caderno(?: novo)? (?:(?:d[eoa]s?|pr[oa]s?|para(?: [oa]s?)?|chamado) )(?!(?:mim|eu|ela?|eles)\b)((?:(?! e |[,.;:]).){2,30})$/;
+const NO_CADERNO = new RegExp(`^${ANOTA} (?:mais )?(.+) (?:n[oa]s?|em) (?:(?:meus?|minhas?) )?(caderno (?:d[eoa]s? )?)?(.+)$`);
+const SO_O_VALOR = /^(?:anot[ae]|registr[ae]|lanc[ae])(?: ai)? (.+)$/;
+/** Dinheiro que ainda não saiu nem entrou. */
+const AINDA_NAO = /\b(?:divida|dev[eo]|devem|devendo|devia|emprest\w+|pagar|receber|cobrar|orcamento|preco|vale|custa|desconto|meta|limite|teto)\b/;
+/** "35 reais de almoço", "5 km". Com outro número no meio são duas anotações, e quem separa é a IA. */
+function lerNota(t: string, n: string): { valor: number; unidade?: string; oQue: string; liga: string } | null {
+  const v = valorNoComeco(n), m = v && /^(?: (?!(?:de|com|n[oa]s?|em|d[oa]s?|pr[oa]|para) )([a-z$%]{1,12}))?(?: (de|com|n[oa]s?|em|d[oa]s?|pr[oa]|para) (.+))?$/.exec(n.slice(v.fim));
+  if (!v || !m || (v.moeda && m[1])) return null;
+  const oQue = m[3] ? limparPontas(t.slice(t.length - m[3].length)) : '';
+  if (/[\d,;:?]/.test(oQue) || oQue.length > 60 || new RegExp(` e ${PALAVRA_DE_NUMERO}\\b`).test(normalizar(oQue))) return null;
+  return { valor: v.valor, ...(v.moeda ? { unidade: 'R$' } : m[1] ? { unidade: m[1] } : {}), oQue, liga: m[2] ?? '' };
+}
+function notaEm(lista: readonly Caderno[], dito: string, nota: NonNullable<ReturnType<typeof lerNota>>, quando: string): Pedido {
+  const tem = procurarCaderno(lista, dito), nome = tem?.nome ?? nomeDoCaderno(dito);
+  return { acao: 'anotar_valor', args: { caderno: nome, valor: nota.valor, ...(nota.oQue ? { o_que: nota.oQue } : {}), ...(nota.unidade && !tem?.unidade && !/^(?:Gastos|Ganhos)$/.test(nome) ? { unidade: nota.unidade } : {}), ...(quando ? { quando } : {}) } };
+}
+
 /**
  * "Gastei 50 reais no mercado", "meu peso é 72,5", "quanto gastei esse mês?". Sem IA, na hora.
  * Com mais de um valor, uma pergunta ou um comentário junto, devolve nulo: aí quem entende é a IA.
@@ -309,8 +346,20 @@ export function interpretarCaderno(texto: string, lista: readonly Caderno[]): Pe
   const noCaderno = new RegExp(`^(?:anot[ae]|registr[ae]|marc[ae]|bot[ae]|poe|coloc[ae]|soma|some) (?:mais )?(${VALOR})(?: ([a-z$%]{1,12}))? n[oa] (?:(?:meu|minha) )?(caderno (?:d[eoa]s? )?)?(.+)$`).exec(n);
   if (noCaderno && !pergunta) {
     const nome = t.slice(t.length - noCaderno[4]!.length), tem = procurarCaderno(lista, nome), v = valorDito(noCaderno[1]!);
-    if (v && (tem || noCaderno[3])) return { acao: 'anotar_valor', args: { caderno: tem?.nome ?? nomeDoCaderno(nome), valor: v, ...(noCaderno[2] && !tem ? { unidade: /^(?:reais|real)$/.test(noCaderno[2]) ? 'R$' : noCaderno[2] } : {}), ...(quando ? { quando } : {}) } };
+    if (v && (tem || noCaderno[3])) return { acao: 'anotar_valor', args: { caderno: tem?.nome ?? nomeDoCaderno(nome), valor: v, ...(noCaderno[2] && !tem?.unidade ? { unidade: /^(?:reais|real)$/.test(noCaderno[2]) ? 'R$' : noCaderno[2] } : {}), ...(quando ? { quando } : {}) } };
     return null;
+  }
+  if (!pergunta) {
+    const novo = CRIA_E_ANOTA.exec(n), nele = novo ?? NO_CADERNO.exec(n), fim = (m: string): string => t.slice(t.length - m.length);
+    if (novo) { const nota = lerNota(fim(novo[2]!), novo[2]!); return nota && notaEm(lista, t.slice(n.indexOf(novo[1]!), n.indexOf(novo[1]!) + novo[1]!.length), nota, quando); }
+    if (nele) {
+      const nome = fim(nele[3]!), ate = n.length - nele[0].slice(nele[0].indexOf(nele[1]!)).length, nota = lerNota(t.slice(ate, ate + nele[1]!.length), nele[1]!);
+      if (nota && (nele[2] || procurarCaderno(lista, nome) || /^(?:Gastos|Ganhos)$/.test(nomeDoCaderno(nome)))) return notaEm(lista, nome, nota, quando);
+    }
+    const vazio = SO_O_CADERNO.exec(n);
+    if (vazio) return { acao: 'caderno', args: { caderno: fim(vazio[1]!), fazer: 'criar' } };
+    const so = SO_O_VALOR.exec(n), nota = so && lerNota(fim(so[1]!), so[1]!);
+    if (nota?.unidade === 'R$' && nota.oQue && /^(?:de|com|n[oa]s?|em)$/.test(nota.liga) && !AINDA_NAO.test(n)) return notaEm(lista, DE_GANHO.test(normalizar(nota.oQue)) ? 'Ganhos' : 'Gastos', nota, quando);
   }
   return perguntaDeCaderno(quando ? `${n} ${quando}` : n, lista);
 }
@@ -332,11 +381,16 @@ function perguntaDeCaderno(n: string, lista: readonly Caderno[]): Pedido | null 
   const quanto = /^(?:me (?:diz|fala) )?quanto (?:(?:e )?que )?(?:eu )?(?:ja )?(gastei|paguei|recebi|ganhei|gastamos)\b ?(.*)$/.exec(n);
   const meus = /^(?:(?:me )?(?:mostr[ae]|ver|ve|abr[ae]|lista|qual(?: e| sao)?|quais(?: sao)?|como (?:estao?|ta|tao|vao?|anda[m]?)) )?(?:o |os )?(?:meus?|minhas?) ([a-z ]+?)(?: (?:d[eo]|n[eo]|em)?(?:ss[ea]|st[ea]|o|a)? ?((?:mes|semana|ano|hoje|ontem|dia \d+|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: passad[oa])?))?$/.exec(n);
   if (quanto) {
-    const caderno = /^(?:recebi|ganhei)$/.test(quanto[1]!) ? 'Ganhos' : 'Gastos';
-    const r = quanto[2]!;
+    let caderno = /^(?:recebi|ganhei)$/.test(quanto[1]!) ? 'Ganhos' : 'Gastos', r = quanto[2]!;
     if (NAO_E_DINHEIRO.test(r)) return null;
     // "esse mês no mercado" e "com comida em dezembro".
     const PER = `(?:hoje|ontem|anteontem|(?:n?ess[ea]|n?est[ea]|n?[oa]) (?:semana|mes|ano)(?: passad[oa])?|semana passada|mes passado|ano passado|(?:n?os )?ultimos \\d{1,3} dias|em (?:${MESES.join('|')})(?: de \\d{4})?|(?:n?o )?dia \\d{1,2}|ate hoje|ao todo|no total)`;
+    // "Quanto eu já gastei no caderno?" não é uma categoria chamada caderno.
+    const cad = new RegExp(`(?:^| )n[oa]s? (?:meus? )?cadernos?(?: (?:d[eoa]s? )?((?!${PER}).+?))?(?= (?:${PER})$|$)`).exec(r);
+    if (cad) {
+      if (cad[1]) { const nome = procurarCaderno(lista, cad[1])?.nome ?? nomeDoCaderno(cad[1]); if (!/^(?:Gastos|Ganhos)$/.test(nome) && !procurarCaderno(lista, cad[1])) return null; caderno = nome; }
+      r = `${r.slice(0, cad.index)}${r.slice(cad.index + cad[0].length)}`.trim();
+    }
     const m = new RegExp(`^(?:(${PER}) ?)?(?:(?:com|em|n[oa]s?|de) (.+?))??(?: (${PER}))?$`).exec(r);
     if (!m) return null;
     const periodo = (m[1] ?? m[3] ?? '').replace(/^(?:ao todo|no total)$/, 'tudo');

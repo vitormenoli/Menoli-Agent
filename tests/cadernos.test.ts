@@ -57,13 +57,27 @@ describe('anotar falando, sem IA', () => {
     expect(lido('meu peso é 72,5')).toEqual({ acao: 'anotar_valor', args: { caderno: 'Peso', valor: 72.5, unidade: 'kg' } });
     expect(lido('anota 5 km no caderno corrida')).toEqual({ acao: 'anotar_valor', args: { caderno: 'Corrida', valor: 5, unidade: 'km' } });
   });
+  it('criar e anotar no mesmo pedido, e dizer o caderno no fim', () => {
+    const anota = (t: string, l?: Caderno[]): unknown => { const r = lido(t, l); return r?.acao === 'anotar_valor' ? r.args : r; };
+    expect(anota('cria um caderno de gastos e anota 35 reais de almoço', [])).toEqual({ caderno: 'Gastos', valor: 35, o_que: 'almoço' });
+    expect(anota('cria um caderno pra obra e já anota 1.200 reais de cimento', [])).toEqual({ caderno: 'Obra', valor: 1200, o_que: 'cimento', unidade: 'R$' });
+    expect(anota('cria um caderno de água, anota 2 litros hoje')).toEqual({ caderno: 'Água', valor: 2, unidade: 'litros', quando: 'hoje' });
+    expect(anota('anota 35 reais de almoço no caderno de gastos', [])).toEqual({ caderno: 'Gastos', valor: 35, o_que: 'almoço' });
+    expect(anota('coloca 30 reais de gasolina nos gastos')).toEqual({ caderno: 'Gastos', valor: 30, o_que: 'gasolina' });
+    expect(anota('anota 35 reais de almoço')).toEqual({ caderno: 'Gastos', valor: 35, o_que: 'almoço' });
+    expect(anota('anota 500 reais de salário')).toEqual({ caderno: 'Ganhos', valor: 500, o_que: 'salário' });
+    expect(lido('cria um caderno de leitura')).toEqual({ acao: 'caderno', args: { caderno: 'leitura', fazer: 'criar' } });
+  });
   it('o que parece e não é fica para a IA', () => {
-    for (const t of ['gastei 3 horas nisso', 'gastei 2 mil tokens', 'ganhei 2 jogos', 'gastei 50 no mercado e 30 no uber', 'paguei quanto de luz?', 'recebi 3 e-mails do João', 'gastei muito esse mês', 'coloca 5 no volume', 'anota 50 no papel', 'meu peso é importante'])
+    for (const t of ['cria um caderno de gastos e anota 35 de almoço e 20 de uber', 'cria um caderno de gastos e anota 35 reais de almoço e vinte de uber', 'anota 50 reais que o João me deve', 'anota 50 reais de dívida do João', 'anota 50 reais do João', 'marca 3 horas de reunião na agenda', 'coloca 10 minutos no timer', 'bota 3 músicas na fila', 'cria um caderno para mim', 'cria um caderno de estudos e me lembra de usar todo dia', 'gastei 3 horas nisso', 'gastei 2 mil tokens', 'ganhei 2 jogos', 'gastei 50 no mercado e 30 no uber', 'paguei quanto de luz?', 'recebi 3 e-mails do João', 'gastei muito esse mês', 'coloca 5 no volume', 'anota 50 no papel', 'meu peso é importante'])
       expect(lido(t), t).toBeNull();
   });
   it('perguntas', () => {
     expect(lido('quanto gastei esse mês?')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'ver', quando: 'esse mes' } });
     expect(lido('quanto eu gastei com mercado em dezembro?')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'ver', quando: 'em dezembro', texto: 'mercado' } });
+    expect(lido('quanto eu já gastei no caderno')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'ver' } });
+    expect(lido('quanto eu já gastei no caderno de gastos esse mês?')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'ver', quando: 'esse mes' } });
+    expect(lido('quanto gastei com mercado no meu caderno?')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'ver', texto: 'mercado' } });
     expect(lido('meus gastos')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'ver' } });
     expect(lido('meus arquivos')).toBeNull();
     expect(lido('apaga o último gasto')).toEqual({ acao: 'caderno', args: { caderno: 'Gastos', fazer: 'tirar', texto: 'última' } });
@@ -85,6 +99,20 @@ describe('os cadernos', () => {
     expect(m.c('Peso')).toMatchObject({ unidade: 'kg', conta: 'medida' });
     await m.diz('desfaz');
     expect(m.c('Peso')).toBeUndefined();
+  });
+  it('um caderno criado vazio pega a unidade da primeira anotação', async () => {
+    const m = montar();
+    expect(await m.diz('cria um caderno de corrida')).toBe('Criei o caderno Corrida. Para anotar, diga "anota 5 no caderno corrida".');
+    expect(m.c('Corrida')).toMatchObject({ unidade: '', conta: 'soma', anotacoes: [] });
+    expect(await m.diz('cria um caderno de corrida')).toBe('Você já tem o caderno Corrida.');
+    expect(await m.diz('anota 5 km no caderno corrida')).toContain('Anotei em Corrida: 5 km.');
+    expect(m.c('Corrida')).toMatchObject({ unidade: 'km' });
+    expect(m.deposito.ler().cadernos).toHaveLength(1);
+  });
+  it('o nome do próprio caderno não vira categoria', async () => {
+    const m = montar([GASTOS]), f = m.registro.obter('caderno')!, ver = async (texto: string): Promise<string> => (await f.executar({ caderno: 'Gastos', fazer: 'ver', texto }, { agora: () => HOJE } as never)).texto;
+    expect(await ver('caderno')).toContain('Gastos em janeiro: R$ 250,00');
+    expect(await ver('mercado')).toContain('Gastos com mercado em janeiro');
   });
   it('uma medida conta o que mudou, e não soma', async () => {
     expect(await montar([PESO]).diz('meu peso é 72')).toBe('Anotei em Peso: 72 kg. Caiu 2 kg desde 01/12.');

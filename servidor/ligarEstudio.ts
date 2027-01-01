@@ -7,7 +7,12 @@ import { escreverCenas, MAX_ESTILO } from '../nucleo/cenas';
 import { ferramentasDoEstudio, type Atelie, type Partida } from '../nucleo/ferramentas/atelie';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
-import type { Foto } from '../nucleo/midia';
+import { contarCortes, ferramentaDeCortes, quantosCortes } from '../nucleo/ferramentas/cortes';
+import { contarFala, ferramentaDeFala, ficouPronto, tituloDaFala } from '../nucleo/ferramentas/fala';
+import { acharPeloAssunto, escreverTextos, IDIOMAS, MAX_IDIOMAS, traduzirLinhas, type PedidoDeFala } from '../nucleo/falado';
+import { acharMomentos, frasesDe, lerHora, lerQuadro, CORTES_DE_COSTUME, MAX_CORTES, MAX_TRECHO_S, type PedidoDeCortes } from '../nucleo/cortes';
+import { pedacoPara } from '../nucleo/reuniao';
+import { VIDEOS, type Foto } from '../nucleo/midia';
 import { MAX_FUNDOS, separarFundos } from '../nucleo/filmagem';
 import { caberNaNarracao, MAX_PESSOAS } from '../nucleo/narracao';
 import { normalizar } from '../nucleo/texto';
@@ -16,9 +21,11 @@ import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import type { Config } from '../nucleo/tipos';
 import { EstudioDoPc, type OpcoesDoEstudio } from './atelie';
+import { Escutas } from './escutas';
 import { COLADA, type ImagensDaConversa } from './ferramentas/imagens';
 import type { MidiaDoPc } from './midia';
 import type { MusicasDoPc } from './musicas';
+import type { VideosDoPc } from './videos';
 
 type Pedido = Extract<DoCliente, { tipo: 'atelie' }>;
 /** A tela mostra o andamento, e mais do que isto por segundo ninguém vê. */
@@ -31,7 +38,12 @@ export interface PartesDoEstudio {
   saida: OpcoesDoEstudio['saida'];
   pc: OpcoesDoEstudio['pc'];
   nuvem: boolean;
-  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar' | 'misturar'>;
+  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar' | 'misturar' | 'escutar' | 'recortar'>;
+  videos: VideosDoPc;
+  /** A escuta do PC já foi baixada. */
+  temEscuta(): boolean;
+  /** O que ele ouve de um vídeo pode ficar guardado neste PC. */
+  podeGuardar(): boolean;
   musicas: Pick<MusicasDoPc, 'listar' | 'achar'>;
   imagens: ImagensDaConversa;
   lixeira(caminhos: string[]): Promise<void>;
@@ -45,6 +57,8 @@ export interface PartesDoEstudio {
   lembrar(t: TrabalhoDoEstudio, caminhos: string[]): void;
   /** A IA em uso, para escrever a descrição. Nulo quando não há nenhuma. */
   ia(): Provedor | null;
+  /** Essa IA roda na internet, e então lê muito mais de uma vez. */
+  iaDeFora(): boolean;
   placa: Pick<OpcoesDoEstudio, 'liberar' | 'devolver'>;
   narrar?: NonNullable<Atelie['narrar']> & NonNullable<OpcoesDoEstudio['narrar']>;
   /** Só nos testes. */
@@ -63,14 +77,25 @@ const imagemDaTela = (v: unknown): { dados: string } | undefined => conferirImag
 export class Estudio {
   readonly trabalho: EstudioDoPc;
   readonly ferramentas: Ferramenta[];
+  private readonly escutas: Escutas;
   private relogio: NodeJS.Timeout | undefined;
   private vivos = '';
   /** Um quadro de cada vídeo que acabou de sair, para a conversa. */
   private readonly minis = new Map<string, string>();
 
   constructor(private readonly o: PartesDoEstudio) {
+    const escutas = this.escutas = new Escutas({ pasta: join(o.pastaDados, 'escutas'), pode: () => o.podeGuardar(), ouvir: (c, trecho, sinal, andou) => o.midia.escutar(c, trecho, sinal, andou) });
+    /** Quanto a IA em uso lê de uma vez. */
+    const comIa = <T>(fazer: (ia: Provedor, max: number) => Promise<T>): Promise<T> | null => { const ia = o.ia(); return ia && fazer(ia, pedacoPara(o.iaDeFora())); };
     this.trabalho = new EstudioDoPc({
       pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), misturar: (p, bytes, sinal) => o.midia.misturar(p, bytes, sinal), musicas: () => o.musicas.listar(DA_PESSOA), sozinho: (t, c, cenas) => void this.contarSozinho(t, c, cenas),
+      escutar: escutas.ouvir, ouvidos: () => escutas.quantas(), recortar: (c, r, sinal, andou) => o.midia.recortar(c, r, sinal, andou), temEscuta: () => o.temEscuta(), videos: () => o.videos.listar(DA_PESSOA),
+      acharMomentos: async (frases, quantos, assunto, sinal, andou) => comIa((ia, max) => acharMomentos(ia, frases, { quantos, assunto, max }, sinal, andou)),
+      daFala: {
+        textos: (frases, dura, sinal, andou) => comIa((ia, max) => escreverTextos(ia, frases, dura, max, sinal, andou)),
+        traduzir: (linhas, idioma, sinal, andou) => comIa((ia) => traduzirLinhas(ia, linhas, idioma, sinal, andou)),
+        procurar: (frases, procura, sinal, andou) => comIa((ia, max) => acharPeloAssunto(ia, frases, procura, max, sinal, andou)),
+      },
       escreverCenas: async (partes, p, sinal) => { const ia = o.ia(); if (!ia) throw new Error('sem IA'); return escreverCenas(ia, partes, { forma: p.forma, estilo: p.cenas!.estilo, soIngles: modeloDeImagem(p.cenas!.modelo)?.soIngles === true }, sinal); },
       pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...(o.narrar ? { narrar: o.narrar } : {}), ...o.motor,
     });
@@ -80,7 +105,12 @@ export class Estudio {
       partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id, vezes) => e.quantoLeva(id, vezes), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}), fundos: (dito, ctx) => this.fundos(dito, ctx), trilha: (dito) => this.trilha(dito),
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
-    this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para)];
+    const dosVideos = { temEscuta: () => o.temEscuta(), achar: async (dito: string) => { const caminho = await o.videos.achar(dito, o.config()); return { caminho, nome: basename(caminho) }; } };
+    this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para), ferramentaDeCortes(para, dosVideos), ferramentaDeFala(para, {
+      ...dosVideos, frases: async (c) => { const g = await escutas.guardada(c); return g && frasesDe(g.palavras); },
+      async *todas() { for await (const g of escutas.todas()) if (await o.videos.pode(g.caminho, o.config())) yield { nome: basename(g.caminho), frases: frasesDe(g.palavras) }; },
+      peloAssunto: async (frases, procura, sinal) => comIa((ia, max) => acharPeloAssunto(ia, frases, procura, max, sinal)),
+    })];
   }
 
   /** Muda várias vezes por segundo. O quadro só precisa saber quando algo começa, anda de verdade ou acaba. */
@@ -168,6 +198,8 @@ export class Estudio {
   private async contarSozinho(t: TrabalhoDoEstudio, caminhos: string[], cenas: string[]): Promise<void> {
     if (t.estado === 'erro') return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: t.agora, falar: false, tom: 'erro' });
     this.o.lembrar(t, [...caminhos, ...cenas]);
+    if (t.cortes?.length) return this.contarOsCortes(t, caminhos);
+    if (t.fala) return this.contarAFala(t);
     const um = caminhos.length === 1, n = cenas.length, desenhei = n ? ` ${n === 1 ? 'A cena que eu desenhei também ficou' : `As ${n} cenas que eu desenhei também ficaram`} em Imagens.` : '', fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(oQueSai(t))} ficou ${ehFeminino(oQueSai(t)) ? 'pronta' : 'pronto'}`;
     const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(oQueSai(t))]}.${desenhei}${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
     if (t.daTela) return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: false, tom: 'ok' });
@@ -177,6 +209,22 @@ export class Estudio {
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: true, tom: 'ok' });
   }
 
+  private async contarOsCortes(t: TrabalhoDoEstudio, caminhos: string[]): Promise<void> {
+    const pronto = quantosCortes(caminhos.length), fim = t.agora ? ` ${t.agora}` : '';
+    if (!t.daTela) {
+      const fotos = (await Promise.all(caminhos.map((c) => this.foto(c).catch(() => null)))).filter((f) => f !== null);
+      this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${pronto}: ${t.titulo}\n\n${contarCortes(t)}${fim && `\n\n${t.agora}`}`, fala: ' ' });
+      if (fotos.length) this.o.emitir({ tipo: 'fotos', id: t.id, fotos });
+    }
+    this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: `${pronto}. ${caminhos.length === 1 ? 'Está' : 'Estão'} na pasta Menoli, dentro de Vídeos.${fim}`, falar: !t.daTela, tom: 'ok' });
+  }
+
+  private contarAFala(t: TrabalhoDoEstudio): void {
+    const fala = t.fala!, pronto = ficouPronto(fala);
+    if (!t.daTela) this.o.emitir({ tipo: 'resposta', id: t.id, texto: [pronto, contarFala(fala), t.agora].filter(Boolean).join('\n\n'), fala: ' ' });
+    this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: `${pronto}.${t.agora ? ` ${t.agora}` : ''}`, falar: !t.daTela, tom: 'ok' });
+  }
+
   /** Uma janela que passa vídeo para MP4 acabou de abrir. */
   janelaAbriu(): void { this.trabalho.janelaAbriu(); }
 
@@ -184,6 +232,7 @@ export class Estudio {
   async atender(m: Pedido): Promise<void> {
     const e = this.trabalho;
     if (m.fazer === 'olhar') return e.olhar();
+    if (m.fazer === 'esquecer') { await this.escutas.esquecer(); return e.olhar(); }
     if (m.fazer === 'abrir' || m.fazer === 'pasta') {
       const caminho = e.caminhoDe(String(m.id));
       if (!caminho || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais esse arquivo.');
@@ -227,6 +276,27 @@ export class Estudio {
     return { modelo: m.id, estilo: typeof c.estilo === 'string' ? c.estilo.trim().slice(0, MAX_ESTILO) : '', ...(quantas > 0 ? { quantas } : {}) };
   }
 
+  private videoDaTela(cru: unknown): string {
+    const caminho = typeof cru === 'string' ? this.trabalho.caminhoDe(cru) : undefined;
+    if (!caminho || !VIDEOS.includes(extname(caminho).toLowerCase()) || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais esse vídeo. Escolha de novo.');
+    return caminho;
+  }
+  private falaDaTela(cru: unknown): PedidoDeFala {
+    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de), fazer = c.fazer === 'legenda' || c.fazer === 'achar' ? c.fazer : 'publicar', procura = typeof c.procura === 'string' ? c.procura.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+    const idiomas = fazer === 'achar' || !Array.isArray(c.idiomas) ? [] : IDIOMAS.map(([id]) => id).filter((id) => (c.idiomas as unknown[]).includes(id)).slice(0, MAX_IDIOMAS);
+    if (fazer === 'achar' && !procura) throw new ErroFerramenta('Escreva o que eu procuro no vídeo.');
+    return { fazer, caminho, nome: basename(caminho), idiomas, ...(fazer === 'achar' ? { procura } : {}) };
+  }
+  private cortesDaTela(cru: unknown): PedidoDeCortes {
+    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de), escrito = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const t = c.trecho ? Object(c.trecho) as Record<string, unknown> : null, de = t && lerHora(escrito(t.de, 20)), ate = t && lerHora(escrito(t.ate, 20)), titulo = escrito(c.titulo, 100), assunto = escrito(c.assunto, 500);
+    if (t && (de === null || ate === null)) throw new ErroFerramenta('Escreva o começo e o fim do trecho, como 3:20 e 4:10.');
+    if (t && ate! <= de!) throw new ErroFerramenta('O fim do trecho precisa vir depois do começo.');
+    if (t && ate! - de! > MAX_TRECHO_S) throw new ErroFerramenta(`Um corte vai até ${MAX_TRECHO_S / 60} minutos.`);
+    if (!t && !this.o.ia()) throw new ErroFerramenta('Para escolher os melhores momentos eu preciso de uma IA ligada, em Configurações. Sem ela, diga o trecho.');
+    return { caminho, quantos: t ? 1 : Math.min(MAX_CORTES, Math.max(1, Math.trunc(Number(c.quantos)) || CORTES_DE_COSTUME)), quadro: lerQuadro(c.quadro), ...(t ? { de: de!, ate: ate!, ...(titulo ? { titulo } : {}) } : assunto ? { assunto } : {}), ...(c.comPausas === true ? { comPausas: true as const } : {}) };
+  }
+
   private async criarDaTela(cru: unknown): Promise<void> {
     const p = Object(cru) as Record<string, unknown>;
     const fazer = FAZERES.find((x) => x === p.fazer);
@@ -235,6 +305,16 @@ export class Estudio {
       if (!texto) throw new ErroFerramenta('Escreva ou cole o que eu vou narrar.');
       const vozes = Array.isArray(p.vozes) ? p.vozes.slice(0, MAX_PESSOAS).map((v) => (typeof v === 'number' ? v : null)) : [];
       this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, vozes, ...(p.trilha ? { trilha: this.trilhaDaTela(p.trilha) } : {}), ...(p.filme === true ? { filme: true as const, ...(p.cenas ? { cenas: this.cenasDaTela(p.cenas) } : { fundos: this.fundosDaTela(p.fundos) }) } : {}) });
+      return;
+    }
+    if (fazer === 'cortes') {
+      const cortes = this.cortesDaTela(p.cortes);
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'escuta', titulo: `${cortes.quantos === 1 ? 'Corte' : `${cortes.quantos} cortes`} de ${basename(cortes.caminho)}`, descricao: '', forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, cortes });
+      return;
+    }
+    if (fazer === 'fala') {
+      const fala = this.falaDaTela(p.fala);
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'escuta', titulo: tituloDaFala(fala), descricao: '', forma: 'deitada', quantas: 1, fala });
       return;
     }
     const modelo = modeloDoEstudio(String(p.modelo));

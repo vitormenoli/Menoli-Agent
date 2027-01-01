@@ -204,6 +204,7 @@ import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
 import { MAX_FILME_BYTES } from '../nucleo/filmagem';
 import { MusicasDoPc } from './musicas';
+import { VideosDoPc } from './videos';
 import { amostras, vozesProntas } from '../nucleo/narracao';
 import { comoSeFala } from '../nucleo/porExtenso';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, vozLeveParecida, VOZES, type PacoteId } from '../nucleo/vozes';
@@ -649,8 +650,8 @@ export class Aplicativo {
       pedirATela: (m, foram) => {
         if (m.tipo === 'soltar_midia') { this.emitir(m); return true; }
         const abertas = [...this.clientes].filter((c) => c.readyState === c.OPEN && !foram?.has(c)).reverse();
-        // Vídeo para MP4: primeiro quem disse que sabe, depois quem não disse nada.
-        const janela = m.emMp4 || m.filmar ? abertas.find((c) => this.sabeMp4.get(c)) ?? abertas.find((c) => this.sabeMp4.get(c) === undefined) : abertas[0];
+        // Primeiro a janela que disse que faz MP4. As do Menoli sempre dizem se fazem ou não; quem não disse nada pode nem ser janela, e esperar por ela custa um minuto e meio.
+        const janela = abertas.find((c) => this.sabeMp4.get(c)) ?? (m.emMp4 || m.filmar || m.recortar ? undefined : abertas.find((c) => this.sabeMp4.has(c))) ?? abertas.find((c) => !this.sabeMp4.has(c));
         if (janela) foram?.add(janela);
         janela?.send(JSON.stringify(m));
         return janela !== undefined;
@@ -685,9 +686,10 @@ export class Aplicativo {
         podeUsar: (voz) => this.vozEstudio.podeUsar(voz), dizer: (texto, voz, sinal) => this.dizer(texto, voz, sinal),
         ouvir: async (som, sinal, andou) => (vozesInstaladas(pastaVozes()) ? ouvirPalavras(som, () => this.motor.transcrever(), sinal, andou) : []), ler: (a, { sinal }) => lerPeloNome(a, deposito.ler().config, sinal, 'narra o'), ...o.narrar,
       },
-      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, musicas: new MusicasDoPc(lugares), imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
+      podeGuardar: () => deposito.ler().config.guardarConversas && !this.assistente.temporaria && this.semCensura.estado === 'desligado',
+      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, musicas: new MusicasDoPc(lugares), videos: new VideosDoPc(lugares), temEscuta: () => vozesInstaladas(pastaVozes()), imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),
-      ia: () => { const id = this.semCensura.estado === 'ligado' ? SEM_CENSURA : deposito.ler().config.cerebro; try { return id === 'comandos' ? null : this.iaDoClique(id, 'traduzir').ia; } catch { return null; } },
+      ia: () => this.iaDaVez()?.ia ?? null, iaDeFora: () => this.iaDaVez()?.nuvem === true,
       placa: { liberar: (mb) => this.liberarAPlaca(mb), devolver: () => this.vozEstudio.reservar(false) }, ...(o.estudio ? { motor: o.estudio } : {}),
     });
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'), o.imprimir);
@@ -1592,6 +1594,8 @@ export class Aplicativo {
   }
 
   /** A IA que a tela mostrou antes do clique, para ler um texto sem ferramenta nenhuma. O modo sem censura promete que nada sai deste PC. */
+  /** A que a pessoa está usando, para um trabalho que não é da conversa. */
+  private iaDaVez(): { ia: Provedor; nuvem: boolean } | null { const id = this.semCensura.estado === 'ligado' ? SEM_CENSURA : this.o.deposito.ler().config.cerebro; try { return id === 'comandos' ? null : this.iaDoClique(id, 'traduzir'); } catch { return null; } }
   private iaDoClique(para: string, oque: 'resumir' | 'traduzir'): { ia: Provedor; nuvem: boolean } {
     const { deposito } = this.o;
     const separado = this.semCensura.estado === 'ligado';

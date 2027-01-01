@@ -1,45 +1,24 @@
-import { readdir, stat } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { normalizar } from '../nucleo/texto';
 import { EH_MUSICA, MAX_MUSICA_BYTES } from '../nucleo/trilha';
 import type { Acesso, Lugares } from './lugares';
+import { doMaisNovo, passear, type Achado } from './passear';
 
 /** As músicas que a pessoa tem no computador, para tocar atrás de uma narração. */
-export interface MusicaDoPc { caminho: string; nome: string }
+export type MusicaDoPc = Achado;
 /** O que o Menoli gravou falando não é música. */
 const FALADO = /^Narração \d{4}-\d{2}-\d{2} /, DELE = /^Música \d{4}-\d{2}-\d{2} .*\.wav$/;
-/** Uma coleção enorme não pode segurar a tela. */
-const MAX_OLHADOS = 4000, MAX_FUNDO = 4, NO_MENU = 60;
+const NO_MENU = 60;
 
 export class MusicasDoPc {
   constructor(private readonly lugares: Lugares) {}
 
-  private async todas(acesso: Acesso): Promise<MusicaDoPc[]> {
-    const r: MusicaDoPc[] = [];
-    let olhados = 0;
-    const descer = async (pasta: string, niveis: number): Promise<void> => {
-      if (this.lugares.fechado(pasta)) return;
-      const itens = await readdir(pasta, { withFileTypes: true }).catch(() => []);
-      for (const i of itens) {
-        if (++olhados > MAX_OLHADOS) return;
-        const nome = i.name.normalize('NFC');
-        if (nome.startsWith('.')) continue;
-        if (i.isDirectory()) { if (niveis > 1) await descer(join(pasta, i.name), niveis - 1); } else if (i.isFile() && EH_MUSICA.test(nome) && !FALADO.test(nome)) r.push({ caminho: join(pasta, i.name), nome });
-      }
-    };
-    const casa = new Map((await this.lugares.deCostume()).map((l) => [l.nome, l.caminho]));
-    for (const [nome, niveis] of [['Músicas', MAX_FUNDO], ['Downloads', 2], ['Área de Trabalho', 1]] as const) { const p = casa.get(nome); if (p) await descer(p, niveis); }
-    // Só entra o que ele já pode abrir.
-    const podem = await Promise.all(r.map(async (m) => (acesso.acessoArquivos === 'pc' ? !this.lugares.fechado(m.caminho) : this.lugares.conferir(m.caminho, acesso).then(() => true, () => false))));
-    return r.filter((_, i) => podem[i]);
-  }
+  private readonly todas = (acesso: Acesso): Promise<MusicaDoPc[]> => passear(this.lugares, acesso, [['Músicas', 4], ['Downloads', 2], ['Área de Trabalho', 1]], (nome) => EH_MUSICA.test(nome) && !FALADO.test(nome));
 
   /** Da mais nova para a mais antiga. */
-  async listar(acesso: Acesso): Promise<MusicaDoPc[]> {
-    const todas = await this.todas(acesso), quando = await Promise.all(todas.map((m) => stat(m.caminho).then((s) => (s.size && s.size <= MAX_MUSICA_BYTES ? s.mtimeMs : 0), () => 0)));
-    return todas.map((m, i) => ({ m, quando: quando[i]! })).filter((x) => x.quando).sort((a, b) => b.quando - a.quando).slice(0, NO_MENU).map((x) => x.m);
-  }
+  async listar(acesso: Acesso): Promise<MusicaDoPc[]> { return doMaisNovo(await this.todas(acesso), NO_MENU, MAX_MUSICA_BYTES); }
 
   /** "chuva.mp3", "chuva", um caminho inteiro. Vazio: a última que o Menoli criou. */
   async achar(qual: string, acesso: Acesso): Promise<MusicaDoPc> {

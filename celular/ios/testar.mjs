@@ -186,22 +186,31 @@ await teste('as configurações cabem na tela', async () => {
 
 await teste('um lembrete chega com o Menoli fechado', async () => {
   igual((await pedir('teste_avisos_mudos')).ok, true);
+  // Em uma máquina ocupada, fechar o aplicativo já levou mais de meio minuto. Aí o aviso toca com ele aberto, e a tentativa não vale: vai outra, com mais folga.
+  for (const folga of [20_000, 90_000]) {
+    const agora = Date.now(), texto = `Beber água em ${folga / 1000} segundos`;
+    igual(await pedir('avisos', { lista: [{ id: 'l-x', quando: agora + folga, titulo: 'Menoli', texto }] }), { ok: null });
+    simctl('terminate', eu.udid, APP);
+    const aTempo = Date.now() < agora + folga - 2_000;
+    if (aTempo) await dormir(Math.max(0, agora + folga + 3_000 - Date.now()));
+    // Aberto de novo em qualquer caso: sem ele, todos os testes seguintes falhariam juntos.
+    await abrir();
+    if (aTempo) return ate('a notificação aparecer', async () => (await pedir('teste_mostrados')).ok.includes(texto), 20_000);
+  }
+  throw new Error('O Menoli demorou demais para fechar nas duas vezes, e este teste não valeu.');
+});
+
+await teste('os lembretes que repetem ficam marcados na hora certa', async () => {
   const agora = Date.now();
   const daqui = (dias) => { const d = new Date(agora); d.setDate(d.getDate() + dias); return d.getTime() + 60_000; };
   igual(await pedir('avisos', { lista: [
-    { id: 'l-x', quando: agora + 20_000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-hoje', quando: daqui(0), titulo: 'Rotina', texto: 'Toque', repetir: 'diario' },
+    { id: 'l-x', quando: agora + 3_600_000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-hoje', quando: daqui(0), titulo: 'Rotina', texto: 'Toque', repetir: 'diario' },
     { id: 'r-semana', quando: daqui(3), titulo: 'Rotina', texto: 'Toque', repetir: 'semanal' }, { id: 'r-depois', quando: daqui(5), titulo: 'Rotina', texto: 'Toque', repetir: 'diario' },
   ] }), { ok: null });
   const marcados = Object.fromEntries((await pedir('teste_marcados')).ok.map((m) => [m.id, m]));
   igual(Object.keys(marcados).sort(), ['l-x', 'r-depois', 'r-hoje', 'r-semana']);
   igual([marcados['r-hoje'].repete, marcados['r-semana'].repete, marcados['r-depois'].repete], [true, true, false]);
   verdade(Math.abs(marcados['r-semana'].quando - daqui(3)) < 61_000 && Math.abs(marcados['r-depois'].quando - daqui(5)) < 61_000, `Hora errada: ${JSON.stringify(marcados)}`);
-  simctl('terminate', eu.udid, APP);
-  // Com o Menoli ainda aberto na hora do aviso, quem fala é ele, e o iPhone não mostra nada.
-  verdade(Date.now() < agora + 18_000, 'O Menoli demorou demais para fechar, e este teste não valeu.');
-  await dormir(Math.max(0, agora + 23_000 - Date.now()));
-  await abrir();
-  await ate('a notificação aparecer', async () => (await pedir('teste_mostrados')).ok.includes('Beber água agora'), 20_000);
 });
 
 await teste('fala com a voz do iPhone', async () => {

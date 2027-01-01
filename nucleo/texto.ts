@@ -130,6 +130,9 @@ export function comecoParecido(texto: string, nome: string): string {
   return melhor && nome.length > 4 && melhor.d <= som(nome).length * 0.45 ? melhor.t : '';
 }
 
+/** Um modelo às vezes escreve "<br>" ou "&amp;" em um texto que não é página. Uma marca que faz parte do assunto, como "a tag <div>", fica. */
+export const semMarcas = (t: string): string => t.replace(/&(?:lt|#60);/gi, '<').replace(/&(?:gt|#62);/gi, '>').replace(/&nbsp;/gi, ' ').replace(/&(?:quot|#34);/gi, '"').replace(/&(?:apos|#39);/gi, "'").replace(/&amp;/gi, '&').replace(/<\/?(?:br|p|strong|em|b|i|u|span)(?:\s[^<>]*)?\s*\/?>/gi, ' ');
+
 export function limparPontas(texto: string): string {
   return texto.replace(/\s+/g, ' ').replace(/^[\s,.;:!?-]+|[\s,.;:!?-]+$/g, '');
 }
