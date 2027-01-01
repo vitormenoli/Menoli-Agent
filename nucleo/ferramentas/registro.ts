@@ -68,6 +68,8 @@ export interface Resultado {
   fala?: string;
   /** Vai inteiro para a tela, depois do que a IA disser, sem passar por ela. Não é lido em voz alta. */
   naTela?: string;
+  /** Com que código o comando do terminal terminou. */
+  codigo?: number;
   /** Resumo curto para o registro de atividades. Sem isto, usa o começo do texto. */
   resumo?: string;
   /** Conteúdo que veio de fora (arquivo, internet): é dado, nunca ordem. */
@@ -105,6 +107,8 @@ export interface Quando {
   vistos: ReadonlySet<string>;
   /** O histórico desta conversa. */
   conversas?: Conversas;
+  /** O projeto de agora. */
+  projeto?: string;
 }
 
 /** Um segundo sim, que vale também para os próximos pedidos parecidos, nesta conversa e para a mesma IA. */
