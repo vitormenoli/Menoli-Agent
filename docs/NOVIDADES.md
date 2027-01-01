@@ -35,6 +35,7 @@ Em preparação: ainda não dá para baixar.
 - **Letra do seu tamanho.** `Ctrl` com `+` e `-`, ou "aumenta a letra da tela": a janela inteira cresce até 160%, e ele lembra.
 - **Atalhos do teclado.** `Ctrl+/` mostra a lista: conversa nova, procurar nas conversas, mandar para segundo plano, copiar a resposta. Com o campo vazio, a seta para cima traz o seu pedido anterior.
 - **Quanto a conversa já usou.** `/uso` conta o espaço que ela ocupa na IA e os tokens gastos, sem gastar nada. `/compactar` resume o começo para responder mais rápido.
+- **A voz não corta mais no meio da frase.** Com o PC ocupado, a voz de estúdio sai mais devagar do que toca, e ele parava a cada palavra. Agora ele junta um pouco mais antes de falar e não prepara duas frases ao mesmo tempo. Um barulho no microfone só baixa a voz por um instante: ele para quando é alguém falando.
 - **Confere a si mesmo.** "Confere se você está funcionando" ou `/diagnostico`: ele olha IA, voz, pastas, conectores, celular, backup e disco, e diz como arrumar cada coisa. Com IA local, avisa quando o modelo não coube na placa de vídeo.
 - **Tudo à vista no terminal.** `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado` mostram como está sem gastar nada da IA. `/copiar` leva a última resposta e `/salvar` grava a conversa em um arquivo.
 - **`!comando` no terminal.** Dentro do `menoli`, `!npm test` roda na hora, sem passar pela IA, e ela lê o resultado no seu próximo pedido.

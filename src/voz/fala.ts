@@ -3,6 +3,7 @@ import type { ConfigVoz } from '../../nucleo/tipos';
 import { TEXTO_REFERENCIA } from '../../nucleo/vozes';
 import { audio, nivel } from './audio';
 import { AjusteDeSom } from './tom';
+import { aprenderEspera, Chegada, duracaoDaFala, esperaDaFrase } from './reserva';
 import { VELOCIDADE } from '../../nucleo/ajustes';
 
 const LIMITE = 900;
@@ -25,6 +26,9 @@ class SemVozNoServidor extends Error {}
 /** Entrega um texto longo aos poucos, para a voz não precisar dele inteiro na fila. */
 export interface FonteDeLeitura { proxima(): string | null; comecou(): void; acabou(): void; calou(): void }
 
+/** Com o barulho de alguém começando a falar, ele baixa a voz antes de decidir se para. */
+const VOZ_BAIXA = 0.3;
+
 interface Frase { texto: string; lida?: true; som?: Promise<Som>; corte?: AbortController }
 
 /** Fala frase por frase, para começar antes de a resposta inteira chegar. */
@@ -40,6 +44,10 @@ export class Falante {
   private pausado = false;
   private aoPausar: (() => void) | null = null;
   private aoRetomar: (() => void) | null = null;
+  private aoVolume: ((n: number) => void) | null = null;
+  private baixa = false;
+  /** A frase que está tocando agora. */
+  private atual: Som | null = null;
 
   constructor(private readonly b: Boca) {}
 
@@ -54,7 +62,15 @@ export class Falante {
     this.aoPausar?.();
   }
 
+  /** Continua falando, mais baixo. */
+  abaixar(): void {
+    if (!this.podePausar || this.baixa) return;
+    this.baixa = true;
+    this.aoVolume?.(VOZ_BAIXA);
+  }
+
   retomar(): void {
+    if (this.baixa) { this.baixa = false; this.aoVolume?.(1); }
     if (!this.pausado) return;
     this.pausado = false;
     this.aoRetomar?.();
@@ -114,9 +130,12 @@ export class Falante {
     this.fila.forEach((f) => f.corte?.abort());
     this.fila = [];
     this.pausado = false;
+    this.baixa = false;
     this.sobra = '';
     this.parada?.();
     this.parada = null;
+    this.atual = null;
+    this.aoVolume = null;
     this.aoPausar = null;
     this.aoRetomar?.();
     this.aoRetomar = null;
@@ -205,10 +224,15 @@ export class Falante {
     });
   }
 
-  /** Pede a próxima frase enquanto a atual toca, para não ficar um buraco entre elas. */
+  /**
+   * Pede a próxima frase enquanto a atual toca, para não ficar um buraco entre elas.
+   * A voz feita neste PC espera a atual ficar pronta: duas ao mesmo tempo dividem a placa, e a que está tocando engasga.
+   */
   private adiantar(): void {
     const f = this.fila[0];
-    if (f && !f.som && porArquivo(this.b.cfg())) this.gerar(f).catch(() => undefined);
+    const c = this.b.cfg();
+    if (!f || f.som || !porArquivo(c) || c?.falar !== 'google' && !this.atual?.completo) return;
+    this.gerar(f).catch(() => undefined);
   }
 
   private gerar(f: Frase): Promise<Som> {
@@ -221,15 +245,19 @@ export class Falante {
   private async local(f: Frase): Promise<void> {
     const g = this.geracao;
     this.parada = () => f.corte?.abort();
+    this.atual = null;
     const som = await (f.som ?? this.gerar(f));
     if (g !== this.geracao) return;
+    this.atual = som;
+    som.aoCompletar = () => { if (this.atual === som) this.adiantar(); };
     if (this.pausado) await new Promise<void>((ok) => { this.aoRetomar = ok; });
     if (g !== this.geracao) return;
     this.adiantar();
     await new Promise<void>((ok, falha) => {
-      const t = tocarSom(som, (e) => { this.aoPausar = null; this.aoRetomar = null; if (e) falha(e); else ok(); }, this.b.cfg()?.volume);
+      const t = tocarSom(som, (e) => { this.aoPausar = null; this.aoRetomar = null; this.aoVolume = null; if (e) falha(e); else ok(); }, this.b.cfg()?.volume, this.baixa ? VOZ_BAIXA : 1);
       this.aoPausar = t.pausar;
       this.aoRetomar = t.retomar;
+      this.aoVolume = t.mudarVolume;
       this.parada = () => { f.corte?.abort(); t.parar(); };
     });
   }
@@ -251,15 +279,13 @@ function inteiro(b: AudioBuffer, ajuste: AjusteDeSom | null): Som {
   return som;
 }
 
-const RESERVA_S = 0.12;
-
 /** Toca um som que ainda pode estar chegando, com pausa e volta. */
-export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pausar(): void; retomar(): void; parar(): void } {
+export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1, parte = 1): { pausar(): void; retomar(): void; parar(): void; /** Parte do volume escolhido, de 0 a 1. */ mudarVolume(parte: number): void } {
   const ctx = audio();
   const medidor = ctx.createAnalyser();
   medidor.fftSize = 512;
   const ganho = ctx.createGain();
-  ganho.gain.value = volume;
+  ganho.gain.value = volume * parte;
   medidor.connect(ganho);
   let limite: DynamicsCompressorNode | null = null;
   if (volume > 1) {
@@ -275,9 +301,12 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pa
   let livre = 0;
   let vivo = true;
   let parado = false;
+  let engasgos = 0;
+  let relogio: ReturnType<typeof setTimeout> | undefined;
   const fim = (e?: Error) => {
     if (!vivo) return;
     vivo = false;
+    clearTimeout(relogio);
     som.aoChegar = null;
     soltar();
     medidor.disconnect();
@@ -289,8 +318,11 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pa
   const agendar = () => {
     if (!vivo || parado) return;
     const falta = som.n - agendado;
-    // Começar com um pouco guardado evita engasgo se o próximo pedaço atrasar.
-    if (falta > 0 && (som.completo || trechos.length > 0 || falta >= som.taxa * RESERVA_S)) {
+    // Começar com um pouco guardado evita engasgo se o próximo pedaço atrasar. Se a voz vem devagar, guarda mais.
+    const espera = agendado || som.completo ? 0 : som.chegada.inicio + som.espera - performance.now() / 1000;
+    clearTimeout(relogio);
+    if (espera > 0) relogio = setTimeout(agendar, espera * 1000 + 1);
+    else if (falta > 0 && (som.completo || trechos.length > 0 || falta >= som.taxa * som.chegada.reserva(engasgos, som.previsto))) {
       const b = ctx.createBuffer(1, falta, som.taxa);
       b.copyToChannel(som.dados.subarray(agendado, som.n) as Float32Array<ArrayBuffer>, 0);
       const fonte = ctx.createBufferSource();
@@ -300,6 +332,7 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pa
       const t = { fonte, em, de: agendado, n: falta };
       fonte.onended = () => {
         trechos = trechos.filter((x) => x !== t);
+        if (!trechos.length && !som.completo && agendado >= som.n) engasgos++;
         agendar();
       };
       fonte.start(em);
@@ -330,6 +363,7 @@ export function tocarSom(som: Som, aoFim: (e?: Error) => void, volume = 1): { pa
     },
     retomar: () => { if (!parado) return; parado = false; livre = 0; agendar(); },
     parar: () => fim(),
+    mudarVolume: (p) => { ganho.gain.cancelScheduledValues(ctx.currentTime); ganho.gain.setTargetAtTime(volume * p, ctx.currentTime, 0.04); },
   };
 }
 
@@ -340,6 +374,12 @@ export class Som {
   completo = false;
   erro: Error | undefined;
   aoChegar: (() => void) | null = null;
+  aoCompletar: (() => void) | null = null;
+  readonly chegada = new Chegada();
+  /** Segundos entre o primeiro pedaço e começar a tocar. */
+  espera = 0;
+  /** Duração da frase inteira, estimada pelo texto. */
+  previsto = 0;
   constructor(readonly taxa: number, inteiro?: Float32Array, private readonly ajuste: AjusteDeSom | null = null) {
     this.dados = inteiro ?? new Float32Array(taxa * 10);
     if (inteiro) { this.n = inteiro.length; this.completo = true; }
@@ -355,10 +395,11 @@ export class Som {
     if (this.n + p.length > this.dados.length) { const maior = new Float32Array(Math.max(this.dados.length * 2, this.n + p.length)); maior.set(this.dados.subarray(0, this.n)); this.dados = maior; }
     this.dados.set(p, this.n);
     this.n += p.length;
+    this.chegada.chegou(p.length / this.taxa, performance.now() / 1000);
     this.aoChegar?.();
   }
 
-  acabar(erro?: Error): void { if (this.ajuste) this.guardar(this.ajuste.terminar()); this.erro = erro; this.completo = true; this.aoChegar?.(); }
+  acabar(erro?: Error): void { if (this.ajuste) this.guardar(this.ajuste.terminar()); this.erro = erro; this.completo = true; this.aoChegar?.(); this.aoCompletar?.(); }
 }
 
 /** O tom muda aqui na página. A velocidade também, quando a voz não sabe fazer isso sozinha. */
@@ -372,6 +413,8 @@ export async function pedirFala(token: string, texto: string, c: ConfigVoz | nul
   const ajuste = (t: number) => (c ? new AjusteDeSom(t, c.tom, r.headers.get('x-ritmo') ? c.velocidade / VELOCIDADE.normal : 1) : null);
   if (!taxa || !r.body) { const b = await audio().decodeAudioData(await r.arrayBuffer()); return inteiro(b, ajuste(b.sampleRate)); }
   const som = new Som(taxa, undefined, ajuste(taxa));
+  som.previsto = duracaoDaFala(texto, (c?.velocidade ?? VELOCIDADE.normal) / VELOCIDADE.normal);
+  som.espera = esperaDaFrase(som.previsto);
   void receber(r.body.getReader(), som);
   return som;
 }
@@ -382,7 +425,7 @@ async function receber(leitor: ReadableStreamDefaultReader<Uint8Array>, som: Som
   try {
     for (;;) {
       const { done, value } = await leitor.read();
-      if (done) return som.acabar();
+      if (done) { som.acabar(); return aprenderEspera(som.chegada); }
       const tudo = new Uint8Array(sobra.length + value.length);
       tudo.set(sobra); tudo.set(value, sobra.length);
       const par = tudo.length & ~1;

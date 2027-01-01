@@ -385,3 +385,42 @@ describe('ditado', () => {
     sempre(true); await respiro();
   });
 });
+
+describe('barulho enquanto ele fala', () => {
+  const montar = () => {
+    vi.useFakeTimers();
+    const c = controle as unknown as { daEscuta(m: DaEscuta): void; ajustarDetector(f: boolean): void; falante: { readonly podePausar: boolean; readonly falando: boolean; pausar(): void; abaixar(): void; retomar(): void; calar(): void; dito: string } };
+    c.ajustarDetector(true);
+    vi.spyOn(c.falante, 'podePausar', 'get').mockReturnValue(true);
+    vi.spyOn(c.falante, 'falando', 'get').mockReturnValue(true);
+    c.falante.dito = 'Achei três arquivos que usam o endereço antigo do servidor.';
+    const feito: string[] = [];
+    for (const n of ['pausar', 'abaixar', 'retomar', 'calar'] as const) vi.spyOn(c.falante, n).mockImplementation(() => { feito.push(n); });
+    return { c, feito };
+  };
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  it('um estalo só baixa a voz', () => {
+    const { c, feito } = montar();
+    c.daEscuta({ tipo: 'comecou' });
+    vi.advanceTimersByTime(300);
+    c.daEscuta({ tipo: 'descartada' });
+    vi.advanceTimersByTime(40_000);
+    expect(feito).toEqual(['abaixar', 'retomar']);
+  });
+  it('quem continua falando faz ele parar, e a própria voz voltando pelo microfone só faz isso uma vez', () => {
+    const { c, feito } = montar();
+    const eco = () => { c.daEscuta({ tipo: 'comecou' }); vi.advanceTimersByTime(2000); c.daEscuta({ tipo: 'fala', texto: 'três arquivos que usam o endereço antigo', volume: 0.1, ms: 1 } as DaEscuta); };
+    eco();
+    expect(feito).toEqual(['abaixar', 'pausar', 'retomar']);
+    eco(); eco(); eco();
+    expect(feito.filter((x) => x === 'pausar')).toHaveLength(1);
+    expect(feito.filter((x) => x === 'abaixar')).toHaveLength(2);
+  });
+  it('depois dos alarmes, a fala de verdade ainda interrompe', () => {
+    const { c, feito } = montar();
+    for (let i = 0; i < 3; i++) { c.daEscuta({ tipo: 'comecou' }); c.daEscuta({ tipo: 'descartada' }); }
+    c.daEscuta({ tipo: 'comecou' });
+    c.daEscuta({ tipo: 'fala', texto: 'espera, não é essa pasta que eu falei', volume: 0.1, ms: 1 } as DaEscuta);
+    expect(feito.at(-1)).toBe('calar');
+  });
+});
