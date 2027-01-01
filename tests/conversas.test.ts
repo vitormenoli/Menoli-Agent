@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { interpretarAjuste } from '../nucleo/ajustes';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
-import { Conversas, emTexto, lerConversa, nomeDeArquivo, paraAIa, PrateleiraNaMemoria, tituloDe, type FalaGuardada } from '../nucleo/conversas';
+import { Conversas, emTexto, lerConversa, nomeDeArquivo, paraAIa, paraATela, PrateleiraNaMemoria, tituloDe, type FalaGuardada } from '../nucleo/conversas';
 import { Deposito } from '../nucleo/deposito';
 import { ferramentasDeConversas } from '../nucleo/ferramentas/conversas';
 import { ferramentasDoDia } from '../nucleo/ferramentas/dia';
@@ -51,6 +51,20 @@ describe('o histórico', () => {
     expect(await conversas.listar({ busca: 'laranja' })).toMatchObject([{ id: site, trecho: expect.stringContaining('laranja') as string }]);
     expect(await conversas.listar({ busca: 'cenoura laranja' })).toEqual([]);
     expect(await conversas.listar({ busca: 'bolo', dia: '2026-12-29' })).toEqual([]);
+  });
+
+  it('o texto que é só da IA volta para ela, e não aparece na tela, na cópia nem na busca', async () => {
+    conversas.anotar({ ...par('cria uma imagem de um farol', 'Pronto, criei a imagem.'), paraIa: 'Feito. Não descreva como ficou. Chave sk-abcdEFGH1234567890abcdEFGH12.' });
+    await conversas.assentar();
+    const id = conversas.aberta!.id, c = (await new Conversas(lugar, () => true).abrir(id))!;
+    expect(c.falas[1]).toMatchObject({ texto: 'Pronto, criei a imagem.', paraIa: expect.stringContaining('Não descreva') as string });
+    expect(JSON.stringify(c)).not.toContain('abcdEFGH');
+    expect(paraAIa(c, 5)[1]!).toMatchObject({ texto: expect.stringContaining('Não descreva') as string });
+    expect(JSON.stringify(paraATela(c.falas))).not.toContain('descreva');
+    expect(emTexto(c, 'Menoli')).not.toContain('descreva');
+    expect(await conversas.listar({ busca: 'descreva' })).toEqual([]);
+    conversas.anotar({ ...par('oi', 'Olá.'), paraIa: 'Olá.' });
+    expect(conversas.aberta!.falas[3]).not.toHaveProperty('paraIa');
   });
 
   it('nunca guarda chave de acesso, nem os anexos', async () => {
