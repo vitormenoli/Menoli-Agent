@@ -16,9 +16,12 @@ export class VideosDoPc {
 
   async listar(acesso: Acesso): Promise<Achado[]> { return doMaisNovo(await passear(this.lugares, acesso, [['Vídeos', 3], ['Downloads', 2], ['Área de Trabalho', 1]], (nome) => ehVideo(nome) && naoEhCorte(nome)), NO_MENU); }
 
+  /** O que já foi ouvido continua valendo só para o que ele ainda pode abrir. */
+  async pode(caminho: string, acesso: Acesso): Promise<boolean> { return this.lugares.conferir(caminho, acesso).then((r) => r.existe, () => false); }
+
   async achar(dito: string, acesso: Acesso): Promise<string> {
     const caminho = await acharMidia(this.lugares, dito, acesso, { serve: naoEhCorte });
-    if (!ehVideo(caminho)) throw new ErroFerramenta('Esse arquivo só tem som. Os cortes saem de um vídeo.');
+    if (!ehVideo(caminho)) throw new ErroFerramenta('Esse arquivo só tem som, e isto eu faço com um vídeo.');
     return caminho;
   }
 }

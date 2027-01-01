@@ -165,7 +165,7 @@ const NO_PC = new Set([
   'assistir_youtube', 'abrir_teleprompter', 'abrir_criado', 'abrir_arquivo', 'abrir_achado', 'buscar_arquivos', 'achar_por_assunto', 'listar_pasta', 'ler_arquivo', 'arquivos_grandes', 'arquivos_recentes', 'ver_imagem', 'assistir_video',
   'criar_arquivo', 'editar_arquivo', 'criar_pasta', 'mover_arquivo', 'copiar_arquivo', 'renomear_arquivo', 'organizar_arquivos', 'apagar_arquivo', 'editar_imagem', 'estudio', 'criar_som',
   'criar_objetivo', 'ver_objetivos', 'mudar_objetivo', 'ronda', 'o_que_aconteceu', 'adiantar_tarefa', 'trabalho_sozinho', 'anotar_valor', 'caderno', 'painel', 'criar_miniapp', 'miniapp',
-  'cortar_silencios', 'medir_silencios', 'fazer_cortes', 'parar_corte', 'marcar_gravacao', 'ver_marcas', 'criar_alarme', 'cronometro', 'rodar_rotina', 'parar_de_gravar', 'parar_de_ver', 'ver_limites', 'marcar_etapas', 'perguntar_com_opcoes',
+  'cortar_silencios', 'medir_silencios', 'fazer_cortes', 'fala_do_video', 'parar_corte', 'marcar_gravacao', 'ver_marcas', 'criar_alarme', 'cronometro', 'rodar_rotina', 'parar_de_gravar', 'parar_de_ver', 'ver_limites', 'marcar_etapas', 'perguntar_com_opcoes',
 ]);
 const NA_TELA_DO_PC = new Set(['ver_tela', 'usar_tela', 'usar_navegador', 'tirar_print']);
 

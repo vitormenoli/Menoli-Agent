@@ -136,6 +136,7 @@ describe('a ferramenta', () => {
     expect(m.pedir.mock.calls[0]![0].cortes).not.toHaveProperty('comPausas');
     expect(r).toMatchObject({ fala: 'O corte ficou pronto.', rastro: [{ fez: 'criou', caminho: '/v/Corte 1.mp4' }] });
     expect(r.texto).toBe('O corte ficou pronto, na pasta Menoli, dentro de Vídeos.\n\n**Oi** (de 0:12 a 0:40, fica com 25 s)\nd #x');
+    expect(r.naTela).toBe('**Oi** (de 0:12 a 0:40, fica com 25 s)\nd #x');
     expect(await r.desfazer!()).toContain('Lixeira');
     expect(m.lixeira).toHaveBeenCalledWith(['/v/Corte 1.mp4']);
     await m.rodar({ trecho: '3:20 a 4:10' });

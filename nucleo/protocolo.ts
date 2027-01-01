@@ -351,6 +351,8 @@ export type DoCliente =
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
   /** A tela do Estúdio. Baixar e apagar modelo só saem de um clique. */
   | { tipo: 'atelie'; fazer: 'olhar' }
+  /** Apaga o que ele guardou de cada vídeo que ouviu. */
+  | { tipo: 'atelie'; fazer: 'esquecer' }
   | { tipo: 'atelie'; fazer: 'baixar' | 'cancelar' | 'remover'; modelo: ModeloDoEstudioId; id?: undefined }
   | { tipo: 'atelie'; fazer: 'parar' | 'ja' | 'tirar' | 'abrir' | 'pasta'; id: string; modelo?: undefined }
   | { tipo: 'atelie'; fazer: 'criar'; pedido: PedidoDaTela }

@@ -16,6 +16,7 @@ import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
 import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe, type Palavra } from '../nucleo/filmagem';
 import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto, type Trecho } from '../nucleo/narracao';
+import { acharNaFala, emSrt, linhasDaLegenda, nomeDoIdioma, textoDosTextos, type Achada, type Linha, type PedidoDeFala, type Textos } from '../nucleo/falado';
 import { relogio, SEM_ESCUTA } from '../nucleo/midia';
 import type { Ouvida } from '../nucleo/ouvidas';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
@@ -111,6 +112,14 @@ export interface OpcoesDoEstudio {
   recortar?(caminho: string, recorte: Recorte, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null>;
   /** A IA em uso diz os melhores momentos do que foi dito. Nulo quando não há nenhuma. */
   acharMomentos?(frases: Frase[], quantos: number, assunto: string, sinal: AbortSignal, andou: (feito: number) => void): Promise<Momento[] | null>;
+  /** Nulo, nos três, quando não há nenhuma IA ligada. */
+  daFala?: {
+    textos(frases: Frase[], dura: number, sinal: AbortSignal, andou: (feito: number) => void): Promise<Textos> | null;
+    traduzir(linhas: Linha[], idioma: string, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ linhas: Linha[]; faltou: number }> | null;
+    procurar(frases: Frase[], procura: string, sinal: AbortSignal, andou: (feito: number) => void): Promise<Achada[]> | null;
+  };
+  /** De quantos vídeos ele guardou o que ouviu. */
+  ouvidos?(): Promise<number>;
   /** A escuta do PC já foi baixada. */
   temEscuta?(): boolean;
   /** Os vídeos da pessoa, do mais novo para o mais antigo. */
@@ -185,6 +194,7 @@ export class EstudioDoPc {
   private galeria: Criacao[] = [];
   private musicas: NonNullable<EstadoDoEstudio['musicas']> = [];
   private videos: NonNullable<EstadoDoEstudio['videos']> = [];
+  private ouvidos = 0;
   private trocando = false;
   private faltaMp4 = false;
   /** O endereço sorteado de cada arquivo. Sem ele, ninguém abre nada do disco por aqui. */
@@ -242,13 +252,13 @@ export class EstudioDoPc {
     return {
       existe: this.existe, maquina: this.maquina, pasta: this.o.pasta(), livre: this.livre, tempos: Object.fromEntries(QUEM_FAZ.flatMap((id) => { const f = this.frios[id], s = this.tempos[id] ?? (f && f.total / f.vezes); return s === undefined ? [] : [[id, s]]; })), aMais: Object.fromEntries(QUEM_FAZ.flatMap((id) => { const s = this.aMais(id); return s ? [[id, s]] : []; })), soFrios: QUEM_FAZ.filter((id) => this.frios[id] && this.tempos[id] === undefined), galeria: this.galeria,
       modelos: Object.fromEntries(TODOS_DO_ESTUDIO.map((m) => [m.id, this.instaladores[m.id].estado()])), trabalhos: this.vivos.map((v) => v.t),
-      ...(this.o.narrar ? { vozes: this.o.narrar.prontas().map(({ id, nome }) => ({ id, nome })), musicas: this.musicas } : {}), ...(this.o.recortar && this.o.videos ? { videos: this.videos, escuta: this.o.temEscuta?.() === true } : {}),
+      ...(this.o.narrar ? { vozes: this.o.narrar.prontas().map(({ id, nome }) => ({ id, nome })), musicas: this.musicas } : {}), ...(this.o.recortar && this.o.videos ? { videos: this.videos, escuta: this.o.temEscuta?.() === true, ouvidos: this.ouvidos } : {}),
     };
   }
 
   /** A tela abriu: mede a máquina, o disco e o que já foi criado. */
   async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria(), this.olharMusicas(), this.olharVideos()]); this.o.mudou(); void this.trocarPendentes(); }
-  private async olharVideos(): Promise<void> { this.videos = (await this.o.videos?.().catch(() => []) ?? []).map(({ caminho, nome }) => ({ id: this.enderecar(caminho), nome })); }
+  private async olharVideos(): Promise<void> { this.ouvidos = await this.o.ouvidos?.().catch(() => 0) ?? 0; this.videos = (await this.o.videos?.().catch(() => []) ?? []).map(({ caminho, nome }) => ({ id: this.enderecar(caminho), nome })); }
   private async olharMusicas(): Promise<void> { this.musicas = (await this.o.musicas?.().catch(() => []) ?? []).map(({ caminho, nome }) => ({ id: this.enderecar(caminho), nome })); }
   private async olharDisco(): Promise<void> {
     // A pasta pode ainda não existir. O disco dela, sim.
@@ -304,11 +314,11 @@ export class EstudioDoPc {
 
   /** Põe na fila. `colada`: a imagem de partida, quando ela não está em um arquivo. `descrever`: a descrição ainda vai chegar. */
   pedir(p: PedidoDoEstudio, { colada, descrever }: { colada?: Buffer; descrever?: () => Promise<string> } = {}): TrabalhoPedido {
-    const narra = p.modelo === 'vozes', corta = p.cortes !== undefined;
+    const narra = p.modelo === 'vozes', corta = p.cortes !== undefined || p.fala !== undefined;
     if (!this.existe && !narra && !corta) throw new ErroFerramenta('O Estúdio ainda não funciona neste sistema.');
-    const recusa = recusaDoEstudio(p.fazer, p.titulo, p.descricao, p.letra ?? '', p.cortes?.assunto ?? '', p.cortes?.titulo ?? '');
+    const recusa = recusaDoEstudio(p.fazer, p.titulo, p.descricao, p.letra ?? '', p.cortes?.assunto ?? '', p.cortes?.titulo ?? '', p.fala?.procura ?? '');
     if (recusa) throw new ErroFerramenta(recusa);
-    if (p.modelo === 'escuta') this.podeCortar(p.cortes);
+    if (p.modelo === 'escuta') { if (p.fala) this.podeOuvir(); else this.podeCortar(p.cortes); }
     else if (p.modelo === 'vozes') { if (!this.o.narrar?.prontas().length) throw new ErroFerramenta(SEM_VOZES); }
     else if (!this.instaladores[p.modelo].estado().instaladas) throw new ErroFerramenta(`O ${modeloDoEstudio(p.modelo)!.nome} ainda não foi baixado.`);
     if (p.cenas) {
@@ -404,6 +414,7 @@ export class EstudioDoPc {
     const recusa = recusaDoEstudio(v.p.fazer, v.p.descricao, v.p.letra ?? '');
     if (recusa) throw new ErroFerramenta(recusa);
     if (v.p.cortes) return this.cortar(v, v.p.cortes);
+    if (v.p.fala) return this.daFala(v, v.p.fala);
     if (v.p.modelo === 'vozes') return this.narrar(v);
     await this.medir();
     const m = modeloDoEstudio(v.p.modelo)!;
@@ -509,6 +520,65 @@ export class EstudioDoPc {
     }
     if (montados) { this.usados.set('escuta', Date.now()); await this.aprender('escuta', montando, montados); }
     if (naoSairam.length) faltas.push(naoSairam.length === 1 ? 'Um corte não saiu.' : `${naoSairam.length} cortes não saíram.`);
+    this.acabar(v, 'pronto', faltas.join(' '));
+  }
+
+  private podeOuvir(): void {
+    if (!this.o.escutar) throw new ErroFerramenta('Aqui eu não consigo ouvir vídeos.');
+    if (!this.o.temEscuta?.()) throw new ErroFerramenta(`Para isso eu preciso ouvir o vídeo. ${SEM_ESCUTA}`);
+  }
+  /** Ouve uma vez e tira disso a legenda, os textos para publicar ou em que parte se falou de algo. O que já saiu fica, mesmo que a IA falhe depois. */
+  private async daFala(v: Vivo, p: PedidoDeFala): Promise<void> {
+    const sinal = v.corte.signal, comeco = Date.now(), vivo = (): boolean => VIVOS.has(v.t.estado), faltas: string[] = [], ia = this.o.daFala, escreve = p.fazer === 'publicar';
+    const fase = (de: number, ate: number, nome: string): void => { v.fase = { de, ate, nome }; this.andou(v, nome, 0); };
+    const passo = (feito: number, falta = 0): void => { if (v.t.estado !== 'rodando') return; this.andou(v, '', feito); v.t.leva = Math.round(falta / Math.max(0.01, 1 - v.t.feito)); };
+    const deu = async <T>(oQue: string, fazer: () => Promise<T> | null): Promise<T | null | undefined> => { try { const r = fazer(); return r ? await r : null; } catch (e) { if (vivo()) console.error(`[fala, ${oQue}]`, e instanceof Error ? e.name : 'erro'); return undefined; } };
+    v.t.estado = 'rodando';
+    // A tradução anda no ritmo da fala, e os textos saem de duas ou três respostas da IA.
+    const pesos = [1, ...p.idiomas.map(() => 1), ...(escreve ? [0.6] : []), ...(p.fazer === 'achar' ? [0.1] : [])], soma = pesos.reduce((a, b) => a + b, 0), ate = (n: number): number => pesos.slice(0, n).reduce((a, b) => a + b, 0) / soma;
+    let etapa = 0;
+    const proxima = (nome: string): void => { fase(Math.max(v.t.feito, ate(etapa)), ate(++etapa), nome); };
+    proxima('Ouvindo o vídeo');
+    const ouviu = await this.o.escutar!(p.caminho, {}, sinal, (f) => passo(f, pesos.length === 1 && f > 0.05 ? (((Date.now() - comeco) / 1000) * (1 - f)) / f : 0));
+    if (!vivo()) return;
+    if (!ouviu) throw new ErroFerramenta('Para ouvir o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.');
+    const { palavras, dura } = ouviu;
+    if (!palavras.length) throw new ErroFerramenta('Não ouvi ninguém falando nesse vídeo.');
+    const frases = frasesDe(palavras), base = basename(p.caminho, extname(p.caminho)).slice(0, 120);
+    v.t.fala = { fazer: p.fazer, nome: p.nome, video: this.enderecar(p.caminho), ...(p.procura ? { procura: p.procura } : {}), arquivos: [] };
+    const salvar = async (fim: string, texto: string): Promise<void> => {
+      const ponto = fim.lastIndexOf('.'), caminho = await salvarSemSubstituir(await this.o.saida('video'), (vez) => `${base}${fim.slice(0, ponto)}${vez > 1 ? ` (${vez})` : ''}${fim.slice(ponto)}`, Buffer.from(texto, 'utf8'));
+      v.caminhos.push(caminho);
+      v.t.fala!.arquivos.push({ id: this.enderecar(caminho), nome: basename(caminho) });
+      this.o.salvou(caminho);
+    };
+    if (p.fazer === 'achar') {
+      proxima('Procurando');
+      const ditas = acharNaFala(frases, p.procura ?? ''), pelaIa = ditas.length ? ditas : await deu('procurar', () => ia?.procurar(frases, p.procura ?? '', sinal, (f) => passo(f)) ?? null);
+      if (!vivo()) return;
+      if (pelaIa === undefined) faltas.push('Procurei só pela palavra: a IA não respondeu.');
+      v.t.fala.achadas = pelaIa ?? [];
+      await this.olharVideos();
+      return this.acabar(v, 'pronto', faltas.join(' '));
+    }
+    const linhas = linhasDaLegenda(palavras);
+    await salvar('.srt', emSrt(linhas));
+    for (const idioma of p.idiomas) {
+      const nome = nomeDoIdioma(idioma);
+      proxima(`Traduzindo a legenda para ${nome}`);
+      const r = await deu('traduzir', () => ia?.traduzir(linhas, nome, sinal, (f) => passo(f)) ?? null);
+      if (!vivo()) return;
+      if (!r) { faltas.push(r === null ? `Sem uma IA ligada eu não traduzo para ${nome}.` : `A tradução para ${nome} não saiu: a IA não respondeu.`); continue; }
+      if (r.faltou) faltas.push(`Na legenda em ${nome}, ${r.faltou === 1 ? 'uma linha ficou' : `${r.faltou} linhas ficaram`} sem tradução.`);
+      await salvar(` (${nome}).srt`, emSrt(r.linhas));
+    }
+    if (escreve) {
+      proxima('Escrevendo os títulos, a descrição e os capítulos');
+      const textos = await deu('textos', () => ia?.textos(frases, dura, sinal, (f) => passo(f)) ?? null);
+      if (!vivo()) return;
+      if (textos) { v.t.fala.textos = textos; await salvar(' - para publicar.txt', textoDosTextos(p.nome, textos)); } else faltas.push(textos === null ? 'Saiu só a legenda: os títulos, a descrição e os capítulos quem escreve é a IA, e nenhuma está ligada.' : 'Saiu só a legenda: a IA não respondeu na hora de escrever os textos. Peça de novo, que o vídeo eu já ouvi.');
+    }
+    await this.olharVideos();
     this.acabar(v, 'pronto', faltas.join(' '));
   }
 

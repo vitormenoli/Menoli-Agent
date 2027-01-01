@@ -686,6 +686,7 @@ export class Aplicativo {
         podeUsar: (voz) => this.vozEstudio.podeUsar(voz), dizer: (texto, voz, sinal) => this.dizer(texto, voz, sinal),
         ouvir: async (som, sinal, andou) => (vozesInstaladas(pastaVozes()) ? ouvirPalavras(som, () => this.motor.transcrever(), sinal, andou) : []), ler: (a, { sinal }) => lerPeloNome(a, deposito.ler().config, sinal, 'narra o'), ...o.narrar,
       },
+      podeGuardar: () => deposito.ler().config.guardarConversas && !this.assistente.temporaria && this.semCensura.estado === 'desligado',
       config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, musicas: new MusicasDoPc(lugares), videos: new VideosDoPc(lugares), temEscuta: () => vozesInstaladas(pastaVozes()), imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),
       ia: () => this.iaDaVez()?.ia ?? null, iaDeFora: () => this.iaDaVez()?.nuvem === true,

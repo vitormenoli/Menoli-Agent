@@ -64,7 +64,8 @@ export function ferramentaDeCortes(f: Atelie, c: Cortador): Ferramenta {
       const n = w.caminhos.length, fim = w.t.agora ? `\n\n${w.t.agora}` : '', lista = contarCortes(w.t), fotos = (await Promise.all(w.caminhos.map((x) => f.foto(x).catch(() => null)))).filter((x) => x !== null);
       return {
         texto: `${quantosCortes(n)}, na pasta Menoli, dentro de Vídeos.\n\n${lista}${fim}`, fala: `${quantosCortes(n)}.`,
-        paraIa: `${quantosCortes(n)}, e a pessoa já vê na conversa, com os botões de abrir. Você não assistiu: não diga como ficou a imagem. O original não mudou.\n${lista}${fim}\nArquivos:\n${w.caminhos.join('\n')}`,
+        paraIa: `${quantosCortes(n)}, e a pessoa já vê na conversa, com o título, a descrição e os botões de abrir: não repita a lista. Você não assistiu: não diga como ficou a imagem. O original não mudou.\n${lista}${fim}\nArquivos:\n${w.caminhos.join('\n')}`,
+        ...(ctx.origem === 'ia' && w.t.cortes?.some((x) => x.titulo || x.descricao) ? { naTela: lista } : {}),
         resumo: w.t.imagens.map((i) => i.nome).join(', '), rastro: w.caminhos.map((x) => ({ fez: 'criou' as const, caminho: x })), ...(fotos.length ? { fotos } : {}),
         desfazer: async () => { await f.lixeira([...w.caminhos]); return n === 1 ? 'Mandei o corte para a Lixeira. O vídeo original continua igual.' : 'Mandei os cortes para a Lixeira. O vídeo original continua igual.'; },
       };
