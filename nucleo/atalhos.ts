@@ -50,7 +50,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
     { id: 'estudar', dica: 'Os seus cartões de estudo', faz: pedir('meus cartões') },
     { id: 'live', dica: 'O chat da sua live do YouTube', faz: pedir('lê o chat da live') },
-    ...(pc ? [{ id: 'pdf', dica: 'As páginas do último PDF, para tirar, girar e mudar a ordem', faz: pedir('mostra as páginas do último pdf') }] : []),
+    ...(pc ? [{ id: 'pdf', dica: 'As páginas do último PDF, para tirar, girar e mudar a ordem', faz: pedir('mostra as páginas do último pdf') }, { id: 'word', dica: 'O último PDF vira um Word que dá para mudar', faz: pedir('passa o último pdf para word') }] : []),
     { id: 'modelo', dica: 'Troca a IA ou o modelo', faz: ajustes('cerebro') },
     { id: 'voz', dica: 'Voz e microfone', faz: ajustes('voz') },
     { id: 'memoria', dica: 'O que eu lembro de você', faz: ajustes('memoria') },

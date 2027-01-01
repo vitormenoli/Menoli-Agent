@@ -12,7 +12,7 @@ export type Parte =
   | { tipo: 'titulo'; nivel: number; trechos: Trecho[] }
   | { tipo: 'codigo'; texto: string; /** Só quando dá para colorir. */ lingua?: string; /** O texto em Mermaid que dá para desenhar. */ diagrama?: string; /** Um diagrama que ainda está chegando. */ chegando?: true }
   | { tipo: 'lista'; itens: ItemDaLista[] }
-  | { tipo: 'tabela'; cabeca: Trecho[][]; linhas: Trecho[][][] }
+  | { tipo: 'tabela'; cabeca: Trecho[][]; linhas: Trecho[][][]; /** A primeira linha já é dado, e não o nome das colunas. */ semNomes?: true }
   | { tipo: 'linha' };
 
 const ANTES = `(?<=^|[\\s(\\["'“])`;

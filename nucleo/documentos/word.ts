@@ -69,12 +69,15 @@ export function corpoDoWord(ps: Parte[], no: NoWord): string {
     // A largura acompanha o texto de cada coluna, sem deixar nenhuma estreita demais.
     const pesos = t.cabeca.map((c, k) => Math.min(60, Math.max(8, ...[c, ...t.linhas.map((l) => l[k]!)].map((x) => semMarcas(x).length))));
     const soma = pesos.reduce((s, x) => s + x, 0);
-    const larguras = pesos.map((x) => Math.round((x / soma) * LARGURA));
+    // Um valor, uma data ou o nome de uma coluna curta cabem em uma linha só: "R$ 2.450,00" partido ao meio atrapalha.
+    const minimos = t.cabeca.map((c, k) => 200 + 120 * Math.max(4, ...[c, ...t.linhas.map((l) => l[k]!)].map((x) => { const m = semMarcas(x); return m.length <= 18 ? m.length : Math.min(24, Math.max(...m.split(/\s+/).map((w) => w.length))); })));
+    const sobra = LARGURA - minimos.reduce((s, x) => s + x, 0), faltas = pesos.map((x, k) => Math.max(0, 200 + 120 * x - minimos[k]!)), falta = faltas.reduce((s, x) => s + x, 0);
+    const larguras = sobra < 0 ? pesos.map((x) => Math.round((x / soma) * LARGURA)) : minimos.map((x, k) => Math.round(x + sobra * (falta ? faltas[k]! / falta : pesos[k]! / soma)));
     const numero = t.cabeca.map((_, k) => t.linhas.length > 0 && t.linhas.every((l) => /^(?:R\$\s?)?-?[\d.,]+\s?%?$|^$|^-$/.test(semMarcas(l[k]!).trim())));
     const celula = (ts: Trecho[], k: number, cabeca: boolean): string => `<w:tc><w:tcPr><w:tcW w:w="${larguras[k]}" w:type="dxa"/>${cabeca ? `<w:shd w:val="clear" w:color="auto" w:fill="${COR.fundo}"/>` : ''}</w:tcPr>${p(corrido(ts, cabeca), `<w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/>${numero[k] ? '<w:jc w:val="right"/>' : ''}`)}</w:tc>`;
     const linha = (l: Trecho[][], cabeca = false): string => `<w:tr><w:trPr><w:cantSplit/>${cabeca ? '<w:tblHeader/>' : ''}</w:trPr>${l.map((c, k) => celula(c, k, cabeca)).join('')}</w:tr>`;
     const borda = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="${COR.borda}"/>`).join('');
-    return `<w:tbl><w:tblPr><w:tblW w:w="${LARGURA}" w:type="dxa"/><w:tblBorders>${borda}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${larguras.slice(0, cols).map((l) => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>${linha(t.cabeca, true)}${t.linhas.map((l) => linha(l)).join('')}</w:tbl>${p('', '<w:spacing w:after="60"/>')}`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${LARGURA}" w:type="dxa"/><w:tblBorders>${borda}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${larguras.slice(0, cols).map((l) => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>${linha(t.cabeca, !t.semNomes)}${t.linhas.map((l) => linha(l)).join('')}</w:tbl>${p('', '<w:spacing w:after="60"/>')}`;
   };
   return ps.map((x): string => {
     switch (x.tipo) {
@@ -89,11 +92,11 @@ export function corpoDoWord(ps: Parte[], no: NoWord): string {
   }).join('');
 }
 
-export function fazerWord(texto: string, nome: string, quando = new Date(), comprimir?: (b: Uint8Array) => Uint8Array): Uint8Array {
+export function fazerWord(texto: string | Parte[], nome: string, quando = new Date(), comprimir?: (b: Uint8Array) => Uint8Array): Uint8Array {
   const fora: string[] = [];
   const numeradas: number[] = [];
   const ligar = (e: string): string => { let k = fora.indexOf(e); if (k < 0) k = fora.push(e) - 1; return `rId${k + 4}`; };
-  const corpo = corpoDoWord(partes(texto), { ligar, numerar: (de) => numeradas.push(de) + 1, estilo: (id) => id });
+  const corpo = corpoDoWord(typeof texto === 'string' ? partes(texto) : texto, { ligar, numerar: (de) => numeradas.push(de) + 1, estilo: (id) => id });
   const base = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   return fazerZip([
     ['[Content_Types].xml', TIPOS([['word/document.xml', 'officedocument.wordprocessingml.document.main'], ['word/styles.xml', 'officedocument.wordprocessingml.styles'], ['word/numbering.xml', 'officedocument.wordprocessingml.numbering'], ['word/footer1.xml', 'officedocument.wordprocessingml.footer'], ['docProps/core.xml', 'package.core-properties']])],
