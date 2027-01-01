@@ -11,6 +11,8 @@ import { interpretarReuniao } from './reuniao';
 import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
+import { juntarOnde, limparResumo } from './acoesFeitas';
+import { falarAchados, naoDitos, sigiloNosArgs } from './conferirSaida';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { ParteDaMemoria, Rastro } from './lembrancas';
 import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './diferenca';
@@ -857,6 +859,7 @@ export class Assistente {
     try { texto = await fn(); } catch (e) { this.desfazeres.set(a.id, fn); throw e; }
     this.mudados.delete(a.id);
     this.d.deposito.mudar(() => { a.podeDesfazer = false; a.resultado = 'desfeita'; });
+    this.d.deposito.acoes()?.desfez(a.id, this.agora().toISOString());
     // Pedido com palavras já entra na conversa. O clique, não.
     if (!this.turno && this.historico.length) this.desfeitas = [...this.desfeitas, `${a.titulo}: ${a.resumo}`].slice(-12);
     return texto;
@@ -1439,6 +1442,8 @@ export class Assistente {
 
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
   private async conferirEUsar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
+    // Sem o histórico em disco, como no celular e na demonstração, ele conta o que criou.
+    if (nome === 'ver_acoes' && !this.d.registro.obter(nome)) { nome = 'ver_criados'; cru = {}; }
     const f = this.d.registro.obter(nome);
     if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? (this.d.nuvem && SO_COM_O_PC) ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (this.d.noFundo?.() && soNaFrente(f)) return { texto: ESTA_NO_FUNDO, erro: true };
@@ -1499,11 +1504,14 @@ export class Assistente {
     if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
     const suspeita = externo && !f.soLeitura && !solta && !pedida;
     const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
+    // O terminal já mostra o comando inteiro em todo cartão.
+    const sigilo = f.sai && f.grupo !== 'terminal' ? falarAchados(naoDitos(sigiloNosArgs(v.args), turno.pedido)) : '';
     let exigencia: string | null;
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
       exigencia = total ? (await f.freio?.(v.args, config)) ?? null : (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
+      if (sigilo && !total) exigencia = `Isto manda para fora do PC algo que parece ser ${sigilo}. Você não escreveu isso neste pedido, então confira antes.${exigencia ? ` ${exigencia}` : ''}`;
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config, quando)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -1512,8 +1520,8 @@ export class Assistente {
     // De longe não há tela para ler o que está sendo liberado, e no modo sem censura tudo pergunta.
     const ia = turno.origem === 'ia' && !turno.separado && !this.d.remoto ? turno.fila?.[0] : undefined;
     const umaVez = ia && !extra && (nivel === 'confirmar' || suspeita || exigencia) ? await f.deUmaVez?.(v.args, config, turno.pasta).catch(() => null) : null;
-    const oferta = umaVez && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
-    const jaPode = umaVez && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
+    const oferta = umaVez && !sigilo && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
+    const jaPode = umaVez && !sigilo && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
     if (!jaPode && !await this.aprovadoNoProjeto(turno, f, v.args, config) && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
@@ -1536,6 +1544,8 @@ export class Assistente {
       }
     }
 
+    // Com "Acesso total" ele não pergunta, mas a pessoa fica sabendo.
+    if (sigilo && total) this.d.emitir({ tipo: 'aviso', titulo: 'Saiu algo sigiloso', texto: `${f.titulo}: mandei algo que parece ser ${sigilo}. O "Acesso total" está ligado, então não perguntei.`, falar: false, tom: 'info' });
     if (!f.quieta) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     turno.fazendo = f;
@@ -1868,10 +1878,23 @@ export class Assistente {
     });
   }
 
+  /** Fica depois de fechar o app. O que ele leu e o que foi dito não vão: só o nome da ação e o resumo que a ferramenta escreveu. */
+  private anotarNoDisco(id: string, f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean): void {
+    const lido = f.soLeitura || r.externo || f.sigilosa;
+    this.d.deposito.acoes()?.anotar({
+      id, quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo, origem, resultado,
+      resumo: separado ? 'No modo sem censura' : this.temporaria ? 'Em uma conversa temporária' : limparResumo(r.resumo ?? (lido && resultado === 'ok' ? '' : r.texto)),
+      ...(f.soLeitura ? { consulta: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}), ...(this.d.remoto ? { celular: true as const } : {}),
+      ...(separado || this.temporaria ? {} : juntarOnde(r.rastro)),
+    });
+  }
+
   private registrar(f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean, pedido?: string): void {
+    const id = novoId();
+    this.anotarNoDisco(id, f, r, origem, resultado, separado);
     if (f.soLeitura && resultado === 'ok') return;
     const a: Atividade = {
-      id: novoId(), quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
+      id, quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
       // A conversa do modo não fica gravada no registro.
       resumo: separado ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
       ...(pedido ? { pedido } : {}), ...(this.d.remoto ? { celular: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}),

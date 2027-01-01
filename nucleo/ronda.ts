@@ -1,3 +1,4 @@
+import { daMeta, ehTeto, falarValor } from './cadernos';
 import type { Agente } from './agentes';
 import { falarQuando } from './datas';
 import { umaLinha } from './habilidades';
@@ -125,6 +126,7 @@ export function fatosDaRonda(d: Readonly<Dados>, agora: Date): string[] {
     const dela = comAPessoa(o)[0], f = faltam(o, agora);
     if (dela || (f !== null && f <= 7)) l.push(`Objetivo "${o.titulo}"${dela ? `: espera a pessoa, ${dela.nota || dela.texto}` : ''}${f === null ? '' : `, ${falarPrazo(o, agora)}`}`);
   }
+  for (const c of d.cadernos) { const m = ehTeto(c) ? daMeta(c, agora) : null; if (m && m.parte >= 0.8) l.push(`Caderno ${c.nome}: já foi ${Math.round(m.parte * 100)}% do limite do mês, que é ${falarValor(c.meta!, c.unidade)}`); }
   return l.map((x) => umaLinha(x, 300));
 }
 

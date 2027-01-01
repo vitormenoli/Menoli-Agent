@@ -3,6 +3,7 @@ import { acharMoeda, lerValor } from './consultas';
 import { falarQuando, MESES } from './datas';
 import { ErroFerramenta } from './ferramentas/registro';
 import { umaLinha } from './habilidades';
+import type { PaginaNaTela } from './ferramentas/paginasVigiadas';
 import { comAPessoa, feitos } from './objetivos';
 import { lerHorarios, quandoRonda, vezDe } from './ronda';
 import { diaLocal } from './rotinas';
@@ -16,6 +17,8 @@ export type Fonte =
   | { de: 'caderno'; caderno: string; mostra: Mostra; quando: string }
   | { de: 'saldo'; quando: string }
   | { de: 'agenda' } | { de: 'tarefas' } | { de: 'lembretes' } | { de: 'objetivos' }
+  /** As páginas e os preços que ele vigia. */
+  | { de: 'paginas' }
   | { de: 'cotacao'; moeda: string }
   | { de: 'tempo'; cidade: string }
   | { de: 'texto'; texto: string }
@@ -42,7 +45,7 @@ function fonteDoDisco(v: unknown): Fonte | null {
   switch (f.de) {
     case 'caderno': { const caderno = frase(f.caderno, 40); return caderno ? { de: 'caderno', caderno, mostra: MOSTRA.includes(f.mostra as Mostra) ? f.mostra as Mostra : 'total', quando: certo } : null; }
     case 'saldo': return { de: 'saldo', quando: certo };
-    case 'agenda': case 'tarefas': case 'lembretes': case 'objetivos': return { de: f.de };
+    case 'agenda': case 'tarefas': case 'lembretes': case 'objetivos': case 'paginas': return { de: f.de };
     case 'cotacao': { const moeda = frase(f.moeda, 10); return acharMoeda(moeda) ? { de: 'cotacao', moeda } : null; }
     case 'tempo': return { de: 'tempo', cidade: frase(f.cidade, 80) };
     case 'texto': { const texto = frase(f.texto, 600); return texto ? { de: 'texto', texto } : null; }
@@ -93,6 +96,7 @@ export function tituloDe(b: Pick<Bloco, 'titulo' | 'fonte'>, agora: Date): strin
     case 'tarefas': return 'Tarefas';
     case 'lembretes': return 'Lembretes';
     case 'objetivos': return 'Objetivos';
+    case 'paginas': return 'Preços e páginas';
     case 'cotacao': return maiuscula(acharMoeda(f.moeda)?.um ?? f.moeda);
     case 'tempo': return f.cidade ? `Tempo em ${f.cidade}` : 'Tempo';
     case 'texto': return 'Anotação';
@@ -103,9 +107,10 @@ export function tituloDe(b: Pick<Bloco, 'titulo' | 'fonte'>, agora: Date): strin
 const PERIODO = `(?:(?:(?:d|n)?(?:ess|est)[ea]|[dn][oa]) (?:mes|semana|ano)(?: passad[oa])?|(?:de )?hoje|(?:de )?ontem|(?:[dn]?os )?ultimos \\d{1,3} dias|(?:em|de) (?:${MESES.join('|')})(?: de \\d{4})?|ate hoje|desde o comeco)`;
 const DE_CADERNO = new RegExp(`^(?:(?:os|as|o|a|meus?|minhas?) )*(ultim[oa]s (?:anotacoes d[eoa]s? )?|lista d[eoa]s? )?(?:(total|soma|valor|grafico|evolucao|historico) d[eoa]s? )?(?:(?:meus?|minhas?) )?(caderno (?:d[eoa]s? )?)?(.+?)(?: (por (?:categoria|grupo|tipo|dia|mes)|ao longo do tempo|no tempo|(?:em|com) grafico))?(?: (${PERIODO}))?$`);
 const DE_SALDO = new RegExp(`^(?:(?:o )?(?:meu )?saldo|(?:o que|quanto) (?:me )?sobr(?:ou|a)|ganhos menos (?:os )?gastos)(?: (${PERIODO}))?$`);
-const SIMPLES: Array<[RegExp, 'agenda' | 'tarefas' | 'lembretes' | 'objetivos']> = [
+const SIMPLES: Array<[RegExp, 'agenda' | 'tarefas' | 'lembretes' | 'objetivos' | 'paginas']> = [
   [/^(?:agenda|(?:proximos )?compromissos|(?:proximas )?reunioes)(?: (?:do dia|de hoje|da semana))?$/, 'agenda'], [/^(?:(?:lista de )?tarefas|pendencias|afazeres)(?: (?:por fazer|abertas|pendentes|de hoje|do dia))?$/, 'tarefas'],
   [/^(?:proximos )?lembretes(?: (?:do dia|de hoje))?$/, 'lembretes'], [/^(?:objetivos|metas)(?: (?:em andamento|do mes|do ano))?$/, 'objetivos'],
+  [/^(?:(?:precos|paginas|sites|produtos)(?: e (?:precos|paginas))?(?: (?:vigiad[oa]s|que (?:eu |voce )?(?:vigi[ao]|acompanh[ao]|olh[ao]))|$))$/, 'paginas'],
 ];
 const COM_HORARIO = /[,;]? +((?:todo (?:santo )?dia|todos os dias|diariamente|de segunda a sexta|(?:em )?dias? uteis|a cada \d|a cada (?:uma|duas|tres|quatro|seis)|de \d+ em \d+ h|de hora em hora|(?:as|aos) \d{1,2}(?:h|:|$| )).*)$/;
 
@@ -262,7 +267,7 @@ function emPoucas(g: ReadonlyArray<{ nome: string; valor: number }>, unidade: st
 }
 
 const LISTA_CABE = 8;
-type Base = Pick<Dados, 'cadernos' | 'tarefas' | 'lembretes' | 'compromissos' | 'objetivos'>;
+type Base = Pick<Dados, 'cadernos' | 'tarefas' | 'lembretes' | 'compromissos' | 'objetivos'> & { /** Onde ele vigia páginas. Sem isto, este aparelho não vigia. */ vigiadas?: readonly PaginaNaTela[] | undefined };
 export function vistoDe(b: Bloco, d: Readonly<Base>, agora: Date): Visto {
   const f = b.fonte, vazio = (texto: string): Visto => ({ forma: 'vazio', texto });
   const lista = (itens: Extract<Visto, { forma: 'lista' }>['itens'], senao: string): Visto => (itens.length ? { forma: 'lista', itens: itens.slice(0, LISTA_CABE), ...(itens.length > LISTA_CABE ? { mais: itens.length - LISTA_CABE } : {}) } : vazio(senao));
@@ -276,6 +281,7 @@ export function vistoDe(b: Bloco, d: Readonly<Base>, agora: Date): Visto {
     case 'tarefas': return lista(d.tarefas.filter((t) => !t.feita).map((t) => ({ id: t.id, texto: t.texto, fazer: true as const })), 'Nenhuma tarefa por fazer.');
     case 'lembretes': return lista(d.lembretes.filter((l) => !l.avisado).sort((a, b) => a.quando.localeCompare(b.quando)).map((l) => ({ id: l.id, texto: l.texto, detalhe: falarQuando(new Date(l.quando), agora) })), 'Nenhum lembrete.');
     case 'objetivos': return lista(d.objetivos.filter((o) => o.estado === 'andando').map((o) => ({ id: o.id, texto: o.titulo, detalhe: `${feitos(o)} de ${o.passos.length} passos${comAPessoa(o).length ? ', esperando você' : ''}` })), 'Nenhum objetivo em andamento.');
+    case 'paginas': return d.vigiadas ? lista(d.vigiadas.map((p) => ({ id: p.id, texto: p.nome, detalhe: p.texto })), 'Diga "me avisa quando esse teclado baixar de 300 reais", com o endereço, e ele aparece aqui.') : vazio('Este aparelho não vigia páginas.');
     case 'texto': return { forma: 'texto', texto: f.texto };
     default: return b.dado ? vistoDoDado(b) : vazio(b.erro ? '' : f.de === 'ia' ? `A IA preenche ${quandoBusca(f)}.` : 'Buscando…');
   }

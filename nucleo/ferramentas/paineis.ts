@@ -3,6 +3,7 @@ import { MESES } from '../datas';
 import type { Deposito } from '../deposito';
 import { esquema } from '../esquema';
 import { umaLinha } from '../habilidades';
+import type { PaginaNaTela } from './paginasVigiadas';
 import { acharBloco, acharPainel, contarPainel, dadoCerto, daIa, DE_CONSULTA, falarBloco, lerBlocos, MAX_BLOCOS, MAX_LINHAS_DO_DADO, MAX_PAINEIS, modeloPeloNome, montarPainel, numeroDe, tituloDe, type Bloco, type Dado, type Painel } from '../paineis';
 import { normalizar } from '../texto';
 import { novoId } from '../tipos';
@@ -17,6 +18,8 @@ export interface PartesDosPaineis {
   mostrar(id: string): void;
   /** Busca de novo o que vem de fora. Sem isto, este aparelho não busca. */
   atualizar?(blocos: readonly Bloco[]): number;
+  /** O que ele vigia na internet. */
+  paginas?(): readonly PaginaNaTela[];
   /** Entrega a planilha. Sem isto, não há onde salvar. */
   salvar?(nome: string, conteudo: string): void;
 }
@@ -167,7 +170,7 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
         }
         const p = acharPainel(paineis(), dito), voltar = (): string => { deposito.mudar((x) => { x.paineis = x.paineis.some((y) => y.id === p.id) ? x.paineis.map((y) => (y.id === p.id ? p : y)) : [...x.paineis, p]; }); return `O painel ${p.nome} voltou como estava.`; };
         switch (fazer) {
-          case 'ver': { mostrar(p.id, ctx); const conta = contarPainel(montarPainel(p, deposito.ler(), agora)); return { texto: `${p.nome}:\n${conta || 'Ainda não tem nada.'}`, fala: `Aqui está o painel ${p.nome}.`, ...(p.blocos.some((b) => b.dado?.deFora) ? { externo: true } : {}) }; }
+          case 'ver': { mostrar(p.id, ctx); const conta = contarPainel(montarPainel(p, { ...deposito.ler(), vigiadas: d.paginas?.() }, agora)); return { texto: `${p.nome}:\n${conta || 'Ainda não tem nada.'}`, fala: `Aqui está o painel ${p.nome}.`, ...(p.blocos.some((b) => b.dado?.deFora || b.fonte.de === 'paginas') ? { externo: true } : {}) }; }
           case 'por': {
             const blocos = blocosDe(a, agora);
             if (p.blocos.length + blocos.length > MAX_BLOCOS) throw new ErroFerramenta(`Um painel cabe até ${MAX_BLOCOS} blocos. Tire um antes.`);

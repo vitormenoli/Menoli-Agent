@@ -42,12 +42,12 @@ export const MODELOS_DE_IMAGEM: readonly ModeloDeImagem[] = [
     ],
   },
   {
-    id: 'klein4', nome: 'FLUX.2 klein 4B', dica: 'O mais rápido: fica pronto em 4 passos. Cria e também muda uma foto que você já tem.', licenca: 'Apache 2.0', link: `${HF}/black-forest-labs/FLUX.2-klein-4B`, uso: 'livre',
+    id: 'klein4', nome: 'FLUX.2 klein 4B', dica: 'O mais rápido: fica pronto em 4 passos. Cria, muda uma foto que você já tem e escreve palavras curtas.', licenca: 'Apache 2.0', link: `${HF}/black-forest-labs/FLUX.2-klein-4B`, uso: 'livre',
     placaMb: 6500, edita: true, passos: 4, cfg: 1, lado: 1024,
     arquivos: [hf('difusao', 'leejet/FLUX.2-klein-4B-GGUF', '3b1f5a9dc3abb32238b053aeb3d823c30afdacbd', 'flux-2-klein-4b-Q8_0.gguf', 4_300_629_440, '0bba6951258ec8f92d51114a8fa13e66828297bfff58a738f52729b3ef66fa28'), QWEN3_4B, VAE_FLUX2],
   },
   {
-    id: 'zimage', nome: 'Z-Image Turbo', dica: 'Fotos muito reais e texto legível, sem limite de uso. Só cria, não muda foto pronta.', licenca: 'Apache 2.0', link: `${HF}/Tongyi-MAI/Z-Image-Turbo`, uso: 'livre',
+    id: 'zimage', nome: 'Z-Image Turbo', dica: 'Fotos muito reais, sem limite de uso. Só cria, não muda foto pronta, e erra palavras escritas.', licenca: 'Apache 2.0', link: `${HF}/Tongyi-MAI/Z-Image-Turbo`, uso: 'livre',
     placaMb: 7500, edita: false, passos: 8, cfg: 1, lado: 1024,
     arquivos: [
       hf('difusao', 'leejet/Z-Image-Turbo-GGUF', 'c61c0e422dc8b541b7548cf33a4ef8302b0f8085', 'z_image_turbo-Q6_K.gguf', 5_263_239_104, '319f627beac8059b7546f36a7b4d5097b7f4ee6a1fc37585d0f75ca1d12d01af'), QWEN3_4B,
@@ -296,6 +296,17 @@ function escolher<T extends ModeloDoEstudio>(lista: readonly T[], porNome: T | u
   return servem.find((m) => m.id === porNome?.id) ?? servem.find((m) => m.id === preferido) ?? servem.at(-1) ?? null;
 }
 export const escolherModelo = (pedido: string, preferido: string, instalados: readonly ModeloDoEstudioId[], mudar: boolean): ModeloDeImagem | null => escolher(MODELOS_DE_IMAGEM, acharModelo(pedido), preferido, instalados, (m) => !mudar || m.edita);
+/** Estes costumam trocar ou repetir letras no que escrevem. */
+const ERRA_TEXTO: readonly string[] = ['sd15', 'sdxl', 'zimage'] satisfies ModeloDeImagemId[];
+const QUE_ESCREVE: ModeloDeImagemId = 'klein4';
+const SEM_TEXTO = /\b(?:sem|nenhum(?:a)?|no|without(?: any)?) (?:texto|letras?|palavras?|frases?|escrita|text|letters?|words?|writing|lettering)\b/g;
+const PEDE_TEXTO = /\b(?:escrit[oa]s?|escrevendo|dizendo|letreiro|lettering)\b|\b(?:com|traz|tem|leia[- ]se) (?:[oa]s? |um |uma )?(?:palavras?|frases?|textos?|nomes?|titulo|slogan)\b|\b(?:that |which )?(?:says|saying|reads|reading) ["']|\b(?:with|the) (?:the )?(?:words?|text|phrase|name|title) ["']/;
+/** A descrição pede palavras escritas dentro da imagem. */
+export function pedeTexto(...partes: readonly string[]): boolean {
+  return partes.some((p) => /["“”][^"“”]*\p{L}[^"“”]*["“”]/u.test(p) || PEDE_TEXTO.test(normalizar(p).replace(/[“”]/g, '"').replace(SEM_TEXTO, ' ')));
+}
+/** O modelo para escrever na imagem, quando o da vez erra palavras. Nulo: o da vez serve. */
+export const melhorParaTexto = (m: Pick<ModeloDoEstudio, 'id'>, mudar: boolean): ModeloDeImagem | null => (!mudar && ERRA_TEXTO.includes(m.id) ? modeloDeImagem(QUE_ESCREVE) ?? null : null);
 export const escolherModeloDeVideo = (pedido: string, preferido: string, instalados: readonly ModeloDoEstudioId[], animar: boolean): ModeloDeVideo | null => escolher(MODELOS_DE_VIDEO, acharModeloDeVideo(pedido), preferido, instalados, (m) => !animar || m.anima);
 export const escolherModeloDeSom = (pedido: string, preferido: string, instalados: readonly ModeloDoEstudioId[], faz: ModeloDeSom['faz'], cantar: boolean): ModeloDeSom | null => escolher(MODELOS_DE_SOM, acharModeloDeSom(pedido, faz), preferido, instalados, (m) => m.faz === faz && (!cantar || m.canta));
 /** "z-image", "o flux 3", "qwen". */

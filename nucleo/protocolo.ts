@@ -1,3 +1,5 @@
+import type { PaginaDeAcoes, PedidoDeAcoes } from './acoesFeitas';
+import type { PaginaNaTela } from './ferramentas/paginasVigiadas';
 import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
@@ -124,8 +126,12 @@ export interface Retrato {
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
   rotinas: Rotina[];
+  /** As páginas da internet que ele olha de tempos em tempos. Só onde o servidor faz isso. */
+  vigiadas?: PaginaNaTela[];
   habilidades: HabilidadesNaTela;
   atividades: Atividade[];
+  /** Existe o histórico em disco do que ele fez. */
+  historico?: true;
   servicos: Servico[];
   /** Os agentes que a pessoa criou e o que cada um fez desde que o app abriu. */
   projetos: Projeto[];
@@ -210,7 +216,7 @@ export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
 
 export type DoCliente =
-  | { tipo: 'entrar'; token: string }
+  | { tipo: 'entrar'; token: string; /** Esta janela sabe passar vídeo para MP4. */ mp4?: boolean }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   | { tipo: 'cancelar' }
@@ -272,6 +278,10 @@ export type DoCliente =
   | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }
   /** O histórico. Sem busca, vêm as mais novas. */
   | { tipo: 'conversas'; busca: string; projeto?: string }
+  /** O histórico do que ele fez. `exportar` leva tudo que a busca acha, em uma planilha. */
+  | { tipo: 'acoes'; fazer: 'procurar' | 'exportar'; pedido: PedidoDeAcoes }
+  /** Só sai do segundo clique, que diz que não tem volta. */
+  | { tipo: 'acoes'; fazer: 'apagar_tudo' }
   | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
   | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
   /** Salvar em um arquivo de texto. */
@@ -400,6 +410,8 @@ export type DoServidor =
   | { tipo: 'conversas_mudaram' }
   /** Abre o histórico na tela, já com a busca. */
   | { tipo: 'mostrar_conversas'; busca: string }
+  | { tipo: 'acoes'; pedido: PedidoDeAcoes; pagina: PaginaDeAcoes }
+  | { tipo: 'mostrar_acoes'; busca: string }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
   | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** É o vídeo cru do Estúdio: a página devolve ele em MP4. */ emMp4?: true; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
   | { tipo: 'soltar_midia'; id: string }

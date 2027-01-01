@@ -100,7 +100,7 @@ function Bloco({ b, painel, arrumando, primeiro, ultimo }: { b: BlocoVisto; pain
   );
 }
 
-const PRONTOS = ['agenda', 'tarefas', 'lembretes', 'objetivos', 'dólar', 'tempo'];
+const PRONTOS = ['agenda', 'tarefas', 'lembretes', 'objetivos', 'preços vigiados', 'dólar', 'tempo'];
 /** O que dá para pôr com um clique: o que já existe nos cadernos da pessoa e o que todo mundo tem. */
 function usePedidos(): string[] {
   const cadernos = useEstado((s) => s.retrato!.paineis.cadernos);

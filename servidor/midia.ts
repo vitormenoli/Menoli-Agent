@@ -42,8 +42,8 @@ export function pedaco(range: string | undefined, tamanho: number): { de: number
 export interface OpcoesDeMidia {
   lugares: Lugares;
   temTela(): boolean;
-  /** Manda para uma janela só. Falso se não houver nenhuma aberta. */
-  pedirATela(m: Extract<DoServidor, { tipo: 'abrir_midia' | 'soltar_midia' }>): boolean;
+  /** Manda para uma janela só. Falso se não houver nenhuma. `foram`: as que já tentaram e não conseguiram. A escolhida entra nela. */
+  pedirATela(m: Extract<DoServidor, { tipo: 'abrir_midia' | 'soltar_midia' }>, foram?: Set<object>): boolean;
   chaveDoGoogle(): string | undefined;
   modeloDoGoogle(): string;
   pastaDasVozes(): string;
@@ -86,9 +86,19 @@ export class MidiaDoPc implements OlhosDeArquivo {
   /** O vídeo cru do Estúdio vira MP4 na página, que já traz o codificador. `mini`: um quadro do meio, para a conversa. Nulo quando não há janela aberta. */
   async emMp4(avi: Buffer, sinal: AbortSignal): Promise<{ pronta: Buffer; mini: string } | null> {
     if (!this.o.temTela()) return null;
-    const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(avi), tamanho: avi.length, tipo: 'video/x-msvideo' }, { especie: 'video', emMp4: true }, sinal);
-    if (pronta?.toString('latin1', 4, 8) !== 'ftyp' || !visto.imagens[0]) throw new ErroFerramenta('O vídeo não chegou inteiro. Tente de novo.');
-    return { pronta, mini: visto.imagens[0].dados };
+    // Uma janela pode não ter o codificador, ou estar travada: a próxima tenta.
+    const foram = new Set<object>();
+    for (let erro: unknown; ;) {
+      const antes = foram.size;
+      try {
+        const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(avi), tamanho: avi.length, tipo: 'video/x-msvideo' }, { especie: 'video', emMp4: true }, sinal, foram);
+        if (pronta?.toString('latin1', 4, 8) !== 'ftyp' || !visto.imagens[0]) throw new ErroFerramenta('O vídeo não chegou inteiro. Tente de novo.');
+        return { pronta, mini: visto.imagens[0].dados };
+      } catch (e) {
+        if (sinal.aborted || foram.size === antes) throw erro ?? e;
+        erro = e;
+      }
+    }
   }
 
   private async fonte(de: string | Buffer): Promise<{ arquivo: Fonte; tamanho: number; tipo: string }> {
@@ -102,7 +112,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; regua?: true }, sinal: AbortSignal): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; regua?: true }, sinal: AbortSignal, foram?: Set<object>): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;
@@ -113,7 +123,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
         this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 ? { devolve: true as const } : {}), ok, falha, vivo });
         vivo();
-        const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido });
+        const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));
       });
       return { visto, ...(bilhete?.pronta ? { pronta: bilhete.pronta } : {}) };

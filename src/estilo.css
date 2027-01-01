@@ -88,6 +88,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .proximos div { flex: 1; min-width: 0; line-height: 1.3; }
 .proximos b, .registro b { font-weight: 500; font-size: 14px; display: block; overflow-wrap: anywhere; }
 .proximos span { color: var(--suave); font-size: 13px; }
+.proximos a { color: inherit; text-decoration-color: var(--suave); text-underline-offset: 3px; }
 .painel li .rodar { color: var(--cor); border: 1px solid var(--linha2); padding: 6px; border-radius: 8px; }
 .painel li .rodar:hover:not(:disabled) { border-color: var(--cor); }
 .painel .mais { align-self: flex-start; color: var(--suave); font-size: 13px; padding: 6px 0 0; }
@@ -119,6 +120,15 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .registro div { flex: 1; min-width: 0; line-height: 1.35; }
 .registro span, .servicos span { color: var(--suave); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .registro .erro b, .registro .negada b { color: var(--aviso); }
+.painel h2 .ver-tudo { float: right; color: var(--suave); font-size: 13px; font-weight: 400; } .painel h2 .ver-tudo:hover { color: var(--texto); }
+.historico { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; padding: 14px 20px 18px; }
+.historico .filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .historico .filtros input[type='search'] { flex: 1 1 240px; } .historico .filtros label { color: var(--suave); font-size: 14px; }
+.historico .filtros input, .historico .filtros select { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 8px 11px; color: var(--texto); font: inherit; font-size: 14px; }
+.historico .lista { flex: 1; min-height: 120px; overflow-y: auto; } .historico h3 { font-size: 14px; font-weight: 600; margin: 14px 0 4px; } .historico h3::first-letter { text-transform: uppercase; }
+.historico .lista section > ul > li { display: flex; gap: 14px; padding: 9px 0; border-top: 1px solid var(--linha); } .historico time { color: var(--suave); font-size: 13px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.historico li > div { flex: 1; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; } .historico li b { font-weight: 500; } .historico li p { font-size: 14px; } .historico li small, .historico summary { color: var(--suave); font-size: 13px; } .historico details li { font-size: 13px; padding: 2px 0; }
+.historico .erro b, .historico .negada b { color: var(--aviso); } .historico .desfeita b { text-decoration: line-through; color: var(--suave); }
+.historico footer { display: grid; gap: 10px; border-top: 1px solid var(--linha); padding-top: 12px; } .historico footer .junto { display: flex; flex-wrap: wrap; gap: 8px; } .historico footer .junto button { border: 1px solid var(--linha2); border-radius: 10px; padding: 8px 14px; font-size: 14px; }
 .servicos li { padding: 5px 0; display: flex; flex-wrap: wrap; align-items: center; }
 .servicos .linha { flex: 1 1 70%; min-width: 0; text-align: left; padding: 0; color: inherit; }
 .servicos b { font-weight: 500; font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texto); }
@@ -518,6 +528,7 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .criar-imagem form { flex: none; display: grid; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--linha); } .criar-imagem textarea { width: 100%; resize: none; padding: 10px 13px; border: 1px solid var(--linha2); border-radius: 10px; background: var(--fundo); color: inherit; font: inherit; } .criar-imagem textarea:focus-visible { outline: 2px solid var(--cor); outline-offset: -1px; } .criar-imagem textarea::placeholder { color: var(--suave); opacity: .85; }
 .de-partida { display: flex; align-items: center; gap: 10px; font-size: 14px; } .de-partida img { width: 40px; height: 40px; object-fit: cover; border-radius: 7px; } .de-partida button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--suave); } .de-partida button:hover { color: var(--texto); background: var(--linha); }
 .ajustes-da-imagem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 14px; } .ajustes-da-imagem label { display: flex; align-items: center; gap: 7px; } .ajustes-da-imagem select { padding: 5px 8px; border: 1px solid var(--linha2); border-radius: 8px; background: var(--fundo); } .ajustes-da-imagem select option { background: var(--chapa2); color: var(--texto); } .ajustes-da-imagem input { accent-color: var(--cor); width: 16px; height: 16px; } .ajustes-da-imagem .escolha button { padding: 4px 11px; font-size: 13.5px; }
+.dica-do-texto { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--suave); } .dica-do-texto button { border: 1px solid var(--linha2); border-radius: 10px; padding: 5px 11px; color: var(--texto); }
 .enviar-imagem { display: flex; align-items: center; gap: 10px; } .enviar-imagem small { flex: 1; min-width: 0; color: var(--suave); font-size: 13px; } .criar-imagem button.principal:disabled { opacity: .45; } .criar-imagem .ruim, .modelo-do-estudio .ruim { color: var(--ruim); }
 .a-maquina { padding-top: 12px; font-size: 14px; } .aviso-da-nuvem .junto { margin-top: 8px; } .aviso-da-nuvem { margin-top: 10px; padding: 10px 13px; border-radius: 9px; background: color-mix(in srgb, var(--aviso) 13%, transparent); font-size: 14px; }
 .modelos-do-estudio .campo { margin-top: 20px; } .modelo-do-estudio { display: grid; gap: 6px; justify-items: start; padding: 14px 0; } .modelo-do-estudio + .modelo-do-estudio { border-top: 1px solid var(--linha); } .modelo-do-estudio h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 15.5px; font-weight: 500; } .modelo-do-estudio em, .em-uso { color: var(--cor); font-size: 13px; font-style: normal; font-weight: 500; } .em-uso { padding: 5px 4px 5px 0; }

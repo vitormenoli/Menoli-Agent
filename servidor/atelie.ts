@@ -135,6 +135,7 @@ export class EstudioDoPc {
   private livre = 0;
   private galeria: Criacao[] = [];
   private trocando = false;
+  private faltaMp4 = false;
   /** O endereço sorteado de cada arquivo. Sem ele, ninguém abre nada do disco por aqui. */
   private readonly enderecos = new Map<string, string>();
   private readonly idDe = new Map<string, string>();
@@ -194,22 +195,25 @@ export class EstudioDoPc {
     this.galeria = [...await da('imagem', NOSSA), ...await da('video', NOSSO), ...await da('som', NOSSO_SOM)].sort((a, b) => data(b.nome).localeCompare(data(a.nome), 'pt-BR', { numeric: true })).slice(0, MAX_GALERIA)
       .map(({ pasta, nome, tipo }) => ({ id: this.enderecar(join(pasta, nome)), nome, ...(tipo === 'imagem' ? {} : { tipo }) }));
   }
-  /** Uma janela abriu: o que ficou em AVI vira MP4 agora. */
+  /** Abriu uma janela que sabe passar para MP4. Só importa quando algum vídeo ficou em AVI desde que o app abriu: os de antes esperam a tela do Estúdio. */
+  janelaAbriu(): void { if (this.faltaMp4) void this.trocarPendentes(); }
+  /** O que ficou em AVI vira MP4 agora. */
   private async trocarPendentes(): Promise<void> {
     if (this.trocando || this.fechado) return;
     this.trocando = true;
     try {
       const pasta = await this.o.saida('video');
-      let trocou = false;
+      let trocou = false, falta = false;
       for (const nome of (await readdir(pasta).catch(() => [])).filter((n) => CRU.test(n.normalize('NFC')))) {
         try {
           const cru = join(pasta, nome), mp4 = await this.o.emMp4(await readFile(cru), AbortSignal.timeout(TROCAR_MS));
-          if (!mp4 || this.fechado) break;
+          if (!mp4 || this.fechado) { falta = true; break; }
           this.o.salvou(await salvarSemSubstituir(pasta, (vez) => `${nome.slice(0, -4)}${vez > 1 ? ` (${vez})` : ''}.mp4`, mp4.pronta), mp4.mini);
           trocou = true;
           await this.o.descartar(cru);
-        } catch { /* este continua em AVI, e não segura os outros */ }
+        } catch { falta = true; /* este continua em AVI, e não segura os outros */ }
       }
+      this.faltaMp4 = falta;
       if (trocou) { await this.olharGaleria(); this.o.mudou(); }
     } catch { /* tenta de novo na próxima vez que a tela abrir */ } finally { this.trocando = false; }
   }
@@ -432,6 +436,7 @@ export class EstudioDoPc {
     let falta = SEM_JANELA;
     const mp4 = await this.o.emMp4(cru, v.corte.signal).catch((e: unknown) => { if (!v.corte.signal.aborted) console.error('[estudio, mp4]', e instanceof ErroFerramenta ? e.message : 'erro'); falta = NAO_TROCOU; return null; });
     if (v.corte.signal.aborted) return '';
+    if (!mp4) this.faltaMp4 = true;
     const pasta = await this.o.saida('video'), quando = this.agora();
     this.pronto(v, await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Vídeo', quando, mp4 ? 'mp4' : 'avi', vez), mp4?.pronta ?? cru), 'video', mp4?.mini ?? '');
     return mp4 ? '' : falta;

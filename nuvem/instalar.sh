@@ -61,12 +61,17 @@ descobrir_ip() {
     if eh_ip "$fora"; then IP=$fora; fi
   fi
 }
-porta_ocupada() { [[ -n $(ss -Hltn "sport = :$1" 2>/dev/null) ]]; }
+# Com MENOLI_OUVE, só conta quem está no mesmo endereço ou em todos.
+porta_ocupada() {
+  ss -Hltn "sport = :$1" 2>/dev/null | awk -v ouve="$OUVE" '{ sub(/:[0-9]+$/, "", $4); if (!NF) next; if (ouve == "" || $4 == ouve || $4 ~ /^(\*|0\.0\.0\.0|\[::\])$/) achou = 1 } END { exit !achou }'
+}
 
 escolher_endereco() {
   passo 'O endereço'
   ENDERECO=${MENOLI_ENDERECO:-$(do_env MENOLI_ENDERECO)}
   MODO=$(do_env MENOLI_MODO)
+  OUVE=${MENOLI_OUVE:-$(do_env MENOLI_OUVE)}
+  [[ -z $OUVE ]] || eh_ip "$OUVE" || falhou "MENOLI_OUVE precisa ser um IP deste servidor, e veio \"$OUVE\"."
   descobrir_ip
   if [[ -z $MODO ]]; then
     if [[ -n $(docker ps -q --filter 'name=^coolify-proxy$') ]]; then MODO=coolify
@@ -115,7 +120,7 @@ escrever_arquivos() {
   umask 077
   {
     echo "MENOLI_ENDERECO=$ENDERECO"; echo "MENOLI_MODO=$MODO"; echo "MENOLI_CADDY=$CADDY"; echo "MENOLI_FUSO=$fuso"
-    echo "MENOLI_IMAGEM=${imagem:-$PRONTA}"; echo "MENOLI_MEMORIA=${memoria:-0}"; echo "MENOLI_VERSAO=$VERSAO"
+    echo "MENOLI_IMAGEM=${imagem:-$PRONTA}"; echo "MENOLI_MEMORIA=${memoria:-0}"; echo "MENOLI_OUVE=$OUVE"; echo "MENOLI_VERSAO=$VERSAO"
     echo "COMPOSE_FILE=$arquivos"; echo "COMPOSE_PROFILES=$perfil"
   } >"$PASTA/.env.novo"
   mv "$PASTA/.env.novo" "$PASTA/.env"
@@ -172,7 +177,7 @@ conferir_https() {
   local i
   for ((i = 0; i < ${MENOLI_ESPERA_HTTPS:-90}; i += 5)); do
     # De dentro do servidor, para não depender de o roteador deixar sair e voltar.
-    curl -fsS --max-time 4 --resolve "$ENDERECO:443:127.0.0.1" "https://$ENDERECO/porta/saude" >/dev/null 2>&1 && { diz 'O https está valendo.'; return 0; }
+    curl -fsS --max-time 4 --resolve "$ENDERECO:443:${OUVE:-127.0.0.1}" "https://$ENDERECO/porta/saude" >/dev/null 2>&1 && { diz 'O https está valendo.'; return 0; }
     sleep 5
   done
   diz 'O certificado do https ainda não saiu. Quase sempre é um destes:'

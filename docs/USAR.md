@@ -416,6 +416,17 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 - Se você mudou o arquivo depois dele, ele não mexe e diz onde está a versão anterior.
 - Vale enquanto o Menoli estiver aberto.
 
+### Ver tudo que ele já fez
+
+Diga "o que você fez ontem?", "o que você mexeu no meu PC hoje?" ou "abre o histórico de ações". Ou clique em **Ver tudo**, no quadro **O que eu fiz**.
+
+- A lista começa pelo que mudou alguma coisa. Troque para ver consultas, o que você não autorizou, o que deu erro ou o que foi desfeito.
+- A busca procura na ação, no resumo, em quem pediu e no nome dos arquivos. As datas contam os dois dias.
+- A seta de desfazer aparece enquanto ainda dá para voltar. Depois de fechar o app, a ação continua na lista, mas sem a seta.
+- **Salvar em planilha** leva o que a busca achou, em um arquivo que o Excel abre.
+- Fica só neste PC, por um ano. Ele anota a ação, a hora, quem pediu, como terminou e os caminhos dos arquivos. Não anota a conversa nem o que está dentro dos arquivos, e troca por uma etiqueta o que parece chave, cartão, CPF ou senha. Em conversa temporária e no modo sem censura, anota só o nome da ação.
+- Para parar de guardar ou apagar tudo, use os botões no fim dessa janela.
+
 ### Atalhos no campo de escrever
 
 - **Código nas respostas** aparece com cores, na janela e no comando `menoli`, nas linguagens mais comuns. Um bloco com mais de 100 mil letras aparece sem cor.
@@ -711,6 +722,23 @@ O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem cres
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
 
+### De olho em uma página
+
+Ele olha uma página da internet de tempos em tempos e avisa quando acontece o que você espera:
+
+- **Preço:** "me avisa quando loja.com/teclado baixar de 300 reais". Sem o valor, avisa a cada queda.
+- **Estoque:** "me avisa quando loja.com/teclado voltar ao estoque".
+- **Um texto:** "me avisa quando aparecer "Inscrições abertas" em site.com", ou quando sumir.
+- **Qualquer mudança:** "fica de olho em site.com/edital". Ele conta o que entrou e o que saiu.
+
+Com o endereço na frase, funciona até sem IA. Sem ele ("me avisa quando esse teclado baixar de 300 reais"), a IA procura a página antes.
+
+Olha de hora em hora, ou no tempo que você pedir, de 15 minutos a uma semana. São até 15 páginas, e a lista continua depois de fechar e abrir o app. Aberto, o que venceu é olhado em seguida. Antes de avisar, ele lê de novo três minutos depois, porque um preço errado por um instante não é promoção. O mesmo preço não vira aviso duas vezes.
+
+A lista aparece em **De olho**, no painel do dia. "O que você está vigiando?" conta tudo, e "para de vigiar o teclado" tira.
+
+O que não funciona: página que só aparece depois de entrar em uma conta, e loja que só mostra o preço depois de carregar. Ele diz isso na hora. Algumas lojas também recusam leitura automática: depois de oito tentativas, cada vez mais espaçadas, ele para e avisa. Quando o site não declara o preço, vale o primeiro escrito na página, e o aviso diz isso. Confira sempre antes de comprar.
+
 ### No celular
 
 Fale com ele pelo Telegram, de qualquer lugar. O PC precisa estar ligado, com o aplicativo aberto, nem que seja na bandeja.
@@ -882,7 +910,7 @@ Ele cria imagens, vídeos, músicas e efeitos sonoros com modelos que rodam na s
 | Stable Diffusion 1.5 | 1,8 GB | O mais leve. Erra mãos, rostos e textos | 4 GB, ou nenhuma | Pode |
 | Stable Diffusion XL | 7,3 GB | Arte e ilustração | 8 GB | Pode |
 | FLUX.2 klein 4B | 7,1 GB | O mais rápido. Também muda fotos | 8 GB | Pode |
-| Z-Image Turbo | 8,1 GB | Fotos reais e texto legível | 8 GB | Pode |
+| Z-Image Turbo | 8,1 GB | Fotos muito reais. Erra palavras escritas | 8 GB | Pode |
 | FLUX.3 Image klein | 7,7 GB | Um dos melhores abertos. Também muda fotos | 8 GB | Pode, se você ou a empresa ganham menos de US$ 5 milhões por ano |
 | Qwen-Image 2.1 Turbo | 14,1 GB | O melhor da lista. Também muda fotos | 12 GB | Não: só estudo e teste |
 
@@ -914,7 +942,7 @@ O primeiro download traz junto o programa que cria, menor que 50 MB. Os de som u
 - **Ou na tela:** escreva, escolha o formato, quantas (até 4) e o modelo. Dá para ver a imagem se formando, pôr outras na fila e parar.
 - **Mudar uma foto:** escolha uma do computador ou clique em **Mudar esta**. A original não muda.
 - **Vídeo:** na tela, troque **Imagem** por **Vídeo**. São 3 ou 5 segundos, deitado, em pé ou quadrado. **Dar movimento** parte de uma imagem pronta, e o vídeo fica do jeito dela.
-- **MP4:** quem monta o arquivo é a janela do Menoli. Se nenhuma estiver aberta, o vídeo fica em AVI e vira MP4 quando você abrir o Estúdio.
+- **MP4:** quem monta o arquivo é a janela do Menoli. Se uma não conseguir, ele tenta a outra. Se nenhuma conseguir, o vídeo fica em AVI e vira MP4 quando abrir uma janela que consiga. Se você fechar o Menoli antes disso, abra o Estúdio.
 - **Música:** escolha **Música** na tela e descreva o estilo. Se o modelo canta, aparece um campo para a letra: use uma sua ou peça na conversa para a IA escrever uma nova. Vazio, sai só instrumental. Não use a letra de uma música que já existe nem imite a voz de um artista: aí não é seu.
 - **Efeito sonoro:** descreva o som, o material e o lugar, como "porta de madeira velha rangendo em um corredor vazio". De 3 a 30 segundos.
 - **Som não toca sozinho:** quando fica pronto, ele espera o seu clique. Sai em WAV, que todo editor de vídeo abre.
@@ -922,6 +950,7 @@ O primeiro download traz junto o programa que cria, menor que 50 MB. Os de som u
 - **O que sai da máquina:** pela tela do Estúdio, a foto não sai. A descrição só vai para a IA em uso se **A IA capricha na descrição** estiver marcado. Pela conversa, vai o que você escreveu e colou, como em qualquer pedido.
 - **Onde fica:** na pasta Menoli, dentro de Imagens, de Vídeos ou de Músicas. "Desfaz" manda para a Lixeira.
 - **Jogo, gravação ou editor aberto:** ele espera fechar, para não travar. **Criar assim mesmo** passa na frente.
+- **Palavras na imagem:** diga o texto entre aspas ou "com a palavra", como em "cria um cartaz com a palavra ABERTO". Se o modelo da vez costuma errar letras e o FLUX.2 klein estiver baixado, ele usa o FLUX.2 e avisa. Se não estiver, sugere. Dizer o modelo no pedido vale mais. Na tela do Estúdio, o modelo só troca com o seu clique.
 - **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista. O de imagem, o de vídeo, o de música e o de efeito são escolhas separadas.
 - **Disco cheio:** em **Pasta dos modelos**, ponha o caminho de uma pasta em outro disco antes de baixar.
 
@@ -978,8 +1007,19 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 - **Desligar:** clique em **Permitir tudo**, no alto da tela, ou diga "desliga o permitir tudo".
 - **O que muda:** mexo em qualquer pasta sua, mando para a Lixeira, fecho programas, abro qualquer tipo de arquivo, olho a tela, baixo vozes, uso plugins e mando serviço para os agentes, tudo sem cartão. O que eu leio e vejo vai para a IA que você escolheu.
 - **Só dois cuidados ficam, e só depois que eu leio algo de fora**, como um site ou um arquivo: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Um site mal-intencionado poderia pedir isso para a IA no seu lugar.
+- **E um cuidado que vale sempre:** se o que vai sair do PC parece ter cartão, CPF, chave ou senha que você não escreveu no pedido, pergunto.
 - **O que eu não faço em modo nenhum:** ler senhas e chaves, mexer nas pastas do sistema, substituir um arquivo e apagar de vez.
 - Use com um backup em dia. A IA pode entender errado, e aqui ninguém confere antes.
+
+### Ele confere o que sai do PC
+
+Antes de mandar algo para um conector, um site, outra IA, o celular ou uma pesquisa, eu procuro no texto número de cartão, CPF, chave de acesso e senha. Se achar algo que você não escreveu naquele pedido, aparece um cartão dizendo o que é, como "um número de cartão (final 4242)", e só vai com o seu sim.
+
+- Vale até com o "Permitir tudo". Com o "Acesso total" eu não pergunto, mas mostro um aviso do que foi.
+- Se foi você que escreveu, como em "manda meu CPF 000.000.000-00 para a contadora", não pergunto de novo.
+- A conferência é feita aqui no PC, sem IA. Ela acha o que tem formato conhecido: uma senha solta no meio de uma frase, sem a palavra "senha" perto, pode passar.
+- Ela não olha o que está dentro de um arquivo ou de uma foto, nem o que você conversa com a IA que escolheu.
+- Comandos do terminal ficam de fora, porque o cartão deles já mostra tudo que vai rodar.
 
 ### Acesso total
 
