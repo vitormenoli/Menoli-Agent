@@ -21,7 +21,7 @@ function daOriginal(original: string, antes: string, modo: string): RegExp {
 function semSubir(linha: string): string {
   if (!/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(linha)) return linha;
   const partes: string[] = [];
-  for (const x of linha.split(/[\\/]/)) { if (x === '..' && partes.length > 1 && partes.at(-1) !== '..') partes.pop(); else if (x !== '.') partes.push(x); }
+  for (const x of linha.split(/[\\/]/)) { if (x === '..' && (partes.length > 1 || (partes[0] && !/[:~]|^\s*["'`]?$/.test(partes[0]))) && partes.at(-1) !== '..') partes.pop(); else if (x !== '.') partes.push(x); }
   return partes.join(linha.includes('\\') ? '\\' : '/');
 }
 
@@ -44,6 +44,7 @@ export function ficarNaCopia(f: Pick<Ferramenta, 'deFora'>, args: Args, c: CasaD
       if (noMeio.test(t) || (fundo > 0 && sobe >= fundo)) return recusa;
       continue;
     }
+    if (valor.split('\n').some((l) => (/^\s*["'`]?(?:\.[\\/]+)*((?:\.\.(?:[\\/]+|$))+)/.exec(semSubir(l))?.[1]?.match(/\.\./g)?.length ?? 0) >= Math.max(1, fundo))) return recusa;
     args[campo] = valor.split('\n').map((l) => semSubir(l).normalize('NFC').replace(linha, (_t, antes: string) => antes + c.raiz)).join('\n');
   }
   return null;

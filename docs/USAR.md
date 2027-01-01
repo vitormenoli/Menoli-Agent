@@ -313,6 +313,7 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 - "O que a gente decidiu sobre o site semana passada?" procura nas antigas, sem sair desta.
 - **Corrigir** devolve o seu último pedido para o campo, e **Refazer** manda de novo. O que ele já tinha feito continua feito.
 - **Voltar a uma mensagem antiga.** Passe o mouse em um pedido seu e clique em **Pedir de outro jeito**, ou em uma resposta e clique em **Continuar daqui**. Abre uma cópia da conversa até aquele ponto, e a IA esquece o que veio depois. A conversa inteira continua no histórico.
+- Enquanto a resposta chega, a conversa desce junto. Suba para ler outra parte e ela fica parada ali; volte ao fim e ela acompanha de novo.
 - Na lista dá para procurar, fixar no topo, mudar o nome e apagar. **Salvar em um arquivo** leva a conversa em texto.
 - Do que você colou e das imagens fica só a conta de quantos eram. Chaves de API coladas no texto viram `[chave]`.
 - O modo sem censura e a conversa pelo Telegram não entram no histórico, e o backup não leva as conversas.
@@ -390,7 +391,7 @@ Um projeto junta as conversas de um mesmo assunto e tem instruções que valem e
 
 - "Cria um projeto chamado Site da padaria" ou, na janela **Conversas**, **Novo projeto**. "Abre o projeto site da padaria" começa uma conversa nele, e "sai do projeto" volta ao normal. O nome dele fica em cima do campo de escrever enquanto vale.
 - **Instruções:** o que ele precisa saber e como deve trabalhar, como "respostas curtas, o site é de uma padaria de bairro".
-- **Pasta**, no PC: os pedidos e os comandos do projeto usam ela. Salvar a pasta já libera os arquivos dela para o Menoli.
+- **Pasta**, no PC: os pedidos e os comandos do projeto usam ela, e um arquivo sem caminho, como `src/app.js`, é o de dentro dela. Salvar a pasta já libera os arquivos dela para o Menoli.
 - **Seguir o AGENTS.md:** se a pasta tem um `MENOLI.md`, `AGENTS.md` ou `CLAUDE.md`, dá para mandar ele seguir. Vem desligado, porque o arquivo pode ter sido escrito por outra pessoa: leia antes. Ele vale para o jeito de trabalhar e não libera permissão nenhuma.
 - **Conferir depois de mexer**, no PC: o comando que mostra se algo quebrou, como `npm test`. Diga "depois de mexer no projeto, roda o npm test" ou preencha na janela do projeto. No fim de cada pedido que mudar o código, ele roda esse comando, arruma o que quebrou em até duas tentativas e escreve se passou. Você aprova o comando uma vez, e ele volta a perguntar se a conversa leu algo de fora do projeto. "Para de conferir o projeto" desliga.
 - **Comandos do projeto**, no PC: se a pasta tem pedidos prontos em `.claude/commands` ou habilidades em `.claude/skills`, eles aparecem quando você digita `/`, na janela e no terminal. `.menoli/commands` e `.menoli/skills` também servem. Um comando é um arquivo de texto: `.claude/commands/publicar.md` vira `/publicar`, e `$ARGUMENTS` no texto é o que você escrever depois. Ele só roda quando você escolhe e não libera permissão nenhuma: o que precisa do seu sim continua perguntando. Como o texto pode ser de outra pessoa, ele também pergunta antes de ler arquivos depois de um comando destes, e dá para liberar a pasta até o fim da conversa. Um nome que já é do Menoli ganha um final, como `/review-do-projeto`.
@@ -532,7 +533,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 | `menoli agentes` | Mostra os seus agentes e o que cada um está fazendo |
 | `menoli --ajuda` | Mostra a ajuda |
 
-A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
+A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os comandos rodam nela, e um arquivo sem caminho, como `notas.txt`, é o dela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
 **No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
