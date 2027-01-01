@@ -18,6 +18,7 @@ import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { EstudioDoPc, SEM_VOZES, type OpcoesDoEstudio, type Vozes } from '../servidor/atelie';
 import { Cofre } from '../servidor/cofre';
+import { Lugares } from '../servidor/lugares';
 import { abrirWav } from '../servidor/voz/estudio';
 import { emWav } from '../servidor/voz/motor';
 
@@ -294,7 +295,7 @@ it('no aplicativo: a frase narra o arquivo, a tela cria com duas vozes, e a lege
   deposito.mudar((d) => { Object.assign(d.config, { primeiraVez: false, cerebro: 'comandos', pastasBusca: [docs] }); });
   const sons = join(pasta, 'Músicas');
   const app = new Aplicativo({
-    deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [],
+    deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], lugares: new Lugares(pasta, [], false),
     estudio: { medir: async () => ({ placa: '', placaMb: 0, ramMb: 8000, processador: '' }) }, narrar: { prontas: () => vozesProntas(true, new Set()), dizer: async (t, v) => { ditas.push([t, v]); return { taxa: 24_000, pcm: tom(0.1, 24_000, 6000) }; } },
   });
   const porta = await app.iniciar(0), chegou: DoServidor[] = [];
