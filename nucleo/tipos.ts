@@ -13,6 +13,7 @@ import type { Pessoa } from './pessoas';
 import type { Regra } from './regras';
 import type { Ronda } from './ronda';
 import type { Presenca } from './fora';
+import type { JaSugeridos } from './repete';
 import type { Adiantar, Adianto } from './adiantar';
 import type { Sozinho } from './sozinho';
 import type { Caderno } from './cadernos';
@@ -197,6 +198,8 @@ export interface Config {
   guardarCopiados: boolean;
   /** Deixar as conversas no histórico deste aparelho. As do modo sem censura nunca ficam. */
   guardarConversas: boolean;
+  /** Oferecer virar rotina quando o mesmo pedido se repete em dias diferentes. */
+  sugerirRotinas: boolean;
   /** Anota em disco cada ação que ele faz. */
   guardarAcoes: boolean;
   /** Anotar quais programas e janelas a pessoa usou. Só liga com clique. */
@@ -295,6 +298,8 @@ export interface Dados {
   sozinho: Sozinho;
   /** Quando a pessoa mexeu aqui por último, para contar o que ela perdeu. */
   presenca: Presenca;
+  /** O que ele já sugeriu virar rotina, só por código. */
+  repete: JaSugeridos;
   /** Números que a pessoa anota: gastos, peso, quilômetros. */
   cadernos: Caderno[];
   /** As telas que ela montou, com o que quer ver sempre. */
