@@ -16,7 +16,7 @@ ajuda() {
   menoli endereco [NOVO]     mostra ou troca o endereço (um domínio, ou o IP)
   menoli copia               guarda a memória, os arquivos e a senha em um arquivo só
   menoli restaurar ARQUIVO   volta uma cópia
-  menoli registro            o que ele escreveu nas últimas horas
+  menoli registro            o que ele escreveu nas últimas horas ("menoli registro https": o do certificado)
   menoli parar | ligar       desliga e liga, sem apagar nada
   menoli remover             tira o Menoli daqui. A memória só sai se você pedir
 FIM
@@ -73,7 +73,10 @@ case $1 in
     printf '\n'; docker stats --no-stream --format '{{.Name}}: {{.MemUsage}}, processador {{.CPUPerc}}' "${la[@]}" | sed 's/^/  /'
     printf '\n'; df -h "$PASTA" | awk 'NR==2 { print "  Disco: " $4 " livres de " $2 }'; printf '\n'
     ;;
-  registro) docker compose logs --no-log-prefix --tail "${2:-200}" menoli porta ;;
+  registro)
+    if [[ ${2:-} == https ]]; then docker compose ps -a https; docker compose logs --no-log-prefix --tail 60 https
+    else docker compose logs --no-log-prefix --tail "${2:-200}" menoli porta; fi
+    ;;
   parar) docker compose stop >/dev/null 2>&1; diz 'Parei. Lembretes e rotinas não saem enquanto ele estiver parado. Para voltar: menoli ligar' ;;
   ligar) docker compose up -d >/dev/null 2>&1; if saudavel; then diz "Está no ar: https://$(do_env MENOLI_ENDERECO)"; else falhou 'Ele não abriu. Veja o motivo com: menoli registro'; fi ;;
   atualizar)

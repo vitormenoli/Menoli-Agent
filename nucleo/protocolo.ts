@@ -384,7 +384,7 @@ export type DoServidor =
   | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
-  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' | 'equipe' }
+  | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' | 'equipe' | 'onde' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'mini'; pedido: PedidoDaMini }
   | { tipo: 'modelos'; provedor: string; modelos: string[]; erro?: string }
