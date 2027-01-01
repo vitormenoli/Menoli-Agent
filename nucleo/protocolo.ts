@@ -328,7 +328,7 @@ export type DoServidor =
   | { tipo: 'conversa_limpa' }
   /** `inicio`: a página acabou de abrir, e só mostra se ainda não tiver nada. */
   | { tipo: 'conversa_aberta'; titulo: string; falas: FalaGuardada[]; inicio?: true }
-  | { tipo: 'guia_da_pasta'; pasta: string; existe: boolean; guia: GuiaDaPasta | null }
+  | { tipo: 'guia_da_pasta'; pasta: string; existe: boolean; guia: GuiaDaPasta | null; /** O comando que costuma conferir um projeto como este. */ sugestao: string }
   | { tipo: 'conversas'; busca: string; /** Só as deste projeto. */ projeto: string; itens: ResumoDeConversa[]; total: number; /** A que está aberta agora. */ atual: string }
   /** Algo mudou no histórico: quem está com ele aberto pergunta de novo. */
   | { tipo: 'conversas_mudaram' }

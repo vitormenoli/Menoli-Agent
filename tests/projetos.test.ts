@@ -17,7 +17,7 @@ import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
 import { lerGuiaDaPasta, mesmoNome } from '../servidor/projetos';
 
 const AGORA = new Date(2026, 11, 31, 10, 0);
-const projeto = (nome: string, mais: Partial<Projeto> = {}): Projeto => ({ id: `id-${nome.toLowerCase().replace(/[^a-z]/g, '')}`, nome, instrucoes: '', pasta: '', seguirGuia: false, criadoEm: '', ...mais });
+const projeto = (nome: string, mais: Partial<Projeto> = {}): Projeto => ({ id: `id-${nome.toLowerCase().replace(/[^a-z]/g, '')}`, nome, instrucoes: '', pasta: '', seguirGuia: false, conferir: '', criadoEm: '', ...mais });
 
 describe('os projetos', () => {
   it('aceita só o que tem a forma certa', () => {
@@ -41,10 +41,10 @@ describe('os projetos', () => {
   });
   it('não repete nome, e sem pasta não segue arquivo nenhum', () => {
     const d = new Deposito();
-    const { projeto: p } = guardarProjeto(d, { nome: 'Site', instrucoes: '', pasta: '', seguirGuia: true }, undefined, AGORA);
+    const { projeto: p } = guardarProjeto(d, { nome: 'Site', instrucoes: '', pasta: '', seguirGuia: true, conferir: '' }, undefined, AGORA);
     expect(p.seguirGuia).toBe(false);
-    expect(() => guardarProjeto(d, { nome: 'síte', instrucoes: '', pasta: '', seguirGuia: false }, undefined, AGORA)).toThrow('Já existe');
-    expect(guardarProjeto(d, { nome: 'Site', instrucoes: 'novo', pasta: '', seguirGuia: false }, p.id, AGORA).antes?.instrucoes).toBe('');
+    expect(() => guardarProjeto(d, { nome: 'síte', instrucoes: '', pasta: '', seguirGuia: false, conferir: '' }, undefined, AGORA)).toThrow('Já existe');
+    expect(guardarProjeto(d, { nome: 'Site', instrucoes: 'novo', pasta: '', seguirGuia: false, conferir: '' }, p.id, AGORA).antes?.instrucoes).toBe('');
     expect(lerDados(JSON.stringify(d.ler())).projetos).toHaveLength(1);
   });
 });
@@ -175,7 +175,7 @@ describe('conversar em um projeto', () => {
     r.a.confirmar(c.id, true);
     await fim;
     const novo = r.deposito.ler().projetos[2]!;
-    expect(novo).toMatchObject({ nome: 'Padaria', pasta: '/obra/padaria', seguirGuia: false });
+    expect(novo).toMatchObject({ nome: 'Padaria', pasta: '/obra/padaria', seguirGuia: false, conferir: '' });
     expect(r.liberadas).toEqual(['/obra/padaria']);
     expect(r.a.emProjeto).toBe(novo.id);
   });
@@ -195,7 +195,7 @@ describe('conversar em um projeto', () => {
     const fim = r.dizer('muda a pasta do projeto site para a outra');
     r.a.confirmar((await r.cartao()).id, true);
     await fim;
-    expect(r.deposito.ler().projetos[0]).toMatchObject({ nome: 'Site', instrucoes: 'Respostas curtas.', pasta: '/obra/outra', seguirGuia: false });
+    expect(r.deposito.ler().projetos[0]).toMatchObject({ nome: 'Site', instrucoes: 'Respostas curtas.', pasta: '/obra/outra', seguirGuia: false, conferir: '' });
   });
 
   it('apagar deixa as conversas, e dá para desfazer', async () => {
@@ -225,14 +225,14 @@ describe('os cliques na tela', () => {
   it('cria já entrando nele, mostra o arquivo da pasta e conta quando a pasta não existe', async () => {
     const r = montar();
     await r.clicar({ tipo: 'projeto', fazer: 'olhar', pasta: '/obra/x' });
-    expect(r.saiu.at(-1)).toEqual({ tipo: 'guia_da_pasta', pasta: '/obra/x', existe: true, guia: GUIA });
+    expect(r.saiu.at(-1)).toEqual({ tipo: 'guia_da_pasta', pasta: '/obra/x', existe: true, guia: GUIA, sugestao: '' });
     await r.clicar({ tipo: 'projeto', fazer: 'olhar', pasta: '/nada' });
-    expect(r.saiu.at(-1)).toEqual({ tipo: 'guia_da_pasta', pasta: '/nada', existe: false, guia: null });
-    await r.clicar({ tipo: 'projeto', fazer: 'salvar', projeto: { nome: 'Novo', pasta: '/nada', seguirGuia: true } });
+    expect(r.saiu.at(-1)).toEqual({ tipo: 'guia_da_pasta', pasta: '/nada', existe: false, guia: null, sugestao: '' });
+    await r.clicar({ tipo: 'projeto', fazer: 'salvar', projeto: { nome: 'Novo', pasta: '/nada', seguirGuia: true, conferir: '' } });
     expect(r.saiu.at(-1)).toMatchObject({ tipo: 'aviso', tom: 'erro' });
-    await r.clicar({ tipo: 'projeto', fazer: 'salvar', projeto: { nome: 'Novo', pasta: '/obra/x', seguirGuia: true } });
+    await r.clicar({ tipo: 'projeto', fazer: 'salvar', projeto: { nome: 'Novo', pasta: '/obra/x', seguirGuia: true, conferir: '' } });
     const p = r.deposito.ler().projetos[2]!;
-    expect(p).toMatchObject({ nome: 'Novo', seguirGuia: true });
+    expect(p).toMatchObject({ nome: 'Novo', seguirGuia: true, conferir: '' });
     expect(r.a.emProjeto).toBe(p.id);
     await r.clicar({ tipo: 'projeto', fazer: 'sair' });
     expect(r.a.emProjeto).toBe('');

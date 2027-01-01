@@ -353,6 +353,7 @@ Um projeto junta as conversas de um mesmo assunto e tem instruções que valem e
 - **Instruções:** o que ele precisa saber e como deve trabalhar, como "respostas curtas, o site é de uma padaria de bairro".
 - **Pasta**, no PC: os pedidos e os comandos do projeto usam ela. Salvar a pasta já libera os arquivos dela para o Menoli.
 - **Seguir o AGENTS.md:** se a pasta tem um `MENOLI.md`, `AGENTS.md` ou `CLAUDE.md`, dá para mandar ele seguir. Vem desligado, porque o arquivo pode ter sido escrito por outra pessoa: leia antes. Ele vale para o jeito de trabalhar e não libera permissão nenhuma.
+- **Conferir depois de mexer**, no PC: o comando que mostra se algo quebrou, como `npm test`. Diga "depois de mexer no projeto, roda o npm test" ou preencha na janela do projeto. No fim de cada pedido que mudar o código, ele roda esse comando, arruma o que quebrou em até duas tentativas e escreve se passou. Você aprova o comando uma vez, e ele volta a perguntar se a conversa leu algo de fora do projeto. "Para de conferir o projeto" desliga.
 - Para levar a conversa de agora para um projeto, escolha ele embaixo dela, na janela **Conversas**.
 
 Apagar um projeto não apaga as conversas nem os arquivos. O backup não leva os projetos.
