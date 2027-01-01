@@ -125,7 +125,7 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     d.notas = entrar(d.notas, c.notas).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
     d.rotinas = lerRotinas(entrar(d.rotinas, rotinas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
     d.objetivos = objetivosDoDisco(entrar(d.objetivos, objetivos, (a, b) => a.titulo.toLowerCase() === b.titulo.toLowerCase()));
-    d.pessoas = pessoasDoDisco(entrar(d.pessoas, c.pessoas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
+    d.pessoas = pessoasDoDisco(entrar(d.pessoas, deFora ? c.pessoas.map((p) => ({ ...p, deFora: true as const })) : c.pessoas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
     d.desenhos = entrar(d.desenhos, c.desenhos);
     // Uma restrição da pessoa nunca some por causa de um backup, nem trocando tudo: as de agora ficam, e as do arquivo entram.
     for (const r of c.regras ?? []) {

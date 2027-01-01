@@ -306,7 +306,7 @@ export class Assistente {
     if (objetivo) return [objetivo];
     const ronda = this.d.registro.obter('ronda') ? interpretarRonda(texto) : null;
     if (ronda) return [ronda];
-    const pessoa = this.d.registro.obter('pessoas') ? interpretarPessoas(texto, this.d.deposito.ler().pessoas) : null;
+    const pessoa = this.d.registro.obter('pessoa') ? interpretarPessoas(texto, this.d.deposito.ler().pessoas) : null;
     if (pessoa) return [pessoa];
     const regra = this.d.registro.obter('regras') ? interpretarRegra(texto, { ferramentas: this.d.registro.todas() }) : null;
     if (regra) return [regra];
@@ -526,7 +526,7 @@ export class Assistente {
 
   /** A ficha de quem foi citado, e só dela. */
   private pessoasDeAgora(texto: string): ParteDaMemoria[] {
-    const linhas = this.d.registro.obter('pessoas') ? pessoasParaIa(this.d.deposito.ler().pessoas, texto, this.agora()) : [];
+    const linhas = this.d.registro.obter('pessoa') ? pessoasParaIa(this.d.deposito.ler().pessoas, texto, this.agora()) : [];
     return linhas.length ? [{ nome: 'Pessoas citadas', linhas }] : [];
   }
 

@@ -5,13 +5,15 @@ import { novoId } from './tipos';
 export interface Combinado { id: string; texto: string; /** Quem ficou de fazer. */ de: 'eu' | 'ela'; /** Dia, em AAAA-MM-DD. */ ate?: string; criadoEm: string; feitoEm?: string }
 export interface NotaDePessoa { id: string; texto: string; quando: string; /** Uma conversa que tiveram, e não só um fato. */ conversa?: true }
 export interface Aniversario { dia: number; mes: number; ano?: number }
-export interface Pessoa { id: string; nome: string; /** "irmã", "cliente da padaria". */ quem?: string; aniversario?: Aniversario; combinados: Combinado[]; notas: NotaDePessoa[]; criadaEm: string }
+export interface Pessoa { id: string; nome: string; apelidos?: string[]; /** "irmã", "cliente da padaria". */ quem?: string; /** Telefone, e-mail ou @, como a pessoa escreveu. */ contato?: string; aniversario?: Aniversario; combinados: Combinado[]; notas: NotaDePessoa[]; criadaEm: string; /** Veio de um arquivo de fora, e a pessoa ainda não conferiu. */ deFora?: true }
 
 export const MAX_PESSOAS = 300;
 export const MAX_ITENS_DA_PESSOA = 60;
 export const MAX_NOME = 60;
 export const MAX_ITEM = 400;
-const MAX_QUEM = 80;
+export const MAX_QUEM = 80;
+export const MAX_CONTATO = 120;
+export const MAX_APELIDOS = 5;
 
 const inicioDoDia = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const emDias = (a: Date, b: Date): number => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000);
@@ -27,7 +29,7 @@ const existe = ({ dia, mes, ano }: Aniversario): boolean => Number.isInteger(dia
 
 /** "12 de março", "12/03", "12/03/1990", "hoje". Nulo se não for um dia. */
 export function lerAniversario(dito: string, agora: Date): Aniversario | null {
-  const n = limparPontas(normalizar(dito)).replace(/^(?:n?o |em )?(?:dia )?/, '').replace(/^primeiro\b|^1o\b/, '1');
+  const n = limparPontas(normalizar(dito)).replace(/^(?:n?o |em )?(?:dia )?/, '').replace(/^(?:primeiro\b|1[oº°])/, '1');
   const relativo = /^(hoje|amanha|ontem)$/.exec(n);
   if (relativo) { const d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + { hoje: 0, amanha: 1, ontem: -1 }[relativo[1] as 'hoje']); return { dia: d.getDate(), mes: d.getMonth() + 1 }; }
   const m = new RegExp(`^(\\d{1,2}) (?:de )?(${MESES.join('|')})(?:,? (?:de |do ano de )?(\\d{4}))?$`).exec(n) ?? /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/.exec(n);
@@ -57,11 +59,12 @@ export function aniversariosEntre(pessoas: readonly Pessoa[], de: Date, ate: Dat
 
 // ---------------------------------------------------------------- achar
 
+const nomes = (p: Pessoa): string[] => [p.nome, ...(p.apelidos ?? [])].map(normalizar);
 /** Quem a pessoa quis dizer. Com o mesmo primeiro nome em duas fichas, devolve as duas. */
 export function acharPessoas(pessoas: readonly Pessoa[], dito: string): Pessoa[] {
   const n = limparPontas(normalizar(dito)).replace(/^(?:o|a) /, '');
   if (!n) return [];
-  const igual = pessoas.filter((p) => normalizar(p.nome) === n);
+  const igual = pessoas.filter((p) => nomes(p).includes(n));
   return igual.length ? igual : pessoas.filter((p) => normalizar(p.nome).startsWith(`${n} `));
 }
 
@@ -69,7 +72,7 @@ export function acharPessoas(pessoas: readonly Pessoa[], dito: string): Pessoa[]
 export function citadas(pessoas: readonly Pessoa[], texto: string): Pessoa[] {
   const n = ` ${normalizar(texto).replace(/[^a-z0-9]+/g, ' ')} `;
   const tem = (t: string) => t.length > 1 && n.includes(` ${t.replace(/[^a-z0-9]+/g, ' ')} `);
-  const inteiras = pessoas.filter((p) => tem(normalizar(p.nome)));
+  const inteiras = pessoas.filter((p) => nomes(p).some(tem));
   // "Ana Paula" no texto é ela, e não também a "Ana Souza".
   return [...inteiras, ...pessoas.filter((p) => !inteiras.includes(p) && !inteiras.some((i) => primeiro(i.nome) === primeiro(p.nome)) && tem(primeiro(p.nome)))];
 }
@@ -88,7 +91,8 @@ export function contarCombinado(c: Combinado, agora: Date): string {
 export function contarPessoa(p: Pessoa, agora: Date): string[] {
   const meus = abertos(p).filter((c) => c.de === 'eu'), dela = abertos(p).filter((c) => c.de === 'ela'), fala = ultimaConversa(p);
   return [
-    `${p.nome}${p.quem ? `: ${p.quem}` : ''}.`,
+    `${p.nome}${p.apelidos?.length ? ` (${p.apelidos.join(', ')})` : ''}${p.quem ? `: ${p.quem}` : ''}.`,
+    p.contato ? `Contato: ${p.contato}.` : '',
     p.aniversario ? `Aniversário: ${contarAniversario(p.aniversario, agora)}.` : '',
     ...meus.map((c) => `Você ficou de: ${contarCombinado(c, agora)}.`),
     ...dela.map((c) => `${p.nome} ficou de: ${contarCombinado(c, agora)}.`),
@@ -114,12 +118,12 @@ export function pessoasNoPeriodo(pessoas: readonly Pessoa[], de: Date, ate: Date
   return [anos.length ? `Aniversários: ${enumerar(anos.slice(0, 6).map((a) => `${a.pessoa.nome}, ${diaFalado(a.quando, agora)}`))}.` : '', combinados.length ? `Combinados: ${combinados.slice(0, 6).join('; ')}.` : ''].filter(Boolean);
 }
 
-/** Só as fichas de quem foi citado no pedido: as outras não saem do aparelho. */
-export const pessoasParaIa = (pessoas: readonly Pessoa[], texto: string, agora: Date): string[] => citadas(pessoas, texto).slice(0, 4).map((p) => contarPessoa(p, agora).join(' ').slice(0, 900));
+/** Só a ficha de quem foi citado no pedido, e uma por vez: as outras não saem do aparelho. A que veio de fora espera a pessoa conferir. */
+export const pessoasParaIa = (pessoas: readonly Pessoa[], texto: string, agora: Date): string[] => citadas(pessoas, texto).filter((p) => !p.deFora).slice(0, 1).map((p) => contarPessoa(p, agora).join(' ').slice(0, 900));
 
 // ---------------------------------------------------------------- mudar
 
-export type MudancaDePessoa = { nome: string; quem?: string; aniversario?: Aniversario; nota?: string; conversa?: { texto: string; quando: Date }; combinado?: { texto: string; de: 'eu' | 'ela'; ate?: string } };
+export type MudancaDePessoa = { nome: string; apelido?: string; quem?: string; contato?: string; aniversario?: Aniversario; nota?: string; conversa?: { texto: string; quando: Date }; combinado?: { texto: string; de: 'eu' | 'ela'; ate?: string } };
 /** Nome bonito para quem falou tudo em minúsculas. */
 export const arrumarNome = (nome: string): string => { const l = limparPontas(nome).replace(/^(?:o|a) (?=\S)/i, '').replace(/\s+/g, ' ').slice(0, MAX_NOME); return l === l.toLowerCase() ? l.replace(/(^| )(?!(?:de|da|do|dos|das|e) )(\p{L})/gu, (_x, a: string, b: string) => a + b.toUpperCase()) : l; };
 
@@ -133,6 +137,8 @@ export function mudarPessoa(pessoas: Pessoa[], id: string | undefined, m: Mudanc
     pessoas.push(p);
   }
   if (m.quem) p.quem = limparPontas(m.quem).slice(0, MAX_QUEM);
+  if (m.contato) p.contato = limparPontas(m.contato).slice(0, MAX_CONTATO);
+  if (m.apelido && !nomes(p).includes(normalizar(m.apelido))) p.apelidos = [...(p.apelidos ?? []), arrumarNome(m.apelido)].slice(-MAX_APELIDOS);
   if (m.aniversario) p.aniversario = m.aniversario;
   if (m.nota) p.notas.push({ id: novoId(), texto: m.nota.slice(0, MAX_ITEM), quando: agora.toISOString() });
   if (m.conversa) p.notas.push({ id: novoId(), texto: m.conversa.texto.slice(0, MAX_ITEM), quando: m.conversa.quando.toISOString(), conversa: true });
@@ -155,15 +161,15 @@ export function separarPrazo(dito: string, agora: Date): { texto: string; ate?: 
 
 // ---------------------------------------------------------------- entender a frase
 
-export type ArgsDePessoas = { fazer: 'ver' | 'guardar' | 'combinado' | 'conversa' | 'feito' | 'apagar'; nome?: string; texto?: string; quem?: string; aniversario?: string; de?: 'eu' | 'ela'; ate?: string };
+export type ArgsDePessoas = { fazer: 'ver' | 'guardar' | 'combinado' | 'conversa' | 'feito' | 'apagar'; nome?: string; texto?: string; quem?: string; apelido?: string; contato?: string; aniversario?: string; de?: 'eu' | 'ela'; ate?: string };
 const RELACOES = 'irma|irmao|mae|pai|filh[oa]|espos[oa]|marido|mulher|namorad[oa]|noiv[oa]|prim[oa]|ti[oa]|av[oó]|sogr[oa]|cunhad[oa]|sobrinh[oa]|net[oa]|amig[oa]|vizinh[oa]|chefe|soci[oa]|colega|client[ea]|editor[a]?|fornecedor[a]?|contador[a]?|advogad[oa]|medic[oa]|dentista|professor[a]?|alun[oa]|gerente|assistente|parceir[oa]';
 const SAO_TODAS = /^(?:(?:me )?(?:mostra|mostre|abre|abra|ver|ve|lista|liste) )?(?:as |as minhas |minhas )?(?:pessoas(?: que (?:voce|eu) (?:conhece|conheco|guardou|guardei))?|fichas(?: das pessoas)?)$/;
 
 /** O que a frase pede sobre uma pessoa. Uma dúvida sobre quem ele não conhece fica para a conversa: pode ser alguém famoso. */
-export function interpretarPessoas(texto: string, pessoas: readonly Pessoa[]): { acao: 'pessoas'; args: ArgsDePessoas } | null {
+export function interpretarPessoas(texto: string, pessoas: readonly Pessoa[]): { acao: 'pessoa'; args: ArgsDePessoas } | null {
   const limpo = limparPontas(texto.normalize('NFC')).replace(/^(?:lembra|lembre|anota|anote|guarda|guarde|grava)(?: a[ií])?,? (?:que )/i, ''), n = normalizar(limpo);
   if (n.length !== limpo.length) return null;
-  const e = (args: ArgsDePessoas) => ({ acao: 'pessoas' as const, args });
+  const e = (args: ArgsDePessoas) => ({ acao: 'pessoa' as const, args });
   const ler = (r: string): { [k: string]: string } | null => { const m = new RegExp(r, 'd').exec(n); return m?.groups ? Object.fromEntries(Object.entries(m.indices!.groups!).filter(([, v]) => v).map(([k, v]) => [k, limpo.slice(v![0], v![1])])) : null; };
   const conhece = (nome = '') => acharPessoas(pessoas, nome).length > 0;
   // "Combinei com o cliente" não é o nome de ninguém. Um nome novo precisa vir com letra maiúscula.
@@ -182,6 +188,13 @@ export function interpretarPessoas(texto: string, pessoas: readonly Pessoa[]): {
   if (m && serve(m.nome) && lerAniversario(m.data!, new Date())) return e({ fazer: 'guardar', nome: m.nome!, aniversario: m.data! });
   m = ler(`^${N()} (?:e|eh) (?:o |a )?(?<quem>(?:meu|minha|noss[oa]) (?:${RELACOES})(?: .{2,40})?)$`);
   if (m && serve(m.nome)) return e({ fazer: 'guardar', nome: m.nome!, quem: m.quem!.replace(/^(?:meu|minha|nosso|nossa) /i, '') });
+
+  m = ler(`^(?:o |a )?(?:apelido d[eoa] )(?<nome>\\S+(?: \\S+){0,3}?) (?:e|eh) (?<apelido>\\S+(?: \\S+){0,2})$`);
+  if (m && serve(m.nome)) return e({ fazer: 'guardar', nome: m.nome!, apelido: m.apelido! });
+  m = ler(`^(?:o )?(?:telefone|numero|celular|whatsapp|zap|e-?mail|insta(?:gram)?|contato) d[eoa] (?<nome>\\S+(?: \\S+){0,3}?) (?:e|eh) (?<contato>(?=.*[\\d@]).{4,100})$`);
+  if (m && serve(m.nome)) return e({ fazer: 'guardar', nome: m.nome!, contato: m.contato! });
+  m = ler(`^(?:esquece|esqueca|apaga|apague) (?:(?:a ficha|tudo) (?:d[eoa]|sobre (?:o |a )?) ?|(?:o |a ))?(?<nome>\\S+(?: \\S+){0,3})$`);
+  if (m && conhece(m.nome)) return e({ fazer: 'apagar', nome: m.nome! });
 
   m = ler(`^(?:eu )?(?:combinei|acertei) com ${N()}(?: (?:de|que(?: eu)?(?: vou| ia)?)|:|,) (?<texto>.{3,300})$`) ?? ler(`^(?:eu )?prometi (?:para|pra|pro|ao) ${N()}(?: (?:de|que(?: eu)?(?: vou| ia)?)|:|,) (?<texto>.{3,300})$`);
   if (m && serve(m.nome)) return e({ fazer: 'combinado', nome: m.nome!, texto: m.texto!, de: 'eu' });
@@ -211,7 +224,8 @@ export function pessoasDoDisco(v: unknown): Pessoa[] {
     const a = p.aniversario as Aniversario | undefined;
     return [{
       id: p.id, nome: p.nome.trim(), criadaEm: data(p.criadaEm) ? p.criadaEm : new Date(0).toISOString(),
-      ...(frase(p.quem, MAX_QUEM) ? { quem: p.quem } : {}),
+      ...(Array.isArray(p.apelidos) && p.apelidos.some((x) => frase(x, MAX_NOME)) ? { apelidos: p.apelidos.filter((x): x is string => frase(x, MAX_NOME)).slice(0, MAX_APELIDOS) } : {}),
+      ...(frase(p.quem, MAX_QUEM) ? { quem: p.quem } : {}), ...(frase(p.contato, MAX_CONTATO) ? { contato: p.contato } : {}), ...(p.deFora === true ? { deFora: true as const } : {}),
       ...(a && typeof a === 'object' && existe(a) ? { aniversario: { dia: a.dia, mes: a.mes, ...(a.ano !== undefined ? { ano: a.ano } : {}) } } : {}),
       combinados: lista(p.combinados).slice(-4 * MAX_ITENS_DA_PESSOA).flatMap((c): Combinado[] => (id(c.id) && frase(c.texto, MAX_ITEM) ? [{
         id: c.id, texto: c.texto, de: c.de === 'ela' ? 'ela' : 'eu', criadoEm: data(c.criadoEm) ? c.criadoEm : new Date(0).toISOString(),

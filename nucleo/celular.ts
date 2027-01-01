@@ -52,7 +52,7 @@ export const DO_CELULAR: ReadonlySet<string> = new Set([
   'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'remarcar', 'calendario', 'sortear', 'listar_rotinas', 'criar_objetivo', 'ver_objetivos', 'mudar_objetivo', 'ronda',
   'anotar', 'ler_notas', 'lembrar_fato', 'buscar_memoria', 'ver_criados', 'esquecer_fato', 'o_que_eu_fiz', 'onde_parei',
   'estado_pc', 'medico_pc', 'diagnostico_menoli', 'analisar_espaco', 'ver_lixeira', 'vigiar', 'ver_vigias', 'parar_de_vigiar',
-  'regras', 'pessoas', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'previsao_do_tempo', 'cotacao', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades', 'perguntar_com_opcoes',
+  'regras', 'pessoa', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'previsao_do_tempo', 'cotacao', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades', 'perguntar_com_opcoes',
 ]);
 const DE_ARQUIVO = new Set(['buscar_arquivos', 'achar_por_assunto', 'ler_arquivo', 'mandar_para_o_celular']);
 

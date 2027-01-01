@@ -333,7 +333,7 @@ export type DoCliente =
   | { tipo: 'projeto'; fazer: 'apagar' | 'entrar' | 'levar'; id: string }
   | { tipo: 'projeto'; fazer: 'sair' }
   | { tipo: 'projeto'; fazer: 'olhar'; pasta: string }
-  | { tipo: 'pessoa'; fazer: 'salvar'; id?: string; nome: string; quem?: string; aniversario?: string; nota?: string }
+  | { tipo: 'pessoa'; fazer: 'salvar'; id?: string; nome: string; apelidos?: string; quem?: string; contato?: string; aniversario?: string; nota?: string }
   | { tipo: 'pessoa'; fazer: 'apagar'; id: string }
   | { tipo: 'pessoa'; fazer: 'tirar'; id: string; item: string }
   | { tipo: 'pessoa'; fazer: 'feito'; id: string; item: string; sim: boolean }

@@ -12,13 +12,15 @@ function Campos({ p, aoFechar }: { p?: Pessoa; aoFechar(): void }) {
   const salvar = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget), t = (k: string) => String(f.get(k) ?? '');
-    enviar({ tipo: 'pessoa', fazer: 'salvar', ...(p ? { id: p.id } : {}), nome: t('nome'), quem: t('quem'), aniversario: t('aniversario'), nota: t('nota') });
+    enviar({ tipo: 'pessoa', fazer: 'salvar', ...(p ? { id: p.id } : {}), nome: t('nome'), quem: t('quem'), apelidos: t('apelidos'), contato: t('contato'), aniversario: t('aniversario'), nota: t('nota') });
     aoFechar();
   };
   return (
     <form className="campos-da-pessoa" onSubmit={salvar}>
       <label className="campo"><span>Nome</span><input name="nome" defaultValue={p?.nome} maxLength={60} required autoFocus /></label>
       <label className="campo"><span>Quem é</span><input name="quem" defaultValue={p?.quem} maxLength={80} placeholder="irmã, cliente da padaria" /></label>
+      <label className="campo"><span>Apelidos</span><input name="apelidos" defaultValue={p?.apelidos?.join(', ')} maxLength={200} placeholder="Aninha, Nana" /></label>
+      <label className="campo"><span>Contato</span><input name="contato" defaultValue={p?.contato} maxLength={120} placeholder="Telefone, e-mail ou @" /></label>
       <label className="campo"><span>Aniversário</span><input name="aniversario" defaultValue={noCampo(p)} placeholder="12/03 ou 12/03/1990" pattern="\d{1,2}/\d{1,2}(/\d{4})?" title="Escreva como 12/03 ou 12/03/1990" /></label>
       <label className="campo"><span>Anotar algo</span><input name="nota" maxLength={400} placeholder="Prefere falar de manhã" /></label>
       <div className="junto"><button className="principal">Salvar</button><button type="button" onClick={aoFechar}>Cancelar</button></div>
@@ -32,6 +34,8 @@ function Ficha({ p }: { p: Pessoa }) {
   if (editando) return <Campos p={p} aoFechar={() => setEditando(false)} />;
   return (
     <div className="ficha">
+      {p.deFora && <p className="alerta">Esta ficha veio de um arquivo de fora, e a IA ainda não lê. Confira em Editar e salve.</p>}
+      {p.contato && <p>Contato: {p.contato}</p>}
       {p.aniversario && <p>Aniversário: {contarAniversario(p.aniversario, new Date())}</p>}
       {p.combinados.length > 0 && <><h4>Combinados</h4><ul>{[...p.combinados].sort((a, b) => Number(!!a.feitoEm) - Number(!!b.feitoEm)).map((c) => (
         <li key={c.id} className={c.feitoEm ? 'cumprido' : ''}>

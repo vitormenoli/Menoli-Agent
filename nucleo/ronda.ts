@@ -2,6 +2,7 @@ import type { Agente } from './agentes';
 import { falarQuando } from './datas';
 import { umaLinha } from './habilidades';
 import { comAPessoa, falarPrazo, faltam } from './objetivos';
+import { pessoasDeHoje } from './pessoas';
 import { diaLocal, falarAgenda } from './rotinas';
 import { limparPontas, normalizar } from './texto';
 import { novoId, type Dados } from './tipos';
@@ -124,6 +125,7 @@ export function fatosDaRonda(d: Readonly<Dados>, agora: Date): string[] {
     const dela = comAPessoa(o)[0], f = faltam(o, agora);
     if (dela || (f !== null && f <= 7)) l.push(`Objetivo "${o.titulo}"${dela ? `: espera a pessoa, ${dela.nota || dela.texto}` : ''}${f === null ? '' : `, ${falarPrazo(o, agora)}`}`);
   }
+  l.push(...pessoasDeHoje(d.pessoas, agora));
   return l.map((x) => umaLinha(x, 300));
 }
 

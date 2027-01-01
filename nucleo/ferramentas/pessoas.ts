@@ -2,7 +2,7 @@ import type { Deposito } from '../deposito';
 import { extrairQuando, MESES } from '../datas';
 import { esquema } from '../esquema';
 import { palavrasDe, temSegredo } from '../lembrancas';
-import { abertos, acharPessoas, aniversariosEntre, arrumarNome, citadas, contarAniversario, contarCombinado, contarPessoa, diaIso, lerAniversario, MAX_ITEM, MAX_NOME, MAX_PESSOAS, mudarPessoa, separarPrazo, type MudancaDePessoa, type Pessoa } from '../pessoas';
+import { abertos, acharPessoas, aniversariosEntre, arrumarNome, citadas, contarAniversario, contarCombinado, contarPessoa, diaIso, lerAniversario, MAX_APELIDOS, MAX_CONTATO, MAX_ITEM, MAX_NOME, MAX_PESSOAS, mudarPessoa, separarPrazo, type MudancaDePessoa, type Pessoa } from '../pessoas';
 import type { DoCliente, DoServidor } from '../protocolo';
 import { limparPontas, normalizar } from '../texto';
 import { ErroFerramenta, type Ferramenta } from './registro';
@@ -44,6 +44,18 @@ function todos(pessoas: readonly Pessoa[], pedido: string, agora: Date): string 
     : 'Ainda não tenho ninguém guardado. Diga, por exemplo: "o aniversário da Ana é 12 de março" ou "combinei com o João de mandar o orçamento até sexta".';
 }
 
+const detalhe = (a: Record<string, unknown>): string => [String(a.nome ?? ''), a.quem, a.apelido, a.contato, a.aniversario && `Aniversário: ${String(a.aniversario)}`, a.texto].filter(Boolean).join('\n');
+/** A IA pode propor. Quem confirma é a pessoa, quando a ideia não veio do que ela acabou de dizer. */
+function porque(a: Record<string, unknown>, q: { ia?: boolean; externo?: boolean; pedido: string }): string | null {
+  if (a.fazer === 'ver' || !q.ia) return null;
+  if (q.externo) return 'Esta conversa tem conteúdo de fora. Confira antes de mudar a ficha.';
+  const pedido = normalizar(q.pedido), ditas = new Set(palavrasDe(q.pedido).map((w) => w.slice(0, 5)));
+  if (a.fazer === 'apagar' && !/\b(?:apag|esquec|tir|remov|exclu|delet)/.test(pedido)) return 'Você não pediu para apagar ninguém agora.';
+  if (!pedido.includes(normalizar(String(a.nome ?? '')).split(' ')[0] || '\0')) return 'Você não falou desta pessoa agora: a ideia foi minha.';
+  const escrito = palavrasDe([a.texto, a.quem, a.apelido, a.contato].filter(Boolean).join(' '));
+  return escrito.length && !escrito.some((w) => ditas.has(w.slice(0, 5))) ? 'Você não disse isso agora: a ideia foi minha.' : null;
+}
+
 export interface PartesDasPessoas { deposito: Deposito; /** Abre a lista na tela, na ficha pedida. */ mostrar(id?: string): void }
 
 export function ferramentasDePessoas({ deposito, mostrar }: PartesDasPessoas): Ferramenta[] {
@@ -51,24 +63,22 @@ export function ferramentasDePessoas({ deposito, mostrar }: PartesDasPessoas): F
   /** Só volta a ficha mexida: o resto pode ter mudado depois. */
   const voltar = (id: string, antes: Pessoa | undefined, fala: string) => () => { deposito.mudar((d) => { const i = d.pessoas.findIndex((p) => p.id === id); if (antes) { if (i < 0) d.pessoas.push(antes); else d.pessoas[i] = antes; } else if (i >= 0) d.pessoas.splice(i, 1); }); return fala; };
   return [{
-    nome: 'pessoas', titulo: 'Pessoas', grupo: 'memoria', nivel: 'livre',
-    descricao: 'Ficha de quem a pessoa conhece: quem é, aniversário, combinado e última conversa.',
+    nome: 'pessoa', titulo: 'Pessoas', grupo: 'memoria', nivel: 'livre',
+    descricao: 'Ficha de quem a pessoa conhece: quem é, aniversário, combinado e última conversa. Só o que ela contou.',
     parametros: esquema({
       fazer: { type: 'string', description: 'combinado: alguém ficou de fazer algo. feito: cumpriu', enum: ['ver', 'guardar', 'combinado', 'conversa', 'feito', 'apagar'] },
       nome: { type: 'string', description: 'Nome. Vazio em ver: todos', maxLength: MAX_NOME },
       texto: { type: 'string', description: 'O combinado, o assunto ou o fato', maxLength: MAX_ITEM },
       quem: { type: 'string', description: 'Relação, como "irmã"', maxLength: 80 },
+      apelido: { type: 'string', description: 'Outro nome', maxLength: MAX_NOME },
+      contato: { type: 'string', description: 'Telefone, e-mail ou @', maxLength: MAX_CONTATO },
       aniversario: { type: 'string', description: 'DD/MM ou DD/MM/AAAA', maxLength: 40 },
       de: { type: 'string', description: 'Quem ficou de fazer: eu (a pessoa) ou ela', enum: ['eu', 'ela'] },
       ate: { type: 'string', description: 'Prazo, como "sexta"', maxLength: 40 },
     }, ['fazer']),
     botao: (a) => (a.fazer === 'apagar' ? 'Apagar a ficha' : 'Guardar'),
-    detalhe: (a) => [String(a.nome ?? ''), a.quem, a.aniversario && `Aniversário: ${String(a.aniversario)}`, a.texto].filter(Boolean).join('\n'),
-    exigeSempre: (a, _c, q) => {
-      if (a.fazer === 'ver' || !q.ia) return null;
-      const falou = normalizar(q.pedido).includes(normalizar(String(a.nome ?? '')).split(' ')[0] || '\0');
-      return a.fazer === 'apagar' && !/\b(?:apag|esquec|tir|remov|exclu|delet)/.test(normalizar(q.pedido)) ? 'Você não pediu para apagar ninguém agora.' : falou ? null : 'Você não falou desta pessoa agora: a ideia foi minha.';
-    },
+    detalhe,
+    exigeSempre: (a, _c, q) => porque(a, q),
     executar: async (a, ctx) => {
       const agora = ctx.agora(), fazer = String(a.fazer), dito = limparPontas(String(a.nome ?? '')), texto = limparPontas(String(a.texto ?? ''));
       const pessoas = deposito.ler().pessoas;
@@ -76,10 +86,13 @@ export function ferramentasDePessoas({ deposito, mostrar }: PartesDasPessoas): F
       if (fazer === 'ver' && !dito) { const t = todos(pessoas, texto, agora); if (!texto && pessoas.length) naTela(); return { texto: t, ...(t.split('\n').length > 4 ? { fala: `${t.split('\n').length - 1} na lista. Estão na tela.` } : {}) }; }
       if (!dito) throw new ErroFerramenta('De quem? Diga o nome.');
       const p = umaDas(acharPessoas(pessoas, dito), dito);
+      // Com "Acesso total" nenhum cartão aparece sozinho, e uma página não pode escrever na ficha de ninguém.
+      const motivo = ctx.total ? porque(a, { ia: ctx.origem === 'ia', ...(ctx.externo ? { externo: true } : {}), pedido: ctx.pedido }) : null;
+      if (motivo && !await ctx.perguntar?.({ titulo: 'Pessoas', detalhe: detalhe(a), motivo, botao: fazer === 'apagar' ? 'Apagar a ficha' : 'Guardar' })) throw new ErroFerramenta('Tudo bem, não mudei a ficha.');
       if (fazer === 'ver') {
         if (!p) throw new ErroFerramenta(`Não tenho ninguém chamado ${dito} guardado.`);
         const ficha = contarPessoa(p, agora);
-        return { texto: [...ficha, ...emOutrosLugares(deposito, p, agora)].join('\n'), fala: ficha.slice(0, 4).join(' ') };
+        return { ...(p.deFora ? { externo: true as const } : {}), texto: [...(p.deFora ? ['Esta ficha veio de um arquivo de fora. Confira em Configurações, na aba Memória.'] : []), ...ficha, ...emOutrosLugares(deposito, p, agora)].join('\n'), fala: ficha.slice(0, 4).join(' ') };
       }
       if (fazer === 'apagar' || fazer === 'feito') {
         if (!p) throw new ErroFerramenta(`Não tenho ninguém chamado ${dito} guardado.`);
@@ -95,9 +108,11 @@ export function ferramentasDePessoas({ deposito, mostrar }: PartesDasPessoas): F
         deposito.mudar((d) => { for (const x of d.pessoas) if (x.id === p.id) for (const y of x.combinados) if (y.id === c.id) y.feitoEm = agora.toISOString(); });
         return { texto: `Combinado cumprido: ${c.texto}.`, resumo: `${p.nome}: ${c.texto}`, desfazer: voltar(p.id, antes, 'O combinado voltou a ficar em aberto.') };
       }
-      if (temSegredo([a.nome, a.texto, a.quem].filter(Boolean).join('\n'))) throw new ErroFerramenta(SEGREDO);
+      if (temSegredo([a.nome, a.texto, a.quem, a.apelido, a.contato].filter(Boolean).join('\n'))) throw new ErroFerramenta(SEGREDO);
       const m: MudancaDePessoa = { nome: p?.nome ?? arrumarNome(dito) }, feito: string[] = [];
       if (a.quem) { m.quem = String(a.quem); feito.push(limparPontas(String(a.quem))); }
+      if (a.apelido) { m.apelido = String(a.apelido); feito.push(`apelido ${arrumarNome(m.apelido)}`); }
+      if (a.contato) { m.contato = String(a.contato); feito.push(`contato ${limparPontas(m.contato)}`); }
       if (a.aniversario) {
         const an = lerAniversario(String(a.aniversario), agora);
         if (!an) throw new ErroFerramenta('Não entendi o aniversário. Diga, por exemplo, "12 de março".');
@@ -114,7 +129,6 @@ export function ferramentasDePessoas({ deposito, mostrar }: PartesDasPessoas): F
         } else { m.conversa = { texto, quando: prazo && prazo <= agora ? prazo : agora }; feito.push(`a conversa sobre ${texto}`); }
       } else if (texto) { m.nota = texto; feito.push(texto); }
       if (!feito.length && p) return { texto: contarPessoa(p, agora).join('\n') };
-      if (ctx.total && ctx.externo && ctx.origem === 'ia' && !await ctx.perguntar?.({ titulo: 'Pessoas', detalhe: `${m.nome}\n${feito.join('\n')}`, motivo: 'Esta conversa tem conteúdo de fora. Posso guardar isto?', botao: 'Guardar' })) throw new ErroFerramenta('Tudo bem, não guardei.');
       const antes = p && copia().find((x) => x.id === p.id);
       let r: ReturnType<typeof mudarPessoa> = null;
       deposito.mudar((d) => { r = mudarPessoa(d.pessoas, p?.id, m, agora); });
@@ -132,15 +146,18 @@ export function mexerNasPessoas(deposito: Deposito, m: Extract<DoCliente, { tipo
   let saiu: DoServidor | null = null;
   deposito.mudar((d) => {
     if (m.fazer === 'salvar') {
-      const nome = curto(m.nome, MAX_NOME), quem = curto(m.quem, 80), dia = curto(m.aniversario, 40), texto = curto(m.nota, MAX_ITEM);
+      const nome = curto(m.nome, MAX_NOME), quem = curto(m.quem, 80), contato = curto(m.contato, MAX_CONTATO), apelidos = (typeof m.apelidos === 'string' ? m.apelidos : '').split(',').map((x) => curto(x, MAX_NOME)).filter(Boolean).slice(0, MAX_APELIDOS), dia = curto(m.aniversario, 40), texto = curto(m.nota, MAX_ITEM);
       const aniversario = dia ? lerAniversario(dia, agora) : null;
       if (!nome) { saiu = erro('Escreva o nome.'); return; }
       if (dia && !aniversario) { saiu = erro('Não entendi o aniversário. Escreva como 12/03 ou 12/03/1990.'); return; }
-      if (temSegredo([nome, quem, texto].join('\n'))) { saiu = erro(SEGREDO); return; }
+      if (temSegredo([nome, quem, contato, texto].join('\n'))) { saiu = erro(SEGREDO); return; }
       const r = mudarPessoa(d.pessoas, m.id, { nome, ...(texto ? { nota: texto } : {}) }, agora);
       if (!r) { saiu = erro(CHEIA); return; }
       r.pessoa.nome = nome;
-      // Aqui a pessoa vê os campos: um vazio é para tirar.
+      // Aqui a pessoa vê os campos: um vazio é para tirar. E, tendo visto, a ficha passa a ser dela.
+      delete r.pessoa.deFora;
+      if (contato) r.pessoa.contato = contato; else delete r.pessoa.contato;
+      if (apelidos.length) r.pessoa.apelidos = apelidos; else delete r.pessoa.apelidos;
       if (quem) r.pessoa.quem = quem; else delete r.pessoa.quem;
       if (aniversario) r.pessoa.aniversario = aniversario; else delete r.pessoa.aniversario;
       return;
