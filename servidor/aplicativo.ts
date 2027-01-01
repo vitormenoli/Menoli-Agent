@@ -177,7 +177,7 @@ import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, vozLeveParecida, VOZES, type Pac
 import { pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
-import { Conversas } from '../nucleo/conversas';
+import { Conversas, paraATela } from '../nucleo/conversas';
 import { ferramentasDeConversas } from '../nucleo/ferramentas/conversas';
 import { mexerNasConversas } from '../nucleo/telaDeConversas';
 import { ferramentasDosProjetos, mexerNosProjetos, type PartesDosProjetos } from '../nucleo/ferramentas/projetos';
@@ -1572,7 +1572,7 @@ export class Aplicativo {
           const { cartaoDaFrente: cartao } = this.palco;
           const perdidos = this.perdidos.splice(0).map((a) => ({ ...a, falar: false }));
           for (const x of [...perdidos, ...(aberta || this.assistente.ocupado ? this.palco.desenho() : []), ...(cartao ? [{ tipo: 'confirmacao', pedido: cartao } as const] : [])]) s.send(JSON.stringify(x satisfies DoServidor));
-        } else if (aberta) s.send(JSON.stringify({ tipo: 'conversa_aberta', titulo: aberta.titulo, falas: aberta.falas, inicio: true } satisfies DoServidor));
+        } else if (aberta) s.send(JSON.stringify({ tipo: 'conversa_aberta', titulo: aberta.titulo, falas: paraATela(aberta.falas), inicio: true } satisfies DoServidor));
         return;
       }
       this.receber(m, responder, tela).catch((e: unknown) => console.error('[mensagem]', semConversa(e)));
