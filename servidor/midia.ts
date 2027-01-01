@@ -24,15 +24,24 @@ const TIPOS: Record<string, string> = {
 
 /** Um arquivo aberto do PC ou uma imagem que só existe na conversa. */
 type Fonte = Pick<FileHandle, 'read' | 'close'>;
-interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; editar?: Edicao; /** A imagem pronta que a página mandou. */ pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void }
+interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void }
 
 const daMemoria = (dados: Buffer): Fonte => ({
   close: async () => undefined,
   read: (async (para: Buffer, _de: number, _n: number | null, onde: number) => ({ buffer: para, bytesRead: dados.copy(para, 0, onde) })) as unknown as FileHandle['read'],
 });
 
+/** O pedaço que o navegador pediu. Nulo: o arquivo inteiro. */
+export function pedaco(range: string | undefined, tamanho: number): { de: number; ate: number } | 'fora' | null {
+  const m = /^bytes=(\d{0,15})-(\d{0,15})$/.exec(range ?? '');
+  if (!m || (!m[1] && !m[2])) return null;
+  const de = m[1] ? Number(m[1]) : Math.max(0, tamanho - Number(m[2])), ate = m[1] && m[2] ? Math.min(tamanho - 1, Number(m[2])) : tamanho - 1;
+  return de > ate ? 'fora' : { de, ate };
+}
+
 export interface OpcoesDeMidia {
   lugares: Lugares;
+  temTela(): boolean;
   /** Manda para uma janela só. Falso se não houver nenhuma aberta. */
   pedirATela(m: Extract<DoServidor, { tipo: 'abrir_midia' | 'soltar_midia' }>): boolean;
   chaveDoGoogle(): string | undefined;
@@ -74,6 +83,14 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { pronta, visto };
   }
 
+  /** O vídeo cru do Estúdio vira MP4 na página, que já traz o codificador. `mini`: um quadro do meio, para a conversa. Nulo quando não há janela aberta. */
+  async emMp4(avi: Buffer, sinal: AbortSignal): Promise<{ pronta: Buffer; mini: string } | null> {
+    if (!this.o.temTela()) return null;
+    const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(avi), tamanho: avi.length, tipo: 'video/x-msvideo' }, { especie: 'video', emMp4: true }, sinal);
+    if (pronta?.toString('latin1', 4, 8) !== 'ftyp' || !visto.imagens[0]) throw new ErroFerramenta('O vídeo não chegou inteiro. Tente de novo.');
+    return { pronta, mini: visto.imagens[0].dados };
+  }
+
   private async fonte(de: string | Buffer): Promise<{ arquivo: Fonte; tamanho: number; tipo: string }> {
     return typeof de === 'string' ? this.abrir(de) : { arquivo: daMemoria(de), tamanho: de.length, tipo: 'image/jpeg' };
   }
@@ -85,7 +102,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; regua?: true }, sinal: AbortSignal): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; regua?: true }, sinal: AbortSignal): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;
@@ -94,7 +111,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
       const visto = await new Promise<Visto>((ok, falha) => {
         const vivo = () => { clearTimeout(relogio); relogio = setTimeout(() => falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.')), this.silencioMs); };
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar ? { editar: pedido.editar } : {}), ok, falha, vivo });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 ? { devolve: true as const } : {}), ok, falha, vivo });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido });
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));
@@ -110,11 +127,11 @@ export class MidiaDoPc implements OlhosDeArquivo {
     }
   }
 
-  /** Só recebe imagem quem está com uma edição aberta. */
-  esperaImagem(id: string): boolean { return this.bilhetes.get(id)?.editar !== undefined; }
-  receberImagem(id: string, pronta: Buffer): boolean {
+  /** Só recebe arquivo quem pediu um de volta. */
+  esperaPronta(id: string): boolean { return this.bilhetes.get(id)?.devolve === true; }
+  receberPronta(id: string, pronta: Buffer): boolean {
     const b = this.bilhetes.get(id);
-    if (!b?.editar) return false;
+    if (!b?.devolve) return false;
     b.vivo();
     b.pronta = pronta;
     return true;
@@ -125,13 +142,9 @@ export class MidiaDoPc implements OlhosDeArquivo {
     const b = this.bilhetes.get(id);
     if (!b) return false;
     b.vivo();
-    const m = /^bytes=(\d{0,15})-(\d{0,15})$/.exec(req.headers.range ?? '');
-    let de = 0;
-    let ate = b.tamanho - 1;
-    if (m && (m[1] || m[2])) {
-      if (m[1]) { de = Number(m[1]); if (m[2]) ate = Math.min(ate, Number(m[2])); } else de = Math.max(0, b.tamanho - Number(m[2]));
-      if (de > ate) { res.writeHead(416, { ...cab, 'content-range': `bytes */${b.tamanho}` }).end(); return true; }
-    }
+    const m = pedaco(req.headers.range, b.tamanho);
+    if (m === 'fora') { res.writeHead(416, { ...cab, 'content-range': `bytes */${b.tamanho}` }).end(); return true; }
+    const { de, ate } = m ?? { de: 0, ate: b.tamanho - 1 };
     res.writeHead(m ? 206 : 200, { ...cab, 'content-type': b.tipo, 'accept-ranges': 'bytes', 'content-length': ate - de + 1, 'cache-control': 'no-store', ...(m ? { 'content-range': `bytes ${de}-${ate}/${b.tamanho}` } : {}) });
     if (req.method === 'HEAD') { res.end(); return true; }
     void this.mandar(b, res, de, ate).catch(() => res.destroy());

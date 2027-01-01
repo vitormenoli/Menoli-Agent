@@ -125,8 +125,8 @@ export function Fotos({ lista }: { lista: Foto[] | undefined }) {
   return (
     <div className="fotos">
       {lista.map((f, i) => (
-        <figure key={i}>
-          {f.mini && <img src={`data:image/jpeg;base64,${f.mini}`} alt={f.nome} title={f.nome} />}
+        <figure key={i} className={f.video ? 'de-video' : undefined}>
+          {f.mini && <img src={`data:image/jpeg;base64,${f.mini}`} alt={f.video ? `Um quadro do vídeo ${f.nome}` : f.nome} title={f.nome} />}
           {f.abrir && !nuvem && <figcaption><button type="button" onClick={() => abrir(f.nome, false)}>Abrir</button><button type="button" onClick={() => abrir(f.nome, true)}>Abrir a pasta</button></figcaption>}
         </figure>
       ))}

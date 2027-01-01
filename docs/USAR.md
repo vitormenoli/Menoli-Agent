@@ -30,6 +30,7 @@
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
 | "tira um print", "print dessa janela", "grava a tela", "para de gravar" | Salva a imagem ou o vídeo no PC: veja [Tirar print e gravar a tela](#tirar-print-e-gravar-a-tela) |
 | "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
+| "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -837,9 +838,11 @@ Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para se
 
 ### Estúdio
 
-Ele cria imagens com um modelo que roda na sua máquina, sem conta e sem pagar por imagem. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
+Ele cria imagens e vídeos com modelos que rodam na sua máquina, sem conta e sem pagar por uso. Abra pelo botão de quadro no alto da tela ou diga "abre o estúdio".
 
-**Antes, baixe um modelo.** A aba **Modelos** mostra os seis, do mais simples ao melhor, com o tamanho do download, o que dá para fazer com as imagens e se roda bem na sua máquina. Ele mede a placa de vídeo e a memória e indica um. Baixar é sempre com o seu clique, e dá para parar e continuar depois.
+**Antes, baixe um modelo.** A aba **Modelos** mostra todos, do mais simples ao melhor, com o tamanho do download, o que dá para fazer com o resultado e se roda bem na sua máquina. Ele mede a placa de vídeo e a memória e indica um de imagem e um de vídeo. Baixar é sempre com o seu clique, e dá para parar e continuar depois.
+
+**Para imagens:**
 
 | Modelo | Download | Para quê | Placa de vídeo | Uso em trabalho |
 | --- | --- | --- | --- | --- |
@@ -850,16 +853,29 @@ Ele cria imagens com um modelo que roda na sua máquina, sem conta e sem pagar p
 | FLUX.3 Image klein | 7,7 GB | Um dos melhores abertos. Também muda fotos | 8 GB | Pode, se você ou a empresa ganham menos de US$ 5 milhões por ano |
 | Qwen-Image 2.1 Turbo | 14,1 GB | O melhor da lista. Também muda fotos | 12 GB | Não: só estudo e teste |
 
-O primeiro download traz junto o programa que cria as imagens, menor que 50 MB. Com menos placa de vídeo do que isso, ou sem nenhuma, ainda roda, só que devagar.
+**Para vídeos:**
+
+| Modelo | Download | Para quê | Placa de vídeo | Uso em trabalho |
+| --- | --- | --- | --- | --- |
+| Wan 2.1 1.3B | 6,7 GB | O mais leve. Erra rostos e movimentos rápidos | 6 GB | Pode |
+| FastWan 2.2 5B | 10,5 GB | O mais rápido. Também dá movimento a uma foto | 8 GB | Pode |
+| Wan 2.2 14B | 23,9 GB | Movimento bem mais natural | 16 GB | Pode |
+| LTX-2.3 | 25,8 GB | O melhor da lista. Sai com som e também dá movimento a uma foto | 16 GB | Pode, se você ou a empresa ganham menos de US$ 10 milhões por ano. Ao publicar, diga que foi feito com IA |
+
+O LTX-2.5, mais novo, só pode ser baixado com uma conta no Hugging Face, então ficou de fora.
+
+O primeiro download traz junto o programa que cria tudo isso, menor que 50 MB. Com menos placa de vídeo do que isso, ou sem nenhuma, ainda roda, só que devagar: sem placa, um vídeo pode levar horas.
 
 - **Peça na conversa:** "cria uma imagem de um farol na chuva, deitada", "troca o fundo dessa foto por uma praia", "aumenta essa imagem". Com uma IA ligada, ela escreve a descrição em inglês, que os modelos entendem melhor.
 - **Ou na tela:** escreva, escolha o formato, quantas (até 4) e o modelo. Dá para ver a imagem se formando, pôr outras na fila e parar.
 - **Mudar uma foto:** escolha uma do computador ou clique em **Mudar esta**. A original não muda.
+- **Vídeo:** na tela, troque **Imagem** por **Vídeo**. São 3 ou 5 segundos, deitado, em pé ou quadrado. **Dar movimento** parte de uma imagem pronta, e o vídeo fica do jeito dela.
+- **MP4:** quem monta o arquivo é a janela do Menoli. Se nenhuma estiver aberta, o vídeo fica em AVI e vira MP4 quando você abrir o Estúdio.
 - **Aumentar 4 vezes:** usa o Real-ESRGAN, um download de 67 MB.
 - **O que sai da máquina:** pela tela do Estúdio, a foto não sai. A descrição só vai para a IA em uso se **A IA capricha na descrição** estiver marcado. Pela conversa, vai o que você escreveu e colou, como em qualquer pedido.
-- **Onde fica:** na pasta Menoli, dentro de Imagens. "Desfaz" manda para a Lixeira.
+- **Onde fica:** na pasta Menoli, dentro de Imagens ou de Vídeos. "Desfaz" manda para a Lixeira.
 - **Jogo, gravação ou editor aberto:** ele espera fechar, para não travar. **Criar assim mesmo** passa na frente.
-- **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista.
+- **Trocar o modelo de sempre:** "usa o Z-Image para criar imagens", ou **Usar este** na lista. O de imagem e o de vídeo são escolhas separadas.
 - **Disco cheio:** em **Pasta dos modelos**, ponha o caminho de uma pasta em outro disco antes de baixar.
 
 **Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.

@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { conferirImagens } from '../nucleo/anexos';
-import { FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, modeloDeImagem, modeloDoEstudio, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
-import { capricharNaImagem } from '../nucleo/caprichar';
+import { duracaoDe, FAZERES, fazVideo, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, medidasDoVideo, modeloDeImagem, modeloDeVideo, modeloDoEstudio, temPartida, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
+import { caprichar } from '../nucleo/caprichar';
 import { ferramentasDoEstudio, type Partida } from '../nucleo/ferramentas/atelie';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
 import type { Foto } from '../nucleo/midia';
@@ -24,7 +24,7 @@ export interface PartesDoEstudio {
   saida: OpcoesDoEstudio['saida'];
   pc: OpcoesDoEstudio['pc'];
   nuvem: boolean;
-  midia: Pick<MidiaDoPc, 'achar' | 'editar'>;
+  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4'>;
   imagens: ImagensDaConversa;
   lixeira(caminhos: string[]): Promise<void>;
   /** No programa padrão da pessoa. */
@@ -48,16 +48,18 @@ export class Estudio {
   readonly ferramentas: Ferramenta[];
   private relogio: NodeJS.Timeout | undefined;
   private vivos = '';
+  /** Um quadro de cada vídeo que acabou de sair, para a conversa. */
+  private readonly minis = new Map<string, string>();
 
   constructor(private readonly o: PartesDoEstudio) {
     this.trabalho = new EstudioDoPc({
-      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c) => o.salvou(c), sozinho: (t, c) => void this.contarSozinho(t, c),
+      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), sozinho: (t, c) => void this.contarSozinho(t, c),
       pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...o.motor,
     });
     const e = this.trabalho;
     this.ferramentas = ferramentasDoEstudio({
-      existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => o.config().atelie.modelo, usar: (id) => o.usar(id),
-      partida: (qual, ctx) => this.partida(qual, ctx), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: o.lixeira,
+      existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => ({ imagem: o.config().atelie.modelo, video: o.config().atelie.video }), usar: (id) => o.usar(id),
+      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: o.lixeira,
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     });
   }
@@ -74,16 +76,33 @@ export class Estudio {
     this.relogio.unref();
   }
 
-  private async partida(qual: string, ctx: Contexto): Promise<Partida> {
+  private salvou(caminho: string, mini?: string): void {
+    if (mini) {
+      this.minis.set(caminho, mini);
+      if (this.minis.size > 20) this.minis.delete(this.minis.keys().next().value!);
+    }
+    this.o.salvou(caminho);
+  }
+
+  private async partida(qual: string, ctx: Contexto, para?: ModeloDoEstudioId): Promise<Partida> {
     const coladas = ctx.coladas?.() ?? { imagens: [], agora: false };
     const pediu = COLADA.exec(qual);
     if (pediu || (!qual && coladas.agora)) {
       const i = coladas.imagens[Number(pediu?.[1] ?? 1) - 1];
       if (!i) throw new ErroFerramenta('Não tem nenhuma imagem colada nesta conversa. Peça para a pessoa colar de novo ou dizer o caminho.');
-      return { colada: i.dados };
+      return para ? this.noQuadro({ colada: i.dados }, para) : { colada: i.dados };
     }
     const config = this.o.config();
-    return this.doDisco(qual ? await this.o.midia.achar(qual, 'imagem', config) : await this.o.imagens.ultima(config));
+    const caminho = qual ? await this.o.midia.achar(qual, 'imagem', config) : await this.o.imagens.ultima(config);
+    return para ? this.noQuadro({ caminho }, para) : this.doDisco(caminho);
+  }
+  /** O vídeo fica do jeito da foto, e ela entra já no tamanho dele: o programa esticaria uma foto de outra proporção. */
+  private async noQuadro(de: Partida, para: ModeloDoEstudioId): Promise<Partida> {
+    const foto = 'caminho' in de ? de.caminho : Buffer.from(de.colada, 'base64'), sinal = AbortSignal.timeout(60_000);
+    const { visto } = await this.o.midia.editar(foto, { mudancas: [], formato: 'jpg' }, sinal);
+    const forma = formaDaFoto(visto.largura, visto.altura), { largura, altura } = medidasDoVideo(modeloDeVideo(para)!, forma);
+    const { pronta } = await this.o.midia.editar(foto, { mudancas: [{ o: 'proporcao', l: largura, a: altura }, { o: 'largura', px: largura }], formato: 'png' }, sinal);
+    return { colada: pronta.toString('base64'), forma };
   }
   /** O programa só lê PNG e JPEG, e não sabe que a foto do celular veio deitada. A janela sabe. */
   private async doDisco(caminho: string): Promise<Partida> {
@@ -94,19 +113,23 @@ export class Estudio {
   }
 
   private async foto(caminho: string): Promise<Foto | null> {
+    const mini = this.minis.get(caminho);
+    if (mini) return { nome: basename(caminho), mini, abrir: true, video: true };
+    if (!/\.(?:png|jpe?g|webp)$/i.test(caminho)) return null;
     const { visto } = await this.o.midia.editar(caminho, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(15_000));
-    const mini = visto.imagens[1] ?? visto.imagens[0];
-    return mini ? { nome: basename(caminho), mini: mini.dados, abrir: true } : null;
+    const pequena = visto.imagens[1] ?? visto.imagens[0];
+    return pequena ? { nome: basename(caminho), mini: pequena.dados, abrir: true } : null;
   }
 
-  /** Ninguém estava esperando: a imagem chega sozinha na conversa, sem falar por cima de nada. */
+  /** Ninguém estava esperando: o que ficou pronto chega sozinho na conversa, sem falar por cima de nada. */
   private async contarSozinho(t: TrabalhoDoEstudio, caminhos: string[]): Promise<void> {
     if (t.estado === 'erro') return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: t.agora, falar: false, tom: 'erro' });
     this.o.lembrar(t, caminhos);
-    const um = caminhos.length === 1, pronta = um ? 'A imagem ficou pronta. Está na pasta Menoli, dentro de Imagens.' : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
+    const um = caminhos.length === 1, video = fazVideo(t.fazer), fim = t.agora ? ` ${t.agora}` : '';
+    const pronta = video ? `O vídeo ficou pronto. Está na pasta Menoli, dentro de Vídeos.${fim}` : um ? 'A imagem ficou pronta. Está na pasta Menoli, dentro de Imagens.' : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
     if (t.daTela) return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: false, tom: 'ok' });
     const fotos = (await Promise.all(caminhos.map((c) => this.foto(c).catch(() => null)))).filter((f) => f !== null);
-    this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${um ? 'A imagem ficou pronta' : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}`, fala: ' ' });
+    this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${video ? 'O vídeo ficou pronto' : um ? 'A imagem ficou pronta' : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}${fim && `\n\n${t.agora}`}`, fala: ' ' });
     if (fotos.length) this.o.emitir({ tipo: 'fotos', id: t.id, fotos });
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: true, tom: 'ok' });
   }
@@ -117,7 +140,7 @@ export class Estudio {
     if (m.fazer === 'olhar') return e.olhar();
     if (m.fazer === 'abrir' || m.fazer === 'pasta') {
       const caminho = e.caminhoDe(String(m.id));
-      if (!caminho || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais essa imagem.');
+      if (!caminho || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais esse arquivo.');
       return this.o.abrir(m.fazer === 'pasta' ? dirname(caminho) : caminho);
     }
     if (m.fazer === 'parar' || m.fazer === 'ja' || m.fazer === 'tirar') {
@@ -128,7 +151,7 @@ export class Estudio {
     const modelo = modeloDoEstudio(String(m.modelo));
     if (!modelo) return;
     if (m.fazer === 'cancelar') return e.instaladores[modelo.id].cancelar();
-    if (m.fazer === 'remover') { if (!e.remover(modelo.id)) throw new ErroFerramenta(`O ${modelo.nome} está criando uma imagem agora. Espere ou pare antes.`); return; }
+    if (m.fazer === 'remover') { if (!e.remover(modelo.id)) throw new ErroFerramenta(`O ${modelo.nome} está trabalhando agora. Espere ou pare antes.`); return; }
     // Baixou agora, então já passa a usar: a pessoa acabou de pedir isso.
     if (await e.instaladores[modelo.id].instalar()) {
       if (modelo.id !== 'aumentar') await this.o.usar(modelo.id);
@@ -138,28 +161,32 @@ export class Estudio {
 
   private async criarDaTela(cru: unknown): Promise<void> {
     const p = Object(cru) as Record<string, unknown>;
-    const fazer = (['criar', 'mudar', 'aumentar'] as const).find((x) => x === p.fazer), modelo = modeloDoEstudio(String(p.modelo));
-    if (!fazer || !modelo || (fazer === 'aumentar') !== (modelo.id === 'aumentar')) return;
+    const fazer = FAZERES.find((x) => x === p.fazer), modelo = modeloDoEstudio(String(p.modelo));
+    if (!fazer || !modelo) return;
+    const video = modeloDeVideo(modelo.id);
+    if ((fazer === 'aumentar') !== (modelo.id === 'aumentar') || fazVideo(fazer) !== (video !== undefined)) return;
     const escrito = typeof p.descricao === 'string' ? p.descricao.trim().slice(0, MAX_DESCRICAO) : '';
-    if (fazer !== 'aumentar' && !escrito) throw new ErroFerramenta('Escreva como você quer a imagem.');
+    if (fazer !== 'aumentar' && !escrito) throw new ErroFerramenta(fazer === 'animar' ? 'Escreva o que se mexe na foto.' : video ? 'Escreva como você quer o vídeo.' : 'Escreva como você quer a imagem.');
     if (fazer === 'mudar' && !modeloDeImagem(modelo.id)!.edita) throw new ErroFerramenta(`O ${modelo.nome} não muda imagens prontas. Escolha outro.`);
+    if (fazer === 'animar' && !video!.anima) throw new ErroFerramenta(`O ${modelo.nome} não parte de uma foto. Escolha outro.`);
     let partida: Partida | null = null;
-    if (fazer !== 'criar') {
+    if (temPartida(fazer)) {
       // Da galeria vem só o endereço sorteado: a tela não escolhe caminho nenhum do disco.
       const daqui = typeof p.de === 'string' ? this.trabalho.caminhoDe(p.de) : undefined;
       const colada = conferirImagens(p.colada === undefined ? undefined : [p.colada])?.[0];
       partida = daqui ? { caminho: daqui } : colada ? { colada: colada.dados } : null;
       if (!partida) throw new ErroFerramenta('Escolha a imagem de partida.');
+      if (video) partida = await this.noQuadro(partida, modelo.id);
     }
     const pedido: PedidoDoEstudio = {
-      daTela: true, fazer, modelo: modelo.id, titulo: escrito || 'Aumentar a imagem', descricao: escrito, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'quadrada', quantas: fazer === 'criar' ? Math.min(MAX_DE_UMA_VEZ, Math.max(1, Math.trunc(Number(p.quantas)) || 1)) : 1,
+      daTela: true, fazer, modelo: modelo.id, titulo: escrito || 'Aumentar a imagem', descricao: escrito, forma: partida?.forma ?? FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'quadrada', quantas: fazer === 'criar' ? Math.min(MAX_DE_UMA_VEZ, Math.max(1, Math.trunc(Number(p.quantas)) || 1)) : 1, ...(video ? { segundos: duracaoDe(p.segundos) } : {}),
       ...(partida && 'caminho' in partida ? { origem: partida.caminho } : {}),
     };
     const ia = p.caprichar === true && fazer !== 'aumentar' ? this.o.ia() : null;
     this.trabalho.pedir(pedido, {
       ...(partida && 'colada' in partida ? { colada: Buffer.from(partida.colada, 'base64') } : {}),
       // Se a IA não responder, vai o que a pessoa escreveu.
-      ...(ia ? { descrever: () => capricharNaImagem(ia, pedido).catch(() => escrito) } : {}),
+      ...(ia ? { descrever: () => caprichar(ia, pedido).catch(() => escrito) } : {}),
     });
   }
 

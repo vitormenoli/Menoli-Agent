@@ -174,7 +174,8 @@ function ficha(f: Ferramenta): Map<string, number> {
     m = new Map();
     const por = (t: string, peso: number) => { for (const r of raizes(t)) m!.set(r, Math.max(m!.get(r) ?? 0, peso)); };
     por(f.descricao, 1);
-    por((f.frases ?? []).join(' '), 1.5);
+    // "{fazer:video}" já está na descrição, e aqui pesaria como se fosse o assunto principal.
+    por((f.frases ?? []).join(' ').replace(/\{\w+:\w+\}/g, ' '), 1.5);
     por(f.titulo, 2);
     por(f.nome, 3);
     fichas.set(f, m);

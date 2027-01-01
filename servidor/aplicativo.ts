@@ -8,6 +8,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { lerRespostaDada } from '../nucleo/perguntas';
 import { Assistente, type Dependencias } from '../nucleo/assistente';
+import { modeloDeVideo } from '../nucleo/atelieVideo';
 import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
 import { prontosDe } from '../nucleo/conectores/prontos';
 import { juntarConfig } from '../nucleo/config';
@@ -530,6 +531,7 @@ export class Aplicativo {
     this.midia = new MidiaDoPc({
       lugares, pastaDasVozes: pastaVozes, transcrever: () => this.motor.transcrever(), chaveDoGoogle: () => this.chaveGoogle(),
       modeloDoGoogle: () => deposito.ler().config.provedores.gemini?.modelo ?? '',
+      temTela: () => [...this.clientes].some((c) => c.readyState === c.OPEN),
       pedirATela: (m) => {
         if (m.tipo === 'soltar_midia') { this.emitir(m); return true; }
         const janela = [...this.clientes].findLast((c) => c.readyState === c.OPEN);
@@ -553,7 +555,7 @@ export class Aplicativo {
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
     this.atelie = new Estudio({
-      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: { modelo } })), pastaDados: o.pastaDados, saida: () => pastaDe('Imagens'), pc: placa, nuvem: o.nuvem === true, midia: this.midia, imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
+      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(tipo === 'video' ? 'Vídeos' : 'Imagens'), pc: placa, nuvem: o.nuvem === true, midia: this.midia, imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),
       ia: () => { const id = this.semCensura.estado === 'ligado' ? SEM_CENSURA : deposito.ler().config.cerebro; try { return id === 'comandos' ? null : this.iaDoClique(id, 'traduzir').ia; } catch { return null; } },
       placa: { liberar: (mb) => this.liberarAPlaca(mb), devolver: () => this.vozEstudio.reservar(false) }, ...(o.estudio ? { motor: o.estudio } : {}),
@@ -1183,7 +1185,7 @@ export class Aplicativo {
         }
         const editada = /^\/api\/imagem\/([\w-]{20,64})$/.exec(caminho);
         if (editada) {
-          if (!this.midia.esperaImagem(editada[1]!) || !this.midia.receberImagem(editada[1]!, await corpo(req, MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
+          if (!this.midia.esperaPronta(editada[1]!) || !this.midia.receberPronta(editada[1]!, await corpo(req, MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
         if (this.entregas && caminho === '/api/baixar') {
@@ -1962,7 +1964,7 @@ export class Aplicativo {
     const abertos = this.terminal.abertos().length;
     return this.gravava || this.gravador.estado().etapa !== 'parado' ? 'de uma gravação' : this.reuniao.reuniao.estado().etapa !== 'parado' ? 'de uma reunião' : this.assistente.ocupado || this.palco.algumaAberta ? 'de um pedido'
       : this.servicos.lista.some((s) => s.estado === 'rodando') || this.equipe.trabalhos.some((t) => t.estado === 'rodando' || t.estado === 'esperando') ? 'do trabalho de um agente'
-        : this.atelie.trabalho.ocupado ? 'de uma imagem'
+        : this.atelie.trabalho.ocupado ? 'de uma criação do Estúdio'
           : abertos ? `de ${abertos === 1 ? 'um comando que está rodando' : `${abertos} comandos que estão rodando`}` : null;
   }
   /** Só chega aqui pelo clique na janela: nem a IA nem a voz instalam. */

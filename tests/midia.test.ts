@@ -203,7 +203,7 @@ describe('arquivo do PC pela página', () => {
   let ditos: string[] = [];
   const fechar = vi.fn();
   const montar = (o: Partial<OpcoesDeMidia> = {}, silencio = 4000) => new MidiaDoPc({
-    lugares: new Lugares(pasta, [join(pasta, 'sistema')], false), pedirATela: (m) => { ditos.push(m.tipo); return aoPedir(m); }, chaveDoGoogle: () => undefined, modeloDoGoogle: () => '', pastaDasVozes: () => pasta,
+    lugares: new Lugares(pasta, [join(pasta, 'sistema')], false), temTela: () => true, pedirATela: (m) => { ditos.push(m.tipo); return aoPedir(m); }, chaveDoGoogle: () => undefined, modeloDoGoogle: () => '', pastaDasVozes: () => pasta,
     transcrever: () => ({ ouvir: async (_p, fim) => [{ de: fim ? 1 : 0, texto: 'oi' }], fechar }), ...o,
   }, silencio);
   beforeEach(async () => {

@@ -2,4 +2,5 @@
 *.png binary
 *.woff2 binary
 *.jar binary
+*.gz binary
 *.bat text eol=crlf

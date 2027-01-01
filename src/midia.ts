@@ -3,6 +3,7 @@ import { MAX_OUVIR, MAX_SOM_BYTES, momentos, pedaco, POR_FOLHA, relogio, type Tr
 import { useEstado } from './estado';
 import { ErroMidia, jpeg, LADO, paraBase64, tela } from './imagem';
 import { aoReceber } from './ligacao';
+import type { DoFilme } from './filme';
 import type { DaOficina } from './oficina';
 
 /** O que a página tirou de um arquivo, pronto para ir ao servidor. */
@@ -122,16 +123,17 @@ export async function assistir(fonte: string | Blob, o: OpcoesDeAssistir): Promi
 }
 
 /** Mexer em uma imagem grande pararia a tela, e com a tela ocupada o navegador ainda deixa o salvamento para depois. */
-type Feita = Exclude<DaOficina, { erro: string }>;
-function naOficina(arquivo: Blob, edicao: Edicao | undefined, regua: boolean, sinal: AbortSignal): Promise<Feita> {
-  const oficina = new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' });
-  return new Promise<Feita>((ok, falha) => {
-    oficina.onmessage = ({ data }: MessageEvent<DaOficina>) => { if ('erro' in data) falha(new ErroMidia(data.erro)); else ok(data); };
-    oficina.onerror = () => falha(new ErroMidia('Não consegui abrir essa imagem.'));
+type Feita<T> = Exclude<T, { erro: string }>;
+function la<T extends object>(oficina: Worker, pedido: unknown, sinal: AbortSignal): Promise<Feita<T>> {
+  return new Promise<Feita<T>>((ok, falha) => {
+    oficina.onmessage = ({ data }: MessageEvent<T>) => { if ('erro' in data) falha(new ErroMidia(String(data.erro))); else ok(data as Feita<T>); };
+    oficina.onerror = () => falha(new ErroMidia('Não consegui abrir esse arquivo.'));
     sinal.addEventListener('abort', () => falha(new DOMException('Cancelado', 'AbortError')), { once: true });
-    oficina.postMessage({ arquivo, edicao, regua });
+    oficina.postMessage(pedido);
   }).finally(() => oficina.terminate());
 }
+const naOficina = (arquivo: Blob, edicao: Edicao | undefined, regua: boolean, sinal: AbortSignal): Promise<Feita<DaOficina>> => la<DaOficina>(new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' }), { arquivo, edicao, regua }, sinal);
+const noFilme = (arquivo: Blob, sinal: AbortSignal): Promise<Feita<DoFilme>> => la<DoFilme>(new Worker(new URL('./filme.ts', import.meta.url), { type: 'module' }), arquivo, sinal);
 
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
@@ -142,14 +144,20 @@ export function atenderPedidos(token: string): void {
     const corte = new AbortController();
     abertos.set(m.id, corte);
     const onde = `/midia/${m.id}`;
+    const baixar = async (): Promise<Blob> => (await fetch(onde, { signal: corte.signal })).blob();
+    const devolver = async (pronta: Blob, grande: string): Promise<void> => {
+      const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
+      if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
+    };
     const ver = async (): Promise<VistoCru> => {
-      if (m.especie === 'video') return assistir(onde, { token, bytes: m.bytes, ...(m.inicio ? { inicio: m.inicio } : {}), ...(m.fim ? { fim: m.fim } : {}), sinal: corte.signal, aoAndar: (passo) => useEstado.setState({ passo }) });
-      const original = await (await fetch(onde, { signal: corte.signal })).blob();
-      const { pronta, ...p } = await naOficina(original, m.editar, m.regua ?? false, corte.signal);
-      if (pronta) {
-        const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
-        if (!foi.ok) throw new ErroMidia(foi.status === 413 ? 'A imagem pronta ficou grande demais. Peça em JPG ou menor.' : 'A imagem editada não chegou inteira. Tente de novo.');
+      if (m.emMp4) {
+        const { pronta, mini, ...p } = await noFilme(await baixar(), corte.signal);
+        await devolver(pronta, 'O vídeo ficou grande demais.');
+        return { ...p, imagens: [mini], de: 0, ate: p.duracao, falas: [], semSom: '' };
       }
+      if (m.especie === 'video') return assistir(onde, { token, bytes: m.bytes, ...(m.inicio ? { inicio: m.inicio } : {}), ...(m.fim ? { fim: m.fim } : {}), sinal: corte.signal, aoAndar: (passo) => useEstado.setState({ passo }) });
+      const { pronta, ...p } = await naOficina(await baixar(), m.editar, m.regua ?? false, corte.signal);
+      if (pronta) await devolver(pronta, 'A imagem pronta ficou grande demais. Peça em JPG ou menor.');
       // A miniatura é só para a conversa: quem pediu para ver recebe uma imagem.
       return { ...p, imagens: pronta ? p.imagens : p.imagens.slice(0, 1), duracao: 0, de: 0, ate: 0, falas: [], semSom: '' };
     };
