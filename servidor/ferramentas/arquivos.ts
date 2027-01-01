@@ -1,6 +1,6 @@
 import type { Achado } from '../../nucleo/atalhos';
 import type { DoServidor } from '../../nucleo/protocolo';
-import { ferramentasDeLeitura } from './leitura';
+import { ferramentasDeLeitura, leitorDeTextos } from './leitura';
 import { open, opendir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { tudoLiberado } from '../../nucleo/autonomo';
@@ -102,6 +102,9 @@ export async function procurarNomes(busca: string, pastas: string[], lugares: Lu
   const { achados } = await buscar(busca, pastas, sinal, 1500);
   return achados.filter((c) => !guardaSegredo(c) && !lugares.fechado(c)).map((c) => ({ caminho: c.endsWith(sep) ? c.slice(0, -1) : c, pasta: c.endsWith(sep) }));
 }
+
+/** O texto de um arquivo que a pessoa disse pelo nome, sem passar pela IA. */
+export const textoPeloNome = (lugares: Lugares, vista: ListaVista): ReturnType<typeof leitorDeTextos> => leitorDeTextos(lugares, vista, buscar);
 
 export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => []): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {

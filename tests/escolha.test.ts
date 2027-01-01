@@ -129,6 +129,8 @@ const PEDIDOS: string[][] = [
   ['cria um vídeo de um barco de papel na chuva', 'estudio'],
   ['dá movimento a essa foto', 'estudio'],
   ['anima essa imagem para mim', 'estudio'],
+  ['faz um podcast com duas vozes sobre a história do café', 'criar_som'],
+  ['grava uma narração desse roteiro', 'criar_som'],
   ['faz uma seta vermelha apontando para o botão na imagem', 'editar_imagem'],
   ['recorta só o rosto dessa foto', 'editar_imagem'],
   ['deixa a thumb.png em preto e branco e escreve TOP em cima', 'editar_imagem'],

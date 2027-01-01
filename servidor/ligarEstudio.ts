@@ -7,6 +7,7 @@ import { ferramentasDoEstudio, type Atelie, type Partida } from '../nucleo/ferra
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
 import type { Foto } from '../nucleo/midia';
+import { caberNaNarracao, MAX_PESSOAS } from '../nucleo/narracao';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import type { Config } from '../nucleo/tipos';
@@ -39,9 +40,13 @@ export interface PartesDoEstudio {
   /** A IA em uso, para escrever a descrição. Nulo quando não há nenhuma. */
   ia(): Provedor | null;
   placa: Pick<OpcoesDoEstudio, 'liberar' | 'devolver'>;
+  narrar?: NonNullable<Atelie['narrar']> & NonNullable<OpcoesDoEstudio['narrar']>;
   /** Só nos testes. */
   motor?: Partial<Pick<OpcoesDoEstudio, 'medir' | 'abrir' | 'modelos' | 'motor' | 'motorDeSom' | 'agora'>>;
 }
+
+/** A legenda de uma narração vai junto com ela. */
+const comALegenda = (c: string): string[] => { const srt = c.replace(/\.wav$/i, '.srt'); return srt !== c && existsSync(srt) ? [c, srt] : [c]; };
 
 /** O Estúdio inteiro: o que trabalha, as ferramentas da conversa e o que a tela manda. */
 export class Estudio {
@@ -55,12 +60,12 @@ export class Estudio {
   constructor(private readonly o: PartesDoEstudio) {
     this.trabalho = new EstudioDoPc({
       pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), sozinho: (t, c) => void this.contarSozinho(t, c),
-      pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...o.motor,
+      pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...(o.narrar ? { narrar: o.narrar } : {}), ...o.motor,
     });
     const e = this.trabalho;
     const para: Atelie = {
       existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => { const { modelo: imagem, video, musica, efeito } = o.config().atelie; return { imagem, video, musica, efeito }; }, usar: (id) => o.usar(id),
-      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: o.lixeira,
+      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}),
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
     this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para)];
@@ -167,7 +172,15 @@ export class Estudio {
 
   private async criarDaTela(cru: unknown): Promise<void> {
     const p = Object(cru) as Record<string, unknown>;
-    const fazer = FAZERES.find((x) => x === p.fazer), modelo = modeloDoEstudio(String(p.modelo));
+    const fazer = FAZERES.find((x) => x === p.fazer);
+    if (fazer === 'narracao') {
+      const { texto } = caberNaNarracao(typeof p.descricao === 'string' ? p.descricao.trim() : '');
+      if (!texto) throw new ErroFerramenta('Escreva ou cole o que eu vou narrar.');
+      const vozes = Array.isArray(p.vozes) ? p.vozes.slice(0, MAX_PESSOAS).map((v) => (typeof v === 'number' ? v : null)) : [];
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: 'quadrada', quantas: 1, vozes });
+      return;
+    }
+    const modelo = modeloDoEstudio(String(p.modelo));
     if (!fazer || !modelo) return;
     const video = modeloDeVideo(modelo.id), som = modeloDeSom(modelo.id);
     if ((fazer === 'aumentar') !== (modelo.id === 'aumentar') || tipoDo(fazer) !== tipoDoModelo(modelo.id) || (som && som.faz !== fazer)) return;

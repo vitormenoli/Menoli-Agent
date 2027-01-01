@@ -10,10 +10,10 @@ import { guardaSegredo } from '../segredo';
 import { textoDe } from '../textoDeArquivo';
 import type { ListaVista } from './assunto';
 
-type Buscar = (termo: string, pastas: string[], sinal: AbortSignal) => Promise<{ achados: string[] }>;
+export type Buscar = (termo: string, pastas: string[], sinal: AbortSignal) => Promise<{ achados: string[] }>;
 
-/** O texto vai do arquivo para a tela, que fala aos pedaços. A IA recebe só o nome. */
-export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar: Buscar, emitir: (m: DoServidor) => void): Ferramenta[] {
+/** Acha um texto pelo nome e tira o que está escrito nele. A IA não recebe nada disto. */
+export function leitorDeTextos(lugares: Lugares, lista: ListaVista, buscar: Buscar): (a: Args, acesso: Acesso, sinal: AbortSignal, exemplo: string) => Promise<{ titulo: string; texto: string }> {
   const serve = (c: string) => LE.includes(extname(c).toLowerCase()) && !guardaSegredo(c);
   const achar = async (nome: string, numero: number, acesso: Acesso, sinal: AbortSignal, exemplo: string): Promise<string> => {
     if (numero) return lista.pegar(numero);
@@ -33,7 +33,7 @@ export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar
     return bons[0]!;
   };
   /** Confere tudo de novo: a lista pode ser antiga, e a pasta pode ter saído das liberadas. */
-  const pegar = async (a: Args, acesso: Acesso, sinal: AbortSignal, exemplo: string): Promise<{ titulo: string; texto: string }> => {
+  return async (a, acesso, sinal, exemplo) => {
     const achado = await achar(String(a.arquivo ?? '').trim(), Number(a.numero ?? 0), acesso, sinal, exemplo);
     const { caminho, existe } = await lugares.conferir(achado, acesso);
     if (!existe) throw new ErroFerramenta('Não achei esse arquivo.');
@@ -44,6 +44,11 @@ export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar
     if (!daParaLer(texto)) throw new ErroFerramenta('Não consegui tirar o texto desse arquivo. Pode estar vazio, protegido por senha ou ser um PDF digitalizado, que é só imagem.');
     return { titulo: basename(caminho), texto };
   };
+}
+
+/** O texto vai do arquivo para a tela, que fala aos pedaços. A IA recebe só o nome. */
+export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar: Buscar, emitir: (m: DoServidor) => void): Ferramenta[] {
+  const pegar = leitorDeTextos(lugares, lista, buscar);
   const qual = { arquivo: { type: 'string', description: 'Nome ou caminho do arquivo', maxLength: 1000 }, numero: { type: 'number', description: 'Posição na última lista mostrada' } } as const;
   return [{
     nome: 'abrir_teleprompter', titulo: 'Abrir o teleprompter', grupo: 'arquivos', nivel: 'livre', soLeitura: true,
