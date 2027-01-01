@@ -49,7 +49,7 @@ export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /**
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
 /** O que o Tab completa depois da barra. */
-export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pesquisar', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
+export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pr', 'pesquisar', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
@@ -73,6 +73,7 @@ Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc p
 /meta e o que você quer fazem ele trabalhar até conseguir, conferindo a cada volta: /meta os testes passando, por até 2 horas.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
 /commit escreve a mensagem e grava o que mudou, depois do seu sim. Aceita o que você quiser dizer junto: /commit só a página de contato.
+/pr envia a branch e abre o pull request no GitHub, depois do seu sim. Com um já aberto, envia os commits novos. "/pr como está" mostra os testes e os comentários.
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
 /conversas mostra as desta pasta. "/conversas todas" e "/conversas nota fiscal" procuram em todas. Depois é só escrever o número.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.

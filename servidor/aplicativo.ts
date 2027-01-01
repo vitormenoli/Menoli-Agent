@@ -127,6 +127,7 @@ import { EscritorioDoPc } from './escritorio';
 import { esconderChaves } from '../nucleo/provedores/compativel';
 import { ferramentasDeServico, Servicos } from './ferramentas/servicos';
 import { ferramentasDeCodigo } from './ferramentas/codigo';
+import { ferramentasDoGitHub } from './ferramentas/github';
 import { ferramentasDeTerminal } from './ferramentas/terminal';
 import { ComandosProntos, Terminal } from './terminal';
 import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
@@ -567,7 +568,7 @@ export class Aplicativo {
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t), gatilho: async (g) => { if (g.tipo === 'chegou') await pastaDoGatilho(g.alvo); } });
     this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
     this.registro = new Registro([
-      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
+      ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDoGitHub(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
         trazer: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.trazerDepois(atras); return atras !== null; },
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
       }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),

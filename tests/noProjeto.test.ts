@@ -18,6 +18,8 @@ describe('o que é um pedido sobre o código', () => {
   it.each(['revisa esse texto', 'revisa as mudanças do contrato', 'revisa o roteiro', 'cria um arquivo claude.md com o texto oi', 'abre o AGENTS.md', 'iniciar o modo live', '/iniciante', 'o que mudou no projeto?', 'faz o commit', 'inicia o cronômetro'])('outra coisa: %s', (t) => expect(pedidoNoProjeto(t)).toBeNull());
   it.each(['/commit', '/commitar só a página', '/Commit'])('commit: %s', (t) => expect(pedidoNoProjeto(t)?.fazer).toBe('commit'));
   it.each(['/commits', '/committer'])('não é commit: %s', (t) => expect(pedidoNoProjeto(t)).toBeNull());
+  it.each(['/pr', '/PR para a develop', '/pull-request', 'abre um PR disso', 'Abre um pull request', 'cria um PR com essas mudanças', 'manda isso num PR', 'sobe um pr pra main', 'faz o PR'])('pull request: %s', (t) => expect(pedidoNoProjeto(t)?.fazer).toBe('pr'));
+  it.each(['/prs', '/projeto', 'abre o PR 12', 'abre o PR #12', 'abre o PR no navegador', 'como está o PR?', 'abre o projeto', 'faz um prato de comida', 'cria um prazo'])('não é pull request: %s', (t) => expect(pedidoNoProjeto(t)).toBeNull());
   it('o que a pessoa disse vai inteiro, e o Corrigir não vira outra coisa', () => {
     expect(falaDoPedido({ fazer: 'revisar', resto: 'a branch' })).toBe('Revise o que mudou no código deste projeto. a branch');
     expect(interpretar(CORRIJA, new Date())).toBeNull(); expect(pedidoNoProjeto(CORRIJA)).toBeNull(); expect(pedidoDePlano(CORRIJA)).toBeNull();
@@ -40,7 +42,7 @@ describe('o pedido inteiro', () => {
   const resposta = () => saidas.findLast((s) => s.tipo === 'resposta') as Extract<DoServidor, { tipo: 'resposta' }>;
   const montar = (pasta: string, ferramentas = ['criar_arquivo', 'ler_arquivo', 'ver_mudancas']) => {
     const f = (nome: string, extra: Partial<Ferramenta> = {}): Ferramenta => ({ nome, titulo: nome, descricao: '', grupo: 'arquivos', nivel: 'livre', parametros: esquema({ pasta: { type: 'string', description: '' } }), executar: (a) => { fez(nome, a.pasta); return { texto: `feito ${nome}` }; }, ...extra });
-    const todas = [f('criar_arquivo'), f('ler_arquivo', { soLeitura: true }), f('ver_mudancas', { soLeitura: true, naPasta: true }), f('gravar_commit', { naPasta: true }), f('rodar_comando')].filter((x) => ferramentas.includes(x.nome));
+    const todas = [f('criar_arquivo'), f('ler_arquivo', { soLeitura: true }), f('ver_mudancas', { soLeitura: true, naPasta: true }), f('gravar_commit', { naPasta: true }), f('abrir_pr', { naPasta: true }), f('rodar_comando')].filter((x) => ferramentas.includes(x.nome));
     assistente = new Assistente({
       deposito, registro: new Registro(todas), emitir: (m: DoServidor) => saidas.push(m), nomeProvedor: (id: string) => id, ...(pasta ? { terminal: { pasta: () => pasta } } : {}),
       provedor: () => ({ passo: async (p: PedidoPasso) => { pedidos.push({ ...p, mensagens: [...p.mensagens] }); const r = roda(pedidos.length); if (r.texto) p.aoTexto(r.texto); return r; } }) as never,
@@ -56,6 +58,16 @@ describe('o pedido inteiro', () => {
     expect(JSON.stringify(pedidos[0])).toContain('A pessoa quer um commit');
     expect(fez.mock.calls).toEqual([['ver_mudancas', '/site'], ['gravar_commit', '/site']]);
     expect(resposta().plano).toBeUndefined();
+  });
+
+  it('pull request grava o que faltou, abre, e recusa outra ação', async () => {
+    montar('/site', ['criar_arquivo', 'ver_mudancas', 'gravar_commit', 'abrir_pr', 'rodar_comando']);
+    roda = (n) => (n === 1 ? chamar('rodar_comando') : n === 2 ? chamar('gravar_commit') : n === 3 ? chamar('abrir_pr') : dizer('Abri o pull request #7.'));
+    await assistente.falar('a', '/pr');
+    expect(pedidos[0]!.ferramentas.map((f) => f.nome)).toEqual(['ver_mudancas', 'gravar_commit', 'abrir_pr']);
+    expect(JSON.stringify(pedidos[0])).toContain('A pessoa quer um pull request');
+    expect(JSON.stringify(pedidos[1])).toContain('Neste pedido você só grava commits');
+    expect(fez.mock.calls).toEqual([['gravar_commit', '/site'], ['abrir_pr', '/site']]);
   });
 
   it('revisar olha a pasta certa, não muda nada e oferece corrigir', async () => {
