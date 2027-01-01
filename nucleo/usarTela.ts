@@ -1,5 +1,6 @@
 import { cuidadoCom, CUIDADOS, ehCaptcha, vaiDireto, type Cuidado } from './cuidado';
 import { curto, FERRAMENTAS, FERRAMENTAS_DO_CELULAR, FERRAMENTAS_DO_NAVEGADOR, NOMES, RECUSA, sistema, sistemaDoCelular, sistemaDoNavegador, type AcaoNaTela } from './acoesNaTela';
+import { acharSigilo, falarAchados, naoDitos } from './conferirSaida';
 import { validar, type Args } from './esquema';
 import { ErroFerramenta } from './ferramentas/registro';
 import { ErroDaMao, type Alvo, type Area, type Clique, type JanelaVista, type Lugar, type Mexedor, type MexedorDoNavegador, type NoPonto, type PaginaVista, type Vista } from './maozinha';
@@ -134,6 +135,8 @@ export class Operador {
   private janelas: JanelaVista[] = [];
   private acoes = 0;
   private escreveu = '';
+  /** O que a pessoa já deixou escrever, mesmo parecendo sigiloso. */
+  private readonly deixou = new Set<string>();
   private ultimas: string[] = [];
   /** O último cartão em que a pessoa disse não. */
   private negado: { c: Cuidado; onde: string } | null = null;
@@ -492,6 +495,14 @@ export class Operador {
     const { mostrar, mexedor } = this.t;
     const texto = String(a.texto ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, '');
     if (temCartao(texto)) throw new ErroDaMao('segredo');
+    const sigilo = this.t.total ? [] : naoDitos(acharSigilo(texto), this.t.pedido).filter((x) => !this.deixou.has(x.valor));
+    if (sigilo.length) {
+      if (!await this.t.perguntar({ titulo: 'Escrever algo sigiloso', detalhe: curto(texto, 600), motivo: `Parece ser ${falarAchados(sigilo)}, e você não escreveu isso neste pedido.`, botao: 'Pode escrever' })) throw new Recusado('A pessoa não deixou escrever isso. Não tente de novo.');
+      for (const x of sigilo) this.deixou.add(x.valor);
+      this.vivo();
+      // A pessoa clicou no cartão, então a janela do site saiu da frente: ele olha de novo antes de escrever.
+      throw new ErroDaMao('mudou');
+    }
     if (a.alvo !== undefined || a.x !== undefined) {
       const l = this.lugar(a);
       if (l.alvo?.segredo) throw new ErroDaMao('segredo');
