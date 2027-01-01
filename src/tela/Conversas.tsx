@@ -10,7 +10,7 @@ import { Voltar } from './Voltar';
 import { VerMudancas } from './Mudancas';
 import { aprovarPlano, continuarDaqui, conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
 import { Icone } from './Icones';
-import { Etapas, Fontes, Fotos, Janela, Opinioes } from './Pecas';
+import { Etapas, Fontes, Fotos, Janela, Opcoes, Opinioes } from './Pecas';
 import { FichaDoProjeto, ProjetosNaLista, type EmEdicao } from './Projetos';
 import { Achar } from './Achar';
 import { useSeguir } from './seguir';
@@ -118,6 +118,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       {f.colados?.map((c, i) => <small key={i}>Texto colado, {c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
       {f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}
+      {acoes === 'refazer' && f.pronta && f.escolher && <Opcoes {...f.escolher} />}
       {f.pronta && <span className="acoes">
         {f.texto && <button onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button>}
         {acoes === 'corrigir' && <button title="Volta para o campo, e a resposta sai da conversa" onClick={() => refazer(true)}>Corrigir</button>}
