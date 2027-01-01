@@ -1,7 +1,7 @@
 import { limparPontas, normalizar } from './texto';
 
 /** Uma página mostrada dentro do app: um arquivo deste PC, ou o endereço de um servidor que a pessoa roda aqui. */
-export interface Previa { id: string; nome: string; /** O arquivo. Vazio quando é um endereço. */ caminho: string; endereco?: string; /** A pessoa deixou esta página buscar coisas na internet. */ internet: boolean }
+export interface Previa { id: string; nome: string; /** O arquivo. Vazio quando é um endereço. */ caminho: string; endereco?: string; /** A pessoa deixou esta página buscar coisas na internet. */ internet: boolean; /** Ela é um miniapp da pessoa: guarda o que ela põe e, com um clique dela, pergunta para a IA. */ miniapp?: { id: string; nome: string; icone: string; ia: boolean } }
 
 export const daParaVer = (caminho: string): boolean => /\.(?:html?|svg)$/i.test(caminho);
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { aberta, ESTADOS_DO_QUADRO, quadro, type Tarefa } from '../../nucleo/andamento';
 import { comAPessoa } from '../../nucleo/objetivos';
 import { enviar, useEstado } from '../estado';
@@ -7,6 +7,7 @@ import { NavegadorNaTela } from './NavegadorNaTela';
 import { novos } from '../../nucleo/ronda';
 import { oQueVem } from '../../nucleo/sozinho';
 import { MeusPaineis } from './MeusPaineis';
+import { Miniapps } from './Miniapps';
 import { Objetivos } from './Objetivos';
 import { Ronda } from './Ronda';
 import { Etapas } from './Pecas';
@@ -16,7 +17,7 @@ import { SuaLista } from './SuaLista';
 import { Texto } from './Texto';
 
 const DE: Record<NonNullable<Tarefa['por']>, string> = { terminal: 'Pelo terminal', celular: 'Pelo celular', pc: 'Pelo celular' };
-const abrir = (ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver ? { previa: null, atelie: '' } : {}) });
+const abrir = (ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver ? { previa: null, atelie: '' } : {}) });
 
 /** "42 s", "3 min", "1 h 20 min". */
 function quanto(ms: number): string {
@@ -98,25 +99,30 @@ function Tarefas({ sozinho }: { sozinho: boolean }) {
 }
 
 /** O que ele está fazendo, ao lado da conversa: as tarefas, o que leva dias, ou o navegador dele ao vivo. */
-export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador' }) {
+export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador' }) {
   const navegador = useEstado((s) => s.retrato?.navegador);
   const ronda = useEstado((s) => s.retrato!.ronda);
+  const temMiniapps = useEstado((s) => s.retrato!.miniapps !== undefined);
   const achou = ronda ? novos(ronda).length : 0;
-  const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) || ver === 'sozinho' ? 'tarefas' : ver;
+  const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) || (ver === 'miniapps' && !temMiniapps) || ver === 'sozinho' ? 'tarefas' : ver;
   const esperam = useEstado((s) => s.retrato!.objetivos.lista.some((o) => o.estado === 'andando' && comAPessoa(o).length > 0));
+  const abas = useRef<HTMLDivElement>(null);
+  // Em tela estreita as abas rolam, e a aberta precisa estar à vista.
+  useEffect(() => { abas.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [qual]);
   return (
     <section className="previa acompanhar" aria-label="Acompanhar">
       <header>
-        <div role="tablist" aria-label="O que acompanhar">
+        <div role="tablist" aria-label="O que acompanhar" ref={abas}>
           <button role="tab" aria-selected={qual === 'tarefas'} onClick={() => abrir('tarefas')}>Tarefas</button>
           <button role="tab" aria-selected={qual === 'objetivos'} onClick={() => abrir('objetivos')}>Objetivos{esperam && <i className="espera" aria-label="esperando você" />}</button>
           {ronda && <button role="tab" aria-selected={qual === 'ronda'} onClick={() => abrir('ronda')}>Ronda{achou > 0 && <i className="espera" aria-label={achou === 1 ? 'uma coisa nova' : `${achou} coisas novas`} />}</button>}
           <button role="tab" aria-selected={qual === 'paineis'} onClick={() => abrir('paineis')}>Painéis</button>
+          {temMiniapps && <button role="tab" aria-selected={qual === 'miniapps'} onClick={() => abrir('miniapps')}>Miniapps</button>}
           {navegador?.existe && <button role="tab" aria-selected={qual === 'navegador'} onClick={() => abrir('navegador')}>Navegador{navegador.usando && <i aria-label="em uso" />}</button>}
         </div>
         <button aria-label="Fechar" title="Fechar" onClick={() => abrir('')}><Icone n="fechar" /></button>
       </header>
-      {qual === 'tarefas' ? <Tarefas sozinho={ver === 'sozinho'} /> : qual === 'objetivos' ? <Objetivos /> : qual === 'ronda' ? <Ronda /> : qual === 'paineis' ? <MeusPaineis /> : <NavegadorNaTela />}
+      {qual === 'tarefas' ? <Tarefas sozinho={ver === 'sozinho'} /> : qual === 'objetivos' ? <Objetivos /> : qual === 'ronda' ? <Ronda /> : qual === 'paineis' ? <MeusPaineis /> : qual === 'miniapps' ? <Miniapps /> : <NavegadorNaTela />}
     </section>
   );
 }

@@ -17,6 +17,7 @@ import type { Adiantar, Adianto } from './adiantar';
 import type { Sozinho } from './sozinho';
 import type { Caderno } from './cadernos';
 import type { Painel } from './paineis';
+import type { Miniapp } from './miniapps';
 import type { Projeto } from './projetos';
 import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
@@ -299,6 +300,8 @@ export interface Dados {
   cadernos: Caderno[];
   /** As telas que ela montou, com o que quer ver sempre. */
   paineis: Painel[];
+  /** As páginas que ela usa sempre, e abre pelo nome. */
+  miniapps: Miniapp[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

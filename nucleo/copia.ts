@@ -8,6 +8,7 @@ import { MAX_REGRAS, regrasDoDisco, type Regra } from './regras';
 import { rondaDoDisco, type Ronda } from './ronda';
 import { adiantarDoDisco, extrasDaTarefa, type Adiantar } from './adiantar';
 import { cadernosDoDisco, type Caderno } from './cadernos';
+import { miniappsDaCopia, type MiniappNaCopia } from './miniapps';
 import { paineisDoDisco, type Painel } from './paineis';
 import { lerRotinas } from './rotinas';
 import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Tarefa } from './tipos';
@@ -16,7 +17,7 @@ import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Taref
  * Backup do que ele aprendeu. Nunca leva chave, medida da voz, pastas liberadas nem permissões: assim o arquivo pode
  * ir para a nuvem da pessoa, e um backup vindo de outro lugar não solta trava nenhuma.
  */
-export interface Contagem { lembrancas: number; criados: number; tarefas: number; lembretes: number; compromissos: number; notas: number; rotinas: number; objetivos: number; pessoas: number; cadernos: number; paineis: number; formas: number }
+export interface Contagem { lembrancas: number; criados: number; tarefas: number; lembretes: number; compromissos: number; notas: number; rotinas: number; objetivos: number; pessoas: number; cadernos: number; paineis: number; miniapps: number; formas: number }
 export interface Copia {
   menoli: 'backup';
   formato: 1;
@@ -31,6 +32,8 @@ export interface Copia {
   /** As regras da pessoa. Uma que solta a pergunta volta desligada quando o arquivo é de fora. */
   regras?: Regra[];
   adiantar?: Pick<Adiantar, 'ligado'>;
+  /** Só no PC, que tem as páginas em arquivo. */
+  miniapps?: MiniappNaCopia[];
   memoria: string;
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
@@ -44,19 +47,19 @@ const gostos = (de: unknown): Record<string, unknown> => {
   return { ...soEstes(c.jeito === 'meu' ? { ...c, jeito: undefined } : c, GOSTOS), ...(c.voz && typeof c.voz === 'object' ? { voz: soEstes(c.voz, GOSTOS_DA_VOZ) } : {}) };
 };
 
-const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembretes' | 'compromissos' | 'notas' | 'rotinas' | 'objetivos' | 'pessoas' | 'cadernos' | 'paineis' | 'desenhos'>): Contagem => {
+const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembretes' | 'compromissos' | 'notas' | 'rotinas' | 'objetivos' | 'pessoas' | 'cadernos' | 'paineis' | 'desenhos'>, miniapps: number): Contagem => {
   const criados = memoria.filter((l) => l.tipo === 'arquivo').length;
-  return { lembrancas: memoria.length - criados, criados, tarefas: d.tarefas.length, lembretes: d.lembretes.length, compromissos: d.compromissos.length, notas: d.notas.length, rotinas: d.rotinas.length, objetivos: d.objetivos.length, pessoas: d.pessoas.length, cadernos: d.cadernos.length, paineis: d.paineis.length, formas: d.desenhos.length };
+  return { lembrancas: memoria.length - criados, criados, tarefas: d.tarefas.length, lembretes: d.lembretes.length, compromissos: d.compromissos.length, notas: d.notas.length, rotinas: d.rotinas.length, objetivos: d.objetivos.length, pessoas: d.pessoas.length, cadernos: d.cadernos.length, paineis: d.paineis.length, miniapps, formas: d.desenhos.length };
 };
 
 const soOsGostosDa = ({ ligada, horas, dias, olhar }: Ronda): NonNullable<Copia['ronda']> => ({ ligada, horas, dias, olhar });
 
-export function montarCopia(deposito: Deposito, versao: string, agora: Date): Copia {
+export function montarCopia(deposito: Deposito, versao: string, agora: Date, miniapps: MiniappNaCopia[] = []): Copia {
   const d = structuredClone(deposito.ler()) as Dados;
   const memoria = deposito.lembrancas.todas();
   return {
-    menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d), ajustes: gostos(d.config),
-    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, pessoas: d.pessoas, cadernos: d.cadernos, paineis: d.paineis, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), ...(d.regras.length ? { regras: d.regras } : {}), adiantar: { ligado: d.adiantar.ligado }, memoria: escreverMemoria(memoria),
+    menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d, miniapps.length), ajustes: gostos(d.config),
+    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, pessoas: d.pessoas, cadernos: d.cadernos, paineis: d.paineis, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), ...(d.regras.length ? { regras: d.regras } : {}), adiantar: { ligado: d.adiantar.ligado }, ...(miniapps.length ? { miniapps } : {}), memoria: escreverMemoria(memoria),
   };
 }
 
@@ -95,10 +98,11 @@ export function lerCopia(texto: string): Copia {
     ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}), ...(j.adiantar ? { adiantar: { ligado: adiantarDoDisco(j.adiantar).ligado } } : {}),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
   };
+  const miniapps = miniappsDaCopia(j.miniapps);
   const memoria = lerMemoria(typeof j.memoria === 'string' ? j.memoria : '').slice(0, MAX_ITENS);
   return {
     menoli: 'backup', formato: 1, versao: typeof j.versao === 'string' ? j.versao.slice(0, 20) : '', criadoEm: data(j.criadoEm) ? j.criadoEm : new Date(0).toISOString(),
-    contagem: contar(memoria, partes), ajustes: gostos(j.ajustes), ...partes, memoria: escreverMemoria(memoria),
+    contagem: contar(memoria, partes, miniapps.length), ajustes: gostos(j.ajustes), ...partes, ...(miniapps.length ? { miniapps } : {}), memoria: escreverMemoria(memoria),
   };
 }
 
@@ -155,6 +159,6 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
 
 const plural = (n: number, um: string, varios: string): string => (n ? `${n} ${n === 1 ? um : varios}` : '');
 export function falarContagem(c: Contagem): string {
-  const l = [plural(c.lembrancas, 'lembrança', 'lembranças'), plural(c.criados, 'arquivo criado', 'arquivos criados'), plural(c.notas, 'nota', 'notas'), plural(c.tarefas, 'tarefa', 'tarefas'), plural(c.lembretes, 'lembrete', 'lembretes'), plural(c.compromissos, 'compromisso', 'compromissos'), plural(c.rotinas, 'rotina', 'rotinas'), plural(c.objetivos, 'objetivo', 'objetivos'), plural(c.pessoas, 'pessoa', 'pessoas'), plural(c.cadernos, 'caderno', 'cadernos'), plural(c.paineis, 'painel', 'painéis'), plural(c.formas, 'forma', 'formas')].filter(Boolean);
+  const l = [plural(c.lembrancas, 'lembrança', 'lembranças'), plural(c.criados, 'arquivo criado', 'arquivos criados'), plural(c.notas, 'nota', 'notas'), plural(c.tarefas, 'tarefa', 'tarefas'), plural(c.lembretes, 'lembrete', 'lembretes'), plural(c.compromissos, 'compromisso', 'compromissos'), plural(c.rotinas, 'rotina', 'rotinas'), plural(c.objetivos, 'objetivo', 'objetivos'), plural(c.pessoas, 'pessoa', 'pessoas'), plural(c.cadernos, 'caderno', 'cadernos'), plural(c.paineis, 'painel', 'painéis'), plural(c.miniapps, 'miniapp', 'miniapps'), plural(c.formas, 'forma', 'formas')].filter(Boolean);
   return l.length ? l.join(', ').replace(/, ([^,]*)$/, ' e $1') : 'nada guardado ainda';
 }

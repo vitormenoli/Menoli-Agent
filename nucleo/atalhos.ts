@@ -56,6 +56,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
       { id: 'commit', dica: 'Escreve a mensagem e grava o que mudou, com o seu sim', faz: noProjeto('commit') },
       { id: 'pr', dica: 'Envia a branch e abre o pull request no GitHub, com o seu sim', faz: noProjeto('pr') },
       { id: 'iniciar', dica: 'Conhece um projeto de código e escreve o AGENTS.md dele', faz: noProjeto('iniciar') },
+      { id: 'miniapps', dica: 'As suas telinhas, que abrem pelo nome', faz: pedir('meus miniapps') },
       { id: 'agentes', dica: 'Os seus agentes', faz: ajustes('equipe') },
       { id: 'conectores', dica: 'Outros programas ligados a mim', faz: ajustes('conectores') },
       { id: 'pastas', dica: 'As pastas em que eu mexo', faz: ajustes('agentes') },

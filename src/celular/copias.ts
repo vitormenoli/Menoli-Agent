@@ -64,7 +64,7 @@ export class CopiasNoAparelho implements CofreDeCopias {
     // Sem a cópia de segurança, nada muda.
     await this.criar('antes');
     aplicarCopia(this.deposito, c, modo, new Date(), deFora);
-    return `${modo === 'trocar' ? 'Voltei para' : 'Juntei'} o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}.${deFora && c.rotinas.some((r) => r.hora || r.gatilho) ? ' As rotinas que rodam sozinhas voltaram pausadas.' : ''} O que tinha antes ficou guardado na lista de backups.`;
+    return `${modo === 'trocar' ? 'Voltei para' : 'Juntei'} o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem({ ...c.contagem, miniapps: 0 })}.${c.miniapps?.length ? ' Os miniapps só abrem no PC.' : ''}${deFora && c.rotinas.some((r) => r.hora || r.gatilho) ? ' As rotinas que rodam sozinhas voltaram pausadas.' : ''} O que tinha antes ficou guardado na lista de backups.`;
   }
 
   /** Um por dia, só se tiver algo para guardar. */

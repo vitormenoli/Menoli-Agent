@@ -251,7 +251,7 @@ export function ligarDemo(): void {
     copiar('antes');
     aplicarCopia(deposito, c, modo, new Date(), true);
     mandar();
-    return `Restaurei o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}.`;
+    return `Restaurei o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem({ ...c.contagem, miniapps: 0 })}.`;
   };
   const listar = () => [...guardadas.values()].map((g) => g.copia).reverse();
   const cofre: CofreDeCopias = {
