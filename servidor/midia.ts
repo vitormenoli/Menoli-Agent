@@ -10,6 +10,7 @@ import { vozesInstaladas } from './voz/modelos';
 import type { Conversao } from '../nucleo/conversao';
 import type { Recorte } from '../nucleo/cortes';
 import type { Ouvida } from '../nucleo/ouvidas';
+import { conferirTexto, type PaginaDeTexto } from '../nucleo/textoDoPdf';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Lugares } from './lugares';
 import { guardaSegredo } from './segredo';
@@ -105,6 +106,15 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return (await this.pelaPagina(fonte, { especie: 'imagem', paginas }, sinal)).visto;
   }
 
+  /** O que está escrito nas páginas de um PDF, com o lugar de cada pedaço. `quais` conta do 1, e vazio são todas. Nulo no lugar da página que não abriu. */
+  async texto(de: string, quais: number[], sinal: AbortSignal, andou: (feito: number) => void): Promise<Array<PaginaDeTexto | null>> {
+    const { pronta, visto } = await this.pelaPagina(await this.abrir(de), { especie: 'imagem', texto: quais }, sinal, undefined, andou), espera = quais.length || visto.paginas?.total || 0;
+    let cru: unknown;
+    try { cru = JSON.parse(pronta?.toString('utf8') ?? ''); } catch { cru = null; }
+    if (!Array.isArray(cru) || !espera || cru.length !== espera) throw new ErroFerramenta('O texto do PDF não chegou inteiro. Tente de novo.');
+    return cru.map((p) => (p === null ? null : conferirTexto([p], 1)?.[0] ?? null));
+  }
+
   /** As páginas de um PDF em miniatura, para a pessoa arrumar. Responde quando elas aparecem, e o arquivo fica aberto, só para ler, até ela fechar. Falso quando não há janela. */
   async mostrarPaginas(caminho: string, sinal: AbortSignal): Promise<boolean> {
     if (!this.o.temTela()) return false;
@@ -198,7 +208,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
         // O PC pode dormir com as páginas abertas. Quando ele acorda, este relógio venceu antes de a janela dar sinal: ela ganha mais uma chance.
         const contar = (chance: boolean): void => { clearTimeout(relogio); relogio = setTimeout(() => (chance ? contar(false) : falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.'))), this.silencioMs); }, vivo = () => contar(pedido.arrumar !== undefined);
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ...(pedido.arrumar !== undefined ? { arruma: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}), ...(destino ? { destino } : {}) });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar || pedido.texto ? { devolve: true as const } : {}), ...(pedido.arrumar !== undefined ? { arruma: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}), ...(destino ? { destino } : {}) });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido, ...(f.mais ? { mais: f.mais.map((x) => x.tamanho) } : {}) }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));

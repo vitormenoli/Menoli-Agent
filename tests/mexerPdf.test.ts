@@ -13,6 +13,9 @@ import { entre, levar, passo, virar } from '../nucleo/arrumarPaginas';
 import { comoFicou, escreverMontagem, interpretarPdf, lerArquivos, lerDito, lerGraus, lerMontagem, lerPaginas, lerPartes, nomeDoPdf, paginasDitas } from '../nucleo/mexerPdf';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentaDePdf } from '../servidor/ferramentas/pdf';
+import { lerDocumento } from '../nucleo/documentos/ler';
+import type { PedidoPasso, Provedor } from '../nucleo/provedores/tipos';
+import type { PaginaDeTexto } from '../nucleo/textoDoPdf';
 import { Lugares } from '../servidor/lugares';
 import { comoEsta, lerJpeg } from '../servidor/pdf';
 import { olhosDePdf } from '../servidor/pdfDigitalizado';
@@ -50,6 +53,12 @@ describe('o que a pessoa diz', () => {
     ['diminui o contrato.pdf pra 5 MB', { fazer: 'diminuir', arquivos: 'contrato.pdf', como: '5 MB' }], ['comprime o último pdf', { fazer: 'diminuir', arquivos: 'último pdf', como: 'menor' }], ['transforma a.jpg e b.png em um pdf', { fazer: 'juntar', arquivos: 'a.jpg\nb.png' }],
     ['separa o livro.pdf em páginas', { fazer: 'separar', arquivos: 'livro.pdf', paginas: 'cada' }], ['numera as páginas do tcc.pdf', { fazer: 'numerar', arquivos: 'tcc.pdf' }], ['inverte a ordem das páginas do x.pdf', { fazer: 'ordenar', arquivos: 'x.pdf', paginas: 'inverter' }],
   ])('%s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'mexer_pdf', args }));
+  it.each<[string, Args]>([
+    ['passa o contrato.pdf para word', { arquivos: 'contrato.pdf', como: 'docx' }], ['transforma o Extrato Dezembro.pdf em planilha', { arquivos: 'Extrato Dezembro.pdf', como: 'xlsx' }], ['converte o último pdf pra excel', { arquivos: 'último pdf', como: 'xlsx' }],
+    ['passa as páginas 2 a 4 do livro.pdf para word', { arquivos: 'livro.pdf', como: 'docx', paginas: 'as páginas 2 a 4' }], ['extrai o texto do contrato.pdf', { arquivos: 'contrato.pdf', como: 'docx' }], ['extrai as tabelas do extrato.pdf', { arquivos: 'extrato.pdf', como: 'xlsx' }],
+    ['extrai o texto do contrato.pdf em txt', { arquivos: 'contrato.pdf', como: 'txt' }], ['salva o contrato.pdf em markdown', { arquivos: 'contrato.pdf', como: 'md' }], ['passa o texto do contrato.pdf para o bloco de notas', { arquivos: 'contrato.pdf', como: 'txt' }],
+  ])('para outro formato: %s', (frase, args) => expect(interpretar(frase, new Date())).toEqual({ acao: 'mexer_pdf', args: { fazer: 'texto', ...args } }));
+  it.each(['abre o contrato.pdf no word', 'passa o contrato.pdf pro celular', 'passa o contrato.pdf para inglês', 'passa o contrato.pdf para a pasta Notas', 'transforma o rascunho.md em word', 'resume o contrato.pdf em word', 'passa o nome do contrato.pdf para word'])('não é passar para outro formato: %s', (t) => expect(interpretar(t, new Date())?.args.fazer).not.toBe('texto'));
   it.each([['junta os PDFs da pasta Notas', 'PDFs da pasta Notas'], ['junta as últimas 5 fotos em um PDF', 'últimas 5 fotos'], ['faz um pdf com as fotos coladas', 'fotos coladas']])('sem nome de arquivo: %s', (frase, arquivos) => expect(interpretarPdf(frase)?.args).toEqual({ fazer: 'juntar', arquivos }));
   it.each(['junta os pdfs', 'junta esses dois PDFs', 'faz um pdf com as últimas notícias', 'resume o contrato.pdf', 'tira a senha do x.pdf', 'apaga o contrato.pdf', 'separa o capítulo 2 do livro.pdf', 'tira o nome do contrato.pdf', 'junta tudo em pdf', 'salva em pdf'])('com a IA: %s', (frase) => expect(interpretarPdf(frase)).toBeNull());
 });
@@ -87,12 +96,16 @@ describe('no disco', () => {
   const lixo: string[][] = [], contados: string[] = [];
   const editar = vi.fn(async (_de: string | Buffer, _e: Edicao) => ({ pronta: CINZA, visto: { imagens: [], largura: 1, altura: 1 } as never }));
   const mostrarPaginas = vi.fn(async (_c: string, _s: AbortSignal) => true);
+  /** O que a janela leu em cada página. Uma foto não tem letra. */
+  let escrito: Array<PaginaDeTexto | null> = [], quem: { ia: Provedor; nuvem: boolean } | null = null;
+  const texto = vi.fn(async (_c: string, quais: number[], _s: AbortSignal, _a: (f: number) => void) => (quais.length ? quais.map((n) => escrito[n - 1]!) : escrito));
+  const desenhar = vi.fn(async (_c: string | Buffer, { de }: { de: number }, _s: AbortSignal) => ({ imagens: [{ tipo: 'image/jpeg', dados: `pagina${de}` }], paginas: { total: escrito.length, vistas: [de] } }) as never);
   let coladas: Array<{ tipo: 'image/jpeg'; dados: string }> = [];
   const por = (nome: string, b: Buffer): string => { const c = join(docs, nome); writeFileSync(c, b); return c; };
   const usar = async (args: Args, sinal = new AbortController().signal, mais: Partial<Contexto> = {}) => {
     const deposito = new Deposito();
     deposito.mudar((d) => { d.config.acessoArquivos = 'pc'; });
-    const f = ferramentaDePdf({ midia: { editar, mostrarPaginas }, lugares: new Lugares(casa, [], false), lixeira: async (c) => { lixo.push(c); for (const x of c) rmSync(x, { recursive: true }); } });
+    const f = ferramentaDePdf({ midia: { editar, mostrarPaginas, texto, paginas: desenhar }, ia: () => quem, lugares: new Lugares(casa, [], false), lixeira: async (c) => { lixo.push(c); for (const x of c) rmSync(x, { recursive: true }); } });
     return f.executar(args, { deposito, sinal, origem: 'comando', pedido: '', conversa: 1, agora: () => new Date(), coladas: () => ({ imagens: coladas, agora: true }), contar: (t: string) => contados.push(t), ...mais } as unknown as Contexto);
   };
   beforeEach(() => { casa = realpathSync.native(mkdtempSync(join(tmpdir(), 'pdf-'))); docs = join(casa, 'Documents'); for (const p of ['Documents', 'Downloads', 'Pictures', 'Desktop']) mkdirSync(join(casa, p)); lixo.length = contados.length = 0; coladas = []; editar.mockClear(); });
@@ -305,6 +318,80 @@ describe('no disco', () => {
     const c = por('texto.pdf', await pdf(2, (d) => { for (const p of d.getPages()) p.drawText('O contrato vence em dezembro e pode ser renovado por mais um ano, se os dois quiserem.', { size: 2 }); }));
     expect(await ler(c, {})).toMatchObject({ texto: expect.stringContaining('vence em dezembro'), notaDoApp: expect.stringContaining('ver_imagem') });
     for (const r of [await ler(c, { linha: 1 }), await ler(c, {}, 'opencode'), await ler(c, {}, 'ollama', 'comando')]) expect(r.notaDoApp).toBeUndefined();
+  });
+
+  describe('passa o que está escrito para outro arquivo', () => {
+    const p = (x: number, y: number, t: string) => ({ t, x, y, a: 11, l: t.length * 5.5 }), folha = (...pedacos: PaginaDeTexto['pedacos']): PaginaDeTexto => ({ largura: 595, altura: 842, pedacos });
+    const TABELA = folha(p(60, 80, 'Gastos de dezembro'), ...[['Item', 'Valor'], ['Luz', '180,50'], ['Água', '92,10'], ['=1+1', '0012']].flatMap(([a, b], k) => [p(60, 120 + k * 18, a!), p(300, 120 + k * 18, b!)])), FOTO: PaginaDeTexto = { ...folha(), foto: true };
+    /** Uma IA que lê a foto da página pedida. */
+    const olha = (diz: (pagina: number) => string | Error, vistos: number[] = []) => ({ id: 'x', passo: async (q: PedidoPasso) => {
+      const n = Number(/pagina(\d+)/.exec(JSON.stringify(q.mensagens))![1]), t = diz(n); vistos.push(n); await Promise.resolve();
+      if (t instanceof Error) throw t;
+      q.aoTexto(t); return { texto: t, chamadas: [] };
+    } }) as unknown as Provedor;
+    const ler = (nome: string): string => lerDocumento(readFileSync(join(docs, nome)), nome.slice(nome.lastIndexOf('.')));
+    beforeEach(() => { escrito = []; quem = null; texto.mockClear(); desenhar.mockClear(); });
+
+    it('Word, Excel e texto, sem passar por cima de nada', async () => {
+      por('gastos.pdf', await pdf(1)); por('gastos.docx', Buffer.from('meu')); escrito = [TABELA];
+      const r = await usar({ fazer: 'texto', arquivos: 'gastos.pdf' });
+      expect(r).toMatchObject({ texto: '**gastos (2).docx**: 1 página e 1 tabela. Vai o texto: imagens, cores e a posição exata ficam no PDF.', fala: 'Pronto, passei para o Word.', rastro: [{ fez: 'criou', caminho: join(docs, 'gastos (2).docx') }] });
+      for (const x of ['Gastos de dezembro', 'Luz', '180,50']) expect(ler('gastos (2).docx')).toContain(x);
+      expect(readFileSync(join(docs, 'gastos.docx'), 'utf8')).toBe('meu');
+      expect((await usar({ fazer: 'texto', arquivos: 'gastos.pdf', como: 'planilha' })).texto).toBe('**gastos.xlsx**: 1 tabela, com 3 linhas de dados. Confira os totais com o PDF.');
+      expect(ler('gastos.xlsx')).toMatch(/Água.*92,1[\s\S]*=1\+1.*0012/);
+      await usar({ fazer: 'texto', arquivos: 'gastos.pdf', como: 'txt' });
+      expect(readFileSync(join(docs, 'gastos.txt'), 'utf8').replace(/\r/g, '')).toBe('Gastos de dezembro\n\nItem\tValor\nLuz\t180,50\nÁgua\t92,10\n=1+1\t0012\n');
+      expect(await r.desfazer!()).toContain('para a Lixeira');
+      expect(lixo).toEqual([[join(docs, 'gastos (2).docx')]]);
+      await expect(usar({ fazer: 'texto', arquivos: 'gastos.pdf', como: 'csv' })).rejects.toThrow('Eu faço Word, Excel, texto simples e Markdown');
+    });
+
+    it('só as páginas pedidas, e a planilha precisa de uma tabela', async () => {
+      por('livro.pdf', await pdf(3)); escrito = [folha(p(60, 100, 'Um.')), folha(p(60, 100, 'Dois.')), folha(p(60, 100, 'Três.'))];
+      expect((await usar({ fazer: 'texto', arquivos: 'livro.pdf', paginas: '2-3', como: 'md' })).texto).toContain('**livro (páginas 2 e 3).md**: 2 páginas.');
+      expect([texto.mock.calls[0]![1], readFileSync(join(docs, 'livro (páginas 2 e 3).md'), 'utf8')]).toEqual([[2, 3], 'Dois.\n\nTrês.\n']);
+      await expect(usar({ fazer: 'texto', arquivos: 'livro.pdf', como: 'excel' })).rejects.toThrow('Não achei nenhuma tabela nesse PDF');
+      await expect(usar({ fazer: 'texto', arquivos: 'livro.pdf', paginas: '9' })).rejects.toThrow('a 9 não existe');
+      escrito = [folha(), folha(), folha()];
+      await expect(usar({ fazer: 'texto', arquivos: 'livro.pdf' })).rejects.toThrow('Não achei nada escrito');
+      texto.mockRejectedValueOnce(new ErroFerramenta('Preciso da janela aberta para abrir imagens.'));
+      await expect(usar({ fazer: 'texto', arquivos: 'livro.pdf' })).rejects.toThrow('a janela do Menoli precisa estar aberta');
+      expect(readdirSync(docs).sort()).toEqual(['livro (páginas 2 e 3).md', 'livro.pdf']);
+    });
+
+    it('a página que é foto vai para a IA, e só ela', async () => {
+      const vistos: number[] = [];
+      por('misto.pdf', await pdf(4)); escrito = [folha(p(60, 100, 'Começo')), FOTO, null, folha(p(60, 100, 'Fim'))]; quem = { ia: olha((n) => `Claro, aqui está:\n\n\`\`\`markdown\n# Recibo ${n}\n\nRecebi R$ 1.600,00.\n\`\`\``, vistos), nuvem: true };
+      const r = await usar({ fazer: 'texto', arquivos: 'misto.pdf', como: 'md' });
+      expect(r.texto).toContain('As páginas 2 e 3 são fotos, e quem leu foi a IA: confira nomes e números.');
+      expect(readFileSync(join(docs, 'misto.md'), 'utf8')).toBe('Começo\n\n# Recibo 2\n\nRecebi R$ 1.600,00.\n\n# Recibo 3\n\nRecebi R$ 1.600,00.\n\nFim\n');
+      expect(vistos.sort()).toEqual([2, 3]);
+      expect(contados).toContain('A página 2 é foto. Lendo com a IA, 1 de 2');
+    });
+
+    it('sem IA, ou com a IA falhando, o lugar fica marcado e ele conta', async () => {
+      por('misto.pdf', await pdf(3)); escrito = [folha(p(60, 100, 'Começo')), FOTO, { ...folha(p(60, 820, 'Assinado por Fulano em 01/12')), foto: true }];
+      expect((await usar({ fazer: 'texto', arquivos: 'misto.pdf', como: 'md' })).texto).toContain('Não consegui ler as imagens das páginas 2 e 3. O lugar delas está marcado no arquivo.');
+      expect(readFileSync(join(docs, 'misto.md'), 'utf8')).toBe('Começo\n\n*[A imagem da página 2 não foi lida.]*\n\n*[A imagem da página 3 não foi lida.]*\n\nAssinado por Fulano em 01/12\n');
+      quem = { ia: olha((n) => (n === 2 ? new Error('caiu') : '[em branco]')), nuvem: false };
+      const r = await usar({ fazer: 'texto', arquivos: 'misto.pdf', como: 'txt' });
+      expect(r.texto).toContain('Não consegui ler a imagem da página 2. O lugar dela está marcado');
+      expect(r.texto).not.toContain('quem leu foi a IA');
+      por('scan.pdf', await pdf(2)); escrito = [FOTO, FOTO]; quem = { ia: olha(() => new Error('caiu')), nuvem: true };
+      await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf' })).rejects.toThrow('caiu');
+      quem = null;
+      await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf' })).rejects.toThrow('cada página é uma foto');
+      expect(readdirSync(docs)).not.toContain('scan.docx');
+    });
+
+    it('digitalizado comprido pede um pedaço, e cancelar não deixa arquivo', async () => {
+      por('scan.pdf', await pdf(41)); escrito = Array.from({ length: 41 }, () => FOTO);
+      const para = new AbortController(), vistos: number[] = []; quem = { ia: olha((n) => { if (n === 2) para.abort(); return `Página ${n}`; }, vistos), nuvem: false };
+      await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf' })).rejects.toThrow('tem 41 páginas. Como a IA lê uma por uma, eu faço até 40 de cada vez');
+      await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf', paginas: '1-5' }, para.signal)).rejects.toThrow();
+      expect([vistos.length, readdirSync(docs)]).toEqual([2, ['scan.pdf']]);
+    });
   });
 });
 

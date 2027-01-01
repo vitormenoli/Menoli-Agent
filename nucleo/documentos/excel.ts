@@ -1,4 +1,4 @@
-import { partes } from '../marcas';
+import { partes, type Parte } from '../marcas';
 import { fazContas, type Valor } from './contas';
 import { CABECA, COR, escapar, FICHA, LIGACOES, RAIZ, semMarcas, TIPOS } from './xml';
 import { fazerZip } from './zip';
@@ -63,11 +63,12 @@ export const diaDoExcel = (ano: number, mes: number, dia: number): number | null
   return d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia && ano >= 1900 && ano < 10000 ? Math.round(d.getTime() / 86_400_000) + 25569 : null;
 };
 
-export function lerCelula(cru: string): Celula {
+/** `semConta`: um arquivo de fora não escreve fórmula na planilha de ninguém. */
+export function lerCelula(cru: string, semConta = false): Celula {
   const t = cru.trim();
   if (!t) return { tipo: 'vazia' };
   const texto: Celula = { tipo: 'texto', texto: cru.trim() };
-  if (t.startsWith('=')) { const formula = lerFormula(t); return formula ? { tipo: 'formula', formula } : texto; }
+  if (t.startsWith('=')) { if (semConta) return texto; const formula = lerFormula(t); return formula ? { tipo: 'formula', formula } : texto; }
   const data = /^(?:(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{4})-(\d{2})-(\d{2}))(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?$/.exec(t);
   if (data) {
     const dia = data[3] ? diaDoExcel(Number(data[3]), Number(data[2]), Number(data[1])) : diaDoExcel(Number(data[4]), Number(data[5]), Number(data[6]));
@@ -125,10 +126,10 @@ export function nomeDeAba(cru: string, usados: string[]): string {
   return nome;
 }
 
-function tabelaDe(linhas: string[][], temCabeca: boolean): Linha[] {
+function tabelaDe(linhas: string[][], temCabeca: boolean, semConta = false): Linha[] {
   return linhas.map((l, i): Linha => {
     const cabeca = temCabeca && i === 0;
-    const celulas = l.map((c): Celula => (cabeca ? (c.trim() ? { tipo: 'texto', texto: c.trim() } : { tipo: 'vazia' }) : lerCelula(c)));
+    const celulas = l.map((c): Celula => (cabeca ? (c.trim() ? { tipo: 'texto', texto: c.trim() } : { tipo: 'vazia' }) : lerCelula(c, semConta)));
     return { celulas, como: cabeca ? 'cabeca' : i === linhas.length - 1 && i > 1 && /^\s*(?:total|soma)\b/i.test(l[0] ?? '') ? 'total' : 'comum' };
   });
 }
@@ -157,10 +158,14 @@ export function abasDe(cru: string): Aba[] {
       return { nome: certo, linhas: tabelaDe(cru, cabeca), tabela: cabeca };
     });
   }
+  return abasDasPartes(ps);
+}
+
+function abasDasPartes(ps: readonly Parte[], semConta = false): Aba[] {
   const abas: Aba[] = [];
   let atual: Aba | null = null;
   const nova = (nome: string): Aba => { atual = { nome: nomeDeAba(nome, abas.map((a) => a.nome)), linhas: [], tabela: false }; abas.push(atual); return atual; };
-  const solta = (t: string): Linha => ({ celulas: [lerCelula(t)], como: 'solta' });
+  const solta = (t: string): Linha => ({ celulas: [lerCelula(t, semConta)], como: 'solta' });
   ps.forEach((p, i) => {
     if (p.tipo === 'titulo') {
       // Título seguido de outro título é só o nome do documento.
@@ -170,8 +175,8 @@ export function abasDe(cru: string): Aba[] {
     const aba = atual ?? nova('');
     if (p.tipo === 'linha') return;
     if (p.tipo === 'tabela') {
-      if (!aba.linhas.length) aba.tabela = true; else aba.linhas.push({ celulas: [], como: 'solta' });
-      aba.linhas.push(...tabelaDe([p.cabeca, ...p.linhas].map((l) => l.map(semMarcas)), true));
+      if (!aba.linhas.length) aba.tabela = !p.semNomes; else aba.linhas.push({ celulas: [], como: 'solta' });
+      aba.linhas.push(...tabelaDe([p.cabeca, ...p.linhas].map((l) => l.map(semMarcas)), !p.semNomes, semConta));
     } else {
       if (aba.linhas.length) aba.linhas.push({ celulas: [], como: 'solta' });
       aba.linhas.push(...(p.tipo === 'codigo' ? p.texto.split('\n') : p.tipo === 'lista' ? p.itens.map((x) => semMarcas(x.trechos)) : semMarcas(p.trechos).split('\n')).map(solta));
@@ -227,8 +232,9 @@ export function celulaDeConta(onde: string, estilo: number | null, formula: stri
 }
 
 const LARGO = 60;
-export function fazerExcel(texto: string, nome: string, quando = new Date(), comprimir?: (b: Uint8Array) => Uint8Array): Uint8Array {
-  const abas = abasDe(texto);
+/** As partes vêm de um documento de fora: lá, "=A1+B1" é só o que está escrito. */
+export function fazerExcel(texto: string | readonly Parte[], nome: string, quando = new Date(), comprimir?: (b: Uint8Array) => Uint8Array): Uint8Array {
+  const abas = typeof texto === 'string' ? abasDe(texto) : abasDasPartes(texto, true);
   if (!abas.length) abas.push({ nome: 'Planilha1', linhas: [], tabela: false });
   /** Cada combinação usada vira um estilo, uma vez só. */
   const estilos: string[] = [];

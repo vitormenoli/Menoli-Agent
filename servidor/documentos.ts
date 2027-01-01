@@ -5,7 +5,9 @@ import { ErroDeDocumento } from '../nucleo/documentos/erro';
 import { fazerPagina } from '../nucleo/documentos/pagina';
 import { fazerSlides } from '../nucleo/documentos/slides';
 import { fazerWord } from '../nucleo/documentos/word';
-import { partes } from '../nucleo/marcas';
+import { partes, type Parte } from '../nucleo/marcas';
+import { emMarkdown, emTextoPuro } from '../nucleo/textoDoPdf';
+import type { FormatoDoTexto } from '../nucleo/mexerPdf';
 
 const MAX_DIAGRAMAS = 30;
 /** O que cabe em uma linha de código do Word, na folha A4. */
@@ -37,6 +39,13 @@ async function comDiagramas(cru: string, jeito: 'desenho' | 'letras'): Promise<{
     } catch { /* fica o texto */ }
   }
   return { texto, desenhos };
+}
+
+/** O que foi lido de um PDF, sem passar por Markdown: um asterisco ou uma barra do original continuam sendo só letras. A planilha leva as tabelas. */
+export function fazerDasPartes(tipo: FormatoDoTexto, nome: string, ps: Parte[]): Uint8Array {
+  if (tipo === '.docx') return fazerWord(ps, nome, new Date(), comprimir);
+  if (tipo === '.xlsx') return fazerExcel(ps.filter((p, i) => p.tipo === 'tabela' || (p.tipo === 'titulo' && ps[i + 1]?.tipo === 'tabela')), nome, new Date(), comprimir);
+  return new TextEncoder().encode(tipo === '.md' ? emMarkdown(ps) : emTextoPuro(ps).replace(/\n/g, process.platform === 'win32' ? '\r\n' : '\n'));
 }
 
 /** De um texto em Markdown para o arquivo pronto. */

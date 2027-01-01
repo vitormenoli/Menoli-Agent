@@ -2,8 +2,8 @@ import { tamanhoDito } from './conversao';
 import type { Imagem } from './provedores/tipos';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
-/** `montar`: a lista final das páginas, já giradas. `ver`: abre as páginas em miniatura para a pessoa mexer. */
-export const FAZERES_DO_PDF = ['juntar', 'separar', 'tirar', 'girar', 'ordenar', 'diminuir', 'numerar', 'montar', 'ver'] as const;
+/** `montar`: a lista final das páginas, já giradas. `ver`: abre as páginas em miniatura para a pessoa mexer. `texto`: o que está escrito vai para um Word, um Excel ou um texto. */
+export const FAZERES_DO_PDF = ['juntar', 'separar', 'tirar', 'girar', 'ordenar', 'diminuir', 'numerar', 'montar', 'ver', 'texto'] as const;
 export type FazerNoPdf = (typeof FAZERES_DO_PDF)[number];
 export const MAX_ARQUIVOS = 200;
 export const MAX_PAGINAS = 5000;
@@ -94,6 +94,16 @@ export function lerPartes(dito: string): number | null {
   return m ? Math.max(1, Number(m[1] ?? m[2])) : null;
 }
 
+export type FormatoDoTexto = '.docx' | '.xlsx' | '.txt' | '.md';
+/** Para onde vai o texto de um PDF. Nulo: não é um desses. */
+export function lerFormato(dito: string): FormatoDoTexto | null {
+  const n = normalizar(dito).replace(/^(?:(?:um |uma )?(?:arquivo|documento|planilha|texto) (?:d[oe] |em |no )?|um |uma |o |a |\.)/, '').trim();
+  if (!n || /^(?:word|docx?|documento|(?:google )?docs?|editavel|texto editavel)$/.test(n)) return '.docx';
+  if (/^(?:excel|xlsx?|planilhas?|sheets|tabelas?)$/.test(n)) return '.xlsx';
+  if (/^(?:txt|texto(?: puro| simples)?|bloco de notas)$/.test(n)) return '.txt';
+  return /^(?:markdown|md)$/.test(n) ? '.md' : null;
+}
+
 /** 90 é para a direita. */
 export function lerGraus(dito: string): 90 | 180 | 270 {
   const n = normalizar(dito).trim(), g = ((Number(/-?\d+/.exec(n)?.[0] ?? 0) % 360) + 360) % 360, esquerda = /esquerda|anti/.test(n);
@@ -127,6 +137,7 @@ export function nomeDoPdf(fazer: FazerNoPdf, base: string, paginas: readonly num
     case 'diminuir': return `${base} (menor)`;
     case 'numerar': return `${base} (numerado)`;
     case 'montar': case 'ver': return `${base} (arrumado)`;
+    case 'texto': return base;
   }
 }
 
@@ -144,7 +155,7 @@ export function contarPdf(fazer: FazerNoPdf, r: readonly PdfPronto[], extra: { e
     case 'girar': return `**${um.nome}**: girei ${extra.paginas && extra.paginas.length < um.paginas ? asPaginas(extra.paginas) : 'todas as páginas'}. ${fim}.`;
     case 'ordenar': return `**${um.nome}**: a ordem agora é ${paginasDitas(extra.paginas ?? [])}. ${fim}.`;
     case 'numerar': return `**${um.nome}**: numerei as páginas, embaixo. ${fim}.`;
-    case 'montar': case 'ver': return `**${um.nome}**: as páginas ficaram do jeito que você montou. ${fim}.`;
+    case 'montar': case 'ver': case 'texto': return `**${um.nome}**: as páginas ficaram do jeito que você montou. ${fim}.`;
     case 'diminuir': {
       const antes = extra.antes ?? 0, alvo = extra.alvoMb;
       const quanto = `de ${tamanhoDito(antes)} para ${tamanhoDito(um.bytes)}`;
@@ -220,6 +231,15 @@ export function interpretarPdf(texto: string): PdfDito | null {
   if (m && sao(m[1]!)) return um('girar', m[2]!, { paginas: m[1]!, ...(m[3] ? { como: m[3] } : {}) });
   m = ler(new RegExp(`${GIRA}(?:as paginas )?${PDF}${LADO}$`));
   if (m) return um('girar', m[1]!, m[2] ? { como: m[2] } : {});
+  // "Passa o contrato.pdf para word", "transforma as páginas 2 e 3 do extrato.pdf em excel", "extrai as tabelas do extrato.pdf".
+  const PARA = ' (?:em|para|pra|pro|para o|no|num|como)(?: um| uma)? ((?:arquivo |documento |planilha )?(?:d[oe] |em |no )?(?:word|docx?|documento|google docs|excel|xlsx|planilha|txt|texto(?: puro| simples| editavel)?|bloco de notas|markdown|md))';
+  const PASSA = '^(?:passa|passe|passar|transforma|transforme|transformar|converte|converta|converter|exporta|exporte|salva|salve|vira|copia|copie|poe|coloca) ';
+  m = ler(new RegExp(`${PASSA}(.{1,80}?)${DE_ARQUIVO}${PARA}$`));
+  if (m && lerFormato(m[3]!) && (sao(m[1]!) || /^(?:[oa]s? )?(?:textos?|tabelas?|conteudo|letras|tudo)$/.test(normalizar(m[1]!)))) return um('texto', m[2]!, { como: lerFormato(m[3]!)!.slice(1), ...(sao(m[1]!) ? { paginas: m[1]! } : {}) });
+  m = ler(new RegExp(`${PASSA}${PDF}${PARA}$`));
+  if (m && lerFormato(m[2]!)) return um('texto', m[1]!, { como: lerFormato(m[2]!)!.slice(1) });
+  m = ler(new RegExp(`^(?:extrai|extraia|extrair|tira|tire|pega|pegue|copia|copie|salva|salve) (?:[oa]s? |tod[oa]s? [oa]s? )?(textos?|tabelas?)${DE_ARQUIVO}(?:${PARA})?$`));
+  if (m) return um('texto', m[2]!, { como: (m[3] ? lerFormato(m[3])! : /^tab/.test(normalizar(m[1]!)) ? '.xlsx' : '.docx').slice(1) });
   m = ler(new RegExp(`^(?:inverte|inverta|inverter) a ordem (?:das paginas )?${PDF}$`));
   if (m) return um('ordenar', m[1]!, { paginas: 'inverter' });
   m = ler(new RegExp(`^(?:(?:mostra|mostre|abre|abra|ve|ver|quero (?:ver|escolher|arrumar|organizar)|escolhe|escolher|escolha|arruma|arrume|arrumar|organiza|organize|organizar) (?:todas )?(?:as )?paginas)${DE_ARQUIVO.replace('|de)', ')')}(?: (?:em miniatura|(?:para|pra) (?:eu )?(?:escolher|arrumar|mexer|organizar)))?$`));
