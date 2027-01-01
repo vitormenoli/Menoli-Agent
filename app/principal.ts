@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, i
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { TECLAS, type ConfigTeclas, type EstadoDasTeclas } from '../nucleo/teclas';
 import { AvisosDoSistema } from './avisos';
 import { LETRA_DO_APP } from '../nucleo/ajustes';
@@ -24,6 +25,7 @@ const raiz = app.getAppPath();
 const MAC = process.platform === 'darwin';
 const LINUX = process.platform === 'linux';
 const teste = process.env.MENOLI_TESTE === '1';
+const SAIDA_MS = 6000;
 
 let servidor: UtilityProcess | null = null;
 let janela: BrowserWindow | null = null;
@@ -431,7 +433,13 @@ async function encerrar(): Promise<void> {
   navegador?.fechar();
   bandeja?.destroy();
   await depois?.().catch((e: unknown) => registro.anotar(`[aplicativo] A atualização não entrou: ${e instanceof Error ? e.message : 'erro desconhecido'}`));
+  garantirASaida();
   app.exit(0);
+}
+
+/** No Linux, às vezes o Electron trava depois do `exit`, e quem espera este fechar para abrir o novo fica esperando para sempre. Tudo já foi gravado. */
+function garantirASaida(): void {
+  if (LINUX) new Worker(`setTimeout(() => process.kill(process.pid, 'SIGKILL'), ${SAIDA_MS})`, { eval: true }).unref();
 }
 
 function falhar(texto: string): void {
