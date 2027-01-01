@@ -1,0 +1,54 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #07100b; user-select: none; -webkit-user-select: none; }
+body { --cor: #77dd77; font: 400 14px/1.3 'Space Grotesk Variable', system-ui, sans-serif; color: #e8f2ea; }
+[hidden] { display: none !important; }
+button { display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: rgb(255 255 255 / .1); }
+button:disabled { opacity: .35; cursor: default; }
+:focus-visible { outline: 2px solid var(--cor); outline-offset: -2px; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+header { height: 92px; }
+.abas { display: flex; align-items: flex-end; gap: 4px; height: 42px; padding: 6px 8px 0; }
+#abas { display: flex; gap: 2px; min-width: 0; }
+.aba { display: flex; align-items: center; gap: 6px; flex: 0 1 220px; min-width: 52px; height: 36px; padding: 0 5px 0 13px; border-radius: 10px 10px 0 0; color: #a9bcae; cursor: pointer; }
+.aba:hover { background: rgb(255 255 255 / .05); }
+.aba[aria-selected=true] { background: #142019; color: #fff; }
+.aba span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aba button { width: 24px; height: 24px; color: inherit; }
+.aba button svg { width: 12px; height: 12px; }
+.aba.carregando::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--cor); border-right-color: transparent; animation: gira .8s linear infinite; }
+#nova { width: 32px; height: 32px; margin-bottom: 2px; }
+
+#barra { display: flex; align-items: center; gap: 4px; height: 50px; margin: 0; padding: 0 10px; background: #142019; }
+#barra > button { width: 34px; height: 34px; }
+.parar-x { display: none; }
+.carrega .girar { display: none; }
+.carrega .parar-x { display: inline; }
+.endereco { position: relative; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 36px; margin: 0 6px; padding: 0 14px; border-radius: 10px; background: #0a130e; cursor: text; }
+.endereco:focus-within { box-shadow: inset 0 0 0 2px var(--cor); }
+.endereco input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; user-select: text; -webkit-user-select: text; }
+.endereco input::placeholder { color: #8ba392; opacity: 1; }
+/* Parado, o endereço aparece com o site em destaque. Com o teclado nele, volta o texto inteiro. */
+.endereco.pronto:not(:focus-within) input { opacity: 0; }
+#bonito { display: none; position: absolute; left: 14px; right: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8ba392; pointer-events: none; }
+.endereco.pronto:not(:focus-within) #bonito { display: block; }
+#bonito b { color: #fff; font-weight: 500; }
+#inseguro { flex: none; color: #ffb4a8; }
+.endereco.pronto:has(#inseguro:not([hidden])) #bonito { left: 104px; }
+
+#usando { display: flex; align-items: center; gap: 9px; flex: none; height: 36px; padding: 0 4px 0 14px; border-radius: 10px; background: color-mix(in srgb, var(--cor) 18%, #0a130e); white-space: nowrap; }
+#usando i { width: 9px; height: 9px; border-radius: 50%; background: var(--cor); animation: pulsa 1.6s ease-in-out infinite; }
+#usando b { font-weight: 600; }
+#parar { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 7px 0 12px; background: #fff; color: #0b120d; font-weight: 600; }
+#parar:hover { background: #ffd9d6 !important; }
+#parar kbd { padding: 1px 6px; border-radius: 5px; background: rgb(11 18 13 / .12); font: inherit; font-size: 12px; }
+
+#inicio { display: grid; align-content: center; gap: 12px; height: calc(100% - 92px); max-width: 620px; margin: 0 auto; padding: 0 32px 60px; }
+#inicio h1 { margin: 0; font-size: 30px; font-weight: 500; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+#inicio p { margin: 0; color: #b5c7ba; font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+
+@keyframes gira { to { transform: rotate(1turn); } }
+@keyframes pulsa { 50% { opacity: .35; } }
+@media (max-width: 720px) { #usando span { display: none; } }
+@media (prefers-reduced-motion: reduce) { #usando i, .aba.carregando::before { animation: none; } }

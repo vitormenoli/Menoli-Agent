@@ -14,6 +14,7 @@ import { FaixaDaLegenda } from './legenda';
 import { CameraDaMao } from './mao';
 import { Mini } from './mini';
 import { MinhaJanela } from './minhaJanela';
+import { Navegador } from './navegador';
 import { Registro } from './registro';
 import { comoAtualiza, ehAtualizacao, instalador, type EsteAplicativo } from './atualizar';
 import { FotoDaWebcam } from './webcam';
@@ -36,6 +37,7 @@ let mao: CameraDaMao | null = null;
 let webcam: FotoDaWebcam | null = null;
 let maozinha: Maozinha | null = null;
 let gravador: Gravador | null = null;
+let navegador: Navegador | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
 let saindo = false;
@@ -71,6 +73,8 @@ else {
   });
   // Nenhuma página ganha poder de abrir janelas, trocar de endereço ou embutir outra página.
   app.on('web-contents-created', (_e, c) => {
+    // As páginas do navegador do Menoli têm as regras delas, em navegador.ts. Nenhuma tem ponte com o aplicativo.
+    if (navegador?.ehPagina(c)) return;
     c.setWindowOpenHandler(({ url }) => {
       if (/^https:\/\//.test(url)) void shell.openExternal(url);
       return { action: 'deny' };
@@ -163,6 +167,7 @@ async function iniciar(): Promise<void> {
   servidor?.postMessage({ tipo: 'webcam', m: { sempre: 'pronto' } });
   maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); webcam?.liberarATela('mao', sim); montarMenu(); } });
   gravador = new Gravador({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'gravador', m }), aoMudar: mostrarEscuta });
+  navegador = new Navegador({ raiz, origem, arquivo: join(app.getPath('userData'), 'navegador.json'), grande: () => janela, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'navegador', m }), aoMudar: montarMenu });
   ipcMain.on('mini-parar-gravacao', (e) => { if (mini?.ehDela(e.sender)) gravador?.pedirParaParar(); });
   ipcMain.on('maozinha-parar', (e) => { if (maozinha?.ehDela(e.sender)) maozinha.parar(); });
   ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(e.sender, m); });
@@ -196,6 +201,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'webcam') webcam?.receber(m.m);
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'gravador') gravador?.receber(m.m);
+      else if (m.tipo === 'navegador') navegador?.receber(m.m);
       else if (m.tipo === 'minha-janela') void minha.mexer(m.m).catch(() => 'falhou').then((r) => p.postMessage({ tipo: 'mexi-na-janela', n: m.n, m: r }));
       else if (m.tipo === 'teclas') valerTeclas(m.m as ConfigTeclas);
       else if (m.tipo === 'teclas-livres') p.postMessage({ tipo: 'teclas-livres', n: m.n, sim: livres(String(m.m)) });
@@ -228,6 +234,7 @@ function ligarServidor(): Promise<string> {
       mao?.fechar();
       webcam?.fechar();
       maozinha?.fechar();
+      navegador?.fechar();
       void gravador?.fechar();
       if (codigo !== 0 && !saindo) registro.anotar(`[queda] O servidor saiu com o código ${codigo}.`);
       if (!pronto) falha(new Error('O assistente não conseguiu iniciar.'));
@@ -384,6 +391,7 @@ function montarMenu(): void {
     ...(legenda?.ligada ? [{ label: 'Desligar a legenda', click: () => { janela?.webContents.send('parar-legenda'); } }] : []),
     ...(mao?.ligada ? [{ label: 'Desligar a câmera', click: () => mao?.sair('Câmera desligada.') }] : []),
     ...(maozinha?.ligada ? [{ label: 'Parar de usar a tela', click: () => maozinha?.parar() }] : []),
+    ...(navegador?.trabalhando ? [{ label: 'Parar de usar o navegador', click: () => navegador?.parar() }] : []),
     ...(webcam?.ligada ? [{ label: 'Desligar a câmera', click: () => webcam?.desligar() }] : []),
     ...(gravador?.ligado ? [{ label: 'Parar de gravar a tela', click: () => gravador?.pedirParaParar() }] : []),
     ...(vendoTela ? [{ label: 'Parar de ver a tela', click: () => { janela?.webContents.send('parar-de-ver'); } }] : []),
@@ -414,6 +422,7 @@ async function encerrar(): Promise<void> {
   mao?.fechar();
   webcam?.fechar();
   maozinha?.fechar();
+  navegador?.fechar();
   bandeja?.destroy();
   await depois?.().catch((e: unknown) => registro.anotar(`[aplicativo] A atualização não entrou: ${e instanceof Error ? e.message : 'erro desconhecido'}`));
   app.exit(0);
