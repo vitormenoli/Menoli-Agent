@@ -125,6 +125,8 @@ const PEDIDOS: string[][] = [
   ['acrescenta uma linha no fim das minhas anotações.txt', 'editar_arquivo'],
   ['tem algum print de ontem na pasta imagens?', 'buscar_arquivos'],
   ['me descreve a figura capa.png', 'ver_imagem'],
+  ['o que mostra o gráfico da página 3 do relatorio.pdf?', 'ver_imagem', 'ler_arquivo'],
+  ['esse contrato.pdf está assinado?', 'ver_imagem'],
   ['borra o e-mail que aparece nesse print', 'editar_imagem', 'ver_imagem'],
   ['cria uma imagem de um gato astronauta na lua', 'estudio'],
   ['faz um logo para a minha padaria', 'estudio'],

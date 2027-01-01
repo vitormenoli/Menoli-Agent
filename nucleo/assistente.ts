@@ -681,27 +681,30 @@ export class Assistente {
   }
 
   /** Botões da tela: a pessoa clicou, então não precisa confirmar de novo, mas "bloqueada" continua valendo. Diz se deu certo. */
-  async acaoDoPainel(nome: string, args: Record<string, unknown>): Promise<boolean> {
+  async acaoDoPainel(nome: string, args: Record<string, unknown>): Promise<boolean> { return (await this.clique(nome, args)) !== null; }
+
+  /** O mesmo, para a tela que mostra o que saiu. Nulo: não deu certo, e o motivo já foi em um aviso. */
+  async clique(nome: string, args: Record<string, unknown>): Promise<Resultado | null> {
     const f = this.d.registro.obter(nome);
-    if (!f) return false;
-    if (this.d.registro.nivelDe(f, this.d.deposito.ler().config) === 'bloqueada') { this.avisar(f.titulo, 'Essa ação está bloqueada nas configurações.', 'erro'); return false; }
+    if (!f) return null;
+    if (this.d.registro.nivelDe(f, this.d.deposito.ler().config) === 'bloqueada') { this.avisar(f.titulo, 'Essa ação está bloqueada nas configurações.', 'erro'); return null; }
     const v = conferirArgs(f, args);
-    if (!v.ok) { this.avisar(f.titulo, v.erro, 'erro'); return false; }
-    if (nome === 'rodar_rotina') { await this.rodarRotina(String(v.args.nome)); return true; }
+    if (!v.ok) { this.avisar(f.titulo, v.erro, 'erro'); return null; }
+    if (nome === 'rodar_rotina') { await this.rodarRotina(String(v.args.nome)); return { texto: '' }; }
     // As listas dela, ela muda com o próprio clique. O que mexe fora daqui segue a regra até no botão.
     if (!['dia', 'memoria', 'ajustes'].includes(f.grupo)) {
       const { valem: [nunca] } = await this.regrasDe(f, v.args);
-      if (nunca?.tipo === 'nunca') { this.valeu(nunca); this.avisar(f.titulo, recusa(nunca, false), 'erro'); return false; }
+      if (nunca?.tipo === 'nunca') { this.valeu(nunca); this.avisar(f.titulo, recusa(nunca, false), 'erro'); return null; }
     }
     const separado = this.semCensura;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: new AbortController().signal, origem: 'painel', pedido: '', conversa: this.conversa });
       this.registrar(f, r, 'painel', 'ok', separado);
       if (r.rastro && !separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, f.titulo, this.agora());
-      return true;
+      return r;
     } catch (e) {
       this.avisar(f.titulo, e instanceof ErroFerramenta ? e.message : 'Não deu certo.', 'erro');
-      return false;
+      return null;
     }
   }
 

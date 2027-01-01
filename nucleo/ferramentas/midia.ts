@@ -7,12 +7,17 @@ import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 
 export interface OlhosDeArquivo {
   /** Caminho de verdade, já conferido. Erro se for de um tipo que não dá para ver. */
-  achar(pedido: string, especie: 'imagem' | 'video', config: Readonly<Config>): Promise<string>;
+  achar(pedido: string, especie: 'imagem' | 'video' | 'pdf', config: Readonly<Config>): Promise<string>;
   ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number; /** Só para imagem. */ regua?: true }, sinal: AbortSignal): Promise<Visto>;
+  /** Páginas de um PDF, uma imagem para cada, desenhadas como aparecem. */
+  paginas(caminho: string, quais: { de: number; quantas: number; lado: number }, sinal: AbortSignal): Promise<Visto>;
   /** Pergunta sobre um vídeo público do YouTube, sem baixar nada. */
   youtube(codigo: string, pergunta: string, pedaco: { inicio?: number; fim?: number }, sinal: AbortSignal): Promise<string>;
 }
 
+const ehPdf = (caminho: string): boolean => /\.pdf$/i.test(caminho);
+/** Letra miúda de contrato ainda dá para ler. */
+const LADO_DA_PAGINA = 1600;
 const nomeDe = (caminho: string) => caminho.split(/[\\/]/).at(-1)!;
 const tempo = (description: string) => ({ type: 'string' as const, description, maxLength: 9 });
 
@@ -29,7 +34,7 @@ export function ferramentasDeMidia(olhos: OlhosDeArquivo, imagens?: ImagensVista
   const qualImagem = async (a: Args, c: Readonly<Config>): Promise<string> => {
     const pedida = String(a.caminho ?? '').trim();
     if (!pedida && !imagens) throw new ErroFerramenta('Faltou dizer qual imagem.');
-    return pedida ? olhos.achar(pedida, 'imagem', c) : imagens!.ultima(c);
+    return pedida ? olhos.achar(pedida, ehPdf(pedida) ? 'pdf' : 'imagem', c) : imagens!.ultima(c);
   };
   // Igual a ler um arquivo: o conteúdo vai para a IA, então a pessoa diz sim antes.
   const base = { grupo: 'arquivos' as const, nivel: 'confirmar' as const, nivelMinimo: 'confirmar' as const, soLeitura: true, sigilosa: true, autonoma: 'sempre' as const };
@@ -39,12 +44,18 @@ export function ferramentasDeMidia(olhos: OlhosDeArquivo, imagens?: ImagensVista
   return [
     {
       ...base, soImagem: true, nome: 'ver_imagem', titulo: 'Ver uma imagem',
-      descricao: 'Abre uma foto, print ou imagem do PC e mostra para você.',
-      parametros: esquema({ caminho: { ...caminho, description: `${caminho.description}. Vazio: a última imagem que você salvou, como um print` } }),
+      descricao: 'Abre uma foto, print ou página de PDF do PC e mostra para você.',
+      parametros: esquema({ caminho: { ...caminho, description: `${caminho.description}. Vazio: o último print que você salvou` }, pagina: { type: 'number', description: 'Página do PDF' } }),
       detalhe: qualImagem,
       executar: async (a, ctx) => {
         conferirIa(ctx);
         const real = await qualImagem(a, ctx.deposito.ler().config);
+        if (ehPdf(real)) {
+          const pagina = Math.max(1, Math.round(Number(a.pagina ?? 1))), nome = nomeDe(real), { imagens: [vista], paginas: tem } = await olhos.paginas(real, { de: pagina, quantas: 1, lado: LADO_DA_PAGINA }, ctx.sinal);
+          if (tem && pagina > tem.total) throw new ErroFerramenta(`Esse PDF tem ${tem.total} ${tem.total === 1 ? 'página' : 'páginas'}.`);
+          if (!vista || !tem) throw new ErroFerramenta('Não consegui desenhar essa página.');
+          return { externo: true, imagens: [vista], legenda: `Página ${pagina} de ${nome}. ${AVISO_IMAGEM}`, resumo: `${nome}, página ${pagina}`, texto: `Página ${pagina} de ${tem.total} de ${nome}. Ela vem na próxima mensagem.` };
+        }
         const regua = pediuEdicao(ctx.pedido);
         const v = await olhos.ver(real, 'imagem', regua ? { regua } : {}, ctx.sinal);
         imagens?.viu(ctx, real);

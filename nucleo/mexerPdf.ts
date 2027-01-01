@@ -2,7 +2,8 @@ import { tamanhoDito } from './conversao';
 import type { Imagem } from './provedores/tipos';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
-export const FAZERES_DO_PDF = ['juntar', 'separar', 'tirar', 'girar', 'ordenar', 'diminuir', 'numerar'] as const;
+/** `montar`: a lista final das páginas, já giradas. `ver`: abre as páginas em miniatura para a pessoa mexer. */
+export const FAZERES_DO_PDF = ['juntar', 'separar', 'tirar', 'girar', 'ordenar', 'diminuir', 'numerar', 'montar', 'ver'] as const;
 export type FazerNoPdf = (typeof FAZERES_DO_PDF)[number];
 export const MAX_ARQUIVOS = 200;
 export const MAX_PAGINAS = 5000;
@@ -49,6 +50,42 @@ export function lerPaginas(dito: string, total: number): number[] {
   return r.map((x) => x - 1);
 }
 
+/** Uma página do arquivo novo. `pagina` conta do zero, `giro` é para a direita, além do que ela já tinha. */
+export interface PaginaMontada { pagina: number; giro: 0 | 90 | 180 | 270 }
+/** "3, 1-2, 5@90": a ordem final, com o giro de cada uma. */
+export function lerMontagem(dito: string, total: number): PaginaMontada[] {
+  const r: PaginaMontada[] = [];
+  for (const t of dito.split(',').map((x) => x.replace(/\s/g, '')).filter(Boolean)) {
+    const m = /^(\d{1,5})(?:-(\d{1,5}))?(?:@(90|180|270))?$/.exec(t);
+    if (!m) throw new ErroDePdf(`Não entendi "${t.slice(0, 30)}". Diga a lista final, como "3, 1-2, 5@90".`);
+    const [de, ate] = [Number(m[1]), Number(m[2] ?? m[1])];
+    for (const x of [de, ate]) if (x < 1 || x > total) throw new ErroDePdf(`Esse PDF tem ${total} ${total === 1 ? 'página' : 'páginas'}, e a ${x} não existe.`);
+    for (let p = de; ; p += ate >= de ? 1 : -1) { r.push({ pagina: p - 1, giro: Number(m[3] ?? 0) as PaginaMontada['giro'] }); if (p === ate) break; }
+    if (r.length > MAX_PAGINAS) throw new ErroDePdf('São páginas demais de uma vez.');
+  }
+  return r;
+}
+export function escreverMontagem(l: readonly PaginaMontada[]): string {
+  const p: string[] = [];
+  for (let i = 0; i < l.length; i++) {
+    let j = i;
+    const passo = l[i + 1]?.pagina === l[i]!.pagina - 1 ? -1 : 1;
+    while (l[j + 1]?.pagina === l[j]!.pagina + passo && l[j + 1]!.giro === l[i]!.giro) j++;
+    p.push(`${l[i]!.pagina + 1}${j > i ? `-${l[j]!.pagina + 1}` : ''}${l[i]!.giro ? `@${l[i]!.giro}` : ''}`);
+    i = j;
+  }
+  return p.join(', ');
+}
+/** O que a montagem fez, para o nome do arquivo e a resposta dizerem isso. */
+export function comoFicou(l: readonly PaginaMontada[], total: number): { fazer: 'separar' | 'tirar' | 'girar' | 'montar'; paginas: number[] } | null {
+  const paginas = l.map((x) => x.pagina), giradas = l.filter((x) => x.giro).map((x) => x.pagina), emOrdem = paginas.every((p, i) => !i || p > paginas[i - 1]!);
+  if (!emOrdem || (giradas.length && l.length < total)) return { fazer: 'montar', paginas };
+  if (giradas.length) return { fazer: 'girar', paginas: giradas };
+  if (l.length === total) return null;
+  const fora = Array.from({ length: total }, (_, i) => i).filter((i) => !paginas.includes(i));
+  return l.length * 2 <= total ? { fazer: 'separar', paginas } : { fazer: 'tirar', paginas: fora };
+}
+
 /** "Cada página em um arquivo" ou "de 5 em 5". Nulo quando é um pedaço só. */
 export function lerPartes(dito: string): number | null {
   const n = normalizar(dito).trim();
@@ -89,6 +126,7 @@ export function nomeDoPdf(fazer: FazerNoPdf, base: string, paginas: readonly num
     case 'ordenar': return `${base} (outra ordem)`;
     case 'diminuir': return `${base} (menor)`;
     case 'numerar': return `${base} (numerado)`;
+    case 'montar': case 'ver': return `${base} (arrumado)`;
   }
 }
 
@@ -106,6 +144,7 @@ export function contarPdf(fazer: FazerNoPdf, r: readonly PdfPronto[], extra: { e
     case 'girar': return `**${um.nome}**: girei ${extra.paginas && extra.paginas.length < um.paginas ? asPaginas(extra.paginas) : 'todas as páginas'}. ${fim}.`;
     case 'ordenar': return `**${um.nome}**: a ordem agora é ${paginasDitas(extra.paginas ?? [])}. ${fim}.`;
     case 'numerar': return `**${um.nome}**: numerei as páginas, embaixo. ${fim}.`;
+    case 'montar': case 'ver': return `**${um.nome}**: as páginas ficaram do jeito que você montou. ${fim}.`;
     case 'diminuir': {
       const antes = extra.antes ?? 0, alvo = extra.alvoMb;
       const quanto = `de ${tamanhoDito(antes)} para ${tamanhoDito(um.bytes)}`;
@@ -182,5 +221,7 @@ export function interpretarPdf(texto: string): PdfDito | null {
   m = ler(new RegExp(`${GIRA}(?:as paginas )?${PDF}${LADO}$`));
   if (m) return um('girar', m[1]!, m[2] ? { como: m[2] } : {});
   m = ler(new RegExp(`^(?:inverte|inverta|inverter) a ordem (?:das paginas )?${PDF}$`));
-  return m ? um('ordenar', m[1]!, { paginas: 'inverter' }) : null;
+  if (m) return um('ordenar', m[1]!, { paginas: 'inverter' });
+  m = ler(new RegExp(`^(?:(?:mostra|mostre|abre|abra|ve|ver|quero (?:ver|escolher|arrumar|organizar)|escolhe|escolher|escolha|arruma|arrume|arrumar|organiza|organize|organizar) (?:todas )?(?:as )?paginas)${DE_ARQUIVO.replace('|de)', ')')}(?: (?:em miniatura|(?:para|pra) (?:eu )?(?:escolher|arrumar|mexer|organizar)))?$`));
+  return m ? um('ver', m[1]!) : null;
 }

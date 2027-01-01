@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { open, type FileHandle } from 'node:fs/promises';
+import { open, stat, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extname } from 'node:path';
+import { basename, extname } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import type { OlhosDeArquivo } from '../nucleo/ferramentas/midia';
 import { tipoDaImagem, type Edicao } from '../nucleo/edicao';
@@ -22,12 +22,12 @@ const BLOCO = 256 * 1024;
 const TIPOS: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp', '.avif': 'image/avif',
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/webm',
-  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac',
+  '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac',
 };
 
 /** Um arquivo aberto do PC ou uma imagem que só existe na conversa. */
 type Fonte = Pick<FileHandle, 'read' | 'close'>;
-interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** Os que vêm depois dele, para virar um só. */ mais?: readonly Aberto[]; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[]; destino?: Destino }
+interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** Os que vêm depois dele, para virar um só. */ mais?: readonly Aberto[]; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; /** A pessoa está arrumando as páginas dele. */ arruma?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[]; destino?: Destino }
 /** Para onde vai um arquivo novo que a página manda em pedaços. `teto`: passou disto, alguma coisa está errada. */
 export interface Destino { arquivo: Pick<FileHandle, 'write' | 'truncate'>; teto: number; /** Até onde já chegou. */ ate?: number; /** O tamanho final, quando a página disse que acabou. */ inteiro?: number }
 /** O que a página precisa saber para abrir um arquivo. */
@@ -37,6 +37,8 @@ export interface Escutado { dura: number; largura: number; altura: number; palav
 
 const EH_MP4 = (p: Buffer | undefined, v: Visto): boolean => p?.toString('latin1', 4, 8) === 'ftyp' && v.imagens[0] !== undefined;
 interface Aberto { arquivo: Fonte; tamanho: number; tipo: string; mais?: readonly Aberto[] }
+/** Muda quando o arquivo é salvo de novo. */
+const marcaDe = async (caminho: string): Promise<string> => { const s = await stat(caminho).catch(() => null); return s ? `${s.size} ${s.mtimeMs}` : ''; };
 const daqui = (cru: Buffer, tipo: string) => async (): Promise<Aberto> => ({ arquivo: daMemoria(cru), tamanho: cru.length, tipo });
 const daMemoria = (dados: Buffer): Fonte => ({
   close: async () => undefined,
@@ -69,16 +71,18 @@ export interface OpcoesDeMidia {
 export class MidiaDoPc implements OlhosDeArquivo {
   private readonly bilhetes = new Map<string, Bilhete>();
   private escuta: { id: string; som: Transcricao; fim: NodeJS.Timeout } | null = null;
+  /** O PDF com as páginas abertas na janela. Um de cada vez. */
+  private arrumando: { caminho: string; marca: string; fim: AbortController } | null = null;
 
   constructor(private readonly o: OpcoesDeMidia, private readonly silencioMs = SILENCIO_MS) {}
 
-  async achar(pedido: string, especie: 'imagem' | 'video', acesso: Parameters<Lugares['conferir']>[1]): Promise<string> {
+  async achar(pedido: string, especie: 'imagem' | 'video' | 'pdf', acesso: Parameters<Lugares['conferir']>[1]): Promise<string> {
     const r = await this.o.lugares.conferir(pedido, acesso);
     if (!r.existe) throw new ErroFerramenta('Não achei esse arquivo.');
     if (guardaSegredo(r.caminho)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não abro.');
     const fim = extname(r.caminho).toLowerCase();
-    if (!(especie === 'imagem' ? IMAGENS : [...VIDEOS, ...SONS]).includes(fim)) {
-      throw new ErroFerramenta(especie === 'imagem' ? `Esse tipo de imagem eu não abro. Eu vejo ${IMAGENS.join(', ')}.` : 'Esse formato eu não abro. Eu vejo MP4, M4V, MOV, MKV e WEBM.');
+    if (!(especie === 'imagem' ? IMAGENS : especie === 'pdf' ? ['.pdf'] : [...VIDEOS, ...SONS]).includes(fim)) {
+      throw new ErroFerramenta(especie !== 'video' ? `Esse tipo de imagem eu não abro. Eu vejo ${IMAGENS.join(', ')} e as páginas de um PDF.` : 'Esse formato eu não abro. Eu vejo MP4, M4V, MOV, MKV e WEBM.');
     }
     return r.caminho;
   }
@@ -93,6 +97,33 @@ export class MidiaDoPc implements OlhosDeArquivo {
     const { pronta, visto } = await this.pelaPagina(await this.fonte(de), { especie: 'imagem', editar, ...(regua ? { regua } : {}) }, sinal);
     if (!pronta || !visto.imagens.length || tipoDaImagem(pronta) !== editar.formato) throw new ErroFerramenta('A imagem editada não chegou inteira. Tente de novo.');
     return { pronta, visto };
+  }
+
+  /** As páginas de um PDF desenhadas, uma imagem para cada. Quem desenha é a janela, então abre até página de fax. */
+  async paginas(de: string | Buffer, paginas: { de: number; quantas: number; lado: number }, sinal: AbortSignal): Promise<Visto> {
+    const fonte = typeof de === 'string' ? await this.abrir(de) : { arquivo: daMemoria(de), tamanho: de.length, tipo: TIPOS['.pdf']! };
+    return (await this.pelaPagina(fonte, { especie: 'imagem', paginas }, sinal)).visto;
+  }
+
+  /** As páginas de um PDF em miniatura, para a pessoa arrumar. Responde quando elas aparecem, e o arquivo fica aberto, só para ler, até ela fechar. Falso quando não há janela. */
+  async mostrarPaginas(caminho: string, sinal: AbortSignal): Promise<boolean> {
+    if (!this.o.temTela()) return false;
+    const marca = await marcaDe(caminho), f = await this.abrir(caminho), a = { caminho, marca, fim: new AbortController() }, foram = new Set<object>();
+    this.arrumando?.fim.abort();
+    this.arrumando = a;
+    return new Promise<boolean>((ok, falha) => {
+      const desistiu = (): void => a.fim.abort(), abriu = (): void => { sinal.removeEventListener('abort', desistiu); ok(true); };
+      sinal.addEventListener('abort', desistiu, { once: true });
+      void this.pelaPagina(f, { especie: 'imagem', arrumar: basename(caminho) }, a.fim.signal, foram, abriu).then(abriu, (e: unknown) => { if (foram.size) falha(e as Error); else ok(false); }).finally(() => { if (this.arrumando === a) this.arrumando = null; });
+    });
+  }
+  /** De qual PDF é a janela que mandou salvar. Nulo: ela já fechou. */
+  async pdfArrumado(id: string): Promise<string | null> {
+    const b = this.bilhetes.get(id), a = this.arrumando;
+    if (!b?.arruma || !a) return null;
+    b.vivo();
+    if (await marcaDe(a.caminho) !== a.marca) throw new ErroFerramenta('Esse PDF mudou depois que você abriu as páginas. Feche e abra de novo.');
+    return a.caminho;
   }
 
   /** O vídeo cru do Estúdio vira MP4 na página, que já traz o codificador. `mini`: um quadro do meio, para a conversa. Nulo quando não há janela aberta. */
@@ -164,9 +195,10 @@ export class MidiaDoPc implements OlhosDeArquivo {
     try {
       sinal.throwIfAborted();
       const visto = await new Promise<Visto>((ok, falha) => {
-        const vivo = () => { clearTimeout(relogio); relogio = setTimeout(() => falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.')), this.silencioMs); };
+        // O PC pode dormir com as páginas abertas. Quando ele acorda, este relógio venceu antes de a janela dar sinal: ela ganha mais uma chance.
+        const contar = (chance: boolean): void => { clearTimeout(relogio); relogio = setTimeout(() => (chance ? contar(false) : falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.'))), this.silencioMs); }, vivo = () => contar(pedido.arrumar !== undefined);
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}), ...(destino ? { destino } : {}) });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ...(pedido.arrumar !== undefined ? { arruma: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}), ...(destino ? { destino } : {}) });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido, ...(f.mais ? { mais: f.mais.map((x) => x.tamanho) } : {}) }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));

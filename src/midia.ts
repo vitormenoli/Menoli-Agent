@@ -148,6 +148,8 @@ const noRecorte = (p: PedidoDeRecorte, sinal: AbortSignal, andou: (feito: number
 
 const noConversor = (p: PedidoDeConverter, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<Exclude<DaConversao, { feito: number }>>> => la<DaConversao>(new Worker(new URL('./converter.ts', import.meta.url), { type: 'module' }), p, sinal, andou) as Promise<Feita<Exclude<DaConversao, { feito: number }>>>;
 
+const daTela = (t: HTMLCanvasElement): Promise<Blob> => new Promise((ok, falha) => t.toBlob((b) => (b ? ok(b) : falha(new ErroMidia('Não consegui desenhar essa página.'))), 'image/jpeg', 0.82));
+
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
   const abertos = new Map<string, AbortController>();
@@ -162,8 +164,23 @@ export function atenderPedidos(token: string): void {
       const foi = await fetch(`/api/imagem/${m.id}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: pronta, signal: corte.signal });
       if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
     };
+    /** Um PDF: desenhar algumas páginas para a IA, ou mostrar todas para a pessoa arrumar. */
+    const verPdf = async (andou: (feito: number) => void): Promise<VistoCru> => {
+      const nada: VistoCru = { duracao: 0, largura: 0, altura: 0, de: 0, ate: 0, imagens: [], falas: [], semSom: '' }, { abrirPdf } = await import('./pdf'), pdf = await abrirPdf(new URL(onde, location.origin).href, m.bytes, corte.signal);
+      try {
+        if (!m.paginas) { const { arrumarPaginas } = await import('./tela/PaginasDoPdf'); andou(1); await arrumarPaginas({ id: m.id, nome: m.arrumar ?? '', pdf, sinal: corte.signal, viva: () => andou(1) }); return nada; }
+        const { de, quantas, lado } = m.paginas, vistas: number[] = [], imagens: string[] = [];
+        for (let p = de; p < de + quantas && p <= pdf.total; p++) {
+          // Uma página que não abre não leva as outras junto.
+          try { imagens.push(await paraBase64(await daTela(await pdf.desenhar(p, lado, corte.signal)))); vistas.push(p); } catch { corte.signal.throwIfAborted(); }
+          andou(1);
+        }
+        return { ...nada, imagens, paginas: { total: pdf.total, vistas } };
+      } finally { pdf.fechar(); }
+    };
     const ver = async (): Promise<VistoCru> => {
       const andou = (feito: number): void => void fetch(`/api/midia/${m.id}/andou`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: String(feito), signal: corte.signal }).catch(() => undefined);
+      if (m.paginas || m.arrumar !== undefined) return verPdf(andou);
       if (m.misturar) {
         const { pronta, duracao } = await naMistura(await baixar(), corte.signal, andou);
         await devolver(pronta, 'O áudio ficou grande demais.');

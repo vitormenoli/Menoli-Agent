@@ -551,6 +551,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const mutado = useMutado();
   const previa = useEstado((s) => s.previa);
+  const paginasDoPdf = useEstado((s) => s.paginasDoPdf);
   const acompanhar = useEstado((s) => s.acompanhar);
   const atelie = useEstado((s) => s.atelie);
   const [gaveta, setGaveta] = useState(false);
@@ -632,6 +633,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {janela === 'historico' && <JanelaDoHistorico />}
       {janela === 'teclado' && <JanelaDoTeclado />}
       <JanelaDeMudancas />
+      {paginasDoPdf?.()}
       <QuadroDaRapida />
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
