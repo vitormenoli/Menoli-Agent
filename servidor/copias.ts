@@ -106,7 +106,7 @@ export class Copias implements CofreDeCopias {
     // Sem a cópia de segurança, nada muda.
     await this.criar('antes');
     const novos = aplicarCopia(this.o.deposito, c, modo, this.agora(), deFora);
-    const pausadas = deFora && c.rotinas.some((r) => r.hora) ? ' As rotinas com horário voltaram pausadas.' : '';
+    const pausadas = deFora && c.rotinas.some((r) => r.hora || r.gatilho) ? ' As rotinas que rodam sozinhas voltaram pausadas.' : '';
     const como = modo === 'trocar' ? `Voltei para o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}.` : novos ? `Juntei ${novos === 1 ? '1 item' : `${novos} itens`} do backup de ${quandoFoi(c.criadoEm)}.` : `Já tenho tudo que está no backup de ${quandoFoi(c.criadoEm)}.`;
     return `${como}${pausadas} O que tinha antes ficou guardado na lista de backups.`;
   }

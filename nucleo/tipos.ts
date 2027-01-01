@@ -1,4 +1,5 @@
 import type { Conector } from './conectores/ligacao';
+import type { Gatilho } from './gatilhos';
 import type { Agente } from './agentes';
 import type { ConfigGravador } from './captura';
 import type { ConfigLimites } from './limites';
@@ -33,7 +34,11 @@ export interface Rotina {
   /** Horário local, como "08:00", e os dias, em que 0 é domingo. Sem isto, só roda quando a pessoa pede. */
   hora?: string;
   dias?: number[];
-  /** Roda sozinha no horário. Desligada, a rotina fica pausada. */
+  /** No lugar do horário: roda quando isto acontece no PC. */
+  gatilho?: Gatilho;
+  /** A última vez que o gatilho disparou. */
+  disparou?: string;
+  /** Roda sozinha no horário ou no gatilho. Desligada, a rotina fica pausada. */
   ligada: boolean;
   /** Último dia em que o horário foi tratado, como "2026-12-30". */
   ultima?: string;
@@ -55,6 +60,8 @@ export interface Atividade {
   origem: Origem;
   resultado: 'ok' | 'negada' | 'erro' | 'desfeita';
   podeDesfazer: boolean;
+  /** Mudou um texto, e dá para ver o quê enquanto der para desfazer. */
+  dif?: { caminho: string; mais: number; menos: number; novo?: true };
   /** Foi pedido de longe, pelo Telegram. */
   celular?: true;
 }

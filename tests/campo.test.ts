@@ -30,6 +30,14 @@ describe('a barra', () => {
     expect(ids).not.toContain('desligada');
     expect(new Set(ids).size).toBe(ids.length);
   });
+  it('/mudancas só aparece quando há o que ver, e abre o pedido mais novo', () => {
+    const x = (id: string, mais: object) => ({ id, podeDesfazer: true, ...mais });
+    const abre = (...atividades: object[]) => atalhosDaBarra({ ...tudo, atividades: atividades as never }).find((a) => a.id === 'mudancas')?.faz;
+    const dif = { caminho: 'a', mais: 1, menos: 0 };
+    expect(abre(x('1', { pedido: 'sem' }), x('2', { pedido: 'p2', dif }), x('3', { pedido: 'p1', dif }))).toEqual({ tipo: 'mudancas', id: 'p2' });
+    expect(abre(x('1', { pedido: 'p1', dif, podeDesfazer: false }))).toBeUndefined();
+    expect(abre()).toBeUndefined();
+  });
   it('no celular não oferece o que é do computador', () => {
     const ids = atalhosDaBarra({ ...tudo, aparelho: {} as never }).map((a) => a.id);
     expect(ids).toContain('planejar');

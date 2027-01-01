@@ -20,6 +20,8 @@ const PEDIDOS: string[][] = [
   ['pega todos os PDFs que estão jogados em Downloads e põe numa pasta Notas', 'organizar_arquivos', 'listar_pasta'],
   ['cria um arquivo com a receita de pão de queijo no meu desktop', 'criar_arquivo'],
   ['troca o título desse html por Barbearia do Zé', 'editar_arquivo'],
+  ['na pasta D:\\textos, troca a palavra rascunho por final em a.txt, b.md e c.txt', 'editar_arquivo', 'ler_arquivo'],
+  ['substitui 2026 por 2027 no config.json', 'editar_arquivo', 'ler_arquivo'],
   ['me explica o que tem dentro do contrato.pdf', 'ler_arquivo'],
   ['faz uma planilha com os meus gastos de dezembro', 'criar_arquivo'],
   ['monta uma apresentação de cinco slides sobre inteligência artificial', 'criar_arquivo'],

@@ -32,7 +32,7 @@ export interface PartesDosTerminais {
     criar(pasta: string): Promise<string>;
   };
   agentes(): Agentes;
-  quem(): { nome: string; ia: string };
+  quem(): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
   /** Confere se a pasta existe. */
   pasta(dita: string): Promise<string>;
   /** Motivo para não atender agora, como o modo sem censura ligado. */
@@ -77,7 +77,13 @@ export class Terminais {
         const pasta = typeof m.pasta === 'string' && m.pasta.length <= 1000 ? await this.p.pasta(m.pasta).catch(() => '') : '';
         if (s.readyState !== s.OPEN) return;
         const conversas = this.p.conversas();
-        const a = this.p.assistente(mandar, () => pasta, conversas);
+        const a = this.p.assistente((m) => {
+          if (m.tipo === 'resposta') {
+            const arquivos = a.diferencas(m.id).map(({ caminho, mais, menos, novo }) => ({ caminho, mais, menos, ...(novo ? { novo } : {}) }));
+            if (arquivos.length) mandar({ tipo: 'mudou', id: m.id, arquivos });
+          }
+          mandar(m);
+        }, () => pasta, conversas);
         this.abertos.set(s, a);
         this.historicos.set(s, { conversas, pasta });
         const ultima = m.continuar === true ? (await conversas.listar({ pasta })).sort((x, y) => y.mudadaEm.localeCompare(x.mudadaEm))[0] : undefined;
@@ -97,6 +103,7 @@ export class Terminais {
         return a.falar(m.id, m.texto, false, anexos);
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true);
+      if (m.tipo === 'mudancas' && typeof m.id === 'string') return mandar({ tipo: 'diferencas', id: m.id, arquivos: a.diferencas(m.id) });
       if (m.tipo === 'nova') return a.novaConversa(m.temporaria === true);
       if (m.tipo === 'conversas') {
         const { pasta, conversas } = this.historicos.get(s)!;

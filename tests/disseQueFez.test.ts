@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
-import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, NADA_FEITO, NAO_FIZ, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
+import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, NADA_FEITO, NADA_RODOU, NAO_FIZ, NAO_RODEI, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
 import { ferramentaDoPedido } from '../nucleo/escolha';
 import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
@@ -32,6 +32,12 @@ describe('a resposta diz que fez?', () => {
     ['Que tal Bolota?', 'cria um nome pro meu gato'],
   ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
+  it('contar de novo o resultado da vez passada não é rodar', () => {
+    expect(disseQueFez('`npm test` rodou de novo certo — código 0 e "tudo certo".', 'roda o npm test de novo')).toBe(true);
+    expect(disseQueFez('Rodei os testes e passaram.', 'e agora?')).toBe(true);
+    expect(disseQueFez('Não consigo rodar: o terminal está desligado.', 'roda o npm test')).toBe(false);
+    expect(disseQueFez('O teste passou porque a conta está certa.', 'por que o teste passou?')).toBe(false);
+  });
   it('com um arquivo no pedido, as aspas não escondem que nada mudou', () => {
     const p = 'no solar.pptx, muda o título do slide 2 para Como a luz vira energia';
     expect(disseQueFez('Vou trocar o título do slide 2.\n\nPronto. O título do slide 2 ficou "Como a luz vira energia".', p)).toBe(true);
@@ -99,6 +105,21 @@ describe('na conversa', () => {
     expect(await falar()).toBe(`Pronto, agora estou verde.\n\n${NAO_FIZ}`);
     expect(falado()).toBe(`Pronto, agora estou verde.\n\n${NAO_FIZ}`);
     expect(pedidos).toHaveLength(2);
+  });
+  it('contou um resultado que não rodou: o "OK" não deixa o inventado valer', async () => {
+    const inventado = 'De novo, código 0, todos os testes passaram.';
+    const p = 'roda o npm test de novo';
+    passos = [dizer(inventado), dizer('OK')];
+    expect(await falar(p)).toBe(`${inventado}\n\n${NAO_RODEI}`);
+    expect(pedidos[1]!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', texto: NADA_RODOU });
+    passos = [dizer(inventado), dizer('Rodou de novo e passou.')];
+    expect(await falar(p)).toBe(`${inventado}\n\n${NAO_RODEI}`);
+    passos = [dizer(inventado), usar('pintar'), dizer('Rodei, e desta vez um teste falhou.')];
+    expect(await falar(p)).toBe(`${inventado}\n\nAgora rodei de verdade. Rodei, e desta vez um teste falhou.`);
+    passos = [dizer(inventado), usar('ler'), dizer('Rodou de novo e passou.')];
+    expect(await falar(p)).toBe(`${inventado}\n\n${NAO_RODEI}`);
+    passos = [dizer(inventado), dizer('Não consigo rodar: o terminal está desligado.')];
+    expect(await falar(p)).toBe(`${inventado}\n\nNão consigo rodar: o terminal está desligado.`);
   });
   it('só leu e disse que salvou: ganha uma chance, e se insistir a pessoa fica sabendo', async () => {
     const claro = 'O texto está bom. Fiz a revisão e salvei a versão revisada no arquivo.';

@@ -62,21 +62,32 @@ function juntar(nomes: string[]): string {
 
 const nomesDiferentes = (lista: Janela[]) => [...new Set(lista.map(nomeDaJanela))];
 
+type Item = { p: string; n: string };
+/** Do nome igual ao parecido. */
+function jeitosDeAchar(alvo: string): Array<(i: Item) => boolean> {
+  const junto = alvo.replace(/ /g, '');
+  if (alvo === 'navegador') return [(i) => NAVEGADORES.includes(i.p)];
+  return [
+    (i) => i.n === alvo || i.p === junto || i.p === APELIDOS[alvo] || i.n.replace(/ /g, '') === junto,
+    (i) => i.n.startsWith(`${alvo} `),
+    (i) => alvo.split(' ').every((x) => i.n.split(' ').includes(x)),
+    (i) => junto.length >= 4 && i.n.replace(/ /g, '').includes(junto),
+  ];
+}
+
+/** Quão parecido é o programa aberto mais parecido com o nome falado: 0 é igual, e -1 é nenhum. */
+export function quaoParecido(abertos: ReadonlyArray<{ processo: string; nome: string }>, pedido: string): number {
+  const itens = abertos.map((a) => { const j = { processo: a.processo, nome: a.nome } as Janela; return { p: processo(j), n: limpo(nomeDaJanela(j)) }; });
+  return jeitosDeAchar(limpo(pedido)).findIndex((t) => itens.some(t));
+}
+
 /** As janelas do programa falado, da mais recente para a mais antiga. Só compara com o nome do programa. */
 export function escolherJanelas(lista: Janela[], pedido: string): Janela[] {
   const alvo = limpo(pedido);
   const junto = alvo.replace(/ /g, '');
   if (!junto) throw new ErroFerramenta('Qual janela?');
   const itens = lista.map((j) => ({ j, p: processo(j), n: limpo(nomeDaJanela(j)) }));
-  const testes: Array<(i: { p: string; n: string }) => boolean> = alvo === 'navegador'
-    ? [(i) => NAVEGADORES.includes(i.p)]
-    : [
-        (i) => i.n === alvo || i.p === junto || i.p === APELIDOS[alvo] || i.n.replace(/ /g, '') === junto,
-        (i) => i.n.startsWith(`${alvo} `),
-        (i) => alvo.split(' ').every((x) => i.n.split(' ').includes(x)),
-        (i) => junto.length >= 4 && i.n.replace(/ /g, '').includes(junto),
-      ];
-  for (const t of testes) {
+  for (const t of jeitosDeAchar(alvo)) {
     let achadas = itens.filter(t).map((i) => i.j);
     if (!achadas.length) continue;
     // Com dois navegadores abertos, "o navegador" é o que foi usado por último.

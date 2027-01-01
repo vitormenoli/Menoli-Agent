@@ -59,9 +59,9 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
   // Sem isto, "cria a planilha notas.csv" só levava quem lê, e a IA local usava o que tinha: marcou cinco compromissos.
   [/\b(?:cri[ae]|criar|faz|faca|fazer|gera|gerar|gere|monta\w*|escrev\w+|salva\w*|salve|guarda\w*|junt[ae]r?|une|unir|combin[ae]r?|traduz\w*|resum[ae]\b.*\bem)\b.*(?:[\w)-]\.(?:txt|md|csv|html?|json|srt|pdf|docx?|xlsx?|pptx?)\b|\b(?:planilhas?|pdf|word|excel|power ?point|slides?|apresentac(?:ao|oes)|documento|curriculo|contrato|orcamento|proposta|recibo|relatorio)\b)/, 'criar_arquivo'],
-  [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?)\b|\b(?:planilha|apresentacao|celula|slides?)\b|\b(?:d?ess[ae]|d?est[ae]|d[ao]|n?ess[ae]) (?:pagina|site)\b)/, 'editar_arquivo ler_arquivo'],
+  [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*|substitu\w+)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|json|css|js|ts)\b|\b(?:planilha|apresentacao|celula|slides?)\b|\b(?:d?ess[ae]|d?est[ae]|d[ao]|n?ess[ae]) (?:pagina|site)\b)/, 'editar_arquivo ler_arquivo'],
   // "Na proposta.docx, troca o nome": o arquivo vem antes.
-  [/[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|css|js)\b.*\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*)\b/, 'editar_arquivo ler_arquivo'],
+  [/[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|json|css|js|ts)\b.*\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*|substitu\w+)\b/, 'editar_arquivo ler_arquivo'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
   [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
@@ -70,7 +70,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\barquivos?\b.*\b(?:pesad\w+|maiores|grandes)\b/, 'arquivos_grandes'],
   // Frases do dia a dia que não têm nenhuma palavra da ferramenta.
   [/\bo que (?:mais )?(?:eu )?(?:falta|tenho|preciso|devo)\b.*\bfazer\b/, 'listar_tarefas meu_dia'],
-  [/\bquando eu (?:disser|falar|pedir)\b/, 'salvar_rotina'],
+  [/\bquando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)\b|\b(?:sempre que|toda vez que)\b/, 'salvar_rotina'],
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
@@ -136,7 +136,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:marquei|marcas|errei|erros)\b/, 'marcas gravacao'],
   [/\b(?:inteiro|completo|computador todo|pc todo|qualquer pasta)\b/, 'alcance acesso'],
   [/\b(?:muda|troca|altera|renomeia)\b.*\bnome\b/, 'renomear arquivo'],
-  [/\b(?:quando eu (?:disser|falar|pedir)|todo dia|toda (?:segunda|terca|quarta|quinta|sexta|semana|manha|noite)|sempre que)\b/, 'rotina salvar'],
+  [/\b(?:quando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)|toda vez que|todo dia|toda (?:segunda|terca|quarta|quinta|sexta|semana|manha|noite)|sempre que)\b/, 'rotina salvar'],
   [/\b(?:poe|bota|coloca|joga|separa|organiza\w*|arruma\w*|junta)\b.*\b(?:pasta|downloads|arquivos?|fotos|pdfs?)\b/, 'organizar mover pasta arquivos'],
   [/\b(?:duplica\w*|copia\w*|cola\w*)\b/, 'copiar copiados'],
   [/\b(?:engracad\w+|seri[oa]|formal|giria\w*|simpatic\w+|direto|grosseir\w+|educad\w+)\b/, 'jeito ajustar tom'],

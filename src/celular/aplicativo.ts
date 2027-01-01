@@ -330,7 +330,8 @@ export class AplicativoDoCelular {
         return this.mandar();
       }
       case 'acao': await this.assistente.acaoDoPainel(m.nome, m.args); return;
-      case 'desfazer': return avisar('Desfazer', await this.assistente.desfazer(m.id), 'info');
+      case 'desfazer': return avisar('Desfazer', await this.assistente.desfazer(m.id, m.caminho), 'info');
+      case 'diferencas': return this.emitir({ tipo: 'diferencas', id: m.id, arquivos: this.assistente.diferencas(m.id) });
       case 'configurar': return this.configurar(m.config);
       case 'procurar_memoria': return this.emitir({ tipo: 'lembrancas', busca: m.busca, itens: deposito.lembrancas.buscar(m.busca, 40) });
       case 'chave': {

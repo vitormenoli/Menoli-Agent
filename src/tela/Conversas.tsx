@@ -7,6 +7,7 @@ import type { Previa } from '../../nucleo/previa';
 import { Paginas } from './Previa';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { Voltar } from './Voltar';
+import { VerMudancas } from './Mudancas';
 import { aprovarPlano, conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
 import { Icone } from './Icones';
 import { Etapas, Fontes, Fotos, Janela, Opinioes } from './Pecas';
@@ -114,7 +115,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
         {acoes === 'corrigir' && <button title="Volta para o campo, e a resposta sai da conversa" onClick={() => refazer(true)}>Corrigir</button>}
         {acoes === 'refazer' && f.plano && <button title={f.plano === 'revisao' ? 'Eu arrumo o que apontei' : 'Eu começo a fazer o que está no plano'} onClick={() => aprovarPlano(f.plano)}>{f.plano === 'revisao' ? 'Corrigir o código' : 'Pode fazer'}</button>}
         {acoes === 'refazer' && <button title="Manda o último pedido de novo" onClick={() => refazer(false)}>Refazer</button>}
-        {f.de === 'assistente' && <Voltar id={f.id} />}
+        {f.de === 'assistente' && <><VerMudancas id={f.id} /><Voltar id={f.id} /></>}
       </span>}
     </article>
   );

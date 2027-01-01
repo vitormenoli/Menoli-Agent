@@ -500,7 +500,8 @@ export function ligarDemo(): void {
         else if (m.fazer === 'tarefas') for (const i of m.quais) { const t = reuniao.estado().resumo?.tarefas[i]; if (t) { const d = destinoDaTarefa(t, reuniao.comeco, new Date()); await assistente.acaoDoPainel(d.acao, d.args); } }
       })().catch((e: unknown) => entregar({ tipo: 'aviso', titulo: 'Reunião', texto: e instanceof Error ? e.message : 'Não deu certo.', falar: false, tom: 'erro' }));
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
-      case 'desfazer': return void (equipe.quemDesfaz(m.id) ?? assistente).desfazer(m.id).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
+      case 'diferencas': return entregar({ tipo: 'diferencas', id: m.id, arquivos: (equipe.quemDesfaz(m.id) ?? assistente).diferencas(m.id) });
+      case 'desfazer': return void (equipe.quemDesfaz(m.id) ?? assistente).desfazer(m.id, m.caminho).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));
       case 'conector': return mexerNosConectores(m);
       case 'configurar': return deposito.mudar((d) => { d.config = juntarConfig(d.config, m.config); });
       case 'chave': return entregar({ tipo: 'aviso', titulo: 'Demonstração', texto: 'Aqui nenhuma chave é usada nem guardada. Nunca cole uma chave de verdade em um site.', falar: false, tom: 'erro' });
