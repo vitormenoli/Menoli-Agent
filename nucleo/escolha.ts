@@ -88,6 +88,11 @@ export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): s
 };
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
+/** Pergunta que a IA responde sozinha, como "o que é uma quilha?" ou "conta uma piada". */
+const PERGUNTA = /^(?:(?:oi|ola|valeu|obrigad[oa]|beleza|entendi|legal|ok|certo|e|mas|entao|ah|nossa)[,!. ]+)*(?:(?:me )?(?:explica|explique|resume|resuma|conta|conte|traduz|traduza|da um exemplo|da outro exemplo)(?: |$)|o que (?:e|eh|sao|significa|quer dizer|foi|voce acha)\b|por ?que\b|quem (?:foi|era|e|inventou|descobriu)\b|qua(?:l|is)\b|quant[oa]s?\b|como (?:se |e que se )?(?:faz|funciona\w*|fala|diz|escreve)\b|isso e\b|faz uma (?:rima|piada)\b)/;
+/** Com uma destas, a pergunta pode ser sobre a pessoa, este computador ou algo que muda todo dia. */
+const DAQUI = /\b(?:meus?|minhas?|noss[oa]s?|seus?|suas?|eu|mim|aqui|ai|hoje|ontem|amanha|agora|semana|mes|ess[ea]s?|est[ea]s?|aquel[ea]s?|aquilo|pc|computador|maquina|tela|janelas?|abas?|arquivos?|documentos?|planilhas?|textos?|pastas?|downloads?|projetos?|codigo|programas?|apps?|aplicativos?|agentes?|escritorio|lembretes?|tarefas?|compromissos?|agenda|reuni\w+|grav\w+|videos?|audios?|voz|vozes|musicas?|som|volume|cameras?|microfone|memorias?|disco|espaco|lixeira|conversas?|papo|rotinas?|atalhos?|modos?|notas?|listas?|prints?|fotos?|imagens?|backup|plugins?|conectores|conector|ias?|modelos?|bateria|gigas?|ram|cpu|gpu|placa|ip|wifi|rede|monitor(?:es)?|teleprompter|roteiros?|erros?|aulas?|alarmes?|pendentes?|falta\w*|trav\w+|esquent\w+|lent\w+|copi\w+|abert\w+|lig\w+|conectad\w+|cor|bolinha|cust\w+|precos?|contratos?|voce|menoli|limites?|gast\w+|dolar|euro|cotacao|bitcoin|tempo|clima|chuva|previsao|temperatura|horas?|noticias?|site|pagina|internet|legendas?|formas?|canal)\b|https?:|www\.|[\w)-]\.[a-z0-9]{2,4}\b/;
+
 /** Pedido com várias partes. A lista de etapas só vai junto quando pode servir. */
 const VARIAS_PARTES = /\b(?:depois|em seguida|por fim|passo a passo|etapas?|para cada|cada (?:um|uma)|todos os|todas as)\b/;
 const COMPRIDO = 220;
@@ -171,6 +176,17 @@ function ficha(f: Ferramenta): Map<string, number> {
   return m;
 }
 
+const inteiras = (t: string): string[] => normalizar(t).split(/[^a-z0-9]+/).filter((p) => p.length > 3 && !VAZIAS.has(p)).map((p) => p.replace(/s$/, ''));
+/** As palavras inteiras dos nomes, títulos e frases de exemplo: quem diz uma delas pode estar falando de uma ação. */
+const doMenoli = new WeakMap<Ferramenta, string[]>();
+const palavrasDe = (f: Ferramenta): string[] => { let p = doMenoli.get(f); if (!p) doMenoli.set(f, (p = inteiras(`${f.nome} ${f.titulo} ${(f.frases ?? []).join(' ')}`))); return p; };
+/** Pergunta de conhecimento geral. Na dúvida, não é: as ações entram, e só a resposta demora mais. */
+function respondeSozinha(pedido: string, todas: Ferramenta[]): boolean {
+  if (!PERGUNTA.test(pedido) || DAQUI.test(pedido)) return false;
+  const ditas = new Set(inteiras(pedido.replace(PERGUNTA, ' ')));
+  return !todas.some((f) => palavrasDe(f).some((p) => ditas.has(p)));
+}
+
 const tamanhos = new WeakMap<object, number>();
 const tamanho = (f: DescricaoFerramenta): number => {
   let n = tamanhos.get(f);
@@ -214,7 +230,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
     const umaPalavra = Math.log(1 + todas.length / 2) + 0.01;
     const forte = (minimo: number) => (x: { nota: number }): boolean => x.nota >= Math.max(NOTA_MINIMA, umaPalavra, notas[0]!.nota * minimo);
     // Se as duas que mais combinam já estão abertas, a lista fica como está: mudar uma só já faz muito modelo local reler tudo.
-    const falta = notas.slice(0, 2).some((x) => forte(0.7)(x) && !p.abertas!.includes(x.f.nome));
+    const falta = !respondeSozinha(pedido, todas) && notas.slice(0, 2).some((x) => forte(0.7)(x) && !p.abertas!.includes(x.f.nome));
     // Perto do limite, entram só as que mais combinam: ainda é bem melhor do que recomeçar.
     for (const quantasFortes of falta ? [FORTES, 4, 2] : [0]) {
       const vai = new Set(pelosNomes(p.abertas));
