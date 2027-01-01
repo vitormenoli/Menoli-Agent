@@ -16,6 +16,8 @@ import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { Andamento, mexerNoQuadro, quadro } from '../../nucleo/andamento';
 import { ferramentaDeAcompanhar } from '../../nucleo/ferramentas/acompanhar';
+import { ferramentasDeObjetivos } from '../../nucleo/ferramentas/objetivos';
+import { objetivosParaTela } from '../../nucleo/objetivos';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -143,6 +145,7 @@ export class AplicativoDoCelular {
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ferramentaDeAcompanhar({ tarefas: () => this.tarefas().filter((t) => t.id !== this.assistente.pedidoDeAgora?.id), mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => false }),
+      ...ferramentasDeObjetivos({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -445,7 +448,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      andamento: this.andamento.estado(), projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
+      andamento: this.andamento.estado(), projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: [], avanca: false }, pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

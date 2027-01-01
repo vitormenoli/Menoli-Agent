@@ -107,8 +107,9 @@ export class Copias implements CofreDeCopias {
     await this.criar('antes');
     const novos = aplicarCopia(this.o.deposito, c, modo, this.agora(), deFora);
     const pausadas = deFora && c.rotinas.some((r) => r.hora || r.gatilho) ? ' As rotinas que rodam sozinhas voltaram pausadas.' : '';
+    const parados = deFora && c.objetivos.some((o) => o.estado === 'andando') ? ' Os objetivos também.' : '';
     const como = modo === 'trocar' ? `Voltei para o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}.` : novos ? `Juntei ${novos === 1 ? '1 item' : `${novos} itens`} do backup de ${quandoFoi(c.criadoEm)}.` : `Já tenho tudo que está no backup de ${quandoFoi(c.criadoEm)}.`;
-    return `${como}${pausadas} O que tinha antes ficou guardado na lista de backups.`;
+    return `${como}${pausadas || (parados && ' Os objetivos voltaram pausados.')}${pausadas && parados} O que tinha antes ficou guardado na lista de backups.`;
   }
 
   /** Um por dia, só se tiver algo para guardar. */
@@ -117,7 +118,7 @@ export class Copias implements CofreDeCopias {
     const hoje = diaLocal(this.agora());
     if (this.lista.some((c) => c.tipo === 'automatica' && c.nome.startsWith(`menoli-backup-${hoje}`))) return;
     await this.naVez(async () => {
-      if (falarContagem(montarCopia(this.o.deposito, this.o.versao, this.agora()).contagem) === falarContagem({ lembrancas: 0, criados: 0, tarefas: 0, lembretes: 0, compromissos: 0, notas: 0, rotinas: 0, formas: 0 })) return;
+      if (falarContagem(montarCopia(this.o.deposito, this.o.versao, this.agora()).contagem) === falarContagem({ lembrancas: 0, criados: 0, tarefas: 0, lembretes: 0, compromissos: 0, notas: 0, rotinas: 0, objetivos: 0, formas: 0 })) return;
       const { aviso } = await this.criar('automatica');
       if (aviso) console.warn(`[backup] ${aviso}`);
     });

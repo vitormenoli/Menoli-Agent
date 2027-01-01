@@ -58,7 +58,7 @@ export const agendaDe = (r: Rotina): Agenda | null => (r.hora && r.dias?.length 
 export const diaLocal = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Quantos milissegundos se passaram do horário de hoje. Negativo se ainda não chegou, null se não é hoje ou já rodou. */
-export function atrasoDeHoje(r: Rotina, agora: Date): number | null {
+export function atrasoDeHoje(r: Pick<Rotina, 'ligada' | 'hora' | 'dias' | 'ultima'>, agora: Date): number | null {
   if (!r.ligada || !r.hora || !r.dias?.includes(agora.getDay()) || r.ultima === diaLocal(agora)) return null;
   const [h, m] = r.hora.split(':').map(Number) as [number, number];
   const marcada = new Date(agora);
