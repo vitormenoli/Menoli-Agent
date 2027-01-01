@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: { index: 'servidor/index.ts', trabalhador: 'servidor/voz/trabalhador.ts' },
+  entryPoints: { index: 'servidor/index.ts', trabalhador: 'servidor/voz/trabalhador.ts', porta: 'servidor/porta.ts' },
   outdir: 'dist-servidor',
   bundle: true,
   platform: 'node',

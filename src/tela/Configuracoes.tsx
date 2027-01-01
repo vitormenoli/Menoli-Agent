@@ -30,6 +30,7 @@ import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
 import { Bloco } from './Texto';
 import { Campo, Chave, Escolha, Janela, Lista, Medidor, megas, Texto } from './Pecas';
+import { Servidor } from './Servidor';
 import { AtalhosDoTeclado } from './Teclas';
 import { EsteCelular, VozDoCelular } from './EsteCelular';
 import { MeuPcAba } from './MeuPc';
@@ -665,6 +666,7 @@ function OpcoesDaReuniao() {
 
 function ArquivosEAgentes() {
   const c = useEstado((s) => s.retrato!.config);
+  const nuvem = useEstado((s) => s.retrato!.nuvem === true);
   const agentes = useEstado((s) => s.retrato!.agentes);
   const t = c.trabalhador;
   return (
@@ -676,12 +678,11 @@ function ArquivosEAgentes() {
       {c.acessoArquivos === 'pastas' && <Lista titulo="Pastas liberadas" dica="Onde eu procuro, crio, movo e abro arquivos. Nunca abro programas." valor={c.pastasBusca} aoMudar={(pastasBusca) => configurar({ pastasBusca })} />}
       <Lista titulo="Pastas de trabalho dos agentes" dica="Onde o Claude Code ou o OpenCode podem trabalhar. A primeira é a padrão. Os hooks e servidores MCP da pasta ficam desligados." valor={t.pastas} aoMudar={(pastas) => configurar({ trabalhador: { pastas } })} />
       <div className="campo"><span>Agente padrão</span><Escolha nome="Agente padrão" valor={t.agente} opcoes={[['claude-code', 'Claude Code'], ['opencode', 'OpenCode']]} aoMudar={(agente) => configurar({ trabalhador: { agente } })} />
-        {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : 'não está instalado neste PC'}</small>)}</div>
+        {agentes.map((a) => <small key={a.id}>{a.nome}: {a.caminho ? <code>{a.caminho}</code> : `não está instalado ${nuvem ? 'neste servidor' : 'neste PC'}`}</small>)}</div>
       <div className="campo"><span>O que o agente pode fazer</span><Escolha nome="O que o agente pode fazer" valor={t.modo} opcoes={[['analisar', 'Só analisar'], ['editar', 'Editar arquivos']]} aoMudar={(modo) => configurar({ trabalhador: { modo } })} />
         <small>{t.modo === 'editar' ? 'Ele cria e muda arquivos na pasta sem perguntar de novo. Tenha uma cópia, como o git. Comandos fora das permissões dele são negados.' : 'Ele lê o projeto e devolve um relatório, sem mudar nada.'}</small></div>
       <ComandoNoTerminal />
-      <OpcoesDaReuniao />
-      <EscritorioDosAgentes />
+      {!nuvem && <><OpcoesDaReuniao /><EscritorioDosAgentes /></>}
     </div>
   );
 }
@@ -958,10 +959,15 @@ const ABAS = { cerebro: ['Cérebro', Cerebro], voz: ['Voz', Voz], aparencia: ['A
 /** O que é do computador não aparece no celular. */
 const NO_CELULAR = { cerebro: ABAS.cerebro, voz: ABAS.voz, aparencia: ABAS.aparencia, permissoes: ABAS.permissoes, aparelho: ['Este celular', EsteCelular], meu_pc: ['Meu PC', MeuPcAba], memoria: ABAS.memoria, habilidades: ABAS.habilidades } as const;
 
+/** Em um servidor não há tela nem câmera, e aparece quem pode entrar. */
+const { tela: _tela, livre: _livre, ...COMUNS } = ABAS;
+const NA_NUVEM = { ...COMUNS, servidor: ['Servidor', Servidor] } as const;
+
 export function Configuracoes() {
   const aba = useEstado((s) => s.aba);
   const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
-  const abas: Partial<Record<string, readonly [string, React.ComponentType]>> = noCelular ? NO_CELULAR : ABAS;
+  const nuvem = useEstado((s) => s.retrato?.nuvem === true);
+  const abas: Partial<Record<string, readonly [string, React.ComponentType]>> = noCelular ? NO_CELULAR : nuvem ? NA_NUVEM : ABAS;
   const Conteudo = (abas[aba] ?? ABAS.cerebro)[1];
   return (
     <Janela titulo="Configurações">

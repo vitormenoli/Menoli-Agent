@@ -7,7 +7,7 @@ import type { DoServidor } from '../../nucleo/protocolo';
 import type { Acesso, Lugares } from '../lugares';
 import type { Previas } from '../previa';
 
-export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; criados: (busca: string) => string[]; emitir: (m: DoServidor) => void; /** As portas do próprio Menoli. */ minhas: () => number[] }): Ferramenta[] {
+export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; criados: (busca: string) => string[]; emitir: (m: DoServidor) => void; /** As portas do próprio Menoli. */ minhas: () => number[]; nuvem?: boolean }): Ferramenta[] {
   const { previas, lugares } = p;
   const aqui = async (c: string, acesso: Acesso): Promise<string | null> => {
     const { caminho, existe } = await lugares.conferir(c, acesso);
@@ -45,6 +45,7 @@ export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; cri
         const local = enderecoLocal(pedido);
         let previa: Previa;
         if (local) {
+          if (p.nuvem) throw new ErroFerramenta('Esse endereço só existe dentro do servidor, então a página da pessoa não chega nele. Daqui eu mostro arquivos HTML e SVG.');
           if (p.minhas().includes(Number(new URL(local).port || 80))) throw new ErroFerramenta('Esse endereço é do próprio Menoli.');
           const responde = await fetch(local, { signal: AbortSignal.timeout(4000), redirect: 'manual' }).then(() => true, () => false);
           if (!responde) throw new ErroFerramenta(`Nada respondeu em ${local}. O servidor do projeto precisa estar rodando.`);

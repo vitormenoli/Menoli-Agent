@@ -88,6 +88,23 @@ jobs:
         run: npm run build:pages
 
   # Monta o aplicativo do Android e faz pedidos inteiros em um celular simulado. Nada é publicado.
+  servidor:
+    # O pacote do Menoli na nuvem: monta a imagem de verdade e entra pela porta com senha.
+    name: servidor
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the server scripts
+        run: shellcheck nuvem/instalar.sh nuvem/menoli
+
+      - name: Build the image
+        run: docker build -f nuvem/Dockerfile -t menoli:ci .
+
+      - name: Install, open the door, restart and remove
+        run: bash nuvem/conferir.sh
+
   android:
     name: android (${{ matrix.api }})
     runs-on: ubuntu-latest

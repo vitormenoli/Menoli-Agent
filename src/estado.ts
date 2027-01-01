@@ -6,6 +6,7 @@ import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
 import type { Achado } from '../nucleo/atalhos';
+import type { Entrega } from '../nucleo/entregas';
 import type { Etapa } from '../nucleo/etapas';
 import type { NaFila } from './fila';
 import { CORRIJA } from '../nucleo/noProjeto';
@@ -48,6 +49,8 @@ interface Estado {
   opinioes: Record<string, Opiniao[]>;
   /** A lista de etapas de cada pedido comprido, pelo id da resposta. */
   etapas: Record<string, Etapa[]>;
+  /** Na nuvem, o que dá para baixar de cada resposta, pelo id dela. */
+  entregas: Record<string, Entrega[]>;
   /** As páginas criadas em cada resposta, pelo id dela. */
   paginas: Record<string, Previa[]>;
   /** A página que está ao lado da conversa. A versão muda quando o arquivo dela muda. */
@@ -116,7 +119,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -165,7 +168,7 @@ export function fecharRapida(): void {
 
 /** O último pedido, com o que foi junto. A tela só guarda o tamanho dos anexos, então refazer depende disto. */
 let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } | null = null;
-const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, ouviu: '', passo: '' };
+const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, ouviu: '', passo: '' };
 export const aprovarPlano = (qual?: true | 'revisao'): void => dizer(qual === 'revisao' ? CORRIJA : APROVEI);
 export const mudarPlano = (): void => mudar({ rascunho: { texto: '/planejar ', anexos: [] }, janela: 'nenhuma' });
 export const mostrarPrevia = (previa: Previa): void => mudar({ previa, janela: 'nenhuma' });
@@ -211,10 +214,11 @@ const deTras = (p: PedidoConfirmacao): boolean => p.agente !== undefined || p.co
 const GUARDADA = 'guardada-';
 const REABERTA = /^guardada-\d+-/;
 let reabertas = 0;
-function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'etapas' | 'paginas' | 'ouviu' | 'passo'> {
+function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | 'fotos' | 'opinioes' | 'etapas' | 'entregas' | 'paginas' | 'ouviu' | 'passo'> {
   const n = ++reabertas;
   const fontes: Record<string, Fonte[]> = {};
   const etapas: Record<string, Etapa[]> = {};
+  const entregas: Record<string, Entrega[]> = {};
   const falas = guardadas.flatMap((f, i): Fala[] => {
     if (f.agente) return [];
     const agente = guardadas[i - 1]?.agente;
@@ -222,10 +226,11 @@ function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | '
     const id = `${GUARDADA}${n}-${pedido ? pedido + (f.de === 'voce' ? 'v' : '') : i}`;
     if (f.fontes?.length) fontes[id] = [...f.fontes];
     if (f.etapas?.length) etapas[id] = f.etapas;
+    if (f.entregas?.length) entregas[id] = f.entregas;
     const faltou = oQueFaltou(f);
     return [{ id, de: f.de, texto: agente ? doAgente(agente, f.texto) : f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) }];
   });
-  return { ...LIMPA, falas, fontes, etapas };
+  return { ...LIMPA, falas, fontes, etapas, entregas };
 }
 
 /** O pedido que ainda está no meio não está na conversa guardada: entra com o mesmo nome, e o resto do texto continua nele. */
@@ -294,6 +299,7 @@ export function receber(m: DoServidor): void {
     });
     // A lista chega antes de qualquer texto: a resposta nasce vazia, e ela aparece nela.
     case 'etapas': return mudar((s) => ({ etapas: { ...s.etapas, [m.id]: m.etapas }, ...(s.falas.some((f) => f.id === m.id) ? {} : { falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente' as const, texto: '', pronta: false }] }) }));
+    case 'entregas': return mudar((s) => ({ entregas: { ...s.entregas, [m.id]: m.entregas } }));
     case 'previa': return mudar((s) => {
       const lista = s.paginas[m.id] ?? [];
       const paginas = m.id ? { paginas: { ...s.paginas, [m.id]: [...lista.filter((p) => p.id !== m.previa.id), m.previa].slice(-6) } } : {};

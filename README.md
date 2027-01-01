@@ -2,7 +2,7 @@
 
 Assistente pessoal de voz, em português, com um núcleo 3D que reage ao som. Roda no seu PC e pensa com a IA que você escolher: na nuvem, em um roteador, no Claude Code, no OpenCode ou local, com o Ollama.
 
-[Site](https://vitormenoli.github.io/Menoli-Agent/) · [Testar no navegador](https://vitormenoli.github.io/Menoli-Agent/demo/) · [English](README.en.md) · [Começar](docs/COMECAR.md) · [Usar](docs/USAR.md) · [Arquitetura](docs/ARQUITETURA.md) · [Criar plugins](docs/PLUGINS.md) · [Voz local](docs/VOZ.md) · [Segurança](SECURITY.md)
+[Site](https://vitormenoli.github.io/Menoli-Agent/) · [Testar no navegador](https://vitormenoli.github.io/Menoli-Agent/demo/) · [English](README.en.md) · [Começar](docs/COMECAR.md) · [Usar](docs/USAR.md) · [Arquitetura](docs/ARQUITETURA.md) · [Criar plugins](docs/PLUGINS.md) · [Voz local](docs/VOZ.md) · [Na nuvem](docs/NUVEM.md) · [Segurança](SECURITY.md)
 
 ![Tela principal do Menoli](docs/imagens/principal.png)
 

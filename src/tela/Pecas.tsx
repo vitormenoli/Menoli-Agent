@@ -119,6 +119,7 @@ export function Fontes({ lista, texto = '' }: { lista: Fonte[] | undefined; text
 
 /** O que ele acabou de salvar, para conferir sem abrir o arquivo. */
 export function Fotos({ lista }: { lista: Foto[] | undefined }) {
+  const nuvem = useEstado((s) => s.retrato?.nuvem === true);
   if (!lista?.length) return null;
   const abrir = (nome: string, pasta: boolean) => enviar({ tipo: 'abrir_captura', nome, pasta });
   return (
@@ -126,7 +127,7 @@ export function Fotos({ lista }: { lista: Foto[] | undefined }) {
       {lista.map((f, i) => (
         <figure key={i}>
           {f.mini && <img src={`data:image/jpeg;base64,${f.mini}`} alt={f.nome} title={f.nome} />}
-          {f.abrir && <figcaption><button type="button" onClick={() => abrir(f.nome, false)}>Abrir</button><button type="button" onClick={() => abrir(f.nome, true)}>Abrir a pasta</button></figcaption>}
+          {f.abrir && !nuvem && <figcaption><button type="button" onClick={() => abrir(f.nome, false)}>Abrir</button><button type="button" onClick={() => abrir(f.nome, true)}>Abrir a pasta</button></figcaption>}
         </figure>
       ))}
     </div>

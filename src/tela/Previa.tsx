@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Previa } from '../../nucleo/previa';
 import { dizer, enviar, fecharPrevia, mostrarPrevia, useEstado } from '../estado';
+import { baixar } from '../entregas';
 import { Icone } from './Icones';
 
 const MAX_ERROS = 12;
@@ -20,6 +21,7 @@ export function Paginas({ lista }: { lista: Previa[] | undefined }) {
 /** Uma página viva ao lado da conversa. Ela roda presa: não alcança o Menoli, e só fala com a internet se a pessoa deixar. */
 export function PreviaAoLado({ p }: { p: Previa }) {
   const versao = useEstado((s) => s.versaoDaPrevia);
+  const nuvem = useEstado((s) => s.retrato?.nuvem === true);
   const ocupado = useEstado((s) => s.servidor !== 'dormindo');
   const quadro = useRef<HTMLIFrameElement>(null);
   const altura = useRef([0, 0]);
@@ -62,8 +64,9 @@ export function PreviaAoLado({ p }: { p: Previa }) {
         <b title={p.caminho || p.endereco}>{p.nome}</b>
         <button aria-pressed={celular} aria-label="Largura de celular" title="Largura de celular" onClick={() => setCelular(!celular)}><Icone n="celular" /></button>
         <button aria-label="Recarregar" title="Recarregar" onClick={() => setVez(vez + 1)}><Icone n="voltar" /></button>
-        {!p.endereco && <button aria-label="Abrir a pasta" title="Abrir a pasta" onClick={() => fazer('pasta')}><Icone n="pasta" /></button>}
-        <button aria-label="Abrir no navegador" title="Abrir no navegador" onClick={() => fazer('navegador')}><Icone n="fora" /></button>
+        {!p.endereco && (nuvem ? <button aria-label="Baixar" title="Baixar" onClick={() => void baixar(p.caminho)}><Icone n="baixar" /></button>
+          : <button aria-label="Abrir a pasta" title="Abrir a pasta" onClick={() => fazer('pasta')}><Icone n="pasta" /></button>)}
+        <button aria-label="Abrir no navegador" title="Abrir no navegador" onClick={() => (nuvem ? window.open(enderecoDe(p), '_blank', 'noreferrer') : fazer('navegador'))}><Icone n="fora" /></button>
         <button aria-label="Fechar a prévia" title="Fechar a prévia" onClick={fecharPrevia}><Icone n="fechar" /></button>
       </header>
       {fora.length > 0 && !p.internet && <p className="faixa"><span>Esta página quer usar a internet: {fora.join(', ')}</span><button onClick={() => fazer('internet')}>Deixar</button><button aria-label="Dispensar" onClick={() => setFora([])}><Icone n="fechar" /></button></p>}

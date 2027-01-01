@@ -11,6 +11,7 @@ const PAGINAS = [
   ['usar', 'docs/USAR.md', 'Usar'],
   ['voz', 'docs/VOZ.md', 'Voz'],
   ['celular', 'docs/CELULAR.md', 'Celular'],
+  ['nuvem', 'docs/NUVEM.md', 'Nuvem'],
   ['plugins', 'docs/PLUGINS.md', 'Criar um plugin'],
   ['seguranca', 'SECURITY.md', 'Segurança'],
   ['arquitetura', 'docs/ARQUITETURA.md', 'Arquitetura'],

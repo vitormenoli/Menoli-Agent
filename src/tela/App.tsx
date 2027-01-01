@@ -19,6 +19,7 @@ import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
 import { Citar } from './Citar';
 import { Configuracoes } from './Configuracoes';
+import { Entregas } from './Entregas';
 import { Paginas, PreviaAoLado } from './Previa';
 import { Icone } from './Icones';
 import { PainelCelular } from './EsteCelular';
@@ -117,6 +118,7 @@ function Legenda() {
   const opinioes = useEstado((s) => (resposta ? s.opinioes[resposta.id] : undefined));
   const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
   const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
+  const entregas = useEstado((s) => (resposta ? s.entregas[resposta.id] : undefined));
   const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
   const { solta, aoRolar } = useSeguir(caixa, resposta?.texto, resposta?.id);
@@ -131,11 +133,12 @@ function Legenda() {
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas || entregas?.length ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto} />
           <Paginas lista={paginas} />
+          <Entregas lista={entregas} />
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} texto={resposta.texto} />
           {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={() => aprovarPlano(resposta.plano)}>{resposta.plano === 'revisao' ? 'Corrigir' : 'Pode fazer'}</button>{resposta.plano === true && <button onClick={mudarPlano}>Mudar o plano</button>}</p>}
@@ -156,6 +159,7 @@ function Legenda() {
 const useMutado = (): boolean => useEstado((s) => s.retrato?.config.voz.mutado === true && s.retrato.config.voz.ouvir !== 'desligado');
 
 const NO_CELULAR = ['Resumo do meu dia', 'Abre o YouTube', 'Me lembra de beber água daqui a 1 hora', 'Como está a bateria?'];
+const NA_NUVEM = ['Resumo do meu dia', 'Como está o servidor?', 'Todo dia às 8 me dá bom dia com as notícias', 'Cria um site simples na pasta de trabalho'];
 const SUGESTOES = ['Resumo do meu dia', 'Como está meu PC?', 'Me lembra de gravar daqui a 1 minuto', 'Pede pro Claude revisar o site'];
 
 /** Fica na tela enquanto o modo gravação está ligado, com o tempo que vai para as marcas. */
@@ -276,6 +280,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const escutando = useEstado((s) => s.escutando);
   const noCelular = useEstado((s) => s.retrato?.aparelho !== undefined);
   const semFalas = useEstado((s) => s.falas.length === 0);
+  const nuvem = useEstado((s) => s.retrato?.nuvem === true);
   const iaNoPc = useEstado((s) => s.retrato?.config.cerebro === 'ollama' && !s.retrato.aparelho);
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
@@ -432,7 +437,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {noCelular && <ComQuem />}
       <NoProjeto />
       <Temporaria />
-      {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
+      {semFalas && <div className="sugestoes">{(noCelular ? NO_CELULAR : nuvem ? NA_NUVEM : SUGESTOES).map((s) => <button key={s} onClick={() => { voz.falante.calar(); dizer(s); }}>{s}</button>)}</div>}
       {avisoVoz && <p className="aviso-voz" role="alert">{avisoVoz}<button aria-label="Fechar aviso" onClick={() => useEstado.setState({ avisoVoz: '' })}><Icone n="fechar" /></button></p>}
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
@@ -445,7 +450,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {menu.janela}
       <form onSubmit={(e) => { e.preventDefault(); mandar(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); campo.current?.focus(); } }}>
         <MenuDoCampo m={menu} />
-        <input ref={seletor} type="file" hidden multiple accept={ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
+        <input ref={seletor} type="file" hidden multiple accept={nuvem ? undefined : ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart); if (iaNoPc && e.target.value.length < 2000) enviar({ tipo: 'rascunho', texto: e.target.value }); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} {...menu.campo} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
           onKeyDown={(e) => { if (menu.tecla(e) || seta(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />

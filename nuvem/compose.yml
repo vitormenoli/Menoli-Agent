@@ -1,0 +1,102 @@
+name: menoli
+
+x-base: &base
+  image: ${MENOLI_IMAGEM:-ghcr.io/vitormenoli/menoli-agent:latest}
+  init: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  # Ele: a memória, os arquivos e o terminal. Não atende ninguém pela rede.
+  menoli:
+    <<: *base
+    environment:
+      TZ: ${MENOLI_FUSO:-America/Sao_Paulo}
+    volumes: ["dados:/dados", "trabalho:/trabalho", "ponte:/ponte"]
+    networks: [saida]
+    pids_limit: 1024
+    mem_limit: ${MENOLI_MEMORIA:-0}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({socketPath:'/ponte/menoli.sock',path:'/'},r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+
+  # A porta com senha. Não tem internet, e a pasta dela o Menoli não enxerga.
+  porta:
+    <<: *base
+    command: ["node", "dist-servidor/porta.js"]
+    read_only: true
+    environment:
+      TZ: ${MENOLI_FUSO:-America/Sao_Paulo}
+      MENOLI_ATRAS: "1"
+      MENOLI_ENDERECO: ${MENOLI_ENDERECO:-}
+    volumes: ["porta:/porta", "ponte:/ponte:ro"]
+    networks: [dentro]
+    pids_limit: 64
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/porta/saude').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+
+  # O https, com o certificado renovado sozinho. Quem já tem outro (Coolify, Nginx) desliga este.
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MENOLI_ENDERECO: ${MENOLI_ENDERECO:-localhost}
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+    configs: [{ source: "${MENOLI_CADDY:-dominio}", target: /etc/caddy/Caddyfile }]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["certificados:/data"]
+    networks: [dentro, rua]
+    depends_on: [porta]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+configs:
+  # Com um domínio, ou só nesta rede.
+  dominio:
+    content: |
+      {
+        admin off
+      }
+      {$$MENOLI_ENDERECO} {
+        encode zstd gzip
+        reverse_proxy porta:8080
+      }
+  # Sem domínio: o certificado é do próprio IP. Ele vale 6 dias e se renova sozinho.
+  ip:
+    content: |
+      {
+        admin off
+        default_sni {$$MENOLI_ENDERECO}
+      }
+      {$$MENOLI_ENDERECO} {
+        tls {
+          issuer acme {
+            profile shortlived
+          }
+        }
+        encode zstd gzip
+        reverse_proxy porta:8080
+      }
+
+networks:
+  saida: {}
+  rua: {}
+  dentro: { internal: true }
+
+volumes:
+  dados: {}
+  trabalho: {}
+  ponte: {}
+  porta: {}
+  certificados: {}

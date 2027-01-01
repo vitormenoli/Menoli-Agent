@@ -1,0 +1,21 @@
+# Quando o servidor já tem o Coolify: o https é dele, e nada disputa as portas 80 e 443.
+services:
+  porta:
+    networks: [dentro, coolify]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.menoli.rule: "Host(`${MENOLI_ENDERECO}`)"
+      traefik.http.routers.menoli.entrypoints: https
+      traefik.http.routers.menoli.tls: "true"
+      traefik.http.routers.menoli.tls.certresolver: letsencrypt
+      traefik.http.routers.menoli.service: menoli
+      traefik.http.routers.menoli-sem-s.rule: "Host(`${MENOLI_ENDERECO}`)"
+      traefik.http.routers.menoli-sem-s.entrypoints: http
+      traefik.http.routers.menoli-sem-s.middlewares: menoli-para-https
+      traefik.http.routers.menoli-sem-s.service: menoli
+      traefik.http.middlewares.menoli-para-https.redirectscheme.scheme: https
+      traefik.http.services.menoli.loadbalancer.server.port: "8080"
+
+networks:
+  coolify: { external: true }

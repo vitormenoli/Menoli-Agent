@@ -1,0 +1,6 @@
+# Quando o servidor já tem um site com https (Nginx, Apache, Caddy): ele passa os pedidos para cá.
+# A porta só atende a própria máquina. De fora, ninguém chega nela sem passar pelo https.
+services:
+  porta:
+    networks: [dentro, rua]
+    ports: ["127.0.0.1:${MENOLI_PORTA_LOCAL:-4721}:8080"]

@@ -2,8 +2,10 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResumoDeConversa } from '../../nucleo/conversas';
 import type { Fonte } from '../../nucleo/internet';
 import type { Foto } from '../../nucleo/midia';
+import type { Entrega } from '../../nucleo/entregas';
 import type { Etapa } from '../../nucleo/etapas';
 import type { Previa } from '../../nucleo/previa';
+import { Entregas } from './Entregas';
 import { Paginas } from './Previa';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { Voltar } from './Voltar';
@@ -102,7 +104,7 @@ export function Temporaria() {
 }
 
 /** Uma fala da tela. Só redesenha quando ela mesma muda: a conversa pode ter centenas. */
-const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, paginas, andando, acoes }: { f: Fala; nome: string; fontes: Fonte[] | undefined; fotos: Foto[] | undefined; opinioes: Opiniao[] | undefined; etapas: Etapa[] | undefined; paginas: Previa[] | undefined; andando: boolean; /** O que dá para fazer com esta fala. `daqui`: ela não é a última, então a conversa se divide. */ acoes: '' | 'corrigir' | 'refazer' | 'daqui' }) {
+const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, paginas, entregas, andando, acoes }: { entregas: Entrega[] | undefined; f: Fala; nome: string; fontes: Fonte[] | undefined; fotos: Foto[] | undefined; opinioes: Opiniao[] | undefined; etapas: Etapa[] | undefined; paginas: Previa[] | undefined; andando: boolean; /** O que dá para fazer com esta fala. `daqui`: ela não é a última, então a conversa se divide. */ acoes: '' | 'corrigir' | 'refazer' | 'daqui' }) {
   const [copiado, setCopiado] = useState(false);
   const copiar = () => {
     if (!copiarTexto(f.texto)) return recado('Não copiei', 'Selecione o texto e use Ctrl+C.', 'erro');
@@ -114,7 +116,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       <b>{f.de === 'voce' ? 'Você' : nome}</b>
       <Etapas lista={etapas} andando={andando} />
       {f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}
-      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
+      <Opinioes lista={opinioes} /><Paginas lista={paginas} /><Entregas lista={entregas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
       {f.colados?.map((c, i) => <small key={i}>{c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
       {f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}
@@ -138,6 +140,7 @@ function Atual() {
   const opinioes = useEstado((s) => s.opinioes);
   const etapas = useEstado((s) => s.etapas);
   const paginas = useEstado((s) => s.paginas);
+  const entregas = useEstado((s) => s.entregas);
   const trabalhando = useEstado((s) => s.servidor !== 'dormindo');
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const temporaria = useEstado((s) => s.retrato?.temporaria === true);
@@ -157,7 +160,7 @@ function Atual() {
     {achando && falas.length > 0 && <Achar caixa={caixa} mudou={`${falas[0]!.id} ${falas.length} ${ultima!.texto.length}`} />}
     <div className="rolar conversa" ref={caixa} onScroll={aoRolar}>
       {!falas.length && <p className="nada">{temporaria ? 'Esta conversa é temporária: ela não entra no histórico, a memória fica de fora, e tudo some quando você começar outra.' : 'O que vocês conversarem aparece aqui.'}</p>}
-      {falas.map((f, i) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
+      {falas.map((f, i) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} entregas={entregas[f.id]} andando={!f.pronta && trabalhando}
         acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : f.pronta && i < ateAqui ? 'daqui' : ''} />)}
     </div>
   </>;

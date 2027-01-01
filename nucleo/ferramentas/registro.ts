@@ -4,6 +4,7 @@ import type { Opiniao } from '../opinioes';
 import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
 import type { ConversaGuardada, Conversas } from '../conversas';
 import type { Deposito } from '../deposito';
+import type { Entrega } from '../entregas';
 import type { Etapa } from '../etapas';
 import type { Escolha, Pergunta } from '../perguntas';
 import type { Diferenca, MudouTexto } from '../diferenca';
@@ -97,6 +98,8 @@ export interface Resultado {
   opinioes?: Opiniao[];
   /** A lista de etapas do pedido, que a pessoa acompanha na tela. */
   etapas?: Etapa[];
+  /** Só na nuvem: o que a pessoa pode baixar por um botão na conversa. */
+  entregas?: Entrega[];
   /** O que as IAs chamadas pela ferramenta gastaram. */
   uso?: Uso;
   desfazer?: () => string | Promise<string>;

@@ -35,6 +35,7 @@ import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
 import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas } from './conversas';
 import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, PERGUNTAR, resumoDaEscolha, semInterrogacao, TERMINE_COM_OPCOES, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
+import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -46,6 +47,7 @@ import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
 import type { SistemaDoAparelho } from './ferramentas/aparelho';
+import { AJUDA_DA_NUVEM, SO_COM_O_PC } from './nuvem';
 import { AVISO_CAMERA } from './ferramentas/camera';
 import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
 import { SEM_CENSURA } from './semCensura';
@@ -74,6 +76,8 @@ export interface Dependencias {
   remoto?: { ajuda: string; naoTem(ferramenta: string): string; instrucao(): string };
   /** Ele roda dentro do celular. `comando` entende o que só faz sentido lá. */
   aparelho?: { sistema: SistemaDoAparelho; ajuda: string; comando(texto: string, agora: Date): Pedido | null };
+  /** Ele roda em um servidor da pessoa, sem tela. */
+  nuvem?: { navegador: boolean };
   /** Esta conversa é de um agente, em segundo plano: tudo que chega vai para a IA. */
   agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean; /** Trabalhando em uma cópia do projeto, acerta os caminhos antes de conferir. Devolve por que não pode. */ naCopia?(f: Ferramenta, args: Args): string | null };
   /** Roda `f` com esta pasta como a de trabalho, para um caminho sem pasta ser dela. */
@@ -150,7 +154,7 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
-interface Turno { id: string; /** O que já foi e voltou neste pedido, para a pergunta rápida. */ conversa?: Mensagem[]; /** Começou sozinho, porque um comando acabou. */ depois?: true; /** Quantas perguntas com opções ele já fez neste pedido. */ perguntas?: number; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** O que já foi e voltou neste pedido, para a pergunta rápida. */ conversa?: Mensagem[]; /** Começou sozinho, porque um comando acabou. */ depois?: true; /** Quantas perguntas com opções ele já fez neste pedido. */ perguntas?: number; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** Na nuvem, o que este pedido deixou para baixar. */ entregas?: Entrega[]; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 const SEM_MEMORIA = 'Esta conversa é temporária: você não lê nem guarda nada na memória. Se a pessoa perguntar algo sobre ela que não está nesta conversa, diga isso em uma frase e pare. Não procure em arquivos, na tela nem na internet.';
 const PENSOU_DEMAIS = '(Aviso do app, que a pessoa não vê: você pensou até acabar o espaço, e nada saiu. Faça agora o próximo passo do pedido, com a ferramenta certa, ou responda.)';
@@ -290,9 +294,9 @@ export class Assistente {
     if (agente) return [agente];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
-    const varios = interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
-    // Uma ordem que só existe no PC, no celular fica para a IA entender de outro jeito.
-    const soNoPc = this.d.aparelho && varios?.some((p) => !['ajuda', 'desfazer'].includes(p.acao) && !this.d.registro.obter(p.acao));
+    const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
+    // Uma ordem que só existe no PC, no celular e na nuvem fica para a IA entender de outro jeito.
+    const soNoPc = (this.d.aparelho ?? this.d.nuvem) && varios?.some((p) => !['ajuda', 'desfazer'].includes(p.acao) && !this.d.registro.obter(p.acao));
     return soNoPc && this.d.deposito.ler().config.cerebro !== 'comandos' ? null : varios;
   }
 
@@ -996,6 +1000,7 @@ export class Assistente {
   private ajuda(): string {
     if (this.d.remoto) return this.d.remoto.ajuda;
     if (this.d.aparelho) return this.d.aparelho.ajuda;
+    if (this.d.nuvem) return AJUDA_DA_NUVEM;
     return 'Posso abrir programas e sites, arrumar as janelas, avisar quando um render ou download terminar, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos, guardar rotinas ("quando eu falar modo live, abre o OBS e o Discord") e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
@@ -1020,7 +1025,7 @@ export class Assistente {
     const comLista = provedorPorId(config.cerebro)?.grupo === 'local' && !turno.separado && !turno.plano && this.temQuemResponda(turno);
     const extras = (comLista ? `\n${TERMINE_COM_OPCOES}` : '') + (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.noProjeto === 'pr' ? `\n${MODO_PR}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const pensar = turno.pensar ?? config.pensar;
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema, this.d.nuvem) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
     return { config, ferramentas, extras, pensar, sistema };
   }
 
@@ -1414,7 +1419,7 @@ export class Assistente {
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
   private async conferirEUsar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
-    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
+    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? (this.d.nuvem && SO_COM_O_PC) ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (this.d.noFundo?.() && soNaFrente(f)) return { texto: ESTA_NO_FUNDO, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
     const semEste = f.semEste?.(cru);
@@ -1543,6 +1548,11 @@ export class Assistente {
         this.etapas = r.etapas;
         turno.etapas = true;
         if (!turno.controle.signal.aborted) this.d.emitir({ tipo: 'etapas', id: turno.id, etapas: r.etapas });
+      }
+      if (this.d.nuvem && (r.rastro?.length || r.entregas?.length)) {
+        const antes = turno.entregas?.length ?? 0;
+        turno.entregas = somarEntregas(turno.entregas ?? [], r.rastro ?? [], r.entregas);
+        if (turno.entregas.length || antes) this.d.emitir({ tipo: 'entregas', id: turno.id, entregas: turno.entregas });
       }
       if (f.sigilosa && turno.fila) turno.fila.length = 1;
       if (!f.quieta) this.registrar(f, r, turno.origem, 'ok', turno.separado, turno.id);
@@ -1878,7 +1888,7 @@ export class Assistente {
     if (!turno.separado) {
       this.d.conversas?.anotar({
         id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(uso ? { uso } : {}), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
-        ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}),
+        ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}), ...(turno.entregas?.length ? { entregas: turno.entregas } : {}),
       });
     }
   }
