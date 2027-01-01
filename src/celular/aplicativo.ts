@@ -14,6 +14,8 @@ import type { Painel } from '../../nucleo/ferramentas/ajustes';
 import { ferramentasDeCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
+import { Andamento, mexerNoQuadro, quadro } from '../../nucleo/andamento';
+import { ferramentaDeAcompanhar } from '../../nucleo/ferramentas/acompanhar';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -114,6 +116,7 @@ export class AplicativoDoCelular {
   private conferirAvisos: () => void = () => undefined;
   private relogios: Array<ReturnType<typeof setInterval>> = [];
   private readonly versoes: Versoes;
+  private readonly andamento = new Andamento({ mudou: () => this.mandar() });
   // Existem só no PC. Aqui ficam parados, para a tela ler o mesmo retrato.
   private readonly parados = { jogo: new ModoJogo(() => undefined), aprender: new Aprendiz({ listar: async () => [], mudou: () => undefined }), reuniao: new Reuniao({ mudou: () => undefined }), legenda: new Legenda({ mudou: () => undefined, escreveu: () => undefined }) };
 
@@ -125,6 +128,7 @@ export class AplicativoDoCelular {
     this.copias = new CopiasNoAparelho(ponte, deposito, l.sobre.app, () => this.mandar());
     this.conversas = new Conversas(new ConversasNoAparelho(ponte), () => this.cfg.guardarConversas);
     let temporaria = false;
+    this.conversas.eventos.em('apagou', (id) => this.andamento.esquecer(id));
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.mandar(); } });
     this.mao = new MaoDoCelular(ponte, {
       cfg: () => this.cfg, estado: () => this.sobre.mao, lembrar: () => void this.configurar({ usarTela: true }), parar: (t) => this.assistente.interromper(t),
@@ -138,6 +142,7 @@ export class AplicativoDoCelular {
     });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
+      ferramentaDeAcompanhar({ tarefas: () => this.tarefas().filter((t) => t.id !== this.assistente.pedidoDeAgora?.id), mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => false }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -154,7 +159,7 @@ export class AplicativoDoCelular {
       ...(temMao ? [...ferramentasDaMaozinha(this.mao), ...ferramentasDeTela(this.mao).filter((f) => f.nome === 'ver_tela')] : []),
     ]);
     this.assistente = new Assistente({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: async () => null, mudou: () => this.mandar() }, trocouHabilidade: () => this.mandar(),
+      deposito, registro: this.registro, emitir: (m) => { this.anotarNoQuadro(m); this.emitir(m); }, conversas: this.conversas, projetos: { guia: async () => null, mudou: () => this.mandar() }, trocouHabilidade: () => this.mandar(),
       provedor: async (id) => this.criar(id), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
       aparelho: { sistema: l.sobre.sistema, ajuda: ajudaDo(l.sobre), comando: (t, agora) => interpretarAparelho(t, agora, l.sobre.sistema) },
     });
@@ -206,6 +211,12 @@ export class AplicativoDoCelular {
   private async rever(): Promise<void> {
     try { this.sobre = await this.l.ponte.pedir<Sobre>('sobre'); } catch { return; }
     this.mandar();
+  }
+
+  private tarefas() { return quadro(this.retrato()); }
+  private anotarNoQuadro(m: DoServidor): void {
+    const a = this.assistente as Assistente | undefined;
+    if (a) this.andamento.ouvir(m, { cena: 'celular', pedido: a.pedidoDeAgora, parou: a.parou, passageira: a.semCensura || a.temporaria, conversa: this.conversas.aberta?.id, parar: () => a.cancelar() });
   }
 
   /** Longe da tela dele, a resposta chega por notificação e a pergunta traz ele de volta. */
@@ -325,6 +336,7 @@ export class AplicativoDoCelular {
           salvar: (nome, conteudo) => this.l.ponte.pedir('salvar_arquivo', { nome, tipo: 'text/markdown', texto: conteudo }),
         });
       case 'meu_pc': return this.mexerNoPc(m);
+      case 'quadro': return mexerNoQuadro(this.andamento, m, () => this.tarefas());
       case 'habilidade': {
         if (m.fazer === 'soltar') this.assistente.soltarHabilidade();
         const r = mexerNasHabilidades(deposito, m, new Date());
@@ -433,7 +445,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
+      andamento: this.andamento.estado(), projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

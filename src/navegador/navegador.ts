@@ -8,7 +8,7 @@ const fazer = (qual: string, valor?: string | number): void => ponte?.fazer(qual
 const campo = pegar<HTMLInputElement>('endereco');
 let atual = '';
 
-for (const qual of ['voltar', 'avancar', 'recarregar', 'nova', 'parar', 'feito']) pegar(qual).addEventListener('click', () => fazer(qual));
+for (const qual of ['voltar', 'avancar', 'recarregar', 'nova', 'parar', 'assumir', 'feito']) pegar(qual).addEventListener('click', () => fazer(qual));
 pegar('barra').addEventListener('submit', (e) => { e.preventDefault(); if (campo.value.trim()) { fazer('ir', campo.value); campo.blur(); } });
 campo.addEventListener('focus', () => campo.select());
 campo.addEventListener('keydown', (e) => { if (e.key === 'Escape') { campo.value = atual; campo.blur(); } });
@@ -53,6 +53,9 @@ ponte?.aoMudar((m) => {
   campo.parentElement!.classList.toggle('pronto', p.site !== '');
   pegar('usando').hidden = s.usando === null;
   pegar('vez').hidden = !s.vez;
+  pegar('assumir').hidden = s.vez !== '';
+  pegar('vez-titulo').textContent = s.assumido ? 'Com você' : 'Sua vez';
+  pegar('feito').textContent = s.assumido ? 'Devolver' : 'Já fiz';
   // Na vez da pessoa, o Esc é dela: fecha um aviso da página, e não o pedido.
   pegar('parar').querySelector('kbd')!.hidden = s.vez !== '';
   pegar('vez-texto').textContent = pegar('vez-texto').title = s.vez;

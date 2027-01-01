@@ -115,6 +115,8 @@ export interface MexedorDoNavegador extends Mexedor {
   responder(sim: boolean, texto?: string): Promise<void>;
   /** Abre um endereço na aba da frente, ou em outra. Volta quando a página aparece. */
   ir(url: string, outra?: boolean): Promise<void>;
+  /** Quanto tempo, ao todo, ele ficou parado com a pessoa no controle. */
+  esperou?(): number;
 }
 
 /** Só estas teclas existem. Nada de Windows, Alt+F4, Ctrl+W nem atalho que apague ou feche. */

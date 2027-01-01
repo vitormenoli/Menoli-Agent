@@ -24,6 +24,7 @@ import { interpretarLegenda } from './legenda';
 import { interpretarLimites } from './limites';
 import { interpretarMao } from './mao';
 import { interpretarCaptura } from './captura';
+import { interpretarAcompanhar } from './andamento';
 import { interpretarNavegador } from './navegador';
 import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
@@ -343,6 +344,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (daVersao) return daVersao;
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;
+  const acompanhar = interpretarAcompanhar(texto);
+  if (acompanhar) return acompanhar;
   const noMeu = interpretarNavegador(texto);
   if (noMeu) return noMeu;
   const naTela = interpretarMaozinha(texto);

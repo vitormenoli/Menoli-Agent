@@ -333,6 +333,19 @@ O que vocês conversam fica guardado no seu PC, e a janela **Conversas** mostra 
 
 Para não guardar mais nada, diga "para de guardar as conversas" ou desligue em **Configurações > Memória**, onde também fica o botão que apaga todas.
 
+### Acompanhar
+
+O botão do quadro, no alto da tela, abre ao lado da conversa o que ele está fazendo. Também dá para dizer "o que você está fazendo agora?" ou "abre a tela de acompanhar". O número no botão é quantas tarefas estão abertas, e ele muda de cor quando alguma espera você.
+
+Cada tarefa aparece em um destes grupos: **Esperando você**, **Em andamento**, **Em análise**, **Concluídas**, **Com erro** e **Canceladas**. Entram os seus pedidos, os [agentes](#seus-agentes), os comandos do terminal, o que está [em segundo plano](#mais-de-uma-conversa-ao-mesmo-tempo) e o que veio do celular ou do comando `menoli`.
+
+- **Em análise** é o que um agente terminou e você ainda não olhou, ou o que ele está conferindo antes de entregar. **Já olhei** tira dali.
+- **Parar** encerra só aquela tarefa. **Ver o resultado** e **Abrir a conversa** aparecem quando ela termina.
+- Conversa rápida, de uma resposta só, não vira tarefa. A conversa temporária não fica no quadro.
+- As 40 últimas que terminaram ficam ali até você fechar o Menoli ou clicar em **Limpar o que terminou**.
+
+A aba **Navegador** mostra ao vivo o [navegador dele](#navegador-do-menoli), e é por ela que você assume o controle.
+
 ### Etapas de um pedido comprido
 
 Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".
@@ -760,6 +773,8 @@ No aplicativo para Windows, Mac e Linux, ele tem um navegador só dele. Diga o q
 - **Precisa de uma IA ligada.** Com uma que entende imagens ele também vê a foto da página. Com as outras, ele trabalha pelo texto e pelos botões.
 - **Os seus logins não estão lá.** Ele não usa nada do Chrome nem do Edge. Se quiser que ele use uma conta sua, diga "abre o seu navegador" e entre nela. Ela fica guardada até você usar **Sair das contas e limpar**, em **Configurações**, na aba **Tela**.
 - **Sua vez.** Para entrar em uma conta, resolver um captcha ou escolher um arquivo, uma faixa amarela diz o que falta. Faça na própria janela e clique em **Já fiz**: ele continua dali.
+- **Ver ao vivo.** Em [Acompanhar](#acompanhar), a aba **Navegador** mostra a página enquanto ele trabalha, sem você procurar a janela.
+- **Assumir e devolver.** A qualquer momento, clique em **Assumir** ou diga "deixa comigo". Ele termina o gesto em que está, para e não olha a página enquanto ela é sua, nem o que você digitar. Mexa pela imagem ou pela janela. Depois, **Devolver** ou "pode continuar": ele olha de novo e segue de onde você deixou, sem desfazer o que você fez.
 - **Parar.** O botão **Parar** da janela, Esc dentro dela, fechar a janela ou dizer "para".
 - **Pergunta sempre** antes de comprar, dar permissão e mexer com uma conta, e antes de abrir um endereço que nem você nem a página mostraram. Apagar, enviar e publicar também perguntam, com as mesmas regras de [Usar a tela por você](#usar-a-tela-por-você). Se você disser não e a IA insistir na mesma coisa, ele encerra o trabalho em vez de repetir o cartão.
 - **Nunca** escreve senha, cartão ou código, não resolve captcha, não baixa arquivo e não lê página de banco, de pagamento ou de cofre de senhas.

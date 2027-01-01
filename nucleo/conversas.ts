@@ -131,7 +131,7 @@ function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; po
 export interface Par { uso?: Uso; /** O mesmo nome que o pedido tem na tela. */ id?: string; voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; entregas?: readonly Entrega[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
 
 /** O que as conversas abertas ao mesmo tempo dividem: a lista e a vez de mexer no disco. */
-interface Comum { eventos: Eventos<{ mudou: null }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
+interface Comum { eventos: Eventos<{ mudou: null; apagou: string }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
 
 /** O histórico: cada conversa em um arquivo, só neste aparelho. A que está aberta também fica na memória. */
 export class Conversas {
@@ -141,7 +141,7 @@ export class Conversas {
   /** `ligado`: a pessoa quer que as conversas fiquem guardadas. */
   constructor(private readonly onde: Prateleira, private readonly ligado: () => boolean, private readonly comum: Comum = { eventos: new Eventos(), resumos: null, lendo: null, fila: Promise.resolve(), todas: new Set() }) { comum.todas.add(this); }
 
-  get eventos(): Eventos<{ mudou: null }> { return this.comum.eventos; }
+  get eventos(): Eventos<{ mudou: null; apagou: string }> { return this.comum.eventos; }
   /** Outra conversa aberta ao mesmo tempo, como a de um terminal, no mesmo histórico. */
   irma(): Conversas { return new Conversas(this.onde, this.ligado, this.comum); }
   /** O terminal fechou: a conversa dele continua no disco. */
@@ -225,6 +225,7 @@ export class Conversas {
   }
   private async sumir(id: string): Promise<void> {
     this.comum.resumos?.delete(id);
+    this.eventos.emitir('apagou', id);
     await this.naVez(() => this.onde.apagar(id));
   }
 
