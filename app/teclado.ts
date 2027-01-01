@@ -24,6 +24,8 @@ export interface OpcoesDoTeclado extends ColaDoTerminal {
   /** Ctrl+C, ou Esc quando não é a vez de escrever um pedido. `escrevia`: havia um texto no campo, que foi apagado. */
   interromper(onde: 'pedido' | 'pergunta' | 'trabalho', escrevia: boolean): void;
   fechar(): void;
+  /** Uma linha escrita enquanto eu trabalho. Verdadeiro: já foi atendida, e não entra na fila. */
+  naHora?(linha: string): boolean;
   /** Ctrl+V ou Alt+V: a linha já mostra a marca da imagem `n`, e falta buscar. */
   imagem(n: number): void;
   /** O que aparece antes do que é digitado enquanto eu trabalho. */
@@ -262,7 +264,7 @@ export class Teclado {
     if (!this.espera) {
       // O que foi para a fila sai dali e aparece de novo na vez dele.
       if (this.visivel) { this.apagar(this.ondeTermina(this.r.getPrompt() + l).rows + 1); this.visivel = false; this.soltarGuardado(); }
-      if (l.trim()) this.fila.push(l);
+      if (l.trim() && !this.o.naHora?.(l)) this.fila.push(l);
       return this.conferir();
     }
     this.visivel = false;

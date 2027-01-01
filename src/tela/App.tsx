@@ -9,8 +9,10 @@ import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { Voltar } from './Voltar';
 import { Escolha } from './Escolha';
+import { FALTOU_A_PERGUNTA, pedidoRapido, SEM_ANEXO } from '../../nucleo/rapida';
+import { QuadroDaRapida } from './Rapida';
 import { DiferencaNaTela, JanelaDeMudancas, VerMudancas } from './Mudancas';
-import { acao, aprovarPlano, configurar, conversaNova, dizer, enviar, estadoVisual, mudarPlano, recado, useEstado, type Enviado, type Janela } from '../estado';
+import { acao, aprovarPlano, configurar, conversaNova, dizer, enviar, estadoVisual, mudarPlano, perguntarRapido, recado, useEstado, type Enviado, type Janela } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
@@ -308,6 +310,12 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   /** Escrever não interrompe: o pedido novo espera a vez dele. Falar por cima continua interrompendo. */
   const mandarOuEsperar = (escrito: string, junto: string[] = [], vistos: Enviado[] = []): boolean => {
     const s = useEstado.getState();
+    const rapida = s.retrato?.aparelho === undefined ? pedidoRapido(escrito) : null;
+    if (rapida !== null) {
+      if (junto.length || vistos.length || !rapida) { setAviso(rapida ? SEM_ANEXO : FALTOU_A_PERGUNTA); return false; }
+      perguntarRapido(rapida);
+      return true;
+    }
     if (!trabalhando(s) || s.leitura) { pedir(escrito, junto, vistos); return true; }
     if (!junto.length && !vistos.length && ordemDeFala(escrito) === 'parar') { voz.interromper(); return true; }
     if (!junto.length && !vistos.length && pedeSegundoPlano(escrito)) { voz.paraOFundo(); return true; }
@@ -568,6 +576,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {janela === 'conversa' && <JanelaDeConversas />}
       {janela === 'teclado' && <JanelaDoTeclado />}
       <JanelaDeMudancas />
+      <QuadroDaRapida />
       {roteiro && <Teleprompter />}
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />
