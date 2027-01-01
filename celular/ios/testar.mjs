@@ -77,7 +77,6 @@ const semErros = async () => igual(await js(ERROS), []);
 try { simctl('uninstall', eu.udid, APP); } catch { /* não estava lá */ }
 simctl('install', eu.udid, resolve('celular/ios/saida/simulador/Menoli.app'));
 await abrir();
-prazoDaPagina = 60_000;
 // Sem isto, a pergunta de localização do Mapas aparece por cima do Menoli no meio dos outros testes.
 try { simctl('privacy', eu.udid, 'grant', 'location', 'com.apple.Maps'); } catch (e) { console.log(`Sem liberar a localização do Mapas: ${e.message.split('\n')[0]}`); }
 
@@ -90,6 +89,8 @@ await teste('abre, mostra as boas-vindas e não tem erro na página', async () =
   igual(await js('[isSecureContext, innerWidth > 300, location.href]'), [true, true, 'menoli://localhost/celular.html']);
   await semErros();
 });
+// O iPhone simulado que acabou de ligar ainda trava por mais de um minuto enquanto arruma a casa dele.
+prazoDaPagina = 60_000;
 await enviar({ tipo: 'configurar', config: { primeiraVez: false, cerebro: 'ollama', provedores: { ollama: { url: `${IA}/v1`, modelo: 'teste' } }, voz: { falar: 'desligado' } } });
 
 await teste('conversa com a IA da rede de casa', async () => {

@@ -238,6 +238,8 @@ export type DoCliente =
   | { tipo: 'conversa'; fazer: 'apagar_todas' }
   /** Tira o último pedido, para mandar de novo. `id`: o do pedido, ou vazio logo depois de reabrir uma conversa. */
   | { tipo: 'conversa'; fazer: 'voltar_um'; id: string }
+  /** Abre uma cópia da conversa até aquele pedido. `semEle`: o pedido volta para o campo, para a pessoa mudar. */
+  | { tipo: 'conversa'; fazer: 'continuar_de'; id: string; semEle?: true }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
   /** Com `caminho`, só o que aquele pedido mudou naquele arquivo. */
   | { tipo: 'desfazer'; id: string; caminho?: string }

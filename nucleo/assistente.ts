@@ -391,9 +391,9 @@ export class Assistente {
   }
 
   /** O relatório de um agente entra na conversa como informação, para a IA saber dele no próximo pedido. */
-  contarRelatorio(nome: string, pedido: string, relatorio: string, externo: boolean): void {
+  contarRelatorio(id: string, nome: string, pedido: string, relatorio: string, externo: boolean): void {
     const novas = avisoDeAgente(nome, pedido, relatorio);
-    this.d.conversas?.anotar({ voce: pedido, assistente: relatorio, quando: this.agora(), externo, agente: nome });
+    this.d.conversas?.anotar({ id, voce: pedido, assistente: relatorio, quando: this.agora(), externo, agente: nome });
     if (this.normal) { this.normal.historico.push(...novas); this.normal.temExterno ||= externo; return; }
     this.historico.push(...novas);
     if (externo) this.temExterno = true;
@@ -601,7 +601,7 @@ export class Assistente {
     const c = await conversas.ver(id);
     if (!c || this.semCensura) return null;
     this.esquecerConversa(false);
-    await conversas.abrir(id);
+    conversas.seguir(c);
     this.historico = paraAIa(c, FICAM);
     this.antigas = apertar(emLinhasCurtas(paraAIa({ ...c, falas: c.falas.slice(0, -2 * FICAM) }, c.falas.length)), MAX_ANTIGAS);
     this.temExterno = c.externo === true;
@@ -625,6 +625,18 @@ export class Assistente {
     const [, resposta] = this.historico.splice(onde, 2);
     this.jaFeito = resposta?.papel === 'assistente' ? resposta.feito ?? [] : [];
     if (!this.semCensura) this.d.conversas?.tirarUltimo();
+  }
+
+  /** Segue de um pedido antigo em uma cópia da conversa: a inteira continua no histórico. `semEle`: a pessoa vai pedir de outro jeito. */
+  async continuarDe(pedido: string, semEle: boolean): Promise<void> {
+    if (this.semCensura) throw new ErroFerramenta('O modo sem censura não guarda a conversa, então não dá para voltar nela.');
+    const temporaria = this.temporaria;
+    const id = this.d.conversas?.ramificar(pedido, semEle) ?? null;
+    if (id === null) throw new ErroFerramenta('Essa mensagem não entrou na conversa guardada, então não dá para continuar dela.');
+    this.cancelar();
+    if (id) { await this.retomar(id); return; }
+    this.novaConversa(temporaria);
+    this.d.emitir({ tipo: 'conversa_limpa' });
   }
 
   /** Esta conversa sabe desfazer aquela ação, ou algo daquele pedido? */
@@ -1514,7 +1526,7 @@ export class Assistente {
     }
     if (!turno.separado) {
       this.d.conversas?.anotar({
-        voce: usuario, assistente, quando: this.agora(), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
+        id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
         ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}),
       });
     }

@@ -17,6 +17,8 @@ export type DoTerminal =
   | { tipo: 'abrir'; id: string }
   /** Linha por linha, o que aquele pedido mudou. */
   | { tipo: 'mudancas'; id: string }
+  /** Sem `id`, mostra os pedidos desta conversa. Com ele, volta para antes daquele. `desfazer`: também o que foi feito dali em diante. */
+  | { tipo: 'voltar'; id?: string; desfazer?: true }
   | { tipo: 'agentes' };
 
 /** O resumo do que um pedido mudou em um arquivo. */
@@ -26,7 +28,9 @@ export type ArquivoMudado = Pick<Diferenca, 'caminho' | 'mais' | 'menos' | 'novo
 export interface Continua { titulo: string; ultima: string }
 
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
-export type ParaTerminal = DoServidor | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+/** Um pedido desta conversa. `desfaz`: dá para desfazer algo que ele fez. */
+export interface PedidoFeito { id: string; texto: string; desfaz?: true }
+export type ParaTerminal = DoServidor | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
@@ -43,13 +47,15 @@ export const AJUDA = `Uso:
   menoli --versao            mostra a versão
 
 A pasta em que você está vira a pasta de trabalho do pedido.
-O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /iniciar, /revisar, /pesquisar, /mudancas, /desfazer, /projeto, /agentes, /ajuda e /sair.
+O aplicativo Menoli precisa estar aberto. Na conversa: /nova, /conversas, /temporaria, /planejar, /pensar, /iniciar, /revisar, /pesquisar, /mudancas, /desfazer, /voltar, /projeto, /agentes, /ajuda e /sair.
 /planejar e o pedido mostram o plano sem mexer em nada. /pensar e o pedido fazem a IA pensar com calma antes de responder.
 /iniciar olha o projeto e escreve o AGENTS.md dele. /revisar procura erros no que mudou, sem mexer: aceita "/revisar o último commit" e "/revisar a branch".
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
 /conversas mostra as desta pasta. "/conversas todas" e "/conversas nota fiscal" procuram em todas. Depois é só escrever o número.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.
 /mudancas mostra, linha por linha, o que o último pedido mudou nos arquivos. /desfazer volta tudo.
+/voltar mostra os seus pedidos e volta para antes do que você escolher, com ou sem o que eu mudei depois. A conversa inteira continua no histórico.
+!comando roda aqui mesmo, sem passar por mim, como em: !npm test. Eu leio o que apareceu no seu próximo pedido.
 /projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
 
 export function lerArgumentos(args: readonly string[]): Uso {

@@ -212,7 +212,7 @@ describe('pela conversa e pelos cliques', () => {
     await espera(() => m.fim.length === 1);
     expect(c.cartao()).toBeUndefined();
     expect(m.agentes.trabalhos[0]!.pedido).toBe('olhar o site');
-    c.a.contarRelatorio('Revisor', 'olhar o site', m.fim[0]!.t.resultado!, true);
+    c.a.contarRelatorio('r1', 'Revisor', 'olhar o site', m.fim[0]!.t.resultado!, true);
     await c.a.falar('2', 'e o que você acha disso tudo que ele falou?');
     expect(JSON.stringify(vistos.at(-1)!.mensagens)).toContain('Tudo certo no site.');
     expect(c.a.leuDeFora).toBe(true);
