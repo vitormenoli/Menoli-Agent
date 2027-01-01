@@ -14,6 +14,7 @@ import type { Regra } from './regras';
 import type { Ronda } from './ronda';
 import type { Presenca } from './fora';
 import type { JaSugeridos } from './repete';
+import type { SessaoDeFoco } from './foco';
 import type { Adiantar, Adianto } from './adiantar';
 import type { Sozinho } from './sozinho';
 import type { Caderno } from './cadernos';
@@ -301,6 +302,8 @@ export interface Dados {
   presenca: Presenca;
   /** O que ele já sugeriu virar rotina, só por código. */
   repete: JaSugeridos;
+  /** O modo foco que está valendo. */
+  foco: SessaoDeFoco | null;
   /** Números que a pessoa anota: gastos, peso, quilômetros. */
   cadernos: Caderno[];
   /** As telas que ela montou, com o que quer ver sempre. */

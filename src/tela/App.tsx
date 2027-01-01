@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties } from 'react';
 import { citar, enterManda, lerColagem, MAX_ANEXOS, MAX_ESCRITO, trechoCitado } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
 import { pedeSegundoPlano } from '../../nucleo/palco';
 import { comecoParecido, ordemDeFala } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
+import { falarHora } from '../../nucleo/foco';
 import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { Voltar } from './Voltar';
@@ -246,6 +247,22 @@ function FaixaJogo() {
     <div className="gravando jogando" role="region" aria-label="Modo jogo">
       <span><b>Modo jogo</b> {jogo.avisos ? `${jogo.avisos === 1 ? '1 aviso guardado' : `${jogo.avisos} avisos guardados`}` : jogo.porque === 'tela_cheia' ? 'Vi um jogo em tela cheia' : 'Me chame pelo nome'}</span>
       <button onClick={() => dizer('sai do modo jogo')}>Sair</button>
+    </div>
+  );
+}
+
+function FaixaFoco() {
+  const foco = useEstado((s) => s.retrato?.foco);
+  const [agora, setAgora] = useState(() => Date.now());
+  const ligado = Boolean(foco);
+  useEffect(() => { if (!ligado) return; setAgora(Date.now()); const t = setInterval(() => setAgora(Date.now()), 5000); return () => clearInterval(t); }, [ligado, foco?.ate]);
+  if (!foco) return null;
+  const inicio = Date.parse(foco.desde), fim = Date.parse(foco.ate), falta = Math.max(0, Math.ceil((fim - agora) / 60_000));
+  return (
+    <div className="gravando em-foco" role="region" aria-label="Modo foco" style={{ '--feito': Math.min(1, Math.max(0, (agora - inicio) / (fim - inicio))) } as CSSProperties}>
+      <span><b>Foco</b>{foco.assunto && <em>{foco.assunto}</em>}<time>{falta === 1 ? 'falta 1 min' : falta < 60 ? `faltam ${falta} min` : `até ${falarHora(foco.ate)}`}</time>{foco.avisos > 0 && <small>{foco.avisos === 1 ? '1 aviso guardado' : `${foco.avisos} avisos guardados`}</small>}</span>
+      <button title="Mais 10 minutos" onClick={() => acao('foco', { fazer: 'mais', minutos: 10 })}>+10 min</button>
+      <button onClick={() => dizer('sai do foco')}>Encerrar</button>
     </div>
   );
 }
@@ -600,7 +617,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
           )}
           {!retrato.config.primeiraVez && <><FaixaDaVersao /><FaixaDeFora /><FaixaDoRepetido /></>}
           <FaixaChamada voz={voz} /><ResumoDaChamada />
-          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
+          <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaFoco /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>
           {atelie ? <Estudio ver={atelie} /> : acompanhar ? <Acompanhar ver={acompanhar} /> : previa && <PreviaAoLado p={previa} />}

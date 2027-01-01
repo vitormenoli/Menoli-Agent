@@ -6,12 +6,12 @@ const NUMEROS: Record<string, number> = {
   onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18,
   dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60,
 };
-const NUM = `(\\d{1,3}|${Object.keys(NUMEROS).sort((a, b) => b.length - a.length).join('|')})`;
+export const NUM = `(\\d{1,3}|${Object.keys(NUMEROS).sort((a, b) => b.length - a.length).join('|')})`;
 const DIAS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 
 export const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-const paraNumero = (t: string) => (/^\d+$/.test(t) ? Number(t) : NUMEROS[t] ?? NaN);
+export const paraNumero = (t: string) => (/^\d+$/.test(t) ? Number(t) : NUMEROS[t] ?? NaN);
 
 /** O próximo dia que bate com o que a pessoa disse. Nulo para 31 de fevereiro. Sem mês, vale o próximo mês que tem esse dia. */
 function proximaData(agora: Date, dia: number, mes?: number, ano?: number): Date | null {

@@ -557,9 +557,11 @@ function itensDaLista(entrada: string): Pedido[] | null {
   const n = normalizar(texto);
   if (/\b(?:arquivo|pasta|planilha|excel|word|pdf|txt|documento|notion|e me|depois|lembr\w+|avis\w+)\b|[.?!;\n]/.test(n)) return null;
   const nova = /^(?:cri[ae]|faz|faca|mont[ae]) (?:uma |a |minha )?lista de (compras|tarefas)(?: com|:|,) /.exec(n);
-  const poe = nova ? null : /^(?:coloc[ae]|coloque|adicion[ae]|bot[ae]|poe|inclui|inclua|acrescent[ae]) (.+) n?a (?:minha )?lista de (compras|tarefas)$/.exec(n);
+  const poe = nova ? null : /^(?:coloc[ae]|coloque|adicion[ae]|bot[ae]|poe|inclui|inclua|acrescent[ae]) (.+) n?a (?:minha )?lista(?: de (compras|tarefas))?$/.exec(n);
   const ditos = nova ? texto.slice(nova[0].length) : poe ? texto.slice(n.indexOf(poe[1]!, poe[0].indexOf(' ')), n.indexOf(poe[1]!, poe[0].indexOf(' ')) + poe[1]!.length) : '';
   if (!ditos) return null;
+  // "Coloca isso na lista", "coloca a Ana na lista": sem dizer qual lista, só vale o que é claramente um item solto.
+  if (poe && !poe[2] && (/\b(?:iss[oa]|ess[ea]s?|est[ea]s?|aquilo|aquel[ea]s?|el[ea]s?|me|tu[dt]o|contatos?|convidad\w+|e-?mails?|numeros?|videos?|musicas?)\b/.test(normalizar(ditos)) || /(?:^|\s)(?:[oa]s?\s+)?\p{Lu}/u.test(ditos) || ditos.split(' ').length > 8)) return null;
   const compras = (nova?.[1] ?? poe?.[2]) === 'compras';
   // "Com o que falta para um bolo", "com ideias de presente": quem escolhe os itens é a IA.
   if (/\b(?:tudo|o que|ingredientes?|itens|coisas|produtos|ideias|sugest\w+|exemplos?|passos|etapas)\b/.test(normalizar(ditos)) || (compras && /\b(?:para|pra|pro) (?:um|uma|o|a|fazer|\d)\b/.test(normalizar(ditos)))) return null;

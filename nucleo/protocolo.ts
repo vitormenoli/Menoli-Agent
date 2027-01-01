@@ -10,6 +10,7 @@ import type { Objetivo } from './objetivos';
 import type { Pessoa } from './pessoas';
 import type { Regra, TipoDeRegra } from './regras';
 import type { Repetido } from './repete';
+import type { FocoNaTela } from './foco';
 import type { Ronda } from './ronda';
 import type { Espera, Sozinho } from './sozinho';
 import type { PaineisNaTela, PainelVisto } from './paineis';
@@ -163,6 +164,8 @@ export interface Retrato {
   fora?: { desde: string; ate: string };
   /** Um pedido que se repete e pode virar rotina, até a pessoa responder. */
   repetido?: Repetido;
+  /** O modo foco que está valendo. */
+  foco?: FocoNaTela;
   /** Trabalhar na lista da pessoa. Sem isto, este aparelho não faz. */
   adiantar?: { ligado: boolean; fazendo: string; fila: readonly string[] } | undefined;
   /** A pausa no que ele começa sozinho, e por que ele espera agora. Sem isto, este aparelho só faz o que pedem. */

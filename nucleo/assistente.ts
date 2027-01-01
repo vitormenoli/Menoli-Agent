@@ -51,6 +51,7 @@ import { interpretarAdiantar } from './adiantar';
 import { emFolga, interpretarSozinho } from './sozinho';
 import { interpretarCaderno } from './cadernos';
 import { interpretarPainel } from './paineis';
+import { interpretarFoco } from './foco';
 import { interpretarMiniapp } from './miniapps';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -335,6 +336,8 @@ export class Assistente {
     }
     const miniapp = this.d.registro.obter('miniapp') ? interpretarMiniapp(texto, this.d.deposito.ler().miniapps) : null;
     if (miniapp) return [miniapp];
+    const { foco, cadernos } = this.d.deposito.ler(), focar = this.d.registro.obter('foco') ? interpretarFoco(texto, this.agora(), foco !== null, cadernos) : null;
+    if (focar) return [focar];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
@@ -1051,7 +1054,7 @@ export class Assistente {
   }
 
   private avisar(titulo: string, texto: string, tom: 'info' | 'ok' | 'erro', falar = false): void {
-    this.d.emitir({ tipo: 'aviso', titulo, texto, tom, falar, ...(titulo === 'Lembrete' ? { urgente: true as const } : {}) });
+    this.d.emitir({ tipo: 'aviso', titulo, texto, tom, falar, ...(titulo === 'Lembrete' || titulo === 'Compromisso' ? { urgente: true as const } : {}) });
   }
 
   private async porRegra(turno: Turno, texto: string, pedidos: Pedido[]): Promise<void> {
