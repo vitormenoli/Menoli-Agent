@@ -1,3 +1,4 @@
+import type { GuardaDeAcoes } from './acoesFeitas';
 import { Assistente, type Dependencias } from './assistente';
 import { acessoTotal } from './autonomo';
 import { Deposito } from './deposito';
@@ -146,6 +147,7 @@ export class DepositoComOutraIa extends Deposito {
   constructor(private readonly base: Deposito, private readonly agente: () => Pick<Agente, 'cerebro' | 'modelo'> | undefined) { super(undefined, base.lembrancas); }
   override ler(): Readonly<Dados> { const d = this.base.ler(); return { ...d, config: configDoAgente(d.config, this.agente()) }; }
   override mudar(fn: (d: Dados) => void): void { this.base.mudar(fn); }
+  override acoes(): GuardaDeAcoes | undefined { return this.base.acoes(); }
 }
 
 const instrucaoDoAgente = (a: Agente, pasta: string, copia?: CopiaDoProjeto): string => [

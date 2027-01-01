@@ -145,7 +145,7 @@ export function PainelRegistro() {
         </section>
       )}
       <section className="painel cresce">
-        <h2>O que eu fiz</h2>
+        <h2>O que eu fiz{r.historico && <button className="ver-tudo" title="Com busca, mesmo de dias atrás" onClick={() => useEstado.setState({ janela: 'historico', buscaDeAcoes: '', acoes: null })}>Ver tudo</button>}</h2>
         {!r.atividades.length && <p className="nada">Cada ação minha fica anotada aqui, e muitas dá para desfazer.</p>}
         <ul className="registro">
           {r.atividades.slice(0, 20).map((a) => (

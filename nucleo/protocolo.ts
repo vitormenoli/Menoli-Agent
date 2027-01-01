@@ -1,3 +1,4 @@
+import type { PaginaDeAcoes, PedidoDeAcoes } from './acoesFeitas';
 import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
@@ -123,6 +124,8 @@ export interface Retrato {
   rotinas: Rotina[];
   habilidades: HabilidadesNaTela;
   atividades: Atividade[];
+  /** Existe o histórico em disco do que ele fez. */
+  historico?: true;
   servicos: Servico[];
   /** Os agentes que a pessoa criou e o que cada um fez desde que o app abriu. */
   projetos: Projeto[];
@@ -261,6 +264,10 @@ export type DoCliente =
   | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }
   /** O histórico. Sem busca, vêm as mais novas. */
   | { tipo: 'conversas'; busca: string; projeto?: string }
+  /** O histórico do que ele fez. `exportar` leva tudo que a busca acha, em uma planilha. */
+  | { tipo: 'acoes'; fazer: 'procurar' | 'exportar'; pedido: PedidoDeAcoes }
+  /** Só sai do segundo clique, que diz que não tem volta. */
+  | { tipo: 'acoes'; fazer: 'apagar_tudo' }
   | { tipo: 'conversa'; fazer: 'abrir' | 'apagar' | 'fixar' | 'soltar'; id: string }
   | { tipo: 'conversa'; fazer: 'renomear'; id: string; titulo: string }
   /** Salvar em um arquivo de texto. */
@@ -388,6 +395,8 @@ export type DoServidor =
   | { tipo: 'conversas_mudaram' }
   /** Abre o histórico na tela, já com a busca. */
   | { tipo: 'mostrar_conversas'; busca: string }
+  | { tipo: 'acoes'; pedido: PedidoDeAcoes; pagina: PaginaDeAcoes }
+  | { tipo: 'mostrar_acoes'; busca: string }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
   | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** É o vídeo cru do Estúdio: a página devolve ele em MP4. */ emMp4?: true; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
   | { tipo: 'soltar_midia'; id: string }

@@ -32,6 +32,7 @@ import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas, Temporaria } from './Conversas';
+import { JanelaDoHistorico } from './Historico';
 import { Fila, MenuDoCampo, NoFundo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opcoes, Opinioes, Recados, Veu } from './Pecas';
 import { useSeguir } from './seguir';
@@ -594,6 +595,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       )}
       {janela === 'config' && <Configuracoes />}
       {janela === 'conversa' && <JanelaDeConversas />}
+      {janela === 'historico' && <JanelaDoHistorico />}
       {janela === 'teclado' && <JanelaDoTeclado />}
       <JanelaDeMudancas />
       <QuadroDaRapida />

@@ -79,6 +79,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:voce|vc|menoli|seu|sua)\b.*\b(?:diagnostico|funcionando|configurad[oa])\b|\b(?:diagnostico|funcionando|configurad[oa])\b.*\b(?:voce|vc|menoli|em ti)\b/, 'diagnostico_menoli'],
   [/\bo que (?:mais )?(?:eu )?(?:falta|tenho|preciso|devo)\b.*\bfazer\b/, 'listar_tarefas meu_dia'],
   [/\bquando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)\b|\b(?:sempre que|toda vez que)\b/, 'salvar_rotina'],
+  [/\bo que (?:e que )?(?:voce|vc) (?:ja )?(?:fez|mexeu|mudou)\b/, 'ver_acoes'],
   [/\bo que (?:e que )?eu (?:fiz|(?:es)?tava fazendo)\b|\bde que horas? a(?:te)? que horas?\b/, 'o_que_eu_fiz onde_parei'],
   [/\b(?:pede|peca|manda) (?:pr[oa]|para [oa]|a[o]?) (?:claude|codex|agente)\b/, 'mandar_agente'],
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],

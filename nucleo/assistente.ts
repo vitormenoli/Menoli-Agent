@@ -11,6 +11,7 @@ import { interpretarReuniao } from './reuniao';
 import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
+import { juntarOnde, limparResumo } from './acoesFeitas';
 import { falarAchados, naoDitos, sigiloNosArgs } from './conferirSaida';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { Rastro } from './lembrancas';
@@ -840,6 +841,7 @@ export class Assistente {
     try { texto = await fn(); } catch (e) { this.desfazeres.set(a.id, fn); throw e; }
     this.mudados.delete(a.id);
     this.d.deposito.mudar(() => { a.podeDesfazer = false; a.resultado = 'desfeita'; });
+    this.d.deposito.acoes()?.desfez(a.id, this.agora().toISOString());
     // Pedido com palavras já entra na conversa. O clique, não.
     if (!this.turno && this.historico.length) this.desfeitas = [...this.desfeitas, `${a.titulo}: ${a.resumo}`].slice(-12);
     return texto;
@@ -1422,6 +1424,8 @@ export class Assistente {
 
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
   private async conferirEUsar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
+    // Sem o histórico em disco, como no celular e na demonstração, ele conta o que criou.
+    if (nome === 'ver_acoes' && !this.d.registro.obter(nome)) { nome = 'ver_criados'; cru = {}; }
     const f = this.d.registro.obter(nome);
     if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? (this.d.nuvem && SO_COM_O_PC) ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (this.d.noFundo?.() && soNaFrente(f)) return { texto: ESTA_NO_FUNDO, erro: true };
@@ -1856,10 +1860,23 @@ export class Assistente {
     });
   }
 
+  /** Fica depois de fechar o app. O que ele leu e o que foi dito não vão: só o nome da ação e o resumo que a ferramenta escreveu. */
+  private anotarNoDisco(id: string, f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean): void {
+    const lido = f.soLeitura || r.externo || f.sigilosa;
+    this.d.deposito.acoes()?.anotar({
+      id, quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo, origem, resultado,
+      resumo: separado ? 'No modo sem censura' : this.temporaria ? 'Em uma conversa temporária' : limparResumo(r.resumo ?? (lido && resultado === 'ok' ? '' : r.texto)),
+      ...(f.soLeitura ? { consulta: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}), ...(this.d.remoto ? { celular: true as const } : {}),
+      ...(separado || this.temporaria ? {} : juntarOnde(r.rastro)),
+    });
+  }
+
   private registrar(f: Ferramenta, r: Resultado, origem: Origem, resultado: Atividade['resultado'], separado: boolean, pedido?: string): void {
+    const id = novoId();
+    this.anotarNoDisco(id, f, r, origem, resultado, separado);
     if (f.soLeitura && resultado === 'ok') return;
     const a: Atividade = {
-      id: novoId(), quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
+      id, quando: this.agora().toISOString(), ferramenta: f.nome, titulo: f.titulo,
       // A conversa do modo não fica gravada no registro.
       resumo: separado ? 'No modo sem censura' : (r.resumo ?? r.texto).slice(0, 200), origem, resultado, podeDesfazer: Boolean(r.desfazer) && resultado === 'ok',
       ...(pedido ? { pedido } : {}), ...(this.d.remoto ? { celular: true as const } : {}), ...(this.d.agente ? { agente: this.d.agente.nome() } : {}),
