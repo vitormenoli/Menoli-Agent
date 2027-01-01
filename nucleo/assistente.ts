@@ -1098,9 +1098,10 @@ export class Assistente {
     if (como === 'cumprida') return { fim: `**Meta cumprida** ${contar()}.${emFrase(porque)}` };
     const falta = porque ? ` Falta: ${porque}` : '';
     if (como === 'pessoa') return { fim: `**Parei a meta porque depende de você.**${emFrase(porque)}` };
+    // Depois de um não, ele pode ter seguido por outro caminho até o fim do prazo: o motivo de parar é o tempo.
+    if (acabouOTempo(meta, this.agora().getTime())) return { fim: `**Parei a meta:** acabou o tempo, ${contar()}.${v.recusou ? ' Um cartão também ficou sem a sua permissão.' : ''}${falta}` };
     // O cartão de permissão ficou sem resposta ou levou um não: insistir seria teimar.
     if (v.recusou) return { fim: `**Parei a meta:** ficou faltando a sua permissão.${falta}` };
-    if (acabouOTempo(meta, this.agora().getTime())) return { fim: `**Parei a meta:** acabou o tempo, ${contar()}.${falta}` };
     if (meta.volta >= MAX_VOLTAS) return { fim: `**Parei a meta** depois de ${MAX_VOLTAS} voltas.${falta}` };
     if (meta.paradas >= MAX_PARADAS) return { fim: `**Parei a meta:** tentei ${MAX_PARADAS} vezes sem conseguir avançar.${falta}` };
     meta.volta++;
