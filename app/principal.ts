@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { TECLAS, type ConfigTeclas, type EstadoDasTeclas } from '../nucleo/teclas';
+import { AvisosDoSistema } from './avisos';
 import { Barra } from './barra';
 import { InicioLinux } from './inicio';
 import { Gravador } from './gravador';
@@ -39,6 +40,7 @@ let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
 let vendoTela = false;
+const avisos = new AvisosDoSistema({ grande: () => janela, respostaAVista: () => barra?.aVista === true || mini?.aVista === true, mostrar: () => mostrar() });
 const minha = new MinhaJanela({ janela: () => janela, mostrar: () => mostrar(), guardada: () => mini !== null && mini.modo !== 'grande', miniOutroMonitor: () => mini?.outroMonitor() ?? false });
 /** O som do PC só é entregue uma vez por clique em Começar, na reunião ou na legenda. Fora disso, é negado. */
 let somDoPcAte = 0;
@@ -179,6 +181,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'teclas') valerTeclas(m.m as ConfigTeclas);
       else if (m.tipo === 'teclas-livres') p.postMessage({ tipo: 'teclas-livres', n: m.n, sim: livres(String(m.m)) });
       else if (m.tipo === 'barra') barra?.abrir();
+      else if (m.tipo === 'notificar') avisos.receber(m.m);
       else if (m.tipo === 'pdf') void imprimir(String(m.m)).then((pdf) => p.postMessage({ tipo: 'pdf-pronto', n: m.n, m: pdf }));
       else if (m.tipo === 'copiar-imagem') {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
@@ -230,6 +233,7 @@ function criarJanela(url: string): void {
   j.webContents.on('before-input-event', (e, i) => { if (i.key === 'F11' && i.type === 'keyDown' && !i.isAutoRepeat) { e.preventDefault(); minha.alternar(); } });
   const avisar = () => j.webContents.send('janela', j.isVisible() && !j.isMinimized());
   for (const e of ['show', 'hide', 'minimize', 'restore'] as const) j.on(e as 'show', avisar);
+  j.on('focus', () => { j.flashFrame(false); avisos.limpar(); });
   j.webContents.on('did-finish-load', () => { avisar(); contarModo(); });
   // Página nova ou caída: a legenda que estava na tela era da antiga.
   j.webContents.on('did-navigate', () => legenda?.contar(null));

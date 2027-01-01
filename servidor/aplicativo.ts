@@ -63,7 +63,7 @@ import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
 import { MaoDoPc } from './mao';
 import { GravadorDaTela } from './gravador';
 import { ImpressoraDoPc, type TirarPrint } from './print';
-import { WebcamDoPc } from './webcam';
+import { gravadorAberto, WebcamDoPc } from './webcam';
 import { MaozinhaDoPc } from './maozinha';
 import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
@@ -72,6 +72,7 @@ import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { escolherJanelas, ferramentasDeJanelas, nomeDaJanela, type Janelas } from '../nucleo/ferramentas/janelas';
 import type { AcaoDaMinhaJanela, RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import type { ConfigTeclas, EstadoDasTeclas } from '../nucleo/teclas';
+import { Avisos, semTexto, type ParaAvisar } from '../nucleo/avisos';
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
 import { ferramentasDeConsulta } from '../nucleo/ferramentas/consultas';
@@ -206,6 +207,8 @@ export interface Opcoes {
   minhaJanela?: (acao: AcaoDaMinhaJanela) => Promise<RespostaDaMinhaJanela>;
   /** Os atalhos do computador inteiro e a barra rápida. Só o aplicativo sabe. */
   teclas?: { valer(t: ConfigTeclas): void; livres(teclas: string): Promise<boolean>; barra(): void };
+  /** Notificação do sistema. Só o aplicativo mostra, e só com a janela fora da frente. */
+  notificar?: (a: ParaAvisar) => void;
   /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
   tirarPrint?: TirarPrint;
   pastaWeb: string;
@@ -242,6 +245,8 @@ const ESPERA_FRIA_MS = 3000;
 /** Sem som do Google até aqui, a voz do PC assume. */
 const ESPERA_GOOGLE_MS = 8000;
 const GOOGLE_PARADO_MS = 5 * 60_000;
+/** A notificação chama a pessoa de volta: dois minutos era pouco para quem está em outro programa. */
+const ESPERA_O_SIM = 10 * 60_000;
 const MAX_AUDIO = 12 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
@@ -326,6 +331,8 @@ export class Aplicativo {
   private readonly vigiaDoEscritorio = new VigiaDoEscritorio();
   private olhandoEscritorio = false;
   private teclas: EstadoDasTeclas | null = null;
+  private readonly avisos = new Avisos();
+  private notificando: Promise<void> = Promise.resolve();
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
   private agentes: Retrato['agentes'] = [];
@@ -574,7 +581,7 @@ export class Aplicativo {
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m), conversas: this.conversas, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
       mexeuEm: (rastro, pedido) => void this.mostrarPaginas(rastro, pedido), prontos: this.conectores.prontos(),
-      jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(),
+      jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(), prazoConfirmacaoMs: ESPERA_O_SIM,
       aprendendo: () => this.aprendiz.estado().etapa,
       emReuniao: () => this.reuniao.reuniao.ligada,
       nomesPrivados: nomesDestePc(),
@@ -619,7 +626,7 @@ export class Aplicativo {
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
       assistente: (emitir, pasta, conversas) => new Assistente({
         deposito, registro: this.registro, emitir, terminal: { pasta }, prontos: this.conectores.prontos(), conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
-        nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id),
+        nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), provedor: async (id) => this.criar(id), prazoConfirmacaoMs: ESPERA_O_SIM,
       }),
     });
     this.celular = new Celular({
@@ -1746,7 +1753,23 @@ export class Aplicativo {
     this.mandarATodos(m);
   }
 
+  /** Com um programa de gravar ou transmitir aberto, o aviso não mostra o que diz. */
+  private notificar(m: DoServidor): void {
+    const c = this.o.deposito.ler().config;
+    const a = this.avisos.ver(m, c, Date.now());
+    if (!a || !this.o.notificar || (!c.notificacoes && !('fechar' in a))) return;
+    // Um por vez: o cartão respondido na hora não pode fechar antes de aparecer.
+    this.notificando = this.notificando.then(() => this.mostrarAviso(a)).catch(() => undefined);
+  }
+
+  private async mostrarAviso(a: ParaAvisar): Promise<void> {
+    if ('fechar' in a) return this.o.notificar?.(a);
+    const gravando = this.gravava || this.gravador.estado().etapa !== 'parado' || gravadorAberto(await (this.o.programas ?? pcDeVerdade.programas)().catch(() => '')) !== null;
+    this.o.notificar?.({ avisar: gravando ? semTexto(a.avisar) : a.avisar });
+  }
+
   private mandarATodos(m: DoServidor): void {
+    this.notificar(m);
     const texto = JSON.stringify(m);
     for (const c of this.clientes) if (c.readyState === c.OPEN) c.send(texto);
   }

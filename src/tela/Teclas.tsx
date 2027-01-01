@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { lerTeclas, nomeDasTeclas, TECLAS, teclasDoEvento, type ConfigTeclas } from '../../nucleo/teclas';
 import { configurar, useEstado } from '../estado';
-import { Campo } from './Pecas';
+import { Campo, Chave } from './Pecas';
 
 const MAC = /Mac/.test(navigator.platform);
 
@@ -38,9 +38,11 @@ function Teclas({ qual, nome, dica }: { qual: keyof ConfigTeclas; nome: string; 
 /** Só no aplicativo do computador. */
 export function AtalhosDoTeclado() {
   const tem = useEstado((s) => s.retrato!.teclas !== null);
+  const notificacoes = useEstado((s) => s.retrato!.config.notificacoes);
   if (!tem) return null;
   return <>
     <Teclas qual="barra" nome="Atalho da barra rápida" dica="Abre um campo para me pedir algo por cima de qualquer programa. Clique aqui e aperte as teclas. Para desligar, aperte Backspace." />
     <Teclas qual="falar" nome="Atalho para falar" dica="Abre o microfone com qualquer programa na frente." />
+    <Chave nome="Notificações" dica="Com a minha janela fora da frente, aviso quando termino algo demorado, preciso do seu sim ou chega um lembrete. Gravando ou transmitindo, o aviso não mostra o que diz." ligada={notificacoes} aoMudar={(sim) => configurar({ notificacoes: sim })} />
   </>;
 }

@@ -80,6 +80,7 @@ export class Mini {
   get corpo(): Pick<EstadoMini, 'forma' | 'pecas' | 'cor'> { const { forma, pecas, cor } = this.estado; return { forma, pecas, cor }; }
 
   get jogo(): boolean { return this.estado.jogo; }
+  get aVista(): boolean { return this.modo === 'mini' && this.j?.isVisible() === true; }
 
   contar(m: unknown): void {
     this.estado = lerEstadoMini(m);

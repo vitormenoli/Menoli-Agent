@@ -47,6 +47,7 @@ export function configPadrao(): Config {
     mao: { ...MAO },
     limites: { ...LIMITES },
     teclas: { ...TECLAS },
+    notificacoes: true,
     jogoSozinho: true,
     qualidade: 'normal',
     voz: {
@@ -192,6 +193,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     mao: { alcance: faixa(mao.alcance, ALCANCE_DA_MAO.min, ALCANCE_DA_MAO.max, atual.mao.alcance), camera: Math.round(faixa(mao.camera, 0, VOLTA_DAS_CAMERAS - 1, atual.mao.camera)) },
     limites: { mostrar: sim(objeto(m.limites).mostrar, atual.limites.mostrar), canto: um(objeto(m.limites).canto, CANTOS, atual.limites.canto) },
     teclas: juntarTeclas(objeto(m.teclas), atual.teclas),
+    notificacoes: typeof m.notificacoes === 'boolean' ? m.notificacoes : atual.notificacoes,
     jogoSozinho: sim(m.jogoSozinho, atual.jogoSozinho),
     teleprompter: {
       velocidade: faixa(tp.velocidade, RITMO.min, RITMO.max, atual.teleprompter.velocidade), tamanho: faixa(tp.tamanho, LETRA.min, LETRA.max, atual.teleprompter.tamanho),

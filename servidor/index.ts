@@ -9,6 +9,7 @@ import { ComandoNoPc } from './comandoNoPc';
 import { semConversa } from '../nucleo/erro';
 import { RESPOSTAS_DA_MINHA_JANELA, type AcaoDaMinhaJanela, type RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
 import type { ConfigTeclas } from '../nucleo/teclas';
+import type { ParaAvisar } from '../nucleo/avisos';
 import { novoToken } from './seguranca';
 
 // Um erro que derruba o servidor ainda deixa uma linha no registro, sem nada da conversa.
@@ -85,6 +86,7 @@ const teclas = {
     aoPai({ tipo: 'teclas-livres', n, m });
   }),
 };
+const notificar = (m: ParaAvisar): void => aoPai({ tipo: 'notificar', m });
 const pdfs = new Map<number, (pdf: Uint8Array | null) => void>();
 let pdf = 0;
 /** Quem transforma a página em PDF é o aplicativo, que já tem o navegador. */
@@ -104,7 +106,7 @@ const app = new Aplicativo({
   comando, ...(process.env.MENOLI_TESTE === '1' ? {} : { olharVersao: true as const }),
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir, teclas } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir, teclas, notificar } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);

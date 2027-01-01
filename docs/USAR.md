@@ -125,6 +125,14 @@ Aperte **Ctrl+Alt+Enter** com qualquer programa na frente: abre um campo no alto
 - **Precisou de um cartão?** A barra sai da frente e a janela grande aparece com ele. Aprovar continua sendo só lá, com o seu clique.
 - **Trocar as teclas:** em **Configurações > Aparência**, clique no campo e aperte as novas. Ou peça: "muda o atalho da barra para Ctrl Alt K", "tira o atalho da barra". O atalho de falar, **Ctrl+Alt+M**, muda do mesmo jeito. Se outro programa já usa as teclas, ele avisa.
 
+### Notificações do sistema
+
+Com a janela do Menoli fora da frente, ele avisa pelo Windows, pelo Mac ou pelo Linux em três casos: terminou algo que levou mais de 10 segundos, precisa do seu sim em um cartão, ou chegou a hora de um lembrete ou compromisso. Clicar na notificação abre a janela. Ela nunca aprova nada.
+
+- O cartão agora espera 10 minutos pelo seu sim, e não mais 2. Em uma rotina marcada continuam sendo 2.
+- Com o modo gravação ligado, ou com o OBS e outros gravadores abertos, a notificação aparece sem o que ela diz.
+- Para desligar: "não me manda notificação", ou **Configurações > Aparência > Notificações**.
+
 ### Modo mini
 
 Ele vira uma janelinha no canto da tela, por cima dos outros programas, e continua ouvindo e falando. Só no aplicativo instalado.

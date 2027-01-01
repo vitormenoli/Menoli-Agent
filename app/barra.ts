@@ -26,6 +26,8 @@ export class Barra {
 
   constructor(private readonly f: Fontes) {}
 
+  get aVista(): boolean { return this.aberta; }
+
   ehDela(c: Electron.WebContents | null): boolean { return c !== null && this.j !== null && !this.j.isDestroyed() && c === this.j.webContents; }
 
   /** O atalho abre, traz de volta o teclado para ela, ou fecha. */

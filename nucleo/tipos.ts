@@ -202,6 +202,8 @@ export interface Config {
   limites: ConfigLimites;
   /** Os atalhos de teclado do computador inteiro. */
   teclas: ConfigTeclas;
+  /** Notificação do sistema quando a janela não está na frente. */
+  notificacoes: boolean;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;
