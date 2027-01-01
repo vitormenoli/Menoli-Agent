@@ -162,6 +162,9 @@ describe('no assistente', () => {
     await usar('cria');
     await assistente.falar('x', 'o que você fez hoje?');
     expect(saidas.findLast((m) => m.tipo === 'resposta')).toMatchObject({ texto: expect.stringMatching(/^1 ação hoje\.\n- 10:00 T cria: nota\.txt/), fala: '1 ação hoje.' });
+    for (let i = 0; i < 60; i++) guarda.anotar(acao({ resultado: i ? 'ok' : 'erro' }));
+    await assistente.falar('w', 'o que você fez hoje?');
+    expect(saidas.findLast((m) => m.tipo === 'resposta')).toMatchObject({ fala: '61 ações hoje: 1 deu erro.' });
     await assistente.falar('y', 'abre o histórico de ações');
     expect(saidas).toContainEqual({ tipo: 'mostrar_acoes', busca: '' });
   });

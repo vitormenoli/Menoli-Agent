@@ -3,6 +3,7 @@ import { esquema } from '../esquema';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 const MAX_PARA_LER = 40;
+const MAX_PARA_CONTAR = 2000;
 const hora = (iso: string): string => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export function ferramentasDeAcoesFeitas(o: { guarda: GuardaDeAcoes; ligado(): boolean; mostrar(busca: string): void }): Ferramenta[] {
@@ -19,11 +20,11 @@ export function ferramentasDeAcoesFeitas(o: { guarda: GuardaDeAcoes; ligado(): b
       if (a.abrir) { o.mostrar(busca); return { texto: 'Aqui está tudo que eu fiz.' }; }
       const d = a.dia || !busca ? diaPedido(String(a.dia ?? ''), agora()) : null;
       if (a.dia && !d) throw new ErroFerramenta('Não entendi o dia. Diga "hoje", "ontem", "segunda" ou "28/12".');
-      const { itens, mais } = await o.guarda.procurar({ busca, filtro: 'tudo', ...(d ? { de: d.dia, ate: d.dia } : {}) }, MAX_PARA_LER);
+      const { itens, mais } = await o.guarda.procurar({ busca, filtro: 'tudo', ...(d ? { de: d.dia, ate: d.dia } : {}) }, MAX_PARA_CONTAR);
       if (!itens.length && !o.ligado()) return { texto: 'O histórico do que eu faço está desligado. Para ligar, clique em "Ver tudo", no quadro "O que eu fiz".' };
       const conta = contarAcoes(itens, mais, d ? d.falado : `com "${busca}"`);
       if (!itens.length) return { texto: conta };
-      const lista = itens.map((x) => `${d ? hora(x.quando) : `${new Date(x.quando).toLocaleDateString('pt-BR')} ${hora(x.quando)}`} ${x.titulo}${x.resumo && x.resumo !== x.titulo ? `: ${x.resumo}` : ''}${x.resultado === 'ok' && !x.voltou ? '' : ` (${comoFoi(x).toLowerCase()})`}`);
+      const lista = itens.slice(0, MAX_PARA_LER).map((x) => `${d ? hora(x.quando) : `${new Date(x.quando).toLocaleDateString('pt-BR')} ${hora(x.quando)}`} ${x.titulo}${x.resumo && x.resumo !== x.titulo ? `: ${x.resumo}` : ''}${x.resultado === 'ok' && !x.voltou ? '' : ` (${comoFoi(x).toLowerCase()})`}`);
       return { texto: `${conta}\n${lista.slice(0, 12).map((l) => `- ${l}`).join('\n')}${lista.length > 12 ? '\n\nO resto está em "Ver tudo", no quadro "O que eu fiz".' : ''}`, fala: conta, paraIa: `${conta}\n${lista.join('\n')}` };
     },
   }];
