@@ -9,6 +9,11 @@ const html = (texto: string) => renderToStaticMarkup(createElement(Texto, { text
 const dito = (t: string) => html(t).replace(/<[^>]+>/g, '');
 
 describe('o jeito que as IAs escrevem', () => {
+  it('o cifrão vem sem a barra, menos dentro de código', () => {
+    expect(dito('Mercado: **R\\$ 570,75** e US\\$ 10')).toBe('Mercado: R$ 570,75 e US$ 10');
+    expect(paraFalar('Deu R\\$ 90,00.')).toBe(paraFalar('Deu R$ 90,00.'));
+    expect(dito('use `"R\\$ 10"`')).toContain('R\\$');
+  });
   it('negrito, código, link e o que só parece marca', () => {
     expect(html('Use o **arquivo `a.txt`** e *leia*')).toBe('<p>Use o <strong>arquivo <code>a.txt</code></strong> e <em>leia</em></p>');
     for (const t of ['2 * 3 * 4 = 24', 'meu_arquivo_final.txt', 'a ** b', 'preço: R$ 5* (*com desconto)', '__init__.py é o arquivo', 'C:\\Users\\_eu_\\x', '5 > 3 e 2 < 4', 'nota [1] e (2)', 'apaga *.tmp,*.log e *.bak', 'use **kwargs e *args'])
