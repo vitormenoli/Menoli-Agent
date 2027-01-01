@@ -323,6 +323,19 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 - Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
 - Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
 - No celular ele lê os documentos que você anexa. Criar é no PC.
+- Um [diagrama](#diagramas) entra desenhado no PDF. No Word e nos slides ele vai feito de letras, que você pode mudar.
+
+### Diagramas
+
+Fluxograma, mapa mental, linha do tempo, organograma, cronograma, pizza: peça, e ele desenha na conversa, nas cores do seu tema.
+
+- "faz um fluxograma de como eu edito um vídeo", "um mapa mental do meu canal", "linha do tempo da corrida espacial", "me explica com um desenho como funciona o login".
+- **Ampliar** abre o desenho em uma janela com zoom. **Salvar imagem** guarda em PNG, e **Ver o texto** mostra o código em [Mermaid](https://mermaid.js.org), que abre no GitHub, no Notion e no Obsidian.
+- Para mudar, peça: "põe uma etapa de revisão antes de publicar". Ele refaz o desenho.
+- "Salva esse diagrama em um PDF na área de trabalho" cria o arquivo com o desenho dentro.
+- No [terminal](#o-comando-menoli), ele desenha com letras. Com a saída indo para um arquivo, vai o texto do diagrama.
+- O desenho é feito no seu aparelho, sem internet. É só uma imagem: link, foto ou código que alguém esconda dentro do texto não abre nem roda.
+- No celular dá para ver e ampliar. Salvar a imagem é no PC.
 
 ### Conversas
 
@@ -1107,7 +1120,7 @@ Eu guardo uma ficha de quem você conhece: nome, apelidos, quem é, contato, ani
 - **Duas pessoas com o mesmo nome:** eu pergunto qual.
 - **Um nome novo precisa de letra maiúscula** quando você escreve. "Combinei com o cliente" não cria ninguém.
 - **Só entra o que você conta.** Se a ideia é da IA, ou se a conversa tem algo de um site, e-mail ou arquivo, aparece um cartão antes, mesmo com o "Acesso total".
-- **O que vai para a IA:** a ficha de quem você citou no pedido, uma por vez. As outras não saem daqui. No modo sem censura, nenhuma.
+- **O que vai para a IA:** a ficha de quem você citou no pedido, uma por vez. No bom dia e na ronda vai só o aniversário e o combinado do dia. O resto não sai daqui. No modo sem censura, nenhuma.
 - **No backup** elas vão junto. As de um arquivo de fora chegam marcadas, e a IA só lê depois que você abre, confere e salva.
 
 ### Ele confere o que sai do PC

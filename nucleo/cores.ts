@@ -224,34 +224,62 @@ export class PintorDeResposta {
   private cerca = '';
   private lingua = '';
   private aberto = '';
-  constructor(private readonly cor: (cor: Cor, texto: string) => string) {}
+  /** As linhas de um diagrama, guardadas até ele fechar. */
+  private diagrama: string[] | null = null;
+  /** `desenhar` troca um bloco de Mermaid pelo desenho feito de letras. Nulo deixa o texto como veio. */
+  constructor(private readonly cor: (cor: Cor, texto: string) => string, private readonly desenhar?: (codigo: string) => string | null) {}
 
   juntar(t: string): string {
     let saida = '';
     const partes = t.split('\n');
     partes.forEach((p, i) => {
       this.linha += p;
-      if (i < partes.length - 1) saida += `${this.fecharLinha()}\n`;
+      if (i < partes.length - 1) { const l = this.fecharLinha(); if (l !== null) saida += `${l}\n`; }
       else if (this.saiu || (!this.cerca && !COMECA_CERCA.test(this.linha))) saida += this.soltar();
     });
     return saida;
   }
   /** O que ainda esperava a linha acabar. */
-  soltar(): string { const s = this.linha.slice(this.saiu); this.saiu = this.linha.length; return s; }
+  soltar(): string {
+    if (this.diagrama) return '';
+    const s = this.linha.slice(this.saiu);
+    this.saiu = this.linha.length;
+    return s;
+  }
   /** Acabou a resposta: a próxima começa do zero. */
-  acabar(): string { const s = this.cerca && !this.saiu ? this.fecharLinha() : this.soltar(); this.linha = ''; this.saiu = 0; this.cerca = this.lingua = this.aberto = ''; return s; }
+  acabar(): string {
+    let s = this.cerca && !this.saiu ? this.fecharLinha() : this.soltar();
+    // Cortada no meio, a resposta deixa o diagrama aberto: desenha o que veio.
+    if (this.diagrama) s = this.fecharDiagrama();
+    this.linha = ''; this.saiu = 0; this.cerca = this.lingua = this.aberto = '';
+    return s ?? '';
+  }
 
-  private fecharLinha(): string {
+  private fecharDiagrama(fim?: string): string {
+    const linhas = this.diagrama ?? [];
+    this.diagrama = null;
+    return this.desenhar!(linhas.slice(1).join('\n')) ?? [...linhas, ...(fim === undefined ? [] : [fim])].join('\n');
+  }
+
+  /** Nulo: nada a mostrar por enquanto, nem a linha vazia. */
+  private fecharLinha(): string | null {
     const { linha, saiu } = this;
     const resto = linha.slice(saiu), marca = /^\s*(`{3,}|~{3,})(.*)$/.exec(linha);
     this.linha = ''; this.saiu = 0;
     if (this.cerca) {
-      if (marca && marca[1]!.startsWith(this.cerca)) { this.cerca = ''; this.aberto = ''; return resto; }
+      if (marca && marca[1]!.startsWith(this.cerca)) {
+        this.cerca = ''; this.aberto = '';
+        return this.diagrama ? this.fecharDiagrama(linha) : resto;
+      }
+      if (this.diagrama) { this.diagrama.push(linha); return null; }
       const l = pintarLinha(linha, this.lingua, this.aberto);
       this.aberto = l.aberto;
       return recortar(l.pedacos, saiu).map((p) => (p.cor ? this.cor(p.cor, p.texto) : p.texto)).join('');
     }
-    if (marca && !marca[2]!.includes(marca[1]!)) { this.cerca = marca[1]!; this.lingua = linguaDe(marca[2]!); }
+    if (marca && !marca[2]!.includes(marca[1]!)) {
+      this.cerca = marca[1]!; this.lingua = linguaDe(marca[2]!);
+      if (this.desenhar && !saiu && /^[{.\s]*mermaid\b/i.test(marca[2]!)) { this.diagrama = [linha]; return null; }
+    }
     return resto;
   }
 }

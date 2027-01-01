@@ -101,8 +101,11 @@ export function contarPessoa(p: Pessoa, agora: Date): string[] {
   ].filter(Boolean).map((l) => l.replace(/([.!?])\.$/, '$1'));
 }
 
+/** O resumo do dia e a ronda vão para a IA. A ficha de um arquivo de fora espera a pessoa conferir. */
+const conferidas = (pessoas: readonly Pessoa[]): Pessoa[] => pessoas.filter((p) => !p.deFora);
 /** Para o resumo do dia: aniversário de hoje e de amanhã, e o que vence ou venceu. */
-export function pessoasDeHoje(pessoas: readonly Pessoa[], agora: Date): string[] {
+export function pessoasDeHoje(todas: readonly Pessoa[], agora: Date): string[] {
+  const pessoas = conferidas(todas);
   const hoje = inicioDoDia(agora), dia = (n: number) => new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n);
   const de = (n: number) => aniversariosEntre(pessoas, dia(n), dia(n + 1)).map((x) => x.pessoa.nome);
   const vencem = pessoas.flatMap((p) => abertos(p).filter((c) => c.ate && doDia(c.ate) <= hoje).map((c) => `${c.texto}${c.de === 'eu' ? ` (com ${p.nome})` : ` (${p.nome} ficou de fazer)`}${doDia(c.ate!) < hoje ? ', atrasado' : ''}`));
@@ -112,7 +115,8 @@ export function pessoasDeHoje(pessoas: readonly Pessoa[], agora: Date): string[]
   ].filter(Boolean);
 }
 /** O mesmo, para uma semana ou outro dia. */
-export function pessoasNoPeriodo(pessoas: readonly Pessoa[], de: Date, ate: Date, agora: Date): string[] {
+export function pessoasNoPeriodo(todas: readonly Pessoa[], de: Date, ate: Date, agora: Date): string[] {
+  const pessoas = conferidas(todas);
   const inicio = inicioDoDia(de), anos = aniversariosEntre(pessoas, inicio, ate);
   const combinados = pessoas.flatMap((p) => abertos(p).filter((c) => c.ate && doDia(c.ate) >= inicio && doDia(c.ate) < ate).map((c) => `${c.texto}, ${c.de === 'eu' ? 'com' : 'por'} ${p.nome}, ${diaFalado(doDia(c.ate!), agora)}`));
   return [anos.length ? `Aniversários: ${enumerar(anos.slice(0, 6).map((a) => `${a.pessoa.nome}, ${diaFalado(a.quando, agora)}`))}.` : '', combinados.length ? `Combinados: ${combinados.slice(0, 6).join('; ')}.` : ''].filter(Boolean);
