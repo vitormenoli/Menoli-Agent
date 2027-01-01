@@ -28,7 +28,7 @@ export function ferramentasDeHabilidades(d: { deposito: Deposito; mostrar(): voi
   return [
     {
       nome: 'usar_habilidade', titulo: 'Usar uma habilidade', grupo: 'memoria', nivel: 'livre', soLeitura: true,
-      descricao: 'Carrega o guia de uma habilidade, que ensina como fazer aquele tipo de trabalho, e deixa em uso nesta conversa.',
+      descricao: 'Carrega o guia de uma habilidade, que ensina aquele tipo de trabalho, e deixa em uso nesta conversa.',
       parametros: esquema({ nome }, ['nome']),
       executar: (a, ctx) => {
         if (!ctx.habilidade) throw new ErroFerramenta('Aqui não dá para usar habilidades.');

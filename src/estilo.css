@@ -112,7 +112,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .medidor.alto polyline { stroke: var(--aviso); } .medidor.alto b { color: var(--aviso); }
 .medidor small, .discos small { color: var(--suave); font-size: 12.5px; }
 .discos { border-top: 1px solid var(--linha); margin-top: 6px; padding-top: 8px; }
-.discos li { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; }
+.discos li { display: grid; grid-template-columns: minmax(24px, auto) 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; }
 .discos i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--cor) calc(var(--v) * 100%), var(--linha) 0); }
 .discos .cheio i { background: linear-gradient(90deg, var(--aviso) calc(var(--v) * 100%), var(--linha) 0); }
 .registro li { display: flex; gap: 10px; padding: 6px 0; align-items: flex-start; }
@@ -454,6 +454,14 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .erro > .marca-da-tarefa { border-color: var(--ruim); background: var(--ruim); } .erro > .marca-da-tarefa::after { content: ''; position: absolute; left: 5px; top: 2px; width: 2px; height: 4.5px; background: var(--chapa2); box-shadow: 0 6px var(--chapa2); }
 .cancelada > .marca-da-tarefa::after { content: ''; position: absolute; left: 2px; right: 2px; top: 5px; height: 2px; background: var(--suave); } .cancelada h4 { color: var(--suave); }
 .limpar-quadro { margin-top: 12px; font-size: 13.5px; }
+.de-fora { padding-bottom: 6px; border-bottom: 1px solid var(--linha); } .quadro .de-fora header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 0; border: 0; } .quadro .de-fora header h3 { display: block; font-size: 17px; line-height: 1.35; color: var(--texto); } .quadro .de-fora header h3 span { display: block; font-size: 13.5px; font-weight: 400; color: var(--suave); opacity: 1; }
+.previa .de-fora header button { flex: none; display: block; width: auto; height: auto; padding: 4px 11px; border: 1px solid var(--linha2); font-size: 13.5px; color: var(--texto); white-space: nowrap; } .previa .de-fora header button:hover { border-color: var(--cor); color: var(--cor); background: none; }
+.sem-censura.de-volta { flex-wrap: nowrap; } .de-volta span b { margin-right: 8px; }
+.grupo-de-fora { padding: 12px 0 4px; } .grupo-de-fora h4 { font-size: 13.5px; font-weight: 500; color: var(--suave); } .grupo-de-fora.precisa h4 { color: var(--aviso); } .grupo-de-fora.erro h4 { color: var(--ruim); }
+.grupo-de-fora ul { list-style: none; padding: 0; } .grupo-de-fora li { padding: 7px 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; } .grupo-de-fora li b { font-weight: 500; } .grupo-de-fora li p { color: var(--suave); font-size: 14px; } .grupo-de-fora li a, .grupo-de-fora li .link { font-size: 13.5px; color: var(--cor); text-decoration: underline; }
+.nada-agora { padding-top: 16px; color: var(--suave); font-size: 14px; } #sua-lista .chave { margin-top: 8px; } #sua-lista .tarefa:not(.andamento):not(.analise) .marca-da-tarefa { opacity: .5; }
+.tarefas .deixa, .tarefas .adiantei { flex: none; } .tarefas .adiantei { opacity: 1; padding: 1px 8px; border: 1px solid var(--cor); border-radius: 7px; color: var(--cor); font-size: 12.5px; white-space: nowrap; } .tarefas .adiantei:hover { background: var(--cor); color: var(--sobre); }
+.adiantando { flex: none; width: 14px; height: 14px; margin-top: 5px; border: 2px solid var(--cor); border-right-color: transparent; border-radius: 50%; animation: girar 1s linear infinite; } @media (prefers-reduced-motion: reduce) { .adiantando { animation: none; } }
 .nada-no-quadro { margin: auto; max-width: 42ch; padding: 24px; display: grid; gap: 8px; justify-items: center; text-align: center; color: var(--suave); } .nada-no-quadro p:first-child { color: var(--texto); font-size: 17px; } .nada-no-quadro button { margin-top: 8px; }
 .acompanhar button.principal { padding: 6px 15px; border-radius: 8px; background: var(--cor); color: var(--sobre); font-size: 14px; font-weight: 600; } .quem-usa.sua button.principal { background: var(--aviso); } @keyframes gira { to { transform: rotate(1turn); } }
 /* Objetivos: o que leva dias */

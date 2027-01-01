@@ -146,6 +146,10 @@ export interface Retrato {
   objetivos: { lista: Objetivo[]; andando: string[]; avanca: boolean };
   /** A ronda. Sem isto, este aparelho não faz. */
   ronda?: (Ronda & { andando: boolean }) | undefined;
+  /** O período em que a pessoa ficou fora, enquanto ela não disser que já viu. */
+  fora?: { desde: string; ate: string };
+  /** Trabalhar na lista da pessoa. Sem isto, este aparelho não faz. */
+  adiantar?: { ligado: boolean; fazendo: string; fila: readonly string[] } | undefined;
   /** Os painéis e os cadernos, só com o nome. O que tem dentro vem quando a tela pede. */
   paineis: PaineisNaTela;
   /** Em que pé está cada pedido, para a tela Acompanhar. */
@@ -272,6 +276,8 @@ export type DoCliente =
   /** O que tem em um painel, ou em um caderno ("caderno:id") em um período. */
   | { tipo: 'painel'; id: string; quando?: string }
   | { tipo: 'quadro'; fazer: 'limpar' }
+  /** A pessoa mexeu na janela. No máximo um por minuto. `vi`: ela já leu o que aconteceu enquanto estava fora. */
+  | { tipo: 'presente'; vi?: true }
   /** O navegador dele visto daqui. `recebi` pede o próximo quadro: uma tela lenta recebe menos, e não atrasa. */
   | { tipo: 'navegador'; fazer: 'ver' | 'nao_ver' | 'recebi' | 'assumir' | 'devolver' | 'janela' }
   | { tipo: 'navegador'; fazer: 'mexer'; o: Mexida }
