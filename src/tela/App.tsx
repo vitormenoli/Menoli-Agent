@@ -388,6 +388,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       else if (faz === 'mutar') voz.mutar(!s.retrato?.config.voz.mutado);
       else if (faz === 'nova') { conversaNova(); useEstado.setState({ janela: 'nenhuma' }); setTimeout(() => campo.current?.focus()); }
       else if (faz === 'conversas') abrir('conversa', { procurar: true });
+      else if (faz === 'achar') { if (s.falas.length) useEstado.setState({ janela: 'conversa', achar: s.achar + 1 }); }
       else if (faz === 'ajustes') abrir('config');
       else if (faz === 'teclado') abrir('teclado');
       else if (faz === 'atras') { if (podeLevar.current) voz.paraOFundo(); }

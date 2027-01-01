@@ -8,7 +8,7 @@ const pc = { mac: false, digitando: true };
 
 describe('teclas na janela', () => {
   it.each([
-    [tecla('n', C), 'nova'], [tecla('K', C), 'conversas'], [tecla(',', C), 'ajustes'], [tecla('b', C), 'atras'], [tecla('/', C), 'teclado'], [tecla('/', { ...C, shiftKey: true, code: 'Digit7' }), 'teclado'],
+    [tecla('n', C), 'nova'], [tecla('K', C), 'conversas'], [tecla(',', C), 'ajustes'], [tecla('b', C), 'atras'], [tecla('f', C), 'achar'], [tecla('/', C), 'teclado'], [tecla('/', { ...C, shiftKey: true, code: 'Digit7' }), 'teclado'],
     [tecla('C', { ...C, shiftKey: true }), 'copiar'], [tecla(' ', { ...C, code: 'Space' }), 'falar'], [tecla('M', { ...C, shiftKey: true }), 'mutar'], [tecla('Escape'), 'parar'],
   ] as const)('%o', (e, faz) => expect(fazDaTecla(e, pc)).toBe(faz));
   it('copiar, colar, desfazer e as letras continuam do campo', () => {

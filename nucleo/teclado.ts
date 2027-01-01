@@ -1,7 +1,7 @@
 import { nomeDasTeclas, type ConfigTeclas, type EstadoDasTeclas } from './teclas';
 
 /** O que uma tecla faz com a janela do Menoli na frente. */
-export type FazTecla = 'parar' | 'escrever' | 'falar' | 'mutar' | 'nova' | 'conversas' | 'ajustes' | 'atras' | 'copiar' | 'teclado';
+export type FazTecla = 'parar' | 'escrever' | 'falar' | 'mutar' | 'nova' | 'conversas' | 'ajustes' | 'atras' | 'copiar' | 'teclado' | 'achar';
 export interface Tecla { key: string; code: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }
 
 /** `digitando`: o cursor está em um campo. No Mac, Ctrl com uma letra já move o cursor, então vale o Command. */
@@ -15,7 +15,7 @@ export function fazDaTecla(e: Tecla, { mac, digitando }: { mac: boolean; digitan
   // No teclado brasileiro e no americano a barra fica em teclas diferentes, e em alguns ela pede Shift.
   if (e.key === '/') return 'teclado';
   if (e.shiftKey) return e.code === 'KeyC' ? 'copiar' : null;
-  return ({ n: 'nova', k: 'conversas', ',': 'ajustes', b: 'atras' } as const)[e.key.toLowerCase()] ?? null;
+  return ({ n: 'nova', k: 'conversas', ',': 'ajustes', b: 'atras', f: 'achar' } as const)[e.key.toLowerCase()] ?? null;
 }
 
 export interface LinhaDoTeclado { teclas: string; faz: string }
@@ -28,7 +28,7 @@ export function listaDoTeclado(o: { mac: boolean; nome: string; config?: ConfigT
   return [
     ...(geral.length ? [{ nome: 'Com qualquer programa na frente', linhas: geral }] : []),
     { nome: `Na janela do ${o.nome}`, linhas: [
-      { teclas: `${c}+N`, faz: 'Conversa nova' }, { teclas: `${c}+K`, faz: 'Procura nas conversas' }, { teclas: `${c}+B`, faz: 'Continua este pedido em segundo plano' },
+      { teclas: `${c}+N`, faz: 'Conversa nova' }, { teclas: `${c}+K`, faz: 'Procura nas conversas' }, { teclas: `${c}+F`, faz: 'Procura nesta conversa' }, { teclas: `${c}+B`, faz: 'Continua este pedido em segundo plano' },
       { teclas: 'Esc', faz: 'Para o que eu estou fazendo ou falando' }, { teclas: 'Ctrl+Espaço', faz: 'Abre ou fecha o microfone' }, { teclas: 'Ctrl+Shift+M', faz: 'Muta o microfone' },
       { teclas: `${c}+Shift+C`, faz: 'Copia a última resposta' }, { teclas: `${c}+,`, faz: 'Configurações' }, { teclas: `${c}+/`, faz: 'Mostra esta lista' },
     ] },

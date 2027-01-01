@@ -21,6 +21,7 @@ Em preparação: ainda não dá para baixar.
 - **Avisa quando termina.** Com a janela escondida, uma notificação diz que ele terminou, que precisa do seu sim ou que chegou um lembrete. Antes o cartão esperava só 2 minutos, sem ninguém saber. Com o OBS aberto, ela não mostra o texto.
 - **Volte a qualquer ponto da conversa.** Em um pedido antigo, **Pedir de outro jeito**. Em uma resposta antiga, **Continuar daqui**. Abre uma cópia até aquele ponto, e a conversa inteira continua no histórico. No terminal, `/voltar` também desfaz o que mudou nos arquivos dali em diante.
 - **Escolha a IA em cada terminal.** `menoli --modelo opus` ou `/modelo` no meio da conversa: cada terminal pode usar uma IA diferente, sem mudar a da janela.
+- **Procure dentro da conversa.** `Ctrl+F` marca na tela cada lugar em que a palavra aparece, com ou sem acento, e o Enter pula para o próximo.
 - **Atalhos do teclado.** `Ctrl+/` mostra a lista: conversa nova, procurar nas conversas, mandar para segundo plano, copiar a resposta. Com o campo vazio, a seta para cima traz o seu pedido anterior.
 - **Quanto a conversa já usou.** `/uso` conta o espaço que ela ocupa na IA e os tokens gastos, sem gastar nada. `/compactar` resume o começo para responder mais rápido.
 - **Tudo à vista no terminal.** `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado` mostram como está sem gastar nada da IA. `/copiar` leva a última resposta e `/salvar` grava a conversa em um arquivo.

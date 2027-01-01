@@ -63,6 +63,8 @@ interface Estado {
   janela: Janela;
   /** A janela das conversas abriu para procurar: o cursor já fica na busca. */
   procurar: boolean;
+  /** A busca dentro da conversa aberta. Zero: fechada. Sobe a cada Ctrl+F, e o cursor volta para ela. */
+  achar: number;
   /** O pedido, ou a ação, com a janela "O que mudou" aberta. */
   vendoMudancas: string;
   mudancas: { id: string; arquivos: Diferenca[] } | null;
@@ -109,7 +111,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;

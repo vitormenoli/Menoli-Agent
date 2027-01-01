@@ -358,6 +358,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 | --- | --- |
 | `Ctrl+N` | Conversa nova |
 | `Ctrl+K` | Procura nas conversas |
+| `Ctrl+F` | Procura dentro da conversa aberta, sem ligar para acento. `Enter` vai para o próximo e `Shift+Enter` volta |
 | `Ctrl+B` | Continua este pedido em segundo plano |
 | `Ctrl+,` | Configurações |
 | `Ctrl+Shift+C` | Copia a última resposta |
