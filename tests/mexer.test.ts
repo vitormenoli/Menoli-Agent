@@ -111,9 +111,11 @@ describe('criar e editar', () => {
     expect(ler('Documents/a.txt')).toBe('um\r\ndois\r\n');
     expect((await fazer('editar_arquivo', args)).mudou!.ler()).toEqual({ antes: 'um\r\ndois\r\n', depois: 'um\r\ntrês\r\n' });
     expect((await fazer('criar_arquivo', { caminho: 'b.txt', conteudo: 'oi' })).mudou).toMatchObject({ caminho: join(docs, 'b.txt') });
-    // O que roda ao abrir aparece inteiro no cartão. Documento do Office não é linha de texto, e senha não aparece.
+    // No que roda ao abrir, as linhas só valem quando mostram tudo. Documento do Office não é linha de texto, e senha não aparece.
     por('Documents/x.bat', 'echo 1'); por('Documents/senhas.txt', 'a');
-    for (const caminho of ['x.bat', 'senhas.txt']) expect(await f.diferenca!({ caminho, modo: 'tudo', novo: 'b' }, c)).toBeNull();
+    expect(await f.diferenca!({ caminho: 'x.bat', modo: 'tudo', novo: 'b' }, c)).toMatchObject({ mais: 1 });
+    for (const novo of [`echo oi ${' '.repeat(700)}& del x`, 'echo\n'.repeat(400)]) expect(await f.diferenca!({ caminho: 'x.bat', modo: 'tudo', novo }, c)).toBeNull();
+    expect(await f.diferenca!({ caminho: 'senhas.txt', modo: 'tudo', novo: 'b' }, c)).toBeNull();
     const d = await fazer('criar_arquivo', { caminho: 'c.docx', conteudo: 'oi' });
     expect(d.mudou).toBeUndefined();
     expect(await f.diferenca!({ caminho: 'c.docx', modo: 'acrescentar', novo: 'b' }, c)).toBeNull();

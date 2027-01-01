@@ -4,7 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, parse, relative } from 'n
 import { ErroDeDocumento } from '../../nucleo/documentos/erro';
 import { DOCUMENTOS } from '../../nucleo/documentos/ler';
 import { mudarDocumento, type Modo } from '../../nucleo/documentos/mudar';
-import { comparar, type MudouTexto } from '../../nucleo/diferenca';
+import { comparar, inteira, type MudouTexto } from '../../nucleo/diferenca';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
 import { novoId } from '../../nucleo/tipos';
@@ -306,12 +306,13 @@ export function ferramentasDeMexer(lugares: Lugares, lixeira: (c: string[]) => P
         const vezes = a.modo === 'trocar_todos' && !ehDocumento(alvo) ? comoTexto(await lerTudo(alvo, MAX_EDITAR)).split(String(a.trecho ?? '').replace(/\r?\n/g, '\n')).length - 1 : 0;
         return `${alvo}\n\n${a.modo === 'trocar' || a.modo === 'trocar_todos' ? `Sai${vezes > 1 ? ` (${vezes} vezes)` : ''}:\n${curto(a.trecho)}\n\nEntra:\n${curto(a.novo) || '(nada)'}` : `${a.modo === 'tudo' ? 'O arquivo inteiro vira' : 'Entra no fim'}:\n${curto(a.novo) || '(nada)'}`}`;
       },
-      // O que roda ao abrir aparece inteiro no detalhe, e não só as linhas que mudam.
       diferenca: async (a, c) => {
         const alvo = await achar(String(a.caminho), c);
-        if (ehDocumento(alvo) || roda(alvo) || guardaSegredo(alvo)) return null;
+        if (ehDocumento(alvo) || guardaSegredo(alvo)) return null;
         const antes = comoTexto(await lerTudo(alvo, MAX_EDITAR));
-        return comparar(alvo, antes, mudarOTexto(antes, a).toString('utf8'), 300);
+        const d = comparar(alvo, antes, mudarOTexto(antes, a).toString('utf8'), 300);
+        // No que roda ao abrir, a parte perigosa não pode ficar cortada: aí vale o detalhe, que mostra tudo.
+        return roda(alvo) && !inteira(d) ? null : d;
       },
       executar: async (a, { deposito }) => {
         const alvo = await achar(String(a.caminho), deposito.ler().config);

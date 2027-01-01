@@ -105,6 +105,9 @@ export function comparar(caminho: string, antes: string | null, depois: string, 
   return { caminho, ...(antes === null ? { novo: true as const } : {}), mais, menos, trechos, ...(faltam ? { faltam } : {}) };
 }
 
+/** Nenhuma linha que mudou ficou de fora nem foi cortada. */
+export const inteira = (d: Diferenca): boolean => !d.faltam && d.trechos.every((t) => t.linhas.every((l) => l.texto.length <= MAX_LARGURA));
+
 /** Várias mudanças no mesmo arquivo viram uma: de como estava no começo para como ficou no fim. */
 export function juntarMudancas(mudancas: readonly MudouTexto[]): Diferenca[] {
   const por = new Map<string, { antes: string | null; depois: string }>();
