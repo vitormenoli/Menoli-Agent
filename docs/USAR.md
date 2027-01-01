@@ -506,6 +506,26 @@ Cada banco escreve o extrato de um jeito, e os testes usaram arquivos feitos à 
 
 Tudo fica no seu aparelho e entra no [backup](#memória-e-backup). Quando você usa uma IA da internet e pergunta algo que as frases acima não cobrem, ela lê os números que precisar para responder.
 
+### Estudar com cartões
+
+Peça na conversa, ou abra a aba **Estudar** em [Acompanhar](#acompanhar):
+
+- "cria 20 cartões do aula.pdf", "cria cartões do último vídeo", "faz 10 cartões sobre a Revolução Francesa"
+- "cria um cartão no baralho de História: Ano da Independência | 1822"
+- "quero estudar", "quero revisar biologia", "quantos cartões eu tenho para hoje?"
+- "me pergunta os cartões de História": ele toma a lição na conversa, uma pergunta por vez. Serve por voz e no Telegram.
+- "a prova de História é dia 20"
+
+Você lê a pergunta, responde de cabeça, mostra a resposta e diz como foi: **Errei**, **Difícil**, **Bom** ou **Fácil**. Embaixo de cada botão está quando o cartão volta: o que você sabe demora, o que você esquece volta logo. No teclado, espaço mostra a resposta, de 1 a 4 responde e Backspace volta um.
+
+- **De onde saem as perguntas.** De um arquivo ou vídeo, só do que está nele: cada resposta é conferida no material, e a que não estiver lá fica de fora. Toque em **De onde veio** para ler o trecho, ou ver o minuto do vídeo. De um assunto, saem do que a IA sabe, então confira antes de decorar.
+- **Material grande.** Ele lê partes do começo ao fim e diz quanto leu. Para ir mais fundo, peça um capítulo de cada vez.
+- **Quantos por dia.** Até 20 cartões novos por baralho, mais os que voltam. Com o dia da prova marcado, ele divide o que falta para você ver tudo antes.
+- **Anki.** "Cria cartões do baralho.txt" traz uma lista exportada do Anki ou uma planilha CSV com pergunta e resposta. **Salvar para o Anki** faz o caminho de volta. Imagem, som e o que você já estudou no Anki não vêm.
+- **Onde ficam.** No seu aparelho, e entram no [backup](#memória-e-backup). Ler arquivo e vídeo só funciona no PC e na [nuvem](#na-nuvem); no aplicativo do celular, peça por assunto ou escreva os seus.
+
+A conta de quando cada cartão volta é a mesma que o Anki usa (FSRS-6), feita aqui, sem IA.
+
 ### Etapas de um pedido comprido
 
 Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".

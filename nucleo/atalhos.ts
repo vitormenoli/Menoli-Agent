@@ -47,6 +47,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
     { id: 'compactar', dica: 'Resume o começo da conversa, para ela ficar mais leve', faz: pedir('/compactar') },
     { id: 'diagnostico', dica: 'Confere se eu estou funcionando, e diz como arrumar', faz: pedir('/diagnostico') },
     { id: 'resumo', dica: 'O resumo do seu dia', faz: pedir('resumo do meu dia') },
+    { id: 'estudar', dica: 'Os seus cartões de estudo', faz: pedir('meus cartões') },
     { id: 'modelo', dica: 'Troca a IA ou o modelo', faz: ajustes('cerebro') },
     { id: 'voz', dica: 'Voz e microfone', faz: ajustes('voz') },
     { id: 'memoria', dica: 'O que eu lembro de você', faz: ajustes('memoria') },

@@ -45,6 +45,7 @@ import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { interpretarRonda } from './ronda';
+import { interpretarEstudo } from './estudo';
 import { interpretarPessoas, pessoasParaIa } from './pessoas';
 import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
 import { interpretarFora } from './fora';
@@ -335,6 +336,8 @@ export class Assistente {
       const { paineis, cadernos } = this.d.deposito.ler(), numeros = interpretarPainel(texto, paineis, cadernos, this.agora()) ?? interpretarCaderno(texto, cadernos);
       if (numeros) return [numeros];
     }
+    const estudo = this.d.registro.obter('estudar') ? interpretarEstudo(texto, this.d.deposito.ler().baralhos) : null;
+    if (estudo) return [estudo];
     const miniapp = this.d.registro.obter('miniapp') ? interpretarMiniapp(texto, this.d.deposito.ler().miniapps) : null;
     if (miniapp) return [miniapp];
     const { foco, cadernos } = this.d.deposito.ler(), focar = this.d.registro.obter('foco') ? interpretarFoco(texto, this.agora(), foco !== null, cadernos) : null;

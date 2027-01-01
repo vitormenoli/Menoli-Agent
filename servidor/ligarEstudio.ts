@@ -219,6 +219,17 @@ export class Estudio {
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: `${pronto}. ${caminhos.length === 1 ? 'Está' : 'Estão'} na pasta Menoli, dentro de Vídeos.${fim}`, falar: !t.daTela, tom: 'ok' });
   }
 
+  /** O que foi dito em um vídeo, para estudar. Nulo quando o que a pessoa disse não é um vídeo. */
+  async fala(dito: string, ctx: Contexto): Promise<{ titulo: string; texto: string; frases: ReturnType<typeof frasesDe> } | null> {
+    if (!VIDEOS.includes(extname(dito).toLowerCase()) && !/^(?:o )?(?:meu )?[uú]ltimo v[ií]deo$/i.test(dito.trim())) return null;
+    const caminho = await this.o.videos.achar(dito, this.o.config()), titulo = basename(caminho);
+    if (!await this.escutas.guardada(caminho) && !this.o.temEscuta()) throw new ErroFerramenta('Para isso eu preciso ouvir o vídeo, e a escuta ainda não foi baixada. Baixe em Configurações, na aba Voz.');
+    ctx.contar?.(`Ouvindo ${titulo}`);
+    const e = await this.escutas.ouvir(caminho, {}, ctx.sinal, (feito) => ctx.contar?.(`Ouvindo ${titulo}: ${Math.round(feito * 100)}%`));
+    if (!e?.palavras.length) throw new ErroFerramenta(`Não ouvi ninguém falando em ${titulo}.`);
+    return { titulo, texto: '', frases: frasesDe(e.palavras) };
+  }
+
   private contarAFala(t: TrabalhoDoEstudio): void {
     const fala = t.fala!, pronto = ficouPronto(fala);
     if (!t.daTela) this.o.emitir({ tipo: 'resposta', id: t.id, texto: [pronto, contarFala(fala), t.agora].filter(Boolean).join('\n\n'), fala: ' ' });

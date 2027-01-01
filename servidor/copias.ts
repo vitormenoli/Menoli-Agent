@@ -125,7 +125,7 @@ export class Copias implements CofreDeCopias {
     const hoje = diaLocal(this.agora());
     if (this.lista.some((c) => c.tipo === 'automatica' && c.nome.startsWith(`menoli-backup-${hoje}`))) return;
     await this.naVez(async () => {
-      if (falarContagem((await this.montar(this.agora())).contagem) === falarContagem({ lembrancas: 0, criados: 0, tarefas: 0, lembretes: 0, compromissos: 0, notas: 0, rotinas: 0, objetivos: 0, pessoas: 0, cadernos: 0, paineis: 0, miniapps: 0, formas: 0 })) return;
+      if (falarContagem((await this.montar(this.agora())).contagem) === falarContagem({ lembrancas: 0, criados: 0, tarefas: 0, lembretes: 0, compromissos: 0, notas: 0, rotinas: 0, objetivos: 0, pessoas: 0, baralhos: 0, cadernos: 0, paineis: 0, miniapps: 0, formas: 0 })) return;
       const { aviso } = await this.criar('automatica');
       if (aviso) console.warn(`[backup] ${aviso}`);
     });
