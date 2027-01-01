@@ -1,6 +1,7 @@
 import type { TrabalhoDeAgente } from './agentes';
 import type { EstadoDoTrabalho } from './atelie';
 import type { Etapa } from './etapas';
+import { ehDeObjetivo } from './objetivos';
 import type { DoCliente, DoServidor, Retrato } from './protocolo';
 import { normalizar } from './texto';
 import type { AgenteId, Servico } from './tipos';
@@ -160,7 +161,7 @@ export function quadro(r: Pick<Retrato, 'equipe' | 'servicos' | 'comandos' | 'co
     // O que ficou em uma cópia do projeto ainda precisa dos olhos da pessoa.
     const estado = t.estado === 'pronto' && t.onde && !marcas[t.id] ? 'analise' : DO_AGENTE[t.estado];
     tarefas.push({
-      id: t.id, tipo: 'agente', quem: t.nome, titulo: titulo(t.pedido), estado, inicio: t.inicio, ...(t.fim ? { fim: t.fim } : {}), alvo: t.agente,
+      id: t.id, tipo: 'agente', ...(ehDeObjetivo(t.agente) ? { quem: 'Objetivo', titulo: t.nome } : { quem: t.nome, titulo: titulo(t.pedido) }), estado, inicio: t.inicio, ...(t.fim ? { fim: t.fim } : {}), alvo: t.agente,
       agora: t.estado === 'rodando' ? `${t.andamento || 'Pensando'}${t.passos ? `, passo ${t.passos}` : ''}` : estado === 'analise' ? t.onde! : '', ...(t.resultado ?? t.onde ? { resultado: (t.resultado ?? t.onde)! } : {}),
     });
   }

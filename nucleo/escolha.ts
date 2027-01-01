@@ -47,6 +47,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:rodar|apagar|agendar)_rotina$/, ['listar_rotinas']],
   [/^(?:mudar_forma|ver_formas)$/, ['se_desenhar']],
   [/^(?:criar|chamar|apagar|parar)_agente$/, ['ver_agentes']],
+  [/^(?:criar|mudar)_objetivo$/, ['ver_objetivos']],
   [/^mudar_(?:pastas|agente|alcance)$/, ['ver_acessos']],
 ];
 
@@ -76,6 +77,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\bjog(?:a|ar|ue) fora\b.*\b(?:arquivos?|fotos?|imagens|videos?|pasta|repetid\w+)\b/, 'apagar_arquivo'],
   [/\barquivos?\b.*\b(?:pesad\w+|maiores|grandes)\b/, 'arquivos_grandes'],
   // Frases do dia a dia que não têm nenhuma palavra da ferramenta.
+  [/\b(?:quero|queria|preciso|pretendo|planejo|me ajuda a)\b.*\b(?:ate (?:o |a |no )?(?:fim|final|meio) d\w+|ate (?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)|(?:n?ess[ae]|n?est[ae]|ate o fim do|ate o) ano|ano que vem|em \d+ (?:mes|meses|semanas))\b|\bminhas? metas?\b/, 'criar_objetivo'],
   [/\b(?:voce|vc|menoli|seu|sua)\b.*\b(?:diagnostico|funcionando|configurad[oa])\b|\b(?:diagnostico|funcionando|configurad[oa])\b.*\b(?:voce|vc|menoli|em ti)\b/, 'diagnostico_menoli'],
   [/\bo que (?:mais )?(?:eu )?(?:falta|tenho|preciso|devo)\b.*\bfazer\b/, 'listar_tarefas meu_dia'],
   [/\bquando eu (?:disser|falar|pedir|abrir|fechar|ligar|voltar)\b|\b(?:sempre que|toda vez que)\b/, 'salvar_rotina'],

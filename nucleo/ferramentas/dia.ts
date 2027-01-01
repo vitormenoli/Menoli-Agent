@@ -3,6 +3,7 @@ import { falarDia, lerDia } from '../calendario';
 import { falarHoraEm } from '../fusos';
 import { AVISA_ANTES, avisarQue, extrairQuando, falarAntes, MAIOR_ANTES, falarQuando, falarRepeticao, horaDita, lerPeriodo, type Periodo, novoHorario, proximaVez } from '../datas';
 import { esquema } from '../esquema';
+import { comAPessoa } from '../objetivos';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
@@ -67,6 +68,8 @@ export function resumoDeHoje(d: Readonly<Dados>, h: Date): string {
     const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
     if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
   }
+  const esperam = d.objetivos.filter((o) => o.estado === 'andando').flatMap((o) => { const p = comAPessoa(o)[0]; return p ? [`${p.nota || p.texto} (${o.titulo})`] : []; });
+  if (esperam.length) partes.push(`Nos seus objetivos, falta você: ${enumerar(esperam.slice(0, 3))}${esperam.length > 3 ? `, e mais ${esperam.length - 3}` : ''}.`);
   return partes.join(' ');
 }
 

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { aberta, ESTADOS_DO_QUADRO, quadro, type Tarefa } from '../../nucleo/andamento';
+import { comAPessoa } from '../../nucleo/objetivos';
 import { enviar, useEstado } from '../estado';
 import { Icone } from './Icones';
 import { NavegadorNaTela } from './NavegadorNaTela';
+import { Objetivos } from './Objetivos';
 import { Etapas } from './Pecas';
 import { Texto } from './Texto';
 
 const DE: Record<NonNullable<Tarefa['por']>, string> = { terminal: 'Pelo terminal', celular: 'Pelo celular', pc: 'Pelo celular' };
-const abrir = (ver: 'tarefas' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver ? { previa: null, atelie: '' } : {}) });
+const abrir = (ver: 'tarefas' | 'objetivos' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver ? { previa: null, atelie: '' } : {}) });
 
 /** "42 s", "3 min", "1 h 20 min". */
 function quanto(ms: number): string {
@@ -84,20 +86,22 @@ function Tarefas() {
   );
 }
 
-/** O que ele está fazendo, ao lado da conversa: as tarefas, ou o navegador dele ao vivo. */
-export function Acompanhar({ ver }: { ver: 'tarefas' | 'navegador' }) {
+/** O que ele está fazendo, ao lado da conversa: as tarefas, o que leva dias, ou o navegador dele ao vivo. */
+export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'navegador' }) {
   const navegador = useEstado((s) => s.retrato?.navegador);
-  const qual = navegador?.existe ? ver : 'tarefas';
+  const qual = ver === 'navegador' && !navegador?.existe ? 'tarefas' : ver;
+  const esperam = useEstado((s) => s.retrato!.objetivos.lista.some((o) => o.estado === 'andando' && comAPessoa(o).length > 0));
   return (
     <section className="previa acompanhar" aria-label="Acompanhar">
       <header>
         <div role="tablist" aria-label="O que acompanhar">
           <button role="tab" aria-selected={qual === 'tarefas'} onClick={() => abrir('tarefas')}>Tarefas</button>
+          <button role="tab" aria-selected={qual === 'objetivos'} onClick={() => abrir('objetivos')}>Objetivos{esperam && <i className="espera" aria-label="esperando você" />}</button>
           {navegador?.existe && <button role="tab" aria-selected={qual === 'navegador'} onClick={() => abrir('navegador')}>Navegador{navegador.usando && <i aria-label="em uso" />}</button>}
         </div>
         <button aria-label="Fechar" title="Fechar" onClick={() => abrir('')}><Icone n="fechar" /></button>
       </header>
-      {qual === 'tarefas' ? <Tarefas /> : <NavegadorNaTela />}
+      {qual === 'tarefas' ? <Tarefas /> : qual === 'objetivos' ? <Objetivos /> : <NavegadorNaTela />}
     </section>
   );
 }

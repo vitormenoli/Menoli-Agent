@@ -75,7 +75,10 @@ import { MaozinhaDoPc } from './maozinha';
 import { NavegadorDoPc, type QuemVe } from './navegador';
 import { Andamento, mexerNoQuadro, quadro, type PedidoNoQuadro } from '../nucleo/andamento';
 import { COR_DO_TEMA, lerMexida } from '../nucleo/navegador';
+import { CuidarDosObjetivos } from '../nucleo/cuidarDosObjetivos';
 import { ferramentaDeAcompanhar } from '../nucleo/ferramentas/acompanhar';
+import { ferramentasDeObjetivos } from '../nucleo/ferramentas/objetivos';
+import { ehDeObjetivo, objetivosParaTela } from '../nucleo/objetivos';
 import { ferramentasDoNavegador } from '../nucleo/ferramentas/navegador';
 import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
@@ -319,6 +322,7 @@ export class Aplicativo {
   private readonly registro: Registro;
   private readonly servicos: Servicos;
   private readonly equipe: Agentes;
+  private readonly objetivos: CuidarDosObjetivos;
   private readonly pastaDoAgente: (dita: string) => Promise<string>;
   private readonly terminal = new Terminal(() => this.agendarRetrato(), (c) => this.comandosProntos.chegou(c));
   private readonly comandosProntos = new ComandosProntos({ saida: (n) => this.terminal.saida(n), nome: (c) => esconderChaves(c).slice(0, 120), naFrente: () => this.assistente });
@@ -608,6 +612,7 @@ export class Aplicativo {
       }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, copiar: (pasta, nome) => this.copiasDoProjeto.criar(pasta, nome), cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
+      ...ferramentasDeObjetivos({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', avancar: (id, novidade, externo) => this.objetivos.avancar(id, novidade, externo), parar: (id) => this.objetivos.parar(id), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -685,12 +690,13 @@ export class Aplicativo {
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), andamento: this.andamento,
       terminou: (c) => this.emitir({ tipo: 'aviso', titulo: 'Em segundo plano', texto: c.estado === 'erro' ? `"${c.titulo}" parou com um erro.` : c.negou ? `"${c.titulo}" já respondeu, sem fazer o que você negou.` : `Terminei "${c.titulo}".`, falar: true, tom: c.estado === 'erro' ? 'erro' : 'ok' }),
     });
-    this.equipe = new Agentes({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(), naPasta,
-      nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, provedor: async (id, config) => criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)),
+    const daEquipe = {
+      deposito, registro: this.registro, emitir: (m: DoServidor) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(), naPasta,
+      nomeProvedor: (id: string) => provedorPorId(id)?.nome ?? id, provedor: async (id: string, config: Parameters<typeof criarProvedor>[1]) => criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)),
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'No modo sem censura os agentes não trabalham, porque a IA deles pode ser de fora deste PC.'),
-      terminou: (t, extra) => this.agenteTerminou(t, extra),
-    });
+    };
+    this.equipe = new Agentes({ ...daEquipe, terminou: (t, extra) => this.agenteTerminou(t, extra) });
+    this.objetivos = new CuidarDosObjetivos({ ...daEquipe, comIa: () => deposito.ler().config.cerebro !== 'comandos', livre: () => this.desocupado() });
     const quem = (ia: QualIa | undefined): ReturnType<PartesDosTerminais['quem']> => {
       const c = configDoAgente(deposito.ler().config, ia);
       const modelo = c.provedores[c.cerebro]?.modelo ?? '';
@@ -840,6 +846,7 @@ export class Aplicativo {
       setInterval(() => { if (alguem()) this.assistente.tique(); }, 1000),
       setInterval(() => { if (alguem()) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
+      setInterval(() => { if (alguem()) this.objetivos.tique(); }, 60_000),
       setInterval(() => void this.aprendiz.tique(), 1500),
       setInterval(() => void this.gatilhos.tique(), 2000),
       setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
@@ -928,6 +935,7 @@ export class Aplicativo {
     this.desligarSemCensura();
     this.olhos.parar();
     this.equipe.parar();
+    this.objetivos.parar();
     this.palco.pararTodas();
     this.terminais.parar();
     this.administrador.fechar();
@@ -1128,6 +1136,7 @@ export class Aplicativo {
     this.navegador.encerrar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.equipe.parar();
+    this.objetivos.parar();
     this.palco.pararTodas();
     this.terminais.fechar();
     this.servicos.cancelarTodos();
@@ -1332,7 +1341,7 @@ export class Aplicativo {
   }
 
   /** Tem trabalho andando: um pedido na conversa ou um agente. Um cartão esperando o clique não conta, porque sem a pessoa nada anda. */
-  get trabalhando(): boolean { return (this.assistente.ocupado && !this.assistente.esperandoResposta) || this.palco.algumaRodando || this.equipe.algumRodando; }
+  get trabalhando(): boolean { return (this.assistente.ocupado && !this.assistente.esperandoResposta) || this.palco.algumaRodando || this.equipe.algumRodando || this.objetivos.algumRodando; }
   /** A pessoa voltou a mexer no PC depois de um tempo fora. */
   voltou(): void { this.gatilhos.voltou(); }
   /** Quais atalhos do computador inteiro o aplicativo conseguiu para ele. */
@@ -1509,7 +1518,7 @@ export class Aplicativo {
         this.clientes.add(s);
         this.verAgentes();
         s.send(JSON.stringify({ tipo: 'retrato', retrato: this.retrato() } satisfies DoServidor));
-        for (const pedido of [...this.equipe.cartoes(), ...this.palco.cartoes()]) s.send(JSON.stringify({ tipo: 'confirmacao', pedido } satisfies DoServidor));
+        for (const pedido of [...this.equipe.cartoes(), ...this.objetivos.cartoes(), ...this.palco.cartoes()]) s.send(JSON.stringify({ tipo: 'confirmacao', pedido } satisfies DoServidor));
         void this.mandarPc();
         const { aberta } = this.conversas;
         if (this.semCensura.estado !== 'desligado') return;
@@ -1548,7 +1557,7 @@ export class Aplicativo {
         if (m.texto.trimStart().startsWith('/')) await Promise.all(this.assistente.pastasDosComandos.map((p) => this.comandosDoProjeto.carregar(p)));
         return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
-      case 'confirmar': if (texto(m.id)) { this.palco.confirmar(m.id, m.aceita === true, m.sempre === true, lerRespostaDada(m)); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); } return;
+      case 'confirmar': if (texto(m.id)) { this.palco.confirmar(m.id, m.aceita === true, m.sempre === true, lerRespostaDada(m)); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); this.objetivos.confirmar(m.id, m.aceita === true); } return;
       case 'cancelar': return this.assistente.cancelar();
       case 'rapida':
         if (texto(m.id, 64) && texto(m.texto, MAX_ESCRITO)) void this.assistente.perguntaRapida(m.id, m.texto, responder);
@@ -1719,6 +1728,7 @@ export class Aplicativo {
         }
         return this.agendarRetrato();
       case 'agente': {
+        if (m.fazer === 'parar' && texto(m.id, 100) && ehDeObjetivo(m.id)) { this.objetivos.parar(m.id); return this.agendarRetrato(); }
         const r = await mexerNosAgentes({ deposito, agentes: this.equipe, pasta: this.pastaDoAgente }, m, new Date());
         if (r) responder(r);
         return this.agendarRetrato();
@@ -1914,7 +1924,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos] }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
@@ -1959,11 +1969,16 @@ export class Aplicativo {
     if (foi !== 'foi') responder({ tipo: 'aviso', titulo: 'Em segundo plano', texto: foi === 'cheio' ? `Já tem ${MAX_NO_FUNDO} conversas trabalhando atrás. Espere uma terminar ou pare uma delas.` : 'Não dá para abrir essa conversa agora.', falar: false, tom: 'erro' });
   }
 
+  /** Ninguém está usando este programa nem a máquina para algo que um trabalho sozinho atrapalharia. */
+  private desocupado(): boolean {
+    return !this.assistente.ocupado && !this.palco.algumaAberta && !this.aoVivo && !this.gravava && this.gravador.estado().etapa === 'parado' && this.reuniao.reuniao.estado().etapa === 'parado' && !this.jogo.ligado && !this.jogoAberto();
+  }
+
   /** O que se perderia se eu fechasse agora. */
   private noMeioDe(): string | null {
     const abertos = this.terminal.abertos().length;
     return this.gravava || this.gravador.estado().etapa !== 'parado' ? 'de uma gravação' : this.reuniao.reuniao.estado().etapa !== 'parado' ? 'de uma reunião' : this.assistente.ocupado || this.palco.algumaAberta ? 'de um pedido'
-      : this.servicos.lista.some((s) => s.estado === 'rodando') || this.equipe.trabalhos.some((t) => t.estado === 'rodando' || t.estado === 'esperando') ? 'do trabalho de um agente'
+      : this.servicos.lista.some((s) => s.estado === 'rodando') || this.equipe.algumRodando || this.equipe.cartoes().length ? 'do trabalho de um agente' : this.objetivos.andando.length ? 'do trabalho em um objetivo'
         : this.atelie.trabalho.ocupado ? 'de uma criação do Estúdio'
           : abertos ? `de ${abertos === 1 ? 'um comando que está rodando' : `${abertos} comandos que estão rodando`}` : null;
   }
@@ -2015,7 +2030,7 @@ export class Aplicativo {
 
   /** De qual conversa é aquele pedido ou aquela ação: do Telegram, do celular pareado, de um agente, de um terminal ou da janela. */
   private quemFez(id: string): Assistente {
-    return this.celular.conversa.temVolta(id) ? this.celular.conversa : this.elo.donoDaVolta(id) ?? this.equipe.quemDesfaz(id) ?? this.terminais.quemDesfaz(id) ?? this.palco.quemDesfaz(id) ?? this.assistente;
+    return this.celular.conversa.temVolta(id) ? this.celular.conversa : this.elo.donoDaVolta(id) ?? this.equipe.quemDesfaz(id) ?? this.objetivos.quemDesfaz(id) ?? this.terminais.quemDesfaz(id) ?? this.palco.quemDesfaz(id) ?? this.assistente;
   }
 
   /** `ia`: a escolhida só para quem está pedindo. */
