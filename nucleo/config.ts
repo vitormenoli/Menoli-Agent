@@ -45,6 +45,7 @@ export function configPadrao(): Config {
     administrador: false,
     guardarCopiados: false,
     guardarConversas: true,
+    sugerirRotinas: true,
     guardarAcoes: true,
     diario: false,
     celular: { ligado: false, avisos: true, arquivos: false },
@@ -79,7 +80,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], pessoas: [], miniapps: [], ronda: rondaPadrao(), regras: [], adiantar: { ligado: false }, sozinho: sozinhoPadrao(), presenca: { vista: '' }, cadernos: [], paineis: [], agentes: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], repete: { vistos: [] }, habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], pessoas: [], miniapps: [], ronda: rondaPadrao(), regras: [], adiantar: { ligado: false }, sozinho: sozinhoPadrao(), presenca: { vista: '' }, cadernos: [], paineis: [], agentes: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>
@@ -193,6 +194,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     administrador: sim(m.administrador, atual.administrador),
     guardarCopiados: sim(m.guardarCopiados, atual.guardarCopiados),
     guardarConversas: sim(m.guardarConversas, atual.guardarConversas),
+    sugerirRotinas: sim(m.sugerirRotinas, atual.sugerirRotinas),
     guardarAcoes: sim(m.guardarAcoes, atual.guardarAcoes),
     diario: sim(m.diario, atual.diario),
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },

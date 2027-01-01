@@ -39,6 +39,7 @@ import { useSeguir } from './seguir';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { FaixaDaVersao } from './FaixaDaVersao';
+import { FaixaDoRepetido } from './Repetido';
 import { FaixaDeFora, useEstouAqui } from './Fora';
 import { Teleprompter } from './Teleprompter';
 import { JanelaDoTeclado, MAC } from './Teclas';
@@ -597,7 +598,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          {!retrato.config.primeiraVez && <><FaixaDaVersao /><FaixaDeFora /></>}
+          {!retrato.config.primeiraVez && <><FaixaDaVersao /><FaixaDeFora /><FaixaDoRepetido /></>}
           <FaixaChamada voz={voz} /><ResumoDaChamada />
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>

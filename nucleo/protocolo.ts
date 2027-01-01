@@ -9,6 +9,7 @@ import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { Objetivo } from './objetivos';
 import type { Pessoa } from './pessoas';
 import type { Regra, TipoDeRegra } from './regras';
+import type { Repetido } from './repete';
 import type { Ronda } from './ronda';
 import type { Espera, Sozinho } from './sozinho';
 import type { PaineisNaTela, PainelVisto } from './paineis';
@@ -160,6 +161,8 @@ export interface Retrato {
   ronda?: (Ronda & { andando: boolean }) | undefined;
   /** O período em que a pessoa ficou fora, enquanto ela não disser que já viu. */
   fora?: { desde: string; ate: string };
+  /** Um pedido que se repete e pode virar rotina, até a pessoa responder. */
+  repetido?: Repetido;
   /** Trabalhar na lista da pessoa. Sem isto, este aparelho não faz. */
   adiantar?: { ligado: boolean; fazendo: string; fila: readonly string[] } | undefined;
   /** A pausa no que ele começa sozinho, e por que ele espera agora. Sem isto, este aparelho só faz o que pedem. */
@@ -298,6 +301,8 @@ export type DoCliente =
   | { tipo: 'quadro'; fazer: 'limpar' }
   /** A pessoa mexeu na janela. No máximo um por minuto. `vi`: ela já leu o que aconteceu enquanto estava fora. */
   | { tipo: 'presente'; vi?: true }
+  /** A resposta à sugestão de rotina. O que vira rotina é o que o programa achou, e não o que chega daqui. */
+  | { tipo: 'repetido'; codigo: string; criar: boolean }
   /** O navegador dele visto daqui. `recebi` pede o próximo quadro: uma tela lenta recebe menos, e não atrasa. */
   | { tipo: 'navegador'; fazer: 'ver' | 'nao_ver' | 'recebi' | 'assumir' | 'devolver' | 'janela' }
   | { tipo: 'navegador'; fazer: 'mexer'; o: Mexida }
