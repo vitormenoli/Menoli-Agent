@@ -122,7 +122,7 @@ const jeito = process.env.MENOLI_ATUALIZA === 'reabre' || process.env.MENOLI_ATU
 const comando = new (process.platform === 'win32' ? ComandoNoPc : ComandoNoUnix)({ pastaDados: PASTA_DADOS, programa: process.execPath, cli: join(raiz, 'dist-app', 'cli.cjs') });
 try { comando.ajustar(); } catch (e) { console.error('[comando] Não consegui atualizar o comando menoli:', e instanceof Error ? e.message : 'erro'); }
 const app = new Aplicativo({
-  comando, ...(teste ? {} : { olharVersao: true as const }),
+  ...(ponte ? {} : { comando }), ...(teste ? {} : { olharVersao: true as const }),
   ...(deMentira ? { pegarVersao: async (_url: string, signal: AbortSignal) => (await fetch(`${deMentira}/ultima`, { signal })).json() } : {}),
   ...(janela && jeito ? { atualizar: {
     jeito, instalar: (arquivo: string) => aoPai({ tipo: 'instalar', m: arquivo }),

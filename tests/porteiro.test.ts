@@ -157,4 +157,13 @@ describe('a porta do Menoli na nuvem', () => {
     expect(senhaFraca('aaaaaaaaaaaaaaa')).toMatch(/fácil/);
     expect(senhaFraca(SENHA)).toBe('');
   });
+  it('a página presa no quadro abre sem o biscoito, e a política dela aponta para este endereço', async () => {
+    const { porta, recebidos } = await comDono();
+    const casa = `/previa/${'a'.repeat(32)}/index.html`;
+    const v = await pedir(porta, casa, { cab: { origin: 'null' } });
+    expect([v.status, recebidos.at(-1)!.url]).toEqual([200, casa]);
+    // Só olhar, e só o que está dentro de uma prévia.
+    for (const [caminho, o] of [[casa, { corpo: {} }], ['/previa/curto/index.html', {}], [`/previa/${'a'.repeat(32)}`, {}], [`/previa/${'a'.repeat(32)}?/api/saude`, {}]] as const) expect((await pedir(porta, caminho, o)).status, caminho).toBe(401);
+    expect(recebidos).toHaveLength(1);
+  });
 });

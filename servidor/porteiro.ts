@@ -36,6 +36,8 @@ const BISCOITO = '__Host-menoli';
 /** Sem letras que se confundem. São 60 bits. */
 const LETRAS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 const DO_CAMINHO = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'cookie', 'authorization', 'host', 'origin', 'referer', 'forwarded']);
+/** Uma página que ele mostra presa em um quadro. O quadro não tem o biscoito: quem abre a porta é o endereço sorteado, de 192 bits. */
+const PREVIA = /^\/previa\/[\w-]{32}\/[^?]+$/;
 const LINHAS = new Set(['/ws', '/voz', '/ao-vivo', '/reuniao', '/legenda']);
 
 const resumir = (t: string): string => createHash('sha256').update(t).digest('base64url');
@@ -72,6 +74,8 @@ export class Porteiro {
     }
     this.http = createServer((req, res) => void this.atender(req, res));
     this.http.headersTimeout = 15_000;
+    // Mandar um arquivo grande por uma internet lenta leva mais que os 5 minutos de costume.
+    this.http.requestTimeout = 3_600_000;
     this.http.on('upgrade', (req, s, inicio) => this.ligarLinha(req, s, inicio));
   }
 
@@ -231,6 +235,7 @@ export class Porteiro {
         if (req.method !== 'POST') throw new Recusa(405, 'Não permitido.');
         return json(200, await this.naPorta(caminho, req, res));
       }
+      if ((req.method === 'GET' || req.method === 'HEAD') && PREVIA.test(caminho)) return this.passar(req, res, false, cab['strict-transport-security']);
       if (!this.aparelhoDe(req)) {
         if (req.method !== 'GET' || caminho !== '/') throw new Recusa(401, 'Entre de novo.');
         const nonce = randomBytes(16).toString('base64');
@@ -266,7 +271,7 @@ export class Porteiro {
   private ate(): { socketPath: string } | { host: string; port: number } { const { porta, socket } = this.o.dentro(); return socket ? { socketPath: socket } : { host: '127.0.0.1', port: porta }; }
 
   private passar(req: IncomingMessage, res: ServerResponse, entrada: boolean, hsts: string | undefined): void {
-    const { token } = this.o.dentro();
+    const { token, porta } = this.o.dentro();
     const h = this.paraDentro(req);
     // A página precisa chegar aberta para receber a ficha.
     if (entrada) { delete h['accept-encoding']; delete h['if-none-match']; delete h['if-modified-since']; delete h.range; }
@@ -274,7 +279,7 @@ export class Porteiro {
       const volta: Record<string, string | string[] | undefined> = { ...r.headers, ...(hsts ? { 'strict-transport-security': hsts } : {}), 'x-robots-tag': 'noindex, nofollow' };
       delete volta.connection; delete volta['keep-alive'];
       const csp = volta['content-security-policy'];
-      if (typeof csp === 'string') volta['content-security-policy'] = csp.replace(/ws:\/\/127\.0\.0\.1:\d+ ws:\/\/localhost:\d+/, this.origem(req).replace(/^http/, 'ws')).replace('frame-src http://127.0.0.1:* http://localhost:*', "frame-src 'self'");
+      if (typeof csp === 'string') volta['content-security-policy'] = csp.replace(/ws:\/\/127\.0\.0\.1:\d+ ws:\/\/localhost:\d+/, this.origem(req).replace(/^http/, 'ws')).replace('frame-src http://127.0.0.1:* http://localhost:*', "frame-src 'self'").replaceAll(`http://127.0.0.1:${porta}`, this.origem(req)).replaceAll(`http://localhost:${porta}`, this.origem(req));
       if (!entrada) { res.writeHead(r.statusCode ?? 502, volta); return void r.on('error', () => res.destroy()).pipe(res); }
       const partes: Buffer[] = [];
       r.on('data', (b: Buffer) => partes.push(b)).on('error', () => res.destroy()).on('end', () => {

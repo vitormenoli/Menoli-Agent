@@ -27,7 +27,7 @@ export const ESTA_NO_FUNDO = 'Esta conversa está em segundo plano, e isso só d
 
 /** O pedido que está andando, do jeito que a tela precisa para mostrar no meio. */
 interface Andando { id: string; voce: string; texto: string; passo: string; extras: DoServidor[] }
-const EXTRAS: ReadonlySet<DoServidor['tipo']> = new Set(['fontes', 'fotos', 'opinioes', 'etapas']);
+const EXTRAS: ReadonlySet<DoServidor['tipo']> = new Set(['fontes', 'fotos', 'opinioes', 'etapas', 'entregas']);
 
 interface Cena {
   id: string; assistente: Assistente; d: Dependencias;

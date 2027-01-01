@@ -28,6 +28,7 @@ import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
 import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
+import type { Entrega } from './entregas';
 import type { Etapa } from './etapas';
 import type { Opiniao } from './opinioes';
 import type { Previa } from './previa';
@@ -83,6 +84,8 @@ export interface Retrato {
   demonstracao: boolean;
   /** Só existe no aplicativo do celular. No computador, vazio. */
   aparelho?: EsteCelular;
+  /** Ele mora em um servidor, e esta tela é uma página na internet. */
+  nuvem?: true;
   config: Config;
   /** Formas que ele mesmo desenhou. */
   desenhos: Desenho[];
@@ -320,6 +323,7 @@ export type DoServidor =
   | { tipo: 'previa_fim' }
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
+  | { tipo: 'entregas'; id: string; /** Todas as deste pedido, e não só as novas. */ entregas: Entrega[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
   | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao'; /** Termina em uma lista com uma pergunta: a tela mostra um botão para cada opção. */ escolher?: ParaEscolher }
   | { tipo: 'diferencas'; id: string; arquivos: Diferenca[] }
