@@ -129,9 +129,10 @@ export function serveAoAgente(f: Pick<Ferramenta, 'nome' | 'grupo'>, grupos: rea
 }
 
 class RegistroDoAgente extends Registro {
-  constructor(private readonly base: Registro, private readonly grupos: () => readonly GrupoDoAgente[]) { super(); }
-  override obter(nome: string): Ferramenta | undefined { const f = this.base.obter(nome); return f && serveAoAgente(f, this.grupos()) ? f : undefined; }
-  override todas(): Ferramenta[] { return this.base.todas().filter((f) => serveAoAgente(f, this.grupos())); }
+  constructor(private readonly base: Registro, private readonly grupos: () => readonly GrupoDoAgente[], private readonly so: { extras?: readonly Ferramenta[]; troca?: ((f: Ferramenta) => Ferramenta | null) | undefined } = {}) { super(); }
+  private serve(f: Ferramenta): Ferramenta | null { return serveAoAgente(f, this.grupos()) ? (this.so.troca ? this.so.troca(f) : f) : null; }
+  override obter(nome: string): Ferramenta | undefined { const f = this.so.extras?.find((x) => x.nome === nome); if (f) return f; const b = this.base.obter(nome); return (b && this.serve(b)) ?? undefined; }
+  override todas(): Ferramenta[] { return [...(this.so.extras ?? []), ...this.base.todas().flatMap((f) => this.serve(f) ?? [])]; }
   override porFrase(): { acao: string; args: Args } | null { return null; }
 }
 
@@ -169,6 +170,10 @@ export interface PartesDosAgentes {
   agora?: () => Date;
   /** Leva o cartão de permissão até a tela. */
   emitir(m: DoServidor): void;
+  /** Ações que só este ajudante tem. */
+  extras?(agente: string): readonly Ferramenta[];
+  /** Deixa uma ação mais rígida para ele, ou a tira quando é nulo. */
+  troca?(f: Ferramenta): Ferramenta | null;
   /** Motivo para não começar agora, como o modo sem censura ligado. */
   impede?(): string | null;
   mudou(): void;
@@ -286,7 +291,7 @@ export class Agentes {
     const agente = () => this.p.deposito.ler().agentes.find((x) => x.id === id);
     const deposito = new DepositoComOutraIa(this.p.deposito, agente);
     const c: Conversa = { atual: null, pasta: '', assistente: new Assistente({
-      deposito, registro: new RegistroDoAgente(this.p.registro, () => agente()?.grupos ?? []),
+      deposito, registro: new RegistroDoAgente(this.p.registro, () => agente()?.grupos ?? [], { extras: this.p.extras?.(id) ?? [], troca: this.p.troca && ((f) => this.p.troca!(f)) }),
       agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta, c.copia) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true, naCopia: (f, args) => (c.copia ? ficarNaCopia(f, args, c.copia) : null) },
       provedor: (p) => this.p.provedor(p, deposito.ler().config), nomeProvedor: (p) => this.p.nomeProvedor(p),
       ...(this.p.nomesPrivados ? { nomesPrivados: this.p.nomesPrivados } : {}), ...(this.p.naPasta ? { naPasta: this.p.naPasta } : {}), ...(this.p.agora ? { agora: this.p.agora } : {}),

@@ -4,6 +4,7 @@ import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
+import type { Objetivo } from './objetivos';
 import type { ConversaDeFundo } from './palco';
 import type { EstadoDoAndamento } from './andamento';
 import type { Mexida, NavegadorAoVivo, ResumoDoNavegador } from './navegador';
@@ -136,6 +137,8 @@ export interface Retrato {
   /** A conversa da janela é temporária. */
   temporaria?: true;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
+  /** O que leva dias. `andando`: em quais ele trabalha agora. `avanca`: este aparelho trabalha neles sozinho. */
+  objetivos: { lista: Objetivo[]; andando: string[]; avanca: boolean };
   /** Em que pé está cada pedido, para a tela Acompanhar. */
   andamento?: EstadoDoAndamento;
   navegador?: ResumoDoNavegador;
@@ -353,7 +356,7 @@ export type DoServidor =
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'navegador' }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'navegador' }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }
   | { tipo: 'navegador_quadro'; dados: string }

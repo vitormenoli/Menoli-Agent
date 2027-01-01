@@ -14,7 +14,7 @@ import { semConversa } from './erro';
 import { juntarOnde, limparResumo } from './acoesFeitas';
 import { falarAchados, naoDitos, sigiloNosArgs } from './conferirSaida';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
-import type { Rastro } from './lembrancas';
+import type { ParteDaMemoria, Rastro } from './lembrancas';
 import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './diferenca';
 import type { ProntoDoConector } from './conectores/prontos';
 import { falaDoPedido, modoIniciar, MODO_COMMIT, MODO_PR, MODO_REVISAR, pedidoNoProjeto, semPasta, SO_ESTAS, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
@@ -39,6 +39,7 @@ import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas
 import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, PERGUNTAR, resumoDaEscolha, semInterrogacao, TERMINE_COM_OPCOES, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
 import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
+import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -296,6 +297,8 @@ export class Assistente {
     if (soAPasta(texto) && this.acabouDeCriar()) return [{ acao: 'abrir_criado', args: { pasta: true } }];
     const agente = this.d.registro.obter('chamar_agente') ? interpretarAgentes(texto, this.d.deposito.ler().agentes) : null;
     if (agente) return [agente];
+    const objetivo = this.d.registro.obter('mudar_objetivo') ? interpretarObjetivos(texto) : null;
+    if (objetivo) return [objetivo];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
@@ -502,6 +505,12 @@ export class Assistente {
     if (!perto) this.temExterno = true; else if (!this.temExterno) this.lido = 'perto';
     this.d.emitir({ tipo: 'rotina', id, nome: '', texto });
     try { await this.porIa(turno, texto); } catch (e) { this.falhou(turno, e); } finally { this.terminar(turno); }
+  }
+
+  /** Os objetivos em andamento. Quem trabalha em um deles já recebe o que precisa no pedido. */
+  private objetivosDeAgora(): ParteDaMemoria[] {
+    const linhas = this.d.agente || !this.d.registro.obter('mudar_objetivo') ? [] : objetivosParaIa(this.d.deposito.ler().objetivos, this.agora());
+    return linhas.length ? [{ nome: 'Objetivos em andamento', linhas }] : [];
   }
 
   /** Por que não dá para olhar a tela agora. Só confere, sem perguntar nem fotografar. */
@@ -1075,7 +1084,7 @@ export class Assistente {
     const antes = this.historico.flatMap((m) => (m.papel === 'usuario' ? [m.texto] : [])).slice(-2).join('\n');
     const falado = ` ${normalizar(texto)} `;
     const chamaAgente = this.d.deposito.ler().agentes.some((a) => falado.includes(` ${normalizar(a.nome)} `)) ? ' chamar_agente' : '';
-    return escolherFerramentas(ferramentas, { texto, antes, abertas: local ? this.jaLidas(texto) : this.abertas, usadas: this.usadas, citadas: extras + chamaAgente, local });
+    return escolherFerramentas(ferramentas, { texto, antes, abertas: local ? this.jaLidas(texto) : this.abertas, usadas: this.usadas, citadas: extras + chamaAgente + (falaDeObjetivo(this.d.deposito.ler().objetivos, texto) ? ' mudar_objetivo' : ''), local });
   }
 
   /** Conversa com a IA até ela terminar. Nulo quando o pedido foi cancelado no meio. */
@@ -1086,7 +1095,7 @@ export class Assistente {
     if (turno.controle.signal.aborted) return null;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
-    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? [] : lembrancas.resumo(texto), [...this.jaFeito, ...turno.feito], this.historico);
+    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? [] : [...lembrancas.resumo(texto), ...this.objetivosDeAgora()], [...this.jaFeito, ...turno.feito], this.historico);
     if (this.retomada) turno.momento.retomada = horaPorExtenso(new Date(this.retomada));
     const aberta = porFazer(this.etapas).length ? emLinhas(this.etapas) : '';
     if (aberta && !this.historico.some((m) => m.papel === 'usuario' && m.momento?.etapas === aberta)) turno.momento.etapas = aberta;

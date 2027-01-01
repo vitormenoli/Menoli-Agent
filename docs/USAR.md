@@ -8,6 +8,7 @@
 | "marca dentista amanhã às 9" | Coloca na agenda local |
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
+| "quero vender meu carro até o fim do mês", "me ajuda a organizar a viagem de março" | Vira um objetivo: ele divide em passos e avança um pouco por dia, sozinho. Veja [Objetivos](#objetivos) |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
 | "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
 | "me lembra às 9h e às 18h de tomar o remédio" | Dois lembretes em um pedido só |
@@ -348,6 +349,23 @@ Cada tarefa aparece em um destes grupos: **Esperando você**, **Em andamento**, 
 - As 40 últimas que terminaram ficam ali até você fechar o Menoli ou clicar em **Limpar o que terminou**.
 
 A aba **Navegador** mostra ao vivo o [navegador dele](#navegador-do-menoli), e é por ela que você assume o controle.
+
+### Objetivos
+
+Para o que leva dias ou semanas: vender o carro, organizar uma viagem, aprender algo. Diga "quero vender meu carro até o fim do mês" ou clique em **Novo objetivo**, na aba **Objetivos** da tela de [Acompanhar](#acompanhar).
+
+1. Ele mostra os passos em um cartão: os que ele faz e os que são com você. Nada começa antes do seu sim.
+2. Todo dia às 9h ele escolhe o próximo passo dele e faz: pesquisa, compara, escreve um rascunho. Depois anota o que achou no diário do objetivo. Com o PC desligado nessa hora, ele faz quando você ligar.
+3. Quando só você pode continuar, ele avisa e diz exatamente do que precisa. O passo fica marcado com **Preciso de você**.
+
+- **Conte o que mudou.** "Já tirei as fotos do carro", na conversa, ou o campo **Conte uma novidade**. Pela tela ele já começa a trabalhar com a informação nova.
+- **Mande na hora.** "Avança o objetivo do carro", "pausa o objetivo do inglês", "conclui o objetivo da viagem", "como estão meus objetivos?".
+- **Mude quando quiser.** "Avança o do carro só na segunda às 8", "muda o prazo para dia 20". Com "só quando eu pedir", ele não começa sozinho.
+- **O que ele não faz sozinho.** Mandar mensagem, publicar, comprar, pagar ou marcar algo com alguém: ele deixa pronto e passa para você. O que sai deste computador por um conector mostra um cartão, até com o **Permitir tudo** e o **Acesso total**.
+- **Não insiste à toa.** Se trabalhar 3 dias sem andar, ele pausa e conta o motivo. Quando tudo depende de você, ele lembra a cada 3 dias e não gasta a sua IA.
+- **Espera a vez.** Com gravação, reunião, jogo ou um pedido seu em andamento, ele deixa para depois.
+
+Precisa de uma IA ligada para ele trabalhar. Sem ela, os passos funcionam como uma lista com lembrete. Cada vez que ele avança gasta um pouco do uso da sua IA: são até 8 objetivos andando e 30 guardados. Eles entram no backup, e de um arquivo de fora voltam pausados. No aplicativo do celular ele guarda os passos, e quem trabalha neles é o Menoli do PC ou da [nuvem](#na-nuvem).
 
 ### Etapas de um pedido comprido
 
