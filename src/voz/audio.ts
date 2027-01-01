@@ -3,7 +3,8 @@ export const nivel = { microfone: 0, fala: 0 };
 
 let contexto: AudioContext | null = null;
 export function audio(): AudioContext {
-  contexto ??= new AudioContext();
+  // Um pouco mais de folga que o mínimo: com o PC ocupado, a voz não estala. Ninguém percebe a diferença na hora de começar.
+  contexto ??= new AudioContext({ latencyHint: 'balanced' });
   if (contexto.state === 'suspended') void contexto.resume();
   return contexto;
 }

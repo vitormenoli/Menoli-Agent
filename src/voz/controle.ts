@@ -28,6 +28,10 @@ const FALANDO_MS = 60_000;
 
 /** Depois de uma falha, a conversa ao vivo descansa um pouco em vez de falhar a cada pedido. */
 const DESCANSO_MS = 5 * 60_000;
+/** Quem interrompe continua falando; um estalo acaba antes disto. */
+const SOM_QUE_CONTINUA_MS = 450;
+/** Com a própria voz voltando pelo microfone, o som sozinho deixa de valer: só as palavras param a fala. */
+const MUITOS_ALARMES = 2;
 
 const MUTADO = 'O microfone está mutado. Clique no botão dele para eu voltar a ouvir.';
 export const reconhecedor = (): ConstrutorReconhecimento | undefined => window.SpeechRecognition ?? window.webkitSpeechRecognition;
@@ -70,6 +74,8 @@ export class ControleDeVoz {
   /** Volume médio das falas atendidas: fala bem mais baixa costuma ser de outra pessoa ou da TV. */
   private volumeNormal = 0;
   private relogioPausa = 0;
+  /** Sons que não eram ninguém falando com ele, nesta resposta. */
+  private alarmes = 0;
   private leitura: Leitura | null = null;
   private lendo = false;
   /** Chegou do servidor e espera a resposta dele, para uma não calar a outra. */
@@ -510,6 +516,7 @@ export class ControleDeVoz {
   }
 
   private ajustarDetector(falando: boolean): void {
+    this.alarmes = 0;
     if (!this.detector) return;
     this.detector.silencioMs = falando ? 550 : 800;
     this.detector.exigencia = 1;
@@ -521,16 +528,29 @@ export class ControleDeVoz {
     this.relogioOuviu = window.setTimeout(() => useEstado.setState({ ouviu: '' }), 6000);
   }
 
-  /** Começou um som enquanto ele fala: pausa já e decide depois de entender o que era. */
+  /**
+   * Começou um som enquanto ele fala: baixa a voz já, e para se o som continuar.
+   * Um estalo, um teclado ou a própria voz dele na caixa não viram um corte no meio da frase.
+   */
   private segurarFala(): void {
     if (!this.falante.podePausar || this.cfg()?.interromper === 'nome') return;
+    clearTimeout(this.relogioPausa);
+    if (this.alarmes >= MUITOS_ALARMES) return;
+    this.falante.abaixar();
+    // Depois de um alarme falso nesta resposta, só o que for entendido como fala para a voz.
+    if (!this.alarmes) this.relogioPausa = window.setTimeout(() => this.pararUmPouco(28_000), SOM_QUE_CONTINUA_MS);
+    else this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 28_000);
+  }
+
+  private pararUmPouco(ms: number): void {
     this.falante.pausar();
     clearTimeout(this.relogioPausa);
-    this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 28_000);
+    this.relogioPausa = window.setTimeout(() => this.falante.retomar(), ms);
   }
 
   private continuarFala(): void {
     clearTimeout(this.relogioPausa);
+    if (this.falante.falando) this.alarmes++;
     // Cada alarme falso deixa o ouvido mais exigente até o fim desta resposta.
     if (this.falante.falando && this.detector) this.detector.exigencia = Math.min(4, this.detector.exigencia * 1.4);
     this.falante.retomar();
@@ -541,7 +561,7 @@ export class ControleDeVoz {
     if (this.lendo && this.ordemOuvida(limpo, final)) return;
     const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, grafias: this.cfg()?.grafias ?? [], modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * 0.15, agora: new Date() });
     if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
-    if (!final) { this.segurarFala(); clearTimeout(this.relogioPausa); this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 3000); return; }
+    if (!final) return this.pararUmPouco(3000);
     clearTimeout(this.relogioPausa);
     const { resto: pedido } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
     // "Deixa isso em segundo plano" cala a voz sem parar o pedido.
