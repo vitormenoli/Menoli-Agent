@@ -269,6 +269,8 @@ const ESPERA_GOOGLE_MS = 8000;
 const GOOGLE_PARADO_MS = 5 * 60_000;
 /** A notificação chama a pessoa de volta: dois minutos era pouco para quem está em outro programa. */
 const ESPERA_O_SIM = 10 * 60_000;
+/** A tela abriu a ligação e não disse nada a tempo. Em um PC lento é só isso, então ela tenta de novo: só um token errado (4401) é definitivo. */
+const DEMOROU = 4408;
 const MAX_AUDIO = 12 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
@@ -1231,7 +1233,7 @@ export class Aplicativo {
   /** Conexão só do microfone: primeiro o token, depois o som em blocos de 16 bits. */
   private escutar(s: WebSocket): void {
     let escuta: ReturnType<MotorDeVoz['ouvir']> | null = null;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => { clearTimeout(prazo); escuta?.fechar(); if (escuta) this.ditado.desligar('O microfone fechou.'); });
     s.on('message', (cru, binario) => {
@@ -1305,7 +1307,7 @@ export class Aplicativo {
 
   /** Uma conexão só, da tela em que a pessoa clicou: primeiro o token, depois só som. */
   private ouvirLegenda(s: WebSocket): void {
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -1332,7 +1334,7 @@ export class Aplicativo {
   /** Um lado da conversa por conexão: primeiro o token e o lado, depois só som. */
   private ouvirReuniao(s: WebSocket): void {
     let canal: Canal | null = null;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -1387,7 +1389,7 @@ export class Aplicativo {
   /** Conversa por voz com o Google. A tela manda o token, a primeira frase e depois só som. */
   private conversarAoVivo(s: WebSocket): void {
     let conversa: ConversaAoVivo | null = null;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => { clearTimeout(prazo); conversa?.encerrar(); });
     s.on('message', (cru, binario) => {
@@ -1413,7 +1415,7 @@ export class Aplicativo {
 
   private conectar(s: WebSocket): void {
     let dentro = false;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
