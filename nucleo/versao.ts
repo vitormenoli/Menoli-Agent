@@ -74,6 +74,8 @@ export interface OpcoesDaVersao {
 /** Olha de vez em quando se saiu uma versão nova. Só avisa: baixar e instalar é com a pessoa. */
 export class Versoes {
   private nova: VersaoNova | null = null;
+  /** Com o aviso desligado, a faixa só aparece para quem perguntou. */
+  private perguntou = false;
   private proxima = 0;
   private olhando: Promise<boolean> | null = null;
   constructor(private readonly o: OpcoesDaVersao) {}
@@ -81,7 +83,7 @@ export class Versoes {
   private agora(): number { return (this.o.agora ?? Date.now)(); }
 
   /** O que mostrar na tela. Nulo quando não há nada novo ou a pessoa já dispensou. */
-  estado(): VersaoNova | null { return this.o.ligado() && this.nova && this.nova.versao !== this.o.dispensada() ? this.nova : null; }
+  estado(): VersaoNova | null { return (this.o.ligado() || this.perguntou) && this.nova && this.nova.versao !== this.o.dispensada() ? this.nova : null; }
 
   tique(): void { if (this.o.ligado() && this.agora() >= this.proxima) void this.olhar(); }
 
@@ -102,11 +104,12 @@ export class Versoes {
     } catch { return false; }
   }
 
-  dispensar(): void { if (this.nova) { this.o.dispensar(this.nova.versao); this.o.mudou(); } }
+  dispensar(): void { this.perguntou = false; if (this.nova) { this.o.dispensar(this.nova.versao); this.o.mudou(); } }
 
   /** "Tem versão nova?" olha na hora, mesmo com o aviso desligado, e traz de volta o que foi dispensado. */
   async perguntar(): Promise<{ atual: string; nova: VersaoNova | null; olhou: boolean }> {
     const olhou = await this.olhar();
+    if (!this.perguntou) { this.perguntou = true; if (this.nova) this.o.mudou(); }
     if (this.nova && this.o.dispensada() === this.nova.versao) { this.o.dispensar(undefined); this.o.mudou(); }
     return { atual: this.o.atual, nova: this.nova, olhou };
   }

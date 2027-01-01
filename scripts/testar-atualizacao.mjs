@@ -39,7 +39,7 @@ execFileSync(process.execPath, ['-e', 'require("fs").mkdirSync(process.argv[1],{
 writeFileSync(join(dados, 'dados.json'), JSON.stringify({ config: { primeiraVez: false, cerebro: 'comandos', voz: { falar: 'desligado' } } }));
 const sessao = () => { try { return JSON.parse(readFileSync(join(dados, 'sessao.json'), 'utf8')); } catch { return null; } };
 const PORTA = 4795;
-const app = spawn(programa, ['--mute-audio', `--remote-debugging-port=${PORTA}`], { stdio: 'inherit', env: { ...process.env, MENOLI_TESTE: '1', MENOLI_DADOS: dados, MENOLI_PORTA: '4794', MENOLI_GITHUB: `http://127.0.0.1:${github.address().port}` } });
+const app = spawn(programa, ['--mute-audio', `--remote-debugging-port=${PORTA}`], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, MENOLI_TESTE: '1', MENOLI_DADOS: dados, MENOLI_PORTA: '4794', MENOLI_GITHUB: `http://127.0.0.1:${github.address().port}` } });
 const primeira = await ate(sessao, 'o aplicativo abrir', 90);
 
 const alvo = await ate(async () => (await (await fetch(`http://127.0.0.1:${PORTA}/json`).catch(() => null))?.json())?.find((x) => x.type === 'page' && /^http:\/\/127/.test(x.url) && !/[?&]/.test(x.url.split('#')[0])), 'a janela');

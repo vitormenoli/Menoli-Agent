@@ -7,7 +7,13 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { comoAtualiza, ehAtualizacao, instalador } from '../app/atualizar';
 import { lerLancamento, type VersaoNova } from '../nucleo/versao';
+import { Aplicativo } from '../servidor/aplicativo';
+import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Atualizador } from '../servidor/atualizar';
+import { Cofre } from '../servidor/cofre';
+import { PcDeVerdade } from '../servidor/ferramentas/computador';
+import type { DoServidor, Retrato } from '../nucleo/protocolo';
+import WebSocket from 'ws';
 
 const ARQUIVO = Buffer.alloc(300_000, 'menoli');
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -146,5 +152,47 @@ describe('trocar o aplicativo', () => {
     expect(soltar).toHaveBeenCalledWith('C:\\a.exe', ['--updated', '/S', '--force-run'], expect.objectContaining({ detached: true }));
     await instalador('/a.dmg', { ...base, plataforma: 'darwin' }, { abrir, reabrir: vi.fn() })();
     expect(abrir).toHaveBeenCalledWith('/a.dmg');
+  });
+});
+
+describe('com o aplicativo inteiro', () => {
+  const TOKEN = 'token-de-teste';
+  it('atualiza com dois cliques, espera o que está no meio, e conta na primeira vez aberto', async () => {
+    const dados = mkdtempSync(join(tmpdir(), 'menoli-inteiro-'));
+    mkdirSync(join(dados, 'web')); writeFileSync(join(dados, 'web', 'index.html'), 'oi');
+    writeFileSync(join(dados, 'dados.json'), JSON.stringify({ config: { primeiraVez: false, cerebro: 'comandos' }, versaoUsada: '0.3.0' }));
+    const instalar = vi.fn(), abertos: string[] = [];
+    class PcFalso extends PcDeVerdade { override async abrirEndereco(u: string) { abertos.push(u); } }
+    const deposito = new DepositoEmArquivo(join(dados, 'dados.json'));
+    const app = new Aplicativo({
+      deposito, cofre: new Cofre(join(dados, 'chaves')), token: TOKEN, versao: '0.4.0', pastaDados: dados, pastaWeb: join(dados, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []), jogoAberto: () => false,
+      areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async () => undefined },
+      pegarVersao: async () => ({ tag_name: 'v0.5.0', body: '', assets: ['Menoli-Windows.exe', 'Menoli-macOS.dmg', 'Menoli-Linux.AppImage'].map((name) => ({ name, size: ARQUIVO.length, digest: `sha256:${sha(ARQUIVO)}` })) }),
+      atualizar: { jeito: 'reabre', instalar, buscar: (url, signal) => fetch(url.replace('https://github.com', base), { signal }), confiavel: () => true },
+    });
+    const porta = await app.iniciar(0);
+    const ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
+    const chegou: DoServidor[] = []; ws.on('message', (m) => chegou.push(JSON.parse(String(m)) as DoServidor));
+    const mandar = (m: unknown) => ws.send(JSON.stringify(m));
+    const retrato = () => chegou.findLast((m): m is Extract<DoServidor, { retrato: Retrato }> => 'retrato' in m)?.retrato;
+    try {
+      await new Promise((ok) => ws.on('open', ok)); mandar({ tipo: 'entrar', token: TOKEN });
+      await vi.waitFor(() => expect(retrato()?.atualizou).toEqual({ versao: '0.4.0', pagina: 'https://github.com/vitormenoli/Menoli-Agent/releases/tag/v0.4.0' }));
+      expect(deposito.ler().versaoUsada).toBe('0.4.0');
+      mandar({ tipo: 'versao', fazer: 'dispensar' }); await vi.waitFor(() => expect(retrato()?.atualizou).toBeUndefined());
+      mandar({ tipo: 'versao', fazer: 'instalar' });
+      mandar({ tipo: 'falar', id: 'a', texto: 'baixa a versão nova' });
+      await vi.waitFor(() => expect(retrato()?.versaoNova?.passo).toEqual({ fase: 'pronta' }), { timeout: 5000 });
+      expect(chegou).toContainEqual(expect.objectContaining({ tipo: 'aviso', titulo: 'A 0.5.0 está pronta' }));
+      expect(abertos).toEqual([]);
+      expect(instalar).not.toHaveBeenCalled();
+      const meio = vi.spyOn(app as unknown as { noMeioDe(): string | null }, 'noMeioDe').mockReturnValueOnce('de uma gravação');
+      mandar({ tipo: 'versao', fazer: 'instalar' });
+      await vi.waitFor(() => expect(chegou).toContainEqual(expect.objectContaining({ tipo: 'aviso', texto: expect.stringContaining('Estou no meio de uma gravação') })));
+      expect(instalar).not.toHaveBeenCalled(); meio.mockRestore();
+      mandar({ tipo: 'versao', fazer: 'instalar' });
+      await vi.waitFor(() => expect(instalar).toHaveBeenCalledTimes(1));
+      expect(readFileSync(instalar.mock.calls[0]![0] as string).equals(ARQUIVO)).toBe(true);
+    } finally { ws.terminate(); await app.fechar(); }
   });
 });

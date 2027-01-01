@@ -68,7 +68,12 @@ describe('olhar de vez em quando', () => {
     const x = montar({ ligado: false });
     x.v.tique(); await espera();
     expect(x.pegar).not.toHaveBeenCalled();
+    await x.v.olhar();
+    expect(x.v.estado()).toBeNull();
     expect((await x.v.perguntar()).nova?.versao).toBe('0.5.0');
+    // Quem perguntou precisa do botão.
+    expect(x.v.estado()?.versao).toBe('0.5.0');
+    x.v.dispensar();
     expect(x.v.estado()).toBeNull();
   });
   it('dispensada some, a próxima versão aparece, e perguntar traz de volta', async () => {

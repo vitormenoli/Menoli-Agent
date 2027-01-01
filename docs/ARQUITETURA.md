@@ -131,7 +131,7 @@ Em 30/12/2026, no Windows 11 com Node 26. Os testes automáticos usam provedores
 | Pesquisa por chave do Tavily e do Brave | **Não testado** com chave real |
 | Revisar código e escrever o AGENTS.md | Testado com repositórios Git de verdade e uma IA de mentira. **Não testado** com IA de verdade |
 | Pesquisa a fundo | Testada inteira com internet e IA de mentira, e vista na demonstração em um navegador. **Não testada** com páginas e IA de verdade |
-| Aviso de versão nova | Visto na tela com a resposta de verdade do GitHub, pedida por fora. A pergunta feita pelo próprio aplicativo **não foi testada** |
+| Aviso de versão nova | Visto na tela com a resposta de verdade do GitHub, pedida por fora. Baixar, conferir, trocar e reabrir: testado com o instalador de verdade e um GitHub de mentira, no Linux e no Windows do CI. No Mac, **não foi testado** |
 | Ler páginas | Testado com um servidor simulado |
 | Claude e OpenAI por chave, e as 30 vozes do Google | **Não testado** com chave real |
 | Voz embutida, interromper e chamar pelo nome | Testado no Windows com os modelos reais e vozes sintéticas no lugar do microfone |

@@ -70,6 +70,6 @@ O navegador abre sozinho. Para rodar em janela própria, use `npm run app`. Para
 
 ## Atualizar e remover
 
-Para atualizar, baixe a versão nova e instale por cima. Seus dados continuam.
+Para atualizar, clique em **Atualizar** na faixa que aparece no alto da tela, ou baixe a versão nova e instale por cima. Seus dados continuam.
 
 Para remover, desinstale como qualquer programa. Conversas, tarefas e ajustes ficam na pasta `.menoli`, dentro da sua pasta de usuário. Apague essa pasta se quiser tirar tudo.

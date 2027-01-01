@@ -818,7 +818,7 @@ function Versao() {
   if (demonstracao) return null;
   return (
     <>
-      <Chave nome="Avisar quando sair versão nova" dica={`Olho no GitHub duas vezes por dia, sem mandar nada seu, e mostro no alto da tela. Eu nunca instalo sozinho. Você está na ${versao}.`} ligada={config.avisarVersao} aoMudar={(avisarVersao) => configurar({ avisarVersao })} />
+      <Chave nome="Avisar quando sair versão nova" dica={`Olho no GitHub duas vezes por dia, sem mandar nada seu, e mostro no alto da tela. Só baixo e troco com o seu clique. Você está na ${versao}.`} ligada={config.avisarVersao} aoMudar={(avisarVersao) => configurar({ avisarVersao })} />
       <div className="campo"><span className="botoes"><button type="button" onClick={() => enviar({ tipo: 'versao', fazer: 'olhar' })}>Procurar versão nova agora</button></span></div>
     </>
   );
