@@ -1,8 +1,9 @@
 import { conferirImagens } from './anexos';
+import type { Ouvida } from './ouvidas';
 import type { Imagem } from './provedores/tipos';
 
 /** Um pedaço de fala, com o segundo em que começa. */
-export interface Trecho { de: number; texto: string }
+export interface Trecho { de: number; texto: string; /** Cada palavra com a hora dela, quando a escuta conta. */ palavras?: Ouvida[] }
 
 /** O que a página conseguiu tirar de um arquivo. Quem abre imagem, vídeo e som é ela, porque o navegador já sabe. */
 export interface Visto {

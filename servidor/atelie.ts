@@ -13,8 +13,9 @@ import { nomeDaCaptura } from '../nucleo/captura';
 import { duraUns, partesDe, partir, quantasCenas, trocasDosCortes } from '../nucleo/cenas';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
-import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe } from '../nucleo/filmagem';
+import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe, type Palavra } from '../nucleo/filmagem';
 import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto, type Trecho } from '../nucleo/narracao';
+import type { Ouvida } from '../nucleo/ouvidas';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
 import { pedaco } from './midia';
 import { salvarSemSubstituir } from './print';
@@ -139,6 +140,8 @@ export interface Vozes {
   /** A placa de vídeo está livre para esta voz? */
   podeUsar(voz: number): Promise<boolean>;
   dizer(texto: string, voz: number, sinal: AbortSignal): Promise<{ taxa: number; pcm: Int16Array }>;
+  /** A hora de cada palavra do que foi gravado, pela escuta deste PC. Vazio quando ela não está instalada. */
+  ouvir?(som: Pronto, sinal: AbortSignal, andou: (feito: number) => void): Promise<Ouvida[]>;
 }
 const ESPERA_A_PLACA = 'Esperando a placa de vídeo ficar livre', ESPERA_O_PC = 'Esperando a gravação, o editor ou o jogo fechar, para não travar';
 export const SEM_VOZES = 'Para narrar eu uso as minhas vozes, e elas ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
@@ -473,7 +476,7 @@ export class EstudioDoPc {
     if (desenhos?.falta) trocou = [trocou, desenhos.falta].filter(Boolean).join(' ');
     const pasta = await this.o.saida(filme?.pronta ? 'video' : 'som'), quando = this.agora(), tipo = filme?.pronta ? 'mp4' : 'wav';
     const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Narração', quando, tipo, vez), filme?.pronta ?? emWav(pronta.pcm.buffer as ArrayBuffer, pronta.taxa));
-    await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDa(pronta), { flag: 'wx' }).catch(() => undefined);
+    await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDa(pronta, filme?.palavras), { flag: 'wx' }).catch(() => undefined);
     this.pronto(v, caminho, filme?.pronta ? 'video' : 'som', filme?.mini);
     v.t.segundos = Math.round(pronta.pcm.length / pronta.taxa);
     this.usados.set('vozes', Date.now());
@@ -498,23 +501,34 @@ export class EstudioDoPc {
   }
 
   /** As palavras na tela, na hora em que são ditas. Se não der, o áudio continua valendo: gravar de novo levaria minutos. */
-  private async emFilme(v: Vivo, pronta: Pronto, soVoz: Pronto, trechos: readonly Trecho[], desenhos: Desenhos | null): Promise<{ pronta?: Buffer; mini?: string; falta?: string }> {
+  private async emFilme(v: Vivo, pronta: Pronto, soVoz: Pronto, trechos: readonly Trecho[], desenhos: Desenhos | null): Promise<{ pronta?: Buffer; mini?: string; falta?: string; palavras?: Palavra[] }> {
     const dura = pronta.pcm.length / pronta.taxa, { forma } = v.p, fundos = desenhos?.fundos ?? v.p.fundos?.slice(0, MAX_FUNDOS) ?? [];
     if (dura > MAX_FILME_S) return { falta: `Ficou só o áudio: o vídeo vai até ${MAX_FILME_S / 60} minutos.` };
     if (desenhos) this.etapa(v, duraUns(trechos) / 2, 0, '', v.t.leva !== undefined);
+    const ouvidas = await this.aHoraDasPalavras(v, soVoz);
+    if (!VIVOS.has(v.t.estado)) return {};
     this.andou(v, 'Montando o vídeo', 0);
     try {
+      const palavras = palavrasDe(soVoz, ouvidas);
       const imagens = await Promise.all(fundos.map((f) => ('caminho' in f ? readFile(f.caminho) : Buffer.from(f.colada, 'base64'))));
-      const blocos = blocosDe(palavrasDe(soVoz), forma, dura), { pessoas } = lerRoteiro(v.p.descricao);
+      const blocos = blocosDe(palavras, forma, dura), { pessoas } = lerRoteiro(v.p.descricao);
       const cortes = desenhos?.cortes ?? (imagens.length <= trechos.length ? partir(trechos, imagens.length) : null);
       const pacote = empacotar({ forma, taxa: pronta.taxa, dura, pessoas, blocos, trocas: cortes ? trocasDosCortes(cortes, pronta) : trocasDe(blocos, imagens.length, dura) }, pronta.pcm, imagens);
       const r = await this.o.filmar?.(pacote, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') this.andou(v, 'Montando o vídeo', Math.min(0.99, feito)); });
-      return r ?? { falta: 'Ficou só o áudio: para montar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.' };
+      return r ? { ...r, palavras } : { falta: 'Ficou só o áudio: para montar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.' };
     } catch (e) {
       if (v.corte.signal.aborted) return {};
       console.error('[narracao, video]', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code ?? 'erro');
       return { falta: `Ficou só o áudio. ${e instanceof ErroFerramenta ? e.message : 'Não consegui montar o vídeo.'}` };
     }
+  }
+  /** A escuta ouve a narração pronta para a palavra certa acender na hora certa. Sem ela, a hora vem da conta pelo som. */
+  private async aHoraDasPalavras(v: Vivo, soVoz: Pronto): Promise<Ouvida[]> {
+    const { ouvir } = this.o.narrar ?? {};
+    if (!ouvir || !this.o.filmar) return [];
+    const nome = 'Acertando a hora de cada palavra';
+    this.andou(v, nome, 0);
+    return ouvir(soVoz, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') this.andou(v, nome, Math.min(0.99, feito)); }).catch((e: unknown) => { if (!v.corte.signal.aborted) console.error('[narracao, palavras]', e instanceof Error ? e.name : 'erro'); return []; });
   }
   /** Uma imagem nova para cada parte da história. A primeira tem que sair; daí em diante, no lugar da que falhar fica a anterior. */
   private async desenhar(v: Vivo, trechos: readonly Trecho[]): Promise<Desenhos | null> {

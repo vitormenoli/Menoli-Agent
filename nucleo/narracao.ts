@@ -157,10 +157,15 @@ export function montar(ditos: readonly Dito[]): Pronto {
 }
 
 const hora = (s: number): string => { const ms = Math.round(s * 1000), p = (n: number, c = 2): string => String(n).padStart(c, '0'); return `${p(Math.floor(ms / 3_600_000))}:${p(Math.floor(ms / 60_000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
-/** A legenda do que foi dito, em blocos curtos. O tempo dentro de um trecho é dividido pelo tamanho do texto. */
-export function legendaDa(p: Pronto): string {
+const quantas = (t: string): number => t.split(/\s+/).filter(Boolean).length;
+/** A legenda do que foi dito, em blocos curtos. O tempo dentro de um trecho vem da hora de cada palavra; sem ela, é dividido pelo tamanho do texto. */
+export function legendaDa(p: Pronto, palavras: ReadonlyArray<{ de: number; ate: number }> = []): string {
+  const certas = palavras.length > 0 && palavras.length === p.tempos.reduce((n, t) => n + quantas(t.texto), 0);
+  let vez = 0;
   const blocos = p.tempos.flatMap((t) => {
     const partes = emFrases(t.texto, 76), total = partes.reduce((n, x) => n + x.length, 0);
+    if (certas && partes.reduce((n, x) => n + quantas(x), 0) === quantas(t.texto)) return partes.map((x) => { const primeira = palavras[vez]!, ultima = palavras[(vez += quantas(x)) - 1]!; return { de: primeira.de, ate: ultima.ate, texto: x }; });
+    vez += quantas(t.texto);
     let de = t.de;
     return partes.map((x) => { const ate = de + ((t.ate - t.de) * x.length) / total, b = { de, ate, texto: x }; de = ate; return b; });
   });

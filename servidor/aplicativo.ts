@@ -227,6 +227,7 @@ import { PROVEDOR_VOZ_GOOGLE, VOZES_GOOGLE } from '../nucleo/vozGoogle';
 import { ENDERECO_GOOGLE, falarGoogle, modelosDeVozGoogle, TAXA_GOOGLE } from './voz/google';
 import { ConversaAoVivo, type TemposAoVivo } from './voz/aoVivo';
 import { ErroVoz, falar, listarVozes, transcrever } from './voz/local';
+import { ouvirPalavras } from './voz/palavras';
 
 export interface Opcoes {
   deposito: DepositoEmArquivo;
@@ -681,7 +682,8 @@ export class Aplicativo {
     this.atelie = new Estudio({
       narrar: {
         prontas: () => vozesProntas(this.vozes.estado().instaladas, new Set(PACOTES.map((p) => p.id).filter((id) => this.estudio[id].estado().instaladas))), deSempre: () => deposito.ler().config.voz.vozEmbutida,
-        podeUsar: (voz) => this.vozEstudio.podeUsar(voz), dizer: (texto, voz, sinal) => this.dizer(texto, voz, sinal), ler: (a, { sinal }) => lerPeloNome(a, deposito.ler().config, sinal, 'narra o'), ...o.narrar,
+        podeUsar: (voz) => this.vozEstudio.podeUsar(voz), dizer: (texto, voz, sinal) => this.dizer(texto, voz, sinal),
+        ouvir: async (som, sinal, andou) => (vozesInstaladas(pastaVozes()) ? ouvirPalavras(som, () => this.motor.transcrever(), sinal, andou) : []), ler: (a, { sinal }) => lerPeloNome(a, deposito.ler().config, sinal, 'narra o'), ...o.narrar,
       },
       config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, musicas: new MusicasDoPc(lugares), imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),

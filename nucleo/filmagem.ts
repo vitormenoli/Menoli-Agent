@@ -1,5 +1,6 @@
 import type { Forma } from './atelieBase';
 import type { Pronto } from './narracao';
+import { horasDasPalavras, type Ouvida } from './ouvidas';
 import { comoSeFala } from './porExtenso';
 
 /** A narração que vira vídeo: as palavras aparecem na hora em que são ditas, em cima das imagens da pessoa ou de um fundo que se mexe com a voz. */
@@ -49,11 +50,35 @@ function casarPausas(pausas: ReadonlyArray<{ em: number; dura: number }>, fins: 
   return pares;
 }
 
+/** Perto de uma pausa de verdade, e não de uma palavra dita baixinho. */
+const MUDO = 0.015, MUDO_S = 0.08;
+/**
+ * As palavras que a escuta reconheceu: qual é, em que passo começa e quantos passos com som vieram antes. Ela conta de 0,08 em 0,08 s e, depois de uma
+ * pausa, às vezes diz uma hora ainda no silêncio: ali a palavra começa quando o som volta. Nulo: ela entendeu pouco, e a conta pelas pausas é mais segura.
+ */
+function presosNaEscuta(textos: readonly string[], ouvidas: readonly Ouvida[], forca: readonly number[], pico: number, cheios: readonly number[], emPassos: (s: number) => number): Array<{ i: number; em: number; k: number }> | null {
+  if (!ouvidas.length) return null;
+  const horas = horasDasPalavras(textos, ouvidas), mudos: Array<[number, number]> = [];
+  if (horas.filter((h) => h !== null).length < textos.length * 0.4) return null;
+  for (let i = 0; i < forca.length; i++) if (forca[i]! <= pico * MUDO) { const de = i; while (i < forca.length && forca[i]! <= pico * MUDO) i++; if (i - de >= MUDO_S / PASSO_S) mudos.push([de, i]); }
+  const presos: Array<{ i: number; em: number; k: number }> = [];
+  let antes = { em: 0, k: 0 };
+  for (const [i, h] of horas.entries()) {
+    if (h === null) continue;
+    const onde = Math.max(0, emPassos(h)), mudo = mudos.find(([de, ate]) => onde >= de - 0.04 / PASSO_S && onde <= ate + 0.12 / PASSO_S), em = mudo?.[1] ?? onde;
+    let k = cheios.findIndex((c) => c >= em - 0.5);
+    if (k < 0) k = cheios.length;
+    if (i ? em > antes.em && k >= antes.k && k < cheios.length : em < forca.length) { antes = { em, k }; presos.push({ i, ...antes }); }
+  }
+  return presos;
+}
+
 /**
  * Quando cada palavra é dita. As vozes só dizem quando o trecho começa e acaba, então o tempo é dividido pelo tamanho de cada palavra como ela é falada,
  * contando só os pedaços em que há som. As pausas que se ouvem são presas à pontuação: a palavra depois do ponto só acende quando a voz volta.
+ * `ouvidas`: o que a escuta ouviu na narração pronta. Com ela, cada palavra reconhecida fica presa na hora certa, e a conta só preenche o resto.
  */
-export function palavrasDe(p: Pronto): Palavra[] {
+export function palavrasDe(p: Pronto, ouvidas: readonly Ouvida[] = []): Palavra[] {
   const passo = Math.max(1, Math.round(p.taxa * PASSO_S));
   return p.tempos.flatMap((t) => {
     const textos = t.texto.split(/\s+/).filter(Boolean), pesos = textos.map((x) => comoSeFala(x).replace(/[^\p{L}\p{N}]/gu, '').length + 1.5), total = pesos.reduce((n, x) => n + x, 0);
@@ -68,10 +93,14 @@ export function palavrasDe(p: Pronto): Palavra[] {
     const pausas = cheios.flatMap((c, k) => { const dura = k ? (c - cheios[k - 1]! - 1) * PASSO_S : 0; return dura >= PAUSA_S ? [{ em: k, dura }] : []; });
     let soma = 0;
     const fins = pesos.map((x) => (soma += x) / total), n = cheios.length;
-    const presos = [[0, 0], ...casarPausas(pausas, fins.slice(0, -1), textos.map((x) => PARA.test(x)), n).map(([i, g]) => [fins[i]!, pausas[g]!.em / n]), [1, 1]] as Array<[number, number]>;
+    const daEscuta = presosNaEscuta(textos, ouvidas.filter(([, a]) => a >= t.de - 0.15 && a < t.ate + 0.05), forca, pico, cheios, (s) => (s - t.de) * (p.taxa / passo));
+    const presos = [[0, 0], ...(daEscuta?.flatMap(({ i, k }) => (i && k ? [[fins[i - 1]!, k / n]] : [])) ?? casarPausas(pausas, fins.slice(0, -1), textos.map((x) => PARA.test(x)), n).map(([i, g]) => [fins[i]!, pausas[g]!.em / n])), [1, 1]] as Array<[number, number]>;
     /** A fração do texto vira a fração do som, sem passar por cima de uma pausa presa. */
     const noSom = (f: number): number => { const i = Math.max(1, presos.findIndex(([x]) => x >= f)), [f0, s0] = presos[i - 1]!, [f1, s1] = presos[i]!; return f1 > f0 ? s0 + ((f - f0) / (f1 - f0)) * (s1 - s0) : s1; };
-    return textos.map((texto, i) => { const a = quando(noSom(i ? fins[i - 1]! : 0) + 1e-9, true); return { de: a, ate: Math.max(a, quando(noSom(fins[i]!) - 1e-9, false)), quem: t.quem, texto }; });
+    const comecos = textos.map((_, i) => quando(noSom(i ? fins[i - 1]! : 0) + 1e-9, true));
+    for (const { i, em } of daEscuta ?? []) comecos[i] = Math.min(t.ate, t.de + em * (passo / p.taxa));
+    for (let i = comecos.length - 2; i >= 0; i--) comecos[i] = Math.min(comecos[i]!, comecos[i + 1]!);
+    return textos.map((texto, i) => ({ de: comecos[i]!, ate: Math.max(comecos[i]!, Math.min(quando(noSom(fins[i]!) - 1e-9, false), comecos[i + 1] ?? t.ate)), quem: t.quem, texto }));
   });
 }
 
