@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrabalhoDoEstudio } from '../nucleo/atelie';
 import { RespostaPerdida, type Frase, type Momento, type PedidoDeCortes, type Recorte } from '../nucleo/cortes';
@@ -180,8 +180,18 @@ describe('os vídeos da pessoa', () => {
   afterEach(() => { rmSync(casa, { recursive: true, force: true }); });
   it('lista do mais novo para o mais antigo, sem os cortes que ele mesmo fez', async () => {
     const v = new VideosDoPc(new Lugares(casa, [], false));
-    expect((await v.listar(pc)).map((x) => x.nome)).toEqual(['live de quinta.mkv', 'aula.mp4', 'Corte do cabelo.mp4']);
-    expect((await v.listar({ acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Downloads')] })).map((x) => x.nome)).toEqual(['Corte do cabelo.mp4']);
+    expect((await v.listar(pc)).map((x) => x.nome)).toEqual(['podcast.mp3', 'live de quinta.mkv', 'aula.mp4', 'Corte do cabelo.mp4']);
+    expect((await v.listar({ acessoArquivos: 'pastas', pastasBusca: [join(casa, 'Downloads')] })).map((x) => x.nome)).toEqual(['podcast.mp3', 'Corte do cabelo.mp4']);
+  });
+  it('com as gravações de som vêm também os áudios, menos o que ele mesmo criou e as músicas', async () => {
+    por('Downloads/Áudio do zap.ogg', 9100);
+    por('Documents/Gravações de som/Reunião.m4a', 2500);
+    por('Downloads/Narração 2027-01-01 05h30m07.wav', 9900);
+    por('Music/forró.mp3', 9900);
+    const v = new VideosDoPc(new Lugares(casa, [], false));
+    expect((await v.listar(pc)).map((x) => x.nome)).toEqual(['Áudio do zap.ogg', 'podcast.mp3', 'live de quinta.mkv', 'Reunião.m4a', 'aula.mp4', 'Corte do cabelo.mp4']);
+    const ultimo = async (dito: string, som = true): Promise<string> => basename(await v.achar(dito, pc, som));
+    expect([await ultimo('último áudio'), await ultimo('a última mensagem de voz'), await ultimo('última gravação'), await ultimo('última gravação', false), await ultimo('último vídeo'), await ultimo('podcast.mp3')]).toEqual(['Áudio do zap.ogg', 'Áudio do zap.ogg', 'Áudio do zap.ogg', 'live de quinta.mkv', 'live de quinta.mkv', 'podcast.mp3']);
   });
   it('o último vídeo nunca é um corte, e um áudio não serve', async () => {
     const v = new VideosDoPc(new Lugares(casa, [], false));

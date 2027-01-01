@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { avisoDeSilencio, tempoDaChamada } from '../../nucleo/chamada';
-import { destinoDaTarefa, type TarefaDaReuniao } from '../../nucleo/reuniao';
 import { encerrarChamada, mudoDaChamada, ocupadoNaChamada } from '../chamada';
-import { acao, useEstado } from '../estado';
+import { useEstado } from '../estado';
 import type { ControleDeVoz } from '../voz/controle';
 import { Icone } from './Icones';
+import { ParaFazer } from './ParaFazer';
 
 /** O microfone está aberto sem precisar do nome, e isso fica escrito na tela até acabar. */
 export function FaixaChamada({ voz }: { voz: ControleDeVoz }) {
@@ -30,26 +30,6 @@ export function FaixaChamada({ voz }: { voz: ControleDeVoz }) {
   );
 }
 
-const detalhes = (t: TarefaDaReuniao) => [t.quem, t.prazo].filter(Boolean).join(', ');
-const noDia = (iso: string) => new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-/** Nada é criado sem o clique. Quando o item já está na lista da pessoa, os botões dele somem. */
-function Item({ t, fim }: { t: TarefaDaReuniao; fim: number }) {
-  const d = destinoDaTarefa(t, new Date(fim), new Date());
-  const tarefa = t.quem && !/^voc[eê]$/i.test(t.quem) ? `${t.texto} (${t.quem})` : t.texto;
-  const textos = [d.args.texto, tarefa];
-  const virou = useEstado((s) => (s.retrato?.lembretes.some((x) => textos.includes(x.texto)) ? 'Já é um lembrete' : s.retrato?.tarefas.some((x) => textos.includes(x.texto)) ? 'Já está nas suas tarefas' : ''));
-  return (
-    <li>
-      <span>{t.texto}{detalhes(t) && <small>{detalhes(t)}</small>}</span>
-      {virou ? <small role="status">{virou}</small> : <div>
-        {d.acao === 'criar_lembrete' && <button onClick={() => acao(d.acao, d.args)}>Criar lembrete, {noDia(d.args.quando)}</button>}
-        <button onClick={() => acao('criar_tarefa', { texto: d.acao === 'criar_tarefa' ? d.args.texto : tarefa })}>Criar tarefa</button>
-      </div>}
-    </li>
-  );
-}
-
 export function ResumoDaChamada() {
   const r = useEstado((s) => s.resumoDaChamada);
   if (!r) return null;
@@ -65,7 +45,7 @@ export function ResumoDaChamada() {
         {resumo && <>
           <p>{resumo.frase}</p>
           {resumo.decisoes.length > 0 && <><h3>Decidido</h3><ul>{resumo.decisoes.map((d, i) => <li key={i}>{d}</li>)}</ul></>}
-          {resumo.tarefas.length > 0 && <><h3>Ficou para fazer</h3><ul className="a-fazer">{resumo.tarefas.map((t, i) => <Item key={i} t={t} fim={r.fim} />)}</ul></>}
+          {resumo.tarefas.length > 0 && <><h3>Ficou para fazer</h3><ul className="a-fazer">{resumo.tarefas.map((t, i) => <ParaFazer key={i} t={t} fim={r.fim} />)}</ul></>}
           {resumo.duvidas.length > 0 && <><h3>Sem resposta</h3><ul>{resumo.duvidas.map((d, i) => <li key={i}>{d}</li>)}</ul></>}
           <p className="dica">Feito pela IA. Confira antes de usar. Este resumo some quando você fechar.</p>
         </>}

@@ -365,7 +365,7 @@ Responda só com este JSON, sem nada antes ou depois: ${FORMATO}`;
 export const cercar = (marca: 'reuniao' | 'partes', texto: string): string => `<${marca}>\n${texto.replace(/<\/?\s*(?:reuniao|partes)\s*>/gi, ' ')}\n</${marca}>`;
 
 const frase = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, max) : '');
-function arrumarResumo(cru: unknown): ResumoDaReuniao {
+export function arrumarResumo(cru: unknown): ResumoDaReuniao {
   const o = Object(cru) as Record<string, unknown>;
   const itens = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => frase(x, 400)).filter(Boolean).slice(0, 40);
   return {

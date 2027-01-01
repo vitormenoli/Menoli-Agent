@@ -9,10 +9,11 @@ import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferram
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
 import { contarCortes, ferramentaDeCortes, quantosCortes } from '../nucleo/ferramentas/cortes';
 import { contarFala, ferramentaDeFala, ficouPronto, tituloDaFala } from '../nucleo/ferramentas/fala';
-import { acharPeloAssunto, escreverTextos, IDIOMAS, MAX_IDIOMAS, traduzirLinhas, type PedidoDeFala } from '../nucleo/falado';
+import { acharPeloAssunto, escreverTextos, IDIOMAS, lerFazer, MAX_IDIOMAS, traduzirLinhas, type PedidoDeFala } from '../nucleo/falado';
+import { escreverNotas } from '../nucleo/notas';
 import { acharMomentos, frasesDe, lerHora, lerQuadro, CORTES_DE_COSTUME, MAX_CORTES, MAX_TRECHO_S, type PedidoDeCortes } from '../nucleo/cortes';
 import { pedacoPara } from '../nucleo/reuniao';
-import { VIDEOS, type Foto } from '../nucleo/midia';
+import { ehSom, VIDEOS, type Foto } from '../nucleo/midia';
 import { MAX_FUNDOS, separarFundos } from '../nucleo/filmagem';
 import { caberNaNarracao, MAX_PESSOAS } from '../nucleo/narracao';
 import { normalizar } from '../nucleo/texto';
@@ -92,6 +93,7 @@ export class Estudio {
       escutar: escutas.ouvir, ouvidos: () => escutas.quantas(), recortar: (c, r, sinal, andou) => o.midia.recortar(c, r, sinal, andou), temEscuta: () => o.temEscuta(), videos: () => o.videos.listar(DA_PESSOA),
       acharMomentos: async (frases, quantos, assunto, sinal, andou) => comIa((ia, max) => acharMomentos(ia, frases, { quantos, assunto, max }, sinal, andou)),
       daFala: {
+        notas: (frases, sinal, andou) => comIa((ia, max) => escreverNotas(ia, frases, max, sinal, andou)),
         textos: (frases, dura, sinal, andou) => comIa((ia, max) => escreverTextos(ia, frases, dura, max, sinal, andou)),
         traduzir: (linhas, idioma, sinal, andou) => comIa((ia) => traduzirLinhas(ia, linhas, idioma, sinal, andou)),
         procurar: (frases, procura, sinal, andou) => comIa((ia, max) => acharPeloAssunto(ia, frases, procura, max, sinal, andou)),
@@ -105,7 +107,7 @@ export class Estudio {
       partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id, vezes) => e.quantoLeva(id, vezes), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}), fundos: (dito, ctx) => this.fundos(dito, ctx), trilha: (dito) => this.trilha(dito),
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
-    const dosVideos = { temEscuta: () => o.temEscuta(), achar: async (dito: string) => { const caminho = await o.videos.achar(dito, o.config()); return { caminho, nome: basename(caminho) }; } };
+    const dosVideos = { temEscuta: () => o.temEscuta(), achar: async (dito: string, som = false) => { const caminho = await o.videos.achar(dito, o.config(), som); return { caminho, nome: basename(caminho) }; } };
     this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para), ferramentaDeCortes(para, dosVideos), ferramentaDeFala(para, {
       ...dosVideos, frases: async (c) => { const g = await escutas.guardada(c); return g && frasesDe(g.palavras); },
       async *todas() { for await (const g of escutas.todas()) if (await o.videos.pode(g.caminho, o.config())) yield { nome: basename(g.caminho), frases: frasesDe(g.palavras) }; },
@@ -219,11 +221,11 @@ export class Estudio {
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: `${pronto}. ${caminhos.length === 1 ? 'Está' : 'Estão'} na pasta Menoli, dentro de Vídeos.${fim}`, falar: !t.daTela, tom: 'ok' });
   }
 
-  /** O que foi dito em um vídeo, para estudar. Nulo quando o que a pessoa disse não é um vídeo. */
+  /** O que foi dito em um vídeo ou áudio, para estudar. Nulo quando o que a pessoa disse é outra coisa. */
   async fala(dito: string, ctx: Contexto): Promise<{ titulo: string; texto: string; frases: ReturnType<typeof frasesDe> } | null> {
-    if (!VIDEOS.includes(extname(dito).toLowerCase()) && !/^(?:o )?(?:meu )?[uú]ltimo v[ií]deo$/i.test(dito.trim())) return null;
-    const caminho = await this.o.videos.achar(dito, this.o.config()), titulo = basename(caminho);
-    if (!await this.escutas.guardada(caminho) && !this.o.temEscuta()) throw new ErroFerramenta('Para isso eu preciso ouvir o vídeo, e a escuta ainda não foi baixada. Baixe em Configurações, na aba Voz.');
+    if (!VIDEOS.includes(extname(dito).toLowerCase()) && !ehSom(dito.trim()) && !/^(?:a |o )?(?:meu |minha )?[uú]ltim[oa] (?:v[ií]deo|[aá]udio|grava[cç][aã]o|podcast)$/i.test(dito.trim())) return null;
+    const caminho = await this.o.videos.achar(dito, this.o.config(), true), titulo = basename(caminho);
+    if (!await this.escutas.guardada(caminho) && !this.o.temEscuta()) throw new ErroFerramenta('Para isso eu preciso ouvir o arquivo, e a escuta ainda não foi baixada. Baixe em Configurações, na aba Voz.');
     ctx.contar?.(`Ouvindo ${titulo}`);
     const e = await this.escutas.ouvir(caminho, {}, ctx.sinal, (feito) => ctx.contar?.(`Ouvindo ${titulo}: ${Math.round(feito * 100)}%`));
     if (!e?.palavras.length) throw new ErroFerramenta(`Não ouvi ninguém falando em ${titulo}.`);
@@ -287,15 +289,15 @@ export class Estudio {
     return { modelo: m.id, estilo: typeof c.estilo === 'string' ? c.estilo.trim().slice(0, MAX_ESTILO) : '', ...(quantas > 0 ? { quantas } : {}) };
   }
 
-  private videoDaTela(cru: unknown): string {
+  private videoDaTela(cru: unknown, som = false): string {
     const caminho = typeof cru === 'string' ? this.trabalho.caminhoDe(cru) : undefined;
-    if (!caminho || !VIDEOS.includes(extname(caminho).toLowerCase()) || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais esse vídeo. Escolha de novo.');
+    if (!caminho || !(VIDEOS.includes(extname(caminho).toLowerCase()) || (som && ehSom(caminho))) || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais esse arquivo. Escolha de novo.');
     return caminho;
   }
   private falaDaTela(cru: unknown): PedidoDeFala {
-    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de), fazer = c.fazer === 'legenda' || c.fazer === 'achar' ? c.fazer : 'publicar', procura = typeof c.procura === 'string' ? c.procura.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-    const idiomas = fazer === 'achar' || !Array.isArray(c.idiomas) ? [] : IDIOMAS.map(([id]) => id).filter((id) => (c.idiomas as unknown[]).includes(id)).slice(0, MAX_IDIOMAS);
-    if (fazer === 'achar' && !procura) throw new ErroFerramenta('Escreva o que eu procuro no vídeo.');
+    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de, true), fazer = lerFazer(c.fazer), procura = typeof c.procura === 'string' ? c.procura.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+    const idiomas = fazer === 'achar' || fazer === 'notas' || !Array.isArray(c.idiomas) ? [] : IDIOMAS.map(([id]) => id).filter((id) => (c.idiomas as unknown[]).includes(id)).slice(0, MAX_IDIOMAS);
+    if (fazer === 'achar' && !procura) throw new ErroFerramenta('Escreva o que eu procuro na fala.');
     return { fazer, caminho, nome: basename(caminho), idiomas, ...(fazer === 'achar' ? { procura } : {}) };
   }
   private cortesDaTela(cru: unknown): PedidoDeCortes {

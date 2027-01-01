@@ -138,6 +138,8 @@ const PEDIDOS: string[][] = [
   ['faz a legenda desse vídeo em inglês', 'fala_do_video'],
   ['me dá títulos e descrição pro vídeo que eu gravei hoje', 'fala_do_video'],
   ['em que parte da live eu falei de docker', 'fala_do_video'],
+  ['transcreve esse áudio que o cliente mandou', 'fala_do_video'],
+  ['resume a gravação da aula de ontem e separa o que eu preciso fazer', 'fala_do_video'],
   ['faz um vídeo contando a história do saci', 'criar_som'],
   ['faz uma seta vermelha apontando para o botão na imagem', 'editar_imagem'],
   ['recorta só o rosto dessa foto', 'editar_imagem'],

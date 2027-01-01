@@ -338,7 +338,7 @@ export interface EstadoDoEstudio {
   /** As músicas da pessoa, da mais nova para a mais antiga, para tocar atrás de uma narração. */
   musicas?: ReadonlyArray<{ id: string; nome: string }>;
   /** Os vídeos da pessoa, do mais novo para o mais antigo, para tirar cortes. Sem a lista, aqui não dá para cortar. */
-  videos?: ReadonlyArray<{ id: string; nome: string }>;
+  videos?: ReadonlyArray<{ id: string; nome: string; /** Só tem som: serve para a fala, e não para cortar. */ som?: true }>;
   /** A escuta já foi baixada. Sem ela, não dá para achar os melhores momentos nem pôr legenda. */
   escuta?: boolean;
   /** De quantos vídeos ele guardou o que ouviu. */
