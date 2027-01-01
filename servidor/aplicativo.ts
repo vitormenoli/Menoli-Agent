@@ -152,6 +152,7 @@ import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { ferramentaDePdf } from './ferramentas/pdf';
+import { textoCorridoDoPdf } from './lerPdf';
 import { Estudio, type PartesDoEstudio } from './ligarEstudio';
 import { produtosDe } from '../nucleo/comparar';
 import { linksDoHtml } from '../nucleo/links';
@@ -730,12 +731,12 @@ export class Aplicativo {
     this.conversas.eventos.em('apagou', (id) => { this.andamento.esquecer(id); void this.repete.conferir(); });
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
-    const lerPeloNome = textoPeloNome(lugares, vista);
+    const lerPdf = textoCorridoDoPdf({ midia: this.midia, ia: () => this.iaDaVez() }), lerPeloNome = textoPeloNome(lugares, vista, lerPdf);
     this.atelie = new Estudio({
       narrar: {
         prontas: () => vozesProntas(this.vozes.estado().instaladas, new Set(PACOTES.map((p) => p.id).filter((id) => this.estudio[id].estado().instaladas))), deSempre: () => deposito.ler().config.voz.vozEmbutida,
         podeUsar: (voz) => this.vozEstudio.podeUsar(voz), dizer: (texto, voz, sinal) => this.dizer(texto, voz, sinal),
-        ouvir: async (som, sinal, andou) => (vozesInstaladas(pastaVozes()) ? ouvirPalavras(som, () => this.motor.transcrever(), sinal, andou) : []), ler: (a, { sinal }) => lerPeloNome(a, deposito.ler().config, sinal, 'narra o'), ...o.narrar,
+        ouvir: async (som, sinal, andou) => (vozesInstaladas(pastaVozes()) ? ouvirPalavras(som, () => this.motor.transcrever(), sinal, andou) : []), ler: (a, ctx) => lerPeloNome(a, deposito.ler().config, ctx, 'narra o'), ...o.narrar,
       },
       podeGuardar: () => deposito.ler().config.guardarConversas && !this.assistente.temporaria && this.semCensura.estado === 'desligado',
       config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: modeloDeVideo(modelo) ? { video: modelo } : { [modeloDeSom(modelo)?.faz ?? 'modelo']: modelo } })), pastaDados: o.pastaDados, saida: (tipo) => pastaDe(ONDE_FICA[tipo]), pc: placa, nuvem: o.nuvem === true, midia: this.midia, musicas: new MusicasDoPc(lugares), videos: new VideosDoPc(lugares), temEscuta: () => vozesInstaladas(pastaVozes()), imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
@@ -801,7 +802,7 @@ export class Aplicativo {
         material: async (dito, ctx) => {
           const { celular } = deposito.ler().config;
           if (ctx.deLonge && celular.ligado && !celular.arquivos) throw new ErroFerramenta('Pedir arquivos pelo celular está desligado. Para ligar, no PC, abra Configurações, aba Celular.');
-          return await this.atelie.fala(dito, ctx) ?? lerPeloNome({ arquivo: dito }, deposito.ler().config, ctx.sinal, 'cria cartões do');
+          return await this.atelie.fala(dito, ctx) ?? lerPeloNome({ arquivo: dito }, deposito.ler().config, ctx, 'cria cartões do');
         },
       }),
       ferramentaDaLive({
@@ -828,7 +829,7 @@ export class Aplicativo {
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar(), interprete: this.interprete.interprete, semInterprete: () => this.semInterprete(), pararInterprete: () => this.interprete.parar() }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), olhosDePdf(this.midia)), ...mexer,
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), olhosDePdf(this.midia), lerPdf), ...mexer,
       ...(o.nuvem ? [ferramentaDeEntregar({ lugares, criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) })] : []),
       ...ferramentasDeMiniapps(miniapps),
       ...ferramentasDePrevia({ previas: this.previas, lugares, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), minhas: () => [this.porta, PORTA_DO_ELO], nuvem: o.nuvem === true }), ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler(), async () => { const g = await this.gravador.parar(); return g && resultadoDoGravado(g); }),

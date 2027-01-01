@@ -13,6 +13,7 @@ import { entre, levar, passo, virar } from '../nucleo/arrumarPaginas';
 import { comoFicou, escreverMontagem, interpretarPdf, lerArquivos, lerDito, lerGraus, lerMontagem, lerPaginas, lerPartes, nomeDoPdf, paginasDitas } from '../nucleo/mexerPdf';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentaDePdf } from '../servidor/ferramentas/pdf';
+import { textoCorridoDoPdf } from '../servidor/lerPdf';
 import { lerDocumento } from '../nucleo/documentos/ler';
 import type { PedidoPasso, Provedor } from '../nucleo/provedores/tipos';
 import type { PaginaDeTexto } from '../nucleo/textoDoPdf';
@@ -391,6 +392,18 @@ describe('no disco', () => {
       await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf' })).rejects.toThrow('tem 41 páginas. Como a IA lê uma por uma, eu faço até 40 de cada vez');
       await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf', paginas: '1-5' }, para.signal)).rejects.toThrow();
       expect([vistos.length, readdirSync(docs)]).toEqual([2, ['scan.pdf']]);
+    });
+
+    it('para ouvir, narrar e estudar vai o texto corrido, só o começo de um digitalizado comprido, e ele conta', async () => {
+      const ler = textoCorridoDoPdf({ midia: { texto, paginas: desenhar }, ia: () => quem }), ctx = { sinal: new AbortController().signal };
+      escrito = [folha(p(60, 100, 'Começo')), FOTO]; quem = { ia: olha((n) => `# Aula ${n}\n\nA **célula** tem núcleo.`), nuvem: true };
+      expect(await ler('a.pdf', ctx)).toEqual({ texto: 'Começo\n\nAula 2\n\nA célula tem núcleo.\n', aviso: 'Quem leu a página 2, que é foto, foi a IA: nome e número podem sair errados.' });
+      escrito = Array.from({ length: 41 }, () => FOTO);
+      const r = await ler('a.pdf', ctx);
+      expect(r.texto).toContain('Aula 40'); expect(r.texto).not.toContain('Aula 41');
+      expect(r.aviso).toBe('O PDF é digitalizado e tem 41 páginas: fui só até a 40. Quem leu as páginas, que são foto, foi a IA: nome e número podem sair errados.');
+      escrito = [folha(p(60, 100, 'Só texto'))];
+      expect(await ler('a.pdf', ctx)).toEqual({ texto: 'Só texto\n' });
     });
   });
 });

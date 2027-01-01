@@ -1640,7 +1640,7 @@ Muda só o tom das respostas da IA. Permissões e confirmações continuam iguai
 
 ### Ler em voz alta
 
-- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx, pptx e pdf das pastas liberadas. PDF digitalizado é só imagem e não dá para ler em voz alta: pergunte o que quer saber dele, que ele olha as páginas.
+- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx, pptx e pdf das pastas liberadas. De um PDF digitalizado, que é só foto, a sua IA lê as páginas antes, até 40, e ele avisa. Vale também para o teleprompter, a narração e os cartões de estudo.
 - Cole um texto grande e diga ou escreva "lê o que eu colei".
 - Durante a leitura: "pausa", "continua", "mais devagar", "mais rápido", "volta um pouco" e "para". Os botões ficam no alto da tela.
 - Qualquer outro pedido pausa a leitura. Diga "continua" para voltar ao mesmo ponto.

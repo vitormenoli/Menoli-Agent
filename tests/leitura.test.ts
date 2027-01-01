@@ -1,14 +1,14 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import type { Contexto } from '../nucleo/ferramentas/registro';
 import { interpretarVarios } from '../nucleo/intencoes';
 import { daParaLer, interpretarLeitura, ordemDeLeitura, partesDaLeitura, pedeColado } from '../nucleo/leitura';
 import type { DoServidor } from '../nucleo/protocolo';
 import { ListaVista } from '../servidor/ferramentas/assunto';
-import { ferramentasDeLeitura } from '../servidor/ferramentas/leitura';
+import { ferramentasDeLeitura, type LerPdf } from '../servidor/ferramentas/leitura';
 import { Lugares } from '../servidor/lugares';
 import { Leitura } from '../src/voz/leitura';
 
@@ -73,8 +73,8 @@ describe('arquivo', () => {
   const lista = new ListaVista();
   let achados: string[] = [];
   const config = () => juntarConfig(configPadrao(), { voz: { falar: 'embutido' }, acessoArquivos: 'pastas', pastasBusca: [join(casa, 'docs')] });
-  const ler = (args: Record<string, string | number>, c = config()) => {
-    const f = ferramentasDeLeitura(new Lugares(casa, [join(casa, 'fechada')], false), lista, async () => ({ achados }), (m) => enviados.push(m)).find((x) => x.nome === 'ler_em_voz_alta')!;
+  const ler = (args: Record<string, string | number>, c = config(), lerPdf?: LerPdf) => {
+    const f = ferramentasDeLeitura(new Lugares(casa, [join(casa, 'fechada')], false), lista, async () => ({ achados }), (m) => enviados.push(m), lerPdf).find((x) => x.nome === 'ler_em_voz_alta')!;
     return f.executar(args, { deposito: { ler: () => ({ config: c }) }, sinal: new AbortController().signal } as unknown as Contexto);
   };
   beforeAll(async () => {
@@ -100,6 +100,17 @@ describe('arquivo', () => {
     await expect(ler({ arquivo: join(casa, 'docs', 'vazio.txt') })).rejects.toThrow('Não consegui tirar');
     await expect(ler({ arquivo: join(casa, 'docs', 'notas.txt') }, juntarConfig(config(), { voz: { falar: 'desligado' } }))).rejects.toThrow('desligada');
     expect(enviados).toEqual([]);
+  });
+  it('um PDF que é só foto vai para quem sabe olhar, e a pessoa fica sabendo que foi a IA', async () => {
+    await writeFile(join(casa, 'docs', 'recibo.pdf'), '%PDF-1.4 sem texto');
+    const arquivo = join(casa, 'docs', 'recibo.pdf'), olhar = vi.fn(async () => ({ texto: 'Recebi de João a quantia de mil reais.', aviso: 'Quem leu foi a IA.' }));
+    const r = await ler({ arquivo }, config(), olhar);
+    expect(enviados).toEqual([{ tipo: 'leitura', titulo: 'recibo.pdf', texto: 'Recebi de João a quantia de mil reais.' }]);
+    expect(r.texto).toMatch(/^Lendo recibo\.pdf.*Quem leu foi a IA\.$/);
+    expect(JSON.stringify(r)).not.toContain('João');
+    await expect(ler({ arquivo }, config(), async () => ({ texto: '' }))).rejects.toThrow('Não consegui tirar');
+    await ler({ arquivo: join(casa, 'docs', 'notas.txt') }, config(), olhar);
+    expect(olhar).toHaveBeenCalledTimes(1);
   });
   it('com dois parecidos pergunta, e o número escolhe', async () => {
     achados = ['notas.txt', 'notas-2.txt'].map((n) => join(casa, 'docs', n));

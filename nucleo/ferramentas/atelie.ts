@@ -24,7 +24,7 @@ export interface Atelie {
   /** Em segundos, para tantas imagens ou segundos de vídeo ou de som. */
   quantoLeva(id: QuemFaz, vezes?: number): number | undefined;
   /** As vozes do aplicativo, e como tirar o texto de um arquivo sem ele passar pela IA. */
-  narrar?: { prontas(): VozEmbutida[]; deSempre(): number; ler(a: Args, ctx: Contexto): Promise<{ titulo: string; texto: string }> };
+  narrar?: { prontas(): VozEmbutida[]; deSempre(): number; ler(a: Args, ctx: Contexto): Promise<{ titulo: string; texto: string; aviso?: string }> };
   /** As imagens de fundo que a pessoa disse, para a narração em vídeo. */
   fundos?(dito: string, ctx: Contexto): Promise<Partida[]>;
   /** A música que a pessoa disse para tocar atrás da narração. */
