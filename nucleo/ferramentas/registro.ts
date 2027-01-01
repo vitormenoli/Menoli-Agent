@@ -1,3 +1,4 @@
+import type { TrabalhoDeAgente } from '../agentes';
 import { PEGAR } from '../escolha';
 import type { Opiniao } from '../opinioes';
 import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
@@ -55,6 +56,8 @@ export interface Contexto {
   andar?(etapas: Etapa[]): void;
   /** As imagens que a pessoa mandou neste pedido. Sem nenhuma, as últimas desta conversa. */
   coladas?(): { imagens: Imagem[]; agora: boolean };
+  /** Entrega nesta conversa o relatório de um agente que ela chamou. Falso quando a pessoa já foi para outra. `longe`: a conversa não está na janela. */
+  relatar?(t: Readonly<TrabalhoDeAgente>, extra: { externo: boolean; uso?: Uso }): 'aqui' | 'longe' | false;
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
 }

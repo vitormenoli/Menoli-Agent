@@ -101,6 +101,7 @@ import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { lerPagina } from '../nucleo/pagina';
 import { baixar } from './rede';
+import { CopiasDoProjeto } from './copiaDoProjeto';
 import { Copias, MAX_COPIA } from './copias';
 import { ferramentasDeArquivos, procurarNomes } from './ferramentas/arquivos';
 import { ferramentasDeFaxina } from './ferramentas/faxina';
@@ -298,6 +299,7 @@ export class Aplicativo {
   private readonly plugins: Plugins;
   private readonly conectores: Conectores;
   private readonly copias: Copias;
+  private readonly copiasDoProjeto = new CopiasDoProjeto();
   private readonly palco: Palco;
   /** Quem está na tela. Quem ficou atrás continua no palco. */
   private get assistente(): Assistente { return this.palco.assistente; }
@@ -553,7 +555,7 @@ export class Aplicativo {
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
       }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
-      ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
+      ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, copiar: (pasta, nome) => this.copiasDoProjeto.criar(pasta, nome), cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
       ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -624,13 +626,13 @@ export class Aplicativo {
     this.palco = new Palco({
       conversas: this.conversas, criar: (x) => { const d = daJanela(x); return { d, assistente: new Assistente(d) }; },
       emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(),
-      terminou: (c) => this.emitir({ tipo: 'aviso', titulo: 'Em segundo plano', texto: c.estado === 'erro' ? `"${c.titulo}" parou com um erro.` : `Terminei "${c.titulo}".`, falar: true, tom: c.estado === 'erro' ? 'erro' : 'ok' }),
+      terminou: (c) => this.emitir({ tipo: 'aviso', titulo: 'Em segundo plano', texto: c.estado === 'erro' ? `"${c.titulo}" parou com um erro.` : c.negou ? `"${c.titulo}" já respondeu, sem fazer o que você negou.` : `Terminei "${c.titulo}".`, falar: true, tom: c.estado === 'erro' ? 'erro' : 'ok' }),
     });
     this.equipe = new Agentes({
       deposito, registro: this.registro, emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(),
       nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, provedor: async (id, config) => criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)),
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'No modo sem censura os agentes não trabalham, porque a IA deles pode ser de fora deste PC.'),
-      terminou: (t, { externo, uso }) => this.agenteTerminou(t, externo, uso),
+      terminou: (t, extra) => this.agenteTerminou(t, extra),
     });
     this.terminais = new Terminais({
       token: o.token, agentes: () => this.equipe, pasta: this.pastaDoAgente, conversas: () => this.conversas.irma(),
@@ -1737,13 +1739,11 @@ export class Aplicativo {
   }
 
   /** O relatório aparece na conversa e fica na memória dela, para a pessoa perguntar "o que ele achou?". */
-  private agenteTerminou(t: Readonly<TrabalhoDeAgente>, externo: boolean, uso?: Uso): void {
+  /** Sem uma conversa que pediu, ou com ela já fechada, o relatório vai para a que está na janela. */
+  private agenteTerminou(t: Readonly<TrabalhoDeAgente>, { entregue, ...extra }: { externo: boolean; uso?: Uso; entregue: 'aqui' | 'longe' | false }): void {
     const erro = t.estado === 'erro';
-    const relatorio = { tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(erro ? { erro: true } : {}), ...(uso ? { uso } : {}) } as const;
-    this.emitir(relatorio);
-    this.terminais.relatorio(relatorio, (a) => { if (!erro) a.contarRelatorio(relatorio.id, t.nome, t.pedido, t.resultado ?? '', externo); });
-    this.emitir({ tipo: 'aviso', titulo: `Agente ${t.nome}`, texto: erro ? `${t.nome} parou com erro.` : `${t.nome} terminou. O relatório está na conversa.`, falar: true, tom: erro ? 'erro' : 'ok' });
-    if (!erro) this.assistente.contarRelatorio(relatorio.id, t.nome, t.pedido, t.resultado ?? '', externo);
+    if (!entregue) this.assistente.receberRelatorio(t, extra);
+    this.emitir({ tipo: 'aviso', titulo: `Agente ${t.nome}`, texto: erro ? `${t.nome} parou com erro.` : `${t.nome} terminou. O relatório está na conversa${entregue === 'longe' ? ' que pediu' : ''}.`, falar: true, tom: erro ? 'erro' : 'ok' });
   }
 
   /** A conversa da tela continua atrás. Falso quando não deu, e a pessoa fica sabendo por quê. Em um clique que deu certo, o quadro na tela já responde. */

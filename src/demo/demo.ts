@@ -405,10 +405,7 @@ export function ligarDemo(): void {
   const provedorDaDemo = async (id: string) => (id === 'ollama' ? cerebro : outro);
   const equipe: Agentes = new Agentes({
     deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado',
-    terminou: (t, { externo }) => {
-      entregar({ tipo: 'relatorio', id: t.id, nome: t.nome, texto: t.resultado ?? '', ...(t.estado === 'erro' ? { erro: true } : {}) });
-      assistente.contarRelatorio(t.id, t.nome, t.pedido, t.resultado ?? '', externo);
-    },
+    terminou: (t, { entregue, ...extra }) => { if (!entregue) assistente.receberRelatorio(t, extra); },
   });
   const assistente: Assistente = new Assistente({ deposito, conversas, projetos: { guia: async () => GUIA_DA_DEMO, mudou: () => mandar() }, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: entregar, provedor: provedorDaDemo, nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
 

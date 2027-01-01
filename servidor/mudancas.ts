@@ -1,7 +1,7 @@
-import { lstat, open, realpath } from 'node:fs/promises';
-import { join, relative, isAbsolute } from 'node:path';
+import { lstat, open } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { acharNoPath, ambienteLimpo, rodar } from './processos';
+import { Git } from './git';
 import { guardaSegredo } from './segredo';
 
 export type QualMudanca = 'agora' | 'commit' | 'branch';
@@ -17,48 +17,27 @@ const CONTROLE = /[\u0000-\u001f\u007f]/g;
 
 interface Mudado { nome: string; antes?: string; mais: number | null; menos: number | null; novo?: true }
 
-/**
- * Lê o que mudou em uma pasta com Git, sem mudar nada nela.
- * Um projeto baixado pode trazer no `.git/config` programas para o Git rodar sozinho: aqui nenhum deles roda.
- */
+/** Lê o que mudou em uma pasta com Git, sem mudar nada nela. */
 export class Mudancas {
-  constructor(private readonly git: string, private readonly pasta: string, private readonly sinal: AbortSignal) {}
+  constructor(private readonly git: Git) {}
+  private get pasta(): string { return this.git.pasta; }
+  private get sinal(): AbortSignal { return this.git.sinal; }
+  private chamar(args: string[]): Promise<string> { return this.git.chamar(args); }
 
-  private travas: string[] = [];
+  static async abrir(pasta: string, sinal: AbortSignal, git?: string | null): Promise<Mudancas> { return new Mudancas(await Git.abrir(pasta, sinal, git)); }
 
-  private chamar(args: string[], maximo = 4 * 1024 * 1024): Promise<string> {
-    const env = { ...Object.fromEntries(Object.entries(ambienteLimpo()).filter(([k]) => !/^GIT_/i.test(k))), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_LITERAL_PATHSPECS: '1', LC_ALL: 'C' };
-    return rodar(this.git, ['--no-pager', '-C', this.pasta, '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-c', 'log.showSignature=false', ...this.travas, ...args], { env, sinal: this.sinal, prazoMs: 15_000, maximo });
-  }
-
-  static async abrir(pasta: string, sinal: AbortSignal, git = acharNoPath('git')): Promise<Mudancas> {
-    if (!git || /\.cmd$/i.test(git)) throw new ErroFerramenta('Para ver o que mudou eu preciso do Git instalado neste PC. Ele é grátis: git-scm.com.');
-    const m = new Mudancas(git, pasta, sinal);
-    let raiz: string;
-    try { raiz = (await m.chamar(['rev-parse', '--show-toplevel'])).trim(); } catch (e) {
-      const porque = String((e as { stderr?: string }).stderr ?? e);
-      if (/dubious ownership/.test(porque)) throw new ErroFerramenta('O Git não confia nessa pasta, porque ela é de outra conta deste computador. Quem pode liberar é você, com "git config --global --add safe.directory" e a pasta.');
-      throw new ErroFerramenta('Essa pasta não usa Git, então não tem como saber o que mudou. Posso olhar os arquivos que você disser.');
-    }
-    // A configuração do projeto pode dizer que os arquivos dele ficam em outra pasta.
-    const dentro = relative(await realpath(raiz).catch(() => raiz), await realpath(pasta));
-    if (!raiz || dentro.startsWith('..') || isAbsolute(dentro)) throw new ErroFerramenta('O Git desse projeto aponta para outra pasta, então eu não olho.');
-    const config = (await m.chamar(['config', '--show-scope', '--name-only', '--list', '-z']).catch(() => { throw new ErroFerramenta('O seu Git é antigo demais para eu usar. Atualize em git-scm.com.'); })).split('\0');
-    for (let i = 0; i + 1 < config.length; i += 2) {
-      const filtro = /^(filter\..+\.)(?:clean|smudge|process)$/i.exec(config[i + 1]!);
-      if (!filtro || !/^(?:local|worktree)$/.test(config[i]!)) continue;
-      // Com um = no nome, a troca abaixo cairia em outra chave.
-      if (filtro[1]!.includes('=')) throw new ErroFerramenta('O Git desse projeto tem uma configuração estranha, então eu não olho.');
-      for (const x of ['clean=', 'smudge=', 'process=', 'required=false']) m.travas.push('-c', filtro[1]! + x);
-    }
-    return m;
-  }
-
-  private async existe(ref: string): Promise<boolean> { return this.chamar(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).then(() => true, () => false); }
+  private existe(ref: string): Promise<boolean> { return this.git.existe(ref); }
 
   /** De onde até onde comparar. Sem o fim, é com os arquivos como estão agora. */
-  private async trecho(qual: QualMudanca): Promise<{ entre: string[]; titulo: string }> {
+  private async trecho(qual: QualMudanca, outra?: string): Promise<{ entre: string[]; titulo: string }> {
     const temCommit = await this.existe('HEAD');
+    if (outra) {
+      const ref = `refs/heads/${outra}`;
+      if (!temCommit || !await this.existe(ref)) throw new ErroFerramenta(`Não achei a branch "${outra.slice(0, 80)}" nesse projeto.`);
+      const comum = (await this.chamar(['merge-base', 'HEAD', ref]).catch(() => '')).trim();
+      if (!/^[0-9a-f]{40,64}$/.test(comum)) throw new ErroFerramenta(`A branch "${outra.slice(0, 80)}" não tem nada em comum com a de agora.`);
+      return { entre: [comum, ref], titulo: `O que a branch ${outra} tem a mais que a de agora` };
+    }
     if (qual === 'agora') return { entre: [temCommit ? 'HEAD' : VAZIA], titulo: 'Mudanças ainda sem commit' };
     if (!temCommit) throw new ErroFerramenta('Esse projeto ainda não tem nenhum commit.');
     if (qual === 'commit') {
@@ -106,8 +85,8 @@ export class Mudancas {
     } finally { await f.close(); }
   }
 
-  async ver(qual: QualMudanca, so?: string): Promise<{ texto: string; quantos: number }> {
-    const { entre, titulo } = await this.trecho(qual);
+  async ver(qual: QualMudanca, so?: string, outra?: string): Promise<{ texto: string; quantos: number }> {
+    const { entre, titulo } = await this.trecho(qual, outra);
     const tudo = await this.lista(entre);
     const escondidos = tudo.filter((x) => guardaSegredo(x.nome) || (x.antes !== undefined && guardaSegredo(x.antes)));
     const alvo = so?.trim().replace(/\\/g, '/').replace(/^\.\//, '');

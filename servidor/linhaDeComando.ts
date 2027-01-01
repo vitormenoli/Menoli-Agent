@@ -68,7 +68,7 @@ export class Terminais {
       const a = this.abertos.get(s);
       if (!a) return;
       this.abertos.delete(s);
-      a.cancelar();
+      a.despedir();
       this.historicos.get(s)?.conversas.soltar();
       this.historicos.delete(s);
       this.escolhas.delete(s);
@@ -186,11 +186,6 @@ export class Terminais {
       }
     };
     s.on('message', (cru, binario) => { receber(binario ? '' : cru.toString()).catch((e: unknown) => console.error('[terminal]', semConversa(e))); });
-  }
-
-  /** O relatório de um agente chega em quem está com a conversa aberta. */
-  relatorio(m: Extract<DoServidor, { tipo: 'relatorio' }>, contar: (a: Assistente) => void): void {
-    for (const [s, a] of this.abertos) { if (s.readyState === s.OPEN) s.send(JSON.stringify(m)); contar(a); }
   }
 
   /** A IA do aplicativo mudou: quem usa a dele recomeça, porque o que foi dito para uma IA não vai sozinho para outra. */

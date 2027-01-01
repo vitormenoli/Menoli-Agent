@@ -170,8 +170,10 @@ describe('conversas em paralelo', () => {
     expect(so('confirmacao_fim')).toHaveLength(1);
     expect(so('confirmacao').at(-1)!.pedido.conversa).toBe('Limpa a pasta');
     palco.confirmar(so('confirmacao').at(-1)!.pedido.id, false);
-    await new Promise((r) => setTimeout(r, 5));
+    await vi.waitFor(() => expect(esperas).toHaveLength(2));
     expect(apagou).not.toHaveBeenCalled();
+    esperas[1]!.responder({ texto: 'Certo, não apaguei.' });
+    await vi.waitFor(() => expect(acabaram).toMatchObject([{ estado: 'pronta', negou: true }]));
   });
 
   it('atrás, não mexe no mouse nem na tela', async () => {

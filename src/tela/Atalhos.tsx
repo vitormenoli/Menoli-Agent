@@ -113,7 +113,7 @@ export function NoFundo() {
           return (
             <li key={c.id} className={c.estado}>
               <i aria-hidden="true" />
-              <span title={c.titulo}>{c.titulo}<small role="status">{c.estado === 'rodando' ? c.andamento : COMO_ESTA[c.estado]}</small></span>
+              <span title={c.titulo}>{c.titulo}<small role="status">{c.estado === 'rodando' ? c.andamento : c.estado === 'pronta' && c.negou ? 'Respondi, sem fazer o que você negou' : COMO_ESTA[c.estado]}</small></span>
               <button title={andando ? 'Volta para esta conversa, no meio do pedido' : 'Volta para esta conversa'} onClick={() => enviar({ tipo: 'fundo', fazer: 'abrir', id: c.id })}>Abrir</button>
               {andando
                 ? <button title="Para o que ela está fazendo" onClick={() => enviar({ tipo: 'fundo', fazer: 'parar', id: c.id })}>Parar</button>

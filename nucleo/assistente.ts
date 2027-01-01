@@ -1,5 +1,5 @@
 import { AVISA_ANTES, falarQuando, proximaVez } from './datas';
-import { interpretarAgentes } from './agentes';
+import { interpretarAgentes, type TrabalhoDeAgente } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco, type Fonte } from './internet';
 import { guiaParaIa, type Habilidade } from './habilidades';
@@ -211,6 +211,7 @@ export class Assistente {
   private turno: Turno | null = null;
   private esperando = new Map<string, (aceita: boolean, sempre?: boolean) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
+  private saiu = false;
   /** O antes e o depois dos textos que ele mudou. Vive junto com o desfazer. */
   private mudados = new Map<string, MudouTexto>();
   /** Pedidos que mudaram alguma coisa, do mais antigo para o mais novo. */
@@ -404,7 +405,15 @@ export class Assistente {
     try { await this.porIa(turno, meta ? meta.meta || pedido : pedido); } catch (e) { this.falhou(turno, e); } finally { this.terminar(turno); }
   }
 
-  /** O relatório de um agente entra na conversa como informação, para a IA saber dele no próximo pedido. */
+  /** O relatório de um agente aparece na conversa. */
+  receberRelatorio(t: Readonly<TrabalhoDeAgente>, { externo, uso }: { externo: boolean; uso?: Uso }): 'aqui' | 'longe' {
+    const erro = t.estado === 'erro', texto = t.resultado ?? '';
+    this.d.emitir({ tipo: 'relatorio', id: t.id, nome: t.nome, texto, ...(erro ? { erro } : {}), ...(uso ? { uso } : {}) });
+    if (!erro) this.contarRelatorio(t.id, t.nome, t.pedido, texto, externo);
+    return this.d.terminal || this.d.noFundo?.() ? 'longe' : 'aqui';
+  }
+
+  /** Ele também entra como informação, para a IA saber dele no próximo pedido. */
   contarRelatorio(id: string, nome: string, pedido: string, relatorio: string, externo: boolean): void {
     const novas = avisoDeAgente(nome, pedido, relatorio);
     this.d.conversas?.anotar({ id, voce: pedido, assistente: relatorio, quando: this.agora(), externo, agente: nome });
@@ -511,6 +520,9 @@ export class Assistente {
 
   /** `sempre` só vale em um cartão que ofereceu isso. */
   confirmar(id: string, aceita: boolean, sempre = false): void { this.esperando.get(id)?.(aceita, sempre); }
+
+  /** Ninguém mais vê esta conversa. */
+  despedir(): void { this.saiu = true; this.cancelar(); }
 
   cancelar(): void {
     this.turno?.controle.abort();
@@ -679,6 +691,13 @@ export class Assistente {
 
   /** Esta conversa sabe desfazer aquela ação, ou algo daquele pedido? */
   temVolta(id: string): boolean { return this.desfazeres.has(id) || this.doPedido(id).some((a) => this.desfazeres.has(a.id)); }
+
+  /** O que esse pedido mudou saiu do disco, então não tem mais como voltar. */
+  esquecerVolta(pedido: string): void {
+    const feitas = this.doPedido(pedido).filter((a) => a.podeDesfazer);
+    for (const a of feitas) { this.desfazeres.delete(a.id); this.mudados.delete(a.id); }
+    if (feitas.length) this.d.deposito.mudar(() => { for (const a of feitas) a.podeDesfazer = false; });
+  }
 
   /** O que aquela ação ou aquele pedido mudou nos textos, do que veio antes para o que veio depois. */
   diferencas(id: string): Diferenca[] {
@@ -1293,6 +1312,7 @@ export class Assistente {
     if (!f.quieta) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     turno.fazendo = f;
+    const conversa = this.conversa;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
@@ -1300,6 +1320,7 @@ export class Assistente {
         coladas: () => this.coladas(turno),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
+        relatar: (t, extra) => (conversa === this.conversa && !this.saiu && !turno.separado ? this.receberRelatorio(t, extra) : false),
         contar: (titulo) => { if (this.turno === turno) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo }); },
         andar: (etapas) => { if (this.turno === turno && !turno.etapas && !turno.rotina) this.d.emitir({ tipo: 'etapas', id: turno.id, etapas }); } });
       if (r.completar) turno.completar.push(r.completar);

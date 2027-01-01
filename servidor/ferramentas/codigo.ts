@@ -142,13 +142,14 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
       descricao: 'Mostra o que mudou no código de um projeto com Git, linha por linha: o que está sem commit, o último commit ou a branch inteira. Só lê. Para revisar código, explicar uma mudança ou escrever a mensagem de um commit.',
       parametros: esquema({
         pasta, qual: { type: 'string', description: 'agora: sem commit ainda (padrão). commit: o último commit. branch: tudo que a branch mudou', enum: ['agora', 'commit', 'branch'] },
+        outra: { type: 'string', description: 'Nome de outra branch, para ver o que ela tem a mais', maxLength: 200 },
         arquivo: { type: 'string', description: 'Só este arquivo, como veio na lista', maxLength: 1000 },
       }),
       deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await pastaDe(a, c), trabalho),
       detalhe: async (a, c) => `${a.arquivo ? `${String(a.arquivo)}\nem ` : ''}${await pastaDe(a, c)}`,
       executar: async (a, { deposito, sinal }) => {
         const raiz = await pastaDe(a, deposito.ler().config);
-        const r = await (await Mudancas.abrir(raiz, sinal)).ver((a.qual ?? 'agora') as QualMudanca, a.arquivo ? String(a.arquivo) : undefined);
+        const r = await (await Mudancas.abrir(raiz, sinal)).ver((a.qual ?? 'agora') as QualMudanca, a.arquivo ? String(a.arquivo) : undefined, a.outra ? String(a.outra) : undefined);
         const fala = r.quantos ? `${r.quantos === 1 ? '1 arquivo mudou' : `${r.quantos} arquivos mudaram`}.` : 'Nada mudou.';
         return { externo: true, resumo: `${basename(raiz) || raiz}: ${fala.toLowerCase()}`, fala, texto: r.texto };
       },

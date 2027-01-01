@@ -1,7 +1,7 @@
 import { Assistente } from './assistente';
 import { acessoTotal } from './autonomo';
 import { Deposito } from './deposito';
-import { ErroFerramenta, Registro, type Ferramenta } from './ferramentas/registro';
+import { ErroFerramenta, Registro, type Contexto, type Ferramenta } from './ferramentas/registro';
 import type { Args } from './esquema';
 import { limparInvisiveis, umaLinha } from './habilidades';
 import type { Pedido } from './intencoes';
@@ -21,6 +21,8 @@ export interface TrabalhoDeAgente {
   id: string; agente: string; nome: string; pedido: string; pasta: string;
   estado: 'rodando' | 'esperando' | 'pronto' | 'erro' | 'parado';
   andamento: string; passos: number; inicio: string; fim?: string; resultado?: string;
+  /** Onde ficou o que ele fez na cópia do projeto. */
+  onde?: string;
 }
 
 export const MAX_AGENTES = 20;
@@ -104,7 +106,8 @@ export function interpretarAgentes(texto: string, agentes: readonly Agente[]): P
   const apagar = new RegExp(`^(?:apaga|apague|exclui|exclua|remove|remova|deleta) (?:o |a )?(?:meu |minha )?agente ${quem}$`).exec(n);
   if (apagar) return { acao: 'apagar_agente', args: { agente: apagar[1]! } };
   const mandar = new RegExp(`^(?:manda|mande|pede|peca|chama|chame|bota|bote|coloca|coloque|poe|aciona|acione) (?:(?:para o|para a|pra o|pra a|pro|pra|para|ao|o|a) )?(?:agente )?${quem}[,:]? (?:(?:para|pra|que) )?(.{3,})$`, 'd').exec(n);
-  if (mandar) return { acao: 'chamar_agente', args: { agente: mandar[1]!, pedido: limpo.slice(...mandar.indices![2]!) } };
+  // Em uma cópia do projeto, ou com mais de um: quem monta o pedido é a IA.
+  if (mandar && !/\b(?:copia|copias|branch|branches|worktree)\b/.test(n)) return { acao: 'chamar_agente', args: { agente: mandar[1]!, pedido: limpo.slice(...mandar.indices![2]!) } };
   return null;
 }
 
@@ -144,10 +147,11 @@ export class DepositoComOutraIa extends Deposito {
   override mudar(fn: (d: Dados) => void): void { this.base.mudar(fn); }
 }
 
-const instrucaoDoAgente = (a: Agente, pasta: string): string => [
+const instrucaoDoAgente = (a: Agente, pasta: string, copia?: CopiaDoProjeto): string => [
   `Neste trabalho você é o agente "${a.nome}", que trabalha em segundo plano. O que você faz: ${a.faz}`,
   a.instrucoes ? `Instruções da pessoa para você:\n${a.instrucoes}` : '',
   pasta ? `Sua pasta de trabalho é ${pasta}. Use caminhos completos a partir dela, e não mexa fora dela sem o pedido dizer.` : '',
+  copia ? `Essa pasta é uma cópia do projeto só para você, na branch ${copia.branch}. O projeto de verdade fica em ${copia.original}: nunca mexa nele. Não troque de branch e não precisa fazer commit, porque eu gravo tudo nessa branch no fim.` : '',
   'Trabalhe até terminar. Ninguém responde no meio, então não faça perguntas: escolha o mais provável e conte no fim. Você só tem as ferramentas que recebeu, e não cria nem chama outros agentes.',
   'No fim, escreva um relatório para ler na tela, de até 15 linhas: o que fez, o que achou, com os nomes dos arquivos, e o que ficou faltando. Só diga que fez o que as ferramentas confirmaram.',
 ].filter(Boolean).join('\n');
@@ -164,7 +168,20 @@ export interface PartesDosAgentes {
   /** Motivo para não começar agora, como o modo sem censura ligado. */
   impede?(): string | null;
   mudou(): void;
-  terminou(t: Readonly<TrabalhoDeAgente>, extra: { externo: boolean; uso?: Uso }): void;
+  /** `entregue`: a conversa que pediu já tem o relatório. Quem esperou por ele no meio do pedido não passa por aqui. */
+  terminou(t: Readonly<TrabalhoDeAgente>, extra: { externo: boolean; uso?: Uso; entregue: 'aqui' | 'longe' | false }): void;
+}
+
+/** Uma cópia do projeto só para um trabalho, em outra branch. */
+export interface CopiaDoProjeto {
+  pasta: string;
+  /** O projeto de verdade, onde ele não mexe. */
+  original: string;
+  branch: string;
+  /** Quantos arquivos da pessoa ainda não têm commit, e por isso não vieram. */
+  semCommit: number;
+  /** Grava o que mudou na branch e tira a cópia. Devolve o que contar para a pessoa. */
+  guardar(titulo: string): Promise<string>;
 }
 
 export interface EnvioParaAgente {
@@ -175,14 +192,18 @@ export interface EnvioParaAgente {
   externo?: boolean;
   /** O "Acesso total" está ligado, mas não valia para quem mandou. */
   semTotal?: boolean;
+  /** Leva o relatório para a conversa que pediu. */
+  relatar?: Contexto['relatar'];
+  copia?: CopiaDoProjeto;
 }
 
-interface Conversa { cartao?: PedidoConfirmacao; assistente: Assistente; atual: TrabalhoDeAgente | null; pasta: string; uso?: Uso }
+interface Conversa { cartao?: PedidoConfirmacao; assistente: Assistente; atual: TrabalhoDeAgente | null; pasta: string; copia?: CopiaDoProjeto | undefined; uso?: Uso }
 
 /** Os agentes que a pessoa criou. Cada um tem a própria conversa, que dura até o app fechar. */
 export class Agentes {
   readonly trabalhos: TrabalhoDeAgente[] = [];
   private readonly conversas = new Map<string, Conversa>();
+  private readonly esperas = new Set<{ faltam: Set<string>; acabou(): void }>();
 
   constructor(private readonly p: PartesDosAgentes) {}
 
@@ -192,34 +213,70 @@ export class Agentes {
   private ativos(): TrabalhoDeAgente[] { return this.trabalhos.filter((t) => t.estado === 'rodando' || t.estado === 'esperando'); }
   private agora(): Date { return this.p.agora?.() ?? new Date(); }
 
-  mandar(id: string, pedido: string, envio: EnvioParaAgente): TrabalhoDeAgente {
+  /** Ele pode começar um trabalho agora? */
+  conferir(id: string): Agente {
     const a = this.p.deposito.ler().agentes.find((x) => x.id === id);
     if (!a) throw new ErroFerramenta('Esse agente não existe mais.');
-    const texto = pedido.trim().slice(0, 8000);
-    if (!texto) throw new ErroFerramenta('Diga o que ele deve fazer.');
     const impede = this.p.impede?.();
     if (impede) throw new ErroFerramenta(impede);
     if (configDoAgente(this.p.deposito.ler().config, a).cerebro === 'comandos') throw new ErroFerramenta('Um agente precisa de uma IA. Escolha uma para ele em Configurações, na aba Seus agentes.');
     const ativos = this.ativos();
-    if (ativos.some((t) => t.agente === id)) throw new ErroFerramenta(`${a.nome} ainda está trabalhando. Espere ele terminar, ou diga "para o ${a.nome}".`);
+    if (this.conversas.get(id)?.atual) throw new ErroFerramenta(`${a.nome} ainda está trabalhando. Espere ele terminar, ou diga "para o ${a.nome}".`);
     if (ativos.length >= MAX_JUNTOS) throw new ErroFerramenta(`Já tem ${MAX_JUNTOS} agentes trabalhando. Espere um terminar.`);
-    const t: TrabalhoDeAgente = { id: novoId(), agente: id, nome: a.nome, pedido: texto, pasta: envio.pasta || a.pasta, estado: 'rodando', andamento: 'Pensando', passos: 0, inicio: this.agora().toISOString() };
+    return a;
+  }
+
+  mandar(id: string, pedido: string, envio: EnvioParaAgente): TrabalhoDeAgente {
+    let a: Agente;
+    const texto = pedido.trim().slice(0, 8000);
+    try {
+      if (!texto) throw new ErroFerramenta('Diga o que ele deve fazer.');
+      a = this.conferir(id);
+    } catch (e) { void envio.copia?.guardar(''); throw e; }
+    const t: TrabalhoDeAgente = { id: novoId(), agente: id, nome: a.nome, pedido: texto, pasta: envio.copia?.pasta || envio.pasta || a.pasta, estado: 'rodando', andamento: 'Pensando', passos: 0, inicio: this.agora().toISOString() };
     const c = this.conversaDe(id);
     c.atual = t;
     c.pasta = t.pasta;
+    c.copia = envio.copia;
     delete c.uso;
     this.trabalhos.unshift(t);
     this.trabalhos.length = Math.min(this.trabalhos.length, MAX_TRABALHOS);
     this.p.mudou();
-    void c.assistente.trabalhar(t.id, texto, { pessoa: envio.pessoa, pasta: t.pasta, externo: envio.externo === true, semTotal: envio.semTotal === true }).finally(() => {
+    void c.assistente.trabalhar(t.id, texto, { pessoa: envio.pessoa, pasta: t.pasta, externo: envio.externo === true, semTotal: envio.semTotal === true }).finally(async () => {
+      const extra = { externo: c.assistente.leuDeFora, ...(c.uso ? { uso: c.uso } : {}) };
+      if (envio.copia) {
+        t.andamento = 'Guardando na branch dele';
+        this.p.mudou();
+        t.onde = await envio.copia.guardar(`${a.nome}: ${umaLinha(texto, 60)}`);
+        if (t.resultado !== undefined) t.resultado += `\n\n${t.onde}`;
+        c.assistente.esquecerVolta(t.id);
+        // A conversa dele fala de arquivos da cópia, que já saiu do disco.
+        c.assistente.esquecerConversa();
+      }
       if (t.estado === 'rodando' || t.estado === 'esperando') t.estado = t.resultado === undefined ? 'parado' : 'pronto';
       t.andamento = '';
       t.fim = this.agora().toISOString();
       if (c.atual === t) c.atual = null;
       this.p.mudou();
-      if (t.estado !== 'parado') this.p.terminou(t, { externo: c.assistente.leuDeFora, ...(c.uso ? { uso: c.uso } : {}) });
+      let lido = false;
+      for (const e of this.esperas) if (e.faltam.delete(t.id)) { lido = true; if (!e.faltam.size) e.acabou(); }
+      if (t.estado === 'parado' || lido) return;
+      this.p.terminou(t, { ...extra, entregue: envio.relatar?.(t, extra) ?? false });
     });
     return t;
+  }
+
+  /** Espera estes terminarem. Quem esperou lê o resultado no próprio pedido, então o relatório deles não aparece de novo. */
+  async esperar(quais: readonly TrabalhoDeAgente[], sinal: AbortSignal, prazoMs: number): Promise<void> {
+    const faltam = new Set(quais.filter((t) => t.estado === 'rodando' || t.estado === 'esperando').map((t) => t.id));
+    if (!faltam.size || sinal.aborted) return;
+    let acabou = (): void => undefined;
+    const fim = new Promise<void>((ok) => { acabou = ok; });
+    const espera = { faltam, acabou };
+    const relogio = setTimeout(acabou, prazoMs);
+    sinal.addEventListener('abort', acabou, { once: true });
+    this.esperas.add(espera);
+    try { await fim; } finally { clearTimeout(relogio); sinal.removeEventListener('abort', acabou); this.esperas.delete(espera); }
   }
 
   private conversaDe(id: string): Conversa {
@@ -229,7 +286,7 @@ export class Agentes {
     const deposito = new DepositoComOutraIa(this.p.deposito, agente);
     const c: Conversa = { atual: null, pasta: '', assistente: new Assistente({
       deposito, registro: new RegistroDoAgente(this.p.registro, () => agente()?.grupos ?? []),
-      agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true },
+      agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta, c.copia) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true },
       provedor: (p) => this.p.provedor(p, deposito.ler().config), nomeProvedor: (p) => this.p.nomeProvedor(p),
       ...(this.p.nomesPrivados ? { nomesPrivados: this.p.nomesPrivados } : {}), ...(this.p.agora ? { agora: this.p.agora } : {}),
       prazoConfirmacaoMs: PRAZO_DO_CARTAO_MS, emitir: (m) => this.ouvir(c, m),

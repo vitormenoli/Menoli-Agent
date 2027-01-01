@@ -6,7 +6,7 @@ import { normalizar } from './texto';
 import { novoId } from './tipos';
 
 /** Uma conversa que continua trabalhando enquanto a pessoa está em outra. */
-export interface ConversaDeFundo { id: string; /** Qual é no histórico, depois da primeira resposta. */ conversa?: string; titulo: string; estado: 'rodando' | 'esperando' | 'pronta' | 'erro' | 'parada'; andamento: string; inicio: string; fim?: string }
+export interface ConversaDeFundo { id: string; /** Qual é no histórico, depois da primeira resposta. */ conversa?: string; titulo: string; estado: 'rodando' | 'esperando' | 'pronta' | 'erro' | 'parada'; andamento: string; inicio: string; fim?: string; /** A pessoa disse não a algo que ela pediu para fazer. */ negou?: true }
 
 /** Cada uma gasta a IA ao mesmo tempo que as outras. */
 export const MAX_NO_FUNDO = 3;
@@ -34,7 +34,7 @@ interface Cena {
   andando: Andando | null; cartao: PedidoConfirmacao | null;
   /** A última resposta que não entrou na conversa, como um erro. */
   sobrou: { a: Andando; r: Extract<DoServidor, { tipo: 'resposta' }> } | null;
-  titulo: string; estado: ConversaDeFundo['estado']; inicio: string; fim?: string;
+  titulo: string; estado: ConversaDeFundo['estado']; inicio: string; fim?: string; negou?: boolean;
 }
 
 export interface PartesDoPalco {
@@ -74,7 +74,7 @@ export class Palco {
   private ouvir(c: Cena, m: DoServidor): void {
     if (m.tipo === 'estado') {
       const q = m.estado === 'dormindo' ? null : c.assistente.pedidoDeAgora;
-      if (!q) { if (m.estado === 'dormindo') c.andando = null; } else if (c.andando?.id !== q.id) { c.andando = { ...q, texto: '', passo: '', extras: [] }; c.sobrou = null; }
+      if (!q) { if (m.estado === 'dormindo') c.andando = null; } else if (c.andando?.id !== q.id) { c.andando = { ...q, texto: '', passo: '', extras: [] }; c.sobrou = null; c.negou = false; }
     }
     if (c.andando) {
       if (m.tipo === 'passo') c.andando.passo = m.titulo;
@@ -182,13 +182,18 @@ export class Palco {
   pararTodas(): void { for (const c of this.fundo) c.assistente.cancelar(); }
   tirarTodas(): void { for (const c of [...this.fundo]) this.tirar(c.id); }
 
-  confirmar(id: string, aceita: boolean, sempre = false): void { for (const c of [this.frente, ...this.fundo]) c.assistente.confirmar(id, aceita, sempre); }
+  confirmar(id: string, aceita: boolean, sempre = false): void {
+    for (const c of [this.frente, ...this.fundo]) {
+      if (!aceita && c.cartao?.id === id) c.negou = true;
+      c.assistente.confirmar(id, aceita, sempre);
+    }
+  }
 
   quemDesfaz(id: string): Assistente | null { return [...this.fundo, ...this.saidas].find((c) => c.assistente.temVolta(id))?.assistente ?? null; }
 
   private sair(c: Cena): void {
     c.lugar = 'fora';
-    c.assistente.cancelar();
+    c.assistente.despedir();
     // Ela não escreve mais na conversa da frente, que agora é de outra.
     if (c.d.conversas === this.p.conversas) { c.d.conversas = this.p.conversas.irma(); c.d.conversas.soltar(); }
     this.saidas = [c, ...this.saidas].slice(0, MAX_SAIDAS);
@@ -197,6 +202,6 @@ export class Palco {
 
 const resumo = (c: Cena): ConversaDeFundo => {
   const conversa = c.d.conversas?.aberta?.id;
-  return { id: c.id, ...(conversa ? { conversa } : {}), titulo: c.titulo, estado: c.estado, andamento: c.estado === 'rodando' ? c.andando?.passo || 'Pensando' : '', inicio: c.inicio, ...(c.fim ? { fim: c.fim } : {}) };
+  return { id: c.id, ...(conversa ? { conversa } : {}), titulo: c.titulo, estado: c.estado, andamento: c.estado === 'rodando' ? c.andando?.passo || 'Pensando' : '', inicio: c.inicio, ...(c.fim ? { fim: c.fim } : {}), ...(c.negou ? { negou: true as const } : {}) };
 };
 const doFundo = (c: Cena): PedidoConfirmacao => ({ ...c.cartao!, conversa: c.titulo });

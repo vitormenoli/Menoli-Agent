@@ -51,7 +51,7 @@ function UmAgente({ a, t, aoEditar }: { a: Agente; t: TrabalhoDeAgente | undefin
       <h3>{a.nome}</h3>
       <p>{a.faz}</p>
       {t && <p className="dica" role="status">{situacao(t)}: {t.pedido.slice(0, 160)}</p>}
-      {t?.resultado && <details><summary>Ver o relatório</summary><pre>{t.resultado}</pre></details>}
+      {t?.resultado ? <details><summary>Ver o relatório</summary><pre>{t.resultado}</pre></details> : t?.onde && <p className="dica">{t.onde}</p>}
       {agindo
         ? <p className="botoes"><button type="button" onClick={() => enviar({ tipo: 'agente', fazer: 'parar', id: a.id })}>Parar</button></p>
         : (
