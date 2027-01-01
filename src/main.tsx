@@ -8,6 +8,7 @@ import { acao, enviar, useEstado } from './estado';
 import { atenderPedidos } from './midia';
 import { giro } from './cena/giro';
 import { contarParaLegenda } from './resumoLegenda';
+import { ligarBarra } from './resumoBarra';
 import { contarParaMini } from './resumoMini';
 import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
@@ -25,6 +26,7 @@ if (window.menoliApp) {
   let antes = '';
   let via = false;
   if (window.menoliApp.contarMini) contarParaMini(window.menoliApp.contarMini);
+  if (window.menoliApp.barra) ligarBarra(voz, window.menoliApp.barra);
   if (window.menoliApp.contarLegenda) contarParaLegenda(window.menoliApp.contarLegenda);
   window.menoliApp.aoGirarNucleo?.((g) => { giro.segura = g !== null; if (g) { giro.dx += g.dx; giro.dy += g.dy; } giro.f = g?.f ?? 1; });
   window.menoliApp.aoPararLegenda?.(() => enviar({ tipo: 'legenda', fazer: 'parar' }));

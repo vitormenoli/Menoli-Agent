@@ -269,8 +269,8 @@ dialog.veu { width: 100%; max-width: none; height: 100dvh; max-height: none; mar
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }
 @keyframes prazo { to { transform: scaleX(0); } }
-.confirmar button, .primeira footer button, .miolo button:not([role]):not(nav *):not(header *):not(li *):not(.acoes *):not(.lista-prov *), .detalhe button:not([role]) { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; white-space: nowrap; }
-.confirmar button:hover, .miolo button:not([role]):hover:not(:disabled) { border-color: var(--cor); }
+.confirmar button, .primeira footer button, .miolo button:not([role]):not(.link):not(nav *):not(header *):not(li *):not(.acoes *):not(.lista-prov *), .detalhe button:not([role]) { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; white-space: nowrap; }
+.confirmar button:hover, .miolo button:not([role]):not(.link):hover:not(:disabled) { border-color: var(--cor); }
 .confirmar button.principal, .primeira footer button.principal, .detalhe .usar button.principal { background: var(--cor); color: var(--sobre); border-color: var(--cor); font-weight: 600; }
 .primeira { width: min(820px, 100%); max-height: min(720px, 100%); display: flex; flex-direction: column; overflow: hidden; }
 .primeira > header { padding: 26px 28px 14px; } .primeira > header h2 { font-size: 27px; font-weight: 600; letter-spacing: -.02em; }

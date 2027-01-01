@@ -71,6 +71,7 @@ import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
 import { ferramentasDeForma } from '../nucleo/ferramentas/formas';
 import { escolherJanelas, ferramentasDeJanelas, nomeDaJanela, type Janelas } from '../nucleo/ferramentas/janelas';
 import type { AcaoDaMinhaJanela, RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
+import type { ConfigTeclas, EstadoDasTeclas } from '../nucleo/teclas';
 import { ferramentasDoMedico } from '../nucleo/ferramentas/medico';
 import { BUSCADORES_COM_CHAVE } from '../nucleo/internet';
 import { ferramentasDeConsulta } from '../nucleo/ferramentas/consultas';
@@ -203,6 +204,8 @@ export interface Opcoes {
   imprimir?: Imprimir;
   /** Mexe na janela do próprio Menoli. Só o aplicativo sabe. */
   minhaJanela?: (acao: AcaoDaMinhaJanela) => Promise<RespostaDaMinhaJanela>;
+  /** Os atalhos do computador inteiro e a barra rápida. Só o aplicativo sabe. */
+  teclas?: { valer(t: ConfigTeclas): void; livres(teclas: string): Promise<boolean>; barra(): void };
   /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
   tirarPrint?: TirarPrint;
   pastaWeb: string;
@@ -322,6 +325,7 @@ export class Aplicativo {
   private readonly escritorio: EscritorioDoPc;
   private readonly vigiaDoEscritorio = new VigiaDoEscritorio();
   private olhandoEscritorio = false;
+  private teclas: EstadoDasTeclas | null = null;
   private aparelhos: Aparelhos = { microfones: [], iniciaSozinho: null, noAplicativo: false };
   private agendado: NodeJS.Timeout | null = null;
   private agentes: Retrato['agentes'] = [];
@@ -758,7 +762,7 @@ export class Aplicativo {
         this.aoVivo?.encerrar();
         return texto;
       },
-      aparelhos: () => this.aparelhos,
+      aparelhos: () => this.aparelhos, ...(this.o.teclas ? { teclasLivres: this.o.teclas.livres, abrirBarra: this.o.teclas.barra } : {}),
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
       donoDoCelular: () => this.celular.estado().dono, celularesNoPc: () => this.elo.estado().celulares.length,
@@ -1157,9 +1161,11 @@ export class Aplicativo {
     return '';
   }
 
-  /** O que a parte do aplicativo com a câmera conta. */
   /** A pessoa voltou a mexer no PC depois de um tempo fora. */
   voltou(): void { this.gatilhos.voltou(); }
+  /** Quais atalhos do computador inteiro o aplicativo conseguiu para ele. */
+  dasTeclas(m: unknown): void { const o = Object(m) as Record<string, unknown>; this.teclas = { falar: o.falar === true, barra: o.barra === true }; this.agendarRetrato(); }
+  /** O que a parte do aplicativo com a câmera conta. */
   daCamera(m: unknown): void { this.mao.receber(m); }
   daWebcam(m: unknown): void { this.webcam.receber(m); }
   daMaozinha(m: unknown): void { this.maozinha.receber(m); }
@@ -1619,6 +1625,7 @@ export class Aplicativo {
     if (depois.elo.ligado !== antes.elo.ligado) this.elo.ajustar();
     if (JSON.stringify(depois.mao) !== JSON.stringify(antes.mao)) this.mao.ajustar();
     if (!depois.administrador) this.administrador.fechar();
+    if (JSON.stringify(depois.teclas) !== JSON.stringify(antes.teclas)) this.o.teclas?.valer(depois.teclas);
     if (!depois.guardarCopiados) this.copiados.limpar();
     this.olhos.conferir();
     this.webcam.ajustar();
@@ -1636,7 +1643,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',

@@ -4,6 +4,9 @@ import { estadoVisual, useEstado } from './estado';
 
 type Estado = ReturnType<typeof useEstado.getState>;
 
+/** Um cartão esperando a resposta da pessoa. Ele só existe na janela grande. */
+export const temCartao = (s: Estado): boolean => s.confirmacao !== null || s.retrato?.reuniao?.etapa === 'pedido' || s.retrato?.legenda?.etapa === 'pedido' || s.retrato?.mao?.etapa === 'pedido';
+
 /** O pouco que a janelinha mostra. Nada de conversa inteira, chave ou configuração. */
 export function resumoMini(s: Estado, cor: string): EstadoMini {
   const c = s.retrato?.config;
@@ -19,7 +22,7 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
     cor, nome: c?.nome ?? 'Menoli',
     forma: c?.corpo === 'avatar' ? 'personagem' : c?.forma ?? 'esfera',
     pecas: (c?.corpo !== 'avatar' && s.retrato?.desenhos.find((x) => x.id === c?.forma)?.pecas) || '',
-    cartao: s.confirmacao !== null || r?.etapa === 'pedido' || s.retrato?.legenda?.etapa === 'pedido' || s.retrato?.mao?.etapa === 'pedido', jogo: s.retrato?.jogo?.ligado === true,
+    cartao: temCartao(s), jogo: s.retrato?.jogo?.ligado === true,
     ditado: d?.ligado ? { programa: d.programa, aviso: d.aviso } : null,
     reuniao: r?.etapa === 'anotando' || r?.etapa === 'pausada' ? { tempo: r.tempo, desde: r.desde } : null,
     gravando: s.retrato?.gravador?.etapa === 'gravando' ? s.retrato.gravador.desde : 0,

@@ -116,6 +116,15 @@ Enquanto está ligado, ele responde só na tela e não atende conversa sem o nom
 
 Ele não começa nem para a gravação no OBS, então o tempo das marcas conta de quando você ligou o modo. Se você esquecer ligado, ele sai sozinho depois de 12 horas.
 
+### Barra rápida
+
+Aperte **Ctrl+Alt+Enter** com qualquer programa na frente: abre um campo no alto da tela. Escreva, dê Enter, e a resposta aparece ali mesmo, sem trocar de janela. "Abre a barra rápida" e o menu da bandeja fazem o mesmo.
+
+- **É a mesma conversa** da janela grande, com a mesma IA, memória e permissões. A barra mostra só o que você pediu por ela.
+- **Esc fecha.** Se ele ainda estiver trabalhando, continua, e ao abrir de novo você vê onde está. Clicar fora também fecha, menos com trabalho ou resposta na tela.
+- **Precisou de um cartão?** A barra sai da frente e a janela grande aparece com ele. Aprovar continua sendo só lá, com o seu clique.
+- **Trocar as teclas:** em **Configurações > Aparência**, clique no campo e aperte as novas. Ou peça: "muda o atalho da barra para Ctrl Alt K", "tira o atalho da barra". O atalho de falar, **Ctrl+Alt+M**, muda do mesmo jeito. Se outro programa já usa as teclas, ele avisa.
+
 ### Modo mini
 
 Ele vira uma janelinha no canto da tela, por cima dos outros programas, e continua ouvindo e falando. Só no aplicativo instalado.
@@ -698,7 +707,7 @@ Confira antes de mandar para alguém: a IA pode errar o lugar por pouco. Para se
 
 ### Mutar o microfone
 
-O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o Ctrl+Alt+M abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone". Se ele só ouve pelo botão, o clique no microfone ao lado do campo de texto já abre para você falar.
+O botão do microfone, no alto da tela, fecha o microfone na hora. Também dá para usar **Ctrl+Shift+M**, o ícone da bandeja ou dizer "muta o microfone". Mutado, ele fica fechado de verdade: nem o nome, nem o atalho de falar abrem, e continua assim quando o aplicativo abre de novo. Para voltar, clique em um dos botões de microfone, use a bandeja ou escreva "liga o microfone". Se ele só ouve pelo botão, o clique no microfone ao lado do campo de texto já abre para você falar.
 
 O modelo que transcreve fica carregado por 15 minutos depois do último uso, para o próximo clique não esperar. São uns 800 MB de memória, sem gastar processador. Com menos de 4 GB livres ele sai em 1 minuto, e no modo jogo sai na hora.
 

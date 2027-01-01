@@ -1,5 +1,6 @@
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
+import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { GuiaDaPasta, Projeto } from './projetos';
 import type { FalaGuardada, ResumoDeConversa } from './conversas';
@@ -95,6 +96,8 @@ export interface Retrato {
   mao: EstadoMao & { tem: boolean; modelo: EstadoVozes };
   /** O último número de cada limite de uso que uma IA informou. */
   limites: Limite[];
+  /** Os atalhos do computador inteiro que estão valendo. Nulo fora do aplicativo. */
+  teclas: EstadoDasTeclas | null;
   /** Só o começo de cada texto, e só para a tela. A IA não recebe esta lista. */
   copiados: { existe: boolean; itens: ResumoCopiado[] };
   diario: ResumoDiario;

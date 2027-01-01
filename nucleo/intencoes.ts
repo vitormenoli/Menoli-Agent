@@ -6,6 +6,7 @@ import { interpretarDitado } from './ditado';
 import { interpretarOpiniao } from './opinioes';
 import { interpretarEdicao } from './edicao';
 import { interpretarMini } from './mini';
+import { interpretarTeclas } from './teclas';
 import { interpretarMinhaJanela } from './minhaJanela';
 import type { Args } from './esquema';
 import { interpretarAjuste } from './ajustes';
@@ -289,6 +290,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const mini = interpretarMini(texto);
   if (mini) return mini;
+  const teclas = interpretarTeclas(texto);
+  if (teclas) return { acao: 'ajustar', args: teclas.args };
   const minhaJanela = interpretarMinhaJanela(texto);
   if (minhaJanela) return minhaJanela;
 

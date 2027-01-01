@@ -14,6 +14,7 @@ import { esquema } from '../esquema';
 import { LIMITES, lerMudancaDosLimites } from '../limites';
 import { interpretarMini } from '../mini';
 import { interpretarMinhaJanela } from '../minhaJanela';
+import { lerMudancaDeTeclas, nomeDasTeclas, TECLAS } from '../teclas';
 import type { DoServidor } from '../protocolo';
 import { lerPensar } from '../pensar';
 import { normalizar } from '../texto';
@@ -75,6 +76,10 @@ export interface Painel {
   temMaozinha?(): boolean;
   /** Só o aplicativo para Windows grava a tela. */
   temGravador?(): boolean;
+  /** Os atalhos do computador inteiro só existem no aplicativo. Falso quando outro programa já usa estas teclas. */
+  teclasLivres?(teclas: string): Promise<boolean>;
+  /** Abre a barra rápida por cima do programa que estiver na frente. */
+  abrirBarra?(): void;
 }
 
 type Mudanca = Record<string, unknown>;
@@ -82,7 +87,7 @@ const SEM_GRAVADOR = 'Gravar a tela funciona no aplicativo para Windows.';
 /** O degrau acima do modo autônomo. */
 const SO_COM_CLIQUE_TOTAL = 'O "Acesso total" só liga com um clique seu, em Configurações, na aba Permissões. Para desligar, basta dizer "desliga o acesso total".';
 const pediuTudo = (valor: string): boolean => /\b(?:permit\w*|liber\w*|autoriz\w*|aprov\w*) (?:tudo|geral)\b|\bbypass\b|^tudo$|^liberado$/.test(normalizar(valor)) && !/^(?:nao|desl|desat)/.test(normalizar(valor));
-const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'avisarVersao', 'direto', 'pensar', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'gravarTela', 'gravador', 'administrador', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'guardarConversas', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
+const RAIZ = ['nome', 'tema', 'tamanho', 'brilho', 'citarCriador', 'avisarVersao', 'direto', 'pensar', 'jeito', 'jeitoMeu', 'autonomo', 'verTela', 'telaSempre', 'verCamera', 'cameraSempre', 'cameraNaTela', 'usarTela', 'gravarTela', 'gravador', 'administrador', 'teclas', 'internet', 'aprender', 'copias', 'teleprompter', 'guardarCopiados', 'guardarConversas', 'diario', 'celular', 'elo', 'escritorio', 'reuniao', 'legenda', 'mao', 'limites', 'jogoSozinho', 'opiniao', 'cerebro', 'provedores', 'voz'];
 const DA_VOZ = ['volume', 'velocidade', 'tom', 'semprePronta', 'vozEmbutida', 'vozGoogle', 'modeloGoogle', 'falar', 'ouvir', 'microfone', 'microfoneNome', 'sempreOuvindo', 'mutado', 'semNome', 'paciencia', 'interromper', 'grafias'];
 
 /** Trava no código: por voz ou pela IA, nenhum ajuste toca em permissão, pasta, chave, endereço ou plugin. As pastas têm ferramenta própria, que sempre pergunta. O modo autônomo, ver a tela, o histórico do copiar e a memória do dia só ligam depois do clique na confirmação. */
@@ -95,7 +100,7 @@ export function soPermitido(m: Mudanca): Mudanca {
     && Object.keys((m.escritorio ?? {}) as Mudanca).every((k) => k === 'avisar')
     && Object.keys((m.reuniao ?? {}) as Mudanca).every((k) => k === 'mic' || k === 'pc')
     && Object.keys((m.legenda ?? {}) as Mudanca).every((k) => k in LEGENDA) && Object.keys((m.mao ?? {}) as Mudanca).every((k) => k in MAO) && Object.keys((m.gravador ?? {}) as Mudanca).every((k) => k in GRAVADOR_PADRAO) && Object.keys((m.limites ?? {}) as Mudanca).every((k) => k in LIMITES)
-    && Object.keys((m.copias ?? {}) as Mudanca).every((k) => k === 'automatica')
+    && Object.keys((m.copias ?? {}) as Mudanca).every((k) => k === 'automatica') && Object.keys((m.teclas ?? {}) as Mudanca).every((k) => k in TECLAS)
     && Object.keys((m.celular ?? {}) as Mudanca).every((k) => ['ligado', 'avisos', 'arquivos'].includes(k)) && Object.keys((m.elo ?? {}) as Mudanca).every((k) => k === 'ligado' || k === 'tela')
     && Object.values((m.provedores ?? {}) as Record<string, Mudanca>).every((p) => Object.keys(p).every((k) => k === 'modelo'));
   if (!certo) throw new ErroFerramenta('Isso só dá para mudar com um clique em Configurações.');
@@ -120,7 +125,7 @@ const lista = (nomes: string[]) => (nomes.length < 2 ? nomes.join('') : `${nomes
 export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
   const acharNoPainel = (valor: string) => acharVoz(valor, p.ler().voz.vozEmbutida, (id) => p.vozPronta(id));
   const doGoogle = (valor: string) => (/\b(?:pc|computador|embutida)\b/.test(normalizar(valor)) ? null : acharVozGoogle(valor, p.ler().voz.vozGoogle, p.ler().voz.falar === 'google'));
-  const comoVoltar = () => (p.aparelhos().noAplicativo ? 'aperte Ctrl, Alt e M, ou use Voltar a ouvir na bandeja' : 'use o botão do microfone');
+  const comoVoltar = () => (p.aparelhos().noAplicativo ? `${p.ler().teclas.falar ? `aperte ${nomeDasTeclas(p.ler().teclas.falar)}, ou ` : ''}use Voltar a ouvir na bandeja` : 'use o botão do microfone');
 
   const resolver = async (opcao: Opcao, valor: string, agora: Date): Promise<{ m?: Mudanca; texto: string; previa?: number }> => {
     const c = p.ler();
@@ -283,6 +288,11 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       case 'janela': {
         if (!p.aparelhos().noAplicativo) throw new ErroFerramenta('O modo mini só funciona no aplicativo instalado.');
         const n = normalizar(valor).trim();
+        if (/\bbarr(?:a|inha)\b/.test(n)) {
+          if (!p.abrirBarra) throw new ErroFerramenta('A barra rápida só funciona no aplicativo instalado.');
+          p.abrirBarra();
+          return semMudar(c.teclas.barra ? `Abri a barra rápida. Para abrir sem falar, aperte ${nomeDasTeclas(c.teclas.barra)}.` : 'Abri a barra rápida.');
+        }
         const pedido = n === 'mini' || n === 'grande' || n === 'sumir' || n === 'aparecer' ? n : interpretarMini(valor)?.args.valor;
         if (!pedido && interpretarMinhaJanela(valor)) throw new ErroFerramenta('Isso é com mexer_janela, na janela "Menoli".');
         if (!pedido) throw new ErroFerramenta('Diga "modo mini", "fica grande", "some da tela" ou "aparece".');
@@ -291,6 +301,18 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
           mini: 'Pronto, fiquei no canto da tela. Para voltar, clique duas vezes em mim ou diga "fica grande".', grande: 'Voltei ao tamanho normal.',
           sumir: 'Sumi da tela, mas continuo aqui. Para voltar, diga "aparece" ou use o ícone da bandeja.', aparecer: 'Voltei para a tela.', ver: '',
         }[pedido]);
+      }
+      case 'atalho': {
+        if (!p.teclasLivres) throw new ErroFerramenta('Os atalhos do computador inteiro só funcionam no aplicativo instalado.');
+        const r = lerMudancaDeTeclas(valor);
+        if ('erro' in r) throw new ErroFerramenta(r.erro);
+        const nome = nomeDasTeclas(r.teclas);
+        const oQue = r.qual === 'barra' ? 'a barra rápida' : 'o microfone';
+        if (r.teclas === c.teclas[r.qual]) return semMudar(r.teclas ? `${nome} já abre ${oQue}.` : 'Esse atalho já está desligado.');
+        if (!r.teclas) return { m: { teclas: { [r.qual]: '' } }, texto: `Pronto, tirei o atalho que abria ${oQue}.` };
+        if (r.teclas === c.teclas[r.qual === 'barra' ? 'falar' : 'barra']) throw new ErroFerramenta(`${nome} já abre ${r.qual === 'barra' ? 'o microfone' : 'a barra rápida'}. Escolha outras teclas.`);
+        if (!(await p.teclasLivres(r.teclas))) throw new ErroFerramenta(`Outro programa já usa ${nome}. Escolha outras teclas.`);
+        return { m: { teclas: { [r.qual]: r.teclas } }, texto: `Pronto, agora ${nome} abre ${oQue}, com qualquer programa na frente.` };
       }
       case 'iniciar_com_o_sistema': {
         const quer = ligar(valor);
@@ -528,7 +550,7 @@ export function ferramentasDeAjuste(p: Painel): Ferramenta[] {
       nome: 'ajustar', titulo: 'Mudar meus ajustes', grupo: 'ajustes', nivel: 'livre', semExterno: true,
       descricao: `Muda um ajuste seu, só quando a pessoa pedir.
 Sim ou não, com * quando ligar mostra uma confirmação: voz_pronta (deixar a voz carregada), mutar ("sim" fecha o microfone), sem_nome (atender tudo que ouvir sem precisar do nome), iniciar_com_o_sistema, citar_criador, avisar_versao (mostrar quando sair uma versão nova sua), modo_direto, internet (pesquisar na web e ler páginas), aprender ("não" guarda na memória só o que a pessoa pedir), backup_automatico (um por dia), jogo_sozinho (entrar no modo jogo quando houver um jogo em tela cheia), historico_do_copiar* (lembrar dos últimos textos copiados), guardar_conversas (deixar as conversas no histórico), memoria_do_dia* (anotar quais programas a pessoa usa), celular* (responder no celular já conectado), avisos_no_celular (lembretes e avisos também lá), arquivos_no_celular* (pedir arquivos por lá), tela_pelo_celular* (ver a tela deste PC e mexer nela pelo celular), avisos_do_escritorio (quando um agente do Escritório 3D terminar ou esperar a pessoa), reuniao_microfone e reuniao_som_do_pc (o que já vem ligado no cartão de anotar reunião), ver_tela* (olhar a tela quando a pessoa pedir), tela_sempre* (olhar sem perguntar sempre que ela falar da tela), ver_camera* (olhar pela webcam quando a pessoa pedir), camera_sempre* (webcam ligada o tempo todo), camera_na_tela (imagem da webcam em um canto da tela), usar_tela* (usar o mouse e o teclado quando a pessoa pedir), gravar_tela (gravar a tela sem perguntar), gravar_som e gravar_microfone (o que entra nas gravações da tela).
-Com valor: voz (nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), ensinar_nome, microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos", "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto quando a pessoa pede, ou "nenhuma"), pensar ("rápido", "normal", "muito": quanto raciocinar em todo pedido), jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), perguntar_antes ("sim"), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), legenda (jeito da legenda ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), limites (bolinha com o limite de uso da IA: "mostrar", "esconder", "em cima à esquerda"), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande"; "sumir"; "aparecer"), gravar_monitor (número ou "em uso"), gravar_qualidade (leve, normal, alta), gravar_minutos (tempo máximo de cada gravação), autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar; o app mostra o que muda e a pessoa aprova na tela).
+Com valor: voz (nome, número, "outra", "mulher calma", "google" ou o nome de uma voz do Google, "do pc" para voltar), modelo_voz (modelo da voz do Google), tom ("mais fino", "mais grosso", "normal"; não troca de voz), volume ("40%", "mais alto"), velocidade ("mais devagar"), nome (novo nome seu), ensinar_nome, microfone (parte do nome do aparelho), escuta ("sempre" ou "só no atalho"), paciencia ("esperar mais" se ele corta a fala no meio, "esperar menos", "normal"), interromper ("com qualquer fala" ou "só com o nome"), cor (verde, âmbar, azul, violeta, claro), tamanho ("maior", "menor"), brilho ("menos", "mais", "50%", "normal": a luz do núcleo, não a do monitor), cerebro (nome da IA), modelo (nome do modelo), segunda_opiniao (nome da IA que responde junto, ou "nenhuma"), pensar ("rápido", "normal", "muito": em todo pedido), jeito (tom das palavras: direto, brincalhão, professor, calmo, normal, ou a descrição que a pessoa deu), perguntar_antes ("sim"), teleprompter ("mais rápido", "letra maior", "espelhar", "sem espelho", "seguir a voz", "não seguir a voz"), legenda (ao vivo: "maior", "em cima", "outro monitor", "com tradução", "ouvir o microfone"), mao (controle com a mão: "mais rápida", "mais devagar", "outra câmera"), limites (bolinha com o limite de uso da IA: "mostrar", "esconder", "em cima à esquerda"), ditado (só "desligar": para ligar, a pessoa diz "começa o ditado"), janela ("mini": janelinha no canto; "grande"; "sumir"; "aparecer"; "barra"), atalho ("barra: ctrl alt k" ou "falar: nenhum"), gravar_monitor (número ou "em uso"), gravar_qualidade (leve, normal, alta), gravar_minutos (tempo máximo de cada gravação), autonomo ("sim", "sim por 2 horas", "não", ou "permitir tudo" para nunca perguntar; o app mostra o que muda e a pessoa aprova na tela).
 Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissões, chaves, endereços e plugins só a pessoa muda, com um clique em Configurações.`,
       parametros: esquema({ opcao: { type: 'string', description: 'O que mudar', enum: [...OPCOES] }, valor: { type: 'string', description: 'O novo valor, nas palavras da pessoa', maxLength: 120 } }, ['opcao', 'valor']),
       // Com "Permitir tudo", o que a própria pessoa mandou ligar liga direto. Quando foi a IA que pediu, estes seguem com o clique.
@@ -572,6 +594,7 @@ Pastas e agentes mudam em mudar_pastas, mudar_alcance e mudar_agente. Permissõe
         if (origem === 'ia' && a.opcao === 'historico_do_copiar' && ligar(String(a.valor)) && !falouDoCopiado(pedido)) throw new ErroFerramenta('A pessoa não pediu para guardar o que ela copia.');
         const outro = origem === 'ia' && a.opcao === 'jogo_sozinho' && outroModo(pedido, /^(?:jog|gam)/);
         if (outro) throw new ErroFerramenta(outro);
+        if (origem === 'ia' && a.opcao === 'atalho' && !/\batalho|\btecla|\bcombina/.test(normalizar(pedido))) throw new ErroFerramenta('A pessoa não falou de atalho.');
         if (origem === 'ia' && a.opcao === 'legenda' && !falouDeLegenda(pedido)) throw new ErroFerramenta('A pessoa não falou da legenda.');
         if (origem === 'ia' && a.opcao === 'mao' && !falouDaMao(pedido)) throw new ErroFerramenta('A pessoa não falou da mão nem da câmera.');
         if (origem === 'ia' && String(a.opcao).startsWith('reuniao_') && !falouDeReuniao(pedido)) throw new ErroFerramenta('A pessoa não falou de anotar reunião.');
