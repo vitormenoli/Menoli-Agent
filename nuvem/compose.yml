@@ -55,7 +55,8 @@ services:
       MENOLI_ENDERECO: ${MENOLI_ENDERECO:-localhost}
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
     configs: [{ source: "${MENOLI_CADDY:-dominio}", target: /etc/caddy/Caddyfile }]
-    ports: ["80:80", "443:443", "443:443/udp"]
+    # MENOLI_OUVE: um endereço só deste servidor, como o da Tailscale. Vazio, ele atende em todos.
+    ports: ["${MENOLI_OUVE:+${MENOLI_OUVE}:}80:80", "${MENOLI_OUVE:+${MENOLI_OUVE}:}443:443", "${MENOLI_OUVE:+${MENOLI_OUVE}:}443:443/udp"]
     volumes: ["certificados:/data"]
     networks: [dentro, rua]
     depends_on: [porta]

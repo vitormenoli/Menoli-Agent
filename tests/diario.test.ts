@@ -8,6 +8,7 @@ import { configPadrao, juntarConfig } from '../nucleo/config';
 import { Diario, falouDoDiario, interpretarDiario, intervalo, lerDia, limparJanela, tempoCurto, tempoFalado } from '../nucleo/diario';
 import { ferramentasDeDiario } from '../nucleo/ferramentas/diario';
 import { discoCheio } from '../nucleo/ferramentas/pc';
+import { rondaPadrao } from '../nucleo/ronda';
 import type { Contexto, Resultado } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import { separarAtivacao } from '../nucleo/texto';
@@ -163,7 +164,7 @@ describe('entende o pedido', () => {
 });
 
 describe('as respostas', () => {
-  const dados = (mais: Partial<Dados> = {}): Dados => ({ config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], rotinas: [], objetivos: [], fatos: [], atividades: [], desenhos: [], ...mais }) as Dados;
+  const dados = (mais: Partial<Dados> = {}): Dados => ({ config: configPadrao(), tarefas: [], lembretes: [], compromissos: [], notas: [], rotinas: [], objetivos: [], ronda: rondaPadrao(), fatos: [], atividades: [], desenhos: [], ...mais }) as Dados;
   const rodar = async (nome: string, args: Record<string, string>, o: { diario?: Diario; d?: Dados; h?: Date; existe?: boolean; ligado?: boolean; alerta?: string; salvou?: boolean; vezes?: number } = {}): Promise<Resultado> => {
     const f = ferramentasDeDiario({ diario: o.diario ?? cheio(), existe: o.existe ?? true, ligado: () => o.ligado ?? true, alerta: async () => o.alerta ?? '', salvar: async () => o.salvou ?? true }).find((x) => x.nome === nome)!;
     const ctx = { deposito: { ler: () => o.d ?? dados(), lembrancas: { todas: () => [] } }, agora: () => o.h ?? new Date(em(30, 10, 25)), origem: 'comando', pedido: '', sinal: new AbortController().signal, conversa: 1 } as unknown as Contexto;

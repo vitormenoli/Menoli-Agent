@@ -11,6 +11,7 @@ import { interpretarReuniao } from './reuniao';
 import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
+import { falarAchados, naoDitos, sigiloNosArgs } from './conferirSaida';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
 import type { ParteDaMemoria, Rastro } from './lembrancas';
 import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './diferenca';
@@ -38,6 +39,7 @@ import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, P
 import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
+import { interpretarRonda } from './ronda';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -297,6 +299,8 @@ export class Assistente {
     if (agente) return [agente];
     const objetivo = this.d.registro.obter('mudar_objetivo') ? interpretarObjetivos(texto) : null;
     if (objetivo) return [objetivo];
+    const ronda = this.d.registro.obter('ronda') ? interpretarRonda(texto) : null;
+    if (ronda) return [ronda];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
@@ -1490,11 +1494,14 @@ export class Assistente {
     if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
     const suspeita = externo && !f.soLeitura && !solta && !pedida;
     const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
+    // O terminal já mostra o comando inteiro em todo cartão.
+    const sigilo = f.sai && f.grupo !== 'terminal' ? falarAchados(naoDitos(sigiloNosArgs(v.args), turno.pedido)) : '';
     let exigencia: string | null;
     let detalhe = '';
     // Se já dá para saber que não vai funcionar, nem pergunta.
     try {
       exigencia = total ? (await f.freio?.(v.args, config)) ?? null : (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
+      if (sigilo && !total) exigencia = `Isto manda para fora do PC algo que parece ser ${sigilo}. Você não escreveu isso neste pedido, então confira antes.${exigencia ? ` ${exigencia}` : ''}`;
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config, quando)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -1503,8 +1510,8 @@ export class Assistente {
     // De longe não há tela para ler o que está sendo liberado, e no modo sem censura tudo pergunta.
     const ia = turno.origem === 'ia' && !turno.separado && !this.d.remoto ? turno.fila?.[0] : undefined;
     const umaVez = ia && !extra && (nivel === 'confirmar' || suspeita || exigencia) ? await f.deUmaVez?.(v.args, config, turno.pasta).catch(() => null) : null;
-    const oferta = umaVez && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
-    const jaPode = umaVez && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
+    const oferta = umaVez && !sigilo && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
+    const jaPode = umaVez && !sigilo && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
     if (!jaPode && !await this.aprovadoNoProjeto(turno, f, v.args, config) && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
@@ -1527,6 +1534,8 @@ export class Assistente {
       }
     }
 
+    // Com "Acesso total" ele não pergunta, mas a pessoa fica sabendo.
+    if (sigilo && total) this.d.emitir({ tipo: 'aviso', titulo: 'Saiu algo sigiloso', texto: `${f.titulo}: mandei algo que parece ser ${sigilo}. O "Acesso total" está ligado, então não perguntei.`, falar: false, tom: 'info' });
     if (!f.quieta) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
     turno.fazendo = f;
