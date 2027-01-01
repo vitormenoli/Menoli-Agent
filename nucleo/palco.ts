@@ -1,3 +1,4 @@
+import type { Andamento } from './andamento';
 import type { RespostaDada } from './perguntas';
 import type { Assistente, Dependencias } from './assistente';
 import { tituloDe, type Conversas } from './conversas';
@@ -45,6 +46,8 @@ export interface PartesDoPalco {
   emitir(m: DoServidor): void;
   mudou(): void;
   terminou(c: ConversaDeFundo): void;
+  /** O quadro que a pessoa acompanha. */
+  andamento?: Andamento;
   agora?: () => Date;
 }
 
@@ -75,6 +78,8 @@ export class Palco {
   }
 
   private ouvir(c: Cena, m: DoServidor): void {
+    const { assistente: a } = c;
+    this.p.andamento?.ouvir(m, { cena: c.id, pedido: a.pedidoDeAgora, parou: a.parou, passageira: a.semCensura || a.temporaria, fundo: c.lugar === 'frente' ? undefined : c.id, conversa: c.d.conversas?.aberta?.id, parar: () => a.cancelar() });
     if (m.tipo === 'estado') {
       const q = m.estado === 'dormindo' ? null : c.assistente.pedidoDeAgora;
       if (!q) { if (m.estado === 'dormindo') c.andando = null; } else if (c.andando?.id !== q.id) { c.andando = { ...q, texto: '', passo: '', extras: [] }; c.sobrou = null; c.negou = false; }
@@ -119,6 +124,7 @@ export class Palco {
     this.p.conversas.nova();
     Object.assign(c, { lugar: 'fundo', estado: c.cartao ? 'esperando' : 'rodando', inicio: this.agora(), titulo: aberta?.titulo || tituloDe([{ de: 'voce', texto: pedido.voce, quando: '' }]) });
     c.d.conversas = irma;
+    this.p.andamento?.mudouDeLugar(c.id, c.id);
     this.fundo.unshift(c);
     for (const velha of this.fundo.filter((x) => x.fim).slice(MAX_PRONTAS)) this.tirar(velha.id);
     this.frente = this.nova();
@@ -144,6 +150,7 @@ export class Palco {
     irma.soltar();
     c.d.conversas = this.p.conversas;
     c.lugar = 'frente';
+    this.p.andamento?.mudouDeLugar(c.id, undefined);
     this.frente = c;
     if (c.cartao) { this.p.emitir({ tipo: 'confirmacao_fim', id: c.cartao.id }); this.p.emitir({ tipo: 'confirmacao', pedido: c.cartao }); }
     this.mostrar();

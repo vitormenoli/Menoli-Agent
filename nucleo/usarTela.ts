@@ -177,6 +177,8 @@ export class Operador {
   private vivo(): void { if (this.t.sinal.aborted) throw new ErroFerramenta('Cancelado.'); }
   /** O tempo em que a pessoa fazia a parte dela não conta como trabalho. */
   private parado = 0;
+  /** A pessoa pode ter assumido o navegador no meio. */
+  private comEla(): number { return this.t.navegador?.esperou?.() ?? 0; }
   private frente(): JanelaVista | null { return this.janelas.find((j) => !j.protegida) ?? null; }
 
   /** A pessoa pode encostar no mouse: espera ela parar um pouco antes de desistir. */
@@ -264,12 +266,13 @@ export class Operador {
     });
     mostrar(pedido);
     let inicio = t.agora();
+    let jaEsperou = this.comEla();
     let cutucou = false;
     for (let n = 1; ; n++) {
-      if (n > MAX_PASSOS || t.agora() - inicio - this.parado > MAX_MS) {
+      if (n > MAX_PASSOS || t.agora() - inicio - this.parado - (this.comEla() - jaEsperou) > MAX_MS) {
         if (!t.total && !await t.perguntar({ titulo: t.navegador ? 'Continuar no navegador' : 'Continuar usando a tela', detalhe: `Já fiz ${this.acoes} ações e ainda não terminei: ${curto(t.objetivo, 200)}`, botao: 'Continuar' })) return this.acabar(`Parei depois de ${this.acoes} ações, sem terminar.`, false);
         this.vivo();
-        [n, inicio] = [1, t.agora()];
+        [n, inicio, jaEsperou] = [1, t.agora(), this.comEla()];
         this.parado = 0;
         const f = this.frente();
         if (f) await this.trazer(f.id);

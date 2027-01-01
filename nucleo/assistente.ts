@@ -255,6 +255,8 @@ export class Assistente {
   /** Conteúdo de fora já entrou nesta conversa. */
   get leuDeFora(): boolean { return this.temExterno; }
   get ocupado(): boolean { return this.turno !== null; }
+  /** O último pedido que acabou foi parado no meio. */
+  parou = false;
   /** O pedido que está andando, como a pessoa disse. */
   get pedidoDeAgora(): { id: string; voce: string } | null { return this.turno && { id: this.turno.id, voce: this.turno.pedido }; }
   /** Dá para a pessoa ir para outra conversa sem parar esta? Não no meio de algo que usa a tela, nem quando ela não pode ser guardada. */
@@ -915,6 +917,7 @@ export class Assistente {
   private terminar(turno: Turno): void {
     if (this.turno !== turno) return;
     this.turno = null;
+    this.parou = turno.controle.signal.aborted;
     this.d.emitir({ tipo: 'estado', estado: 'dormindo' });
   }
 

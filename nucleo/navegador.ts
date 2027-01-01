@@ -82,9 +82,57 @@ export interface EstadoDoNavegador {
   usando: string | null;
   /** O que a pessoa precisa fazer aqui para ele continuar. */
   vez: string;
+  /** A pessoa pegou o controle no meio do trabalho dele, e ele espera ela devolver. */
+  assumido: boolean;
   /** A página que não abriu, e por quê. */
   erro: string;
   cor: string;
+}
+
+/** O mesmo navegador, visto de dentro do app: a pessoa acompanha, e mexe quando é a vez dela. */
+export interface NavegadorAoVivo extends EstadoDoNavegador { aberto: boolean; /** A página parou em uma pergunta, ou a pessoa abriu uma lista. */ caixa: { tipo: 'aviso' | 'pergunta' | 'texto' | 'lista'; texto: string; opcoes?: string[] } | null }
+/** O resumo que toda tela recebe. */
+export interface ResumoDoNavegador { /** Sem isto, aqui não existe navegador. */ existe: boolean; aberto: boolean; usando: boolean; assumido: boolean; vez: string }
+export const NAVEGADOR_FECHADO: NavegadorAoVivo = { aberto: false, caixa: null, abas: [], ativa: 0, endereco: '', voltar: false, avancar: false, usando: null, vez: '', assumido: false, erro: '', cor: '' };
+export const COM_A_PESSOA = 'Você está no controle. Eu parei e não estou olhando.';
+
+/** O que a pessoa faz na imagem da página. `x` e `y` vão de 0 a 1, porque a imagem pode ter qualquer tamanho. */
+export type Mexida =
+  | { q: 'rato'; t: 'desce' | 'sobe' | 'anda'; x: number; y: number; b: 'left' | 'right' | 'middle' | 'none'; n: number }
+  | { q: 'roda'; x: number; y: number; dx: number; dy: number }
+  | { q: 'tecla'; t: 'desce' | 'sobe'; tecla: string; codigo: string; n: number; mod: number; texto: string }
+  | { q: 'texto'; texto: string }
+  | { q: 'ir'; para: string }
+  | { q: 'voltar' | 'avancar' | 'recarregar' | 'nova' }
+  | { q: 'aba' | 'fechar_aba'; id: number }
+  | { q: 'caixa'; sim: boolean; texto: string };
+const fracao = (v: unknown): number | null => (typeof v === 'number' && v >= 0 && v <= 1 ? v : null);
+const numero = (v: unknown, max: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0);
+const palavra = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+/** Vem de uma tela: só passa o que tem a forma certa. */
+export function lerMexida(v: unknown): Mexida | null {
+  const m = Object(v) as Record<string, unknown>;
+  const x = fracao(m.x), y = fracao(m.y);
+  switch (m.q) {
+    case 'rato': return x === null || y === null || !['desce', 'sobe', 'anda'].includes(m.t as string) ? null : { q: 'rato', t: m.t as 'desce', x, y, b: ['left', 'right', 'middle'].includes(m.b as string) ? m.b as 'left' : 'none', n: Math.max(0, Math.min(3, Math.trunc(numero(m.n, 3)))) };
+    case 'roda': return x === null || y === null ? null : { q: 'roda', x, y, dx: numero(m.dx, 3000), dy: numero(m.dy, 3000) };
+    case 'tecla': return (m.t === 'desce' || m.t === 'sobe') && palavra(m.tecla, 40) ? { q: 'tecla', t: m.t, tecla: palavra(m.tecla, 40), codigo: palavra(m.codigo, 40), n: Math.trunc(Math.abs(numero(m.n, 255))), mod: Math.trunc(Math.abs(numero(m.mod, 15))), texto: palavra(m.texto, 4) } : null;
+    case 'texto': return palavra(m.texto, 20_000) ? { q: 'texto', texto: palavra(m.texto, 20_000) } : null;
+    case 'ir': return palavra(m.para, 2000).trim() ? { q: 'ir', para: palavra(m.para, 2000).trim() } : null;
+    case 'voltar': case 'avancar': case 'recarregar': case 'nova': return { q: m.q };
+    case 'aba': case 'fechar_aba': return Number.isInteger(m.id) ? { q: m.q, id: m.id as number } : null;
+    case 'caixa': return { q: 'caixa', sim: m.sim === true, texto: palavra(m.texto, 2000) };
+    default: return null;
+  }
+}
+
+const ASSUMIR = /^(?:(?:pode )?deixa? (?:isso )?comigo|deixa? (?:que )?eu (?:faco|mexo|continuo|assumo)(?: (?:isso|ai|aqui|agora))?|(?:eu )?(?:quero |vou )?assum(?:o|ir)(?: (?:o controle|o navegador|o controle do navegador|daqui))?|(?:me )?(?:da|passa) o (?:controle|navegador)(?: (?:pra|para) mim)?)$/;
+const DEVOLVER = /^(?:(?:pronto,? )?(?:pode )?(?:continuar?|seguir|segue)(?: (?:voce|daqui|ai|agora))?|(?:eu )?devolv(?:o|er|i)(?: (?:o controle|o navegador|pra voce|para voce))*|(?:pronto,? )?(?:ja )?(?:fiz|terminei|acabei)(?: (?:aqui|ai|isso))?|pronto|(?:agora )?(?:e )?(?:com voce|sua vez|voce continua))$/;
+/** "Deixa comigo" e "pode continuar", enquanto ele usa o navegador. */
+export function pedidoDeControle(texto: string): 'assumir' | 'devolver' | null {
+  if (texto.length > 80) return null;
+  const n = normalizar(texto).replace(/[\s.!?]+$/, '').replace(/^(?:menoli|ei|ta|ok|beleza|por favor),? /, '').replace(/,? por favor$/, '').trim();
+  return ASSUMIR.test(n) ? 'assumir' : DEVOLVER.test(n) ? 'devolver' : null;
 }
 
 /** "Abre o seu navegador", "fecha o navegador do Menoli". */

@@ -4,6 +4,8 @@ import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { ConversaDeFundo } from './palco';
+import type { EstadoDoAndamento } from './andamento';
+import type { Mexida, NavegadorAoVivo, ResumoDoNavegador } from './navegador';
 import type { GuiaDaPasta, Projeto } from './projetos';
 import type { FalaGuardada, ResumoDeConversa } from './conversas';
 import type { EstadoGravador } from './captura';
@@ -130,6 +132,9 @@ export interface Retrato {
   /** A conversa da janela é temporária. */
   temporaria?: true;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
+  /** Em que pé está cada pedido, para a tela Acompanhar. */
+  andamento?: EstadoDoAndamento;
+  navegador?: ResumoDoNavegador;
   /** As conversas que continuam trabalhando atrás desta. */
   fundo?: ConversaDeFundo[];
   /** O comando `menoli` no terminal da pessoa. */
@@ -244,6 +249,12 @@ export type DoCliente =
   | { tipo: 'rascunho'; texto: string }
   /** Conversas que continuam atrás. `levar` é a da tela, e as outras dizem qual. */
   | { tipo: 'fundo'; fazer: 'levar' | 'abrir' | 'parar' | 'tirar'; id?: string }
+  /** Na tela Acompanhar. `parar` vale para um pedido, de qualquer conversa. `limpar` tira o que já terminou. */
+  | { tipo: 'quadro'; fazer: 'parar' | 'olhei'; id: string }
+  | { tipo: 'quadro'; fazer: 'limpar' }
+  /** O navegador dele visto daqui. `recebi` pede o próximo quadro: uma tela lenta recebe menos, e não atrasa. */
+  | { tipo: 'navegador'; fazer: 'ver' | 'nao_ver' | 'recebi' | 'assumir' | 'devolver' | 'janela' }
+  | { tipo: 'navegador'; fazer: 'mexer'; o: Mexida }
   | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }
   /** O histórico. Sem busca, vêm as mais novas. */
   | { tipo: 'conversas'; busca: string; projeto?: string }
@@ -324,6 +335,11 @@ export type DoServidor =
   | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
+  /** Abre a tela Acompanhar. */
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'navegador' }
+  /** Só para a tela que está vendo o navegador dele. */
+  | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }
+  | { tipo: 'navegador_quadro'; dados: string }
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'entregas'; id: string; /** Todas as deste pedido, e não só as novas. */ entregas: Entrega[] }

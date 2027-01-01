@@ -12,7 +12,8 @@ import { esperarMais, juntarFala } from '../../nucleo/turno';
 import { podeAoVivo } from '../../nucleo/aoVivo';
 import { configurar, dizer, enviar, perguntaAberta, recado, useEstado, type Enviado } from '../estado';
 import { lerEscolha, perguntaFalada } from '../../nucleo/perguntas';
-import { pararFila } from '../fila';
+import { semParar } from '../aoVivo';
+import { pararFila, trabalhando } from '../fila';
 import { aoReceber } from '../ligacao';
 import { ordemFalada } from '../../nucleo/reuniao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
@@ -216,6 +217,7 @@ export class ControleDeVoz {
   pedir(texto: string, solto = false, anexos: string[] = [], vistos: Enviado[] = []): boolean {
     const ordem = this.leitura && !anexos.length && !vistos.length ? ordemDeLeitura(texto) : null;
     if (ordem) { this.mandarNaLeitura(ordem); return true; }
+    if (!anexos.length && !vistos.length && trabalhando(useEstado.getState()) && semParar(texto)) return true;
     const { colado } = useEstado.getState();
     if (colado && !solto && !vistos.length && pedeColadoNoTeleprompter(texto, anexos.length > 0 || colado.aqui)) { abrirTeleprompter('Texto colado', colado.texto); return true; }
     if (colado && !solto && !vistos.length && pedeColado(texto, anexos.length > 0 || colado.aqui)) { this.lerTexto('Texto colado', colado.texto); return true; }
@@ -545,6 +547,7 @@ export class ControleDeVoz {
     clearTimeout(this.relogioPausa);
     const { resto: pedido } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
     // "Deixa isso em segundo plano" cala a voz sem parar o pedido.
+    if (trabalhando(useEstado.getState()) && semParar(pedido)) { this.falante.calar(); this.mostrarOuvido(limpo); return; }
     if (pedeSegundoPlano(pedido)) { this.falante.calar(); useEstado.setState({ ouviu: '' }); return this.montar(pedido, true, false, continua, true); }
     if (d === 'parar') this.interromper(); else this.cortarFala();
     useEstado.setState({ ouviu: '' });
@@ -582,6 +585,7 @@ export class ControleDeVoz {
       // O microfone também pega a voz dele: só o nome ou um "para" claro interrompem.
       if (ehEco(limpo, this.falante.dito)) return;
       if (!chamou && !pedeSilencio(limpo)) return;
+      if (final && trabalhando(useEstado.getState()) && semParar(resto)) { this.falante.calar(); this.mostrarOuvido(limpo); return; }
       if (final && pedeSegundoPlano(resto)) this.falante.calar(); else if (pedeSilencio(limpo)) this.interromper(); else this.cortarFala();
       if (!final) { this.abrirJanela(); return; }
     }

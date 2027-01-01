@@ -10,6 +10,8 @@ import type { Entrega } from '../nucleo/entregas';
 import type { Etapa } from '../nucleo/etapas';
 import type { NaFila } from './fila';
 import { CORRIJA } from '../nucleo/noProjeto';
+import type { NavegadorAoVivo } from '../nucleo/navegador';
+import { chegouQuadro } from './quadros';
 import type { ParaEscolher } from '../nucleo/perguntas';
 import { APROVEI } from '../nucleo/plano';
 import type { Previa } from '../nucleo/previa';
@@ -56,6 +58,10 @@ interface Estado {
   /** A página que está ao lado da conversa. A versão muda quando o arquivo dela muda. */
   previa: Previa | null;
   versaoDaPrevia: number;
+  /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
+  acompanhar: '' | 'tarefas' | 'navegador';
+  /** O navegador dele, com esta tela vendo. Nulo enquanto não chegou nada. */
+  navegadorAoVivo: NavegadorAoVivo | null;
   passo: string;
   confirmacao: PedidoConfirmacao | null;
   /** Os outros cartões. Os agentes trabalham juntos, então pode haver mais de um pedido. */
@@ -119,7 +125,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  citado: '', rapida: null, achados: null, guiaDaPasta: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -171,7 +177,7 @@ let ultimo: { id: string; texto: string; anexos: string[]; vistos: Enviado[] } |
 const LIMPA = { falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, ouviu: '', passo: '' };
 export const aprovarPlano = (qual?: true | 'revisao'): void => dizer(qual === 'revisao' ? CORRIJA : APROVEI);
 export const mudarPlano = (): void => mudar({ rascunho: { texto: '/planejar ', anexos: [] }, janela: 'nenhuma' });
-export const mostrarPrevia = (previa: Previa): void => mudar({ previa, janela: 'nenhuma' });
+export const mostrarPrevia = (previa: Previa): void => mudar({ previa, acompanhar: '', janela: 'nenhuma' });
 export const fecharPrevia = (): void => mudar({ previa: null });
 export const conversaNova = (temporaria = false): void => { enviar({ tipo: 'nova_conversa', ...(temporaria ? { temporaria: true as const } : {}) }); mudar({ ...LIMPA, gasto: 0 }); };
 
@@ -305,11 +311,14 @@ export function receber(m: DoServidor): void {
       const paginas = m.id ? { paginas: { ...s.paginas, [m.id]: [...lista.filter((p) => p.id !== m.previa.id), m.previa].slice(-6) } } : {};
       if (s.previa?.id === m.previa.id) return { ...paginas, previa: m.previa };
       // Uma página recém-criada só abre sozinha com espaço ao lado, e nunca por cima do que a pessoa está fazendo.
-      const cabe = !m.id || (s.janela === 'nenhuma' && !s.teleprompter && !document.hidden && matchMedia('(min-width: 1081px)').matches);
-      return { ...paginas, ...(m.abrir && cabe ? { previa: m.previa, ...(m.id ? {} : { janela: 'nenhuma' as const }) } : {}) };
+      const cabe = !m.id || (s.janela === 'nenhuma' && !s.acompanhar && !s.teleprompter && !document.hidden && matchMedia('(min-width: 1081px)').matches);
+      return { ...paginas, ...(m.abrir && cabe ? { previa: m.previa, acompanhar: '' as const, ...(m.id ? {} : { janela: 'nenhuma' as const }) } : {}) };
     });
     case 'previa_mudou': return mudar((s) => (s.previa?.id === m.previa ? { versaoDaPrevia: s.versaoDaPrevia + 1 } : {}));
     case 'previa_fim': return fecharPrevia();
+    case 'acompanhar': return mudar({ acompanhar: m.ver, previa: null, janela: 'nenhuma' });
+    case 'navegador_ao_vivo': return mudar({ navegadorAoVivo: m.estado });
+    case 'navegador_quadro': return chegouQuadro(m.dados);
     case 'trecho': return mudar((s) => {
       const i = s.falas.findIndex((f) => f.id === m.id);
       if (i < 0) return { falas: [...s.falas, { id: m.id, de: 'assistente', texto: m.texto, pronta: false }] };

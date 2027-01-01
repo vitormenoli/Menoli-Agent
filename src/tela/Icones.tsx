@@ -13,6 +13,7 @@ const D: Record<string, string> = {
   fechar: 'M6 6l12 12M18 6 6 18', ok: 'm5 12 5 5L20 7', mais: 'M12 5v14M5 12h14', lixo: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', voltar: 'M9 8H4V3M4 8a9 9 0 1 1-1 7',
   fixar: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', lapis: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   esquerda: 'M19 12H5M11 6l-6 6 6 6', subir: 'M12 19V6M6 12l6-6 6 6', baixar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  quadro: 'M4 5h16v14H4zM8 9.5h.01M11.5 9.5H16M8 14.5h.01M11.5 14.5H16',
   relogio: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', agenda: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', conversa: 'M4 5h16v11H10l-5 4v-4H4z', nova: 'M12 5v14M5 12h14', fantasma: 'M5 20v-9a7 7 0 0 1 14 0v9l-2.4-2-2.3 2-2.3-2-2.3 2-2.3-2ZM9.5 11h.01M14.5 11h.01', som: 'M4 9v6h4l5 4V5L8 9H4ZM17 9a4 4 0 0 1 0 6',
   mudo: 'M4 9v6h4l5 4V5L8 9H4ZM17 10l4 4M21 10l-4 4', painel: 'M4 5h16v14H4zM9 5v14',
 };

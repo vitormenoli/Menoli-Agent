@@ -3,8 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LUVA } from '../nucleo/desenhoDaMao';
 import type { Clique, PaginaVista, Recusa, Vista } from '../nucleo/maozinha';
-import { barrado, paraOnde, PORTA_DO_CELULAR, type EstadoDoNavegador } from '../nucleo/navegador';
+import { barrado, lerMexida, NAVEGADOR_FECHADO, paraOnde, PORTA_DO_CELULAR, type EstadoDoNavegador, type NavegadorAoVivo } from '../nucleo/navegador';
 import { porDentro, type PontoDeDentro, type VistaDeDentro } from '../nucleo/porDentro';
+import { Espelho } from './espelho';
 import { JANELINHAS } from './janelinhas';
 
 interface Fontes {
@@ -77,6 +78,15 @@ export class Navegador {
   private cedeu = false;
   /** O que a pessoa precisa fazer aqui agora. */
   private vez = '';
+  /** Ela pegou o controle no meio do trabalho, em vez de ele ter pedido. */
+  private assumido = false;
+  /** A lista que ela abriu pela imagem. A da página apareceria só na janela de verdade. */
+  private lista: { a: Aba; x: number; y: number; opcoes: string[] } | null = null;
+  private deFora = 0;
+  private dito = '';
+  private readonly espelho = new Espelho<Aba>({
+    daFrente: () => this.da, cdp: (a, metodo, o) => this.cdp(a, metodo, o), anotar: (l) => this.f.anotar(l), quadro: (dados) => this.f.aoServidor({ fazer: 'quadro', dados }),
+  });
   private agiu = 0;
   private apertado = false;
   private recados: string[] = [];
@@ -129,6 +139,7 @@ export class Navegador {
 
   receber(m: unknown): void {
     const p = Object(m) as { n?: number; fazer?: string };
+    if (p.fazer === 'quadro_ok') { this.espelho.recebido(); return; }
     void this.fazer(String(p.fazer), Object(m) as Record<string, unknown>).then(
       (r) => this.f.aoServidor({ n: p.n, ok: true, r }),
       (e: unknown) => {
@@ -149,7 +160,9 @@ export class Navegador {
       case 'fim': return this.acabar();
       case 'mao': return this.mao(p);
       case 'pergunta': this.revezar(p.sim === true); return null;
-      case 'vez': return this.daPessoa(String(p.texto ?? '').slice(0, 300));
+      case 'vez': return this.daPessoa(String(p.texto ?? '').slice(0, 300), p.assumido === true, String(p.recado ?? ''));
+      case 'espelhar': return this.espelhar(p.ligar === true);
+      case 'mexer': return this.mexer(p.o);
       case 'ir': return this.ir(String(p.url), p.outra === true);
       case 'olhar': return this.olhar(p.foto !== false);
       case 'ponto': { const a = this.agora(); return { janela: this.janelaDe(a), ...await this.noPonto(a, em.x, em.y) }; }
@@ -204,6 +217,7 @@ export class Navegador {
     this.agiu = 0;
     this.cedeu = false;
     this.vez = '';
+    this.assumido = false;
     this.arrumar();
     this.contar();
     this.f.aoMudar();
@@ -213,9 +227,15 @@ export class Navegador {
       // Uma caixa que ficou aberta sem resposta é como a pessoa fechar ela.
       a.responder?.(false);
       await this.dentro(a, 'mao(null)').catch(() => undefined);
-      if (!a.w.isDestroyed() && a.w.debugger.isAttached()) a.w.debugger.detach();
+      await this.deixar(a);
     }
     return null;
+  }
+  /** Sem ele trabalhando e sem ninguém vendo, a página volta a ser só da pessoa. */
+  private async deixar(a: Aba): Promise<void> {
+    if (this.usando !== null || a.w.isDestroyed() || !a.w.debugger.isAttached()) return;
+    if (!this.espelho.ligado) a.w.debugger.detach();
+    else await a.w.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled: false }).catch(() => undefined);
   }
 
   /** A pessoa quis parar: pelo botão, pelo Esc ou fechando a janela. */
@@ -233,7 +253,7 @@ export class Navegador {
     d.attach('1.3');
     await d.sendCommand('Page.enable');
     await d.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await d.sendCommand('Page.setInterceptFileChooserDialog', { enabled: !this.vez }).catch(() => undefined);
+    await d.sendCommand('Page.setInterceptFileChooserDialog', { enabled: this.usando !== null && !this.vez }).catch(() => undefined);
   }
 
   /** Um comando que não volta é uma página travada, ou parada em uma caixa de aviso. */
@@ -375,7 +395,7 @@ export class Navegador {
 
   private async mao(p: Record<string, unknown>): Promise<null> {
     const a = this.da;
-    if (!a || this.usando === null) return null;
+    if (!a || this.usando === null || this.assumido) return null;
     await this.dentro(a, `mao(${JSON.stringify({ x: Number(p.x), y: Number(p.y), ms: Number(p.ms) || 0, jeito: String(p.jeito), texto: String(p.texto ?? '').slice(0, 80), cor: this.cor, luva: LUVA })})`).catch(() => undefined);
     return null;
   }
@@ -391,17 +411,76 @@ export class Navegador {
   }
 
   /** Entrar em uma conta, resolver um captcha, escolher um arquivo: por um tempo a janela funciona como um navegador qualquer. */
-  private async daPessoa(texto: string): Promise<null> {
+  private async daPessoa(texto: string, assumido = false, recado = ''): Promise<null> {
     if (texto && this.usando === null) return null;
     this.vez = texto;
+    this.assumido = assumido && texto !== '';
+    this.lista = null;
+    // Daqui para a frente, um arquivo que baixar foi ela que pediu.
+    if (texto) this.agiu = 0;
+    if (recado) this.recado(recado);
+    if (this.assumido) for (const a of this.abas) void this.dentro(a, 'mao(null)').catch(() => undefined);
     for (const a of this.abas) {
       a.responder?.(false);
       if (!a.w.isDestroyed() && a.w.debugger.isAttached()) await a.w.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled: !texto }).catch(() => undefined);
     }
-    if (texto && this.j) { if (this.j.isMinimized()) this.j.restore(); this.j.moveTop(); this.j.flashFrame(true); }
+    // Quem assumiu pode estar mexendo pela imagem, e a janela por cima atrapalharia.
+    if (texto && this.j && !assumido) { if (this.j.isMinimized()) this.j.restore(); this.j.moveTop(); this.j.flashFrame(true); }
     this.arrumar();
     this.contar();
     return null;
+  }
+
+  /** Alguém está vendo a página por outra tela, ou parou de ver. */
+  private async espelhar(ligar: boolean): Promise<null> {
+    if (ligar) {
+      // Minimizada, a página não desenha nada.
+      if (this.j && (this.j.isMinimized() || !this.j.isVisible())) this.j.showInactive();
+      await this.espelho.ligar();
+    } else {
+      await this.espelho.desligar();
+      this.lista = null;
+      for (const a of this.abas) { if (a.caixa?.tipo === 'texto' && !this.ehDele) a.responder?.(false); await this.deixar(a); }
+    }
+    this.contar();
+    return null;
+  }
+  /** A página está nas mãos da IA. */
+  private get ehDele(): boolean { return this.usando !== null && !this.vez; }
+
+  /** O que a pessoa fez na imagem. */
+  private async mexer(m: unknown): Promise<null> {
+    const o = lerMexida(m);
+    if (!o || this.ehDele) return null;
+    if (!this.da && o.q !== 'ir' && o.q !== 'nova') return null;
+    if (o.q === 'ir' || o.q === 'nova') await this.abrir(false);
+    const a = this.da;
+    switch (o.q) {
+      case 'ir': this.daPagina({ fazer: 'ir', valor: o.para }); return null;
+      case 'voltar': case 'avancar': case 'recarregar': this.daPagina({ fazer: o.q }); return null;
+      case 'nova': if (this.abas.length < MAX_ABAS) this.nova(''); return null;
+      case 'aba': this.ativar(o.id); return null;
+      case 'fechar_aba': this.fecharAba(o.id); return null;
+      case 'caixa': {
+        const l = this.lista;
+        this.lista = null;
+        if (l) { if (o.sim && l.a === a) await this.dentro(l.a, `escolher(${l.x},${l.y},${JSON.stringify(o.texto)})`).catch(() => undefined); } else a?.responder?.(o.sim, o.texto);
+        this.contar();
+        return null;
+      }
+      default: {
+        if (!a || this.vazia(a) || a.erro || this.lista) return null;
+        if (o.q === 'rato' && o.t === 'desce') {
+          this.deFora = Date.now();
+          if (o.b === 'left') {
+            const em = this.espelho.ponto(a, o), opcoes = await this.dentro<string[] | null>(a, `opcoes(${em.x},${em.y})`).catch(() => null);
+            if (opcoes?.length) { this.lista = { a, ...em, opcoes }; this.contar(); return null; }
+          }
+        }
+        await this.espelho.mexer(a, o);
+        return null;
+      }
+    }
   }
 
   private async ir(url: string, outra: boolean): Promise<null> {
@@ -463,6 +542,9 @@ export class Navegador {
       const abas = this.abas;
       this.abas = [];
       for (const a of abas) this.largar(a);
+      this.lista = null;
+      this.contarAoServidor(NAVEGADOR_FECHADO);
+      void this.espelho.acertar();
       this.f.aoMudar();
     });
     j.webContents.on('before-input-event', (e, i) => this.atalho(e, i));
@@ -514,6 +596,7 @@ export class Navegador {
     w.on('did-stop-loading', () => { this.arrumar(); mudou(); });
     w.on('did-navigate', (_e, url) => {
       a.pagina++; a.caixa = null; a.responder = null; a.erro = '';
+      if (this.lista?.a === a) this.lista = null;
       if (url !== 'about:blank') a.pedido = '';
       const h = w.navigationHistory;
       // A página em branco do começo não é um lugar para onde voltar.
@@ -564,19 +647,24 @@ export class Navegador {
     w.on('-run-dialog', (i: Pedido, pronto: (sim: boolean, texto: string) => void) => {
       const tipo = i.dialogType === 'confirm' ? 'pergunta' : i.dialogType === 'prompt' ? 'texto' : 'aviso';
       let respondeu = false;
-      const acabar = (sim: boolean, texto = '') => { if (respondeu) return; respondeu = true; a.caixa = null; a.responder = null; pronto(sim, texto); };
+      const fechar = new AbortController();
+      const acabar = (sim: boolean, texto = '') => { if (respondeu) return; respondeu = true; a.caixa = null; a.responder = null; pronto(sim, texto); fechar.abort(); this.contar(); };
       a.caixa = { tipo, texto: i.messageText.slice(0, 1200) };
       a.responder = (sim, texto) => acabar(sim, sim ? texto ?? i.defaultPromptText ?? '' : '');
-      if (this.usando !== null && !this.vez) { for (const f of [...a.aoParar]) f(); return; }
+      if (this.ehDele || this.espelho.ligado) for (const f of [...a.aoParar]) f();
+      this.contar();
+      // Quem está vendo por outra tela também pode responder, e o que vier primeiro vale.
+      if (this.ehDele || (tipo === 'texto' && this.espelho.ligado)) return;
       if (!this.j || this.j.isDestroyed() || tipo === 'texto') { acabar(false); return; }
       let casa = '';
       try { casa = new URL(a.w.getURL()).host; } catch { /* sem endereço */ }
-      void dialog.showMessageBox(this.j, { type: 'none', title: casa, message: i.messageText.slice(0, 1200), detail: casa, buttons: tipo === 'pergunta' ? ['OK', 'Cancelar'] : ['OK'], defaultId: 0, cancelId: tipo === 'pergunta' ? 1 : 0, noLink: true }).then((r) => acabar(r.response === 0), () => acabar(false));
+      void dialog.showMessageBox(this.j, { type: 'none', title: casa, message: i.messageText.slice(0, 1200), detail: casa, buttons: tipo === 'pergunta' ? ['OK', 'Cancelar'] : ['OK'], defaultId: 0, cancelId: tipo === 'pergunta' ? 1 : 0, noLink: true, signal: fechar.signal }).then((r) => acabar(r.response === 0), () => acabar(false));
     });
   }
 
   private menu(a: Aba, p: Electron.ContextMenuParams): void {
-    if (this.porCausaDela() || !this.j) return;
+    // Pela imagem, o menu do sistema abriria em outro lugar da tela.
+    if (this.porCausaDela() || !this.j || Date.now() - this.deFora < 700) return;
     const link = /^https?:/.test(p.linkURL) ? p.linkURL : '';
     const itens: Electron.MenuItemConstructorOptions[] = [
       ...(link ? [{ label: 'Abrir link em outra aba', click: () => { this.nova(link); } }] : []),
@@ -608,6 +696,8 @@ export class Navegador {
   private ativar(id: number): void {
     if (!this.abas.some((a) => a.id === id)) return;
     this.ativa = id;
+    this.lista = null;
+    void this.espelho.acertar();
     this.arrumar();
     this.contar();
   }
@@ -633,9 +723,17 @@ export class Navegador {
     const url = a && !a.w.isDestroyed() ? a.w.getURL() : '';
     const estado: EstadoDoNavegador = {
       abas: this.abas.filter((x) => !x.w.isDestroyed()).map((x) => ({ id: x.id, titulo: this.vazia(x) ? 'Nova aba' : x.w.getTitle() || 'Sem título', carregando: x.w.isLoadingMainFrame() })), ativa: this.ativa,
-      endereco: url === 'about:blank' ? '' : url, voltar: a?.w.navigationHistory.canGoBack() === true, avancar: a?.w.navigationHistory.canGoForward() === true, usando: this.usando, vez: this.vez, erro: a?.erro ?? '', cor: this.cor,
+      endereco: url === 'about:blank' ? '' : url, voltar: a?.w.navigationHistory.canGoBack() === true, avancar: a?.w.navigationHistory.canGoForward() === true, usando: this.usando, vez: this.vez, assumido: this.assumido, erro: a?.erro ?? '', cor: this.cor,
     };
     j.webContents.send('navegador', { estado });
+    const l = this.lista;
+    this.contarAoServidor({ ...estado, aberto: true, caixa: l ? { tipo: 'lista', texto: '', opcoes: l.opcoes } : a?.caixa && !this.ehDele ? a.caixa : null });
+  }
+  private contarAoServidor(estado: NavegadorAoVivo): void {
+    const dito = JSON.stringify(estado);
+    if (dito === this.dito) return;
+    this.dito = dito;
+    this.f.aoServidor({ fazer: 'estado', estado });
   }
 
   /** O que a pessoa fez na barra. */
@@ -652,6 +750,7 @@ export class Navegador {
       case 'fechar': this.fecharAba(Number(p.valor)); break;
       case 'parar': this.parar(); break;
       case 'feito': if (this.vez) this.f.aoServidor({ fazer: 'feito' }); break;
+      case 'assumir': if (this.ehDele) this.f.aoServidor({ fazer: 'assumir' }); break;
     }
   }
 }
