@@ -175,7 +175,7 @@ export interface ExtensaoNova {
   atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string; /** Em quantos segundos ele desiste de esperar. */ prazo?: number }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };

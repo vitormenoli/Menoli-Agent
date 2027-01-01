@@ -413,7 +413,7 @@ function Confirmacao() {
           <button ref={nao} onClick={() => responder(false)}>Não</button>
           <button className="principal" onClick={() => responder(true)}>{p.botao ?? 'Autorizar uma vez'}</button>
         </footer>
-        {!p.agente && <i className="prazo" key={p.id} />}
+        {!p.agente && <i className="prazo" key={p.id} style={{ animationDuration: `${p.prazo ?? 120}s` }} />}
       </section>
     </Veu>
   );
