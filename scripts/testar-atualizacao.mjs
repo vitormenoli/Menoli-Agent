@@ -8,6 +8,8 @@ import { join, resolve } from 'node:path';
 import WebSocket from 'ws';
 
 const WIN = process.platform === 'win32';
+// No Windows, este teste instala por cima do Menoli da pessoa, abre com os dados dela e fecha à força todos os que estiverem abertos.
+if (WIN && !process.env.CI) throw new Error('No Windows, este teste só roda na máquina do GitHub: aqui ele mexeria no seu Menoli.');
 const pacote = readdirSync('instalador').find((n) => (WIN ? /^Menoli-Instalador-.*\.exe$/ : /^Menoli-.*\.AppImage$/).test(n));
 if (!pacote) throw new Error('Não achei o instalador. Rode antes: npm run instalador');
 const novo = resolve('instalador', pacote), nome = WIN ? 'Menoli-Windows.exe' : 'Menoli-Linux.AppImage';
