@@ -108,17 +108,21 @@ export function extrairQuando(original: string, agora: Date): Quando | null {
   else if (achar(/\b(?:a |as )?meia[- ]noite\b/)) hora = 24;
   else {
     const h =
-      achar(new RegExp(`\\b(?:as|a|pelas|para as|pras) ${NUM}(?: ?(?:h|horas?|:) ?(\\d{2})?)?( e meia)?(?: da (manha|tarde|noite|madrugada))?(?![\\d:])\\b`)) ??
-      achar(/\b(\d{1,2}) ?(?:h|horas?|:) ?(\d{2})?( e meia)?(?: da (manha|tarde|noite|madrugada))?\b/);
+      achar(new RegExp(`\\b(?:as|a|pelas|para as|pras) ${NUM}(?: ?(?:horas?|h|:)(?: ?(\\d{2}))?)?( e meia)?(?: da (manha|tarde|noite|madrugada))?(?!\\d|:\\d)\\b`)) ??
+      achar(/\b(\d{1,2}) ?(?:horas?|h|:)(?: ?(\d{2}))?( e meia)?(?: da (manha|tarde|noite|madrugada))?\b/);
     if (h) {
       hora = paraNumero(h[1]!);
       minuto = h[3] ? 30 : h[2] ? Number(h[2]) : 0;
-      if ((h[4] === 'tarde' || h[4] === 'noite') && hora < 12) hora += 12;
+      if ((h[4] === 'noite' || h[4] === 'madrugada') && hora === 12) hora = 24;
+      else if ((h[4] === 'tarde' || h[4] === 'noite') && hora < 12) hora += 12;
       // "Às quatro" sem mais nada é de tarde. De madrugada a pessoa diz, escreve 04:00 ou está falando de acordar.
       else if (!h[4] && hora >= 1 && hora <= 5 && !h[1]!.startsWith('0') && !/\b(?:acord\w*|despert\w*|alarme|madrugada|cedo|manhazinha)\b/.test(normalizar(texto))) hora += 12;
       if (hora > 24 || minuto > 59 || Number.isNaN(hora)) return null;
     }
   }
+  // "Segunda de manhã", sem a hora. Só com um dia dito: "eu trabalho à noite" não é um horário.
+  const parte = hora === null && (somaDias !== null || repetir) ? achar(/\b(?:de|pela|a) (manha|tarde|noite)(?: cedo)?\b/)?.[1] : undefined;
+  if (parte) hora = parte === 'manha' ? 9 : parte === 'tarde' ? 14 : 20;
   if (hora === null && somaDias === null && !repetir) return null;
 
   const quando = new Date(agora);

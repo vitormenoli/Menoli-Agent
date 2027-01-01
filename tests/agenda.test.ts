@@ -31,6 +31,14 @@ describe('datas do calendário', () => {
     ['dentista semana que vem, na quinta, às 14h', '2027-1-7 14h', 'dentista'],
     ['dentista no domingo da outra semana às 14h', '2027-1-10 14h', 'dentista'],
     ['dentista quinta às 14h', '2026-12-31 14h', 'dentista'],
+    ['me lembra na segunda de manhã de ligar pro banco', '2027-1-4 9h', 'me lembra de ligar pro banco'],
+    ['me lembra hoje à noite de tirar o lixo', '2026-12-30 20h', 'me lembra de tirar o lixo'],
+    ['dentista sexta à tarde', '2027-1-1 14h', 'dentista'],
+    ['jantar amanhã às 8h da noite', '2026-12-31 20h', 'jantar'],
+    ['remédio sexta às 12h da noite', '2027-1-2 0h', 'remédio'],
+    ['jantar amanhã às 9 horas da noite', '2026-12-31 21h', 'jantar'],
+    ['jantar amanhã às 20h: levar vinho', '2026-12-31 20h', 'jantar : levar vinho'],
+    ['dentista sexta às 16h da tarde', '2027-1-1 16h', 'dentista'],
   ])('%s', (t, quando, resto) => {
     const q = extrairQuando(t, AGORA)!;
     expect(dia(q.quando)).toBe(quando);
@@ -51,6 +59,17 @@ describe('datas do calendário', () => {
     expect(await ver('essa semana')).toBe('Até domingo: nada marcado. 1 tarefa pendente: Ligar pro contador.');
     expect(await ver('semana que vem')).toBe('Na semana que vem: nada marcado.');
     expect(await ver('amanhã')).not.toContain('contador');
+  });
+  it('o que se repete vira lembrete, e não um compromisso de um dia só', () => {
+    for (const t of ['marca academia toda segunda às 7h', 'cria um compromisso toda segunda às 7h: academia']) {
+      const p = interpretar(t, AGORA)!;
+      expect(p).toMatchObject({ acao: 'criar_lembrete', args: { repetir: 'semanal' } });
+      expect([String(p.args.texto).toLowerCase(), dia(new Date(String(p.args.quando)))]).toEqual(['academia', '2027-1-4 7h']);
+    }
+    expect(interpretar('marca academia segunda às 7h', AGORA)?.acao).toBe('criar_compromisso');
+    expect(interpretar('marca almoço amanhã às 12h', AGORA)?.args.titulo).toBe('Almoço');
+    expect(interpretar('marca uma ortodontista sexta às 9h', AGORA)?.args.titulo).toBe('Ortodontista');
+    expect(extrairQuando('eu trabalho à noite', AGORA)).toBeNull();
   });
   it('data que não existe não vira hoje', () => { for (const t of ['dentista 31 de fevereiro às 9h', 'dentista dia 40 às 9h', 'dentista 10/13 às 9h']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
   it('número que não é data fica no texto', () => { for (const t of ['funciona 24/7', 'comprar 1/2 quilo de farinha', 'fazer os 5 de ontem']) expect(extrairQuando(t, AGORA), t).toBeNull(); });
