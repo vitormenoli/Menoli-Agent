@@ -6,7 +6,7 @@ import { interpretarJeito } from './personalidades';
 import { PACOTES, pacoteDaVoz, TOM, VOZES, type PacoteId, type VozEmbutida } from './vozes';
 
 /** Entende pedidos de ajuste sem IA. A mesma leitura serve para o que a IA manda. */
-export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'letra', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'notificacoes', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela', 'atalho'] as const;
+export const OPCOES = ['voz', 'modelo_voz', 'tom', 'voz_pronta', 'volume', 'velocidade', 'nome', 'microfone', 'mutar', 'escuta', 'sem_nome', 'paciencia', 'interromper', 'cor', 'tamanho', 'brilho', 'letra', 'cerebro', 'modelo', 'segunda_opiniao', 'iniciar_com_o_sistema', 'citar_criador', 'avisar_versao', 'notificacoes', 'modo_direto', 'pensar', 'ensinar_nome', 'perguntar_antes', 'jeito', 'autonomo', 'ver_tela', 'tela_sempre', 'ver_camera', 'camera_sempre', 'camera_na_tela', 'usar_tela', 'usar_navegador', 'gravar_tela', 'gravar_som', 'gravar_microfone', 'gravar_monitor', 'gravar_qualidade', 'gravar_minutos', 'internet', 'aprender', 'backup_automatico', 'teleprompter', 'historico_do_copiar', 'guardar_conversas', 'memoria_do_dia', 'celular', 'avisos_no_celular', 'arquivos_no_celular', 'tela_pelo_celular', 'avisos_do_escritorio', 'legenda', 'mao', 'limites', 'reuniao_microfone', 'reuniao_som_do_pc', 'jogo_sozinho', 'ditado', 'janela', 'atalho'] as const;
 export type Opcao = (typeof OPCOES)[number];
 
 const UNIDADES: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
@@ -185,6 +185,11 @@ export function interpretarAjuste(original: string, recente = false): PedidoAjus
   if (jeito) return { acao: 'ajustar', args: { opcao: 'jeito', valor: jeito.slice(0, 120) } };
   const curta = n.split(' ').length <= 10;
   if (!curta) return null;
+
+  // "Usa o seu navegador e compra pão" é um pedido; "pode usar o seu navegador" é uma permissão.
+  const NAVEGADOR = '(?:n?o )?(?:seu (?:proprio )?navegador|navegador d(?:o|a) (?:menoli|assistente))';
+  if (new RegExp(`^(?:usar|(?:liga|ligue|ativa|ative|libera|libere)(?: o uso d)?) ?${NAVEGADOR}(?: sem perguntar| quando (?:eu pedir|precisar|quiser))?$`).test(n)) return ajuste('usar_navegador', 'sim');
+  if (new RegExp(`^(?:nao (?:usa|use)|(?:para|pare|deixa|deixe) de usar|nao (?:quero|pode|deixo)(?: que)?(?: voce| vc)? (?:usar|use)|(?:desliga|desligue|desativa|desative|bloqueia|bloqueie)(?: o uso d)?)(?: mais)? ?${NAVEGADOR}(?: mais)?$`).test(n)) return ajuste('usar_navegador', 'não');
 
   // "Mexe na minha tela" é um pedido; "pode mexer na minha tela" é uma permissão.
   const MEXER = '(?:usar|mexer|controlar|use|mexa|controle)(?: (?:com|em|n?[oa]s?|minha|meu))* (?:tela|mouse|cursor|teclado|mouse e (?:o )?teclado|teclado e (?:o )?mouse|maozinha|setinha|sua mao)(?: agora| por favor)?';

@@ -28,7 +28,7 @@ export function quadroDePermissoes(c: Readonly<Config>, acoes: readonly AcaoNoQu
   return [
     modoDeAgora(c, agora), '',
     ...(c.acessoArquivos === 'pc' ? ['Arquivos: o PC inteiro, menos o sistema e as senhas.'] : c.pastasBusca.length ? ['Arquivos: só nestas pastas', ...c.pastasBusca.map((p) => `  ${p}`)] : ['Arquivos: nenhuma pasta liberada ainda.']),
-    ...lista([['Ver a tela', c.verTela ? (c.telaSempre ? 'sim, sem perguntar a cada vez' : 'sim') : 'não'], ['Usar o mouse e o teclado', sim(c.usarTela)], ['Câmera', sim(c.verCamera)], ['Internet', sim(c.internet)], ...(administrador ? [['Comandos como administrador', sim(c.administrador)] as const] : [])]),
+    ...lista([['Ver a tela', c.verTela ? (c.telaSempre ? 'sim, sem perguntar a cada vez' : 'sim') : 'não'], ['Usar o mouse e o teclado', sim(c.usarTela)], ['Usar o navegador do Menoli', sim(c.usarNavegador)], ['Câmera', sim(c.verCamera)], ['Internet', sim(c.internet)], ...(administrador ? [['Comandos como administrador', sim(c.administrador)] as const] : [])]),
     ...grupos.filter(([, l]) => l.length).map(([t, l]) => `${t}: ${nomes(l)}.`), '',
     'Para mudar, é só pedir: "libera a pasta D:\\site", "liga o modo autônomo por 1 hora" ou "volta a perguntar antes".',
     'O que abre mais acesso só vale com um clique seu na janela. Cada ação tem a própria chave em Configurações > Permissões.',

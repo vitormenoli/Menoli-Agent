@@ -8,7 +8,7 @@ const fazer = (qual: string, valor?: string | number): void => ponte?.fazer(qual
 const campo = pegar<HTMLInputElement>('endereco');
 let atual = '';
 
-for (const qual of ['voltar', 'avancar', 'recarregar', 'nova', 'parar']) pegar(qual).addEventListener('click', () => fazer(qual));
+for (const qual of ['voltar', 'avancar', 'recarregar', 'nova', 'parar', 'feito']) pegar(qual).addEventListener('click', () => fazer(qual));
 pegar('barra').addEventListener('submit', (e) => { e.preventDefault(); if (campo.value.trim()) { fazer('ir', campo.value); campo.blur(); } });
 campo.addEventListener('focus', () => campo.select());
 campo.addEventListener('keydown', (e) => { if (e.key === 'Escape') { campo.value = atual; campo.blur(); } });
@@ -52,6 +52,10 @@ ponte?.aoMudar((m) => {
   pegar('inseguro').hidden = p.seguro !== false;
   campo.parentElement!.classList.toggle('pronto', p.site !== '');
   pegar('usando').hidden = s.usando === null;
+  pegar('vez').hidden = !s.vez;
+  // Na vez da pessoa, o Esc é dela: fecha um aviso da página, e não o pedido.
+  pegar('parar').querySelector('kbd')!.hidden = s.vez !== '';
+  pegar('vez-texto').textContent = pegar('vez-texto').title = s.vez;
   pegar('quem').textContent = s.usando ?? '';
   pegar('titulo').textContent = s.erro ? 'Esta página não abriu' : 'Este navegador é do Menoli';
   pegar('explica').textContent = s.erro || 'Ele entra em sites, clica e preenche aqui, e o seu mouse continua livre. Os seus logins do Chrome ou do Edge não vêm para cá: se quiser que ele use uma conta sua, entre nela por aqui.';

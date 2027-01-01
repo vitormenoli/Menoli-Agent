@@ -1,4 +1,5 @@
 import { normalizar } from './texto';
+import type { Tema } from './tipos';
 
 /** O navegador do próprio Menoli: uma janela separada, com os logins dela, em que ele mexe sem usar o mouse da pessoa. */
 
@@ -35,19 +36,20 @@ export function barrado(url: string, de: string, portas: readonly number[]): 'po
   return /^https?:$/.test(quem.protocol) && !daCasaDaPessoa(quem.hostname) ? 'casa' : null;
 }
 
-/** O que a pessoa escreveu na barra: um endereço ou uma pesquisa. */
-export function paraOnde(texto: string): string | null {
+/** "kabum.com.br", "localhost:3000" ou um endereço inteiro. Nulo quando é outra coisa. */
+export function enderecoEscrito(texto: string): string | null {
   const t = texto.trim();
-  if (!t) return null;
   const local = /^(?:localhost|127\.0\.0\.1|\[::1\]|(?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?(?:[/?#]|$)/i.test(t);
   if (/^https?:\/\//i.test(t) || local || (!/\s/.test(t) && /^[^\s/?#@]+\.[a-z]{2,}(?::\d{1,5})?(?:[/?#]|$)/i.test(t))) {
     try {
       const u = new URL(/^https?:\/\//i.test(t) ? t : `${local ? 'http' : 'https'}://${t}`);
       if (!u.username && !u.password && u.hostname) return u.href;
-    } catch { /* vira pesquisa */ }
+    } catch { /* não é um endereço */ }
   }
-  return pesquisaNoSite(t);
+  return null;
 }
+/** O que a pessoa escreveu na barra: um endereço ou uma pesquisa. */
+export const paraOnde = (texto: string): string | null => (texto.trim() ? enderecoEscrito(texto) ?? pesquisaNoSite(texto.trim()) : null);
 export const pesquisaNoSite = (termo: string): string => `https://duckduckgo.com/?q=${encodeURIComponent(termo.slice(0, 300))}`;
 
 /** O endereço como a pessoa lê: o site em destaque e o resto mais apagado. */
@@ -59,6 +61,14 @@ export function partesDoEndereco(url: string): { seguro: boolean | null; antes: 
   } catch { return { seguro: null, antes: '', site: '', depois: '' }; }
 }
 
+/** A mesma cor do tema em `estilo.css`, para a luva e a barra. */
+export const COR_DO_TEMA: Record<Tema, string> = { verde: '#77dd77', ambar: '#ffb347', oceano: '#5fb8ff', violeta: '#b39dff', claro: '#1f8f4d' };
+
+const DE_BANCO = /(?:^|[.-])(?:[a-z]*(?:banco|banking|netbank|bank)[a-z]*|bb|itau|bradesco|santander|caixa|nubank|nu|c6|sicredi|sicoob|picpay|mercadopago|paypal|pagbank|pagseguro|neon|stone|btgpactual|xpi|rico|nuinvest|avenue|binance|coinbase|metamask|wise|1password|bitwarden|lastpass|dashlane|nordpass|keepersecurity|roboform|enpass)\.(?:com|net|org|gov|eu|co|app|io|br|me|international)(?:\.br)?$/;
+const DE_SENHAS = /^(?:passwords|myaccount|pass)\.(?:google|proton)\./;
+/** Banco, pagamento, corretora e cofre de senhas. Pelo endereço, e não pelo título: uma notícia pode falar de banco. */
+export const ehDeBancoOuSenhas = (casa: string): boolean => { const c = casa.toLowerCase().replace(/:\d+$/, ''); return DE_BANCO.test(c) || DE_SENHAS.test(c); };
+
 /** O que a barra do navegador mostra. */
 export interface EstadoDoNavegador {
   abas: Array<{ id: number; titulo: string; carregando: boolean }>;
@@ -68,6 +78,8 @@ export interface EstadoDoNavegador {
   avancar: boolean;
   /** O nome do assistente, enquanto ele usa a página. */
   usando: string | null;
+  /** O que a pessoa precisa fazer aqui para ele continuar. */
+  vez: string;
   /** A página que não abriu, e por quê. */
   erro: string;
   cor: string;

@@ -68,6 +68,9 @@ import { GravadorDaTela } from './gravador';
 import { ImpressoraDoPc, type TirarPrint } from './print';
 import { gravadorAberto, WebcamDoPc } from './webcam';
 import { MaozinhaDoPc } from './maozinha';
+import { NavegadorDoPc } from './navegador';
+import { COR_DO_TEMA } from '../nucleo/navegador';
+import { ferramentasDoNavegador } from '../nucleo/ferramentas/navegador';
 import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
 import { ferramentasDeAcesso } from '../nucleo/ferramentas/acessos';
@@ -206,6 +209,8 @@ export interface Opcoes {
   abertos?: typeof programasDoPc;
   /** Fala com a mãozinha desenhada na tela. Fora do aplicativo para Windows, não existe. */
   maozinha?: (m: unknown) => void;
+  /** Fala com a janela do navegador do Menoli. Fora do aplicativo, não existe. */
+  navegador?: (m: unknown) => void;
   /** Fala com a janela escondida que grava a tela. Fora do aplicativo para Windows, não existe. */
   gravador?: (m: unknown) => void;
   /** Põe um print na área de transferência. Só o aplicativo faz. */
@@ -370,6 +375,7 @@ export class Aplicativo {
   private readonly webcam: WebcamDoPc;
   private readonly previas = new Previas((previa) => this.emitir({ tipo: 'previa_mudou', previa }));
   private readonly maozinha: MaozinhaDoPc;
+  private readonly navegador: NavegadorDoPc;
   private readonly gravador: GravadorDaTela;
   /** Prints e vídeos salvos desde que ele abriu, pelo nome: é o que os botões da conversa podem abrir. */
   private readonly capturas = new Map<string, string>();
@@ -457,6 +463,9 @@ export class Aplicativo {
     this.maozinha = new MaozinhaDoPc({
       cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
+    });
+    this.navegador = new NavegadorDoPc({
+      cfg: () => deposito.ler().config, parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarNavegador: true })), cor: () => COR_DO_TEMA[deposito.ler().config.tema], ...(o.navegador ? { mandar: o.navegador } : {}),
     });
     const janelas = o.janelas ?? this.janelas;
     /** "print do Discord": acha pelo nome do programa. Minimizada não tem imagem, então ela volta para a tela antes. */
@@ -579,7 +588,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -835,7 +844,7 @@ export class Aplicativo {
       guardaCopiados: () => this.vigiaDeCopia.existe,
       temDiario: () => this.diario.existe,
       donoDoCelular: () => this.celular.estado().dono, celularesNoPc: () => this.elo.estado().celulares.length,
-      temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe, temGravador: () => this.gravador.existe,
+      temCamera: () => this.webcam.existe, pararMao: () => this.mao.parar(), insistirNaCamera: () => this.webcam.insistir(), temMaozinha: () => this.maozinha.existe, temNavegador: () => this.navegador.existe, temGravador: () => this.gravador.existe,
       apertar: async () => {
         const soltas = this.registro.todas().filter((f) => !f.soLeitura && f.grupo !== 'ajustes' && this.registro.nivelDe(f, ler()) === 'livre');
         if (soltas.length) await this.naFila(() => this.configurar({ niveis: Object.fromEntries(soltas.map((f) => [f.nome, 'confirmar'])) }));
@@ -1038,6 +1047,7 @@ export class Aplicativo {
     if (this.agendado) clearTimeout(this.agendado);
     this.assistente.cancelar();
     this.maozinha.fechar();
+    this.navegador.encerrar();
     if (this.semCensura.estado !== 'desligado') { this.ligandoLivre?.abort(); await this.livre.soltar(this.semCensura.modelo); }
     this.equipe.parar();
     this.palco.pararTodas();
@@ -1242,6 +1252,7 @@ export class Aplicativo {
   daCamera(m: unknown): void { this.mao.receber(m); }
   daWebcam(m: unknown): void { this.webcam.receber(m); }
   daMaozinha(m: unknown): void { this.maozinha.receber(m); }
+  doNavegador(m: unknown): void { this.navegador.receber(m); }
   doGravador(m: unknown): void { this.gravador.receber(m); }
   private semMao(): string { return this.o.camera ? '' : 'Controlar com a mão funciona no aplicativo para Windows.'; }
 

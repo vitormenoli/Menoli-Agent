@@ -160,6 +160,8 @@ const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'ag
 /** Modelo local grande demora para carregar na primeira vez. */
 const PRAZO_OPINIAO_MS = 120_000;
 /** Quem está em outra conversa demora mais para ver o cartão. */
+/** Entrar em uma conta, com o código que chega no celular, leva mais que um sim ou não. */
+const ESPERA_DA_AJUDA_MS = 10 * 60_000;
 const ESPERA_NO_FUNDO_MS = 10 * 60_000;
 
 /** As frases de quem desfez várias coisas, sem virar uma lista enorme. */
@@ -1341,7 +1343,8 @@ export class Assistente {
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
-        perguntar: (p) => this.pedirConfirmacao(turno, p),
+        perguntar: ({ feito, ...p }) => this.pedirConfirmacao(turno, p, undefined, feito),
+        interromper: (texto) => { if (this.turno === turno) this.interromper(texto); },
         coladas: () => this.coladas(turno),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
@@ -1613,7 +1616,7 @@ export class Assistente {
     return origem === 'ia' && foraDoModo(f) ? 'No modo sem censura a IA não usa nada que mande dados para fora do PC. A pessoa pode pedir isso direto.' : null;
   }
 
-  private pedirConfirmacao(turno: Turno, pedido: Omit<PedidoConfirmacao, 'id'>, liberou?: () => void): Promise<boolean> {
+  private pedirConfirmacao(turno: Turno, { ajuda, ...pedido }: Omit<PedidoConfirmacao, 'id'> & { ajuda?: true }, liberou?: () => void, feito?: Promise<unknown>): Promise<boolean> {
     const id = novoId();
     return new Promise((resolver) => {
       const fim = (aceita: boolean, sempre = false) => {
@@ -1626,11 +1629,12 @@ export class Assistente {
       };
       const aoCancelar = () => fim(false);
       // Uma rotina não fica esperando: a pessoa pode nem estar no PC, e as próximas ficariam na fila.
-      const espera = turno.rotina ? Math.min(this.d.prazoConfirmacaoMs ?? 120_000, 120_000) : this.d.prazoConfirmacaoMs ?? 120_000;
+      const espera = turno.rotina ? Math.min(this.d.prazoConfirmacaoMs ?? 120_000, 120_000) : ajuda ? Math.max(this.d.prazoConfirmacaoMs ?? 0, ESPERA_DA_AJUDA_MS) : this.d.prazoConfirmacaoMs ?? 120_000;
       const relogio = setTimeout(() => fim(false), this.d.noFundo?.() ? Math.max(espera, ESPERA_NO_FUNDO_MS) : espera);
       turno.controle.signal.addEventListener('abort', aoCancelar);
       this.esperando.set(id, fim);
       this.d.emitir({ tipo: 'confirmacao', pedido: { id, ...pedido, prazo: espera / 1000 } });
+      void feito?.then(() => fim(true));
     });
   }
 

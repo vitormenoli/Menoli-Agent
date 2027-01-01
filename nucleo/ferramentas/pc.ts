@@ -20,7 +20,7 @@ export const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 *
 /** Uma página pode mandar a IA abrir um endereço com dados da pessoa dentro dele. */
 export const ENDERECO_ESTRANHO = 'Este endereço não veio da pesquisa nem de você. Confira ele inteiro: um endereço pode levar dados seus embora.';
 /** A IA às vezes chuta o endereço pelo nome do site, e um parecido pode ser golpe. */
-const ENDERECO_ADIVINHADO = 'Você não disse este endereço, e eu posso ter errado. Confira antes de abrir, ainda mais se for de banco ou loja.';
+export const ENDERECO_ADIVINHADO = 'Você não disse este endereço, e eu posso ter errado. Confira antes de abrir, ainda mais se for de banco ou loja.';
 
 /** Não veio da pessoa nem de uma pesquisa. */
 function deQuemNinguemDisse(url: string, { pedido, vistos }: Quando): boolean {

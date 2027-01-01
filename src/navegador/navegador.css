@@ -44,6 +44,12 @@ header { height: 92px; }
 #parar:hover { background: #ffd9d6 !important; }
 #parar kbd { padding: 1px 6px; border-radius: 5px; background: rgb(11 18 13 / .12); font: inherit; font-size: 12px; }
 
+#vez { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 10px 0 18px; background: #ffd479; color: #1d1402; }
+#vez b { flex: none; font-weight: 700; }
+#vez span { flex: 1; min-width: 0; max-height: 2.6em; overflow: hidden; }
+#feito { height: 34px; padding: 0 16px; background: #1d1402; color: #fff; font-weight: 600; }
+#feito:hover { background: #3a2a08 !important; }
+
 #inicio { display: grid; align-content: center; gap: 12px; height: calc(100% - 92px); max-width: 620px; margin: 0 auto; padding: 0 32px 60px; }
 #inicio h1 { margin: 0; font-size: 30px; font-weight: 500; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
 #inicio p { margin: 0; color: #b5c7ba; font-size: 16px; line-height: 1.5; text-wrap: pretty; }

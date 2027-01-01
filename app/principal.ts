@@ -167,7 +167,7 @@ async function iniciar(): Promise<void> {
   servidor?.postMessage({ tipo: 'webcam', m: { sempre: 'pronto' } });
   maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); webcam?.liberarATela('mao', sim); montarMenu(); } });
   gravador = new Gravador({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'gravador', m }), aoMudar: mostrarEscuta });
-  navegador = new Navegador({ raiz, origem, arquivo: join(app.getPath('userData'), 'navegador.json'), grande: () => janela, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'navegador', m }), aoMudar: montarMenu });
+  navegador = new Navegador({ raiz, origem, arquivo: join(app.getPath('userData'), 'navegador.json'), grande: () => janela, porCima, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'navegador', m }), aoMudar: montarMenu });
   ipcMain.on('mini-parar-gravacao', (e) => { if (mini?.ehDela(e.sender)) gravador?.pedirParaParar(); });
   ipcMain.on('maozinha-parar', (e) => { if (maozinha?.ehDela(e.sender)) maozinha.parar(); });
   ipcMain.on('mao-pagina', (e, m: unknown) => { if (mao?.ehDaCamera(e.sender)) mao.daPagina(m); else if (webcam?.ehDela(e.sender)) webcam.daPagina(e.sender, m); });

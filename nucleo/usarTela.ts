@@ -43,7 +43,7 @@ export interface Trabalho {
   naoPode(janelas: readonly JanelaVista[]): string | null;
   /** Sem IA, só o que dá para fazer direto: clicar pelo nome e rolar. */
   pensar?: (p: Pick<PedidoPasso, 'sistema' | 'mensagens' | 'ferramentas' | 'semPensar'>) => Promise<{ passo: Passo; id: string }>;
-  perguntar(p: { titulo: string; detalhe: string; motivo?: string; botao?: string }): Promise<boolean>;
+  perguntar(p: { titulo: string; detalhe: string; motivo?: string; botao?: string; /** Não é licença: é a pessoa fazendo a parte dela, com calma. */ ajuda?: true }): Promise<boolean>;
   /** Abre um programa ou site pelas ferramentas de sempre, com as regras delas. */
   abrir(oQue: string, outraAba?: boolean): Promise<{ texto: string; erro: boolean }>;
   contar(titulo: string): void;
@@ -170,6 +170,8 @@ export class Operador {
 
   private acabar(texto: string, conseguiu: boolean): Fim { return { texto, conseguiu, acoes: this.acoes, uso: this.uso }; }
   private vivo(): void { if (this.t.sinal.aborted) throw new ErroFerramenta('Cancelado.'); }
+  /** O tempo em que a pessoa fazia a parte dela não conta como trabalho. */
+  private parado = 0;
   private frente(): JanelaVista | null { return this.janelas.find((j) => !j.protegida) ?? null; }
 
   /** A pessoa pode encostar no mouse: espera ela parar um pouco antes de desistir. */
@@ -259,10 +261,11 @@ export class Operador {
     let inicio = t.agora();
     let cutucou = false;
     for (let n = 1; ; n++) {
-      if (n > MAX_PASSOS || t.agora() - inicio > MAX_MS) {
-        if (!t.total && !await t.perguntar({ titulo: 'Continuar usando a tela', detalhe: `Já fiz ${this.acoes} ações e ainda não terminei: ${curto(t.objetivo, 200)}`, botao: 'Continuar' })) return this.acabar(`Parei depois de ${this.acoes} ações, sem terminar.`, false);
+      if (n > MAX_PASSOS || t.agora() - inicio - this.parado > MAX_MS) {
+        if (!t.total && !await t.perguntar({ titulo: t.navegador ? 'Continuar no navegador' : 'Continuar usando a tela', detalhe: `Já fiz ${this.acoes} ações e ainda não terminei: ${curto(t.objetivo, 200)}`, botao: 'Continuar' })) return this.acabar(`Parei depois de ${this.acoes} ações, sem terminar.`, false);
         this.vivo();
         [n, inicio] = [1, t.agora()];
+        this.parado = 0;
         const f = this.frente();
         if (f) await this.trazer(f.id);
       }
@@ -365,7 +368,10 @@ export class Operador {
         }
         case 'pedir_ajuda': {
           t.mostrar.jeito('espera', 'Esperando você');
-          if (!await t.perguntar({ titulo: 'Preciso de você nesta parte', detalhe: curto(String(a.o_que), 300), botao: 'Já fiz' })) return { texto: `Parei: ${curto(String(a.o_que), 300)}`, fim: true };
+          const de = t.agora();
+          const fez = await t.perguntar({ titulo: 'Preciso de você nesta parte', detalhe: curto(String(a.o_que), 300), botao: 'Já fiz', ajuda: true });
+          this.parado += t.agora() - de;
+          if (!fez) return { texto: `Parei: ${curto(String(a.o_que), 300)}`, fim: true };
           this.vivo();
           const f = this.frente();
           if (f) await this.trazer(f.id);
@@ -437,7 +443,7 @@ export class Operador {
     if (ehCaptcha(...nomes, diz)) throw new Recusado('Isso é um teste para saber se é uma pessoa: só ela resolve. Use pedir_ajuda.');
     const c = jeito === 'direito' ? null : cuidadoCom(nomes, diz, np.janela.titulo);
     const nome = nomes.find(Boolean);
-    if (await this.autorizar(c, `Clicar em ${nome ? `"${curto(nome, 90)}"` : 'um ponto da tela'}: ${curto(diz, 160)}${c === 'enviar' && this.escreveu ? `\nO que eu escrevi: ${curto(this.escreveu, 600)}` : ''}`, np.janela)) {
+    if (await this.autorizar(c, `Clicar em ${nome ? `"${curto(nome, 90)}"` : 'um ponto da tela'}${normalizar(diz) === normalizar(nome ?? '') ? '' : `: ${curto(diz, 160)}`}${c === 'enviar' && this.escreveu ? `\nO que eu escrevi: ${curto(this.escreveu, 600)}` : ''}`, np.janela)) {
       const de = np;
       np = await this.conferir(l.p, l.alvo);
       if (np.janela.id !== de.janela.id || normalizar(np.alvo?.nome ?? '') !== normalizar(de.alvo?.nome ?? '')) throw new ErroDaMao('mudou');

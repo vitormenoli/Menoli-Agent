@@ -10,6 +10,8 @@ import { JANELINHAS } from './janelinhas';
 interface Fontes {
   raiz: string; origem: string; arquivo: string;
   grande(): BrowserWindow | null;
+  /** Traz a janela grande para a frente, sem tomar o teclado. */
+  porCima(): void;
   anotar(linha: string): void;
   aoServidor(m: unknown): void;
   aoMudar(): void;
@@ -17,6 +19,8 @@ interface Fontes {
 interface Aba {
   id: number; v: WebContentsView; w: WebContents;
   /** Muda a cada página nova: o que a IA viu na anterior não vale mais. */
+  /** Aberta por outra página, e não pela pessoa nem pela IA. */
+  filha: boolean;
   pagina: number;
   /** O endereço que a pessoa ou a IA pediu, que pode ser de dentro de casa. */
   pedido: string;
@@ -29,6 +33,8 @@ interface Aba {
 /** Os logins da pessoa neste navegador ficam aqui, separados de tudo que é do Menoli. */
 export const SESSAO_DO_NAVEGADOR = 'persist:navegador';
 const ALTURA = 92;
+/** A faixa "Sua vez", embaixo da barra. */
+const FAIXA = 52;
 /** O mundo em que o Menoli lê a página. O site não enxerga. */
 const MUNDO = 1007;
 const MAX_ABAS = 24;
@@ -65,6 +71,10 @@ export class Navegador {
   private serie = 0;
   private usando: string | null = null;
   private cor = '#77dd77';
+  /** A janela grande está na frente, com uma pergunta. */
+  private cedeu = false;
+  /** O que a pessoa precisa fazer aqui agora. */
+  private vez = '';
   private agiu = 0;
   private apertado = false;
   private recados: string[] = [];
@@ -131,6 +141,8 @@ export class Navegador {
       case 'comecar': return this.comecar(String(p.nome).slice(0, 40), String(p.cor ?? ''));
       case 'fim': return this.acabar();
       case 'mao': return this.mao(p);
+      case 'pergunta': this.revezar(p.sim === true); return null;
+      case 'vez': return this.daPessoa(String(p.texto ?? '').slice(0, 300));
       case 'ir': return this.ir(String(p.url), p.outra === true);
       case 'olhar': return this.olhar(p.foto !== false);
       case 'ponto': { const a = this.agora(); return { janela: this.janelaDe(a), ...await this.noPonto(a, em.x, em.y) }; }
@@ -162,7 +174,7 @@ export class Navegador {
     const b = a.v.getBounds();
     let programa = 'navegador';
     try { programa = new URL(a.w.getURL()).hostname || programa; } catch { /* aba vazia */ }
-    return { id: this.idDe(a), pid: a.id * 100_000 + a.pagina, programa, titulo: (a.w.getTitle() || 'Nova aba').slice(0, 300), protegida: false, eu: false, area: { x: 0, y: 0, l: b.width, a: b.height } };
+    return { id: this.idDe(a), pid: a.id * 100_000 + a.pagina, programa, titulo: (this.vazia(a) ? 'Nova aba' : a.w.getTitle() || 'Sem título').slice(0, 300), protegida: false, eu: false, area: { x: 0, y: 0, l: b.width, a: b.height } };
   }
 
   private async comecar(nome: string, cor: string): Promise<null> {
@@ -183,6 +195,9 @@ export class Navegador {
     if (this.usando === null) return null;
     this.usando = null;
     this.agiu = 0;
+    this.cedeu = false;
+    this.vez = '';
+    this.arrumar();
     this.contar();
     this.f.aoMudar();
     await pausa(600);
@@ -211,7 +226,7 @@ export class Navegador {
     d.attach('1.3');
     await d.sendCommand('Page.enable');
     await d.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await d.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true }).catch(() => undefined);
+    await d.sendCommand('Page.setInterceptFileChooserDialog', { enabled: !this.vez }).catch(() => undefined);
   }
 
   /** Um comando que não volta é uma página travada, ou parada em uma caixa de aviso. */
@@ -349,6 +364,30 @@ export class Navegador {
     return null;
   }
 
+  /** Em um monitor só, a pergunta estaria atrás deste navegador. A janela grande passa para a frente, e depois volta a vez dele. */
+  private revezar(espera: boolean): void {
+    const g = this.f.grande(), j = this.j;
+    if (!j || !g || g.isDestroyed() || espera === this.cedeu) return;
+    if (!espera) { this.cedeu = false; j.moveTop(); return; }
+    if (g.isMinimized() || !g.isVisible() || screen.getDisplayMatching(g.getBounds()).id !== screen.getDisplayMatching(j.getBounds()).id) return;
+    this.cedeu = true;
+    this.f.porCima();
+  }
+
+  /** Entrar em uma conta, resolver um captcha, escolher um arquivo: por um tempo a janela funciona como um navegador qualquer. */
+  private async daPessoa(texto: string): Promise<null> {
+    if (texto && this.usando === null) return null;
+    this.vez = texto;
+    for (const a of this.abas) {
+      a.responder?.(false);
+      if (!a.w.isDestroyed() && a.w.debugger.isAttached()) await a.w.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled: !texto }).catch(() => undefined);
+    }
+    if (texto && this.j) { if (this.j.isMinimized()) this.j.restore(); this.j.moveTop(); this.j.flashFrame(true); }
+    this.arrumar();
+    this.contar();
+    return null;
+  }
+
   private async ir(url: string, outra: boolean): Promise<null> {
     if (!/^https?:\/\//i.test(url) || barrado(url, '', this.portas)) throw new Nao('barrado');
     await this.abrir(false);
@@ -424,25 +463,27 @@ export class Navegador {
     const j = this.j;
     if (!j || j.isDestroyed()) return;
     const { width, height } = j.getContentBounds();
-    const topo = this.cheia ? 0 : ALTURA;
+    const topo = this.cheia ? 0 : ALTURA + (this.vez ? FAIXA : 0);
     for (const a of this.abas) {
       a.v.setBounds({ x: 0, y: topo, width, height: Math.max(0, height - topo) });
       a.v.setVisible(a.id === this.ativa && !this.vazia(a) && !a.erro);
     }
   }
   /** Sem página, quem aparece é a tela de início da própria barra. */
-  private vazia(a: Aba): boolean { const u = a.w.getURL(); return (u === '' || u === 'about:blank') && !a.w.isLoadingMainFrame(); }
+  private vazia(a: Aba): boolean { const u = a.w.getURL(); return (u === '' || u === 'about:blank') && !a.filha && !a.pedido; }
 
   private nova(url: string, pronta?: WebContentsView): Aba {
     const v = pronta ?? new WebContentsView({ webPreferences: this.preferencias() });
     const w = v.webContents;
-    const a: Aba = { id: ++this.serie, v, w, pagina: 1, pedido: '', erro: '', caixa: null, responder: null, aoParar: new Set() };
+    const a: Aba = { id: ++this.serie, v, w, filha: pronta !== undefined, pagina: 1, pedido: '', erro: '', caixa: null, responder: null, aoParar: new Set() };
     this.abas.push(a);
     this.j!.contentView.addChildView(v);
     v.setBackgroundColor('#ffffff');
     this.vestir(a);
     this.ativar(a.id);
     if (url) void this.carregar(a, url);
+    // Sem página nenhuma não existe quem responda, e o primeiro comando esperaria para sempre.
+    else if (!pronta) w.loadURL('about:blank').catch(() => undefined);
     return a;
   }
   private preferencias(): Electron.WebPreferences {
@@ -455,7 +496,14 @@ export class Navegador {
     w.on('page-title-updated', mudou);
     w.on('did-start-loading', mudou);
     w.on('did-stop-loading', () => { this.arrumar(); mudou(); });
-    w.on('did-navigate', () => { a.pagina++; a.caixa = null; a.responder = null; a.erro = ''; this.arrumar(); mudou(); });
+    w.on('did-navigate', () => { 
+      a.pagina++; a.caixa = null; a.responder = null; a.erro = '';
+      const h = w.navigationHistory;
+      // A página em branco do começo não é um lugar para onde voltar.
+      if (!a.filha && h.getActiveIndex() > 0 && h.getEntryAtIndex(0)?.url === 'about:blank') h.removeEntryAtIndex(0);
+      this.arrumar();
+      mudou();
+    });
     w.on('did-navigate-in-page', mudou);
     w.on('did-fail-load', (_e, codigo, motivo, url, principal) => {
       if (!principal || codigo === -3) return;
@@ -502,7 +550,7 @@ export class Navegador {
       const acabar = (sim: boolean, texto = '') => { if (respondeu) return; respondeu = true; a.caixa = null; a.responder = null; pronto(sim, texto); };
       a.caixa = { tipo, texto: i.messageText.slice(0, 1200) };
       a.responder = (sim, texto) => acabar(sim, sim ? texto ?? i.defaultPromptText ?? '' : '');
-      if (this.usando !== null) { for (const f of [...a.aoParar]) f(); return; }
+      if (this.usando !== null && !this.vez) { for (const f of [...a.aoParar]) f(); return; }
       if (!this.j || this.j.isDestroyed() || tipo === 'texto') { acabar(false); return; }
       let casa = '';
       try { casa = new URL(a.w.getURL()).host; } catch { /* sem endereço */ }
@@ -526,7 +574,7 @@ export class Navegador {
   private atalho(e: { preventDefault(): void }, i: Electron.Input): void {
     if (i.type !== 'keyDown') return;
     const ctrl = process.platform === 'darwin' ? i.meta : i.control, k = i.key.toLowerCase();
-    const fazer = k === 'escape' && this.usando !== null ? () => this.parar()
+    const fazer = k === 'escape' && this.usando !== null && !this.vez ? () => this.parar()
       : ctrl && k === 't' ? () => { this.nova(''); this.noEndereco(); }
       : ctrl && k === 'w' ? () => this.fecharAba(this.ativa)
       : ctrl && k === 'l' ? () => this.noEndereco()
@@ -568,7 +616,7 @@ export class Navegador {
     const url = a && !a.w.isDestroyed() ? a.w.getURL() : '';
     const estado: EstadoDoNavegador = {
       abas: this.abas.filter((x) => !x.w.isDestroyed()).map((x) => ({ id: x.id, titulo: this.vazia(x) ? 'Nova aba' : x.w.getTitle() || 'Sem título', carregando: x.w.isLoadingMainFrame() })), ativa: this.ativa,
-      endereco: url === 'about:blank' ? '' : url, voltar: a?.w.navigationHistory.canGoBack() === true, avancar: a?.w.navigationHistory.canGoForward() === true, usando: this.usando, erro: a?.erro ?? '', cor: this.cor,
+      endereco: url === 'about:blank' ? '' : url, voltar: a?.w.navigationHistory.canGoBack() === true, avancar: a?.w.navigationHistory.canGoForward() === true, usando: this.usando, vez: this.vez, erro: a?.erro ?? '', cor: this.cor,
     };
     j.webContents.send('navegador', { estado });
   }
@@ -586,6 +634,7 @@ export class Navegador {
       case 'ativar': this.ativar(Number(p.valor)); break;
       case 'fechar': this.fecharAba(Number(p.valor)); break;
       case 'parar': this.parar(); break;
+      case 'feito': if (this.vez) this.f.aoServidor({ fazer: 'feito' }); break;
     }
   }
 }
