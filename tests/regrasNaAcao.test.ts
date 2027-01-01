@@ -7,6 +7,7 @@ import { Assistente, type Dependencias } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { aplicarCopia, lerCopia, montarCopia } from '../nucleo/copia';
 import { CuidarDaRonda } from '../nucleo/cuidarDaRonda';
+import { CuidarDaLista } from '../nucleo/cuidarDaLista';
 import { CuidarDosPaineis } from '../nucleo/cuidarDosPaineis';
 import { CuidarDosObjetivos } from '../nucleo/cuidarDosObjetivos';
 import { Deposito } from '../nucleo/deposito';
@@ -321,6 +322,12 @@ describe('todo caminho que executa uma ação', () => {
       q.atualizar(n.deposito.ler().paineis[0]!.blocos); await espera(() => !q.buscando.size);
       expect(n.fez).toEqual([]); expect(n.deposito.ler().paineis[0]!.blocos[0]!.erro).toContain(regra);
     }
+  });
+  it('a tarefa que ele adianta', async () => {
+    const m = montar([['gmail_ler', {}]], { regras: ['nunca leia o Gmail'], config: TUDO });
+    m.deposito.mudar((d) => { d.tarefas = [{ id: 't1', texto: 'ver se o fornecedor respondeu', criadaEm: AGORA.toISOString(), feita: false }]; });
+    const c = new CuidarDaLista({ ...m.partes, comIa: () => true, livre: () => true, longe: () => true });
+    c.fazer(m.deposito.ler().tarefas[0]!); await espera(() => m.pedidos.length >= 2 && !c.andando); parou(m);
   });
   it('um objetivo', async () => {
     const m = montar([['ler_pagina', { url: 'https://exemplo.com/a' }]], { regras: ['nunca entre no site exemplo.com'], config: TUDO });

@@ -62,6 +62,8 @@ interface Estado {
   versaoDaPrevia: number;
   /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
   acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'navegador';
+  /** A tarefa da pessoa com o texto que ele adiantou aberto. */
+  adiantoAberto: string;
   /** O painel ou o caderno aberto. Vazio: a lista. */
   painelAberto: string;
   /** O que ele tem, como chegou por último. */
@@ -140,7 +142,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;

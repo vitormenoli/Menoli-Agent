@@ -42,6 +42,8 @@ import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } fro
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { interpretarRonda } from './ronda';
 import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
+import { interpretarFora } from './fora';
+import { interpretarAdiantar } from './adiantar';
 import { interpretarCaderno } from './cadernos';
 import { interpretarPainel } from './paineis';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
@@ -309,6 +311,8 @@ export class Assistente {
     if (ronda) return [ronda];
     const regra = this.d.registro.obter('regras') ? interpretarRegra(texto, { ferramentas: this.d.registro.todas() }) : null;
     if (regra) return [regra];
+    const fora = this.d.registro.obter('o_que_aconteceu') ? interpretarFora(texto) : null, adiantar = this.d.registro.obter('adiantar_tarefa') ? interpretarAdiantar(texto) : null;
+    if (fora ?? adiantar) return [(fora ?? adiantar)!];
     if (this.d.registro.obter('caderno')) {
       const { paineis, cadernos } = this.d.deposito.ler(), numeros = interpretarPainel(texto, paineis, cadernos, this.agora()) ?? interpretarCaderno(texto, cadernos);
       if (numeros) return [numeros];

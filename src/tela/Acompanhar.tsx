@@ -9,6 +9,8 @@ import { MeusPaineis } from './MeusPaineis';
 import { Objetivos } from './Objetivos';
 import { Ronda } from './Ronda';
 import { Etapas } from './Pecas';
+import { Fora } from './Fora';
+import { SuaLista } from './SuaLista';
 import { Texto } from './Texto';
 
 const DE: Record<NonNullable<Tarefa['por']>, string> = { terminal: 'Pelo terminal', celular: 'Pelo celular', pc: 'Pelo celular' };
@@ -77,14 +79,17 @@ function Tarefas() {
     const r = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(r);
   }, [vivas]);
-  if (!tarefas.length) return <div className="nada-no-quadro"><p>Nada em andamento.</p><p>O que você pedir aparece aqui enquanto eu faço, com cada etapa. Os agentes, os comandos do terminal e o que ficar em segundo plano também.</p></div>;
+  const aLista = <><Fora />{!tarefas.length && <p className="nada-agora">Nada em andamento. O que você pedir aparece aqui enquanto eu faço, com cada etapa.</p>}</>;
+  if (!tarefas.length && !retrato.fora && !(retrato.adiantar && (retrato.adiantar.ligado || retrato.tarefas.some((t) => !t.feita)))) return <div className="nada-no-quadro"><p>Nada em andamento.</p><p>O que você pedir aparece aqui enquanto eu faço, com cada etapa. Os agentes, os comandos do terminal e o que ficar em segundo plano também.</p></div>;
   return (
     <div className="quadro">
+      {aLista}
       {ESTADOS_DO_QUADRO.map(({ estado, nome }) => {
         const daqui = tarefas.filter((t) => t.estado === estado);
         return daqui.length > 0 && <section key={estado} aria-label={nome}><h3>{nome}<span>{daqui.length}</span></h3><ul>{daqui.map((t) => <Linha key={t.id} t={t} agora={agora} />)}</ul></section>;
       })}
       {tarefas.some((t) => !aberta(t.estado)) && <button className="link limpar-quadro" onClick={() => enviar({ tipo: 'quadro', fazer: 'limpar' })}>Limpar o que terminou</button>}
+      <SuaLista />
     </div>
   );
 }
