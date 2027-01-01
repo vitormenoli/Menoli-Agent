@@ -168,6 +168,12 @@ describe('as ferramentas de verdade', () => {
     ] as const) for (const local of [true, false]) expect(escolherFerramentas(todas, { texto, local }).abertas.map((f) => f.nome), texto).toContain(precisa);
   });
 
+  it('"coloca mais um" depois de falar de um arquivo leva quem edita', () => {
+    const nomes = (texto: string, antes: string) => escolherFerramentas(todas, { texto, antes, local: true }).abertas.map((f) => f.nome);
+    expect(nomes('coloca mais um gasto: dia 28, farmácia, 45,90', 'quanto eu gastei no gastos.csv?')).toContain('editar_arquivo');
+    expect(nomes('coloca uma música', 'bom dia')).not.toContain('editar_arquivo');
+  });
+
   it('pedido de código e de agente leva sempre o que precisa, também em modelo local e no meio da conversa', () => {
     const DE_CODIGO: string[][] = [
       ['roda o node teste.js e me diz se passou', 'rodar_comando'],

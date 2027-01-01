@@ -54,6 +54,8 @@ const EH_CODIGO = [
   /\b(?:codigo|codar|programar|refator\w*|compil\w*|bug|bugs|css|html|javascript|typescript|python|react|node|npm|npx|pnpm|yarn|pip|git|commit|repositorio|backend|frontend|endpoint|api|deploy|lint|sql|regex|terminal|powershell|cmd|bash)\b/,
   /\b(?:conserta\w*|corrig\w+|arruma\w*|cria\w*|faz|implementa\w*|instala\w*|atualiza\w*|muda\w*|roda\w*|testa\w*|adiciona\w*|onde|explica\w*)\b.*\b(?:projeto|funcao|funcoes|componente|script|testes|biblioteca|dependencia\w*|pacotes?|classe|variavel|modulo)\b/,
 ];
+const MUDAR_ALGO = /^(?:agora |e |entao |tambem |por favor )*(?:mud[ae]|troc[ae]|troque|coloc[ae]|coloque|poe|bot[ae]|acrescent[ae]|adicion[ae]|inclu[ia]|atualiz[ae]|corrig[ei]|corrija|substitu[ia]|tir[ae]|remov[ae])\b/;
+const TEM_ARQUIVO = /[\w)-]\.(?:txt|md|csv|tsv|json|html?|css|[jt]sx?|py|docx|xlsx|pptx|xml|ini)\b/;
 /** O nome do arquivo veio no pedido: vai junto quem abre aquele tipo, mesmo que a frase não diga "lê". */
 const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:txt|md|csv|tsv|log|pdf|docx?|xlsx?|pptx?|rtf|odt|srt|xml|ini)\b/, 'ler_arquivo buscar_arquivos'],
@@ -194,7 +196,9 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   };
   const porNome = new Map(todas.map((f) => [f.nome, f]));
   const notas = todas.map((f) => ({ f, nota: nota(f) })).filter((x) => x.nota > 0).sort((a, b) => b.nota - a.nota);
-  const cita = [p.citadas ?? '', ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
+  // "Coloca mais um gasto", logo depois de falar do gastos.csv: o arquivo ficou no pedido anterior.
+  const segue = MUDAR_ALGO.test(pedido) && TEM_ARQUIVO.test(normalizar(p.antes ?? '')) ? ['editar_arquivo ler_arquivo'] : [];
+  const cita = [p.citadas ?? '', ...segue, ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
     // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
     ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
   const citadas = [...(cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : []), ...doConectorCitado(pedido, todas, nota, p.local ? 5 : 8)];

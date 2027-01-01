@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
-import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, NADA_FEITO, NADA_RODOU, NAO_FIZ, NAO_RODEI, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
+import { depoisDeConferir, disseQueFez, disseQueMudou, disseQueSalvou, nadaFeito, NADA_FEITO, NADA_RODOU, NAO_FIZ, NAO_RODEI, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
 import { ferramentaDoPedido } from '../nucleo/escolha';
 import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
@@ -131,6 +131,14 @@ describe('na conversa', () => {
     passos = [usar('ler'), dizer(claro), dizer('O arquivo ficou como estava.')];
     expect(await falar('revisa o churrasco.txt')).toBe(`${claro}\n\nO arquivo ficou como estava.`);
   });
+  it.each([
+    ['Vou trocar a porta. Deixei pronto. Config ficou assim: porta 8080.', 'no config.json muda a porta pra 8080 e desliga o debug', true],
+    ['Pronto, adicionei a linha.', 'coloca mais um gasto: dia 28', true],
+    ['A porta é a 3000.', 'qual porta está no config.json?', false],
+    ['Abri o contrato: a multa é de 2%.', 'abre o contrato.pdf e resume', false],
+    ['Quer que eu troque só a porta?', 'muda a porta do config.json', false],
+    ['Não mudei: já estava em 8080.', 'muda a porta do config.json pra 8080', false],
+  ])('só leu. Disse que mudou? %s', (r, p, sim) => expect(disseQueMudou(r, p)).toBe(sim));
   it.each([['Salvei em D:\\x\\notas.csv.', true], ['Não salvei nada no arquivo.', false], ['Li o arquivo e está tudo certo.', false], ['Quer que eu salve no arquivo?', false], ['```\nsalvei no arquivo\n```', false]])('disse que salvou? %s', (t, sim) => expect(disseQueSalvou(t, 'revisa')).toBe(sim));
   it('se a ferramenta falha, conta o que houve', async () => {
     passos = [dizer('Pronto, agora estou verde.'), usar('quebrar'), dizer('Não consegui mudar a cor.')];

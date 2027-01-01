@@ -6,7 +6,7 @@ import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
-import { contouQueRodou, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueSalvou, NADA_RODOU, nadaFeito, SO_LEU, SO_LI } from './disseQueFez';
+import { contouQueRodou, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
@@ -890,7 +890,7 @@ export class Assistente {
           fala = '';
           continue;
         }
-        if (dito === null && agiu && !mudou && !turno.solto && !turno.plano && n < passos - 1 && disseQueSalvou(fala, texto)) {
+        if (dito === null && agiu && !mudou && !turno.solto && !turno.plano && n < passos - 1 && (disseQueSalvou(fala, texto) || (turno.lidos.size > 0 && !turno.negadas.length && disseQueMudou(fala, texto)))) {
           conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: SO_LEU });
           soLeu = true;
           dito = fala;
