@@ -39,6 +39,7 @@ import { useSeguir } from './seguir';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { FaixaDaVersao } from './FaixaDaVersao';
+import { FaixaDeFora, useEstouAqui } from './Fora';
 import { Teleprompter } from './Teleprompter';
 import { JanelaDoTeclado, MAC } from './Teclas';
 import { copiarTexto, Texto } from './Texto';
@@ -526,6 +527,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const [reuniaoEscondida, esconderReuniao] = useState(false);
   const tema = retrato?.config.tema ?? 'verde';
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
+  useEstouAqui();
   useEffect(() => { if (retrato) document.title = retrato.config.nome; }, [retrato?.config.nome]);
   const letra = retrato?.config.letra;
   useEffect(() => { if (letra) window.menoliApp?.letra?.(letra); }, [letra]);
@@ -583,7 +585,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          {!retrato.config.primeiraVez && <FaixaDaVersao />}
+          {!retrato.config.primeiraVez && <><FaixaDaVersao /><FaixaDeFora /></>}
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>

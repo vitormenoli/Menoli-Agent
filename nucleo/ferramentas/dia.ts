@@ -5,7 +5,7 @@ import { AVISA_ANTES, avisarQue, extrairQuando, falarAntes, MAIOR_ANTES, falarQu
 import { esquema } from '../esquema';
 import { comAPessoa } from '../objetivos';
 import { limparPontas, normalizar } from '../texto';
-import { novoId, type Compromisso, type Dados, type Lembrete } from '../tipos';
+import { novoId, type Compromisso, type Dados, type Lembrete, type Tarefa } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -17,7 +17,7 @@ const mesmaRaiz = (a: string, b: string): boolean => {
   while (i < a.length && a[i] === b[i]) i++;
   return a === b || (i >= 4 && i >= a.length - 1 && Math.abs(a.length - b.length) <= 2);
 };
-function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oque: string): T {
+export function parecido<T>(lista: T[], texto: (t: T) => string, procurado: string, oque: string): T {
   const alvo = limparPontas(normalizar(procurado));
   const exato = lista.filter((t) => limparPontas(normalizar(texto(t))) === alvo);
   let achados = exato.length ? exato : lista.filter((t) => normalizar(texto(t)).includes(alvo));
@@ -126,8 +126,9 @@ export function ferramentasDoDia(): Ferramenta[] {
       nome: 'criar_tarefa', titulo: 'Criar tarefa', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
       descricao: 'Adiciona uma tarefa à lista de coisas a fazer.',
       parametros: esquema({ texto: { type: 'string', description: 'A tarefa, curta', maxLength: 300 } }, ['texto']),
-      executar: (a, { deposito, agora }) => {
-        const t = { id: novoId(), texto: String(a.texto), feita: false, criadaEm: agora().toISOString() };
+      executar: (a, { deposito, agora, origem, externo }) => {
+        // O texto pode ter saído de um site que a IA leu: ele não trabalha nela sem um clique.
+        const t: Tarefa = { id: novoId(), texto: String(a.texto), feita: false, criadaEm: agora().toISOString(), ...(origem === 'ia' && externo ? { deFora: true as const } : {}) };
         deposito.mudar((d) => d.tarefas.push(t));
         return { texto: `Anotei a tarefa: ${t.texto}.`, desfazer: () => { deposito.mudar((d) => { d.tarefas = d.tarefas.filter((x) => x.id !== t.id); }); return `Tirei a tarefa "${t.texto}".`; } };
       },
@@ -137,7 +138,7 @@ export function ferramentasDoDia(): Ferramenta[] {
       descricao: 'Lista as tarefas que ainda faltam.', parametros: esquema(),
       executar: (_a, { deposito }) => {
         const f = deposito.ler().tarefas.filter((t) => !t.feita);
-        return { texto: f.length ? `Você tem ${plural(f.length, 'tarefa', 'tarefas')}: ${enumerar(f.slice(0, 12).map((t) => t.texto))}.` : 'Nenhuma tarefa pendente.' };
+        return { texto: f.length ? `Você tem ${plural(f.length, 'tarefa', 'tarefas')}: ${enumerar(f.slice(0, 12).map((t) => `${t.texto}${t.adianto?.estado === 'pronto' ? ' (já adiantei)' : ''}`))}.` : 'Nenhuma tarefa pendente.' };
       },
     },
     {

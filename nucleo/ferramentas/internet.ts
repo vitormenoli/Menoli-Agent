@@ -37,7 +37,7 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
   return [
     {
       nome: 'pesquisar_na_web', titulo: 'Pesquisar na web', sai: true, grupo: 'pc', nivel: 'livre', soLeitura: true, pronta,
-      descricao: 'Pesquisa na internet e devolve de 5 a 8 resultados com título, endereço e resumo, para você responder. Use para notícias, preços, versões e tudo que muda ou que você não sabe. Não ponha dados pessoais no termo.',
+      descricao: 'Pesquisa na internet e devolve de 5 a 8 resultados com título, endereço e resumo. Use para notícias, preços, versões e tudo que muda ou que você não sabe. Não ponha dados pessoais no termo.',
       parametros: esquema({ termo: { type: 'string', description: 'O que pesquisar, em poucas palavras', maxLength: 300 } }, ['termo']),
       executar: async (a, ctx) => {
         const termo = linha(String(a.termo), 300);

@@ -7,6 +7,7 @@ import type { Rotina } from '../../nucleo/tipos';
 import { acao, enviar, useEstado } from '../estado';
 import { situacao } from './Equipe';
 import { Icone } from './Icones';
+import { DeixaComigo } from './SuaLista';
 
 const GB = 1024 ** 3;
 const curto = (iso: string) => falarQuando(new Date(iso), new Date());
@@ -80,7 +81,7 @@ export function PainelDia() {
           {tarefas.map((t) => (
             <li key={t.id} className={t.feita ? 'feita' : ''}>
               <button className="marcar" aria-label={t.feita ? `${t.texto}, feita` : `Concluir ${t.texto}`} disabled={t.feita} onClick={() => acao('concluir_tarefa', { texto: t.texto })}>{t.feita && <Icone n="ok" />}</button>
-              <span>{t.texto}</span>
+              <span>{t.texto}</span><DeixaComigo t={t} />
               <button aria-label={`Apagar ${t.texto}`} onClick={() => acao('apagar_tarefa', { texto: t.texto })}><Icone n="fechar" /></button>
             </li>
           ))}

@@ -13,7 +13,7 @@ const COMO_LIGAR = 'A memória do dia está desligada, então não sei quais pro
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const enumerar = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);
 
-export function ferramentasDeDiario(o: { diario: Diario; existe: boolean; ligado(): boolean; /** Algo do PC que vale avisar cedo, como disco cheio. */ alerta(): Promise<string>; /** Falso se o arquivo não mudou. */ salvar(): Promise<boolean> }): Ferramenta[] {
+export function ferramentasDeDiario(o: { diario: Diario; existe: boolean; ligado(): boolean; /** Algo do PC que vale avisar cedo, como disco cheio. */ alerta(): Promise<string>; /** Falso se o arquivo não mudou. */ salvar(): Promise<boolean>; /** O que aconteceu sem ela por perto, em uma linha. */ fora?(agora: Date): string }): Ferramenta[] {
   const { diario } = o;
   /** Dizer "bom dia" duas vezes não repete tudo. */
   let saudou = '';
@@ -107,7 +107,7 @@ export function ferramentasDeDiario(o: { diario: Diario; existe: boolean; ligado
         const l = o.ligado() ? diario.onde(h.getTime(), true) : [];
         const p = l.length ? parou(l, h) : null;
         const alerta = await o.alerta().catch(() => '');
-        const monta = (meio: string) => [`${saudacao(h)}! ${data}`, hoje || 'Nada na agenda, nenhum lembrete e nenhuma tarefa.', meio, avisoDaRonda(deposito.ler().ronda), alerta].filter(Boolean).join('\n');
+        const monta = (meio: string) => [`${saudacao(h)}! ${data}`, hoje || 'Nada na agenda, nenhum lembrete e nenhuma tarefa.', meio, o.fora?.(h) || avisoDaRonda(deposito.ler().ronda), alerta].filter(Boolean).join('\n');
         const curto = p ? `Da última vez você parou ${p.quando}, usando ${p.soProgramas}.` : '';
         return { resumo: 'Bom dia', texto: monta(p && !gravando(deposito.ler()) ? `Da última vez você parou ${p.quando}, em ${p.tela[0]!}.` : curto), paraIa: monta(curto), fala: monta(curto) };
       },

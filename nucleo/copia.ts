@@ -4,6 +4,7 @@ import type { Deposito } from './deposito';
 import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
 import { objetivosDoDisco, type Objetivo } from './objetivos';
 import { rondaDoDisco, type Ronda } from './ronda';
+import { adiantarDoDisco, extrasDaTarefa, type Adiantar } from './adiantar';
 import { cadernosDoDisco, type Caderno } from './cadernos';
 import { paineisDoDisco, type Painel } from './paineis';
 import { lerRotinas } from './rotinas';
@@ -24,6 +25,7 @@ export interface Copia {
   tarefas: Tarefa[]; lembretes: Lembrete[]; compromissos: Compromisso[]; notas: Nota[]; rotinas: Rotina[]; objetivos: Objetivo[]; cadernos: Caderno[]; paineis: Painel[]; desenhos: Desenho[];
   /** Os horários e os assuntos. O que ela achou fica de fora. */
   ronda?: Pick<Ronda, 'ligada' | 'horas' | 'dias' | 'olhar'>;
+  adiantar?: Pick<Adiantar, 'ligado'>;
   memoria: string;
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
@@ -49,7 +51,7 @@ export function montarCopia(deposito: Deposito, versao: string, agora: Date): Co
   const memoria = deposito.lembrancas.todas();
   return {
     menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d), ajustes: gostos(d.config),
-    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, cadernos: d.cadernos, paineis: d.paineis, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), memoria: escreverMemoria(memoria),
+    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, cadernos: d.cadernos, paineis: d.paineis, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), adiantar: { ligado: d.adiantar.ligado }, memoria: escreverMemoria(memoria),
   };
 }
 
@@ -76,14 +78,14 @@ export function lerCopia(texto: string): Copia {
   if (!j || typeof j !== 'object' || j.menoli !== 'backup') throw new CopiaInvalida('Esse arquivo não é um backup do assistente.');
   if (j.formato !== 1) throw new CopiaInvalida('Esse backup é de uma versão mais nova. Atualize o assistente e tente de novo.');
   const partes = {
-    tarefas: lista<Tarefa>(j.tarefas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm, feita: x.feita === true, ...(data(x.feitaEm) ? { feitaEm: x.feitaEm } : {}) } : null)),
+    tarefas: lista<Tarefa>(j.tarefas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm, feita: x.feita === true, ...(data(x.feitaEm) ? { feitaEm: x.feitaEm } : {}), ...extrasDaTarefa(x) } : null)),
     lembretes: lista<Lembrete>(j.lembretes, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.quando) ? { id: x.id, texto: x.texto, quando: x.quando, avisado: x.avisado === true, ...repeticao(x) } : null)),
     compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio, ...(Number.isInteger(x.avisar) && Number(x.avisar) >= 0 && Number(x.avisar) <= MAIOR_ANTES ? { avisar: Number(x.avisar) } : {}), ...(x.avisado === true ? { avisado: true as const } : {}) } : null)),
     notas: lista<Nota>(j.notas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm } : null)),
     rotinas: lerRotinas(j.rotinas),
     objetivos: objetivosDoDisco(j.objetivos),
     cadernos: cadernosDoDisco(j.cadernos), paineis: paineisDoDisco(j.paineis),
-    ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}),
+    ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}), ...(j.adiantar ? { adiantar: { ligado: adiantarDoDisco(j.adiantar).ligado } } : {}),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
   };
   const memoria = lerMemoria(typeof j.memoria === 'string' ? j.memoria : '').slice(0, MAX_ITENS);
@@ -108,6 +110,8 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
   const objetivos = deFora ? c.objetivos.map((o) => ({ ...o, deFora: true as const, ...(o.estado === 'andando' ? { estado: 'pausado' as const } : {}) })) : c.objetivos;
   // O pedido de um bloco da IA roda sozinho: de um arquivo de fora, ele espera a pessoa pedir, e o que já tinha achado não conta.
   const paineis = deFora ? c.paineis.map((p) => ({ ...p, blocos: p.blocos.map((b): Painel['blocos'][number] => (b.fonte.de === 'ia' ? { id: b.id, titulo: b.titulo, fonte: { ...b.fonte, horas: [] } } : b)) })) : c.paineis;
+  // Nem ele trabalha sozinho em uma tarefa que veio de um arquivo.
+  const tarefas = deFora ? c.tarefas.map((t) => ({ ...t, deFora: true as const })) : c.tarefas;
   const memoria = lerMemoria(c.memoria);
   let novos = 0;
   const entrar = <T extends { id: string }>(tem: T[], vem: T[], repetido: (a: T, b: T) => boolean = () => false): T[] => {
@@ -117,7 +121,7 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     return [...tem, ...faltam];
   };
   deposito.mudar((d) => {
-    d.tarefas = entrar(d.tarefas, c.tarefas);
+    d.tarefas = entrar(d.tarefas, tarefas);
     d.lembretes = entrar(d.lembretes, lembretes);
     d.compromissos = entrar(d.compromissos, c.compromissos);
     d.notas = entrar(d.notas, c.notas).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
@@ -128,6 +132,7 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     d.desenhos = entrar(d.desenhos, c.desenhos);
     // De um arquivo de fora ela volta desligada: os assuntos entram em um pedido que roda sozinho.
     if (modo === 'trocar' && c.ronda) d.ronda = { ...d.ronda, ...c.ronda, ...(deFora ? { ligada: false } : {}) };
+    if (modo === 'trocar' && c.adiantar) d.adiantar = { ...d.adiantar, ligado: c.adiantar.ligado && !deFora };
     if (modo === 'trocar') d.config = juntarConfig(juntarConfig(d.config, gostos(configPadrao())), c.ajustes);
   });
   if (modo === 'trocar') { deposito.lembrancas.substituir(memoria); novos += memoria.length; } else novos += deposito.lembrancas.juntar(memoria);
