@@ -2,7 +2,8 @@
 // Uso: node celular/ios/testar.mjs <pasta das fotos>. Antes: montar.sh simulador. A IA é de mentira e roda neste computador.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ate, contagem, conversa, dormir, iaDeMentira, igual, mandarNoPc, verdade } from '../apoio.mjs';
 
@@ -53,13 +54,31 @@ const js = (expressao) => new Promise((ok, nao) => {
 });
 const { pedir, enviar, dizer, respostas, respondeu, pronta, abrirConfiguracoes } = conversa(js);
 
+/** O número do processo diz se é o mesmo Menoli de antes ou se ele abriu do zero. */
+let processo = '';
+const chamar = (...opcoes) => {
+  const saiu = execFileSync('xcrun', ['simctl', 'launch', ...opcoes, eu.udid, APP], { encoding: 'utf8', env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 300_000 });
+  return /: (\d+)/.exec(saiu)?.[1] ?? '';
+};
 const abrir = async () => {
   livre?.destroy(); livre = null;
   abertura++;
-  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 300_000 });
+  processo = chamar('--terminate-running-process');
   await pronta();
 };
-const voltar = () => simctl('launch', eu.udid, APP);
+/** O iPhone pode fechar um aplicativo que está atrás de outro. Aí ele abre do zero, e precisa saber de novo que está em teste. */
+const voltar = async () => {
+  const novo = chamar();
+  if (novo !== processo) {
+    console.log(`      O iPhone tinha fechado o Menoli atrás do outro aplicativo (${processo} virou ${novo}).`);
+    try { console.log(simctl('spawn', eu.udid, 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate', `(process == "runningboardd" OR process == "SpringBoard") AND eventMessage CONTAINS "${processo}" AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "exit")`).split('\n').slice(-12).map((l) => `      ${l.slice(0, 300)}`).join('\n')); } catch { /* sem o registro, fica só o aviso */ }
+    processo = novo;
+  }
+  await pronta();
+};
+/** Fechar para liberar memória é do iPhone. Um relatório de queda quer dizer que o erro é do Menoli. */
+const quedas = () => { const p = join(homedir(), 'Library/Logs/DiagnosticReports'); return existsSync(p) ? readdirSync(p).filter((n) => /^Menoli.*\.ips$/.test(n)) : []; };
+const jaCaiu = quedas();
 const pasta = () => join(simctl('get_app_container', eu.udid, APP, 'data'), 'Library/Application Support/menoli');
 
 // ------------------------------------------------------------ os testes
@@ -152,7 +171,7 @@ await teste('abre um aplicativo pelo nome e conta o estado do iPhone', async () 
   await dormir(1500);
   foto('4-abriu-mapas');
   try { simctl('terminate', eu.udid, 'com.apple.Maps'); } catch { /* já fechou */ }
-  voltar();
+  await voltar();
   await dormir(800);
   await semErros();
 });
@@ -204,6 +223,12 @@ await teste('sem a permissão do microfone ele diz por quê, e não cai', async 
 await teste('conecta no PC e manda nele', () => mandarNoPc(js, conversa(js), '127.0.0.1', foto));
 
 await teste('nenhum erro na página até aqui', semErros);
+
+await teste('o aplicativo não caiu nenhuma vez', async () => {
+  const novas = quedas().filter((n) => !jaCaiu.includes(n));
+  for (const n of novas) console.log(readFileSync(join(homedir(), 'Library/Logs/DiagnosticReports', n), 'utf8').split('\n').slice(0, 120).join('\n'));
+  igual(novas, []);
+});
 
 try { simctl('terminate', eu.udid, APP); } catch { /* já fechou */ }
 posto.close();
