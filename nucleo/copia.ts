@@ -2,6 +2,7 @@ import { MAIOR_ANTES, proximaVez } from './datas';
 import { configPadrao, juntarConfig } from './config';
 import type { Deposito } from './deposito';
 import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
+import { objetivosDoDisco, type Objetivo } from './objetivos';
 import { lerRotinas } from './rotinas';
 import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Tarefa } from './tipos';
 
@@ -9,7 +10,7 @@ import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Taref
  * Backup do que ele aprendeu. Nunca leva chave, medida da voz, pastas liberadas nem permissões: assim o arquivo pode
  * ir para a nuvem da pessoa, e um backup vindo de outro lugar não solta trava nenhuma.
  */
-export interface Contagem { lembrancas: number; criados: number; tarefas: number; lembretes: number; compromissos: number; notas: number; rotinas: number; formas: number }
+export interface Contagem { lembrancas: number; criados: number; tarefas: number; lembretes: number; compromissos: number; notas: number; rotinas: number; objetivos: number; formas: number }
 export interface Copia {
   menoli: 'backup';
   formato: 1;
@@ -17,7 +18,7 @@ export interface Copia {
   criadoEm: string;
   contagem: Contagem;
   ajustes: Record<string, unknown>;
-  tarefas: Tarefa[]; lembretes: Lembrete[]; compromissos: Compromisso[]; notas: Nota[]; rotinas: Rotina[]; desenhos: Desenho[];
+  tarefas: Tarefa[]; lembretes: Lembrete[]; compromissos: Compromisso[]; notas: Nota[]; rotinas: Rotina[]; objetivos: Objetivo[]; desenhos: Desenho[];
   memoria: string;
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
@@ -31,9 +32,9 @@ const gostos = (de: unknown): Record<string, unknown> => {
   return { ...soEstes(c.jeito === 'meu' ? { ...c, jeito: undefined } : c, GOSTOS), ...(c.voz && typeof c.voz === 'object' ? { voz: soEstes(c.voz, GOSTOS_DA_VOZ) } : {}) };
 };
 
-const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembretes' | 'compromissos' | 'notas' | 'rotinas' | 'desenhos'>): Contagem => {
+const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembretes' | 'compromissos' | 'notas' | 'rotinas' | 'objetivos' | 'desenhos'>): Contagem => {
   const criados = memoria.filter((l) => l.tipo === 'arquivo').length;
-  return { lembrancas: memoria.length - criados, criados, tarefas: d.tarefas.length, lembretes: d.lembretes.length, compromissos: d.compromissos.length, notas: d.notas.length, rotinas: d.rotinas.length, formas: d.desenhos.length };
+  return { lembrancas: memoria.length - criados, criados, tarefas: d.tarefas.length, lembretes: d.lembretes.length, compromissos: d.compromissos.length, notas: d.notas.length, rotinas: d.rotinas.length, objetivos: d.objetivos.length, formas: d.desenhos.length };
 };
 
 export function montarCopia(deposito: Deposito, versao: string, agora: Date): Copia {
@@ -41,7 +42,7 @@ export function montarCopia(deposito: Deposito, versao: string, agora: Date): Co
   const memoria = deposito.lembrancas.todas();
   return {
     menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d), ajustes: gostos(d.config),
-    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, desenhos: d.desenhos, memoria: escreverMemoria(memoria),
+    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, desenhos: d.desenhos, memoria: escreverMemoria(memoria),
   };
 }
 
@@ -73,6 +74,7 @@ export function lerCopia(texto: string): Copia {
     compromissos: lista<Compromisso>(j.compromissos, (x) => (id(x.id) && frase(x.titulo, 4000) && data(x.inicio) ? { id: x.id, titulo: x.titulo, inicio: x.inicio, ...(Number.isInteger(x.avisar) && Number(x.avisar) >= 0 && Number(x.avisar) <= MAIOR_ANTES ? { avisar: Number(x.avisar) } : {}), ...(x.avisado === true ? { avisado: true as const } : {}) } : null)),
     notas: lista<Nota>(j.notas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm } : null)),
     rotinas: lerRotinas(j.rotinas),
+    objetivos: objetivosDoDisco(j.objetivos),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
   };
   const memoria = lerMemoria(typeof j.memoria === 'string' ? j.memoria : '').slice(0, MAX_ITENS);
@@ -93,6 +95,8 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     return proxima ? { ...l, quando: proxima.toISOString() } : { ...l, avisado: true };
   });
   const rotinas = deFora ? c.rotinas.map((r) => ({ ...r, daIa: true as const, ...(r.hora || r.gatilho ? { ligada: false } : {}) })) : c.rotinas;
+  // O diário dele entra no pedido de uma IA que trabalha sozinha, e alguém pode ter mexido no arquivo.
+  const objetivos = deFora ? c.objetivos.map((o) => ({ ...o, deFora: true as const, ...(o.estado === 'andando' ? { estado: 'pausado' as const } : {}) })) : c.objetivos;
   const memoria = lerMemoria(c.memoria);
   let novos = 0;
   const entrar = <T extends { id: string }>(tem: T[], vem: T[], repetido: (a: T, b: T) => boolean = () => false): T[] => {
@@ -107,6 +111,7 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     d.compromissos = entrar(d.compromissos, c.compromissos);
     d.notas = entrar(d.notas, c.notas).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
     d.rotinas = lerRotinas(entrar(d.rotinas, rotinas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
+    d.objetivos = objetivosDoDisco(entrar(d.objetivos, objetivos, (a, b) => a.titulo.toLowerCase() === b.titulo.toLowerCase()));
     d.desenhos = entrar(d.desenhos, c.desenhos);
     if (modo === 'trocar') d.config = juntarConfig(juntarConfig(d.config, gostos(configPadrao())), c.ajustes);
   });
@@ -116,6 +121,6 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
 
 const plural = (n: number, um: string, varios: string): string => (n ? `${n} ${n === 1 ? um : varios}` : '');
 export function falarContagem(c: Contagem): string {
-  const l = [plural(c.lembrancas, 'lembrança', 'lembranças'), plural(c.criados, 'arquivo criado', 'arquivos criados'), plural(c.notas, 'nota', 'notas'), plural(c.tarefas, 'tarefa', 'tarefas'), plural(c.lembretes, 'lembrete', 'lembretes'), plural(c.compromissos, 'compromisso', 'compromissos'), plural(c.rotinas, 'rotina', 'rotinas'), plural(c.formas, 'forma', 'formas')].filter(Boolean);
+  const l = [plural(c.lembrancas, 'lembrança', 'lembranças'), plural(c.criados, 'arquivo criado', 'arquivos criados'), plural(c.notas, 'nota', 'notas'), plural(c.tarefas, 'tarefa', 'tarefas'), plural(c.lembretes, 'lembrete', 'lembretes'), plural(c.compromissos, 'compromisso', 'compromissos'), plural(c.rotinas, 'rotina', 'rotinas'), plural(c.objetivos, 'objetivo', 'objetivos'), plural(c.formas, 'forma', 'formas')].filter(Boolean);
   return l.length ? l.join(', ').replace(/, ([^,]*)$/, ' e $1') : 'nada guardado ainda';
 }
