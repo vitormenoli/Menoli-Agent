@@ -81,8 +81,8 @@ export class Espelho<P extends Pagina> {
     this.f.quadro(dados);
   }
 
-  /** Um de cada vez e na ordem. Do mouse andando, só interessa o último lugar. */
-  mexer(p: P, o: Extract<Mexida, { q: 'rato' | 'roda' | 'tecla' | 'texto' }>): Promise<void> {
+  /** Um de cada vez e na ordem. Do mouse andando, só interessa o último lugar. `antes` pode ficar com o gesto para ele. */
+  mexer(p: P, o: Extract<Mexida, { q: 'rato' | 'roda' | 'tecla' | 'texto' }>, antes: () => Promise<boolean>): Promise<void> {
     if (o.q === 'rato' && o.t === 'anda') {
       const esperava = this.andando !== null;
       this.andando = { x: o.x, y: o.y };
@@ -90,6 +90,7 @@ export class Espelho<P extends Pagina> {
       return this.por(async () => { const em = this.andando; this.andando = null; if (em) await this.rato(p, 'mouseMoved', em, 'none', 0); });
     }
     return this.por(async () => {
+      if (await antes()) return;
       if (o.q === 'rato') await this.rato(p, o.t === 'desce' ? 'mousePressed' : 'mouseReleased', o, o.b, o.n);
       else if (o.q === 'roda') await this.f.cdp(p, 'Input.dispatchMouseEvent', { type: 'mouseWheel', ...this.em(p, o), deltaX: o.dx, deltaY: o.dy });
       else if (o.q === 'texto') await this.f.cdp(p, 'Input.insertText', { text: o.texto });

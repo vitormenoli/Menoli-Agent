@@ -469,15 +469,19 @@ export class Navegador {
         return null;
       }
       default: {
-        if (!a || this.vazia(a) || a.erro || this.lista) return null;
-        if (o.q === 'rato' && o.t === 'desce') {
+        if (!a || this.vazia(a) || a.erro) return null;
+        await this.espelho.mexer(a, o, async () => {
+          // Ele pode ter voltado a trabalhar, ou a lista ter aberto, enquanto este gesto esperava a vez.
+          if (this.ehDele || this.lista) return true;
+          if (o.q !== 'rato' || o.t !== 'desce') return false;
           this.deFora = Date.now();
-          if (o.b === 'left') {
-            const em = this.espelho.ponto(a, o), opcoes = await this.dentro<string[] | null>(a, `opcoes(${em.x},${em.y})`).catch(() => null);
-            if (opcoes?.length) { this.lista = { a, ...em, opcoes }; this.contar(); return null; }
-          }
-        }
-        await this.espelho.mexer(a, o);
+          if (o.b !== 'left') return false;
+          const em = this.espelho.ponto(a, o), opcoes = await this.dentro<string[] | null>(a, `opcoes(${em.x},${em.y})`).catch(() => null);
+          if (!opcoes?.length) return false;
+          this.lista = { a, ...em, opcoes };
+          this.contar();
+          return true;
+        });
         return null;
       }
     }

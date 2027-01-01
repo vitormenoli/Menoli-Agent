@@ -18,7 +18,7 @@ function useImagem(tela: React.RefObject<HTMLCanvasElement | null>, pagina: stri
     if (!ligado) return;
     let vale = true;
     definirQuadro((dados) => {
-      void fetch(`data:image/jpeg;base64,${dados}`).then((r) => r.blob()).then(createImageBitmap).then((b) => {
+      void createImageBitmap(new Blob([Uint8Array.from(atob(dados), (x) => x.charCodeAt(0))], { type: 'image/jpeg' })).then((b) => {
         const c = tela.current;
         if (vale && c) {
           if (c.width !== b.width || c.height !== b.height) { c.width = b.width; c.height = b.height; }
