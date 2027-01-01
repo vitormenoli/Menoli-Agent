@@ -74,7 +74,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .topo nav .so-celular { display: none; }
 
 .lado { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
-.painel { background: var(--chapa); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 15px; backdrop-filter: blur(14px); min-height: 0; display: flex; flex-direction: column; flex-shrink: 0; }
+.painel { background: var(--chapa); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 15px; min-height: 0; display: flex; flex-direction: column; flex-shrink: 0; }
 .painel.cresce { flex: 0 1 auto; }
 .painel h2 { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; }
 .painel h2 em { font-style: normal; color: var(--suave); font-weight: 400; }
@@ -210,7 +210,8 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .mic, .enviar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .mic { background: var(--cor); color: var(--sobre); }
 .mic.mutado { background: var(--chapa2); color: var(--ruim); border: 1px solid var(--ruim); }
-.mic.ativo { animation: ouvindo 1.4s infinite; }
+/* Três pulsos ao ligar e um anel parado depois: um pulso sem fim redesenhava a janela inteira a cada volta da tela. */
+.mic.ativo { animation: ouvindo 1.4s 3; box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor) 32%, transparent); }
 @keyframes ouvindo { 0% { box-shadow: 0 0 0 0 var(--cor); } 100% { box-shadow: 0 0 0 13px transparent; } }
 .enviar:not(:disabled) { color: var(--cor); }
 .aviso-voz { justify-self: center; display: flex; align-items: center; gap: 8px; color: var(--aviso); font-size: 14px; background: var(--chapa2); border: 1px solid var(--linha); border-radius: 10px; padding: 6px 8px 6px 14px; }
@@ -240,7 +241,11 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 /* Boa notícia, e não um aviso: usa a cor dele. */
 .sem-censura.versao-nova { border-color: var(--cor); } .sem-censura.versao-nova b { color: var(--cor); }
 .versao-nova a { flex: none; padding: 6px 12px; border: 1px solid var(--linha2); border-radius: 9px; color: var(--texto); text-decoration: none; } .versao-nova a:hover { border-color: var(--cor); } .versao-nova a.principal { background: var(--cor); border-color: var(--cor); color: var(--sobre); font-weight: 600; }
-.versao-nova button { flex: none; display: grid; place-items: center; padding: 6px !important; border-color: transparent !important; }
+.sem-censura.versao-nova { max-width: min(100vw - 32px, 700px); flex-wrap: wrap; gap: 6px 12px; } .sem-censura.versao-nova span { flex: 0 1 auto; white-space: normal; } .versao-nova div { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.versao-nova button { flex: none; } .sem-censura.versao-nova button:hover { border-color: var(--cor); }
+.sem-censura.versao-nova button.principal { background: var(--cor); border-color: var(--cor); color: var(--sobre); font-weight: 600; }
+.sem-censura.versao-nova button.so-icone { display: grid; place-items: center; padding: 6px; border-color: transparent; }
+.versao-nova progress { width: 120px; height: 6px; accent-color: var(--cor); }
 .sem-censura button { border: 1px solid var(--linha2); border-radius: 9px; padding: 6px 12px; color: var(--texto); } .sem-censura button:hover { border-color: var(--aviso); }
 .faixa-demo { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12.5px; color: var(--suave); }
 
@@ -267,7 +272,7 @@ dialog.veu { width: 100%; max-width: none; height: 100dvh; max-height: none; mar
 .confirmar pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--fundo); border-radius: 10px; padding: 12px 14px; margin: 14px 0 18px; max-height: 40vh; overflow: auto; }
 .confirmar .sempre { display: grid; justify-items: start; gap: 6px; margin: -4px 0 18px; } .confirmar .sempre small { color: var(--suave); overflow-wrap: anywhere; }
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
-.prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo 120s linear forwards; }
+.prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo linear forwards; }
 @keyframes prazo { to { transform: scaleX(0); } }
 .confirmar button, .primeira footer button, .miolo button:not([role]):not(.link):not(nav *):not(header *):not(li *):not(.acoes *):not(.lista-prov *), .detalhe button:not([role]) { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; white-space: nowrap; }
 .confirmar button:hover, .miolo button:not([role]):not(.link):hover:not(:disabled) { border-color: var(--cor); }

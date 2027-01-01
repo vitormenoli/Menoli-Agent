@@ -10,6 +10,8 @@ export interface Computador {
   abrirEndereco(url: string): Promise<void> | void;
   /** Devolve o nome do programa aberto. */
   abrirPrograma(nome: string): Promise<string>;
+  /** Abre só se houver um programa com este nome exato. */
+  abrirInstalado?(nome: string): Promise<string | null>;
   estado(): Promise<EstadoPc>;
 }
 
@@ -51,6 +53,9 @@ export function foiDito(texto: string, pedido: string): boolean {
   return quer.length > 0 && quer.every((p) => dito.has(p));
 }
 
+const TEM_PROGRAMA: ReadonlySet<string> = new Set(['spotify', 'whatsapp', 'claude', 'chatgpt', 'netflix', 'youtube', 'instagram', 'tiktok', 'twitch', 'reddit']);
+export const PEDE_SITE = /\b(?:sites?|paginas?|n[ao] (?:internet|web|navegador|chrome|edge|firefox|brave|opera))\b/;
+
 /** Só avisa quando falta pouco de verdade. */
 export function discoCheio(e: EstadoPc): string {
   const cheios = e.discos.filter((d) => d.total > 32 * 1024 ** 3 && d.livre < Math.min(20 * 1024 ** 3, d.total * 0.05));
@@ -85,12 +90,15 @@ export function ferramentasDoPc(pc: Computador): Ferramenta[] {
     },
     {
       nome: 'abrir_site', titulo: 'Abrir site conhecido', sai: true, grupo: 'pc', nivel: 'livre',
-      descricao: `Abre um destes sites no navegador: ${Object.keys(SITES).join(', ')}.`,
+      descricao: `Abre um destes, no programa se ele estiver instalado: ${Object.keys(SITES).join(', ')}.`,
       parametros: esquema({ site: { type: 'string', description: 'Nome do site', maxLength: 60 } }, ['site']),
       liberada: (a, _config, { pedido }) => foiDito(String(a.site), pedido),
-      executar: async (a) => {
+      executar: async (a, { pedido }) => {
         const nome = normalizar(String(a.site));
         if (!Object.hasOwn(SITES, nome)) throw new ErroFerramenta('Esse site não está na lista dos conhecidos. Use o endereço completo.');
+        // "Abre o Spotify" é o programa, para quem tem. "Abre o site do Spotify" é o site.
+        const instalado = TEM_PROGRAMA.has(nome) && !PEDE_SITE.test(normalizar(pedido ?? '')) ? await pc.abrirInstalado?.(nome).catch(() => null) : null;
+        if (instalado) return { texto: `Abrindo ${instalado}.` };
         await pc.abrirEndereco(SITES[nome]!);
         return { texto: `Abrindo ${String(a.site)}.` };
       },

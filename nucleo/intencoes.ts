@@ -464,13 +464,15 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     // Sem horário a ferramenta pergunta quando: não adianta chutar.
     return { acao: 'criar_lembrete', args: { texto: o || 'Lembrete', ...(q ? { quando: q.quando.toISOString() } : {}), ...(q?.repetir ? { repetir: q.repetir } : {}), ...(vezes ? { cada: vezes.cada } : {}), ...(vezes?.entre ? { entre: vezes.entre.join('-') } : {}) } };
   }
-  if (/\b(?:meus|quais|listar?|mostra)\b.*\blembretes\b/.test(n)) return { acao: 'listar_lembretes', args: {} };
+  // "Faz uma lista de tarefas para a mudança" é para a IA escrever, e não para ler as que já existem.
+  const fazLista = /\b(?:cri[ae]r?|faz|faca|fazer|mont[ae]r?|ger[ae]r?|prepar[ae]r?|escrev[ae]r?) (?:uma |a |outra |minha )?(?:nova )?lista\b/.test(n);
+  if (!fazLista && /\b(?:meus|quais|listar?|mostra)\b.*\blembretes\b/.test(n)) return { acao: 'listar_lembretes', args: {} };
 
   const feita = depois(/^(?:conclui(?:r)?|termin(?:ei|ar)|marca(?:r)?(?: como)? (?:feita|concluida)|risca(?:r)?|ja fiz)\b(?: a)?(?: tarefa)?(?: de)?/);
   if (feita) return { acao: 'concluir_tarefa', args: { texto: feita } };
   const tarefa = depois(/^(?:cri[ae]|adicion[ae]|anot[ae]|coloc[ae]|bot[ae]|nova)(?: (?:uma|a|na lista))?(?: nova)? tarefas?\b(?: (?:de|para|pra))?/);
   if (tarefa) return { acao: 'criar_tarefa', args: { texto: tarefa } };
-  if (/\b(?:minhas|quais|listar?|mostra)\b.*\btarefas\b|\bo que falta fazer\b/.test(n)) return { acao: 'listar_tarefas', args: {} };
+  if (!fazLista && /\b(?:minhas|quais|listar?|mostra)\b.*\btarefas\b|\bo que falta fazer\b/.test(n)) return { acao: 'listar_tarefas', args: {} };
   if (/\b(?:minhas|quais|listar?|mostra|le)\b.*\bnotas\b/.test(n)) return { acao: 'ler_notas', args: {} };
   const nota = depois(/^(?:anot[ae](?: ai| isso)?|tom[ae] nota|escrev[ae] uma nota)\b(?: (?:pra|para) (?:mim|gente|a gente|nos)\b)?(?: que\b| de\b)?/);
   if (nota) return { acao: 'anotar', args: { texto: nota } };
@@ -500,7 +502,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (aberto && !new RegExp(` (?:e|depois) (?:depois )?${VERBO_JANELA}[a-z]* `).test(`${normalizar(aberto)} `)) {
     // O espaço depois do artigo é obrigatório: sem ele, "OBS" virava "BS" e "aí" virava "í".
     const alvo = limparPontas(aberto.replace(/^(?:(?:o|a|os|as)\s+)?(?:(?:meu|minha)\s+)?(?:(?:site|programa|aplicativo|app)\s+(?:d[oa]\s+)?)?/i, ''));
-    const chave = normalizar(alvo);
+    const chave = normalizar(alvo).replace(/ (?:no navegador|na (?:internet|web))$/, '');
     if (Object.hasOwn(SITES, chave)) return { acao: 'abrir_site', args: { site: chave } };
     if (alvo) return { acao: 'abrir_programa', args: { nome: alvo } };
   }
@@ -530,11 +532,13 @@ function itensDaLista(entrada: string): Pedido[] | null {
   const texto = limparPontas(entrada.normalize('NFC'));
   const n = normalizar(texto);
   if (/\b(?:arquivo|pasta|planilha|excel|word|pdf|txt|documento|notion|e me|depois|lembr\w+|avis\w+)\b|[.?!;\n]/.test(n)) return null;
-  const nova = /^(?:cri[ae]|faz|faca|mont[ae]) (?:uma |a |minha )?lista de (compras|tarefas)(?: com| de)?:? /.exec(n);
+  const nova = /^(?:cri[ae]|faz|faca|mont[ae]) (?:uma |a |minha )?lista de (compras|tarefas)(?: com|:|,) /.exec(n);
   const poe = nova ? null : /^(?:coloc[ae]|coloque|adicion[ae]|bot[ae]|poe|inclui|inclua|acrescent[ae]) (.+) n?a (?:minha )?lista de (compras|tarefas)$/.exec(n);
   const ditos = nova ? texto.slice(nova[0].length) : poe ? texto.slice(n.indexOf(poe[1]!, poe[0].indexOf(' ')), n.indexOf(poe[1]!, poe[0].indexOf(' ')) + poe[1]!.length) : '';
   if (!ditos) return null;
   const compras = (nova?.[1] ?? poe?.[2]) === 'compras';
+  // "Com o que falta para um bolo", "com ideias de presente": quem escolhe os itens é a IA.
+  if (/\b(?:tudo|o que|ingredientes?|itens|coisas|produtos|ideias|sugest\w+|exemplos?|passos|etapas)\b/.test(normalizar(ditos)) || (compras && /\b(?:para|pra|pro) (?:um|uma|o|a|fazer|\d)\b/.test(normalizar(ditos)))) return null;
   // "Ligar pro João e Maria" é uma tarefa só. "Comprar pilha e ligar pro contador" são duas.
   const itens = ditos.split(compras ? /\s*,\s*(?:e\s+)?|\s+e\s+/ : /\s*,\s*(?:e\s+)?|\s+e\s+(?=\p{L}+[aei]r\s)/u).map((x) => limparPontas(x)).filter(Boolean);
   if (!itens.length || itens.length > MAX_ITENS) return null;

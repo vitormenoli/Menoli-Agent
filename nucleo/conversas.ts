@@ -8,7 +8,7 @@ import { ehIdDeProjeto } from './projetos';
 import { normalizar } from './texto';
 
 /** Uma fala como a tela mostra. O que a pessoa colou, as imagens e as miniaturas não ficam guardados: só a conta de quantos eram. */
-export interface FalaGuardada { de: 'voce' | 'assistente'; texto: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[]; /** Como a lista de etapas ficou no fim deste pedido. */ etapas?: Etapa[]; /** Não foi a pessoa que falou: um agente com este nome terminou o que ela pediu. A resposta é o relatório dele. */ agente?: string }
+export interface FalaGuardada { /** Qual pedido é, só na fala da pessoa. A resposta é sempre a seguinte. */ id?: string; de: 'voce' | 'assistente'; texto: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[]; /** Como a lista de etapas ficou no fim deste pedido. */ etapas?: Etapa[]; /** Não foi a pessoa que falou: um agente com este nome terminou o que ela pediu. A resposta é o relatório dele. */ agente?: string }
 
 export interface ConversaGuardada {
   id: string;
@@ -24,6 +24,8 @@ export interface ConversaGuardada {
   pasta?: string;
   /** Só existe na memória, e nunca chega ao disco. */
   temporaria?: true;
+  /** Acabou de sair de outra conversa: o próximo pedido dá o nome, para as duas não ficarem iguais na lista. */
+  ramo?: true;
   criadaEm: string;
   mudadaEm: string;
   falas: FalaGuardada[];
@@ -43,6 +45,7 @@ export interface Prateleira {
 const MAX_FALAS = 400;
 const MAX_FALA = 60_000;
 const MAX_TITULO = 60;
+const OUTRO_RUMO = / \(outro rumo\)$/;
 /** Quantos arquivos ler ao mesmo tempo. */
 const JUNTOS = 16;
 const ID = /^\d{8}-\d{6}-[a-z0-9]{4}$/;
@@ -70,11 +73,12 @@ export function lerConversa(cru: string, id: string): ConversaGuardada | null {
   let j: Partial<ConversaGuardada>;
   try { j = JSON.parse(cru) as Partial<ConversaGuardada>; } catch { return null; }
   if (!j || typeof j !== 'object' || !Array.isArray(j.falas)) return null;
-  const falas = j.falas.slice(0, MAX_FALAS + 2).flatMap((f): FalaGuardada[] => {
+  const falas = j.falas.slice(0, MAX_FALAS + 2).flatMap((f, i): FalaGuardada[] => {
     if (!f || (f.de !== 'voce' && f.de !== 'assistente') || typeof f.texto !== 'string') return [];
     const fontes = (Array.isArray(f.fontes) ? f.fontes : []).slice(0, 8).filter((x) => typeof x?.titulo === 'string' && /^https?:\/\//.test(String(x.endereco))).map((x) => ({ titulo: x.titulo.slice(0, 200), endereco: x.endereco.slice(0, 2000) }));
     const etapas = f.de === 'assistente' ? conferirEtapas(f.etapas) : [];
-    return [{ de: f.de, texto: f.texto.slice(0, MAX_FALA), quando: data(f.quando), ...(f.de === 'voce' && frase(f.agente, 60) ? { agente: frase(f.agente, 60) } : {}), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}), ...(etapas.length ? { etapas } : {}) }];
+    // As conversas de antes não tinham o nome de cada pedido.
+    return [{ ...(f.de === 'voce' ? { id: frase(f.id, 64) || `n${i}` } : {}), de: f.de, texto: f.texto.slice(0, MAX_FALA), quando: data(f.quando), ...(f.de === 'voce' && frase(f.agente, 60) ? { agente: frase(f.agente, 60) } : {}), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}), ...(etapas.length ? { etapas } : {}) }];
   });
   if (!falas.length) return null;
   const mudadaEm = data(j.mudadaEm) || falas.at(-1)!.quando || new Date(0).toISOString();
@@ -107,7 +111,7 @@ function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; po
   return { trecho: `${onde > 0 ? '…' : ''}${pedaco}${onde + 140 < cru.length ? '…' : ''}`, pontos };
 }
 
-export interface Par { voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
+export interface Par { /** O mesmo nome que o pedido tem na tela. */ id?: string; voce: string; assistente: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
 
 /** O que as conversas abertas ao mesmo tempo dividem: a lista e a vez de mexer no disco. */
 interface Comum { eventos: Eventos<{ mudou: null }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
@@ -128,6 +132,8 @@ export class Conversas {
 
   /** A conversa de agora, com o que já foi dito. Nula quando ela ainda não começou. */
   get aberta(): Readonly<ConversaGuardada> | null { return this.atual; }
+  /** A conversa de agora está no histórico? */
+  get guardada(): boolean { return this.atual !== null && !this.atual.temporaria && this.ligado(); }
 
   private naVez<T>(fn: () => Promise<T>): Promise<T> { const p = this.comum.fila.then(fn, fn); this.comum.fila = p.catch(() => undefined); return p; }
   /** Espera o que ainda está indo para o disco. */
@@ -151,12 +157,13 @@ export class Conversas {
     }
     const c = this.atual!;
     c.falas.push(
-      { de: 'voce', texto: tirarChaves(p.voce).slice(0, MAX_FALA), quando, ...(p.agente ? { agente: p.agente } : {}), ...(p.colados ? { colados: p.colados } : {}), ...(p.imagens ? { imagens: p.imagens } : {}) },
+      { id: p.id ?? crypto.randomUUID(), de: 'voce', texto: tirarChaves(p.voce).slice(0, MAX_FALA), quando, ...(p.agente ? { agente: p.agente } : {}), ...(p.colados ? { colados: p.colados } : {}), ...(p.imagens ? { imagens: p.imagens } : {}) },
       { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}), ...(p.etapas?.length ? { etapas: [...p.etapas] } : {}) },
     );
     c.mudadaEm = quando;
     if (p.externo) c.externo = true;
     if (p.projeto) c.projeto = p.projeto;
+    if (c.ramo && !p.agente) { delete c.ramo; if (p.voce.trim().split(/\s+/).length > 2) c.titulo = tituloDe(c.falas.slice(-2)); }
     if (!c.renomeada && c.falas.length <= 6) c.titulo = tituloDe(c.falas);
     if (this.ligado()) this.gravar(c);
     this.eventos.emitir('mudou', null);
@@ -171,6 +178,25 @@ export class Conversas {
     c.falas.splice(onde, 2);
     if (!c.falas.length) { this.atual = null; void this.sumir(c.id); } else if (this.ligado()) this.gravar(c);
     this.eventos.emitir('mudou', null);
+  }
+
+  /**
+   * Abre uma cópia desta conversa até aquele pedido, com a resposta dele, ou sem ele quando é para pedir de outro jeito.
+   * A de agora continua no histórico como está. Nulo quando o pedido não está nela, e vazio quando não sobra nada antes dele.
+   */
+  ramificar(pedido: string, semEle: boolean): string | null {
+    const c = this.atual;
+    const onde = c?.falas.findIndex((f) => f.de === 'voce' && f.id === pedido) ?? -1;
+    if (!c || onde < 0) return null;
+    const falas = structuredClone(c.falas.slice(0, semEle ? onde : onde + 2));
+    if (!falas.length) return '';
+    const agora = new Date();
+    const { fixa: _, ...resto } = c;
+    const nova: ConversaGuardada = { ...resto, id: novoIdDeConversa(agora), titulo: `${c.titulo.replace(OUTRO_RUMO, '').slice(0, 100)} (outro rumo)`, renomeada: true, ramo: true, criadaEm: agora.toISOString(), mudadaEm: agora.toISOString(), falas };
+    this.atual = nova;
+    if (this.ligado()) this.gravar(nova);
+    this.eventos.emitir('mudou', null);
+    return nova.id;
   }
 
   private gravar(c: ConversaGuardada): void {
@@ -249,11 +275,14 @@ export class Conversas {
   /** Volta para uma conversa guardada: o que for dito daqui para a frente entra nela. */
   async abrir(id: string): Promise<Readonly<ConversaGuardada> | null> {
     const c = await this.ler(id);
-    if (!c) return null;
-    this.atual = c;
+    if (c) this.seguir(c);
+    return c;
+  }
+  /** O mesmo, com a conversa que `ver` acabou de trazer. Com o histórico desligado ela só existe na memória, e não dá para ler de novo. */
+  seguir(c: Readonly<ConversaGuardada>): void {
+    this.atual = c as ConversaGuardada;
     this.semRasto = c.temporaria === true;
     this.eventos.emitir('mudou', null);
-    return c;
   }
 
   private async mexer(id: string, fn: (c: ConversaGuardada) => void): Promise<boolean> {

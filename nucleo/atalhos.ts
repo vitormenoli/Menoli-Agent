@@ -29,6 +29,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
   const mudou = r.atividades?.find((a) => a.dif && a.podeDesfazer && a.pedido)?.pedido;
   const lista: Atalho[] = [
     { id: 'planejar', dica: 'Só o plano, sem mexer em nada', faz: { tipo: 'escrever', texto: '/planejar ' } },
+    { id: 'meta', dica: 'Trabalho até conseguir, conferindo a cada volta', faz: { tipo: 'escrever', texto: '/meta ' } },
     { id: 'pensar', dica: 'Pensa com calma antes de responder', faz: { tipo: 'escrever', texto: '/pensar ' } },
     { id: 'pesquisar', dica: 'Lê várias páginas e escreve um relatório com as fontes', faz: { tipo: 'escrever', texto: 'Pesquisa a fundo sobre ' } },
     { id: 'nova', dica: 'Começa outra conversa', faz: { tipo: 'nova' } },

@@ -8,7 +8,7 @@ import { Paginas } from './Previa';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { Voltar } from './Voltar';
 import { VerMudancas } from './Mudancas';
-import { aprovarPlano, conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
+import { aprovarPlano, continuarDaqui, conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
 import { Icone } from './Icones';
 import { Etapas, Fontes, Fotos, Janela, Opinioes } from './Pecas';
 import { FichaDoProjeto, ProjetosNaLista, type EmEdicao } from './Projetos';
@@ -94,7 +94,7 @@ export function Temporaria() {
 }
 
 /** Uma fala da tela. Só redesenha quando ela mesma muda: a conversa pode ter centenas. */
-const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, paginas, andando, acoes }: { f: Fala; nome: string; fontes: Fonte[] | undefined; fotos: Foto[] | undefined; opinioes: Opiniao[] | undefined; etapas: Etapa[] | undefined; paginas: Previa[] | undefined; andando: boolean; /** O que dá para fazer com o último pedido. */ acoes: '' | 'corrigir' | 'refazer' }) {
+const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, paginas, andando, acoes }: { f: Fala; nome: string; fontes: Fonte[] | undefined; fotos: Foto[] | undefined; opinioes: Opiniao[] | undefined; etapas: Etapa[] | undefined; paginas: Previa[] | undefined; andando: boolean; /** O que dá para fazer com esta fala. `daqui`: ela não é a última, então a conversa se divide. */ acoes: '' | 'corrigir' | 'refazer' | 'daqui' }) {
   const [copiado, setCopiado] = useState(false);
   const copiar = () => {
     if (!copiarTexto(f.texto)) return recado('Não copiei', 'Selecione o texto e use Ctrl+C.', 'erro');
@@ -113,6 +113,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       {f.pronta && <span className="acoes">
         {f.texto && <button onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button>}
         {acoes === 'corrigir' && <button title="Volta para o campo, e a resposta sai da conversa" onClick={() => refazer(true)}>Corrigir</button>}
+        {acoes === 'daqui' && f.texto && <button title={f.de === 'voce' ? 'Abre uma cópia da conversa até aqui, com este pedido no campo para você mudar. A inteira continua no histórico' : 'Abre uma cópia da conversa até esta resposta. A inteira continua no histórico'} onClick={() => continuarDaqui(f)}>{f.de === 'voce' ? 'Pedir de outro jeito' : 'Continuar daqui'}</button>}
         {acoes === 'refazer' && f.plano && <button title={f.plano === 'revisao' ? 'Eu arrumo o que apontei' : 'Eu começo a fazer o que está no plano'} onClick={() => aprovarPlano(f.plano)}>{f.plano === 'revisao' ? 'Corrigir o código' : 'Pode fazer'}</button>}
         {acoes === 'refazer' && <button title="Manda o último pedido de novo" onClick={() => refazer(false)}>Refazer</button>}
         {f.de === 'assistente' && <><VerMudancas id={f.id} /><Voltar id={f.id} /></>}
@@ -134,16 +135,18 @@ function Atual() {
   // Com o celular mandando no PC, a conversa é de lá, e não dá para voltar um pedido daqui.
   const minha = useEstado((s) => s.retrato?.meuPc?.conversando !== true);
   const livre = useEstado((s) => s.servidor === 'dormindo' && s.aoVivo === null);
+  const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
   const fim = useRef<HTMLDivElement>(null);
   // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
   useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length, falas[0]?.id]);
   const u = minha && livre ? ultimoPedido(falas) : null;
   const ultima = falas.at(-1);
+  const ateAqui = u && !semCensura ? falas.indexOf(u.fala) : 0;
   return (
     <div className="rolar conversa">
       {!falas.length && <p className="nada">{temporaria ? 'Esta conversa é temporária: ela não entra no histórico, a memória fica de fora, e tudo some quando você começar outra.' : 'O que vocês conversarem aparece aqui.'}</p>}
-      {falas.map((f) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
-        acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : ''} />)}
+      {falas.map((f, i) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
+        acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : f.pronta && i < ateAqui ? 'daqui' : ''} />)}
       <div ref={fim} />
     </div>
   );

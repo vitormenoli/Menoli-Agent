@@ -63,7 +63,7 @@ export function nadaFeito(certa: string | undefined, afirmou = false): string {
 }
 export const NAO_FIZ = 'Corrigindo: eu ainda não fiz isso. Peça de novo, dizendo só o que mudar.';
 
-const AFIRMOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:${FEITOS})\\b[^.!?\\n]{0,60}\\b(?:tarefas?|lembretes?|compromissos?|agenda|rotinas?|lista|arquivos?|pastas?|notas?)\\b`);
+const AFIRMOU = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:${FEITOS})\\b[^.!?\\n]{0,60}\\b(?:tarefas?|lembretes?|compromissos?|agenda|rotinas?|(?:n?a|sua) lista|lista de (?:compras|tarefas)|arquivos?|pastas?|notas?)\\b`);
 /** "Marquei a tarefa como feita" fala de uma coisa do app, e sem ferramenta é mentira. "Anotei mentalmente" não é. */
 export const afirmouQueFez = (resposta: string): boolean => AFIRMOU.test(normalizar(resposta));
 

@@ -3,6 +3,8 @@ let janela = true;
 let longe = false;
 /** Faz tempo que ninguém toca no computador, ou ele está bloqueado. */
 export const ninguemPorPerto = (): boolean => longe;
+/** A janela está à vista, mas a pessoa está trabalhando em outro programa. */
+export const emOutroPrograma = (): boolean => !document.hasFocus();
 const avisar = new Set<() => void>();
 
 export const telaVisivel = (): boolean => janela && !document.hidden;

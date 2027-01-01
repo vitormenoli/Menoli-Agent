@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, powerSaveBlocker, session, shell, systemPreferences, Tray, utilityProcess, type UtilityProcess } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,6 +13,7 @@ import { CameraDaMao } from './mao';
 import { Mini } from './mini';
 import { MinhaJanela } from './minhaJanela';
 import { Registro } from './registro';
+import { comoAtualiza, ehAtualizacao, instalador, type EsteAplicativo } from './atualizar';
 import { FotoDaWebcam } from './webcam';
 import { Maozinha } from './maozinha';
 
@@ -40,6 +41,9 @@ let avisouBandeja = false;
 /** O que a página contou sobre o microfone. */
 let escuta = { ouvindo: false, pode: false, mutado: false };
 let vendoTela = false;
+const este: EsteAplicativo = { plataforma: process.platform, empacotado: app.isPackaged, programa: process.execPath, appImage: process.env.APPIMAGE };
+/** O que fazer depois de fechar tudo: instalar a versão nova e abrir de novo. */
+let depois: (() => Promise<void>) | null = null;
 const avisos = new AvisosDoSistema({ grande: () => janela, respostaAVista: () => barra?.aVista === true || mini?.aVista === true, mostrar: () => mostrar() });
 const minha = new MinhaJanela({ janela: () => janela, mostrar: () => mostrar(), guardada: () => mini !== null && mini.modo !== 'grande', miniOutroMonitor: () => mini?.outroMonitor() ?? false });
 /** O som do PC só é entregue uma vez por clique em Começar, na reunião ou na legenda. Fora disso, é negado. */
@@ -163,10 +167,18 @@ async function iniciar(): Promise<void> {
   notarSeSaiu();
 }
 
+/** Enquanto ele trabalha, o PC não entra em suspensão sozinho. A tela pode apagar, e fechar a tampa continua valendo. */
+let sono = -1;
+function segurarOSono(sim: boolean): void {
+  if (sim === sono >= 0) return;
+  if (sim) sono = powerSaveBlocker.start('prevent-app-suspension');
+  else { powerSaveBlocker.stop(sono); sono = -1; }
+}
+
 function ligarServidor(): Promise<string> {
   return new Promise((ok, falha) => {
     let pronto = false;
-    const p = utilityProcess.fork(join(raiz, 'dist-servidor', 'index.js'), [], { serviceName: 'Menoli', stdio: ['ignore', teste ? 'inherit' : 'ignore', 'pipe'], cwd: app.getPath('home') });
+    const p = utilityProcess.fork(join(raiz, 'dist-servidor', 'index.js'), [], { serviceName: 'Menoli', stdio: ['ignore', teste ? 'inherit' : 'ignore', 'pipe'], cwd: app.getPath('home'), env: { ...process.env, MENOLI_ATUALIZA: comoAtualiza(este) ?? '' } });
     servidor = p;
     p.stderr?.setEncoding('utf8');
     p.stderr?.on('data', (t: string) => { registro.receber(t); if (teste) process.stderr.write(t); });
@@ -181,7 +193,14 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'teclas') valerTeclas(m.m as ConfigTeclas);
       else if (m.tipo === 'teclas-livres') p.postMessage({ tipo: 'teclas-livres', n: m.n, sim: livres(String(m.m)) });
       else if (m.tipo === 'barra') barra?.abrir();
+      else if (m.tipo === 'acordado') segurarOSono(m.sim === true);
       else if (m.tipo === 'notificar') avisos.receber(m.m);
+      else if (m.tipo === 'instalar') {
+        const arquivo = String(m.m), pasta = join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'atualizacao');
+        if (!comoAtualiza(este) || !ehAtualizacao(arquivo, pasta, process.platform)) return;
+        depois = instalador(arquivo, este, { abrir: (c) => shell.openPath(c), reabrir: (programa) => app.relaunch({ execPath: programa, args: [] }) });
+        void encerrar();
+      }
       else if (m.tipo === 'pdf') void imprimir(String(m.m)).then((pdf) => p.postMessage({ tipo: 'pdf-pronto', n: m.n, m: pdf }));
       else if (m.tipo === 'copiar-imagem') {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
@@ -198,6 +217,7 @@ function ligarServidor(): Promise<string> {
     });
     p.on('exit', (codigo) => {
       servidor = null;
+      segurarOSono(false);
       mao?.fechar();
       webcam?.fechar();
       maozinha?.fechar();
@@ -388,6 +408,7 @@ async function encerrar(): Promise<void> {
   webcam?.fechar();
   maozinha?.fechar();
   bandeja?.destroy();
+  await depois?.().catch((e: unknown) => registro.anotar(`[aplicativo] A atualização não entrou: ${e instanceof Error ? e.message : 'erro desconhecido'}`));
   app.exit(0);
 }
 

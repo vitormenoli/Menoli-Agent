@@ -264,6 +264,9 @@ describe('abrir sem dizer o quê', () => {
 });
 
 describe('lista de compras e de tarefas', () => {
+  it('uma lista que a IA precisa pensar não vira tarefa', () => {
+    for (const t of ['faz uma lista de tarefas para organizar uma festa', 'monta uma lista de tarefas com as etapas da mudança', 'faz uma lista de tarefas do projeto']) expect(interpretarVarios(t, new Date(2026, 11, 30, 10)), t).toBeNull();
+  });
   const agora = new Date(2026, 11, 30, 10, 0);
   const itens = (t: string) => interpretarVarios(t, agora)?.map((p) => (p.acao === 'criar_tarefa' ? p.args.texto : p.acao)) ?? null;
   it.each([
@@ -274,6 +277,6 @@ describe('lista de compras e de tarefas', () => {
   ])('%s', (t, sim) => expect(itens(t)).toEqual(sim));
   it('"não esquece que" com data é da agenda, e não da memória', () => expect(interpretarVarios('não esquece que amanhã tem dentista às 15h', agora)).toBe(null));
   it('com arquivo, ou outro pedido junto, não é com a regra', () => {
-    for (const t of ['cria uma lista de compras com arroz e café em um arquivo txt', 'cria uma lista de compras com arroz e me avisa amanhã', 'cria uma lista de compras']) expect(itens(t)?.some((x) => String(x).startsWith('Comprar')) ?? false, t).toBe(false);
+    for (const t of ['cria uma lista de compras com arroz e café em um arquivo txt', 'cria uma lista de compras com arroz e me avisa amanhã', 'cria uma lista de compras', 'cria uma lista de compras para um churrasco de 10 pessoas', 'cria uma lista de compras com o que falta para um bolo', 'faz uma lista de compras com ingredientes de lasanha', 'cria uma lista de compras com carne e pão para um churrasco']) expect(itens(t)?.some((x) => String(x).startsWith('Comprar')) ?? false, t).toBe(false);
   });
 });

@@ -238,6 +238,55 @@ describe('com o assistente', () => {
     expect(conversas.aberta!.falas.filter((f) => f.de === 'voce').map((f) => f.texto)).toEqual(['primeiro pedido de todos', 'segundo pedido certo']);
   });
 
+  it('continuar de um pedido antigo abre uma cópia até ele, e a inteira continua guardada', async () => {
+    for (const [id, t] of [['1', 'primeiro pedido de todos'], ['2', 'segundo pedido da fila'], ['3', 'terceiro pedido, o errado']]) await a.falar(id!, t!);
+    const inteira = conversas.aberta!.id;
+    const minhas = async (id: string) => (await conversas.ver(id))!.falas.filter((f) => f.de === 'voce').map((f) => f.texto);
+    // "Pedir de outro jeito" no segundo: ele sai da cópia, e a IA também esquece o que veio depois.
+    await tela({ tipo: 'conversa', fazer: 'continuar_de', id: '2', semEle: true });
+    const copia = conversas.aberta!;
+    expect(copia.id).not.toBe(inteira);
+    expect(copia.titulo).toBe('Primeiro pedido de todos (outro rumo)');
+    expect(saidas.findLast((s) => s.tipo === 'conversa_aberta')).toMatchObject({ falas: [{ id: '1', texto: 'primeiro pedido de todos' }, {}] });
+    await a.falar('4', 'segundo pedido de outro jeito');
+    expect(lidas()).toContain('primeiro pedido');
+    expect(lidas()).not.toMatch(/da fila|errado/);
+    expect(conversas.aberta!.titulo).toBe('Segundo pedido de outro jeito');
+    expect(await minhas(copia.id)).toEqual(['primeiro pedido de todos', 'segundo pedido de outro jeito']);
+    expect(await minhas(inteira)).toEqual(['primeiro pedido de todos', 'segundo pedido da fila', 'terceiro pedido, o errado']);
+    // "Continuar daqui" em uma resposta da conversa que veio do disco.
+    await conversas.assentar();
+    a.novaConversa();
+    await tela({ tipo: 'conversa', fazer: 'abrir', id: inteira });
+    await tela({ tipo: 'conversa', fazer: 'continuar_de', id: '2' });
+    expect(conversas.aberta!.falas.map((f) => f.de)).toEqual(['voce', 'assistente', 'voce', 'assistente']);
+    await conversas.assentar();
+    expect(lugar.tudo.size).toBe(3);
+    // O primeiro pedido de outro jeito é uma conversa nova, e um que não está nela não muda nada.
+    await tela({ tipo: 'conversa', fazer: 'continuar_de', id: '1', semEle: true });
+    expect([conversas.aberta, saidas.some((s) => s.tipo === 'conversa_limpa')]).toEqual([null, true]);
+    await tela({ tipo: 'conversa', fazer: 'abrir', id: inteira });
+    await tela({ tipo: 'conversa', fazer: 'continuar_de', id: 'nao-existe' });
+    expect(saidas.at(-1)).toMatchObject({ tipo: 'aviso', tom: 'erro' });
+    expect(conversas.aberta!.id).toBe(inteira);
+  });
+
+  it('com o histórico desligado, continuar daqui também funciona, e nada vai para o disco', async () => {
+    guardando = false;
+    for (const [id, t] of [['1', 'primeiro pedido de todos'], ['2', 'segundo pedido da fila']]) await a.falar(id!, t!);
+    await tela({ tipo: 'conversa', fazer: 'continuar_de', id: '1' });
+    expect(saidas.at(-1)).toMatchObject({ tipo: 'aviso', texto: 'O que veio depois saiu desta conversa.' });
+    await a.falar('3', 'outro segundo pedido');
+    expect(conversas.aberta!.falas.filter((f) => f.de === 'voce').map((f) => f.texto)).toEqual(['primeiro pedido de todos', 'outro segundo pedido']);
+    await conversas.assentar();
+    expect(lugar.tudo.size).toBe(0);
+  });
+
+  it('uma conversa de antes, sem o nome de cada pedido, também se divide', () => {
+    const c = lerConversa(JSON.stringify({ falas: [{ de: 'voce', texto: 'oi' }, { de: 'assistente', texto: 'olá' }, { de: 'voce', texto: 'e aí' }, { de: 'assistente', texto: 'tudo' }] }), '20261230-101010-abcd')!;
+    expect(c.falas.map((f) => f.id)).toEqual(['n0', undefined, 'n2', undefined]);
+  });
+
   it('o modo sem censura não entra no histórico nem abre conversa guardada', async () => {
     await a.falar('1', 'conversa normal de sempre');
     const { id } = conversas.aberta!;
@@ -268,7 +317,7 @@ describe('com o assistente', () => {
     // Ela continua sabendo o que foi dito nela mesma.
     await a.falar('4', 'e que horas começa?');
     expect(lidas()).toContain('surpresa de sábado');
-    a.contarRelatorio('Pesquisador', 'ver os preços', 'Custa R$ 10.', false);
+    a.contarRelatorio('r1', 'Pesquisador', 'ver os preços', 'Custa R$ 10.', false);
     await conversas.assentar();
     expect([...lugar.tudo.values()].join()).not.toMatch(/surpresa|preços/);
     expect((await conversas.listar({ busca: 'surpresa' })).length + (await conversas.quantas())).toBe(1);
@@ -319,7 +368,7 @@ describe('com o assistente', () => {
 
   it('o relatório de um agente entra no histórico e não é o pedido que se corrige', async () => {
     await a.falar('1', 'pede para o agente ver os preços');
-    a.contarRelatorio('Pesquisador', 'ver os preços', 'Custa R$ 10.', true);
+    a.contarRelatorio('r1', 'Pesquisador', 'ver os preços', 'Custa R$ 10.', true);
     const c = conversas.aberta!;
     expect(c).toMatchObject({ titulo: 'Pede para o agente ver os preços', externo: true });
     expect(c.falas[2]).toMatchObject({ de: 'voce', agente: 'Pesquisador', texto: 'ver os preços' });

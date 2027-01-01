@@ -75,6 +75,8 @@ export interface Retrato {
   versao: string;
   /** Saiu uma versão nova dele, e a pessoa ainda não dispensou o aviso. */
   versaoNova?: VersaoNova;
+  /** A primeira vez aberto depois de atualizar. */
+  atualizou?: { versao: string; pagina: string };
   demonstracao: boolean;
   /** Só existe no aplicativo do celular. No computador, vazio. */
   aparelho?: EsteCelular;
@@ -175,7 +177,7 @@ export interface ExtensaoNova {
   atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string; /** Em quantos segundos ele desiste de esperar. */ prazo?: number }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -212,7 +214,7 @@ export type DoCliente =
   /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
   /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
-  | { tipo: 'versao'; fazer: 'olhar' | 'dispensar' }
+  | { tipo: 'versao'; fazer: 'olhar' | 'dispensar' | 'baixar' | 'cancelar' | 'instalar' }
   | { tipo: 'conector'; fazer: 'adicionar'; nome: string; ligacao: Ligacao }
   | { tipo: 'conector'; fazer: 'ligar' | 'desligar' | 'apagar' | 'tentar' | 'entrar' | 'sair'; id: string }
   | { tipo: 'conector'; fazer: 'consultas'; id: string; sim: boolean }
@@ -236,6 +238,8 @@ export type DoCliente =
   | { tipo: 'conversa'; fazer: 'apagar_todas' }
   /** Tira o último pedido, para mandar de novo. `id`: o do pedido, ou vazio logo depois de reabrir uma conversa. */
   | { tipo: 'conversa'; fazer: 'voltar_um'; id: string }
+  /** Abre uma cópia da conversa até aquele pedido. `semEle`: o pedido volta para o campo, para a pessoa mudar. */
+  | { tipo: 'conversa'; fazer: 'continuar_de'; id: string; semEle?: true }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
   /** Com `caminho`, só o que aquele pedido mudou naquele arquivo. */
   | { tipo: 'desfazer'; id: string; caminho?: string }

@@ -48,6 +48,21 @@ jobs:
           sudo chmod 4755 instalador/linux-unpacked/chrome-sandbox
           xvfb-run --auto-servernum npm run testar-pacote
 
+      # Um aplicativo que não sabe se trocar não tem conserto pela atualização seguinte.
+      - name: Update the installed app
+        if: runner.os == 'Windows'
+        timeout-minutes: 8
+        run: npm run testar-atualizacao
+
+      - name: Update the installed app (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 8
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          xvfb-run --auto-servernum npm run testar-atualizacao
+
       # Nome sem a versão, para o link do site apontar sempre para a mais nova.
       - name: Collect
         shell: bash

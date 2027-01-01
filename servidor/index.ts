@@ -100,10 +100,19 @@ const imprimir = (html: string): Promise<Uint8Array | null> => new Promise((ok) 
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
 const token = novoToken();
 // No aplicativo, este processo é o próprio Menoli.exe. Pelo "npm start", é o node.
+const teste = process.env.MENOLI_TESTE === '1';
+/** Só nos testes do pacote: um GitHub de mentira, neste PC, para atualizar de verdade sem publicar nada. */
+const deMentira = teste && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.MENOLI_GITHUB ?? '') ? process.env.MENOLI_GITHUB! : null;
+const jeito = process.env.MENOLI_ATUALIZA === 'reabre' || process.env.MENOLI_ATUALIZA === 'abre' ? process.env.MENOLI_ATUALIZA : null;
 const comando = new ComandoNoPc({ pastaDados: PASTA_DADOS, programa: process.execPath, cli: join(raiz, 'dist-app', 'cli.cjs') });
 comando.ajustar();
 const app = new Aplicativo({
-  comando, ...(process.env.MENOLI_TESTE === '1' ? {} : { olharVersao: true as const }),
+  comando, ...(teste ? {} : { olharVersao: true as const }),
+  ...(deMentira ? { pegarVersao: async (_url: string, signal: AbortSignal) => (await fetch(`${deMentira}/ultima`, { signal })).json() } : {}),
+  ...(janela && jeito ? { atualizar: {
+    jeito, instalar: (arquivo: string) => aoPai({ tipo: 'instalar', m: arquivo }),
+    ...(deMentira ? { buscar: (url: string, signal: AbortSignal) => fetch(url.replace('https://github.com', deMentira), { signal }), confiavel: (url: string) => url.startsWith(`${deMentira}/`) } : {}),
+  } } : {}),
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
   ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir, teclas, notificar } : {}),
@@ -116,6 +125,9 @@ gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
 console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
 aoPai({ tipo: 'pronto', url });
 teclas.valer(deposito.ler().config.teclas);
+// Um pedido comprido não pode morrer porque o PC dormiu no meio.
+let acordado = false;
+if (janela) setInterval(() => { if (app.trabalhando !== acordado) aoPai({ tipo: 'acordado', sim: (acordado = !acordado) }); }, 15_000).unref();
 
 let saindo = false;
 const sair = () => {

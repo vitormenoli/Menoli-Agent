@@ -56,7 +56,7 @@ const { pedir, enviar, dizer, respostas, respondeu, pronta, abrirConfiguracoes }
 const abrir = async () => {
   livre?.destroy(); livre = null;
   abertura++;
-  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 120_000 });
+  execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process', eu.udid, APP], { env: { ...process.env, SIMCTL_CHILD_MENOLI_SEM_3D: '1', SIMCTL_CHILD_MENOLI_TESTE: `http://127.0.0.1:${posto.address().port}/${abertura}` }, timeout: 300_000 });
   await pronta();
 };
 const voltar = () => simctl('launch', eu.udid, APP);
@@ -77,7 +77,6 @@ const semErros = async () => igual(await js(ERROS), []);
 try { simctl('uninstall', eu.udid, APP); } catch { /* não estava lá */ }
 simctl('install', eu.udid, resolve('celular/ios/saida/simulador/Menoli.app'));
 await abrir();
-prazoDaPagina = 60_000;
 // Sem isto, a pergunta de localização do Mapas aparece por cima do Menoli no meio dos outros testes.
 try { simctl('privacy', eu.udid, 'grant', 'location', 'com.apple.Maps'); } catch (e) { console.log(`Sem liberar a localização do Mapas: ${e.message.split('\n')[0]}`); }
 
@@ -90,6 +89,8 @@ await teste('abre, mostra as boas-vindas e não tem erro na página', async () =
   igual(await js('[isSecureContext, innerWidth > 300, location.href]'), [true, true, 'menoli://localhost/celular.html']);
   await semErros();
 });
+// O iPhone simulado que acabou de ligar ainda trava por mais de um minuto enquanto arruma a casa dele.
+prazoDaPagina = 60_000;
 await enviar({ tipo: 'configurar', config: { primeiraVez: false, cerebro: 'ollama', provedores: { ollama: { url: `${IA}/v1`, modelo: 'teste' } }, voz: { falar: 'desligado' } } });
 
 await teste('conversa com a IA da rede de casa', async () => {

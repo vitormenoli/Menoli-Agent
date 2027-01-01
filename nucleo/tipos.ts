@@ -267,6 +267,8 @@ export interface Dados {
   criadorCitadoEm?: string;
   /** A versão nova que a pessoa mandou não mostrar mais. */
   versaoDispensada?: string;
+  /** A última versão que abriu estes dados, para contar quando mudou. */
+  versaoUsada?: string;
   /** Tempo de conversa ao vivo já usado no dia. */
   aoVivo?: { dia: string; segundos: number };
   gravacao?: Gravacao;

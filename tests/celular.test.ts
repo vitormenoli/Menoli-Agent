@@ -155,7 +155,7 @@ describe('pelo servidor, com um Telegram simulado', { timeout: 30_000 }, () => {
   const ate = (f: () => unknown) => vi.waitFor(() => { expect(f()).toBeTruthy(); }, { timeout: 15_000 });
   const subir = async () => {
     app = new Aplicativo({
-      jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre, token: 't', versao: 'teste', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(), enderecoTelegram: tg.endereco, lugares: new Lugares(pasta, [join(pasta, 'fechada')], false),
+      jogoAberto: () => false, areaDeCopia: { vigia: () => ({ existe: false, ligar() {}, fechar() {} }), copiar: async () => undefined }, deposito, cofre, token: 't', versao: 'teste', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []), enderecoTelegram: tg.endereco, lugares: new Lugares(pasta, [join(pasta, 'fechada')], false),
     });
     const porta = await app.iniciar(0);
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
