@@ -682,6 +682,10 @@ A conversa do celular é separada da que está na tela, mas as ações aparecem 
 
 Por voz, no PC: "desliga o celular" (fecha o Telegram e o aplicativo), "para de me avisar no celular", "liga os arquivos no celular", "deixa ver a tela do PC pelo celular". Se o celular sumir, diga "desliga o celular" ou clique em **Desconectar**.
 
+### Na nuvem
+
+Ele também roda em um servidor, ligado o dia inteiro, e você fala com ele pelo navegador. Um comando instala: veja [Menoli na nuvem](NUVEM.md).
+
 ### Ver a sua tela
 
 Vem desligado e, por enquanto, só funciona no Windows. Ligue em **Configurações > Tela**, ou diga "liga ver a tela" e confirme no cartão. "Desliga ver a tela" vale na hora.
