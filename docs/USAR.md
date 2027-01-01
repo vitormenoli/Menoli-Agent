@@ -36,7 +36,7 @@
 | "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
-| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela: veja [Narração e podcast](#narração-e-podcast) |
+| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, e desenha as cenas se você quiser: veja [Narração e podcast](#narração-e-podcast) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -1143,6 +1143,13 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
   - As palavras aparecem grandes, e a que está sendo dita fica colorida, com uma cor para cada pessoa. O tempo de cada palavra é calculado pelo som, sem IA: pode adiantar ou atrasar um pouquinho.
   - Atrás passam até 12 imagens, na ordem que você escolher, com a câmera se mexendo devagar: as do Estúdio ou as do seu computador. Na conversa, diga os nomes: "com a praia.png e o farol.jpg de fundo". Sem imagem, aparecem barras que se mexem com a voz.
   - Fica em Vídeos, na pasta Menoli, também com a legenda SRT. Quem monta é a janela do Menoli, então ela precisa estar aberta. Se não der, o áudio fica salvo e ele diz o motivo.
+- **História em vídeo, com as cenas desenhadas:** "faz um vídeo em pé contando a história do saci", "narra o conto.txt em vídeo e desenha 5 cenas", ou marque **Desenhar uma cena para cada parte do texto** na tela. Precisa de um modelo de imagem do Estúdio.
+  - Ele divide o texto, diz o que aparece em cada parte, desenha uma imagem para cada uma, grava a narração e monta. Cada cena entra na hora em que aquela parte começa a ser contada.
+  - Sem você dizer quantas, são até 8 cenas, perto de uma a cada 9 segundos. Pedindo, vai até 12. Cada uma leva o tempo de uma imagem do Estúdio, e ele diz a conta antes de começar.
+  - Para a mesma pessoa sair parecida em todas, conte como ela é: "desenho 3D, Caio tem 10 anos, cabelo cacheado e camisa amarela". Modelo de imagem não garante que fique igual.
+  - Quem decide as cenas é a IA que você usa na conversa, então o texto vai para ela. Com IA no seu computador, não sai daqui.
+  - As imagens ficam em Imagens, na pasta Menoli. Se uma não agradar, mude só ela no Estúdio e monte de novo escolhendo as imagens, sem desenhar tudo outra vez.
+  - Se um jogo ou uma gravação abrir no meio, ele espera entre uma cena e outra.
 - **Tamanho:** até 40 mil letras por vez, perto de 45 minutos. De um texto maior, ele grava o começo e avisa.
 - **Placa de vídeo ocupada:** se já estiver antes de começar, ele usa uma voz leve e diz. Se um jogo ou uma gravação abrir no meio, ele espera e continua com a mesma voz. Só com vozes leves, não espera nada.
 

@@ -19,7 +19,7 @@ const MAX_ESCOLHIDAS = 24;
 const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
-const CRESCE = 27_500;
+const CRESCE = 27_900;
 const CRESCE_LOCAL = 23_900;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
@@ -118,6 +118,7 @@ const VAZIAS = new Set('faz faca fazer para pra pro por com sem que qual quais u
 const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:adi[ae]r?|antecip\w+|remar\w+|empurr\w+|(?:uma|meia|\d+) horas? (?:antes|depois)|(?:mud[ae]r?|pass[ae]r?)\b.*\b(?:reuniao|compromisso|lembrete|consulta|horario|amanha|\d{1,2} ?h)\b)/, 'mudar horario compromisso'],
   [/\b(?:aniversari\w+|combin(?:ei|ou|ado|ados)|promet\w+|ficou de|irm[ao]|amig[ao]|conheco)\b/, 'pessoa ficha aniversario combinado'],
+  [/\b(?:histori\w+|contando|narrad[oa])\b.*\bvideos?\b|\bvideos?\b.*\b(?:histori\w+|contando|narrad[oa])\b/, 'narracao podcast criar som'],
   [/\b(?:extratos?|fatura|ofx)\b/, 'caderno numeros categoria'],
   [/\b(?:focar|focad[oa]|concentrar|concentrad[oa]|pomodoro|sem interrupc\w+|nao me (?:interromp\w+|atrapalh\w+))\b/, 'foco modo avisos'],
   [/\b(?:chov\w+|chuva|frio|calor|graus|temperatura|guarda[- ]chuva|casaco|praia)\b/, 'previsao tempo'],

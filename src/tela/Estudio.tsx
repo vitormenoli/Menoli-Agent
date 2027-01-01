@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AUMENTAR, cabe, cabeDito, duracaoDita, DURACOES, DURACOES_DO_SOM, escolherModelo, escolherModeloDeSom, escolherModeloDeVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, melhorParaTexto, MODELOS_DE_IMAGEM, pedeTexto, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, oQueE, oQueSai, recomendado, recomendadoDeSom, recomendadoDeVideo, tipoDo, usoDito, type Criacao, type Duracao, type EstadoDoEstudio, type Forma, type ModeloDoEstudio, type PedidoDaTela, type TrabalhoDoEstudio } from '../../nucleo/atelie';
+import { MAX_ESTILO, quantasCenas } from '../../nucleo/cenas';
 import { avisoDaNuvem } from '../../nucleo/ferramentas/atelie';
 import { quantoDura } from '../../nucleo/leitura';
 import { MAX_FILME_S, MAX_FUNDOS } from '../../nucleo/filmagem';
@@ -28,7 +29,7 @@ export function BotaoEstudio() {
 
 /** O que está nascendo agora: a imagem ou o vídeo se formando, ou o som, quanto falta e como parar. */
 function Nascendo({ t, atelie, atras }: { t: TrabalhoDoEstudio; atelie: EstadoDoEstudio; atras: number }) {
-  const leva = atelie.tempos[t.modelo], falta = leva && t.estado === 'rodando' && t.feito > 0 && !(t.filme && t.agora === 'Montando o vídeo') ? leva * t.vezes * (1 - t.feito) : 0;
+  const tudo = t.leva ?? (t.filme && t.agora === 'Montando o vídeo' ? 0 : (atelie.tempos[t.modelo] ?? 0) * t.vezes), falta = t.estado === 'rodando' && t.feito > 0 ? tudo * (1 - t.feito) : 0;
   return (
     <div className="nascendo">
       {t.previa ? <img src={endereco(t.previa)} alt={`${oQueE(oQueSai(t))} ainda se formando`} /> : <div className="sem-previa" aria-hidden="true" />}
@@ -67,6 +68,21 @@ const TEXTOS: Readonly<Record<Tipo, { nome: string; oque: string; exemplo: strin
   narracao: { nome: 'Narração', oque: 'narração', exemplo: 'Cole aqui o roteiro. Para duas vozes, comece cada fala com o nome:\n\nAna: Oi, gente! Hoje é sobre café.\nBeto: E eu vim só pelo pão de queijo.', peca: 'narra o roteiro.docx em áudio', campo: 'O que eu vou narrar' },
 };
 
+/** As cenas que a IA lê no texto e o Estúdio desenha. */
+interface Cenas { ligado: boolean; quantas: string; estilo: string }
+function CenasNovas({ cenas, aoMudar, sugere }: { cenas: Cenas; aoMudar(c: Cenas): void; sugere: number }) {
+  const aqui = useRef<HTMLDivElement>(null);
+  // Em janela baixa o formulário rola, e o que acabou de abrir ficaria embaixo do botão.
+  useEffect(() => { aqui.current?.scrollIntoView({ block: 'nearest' }); }, []);
+  return (
+    <div className="cenas-novas" ref={aqui}>
+      <label>Quantas <select value={cenas.quantas} onChange={(e) => aoMudar({ ...cenas, quantas: e.target.value })}><option value="">Eu decido{sugere ? `: ${sugere}` : ''}</option>{Array.from({ length: MAX_FUNDOS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
+      <input value={cenas.estilo} maxLength={MAX_ESTILO} onChange={(e) => aoMudar({ ...cenas, estilo: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} aria-label="Estilo e personagens das cenas" placeholder="Estilo e personagens, se quiser: desenho 3D, Caio tem 10 anos e boné vermelho" />
+      <small>A IA em uso lê o texto e diz o que aparece em cada parte. Cada cena entra na hora em que é contada.</small>
+    </div>
+  );
+}
+
 /** As imagens que passam atrás das palavras, na ordem em que foram escolhidas. */
 function Fundos({ fundos, aoMudar, galeria, aoEscolher }: { fundos: Fundo[]; aoMudar(f: Fundo[]): void; galeria: Criacao[]; aoEscolher(): void }) {
   const cheio = fundos.length >= MAX_FUNDOS, tem = new Set(fundos.map((f) => f.de)), livres = galeria.filter((g) => !tem.has(g.id)).slice(0, 24);
@@ -91,7 +107,7 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
   const [doSom, setDoSom] = useState({ musica: 60, efeito: 5 }), [letra, setLetra] = useState('');
   const [texto, setTexto] = useState(''), [forma, setForma] = useState<Forma>('quadrada'), [formaDoVideo, setFormaDoVideo] = useState<Forma>('deitada'), [segundos, setSegundos] = useState<Duracao>(5), [quantas, setQuantas] = useState('1'), [caprichar, setCaprichar] = useState(true);
   /** A narração também sai em vídeo, com as palavras na tela. */
-  const [filme, setFilme] = useState<'nao' | Forma>('nao'), [fundos, setFundos] = useState<Fundo[]>([]), varias = useRef<HTMLInputElement>(null);
+  const [filme, setFilme] = useState<'nao' | Forma>('nao'), [fundos, setFundos] = useState<Fundo[]>([]), [cenas, setCenas] = useState<Cenas>({ ligado: false, quantas: '', estilo: '' }), varias = useRef<HTMLInputElement>(null);
   const [vista, setVista] = useState(''), [partida, setPartida] = useState<Partida | null>(null), [erro, setErro] = useState('');
   /** No servidor, a primeira criação depois de abrir o Estúdio avisa que demora e espera o sim. */
   const [ciente, setCiente] = useState(!nuvem), [espera, setEspera] = useState<{ pedido: PedidoDaTela; partida: Partida | null } | null>(null);
@@ -111,7 +127,10 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
     const pedido: PedidoDaTela = { fazer, modelo: qual, descricao: texto.trim(), forma: video ? formaDoVideo : forma, quantas: video || faz ? 1 : Number(quantas), ...(video || faz ? { segundos: duracao } : {}), ...(som?.canta && letra.trim() ? { letra: letra.trim() } : {}), caprichar: caprichar && temIa, ...(de?.de ? { de: de.de } : {}), ...(de?.colada ? { colada: de.colada } : {}) };
     if (ciente) enviar({ tipo: 'atelie', fazer: 'criar', pedido }); else setEspera({ pedido, partida });
   };
-  const narrar = () => { setVista(''); enviar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'narracao', modelo: 'vozes', descricao: texto.trim(), forma: filme === 'nao' ? 'quadrada' : filme, quantas: 1, vozes: vozes.map((v) => v.id), ...(filme === 'nao' ? {} : { filme: true as const, fundos: fundos.map((f) => f.de) }), caprichar: false } }); };
+  /** Quem desenha as cenas da história: o modelo de imagem de sempre. */
+  const desenhista = temIa ? escolherModelo('', config.atelie.modelo, deImagem.map((m) => m.id), false) : null, desenha = narra && filme !== 'nao' && cenas.ligado && desenhista !== null, sugere = roteiro && letras ? quantasCenas(roteiro.trechos) : 0;
+  const levaAsCenas = desenha ? (atelie.tempos[desenhista.id] ?? 0) * (Number(cenas.quantas) || sugere) : 0;
+  const narrar = () => { setVista(''); const pedido: PedidoDaTela = { fazer: 'narracao', modelo: 'vozes', descricao: texto.trim(), forma: filme === 'nao' ? 'quadrada' : filme, quantas: 1, vozes: vozes.map((v) => v.id), ...(filme === 'nao' ? {} : { filme: true as const, ...(desenha ? { cenas: { estilo: cenas.estilo.trim(), ...(cenas.quantas ? { quantas: Number(cenas.quantas) } : {}) } } : { fundos: fundos.map((f) => f.de) }) }), caprichar: false }; if (ciente || !desenha) enviar({ tipo: 'atelie', fazer: 'criar', pedido }); else setEspera({ pedido, partida: null }); };
   const porFundos = async (lista: File[]) => {
     setErro('');
     try { for (const f of lista.slice(0, MAX_FUNDOS - fundos.length)) { const i = await prepararImagem(f); setFundos((x) => [...x, { de: { tipo: 'image/jpeg', dados: i.dados }, mini: i.mini }]); } } catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui abrir essa imagem.'); }
@@ -140,7 +159,7 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
         </> : <div className="nada-no-quadro"><p>{narra ? 'O que eu vou narrar?' : temModelo ? 'O que você vai criar?' : 'Falta baixar um modelo'}</p><p>{narra ? `Um roteiro, uma história ou uma conversa vira áudio com as minhas vozes, com a legenda do lado, sem pagar por uso. Cole o texto embaixo ou peça na conversa: "${textos.peca}".` : temModelo ? `Tudo é feito ${nuvem ? 'no seu servidor' : 'neste PC'}, sem pagar por uso. Escreva embaixo ou peça na conversa: "${textos.peca}".` : `É ele que cria, ${nuvem ? 'no seu servidor' : 'neste PC'} e sem pagar por uso. Tem do mais leve ao melhor, para imagem, vídeo, música e efeito sonoro, e eu mostro qual roda bem aqui.`}</p>{!temModelo && !narra && <button className="principal" onClick={() => abrir('modelos')}>Ver os modelos</button>}</div>}
       </div>
       {espera && <div className="aviso-da-nuvem" role="alert">
-        <p>{avisoDaNuvem(atelie.maquina, atelie.tempos[espera.pedido.modelo], tipoDo(espera.pedido.fazer))}</p>
+        <p>{espera.pedido.cenas ? avisoDaNuvem(atelie.maquina, desenhista ? atelie.tempos[desenhista.id] : undefined) : avisoDaNuvem(atelie.maquina, atelie.tempos[espera.pedido.modelo], tipoDo(espera.pedido.fazer))}</p>
         <span className="junto"><button className="principal" onClick={() => { enviar({ tipo: 'atelie', fazer: 'criar', pedido: espera.pedido }); setCiente(true); setEspera(null); }}>Criar assim mesmo</button><button autoFocus onClick={() => { setTexto(espera.pedido.descricao); setLetra(espera.pedido.letra ?? ''); setPartida(espera.partida); setEspera(null); }}>Agora não</button></span>
       </div>}
       {falhou && <p className="falhou" role="alert"><span>{falhou.agora}</span><button onClick={() => enviar({ tipo: 'atelie', fazer: 'tirar', id: falhou.id })}>Ok</button></p>}
@@ -163,10 +182,11 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
           {!narra && daqui.length > 1 && <label>Modelo <select value={modelo ?? ''} onChange={(e) => configurar({ atelie: { [tipo === 'imagem' ? 'modelo' : tipo]: e.target.value } })}>{daqui.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
           {temIa && !narra && <label title="A IA em uso escreve uma descrição mais completa a partir da sua. Vai só o texto."><input type="checkbox" checked={caprichar} onChange={(e) => setCaprichar(e.target.checked)} /> A IA capricha na descrição</label>}
         </div>
-        {narra && filme !== 'nao' && <Fundos fundos={fundos} aoMudar={setFundos} galeria={atelie.galeria.filter((g) => !g.tipo)} aoEscolher={() => varias.current?.click()} />}
+        {narra && filme !== 'nao' && temIa && (desenhista ? <label className="desenhar-cenas"><input type="checkbox" checked={cenas.ligado} onChange={(e) => setCenas({ ...cenas, ligado: e.target.checked })} /> Desenhar uma cena para cada parte do texto</label> : <p className="dica-do-texto"><span>Com um modelo de imagem baixado, eu também desenho uma cena para cada parte do texto.</span><button type="button" onClick={() => abrir('modelos')}>Ver os modelos</button></p>)}
+        {desenha ? <CenasNovas cenas={cenas} aoMudar={setCenas} sugere={sugere} /> : narra && filme !== 'nao' && <Fundos fundos={fundos} aoMudar={setFundos} galeria={atelie.galeria.filter((g) => !g.tipo)} aoEscolher={() => varias.current?.click()} />}
         {escreve && cabe(escreve, atelie.maquina) !== 'nao' && <p className="dica-do-texto" role="status"><span>O {ficha!.nome} costuma errar palavras. O {escreve.nome} escreve melhor.</span><button type="button" onClick={() => (ids.includes(escreve.id) ? configurar({ atelie: { modelo: escreve.id } }) : abrir('modelos'))}>{ids.includes(escreve.id) ? `Usar o ${escreve.nome}` : 'Ver os modelos'}</button></p>}
         <div className="enviar-imagem">
-          <small>{narra ? !prontas.length ? 'Falta baixar as minhas vozes, em Configurações, na aba Voz.' : letras ? `${letras < 900 ? 'Menos de 1 minuto' : `Uns ${quantoDura(letras)}`} de ${filme === 'nao' ? 'áudio' : 'vídeo'}.${filme !== 'nao' && letras > MAX_FILME_S * 15 ? ` O vídeo vai até ${MAX_FILME_S / 60} minutos: passando disso, fica só o áudio.` : ''}${atelie.tempos.vozes ? ` Leva uns ${tempo((atelie.tempos.vozes * texto.length) / 100)}.` : ''}` : 'A voz da conversa continua igual.' : ficha ? [leva ? `Leva uns ${tempo(leva * vezes)}.` : '', modeloDeVideo(ficha.id)?.som ? 'Sai com som.' : '', ficha.uso === 'livre' ? '' : usoDito(ficha)].filter(Boolean).join(' ') : !instalados.length ? `Falta baixar um modelo de ${textos.oque}.` : `Nenhum modelo baixado ${video ? 'parte de uma foto' : 'muda fotos'}. Os que fazem isso dizem na aba Modelos.`}{!narra && ficha?.credito && <> <Credito m={ficha} /></>}</small>
+          <small>{narra ? !prontas.length ? 'Falta baixar as minhas vozes, em Configurações, na aba Voz.' : letras ? `${letras < 900 ? 'Menos de 1 minuto' : `Uns ${quantoDura(letras)}`} de ${filme === 'nao' ? 'áudio' : 'vídeo'}.${filme !== 'nao' && letras > MAX_FILME_S * 15 ? desenha ? ` O vídeo vai até ${MAX_FILME_S / 60} minutos: mande um pedaço de cada vez.` : ` O vídeo vai até ${MAX_FILME_S / 60} minutos: passando disso, fica só o áudio.` : ''}${desenha && !levaAsCenas ? ' Cada cena leva alguns minutos.' : atelie.tempos.vozes || levaAsCenas ? ` Leva uns ${tempo(((atelie.tempos.vozes ?? 0) * texto.length) / 100 + levaAsCenas)}.` : ''}` : 'A voz da conversa continua igual.' : ficha ? [leva ? `Leva uns ${tempo(leva * vezes)}.` : '', modeloDeVideo(ficha.id)?.som ? 'Sai com som.' : '', ficha.uso === 'livre' ? '' : usoDito(ficha)].filter(Boolean).join(' ') : !instalados.length ? `Falta baixar um modelo de ${textos.oque}.` : `Nenhum modelo baixado ${video ? 'parte de uma foto' : 'muda fotos'}. Os que fazem isso dizem na aba Modelos.`}{!narra && ficha?.credito && <> <Credito m={ficha} /></>}</small>
           {!narra && !ficha && <button type="button" onClick={() => abrir('modelos')}>Ver os modelos</button>}
           {!faz && !narra && (video ? podeAnimar : podeMudar) && !partida && <button type="button" onClick={() => arquivo.current?.click()}>{video ? 'Partir de uma foto' : 'Mudar uma foto'}</button>}
           <button className="principal" disabled={narra ? !letras || !vozes.length : !modelo || !texto.trim()}>{partida && !video ? 'Mudar' : vivos.length ? 'Pôr na fila' : narra ? 'Narrar' : 'Criar'}</button>
