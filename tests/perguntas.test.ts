@@ -108,7 +108,7 @@ describe('no meio de um pedido', () => {
     roda = () => ({ texto: LISTA, chamadas: [] });
     await criar().falar('1', 'faz um site');
     expect(resposta()).toMatchObject({ texto: LISTA, escolher: { nomes: ['Azul', 'Verde'] } });
-    expect(pedidos[0]!.sistema).toContain('termine com a pergunta "Qual você prefere?"');
+    expect(pedidos[0]!.sistema).toContain('no fim "Qual você prefere?"');
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'openai' }); });
     await criar().falar('2', 'faz um site');
     expect(pedidos.at(-1)!.sistema).not.toContain('Qual você prefere?');

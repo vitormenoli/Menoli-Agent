@@ -123,7 +123,7 @@ export function escolhaDada(p: Pergunta, { marcadas = [], resposta }: RespostaDa
 }
 
 /** Para a IA deste PC, que não tem a ferramenta. */
-export const TERMINE_COM_OPCOES = 'Quando a decisão for da pessoa e mudar o resultado, não adivinhe: faça uma pergunta só: escreva de 2 a 4 respostas prontas e curtas em uma lista numerada, sem ponto de interrogação, a que você recomenda primeiro, e termine com a pergunta "Qual você prefere?". Para um detalhe pequeno, escolha você e conte.';
+export const TERMINE_COM_OPCOES = 'Se faltar uma escolha da pessoa que muda o resultado, faça uma pergunta só: uma lista numerada com 2 a 4 respostas prontas e curtas, a que você recomenda primeiro, e no fim "Qual você prefere?". Detalhe pequeno você escolhe e conta.';
 
 /** O que uma resposta em texto deixou para a pessoa escolher. */
 export interface ParaEscolher { nomes: string[]; /** "Quais você quer?": dá para marcar mais de uma. */ varias?: true }
@@ -133,11 +133,14 @@ const ITEM = /^ {0,3}(?:\d{1,2}[.)]|[a-f]\)|[-*•])\s+(\S.*)$/i;
 /** Perguntas de escolher. "Entendeu?" depois de uma lista não é uma. */
 const ESCOLHER = /\b(?:qual|quais|prefere|preferem|escolh\w+|por onde|(?:o que|como) (?:voce )?(?:quer|prefere|gostaria))\b/;
 
+/** "Me diz qual desses se encaixa, e eu monto." também é uma. */
+const PEDE_ESCOLHA = /\b(?:me )?(?:diz|diga|fala|fale|conta|conte|responde|responda)(?: pra mim| para mim| so)? qua(?:l|is)\b|\bescolh[ae] (?:um|uma|o|a|qual|entre)\b/;
+
 /** A IA deste PC não tem a ferramenta de perguntar: ela escreve a lista e termina perguntando. Nulo quando a lista é só parte do texto. */
 export function paraEscolher(texto: string): ParaEscolher | null {
   const linhas = texto.replace(/\r/g, '').trimEnd().split('\n');
   const pergunta = normalizar((linhas.pop() ?? '').replace(/[*_`]+/g, '')).trim();
-  if (pergunta.length > 240 || ITEM.test(pergunta) || !/\?$/.test(pergunta) || !ESCOLHER.test((/[^.!?]*\?$/.exec(pergunta) ?? [''])[0])) return null;
+  if (pergunta.length > 240 || ITEM.test(pergunta) || !(/\?$/.test(pergunta) ? ESCOLHER.test(/[^.!?]*\?$/.exec(pergunta)![0]) : PEDE_ESCOLHA.test(pergunta))) return null;
   while (linhas.length && !linhas.at(-1)!.trim()) linhas.pop();
   const itens: string[] = [];
   for (let linha = linhas.pop(); linha !== undefined; linha = linhas.pop()) {

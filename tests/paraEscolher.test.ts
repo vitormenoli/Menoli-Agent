@@ -9,6 +9,7 @@ describe('a resposta termina em opções para escolher', () => {
     ['Achei três pastas:\n- site-novo\n- site-antigo: de 2024\n- site (cópia)\nQual delas eu abro?', ['site-novo', 'site-antigo', 'site (cópia)']],
     ['a) Pela página\nb) Pelo login\n\nPosso ir nos dois. Por onde eu começo?', ['Pela página', 'Pelo login']],
     ['1. Básico — sai em um dia\n   com uma página só\n2. Completo — sai na sexta\n\n**Qual você prefere?**', ['Básico', 'Completo']],
+    ['Por exemplo:\n1. Uma página só\n2. Uma loja, com preço\n\nMe diz qual desses se encaixa, ou descreve com suas palavras, e eu monto.', ['Uma página só', 'Uma loja, com preço']],
     ['1. Azul\n2. Verde\n3. Outra\n\nQual você prefere?', ['Azul', 'Verde']],
   ])('sim: %s', (texto, nomes) => expect(paraEscolher(texto)).toEqual({ nomes }));
   it('"quais" deixa marcar mais de uma', () => expect(paraEscolher('* Testes\n* `README.md`\n\nQuais partes você quer?')).toEqual({ nomes: ['Testes', 'README.md'], varias: true }));
@@ -19,6 +20,7 @@ describe('a resposta termina em opções para escolher', () => {
     ['não pergunta qual', 'Os benefícios são:\n1. Dormir melhor\n2. Menos dor\n\nEntendeu?'],
     ['são perguntas para ela responder', 'Me conta:\n1. Quantas páginas tem?\n2. Qual é o prazo?\n\nQual é o seu caso?'],
     ['sim ou não', 'Passos:\n1. Abra o site\n2. Clique em Entrar\n\nQuer que eu faça para você?'],
+    ['a frase do fim só conta algo', '1. Azul\n2. Verde\n\nEssas são as cores da loja. Me diz se ficou claro.'],
     ['a pergunta é outra frase', '1. Azul\n2. Verde\n\nQual é melhor? Depende. Entendeu?'],
     ['tem texto entre a lista e a pergunta', '1. Azul\n2. Verde\n\nAs duas combinam.\n\nQual você prefere?'],
     ['itens compridos', `1. ${'muito texto '.repeat(40)}\n2. Verde\n\nQual você prefere?`],
