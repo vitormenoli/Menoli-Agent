@@ -20,6 +20,9 @@ import { ferramentasDeObjetivos } from '../../nucleo/ferramentas/objetivos';
 import { objetivosParaTela } from '../../nucleo/objetivos';
 import { ferramentasDePessoas, mexerNasPessoas } from '../../nucleo/ferramentas/pessoas';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
+import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
+import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
+import { CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -113,6 +116,7 @@ export class AplicativoDoCelular {
   private readonly conversas: Conversas;
   private readonly registro: Registro;
   readonly assistente: Assistente;
+  private readonly paineis: CuidarDosPaineis;
   private readonly pc: MeuPc;
   private naFrente = true;
   private pendente = false;
@@ -150,6 +154,7 @@ export class AplicativoDoCelular {
       ...ferramentasDeObjetivos({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
       ...ferramentasDePessoas({ deposito, mostrar: (id) => this.emitir({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
+      ...ferramentasDePaineis({ deposito, mostrar: (painel) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => this.paineis.atualizar(b.filter((x) => x.fonte.de !== 'ia')) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -165,6 +170,8 @@ export class AplicativoDoCelular {
       ...ferramentasDoAparelho(this.aparelho),
       ...(temMao ? [...ferramentasDaMaozinha(this.mao), ...ferramentasDeTela(this.mao).filter((f) => f.nome === 'ver_tela')] : []),
     ]);
+    // No telefone a IA não trabalha sozinha: só a cotação e o tempo, com o painel aberto.
+    this.paineis = new CuidarDosPaineis({ deposito, registro: this.registro, emitir: () => undefined, mudou: () => this.mandar(), provedor: async (id) => this.criar(id), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, comIa: () => false, livre: () => false });
     this.assistente = new Assistente({
       deposito, registro: this.registro, emitir: (m) => { this.anotarNoQuadro(m); this.emitir(m); }, conversas: this.conversas, projetos: { guia: async () => null, mudou: () => this.mandar() }, trocouHabilidade: () => this.mandar(),
       provedor: async (id) => this.criar(id), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
@@ -345,6 +352,7 @@ export class AplicativoDoCelular {
           salvar: (nome, conteudo) => this.l.ponte.pedir('salvar_arquivo', { nome, tipo: 'text/markdown', texto: conteudo }),
         });
       case 'meu_pc': return this.mexerNoPc(m);
+      case 'painel': { const d = this.l.deposito.ler(), p = d.paineis.find((x) => x.id === m.id); if (p) this.paineis.abriu(p); return this.emitir({ tipo: 'painel', id: m.id, painel: abrirPainel(d, m.id, m.quando ?? '', new Date(), this.paineis.buscando) }); }
       case 'quadro': return mexerNoQuadro(this.andamento, m, () => this.tarefas());
       case 'habilidade': {
         if (m.fazer === 'soltar') this.assistente.soltarHabilidade();
@@ -454,7 +462,7 @@ export class AplicativoDoCelular {
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
       aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
-      andamento: this.andamento.estado(), projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: [], avanca: false }, ronda: undefined, pastaDados: '', vozes: semModelo, estudio: {},
+      andamento: this.andamento.estado(), projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: [], avanca: false }, ronda: undefined, adiantar: undefined, paineis: paineisNaTela(d), pastaDados: '', vozes: semModelo, estudio: {},
     };
   }
 }

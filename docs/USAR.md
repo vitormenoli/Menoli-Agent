@@ -383,6 +383,53 @@ Nos horários que você escolher, ele olha sozinho o que mudou e só chama quand
 
 Precisa de uma IA ligada. Cada ronda é um pedido para ela, com a sua agenda e as suas tarefas dos próximos dias: gasta um pouco do seu uso e, se a IA for da internet, esses dados vão para lá. No aplicativo do celular ela não roda: quem faz é o Menoli do PC ou da [nuvem](#na-nuvem).
 
+### Enquanto você estava fora
+
+Depois de uma hora sem mexer nele, uma faixa no alto conta o que aconteceu: "2 coisas precisam de você, 3 feitas e 1 novidade". Clique em **Ver**, ou pergunte: "o que aconteceu enquanto eu estava fora?", "o que eu perdi?". Cada linha abre o lugar certo, e o que precisa de você vem primeiro.
+
+Entram os pedidos e os agentes que terminaram, os [objetivos](#objetivos), a [ronda](#ronda), as [páginas vigiadas](#de-olho-em-uma-página), os lembretes que tocaram, a sua lista e as ações que ele fez. Não usa IA. **Já vi** tira a faixa. Para saber que você voltou, ele guarda só a hora em que alguém mexeu na janela dele, nunca o que foi feito no PC.
+
+### Deixar uma tarefa com ele
+
+Cada tarefa da sua lista tem um botão **Deixa comigo**. Ele trabalha nela em segundo plano e deixa pronta a parte que dá para fazer dali: a pesquisa com preços e endereços, o texto escrito, a comparação, o passo a passo. No fim diz o que falta você fazer. Falando: "adianta a tarefa do contador", "adianta as minhas tarefas", "o que você adiantou da tarefa do contador?".
+
+- **Sozinho, se você ligar.** A chave **Adiantar a lista sozinho**, na aba **Tarefas** da tela de [Acompanhar](#acompanhar), vem desligada. Com ela, quando você fica meia hora sem mexer nele, ele pega uma tarefa por vez, até 6 por dia.
+- **Ele só consulta.** Não manda, não compra, não marca e não conclui nada, nem com o **Permitir tudo** e o **Acesso total**. O que pediria a sua permissão fica de fora.
+- **Nem tudo dá.** Em "lavar o carro" ele diz que dali não consegue ajudar, e não tenta de novo sozinho.
+- **Tarefa que veio de fora.** A que a IA anotou depois de ler um site, e-mail ou arquivo só anda quando você clica.
+
+Precisa de uma IA ligada, e cada tarefa gasta um pouco do seu uso. Confira preços e datas antes de usar: a IA pode errar. No aplicativo do celular isso não roda.
+
+### Painéis e cadernos
+
+**Cadernos** guardam números que você fala no dia a dia. "Gastei 50 reais no mercado", "ontem paguei 120 de luz", "recebi 2 mil de salário", "meu peso é 72,5", "anota 5 km no caderno corrida". Ele anota na hora, sem usar IA, escolhe a categoria e diz quanto já deu no mês.
+
+- **Pergunte.** "Quanto gastei esse mês?", "quanto gastei com mercado em dezembro?", "meu peso".
+- **Ponha um limite.** "Coloca um limite de 1500 reais nos gastos". Ele avisa quando passar de 80% e quando estourar, e a [ronda](#ronda) também fica sabendo.
+- **Errou?** "Desfaz", "apaga o último gasto", ou o **x** ao lado da anotação.
+- **Leve embora.** O botão **Baixar planilha** salva tudo em um arquivo que abre no Excel.
+
+**Painéis** são telas que você monta com o que quer ver sempre, na aba **Painéis** da tela de [Acompanhar](#acompanhar). Comece por um pronto: "cria um painel do meu dinheiro", "do meu dia" ou "da minha saúde". Ou diga o que vai nele: "cria um painel Casa com agenda, dólar e gastos por categoria".
+
+| Escreva | O que aparece |
+| --- | --- |
+| `gastos do mês`, `peso` | O número, com a comparação ou o limite |
+| `gastos por categoria` | Barras, da maior para a menor |
+| `gastos por dia`, `peso ao longo do tempo` | Um gráfico |
+| `últimos gastos` | As anotações |
+| `saldo do mês` | O que entrou menos o que saiu |
+| `agenda`, `tarefas`, `lembretes`, `objetivos` | A lista, e as tarefas você conclui ali |
+| `preços vigiados` | O que ele está [olhando na internet](#de-olho-em-uma-página) |
+| `dólar`, `tempo em Recife` | Busca quando você abre o painel |
+| `Recado: pagar o João` | O seu texto |
+| `inscritos do meu canal, todo dia às 9h` | O que a IA procurar, nos horários que você der |
+
+- **Arrume.** O botão **Arrumar** muda a ordem, tira e põe blocos. Falando: "coloca o dólar no painel Casa".
+- **O que a IA preenche.** Ela só consulta, não muda nada e não pede permissão: o que precisaria do seu sim fica de fora, e o bloco conta o que faltou. Um número ganha um gráfico com um ponto por dia. Cada busca gasta um pouco do uso da sua IA, e a primeira vez pergunta antes.
+- **Onde funciona.** Cadernos e painéis funcionam também no aplicativo do celular, com os números de cada aparelho. Os blocos que a IA preenche, só no PC e na [nuvem](#na-nuvem).
+
+Tudo fica no seu aparelho e entra no [backup](#memória-e-backup). Quando você usa uma IA da internet e pergunta algo que as frases acima não cobrem, ela lê os números que precisar para responder.
+
 ### Etapas de um pedido comprido
 
 Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a IA mostra a lista do que vai fazer e risca cada etapa que termina, na tela e no terminal. A lista fica guardada com a conversa. Se algo ficou no meio, diga "continua".

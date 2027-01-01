@@ -9,6 +9,7 @@ import type { Objetivo } from './objetivos';
 import type { Pessoa } from './pessoas';
 import type { Regra, TipoDeRegra } from './regras';
 import type { Ronda } from './ronda';
+import type { PaineisNaTela, PainelVisto } from './paineis';
 import type { ConversaDeFundo } from './palco';
 import type { EstadoDoAndamento } from './andamento';
 import type { Mexida, NavegadorAoVivo, ResumoDoNavegador } from './navegador';
@@ -152,6 +153,12 @@ export interface Retrato {
   objetivos: { lista: Objetivo[]; andando: string[]; avanca: boolean };
   /** A ronda. Sem isto, este aparelho não faz. */
   ronda?: (Ronda & { andando: boolean }) | undefined;
+  /** O período em que a pessoa ficou fora, enquanto ela não disser que já viu. */
+  fora?: { desde: string; ate: string };
+  /** Trabalhar na lista da pessoa. Sem isto, este aparelho não faz. */
+  adiantar?: { ligado: boolean; fazendo: string; fila: readonly string[] } | undefined;
+  /** Os painéis e os cadernos, só com o nome. O que tem dentro vem quando a tela pede. */
+  paineis: PaineisNaTela;
   /** Em que pé está cada pedido, para a tela Acompanhar. */
   andamento?: EstadoDoAndamento;
   navegador?: ResumoDoNavegador;
@@ -273,7 +280,11 @@ export type DoCliente =
   | { tipo: 'fundo'; fazer: 'levar' | 'abrir' | 'parar' | 'tirar'; id?: string }
   /** Na tela Acompanhar. `parar` vale para um pedido, de qualquer conversa. `limpar` tira o que já terminou. */
   | { tipo: 'quadro'; fazer: 'parar' | 'olhei'; id: string }
+  /** O que tem em um painel, ou em um caderno ("caderno:id") em um período. */
+  | { tipo: 'painel'; id: string; quando?: string }
   | { tipo: 'quadro'; fazer: 'limpar' }
+  /** A pessoa mexeu na janela. No máximo um por minuto. `vi`: ela já leu o que aconteceu enquanto estava fora. */
+  | { tipo: 'presente'; vi?: true }
   /** O navegador dele visto daqui. `recebi` pede o próximo quadro: uma tela lenta recebe menos, e não atrasa. */
   | { tipo: 'navegador'; fazer: 'ver' | 'nao_ver' | 'recebi' | 'assumir' | 'devolver' | 'janela' }
   | { tipo: 'navegador'; fazer: 'mexer'; o: Mexida }
@@ -375,7 +386,8 @@ export type DoServidor =
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'navegador' }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
+  | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }
   | { tipo: 'navegador_quadro'; dados: string }
