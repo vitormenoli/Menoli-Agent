@@ -55,6 +55,12 @@ describe('frases', () => {
       expect(interpretarNavegador(t), t).toEqual({ acao: 'usar_navegador', args: { objetivo: t } });
       expect(interpretarVarios(t, new Date()), t).toEqual([{ acao: 'usar_navegador', args: { objetivo: t } }]);
     }
+    // O navegador dele dito no meio da frase não pode virar programa do PC nem clique com o mouse da pessoa.
+    for (const t of ['abre o localhost:3000 no seu navegador e testa o cadastro', 'abre localhost:3000 no seu navegador, clica em Entrar e me diz o que tem', 'entra no kabum pelo seu navegador e clica em Ofertas']) {
+      expect(interpretar(t, new Date()), t).toEqual({ acao: 'usar_navegador', args: { objetivo: t } });
+      expect(interpretarVarios(t, new Date()), t).toEqual([{ acao: 'usar_navegador', args: { objetivo: t } }]);
+    }
+    for (const t of ['abre o Spotify e abre o localhost:3000 no seu navegador e testa', 'como eu abro um site no seu navegador e clico?', 'clica em Salvar']) expect(interpretarNavegador(t), t).toBeNull();
     for (const t of ['abre o navegador', 'abre o chrome', 'qual o melhor navegador?', 'seu navegador é bom?', 'pesquisa teclado no navegador', 'fecha o navegador']) expect(interpretarNavegador(t), t).toBeNull();
   });
   it('dar e tirar a licença', () => {
