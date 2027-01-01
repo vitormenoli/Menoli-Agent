@@ -97,7 +97,7 @@ export function PainelPc() {
       <Medidor nome="Processador" valor={pc.cpu} serie={h.map((x) => x.cpu)} texto={`ligado há ${Math.floor(pc.ligadoHa / 3600)} h`} />
       <Medidor nome="Memória" valor={(pc.ramUsada / pc.ramTotal) * 100} serie={h.map((x) => (x.ramUsada / x.ramTotal) * 100)} texto={`${gb(pc.ramUsada)} de ${gb(pc.ramTotal)} GB`} />
       {g && <Medidor nome="Vídeo" valor={g.uso} serie={h.map((x) => x.gpu?.uso ?? 0)} texto={`${gb(g.memoriaUsada)} de ${gb(g.memoriaTotal)} GB, ${Math.round(g.temperatura)} °C`} />}
-      <ul className="discos">{pc.discos.map((d) => <li key={d.nome} className={d.livre / d.total < 0.1 ? 'cheio' : ''}><span>{d.nome}</span><i style={{ '--v': 1 - d.livre / d.total } as React.CSSProperties} /><small>{gb(d.livre)} GB livres</small></li>)}</ul>
+      <ul className="discos">{pc.discos.map((d) => <li key={d.nome} className={d.livre / d.total < 0.1 ? 'cheio' : ''}><span>{d.nome === '/' ? 'Disco' : d.nome}</span><i style={{ '--v': 1 - d.livre / d.total } as React.CSSProperties} /><small>{gb(d.livre)} GB livres</small></li>)}</ul>
     </section>
   );
 }

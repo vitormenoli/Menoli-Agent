@@ -318,6 +318,9 @@ dialog.veu { width: 100%; max-width: none; height: 100dvh; max-height: none; mar
 .grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; max-width: 640px; }
 .campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; } .campo small code { overflow-wrap: anywhere; } .campo > span:first-child { font-weight: 500; }
 .campo small, .chave small, .dica, small.dica { color: var(--suave); font-size: 13.5px; line-height: 1.45; font-weight: 400; }
+.codigo-da-porta { margin: 0; } .codigo-da-porta code { display: inline-block; padding: 12px 20px; border: 1px solid var(--linha2); border-radius: 12px; background: var(--fundo); font-size: 24px; letter-spacing: .06em; user-select: all; }
+.um-aparelho { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 12px 0; border-bottom: 1px solid var(--linha); } .um-aparelho > span:first-child { flex: 1; min-width: 180px; } .um-aparelho small { order: 3; flex-basis: 100%; } .um-aparelho button { width: auto; }
+.grade form { display: grid; gap: 16px; }
 .campo small.ruim { color: var(--ruim); }
 .campo input:not([type='range'], [role='switch']), .campo select, .junto input, .aprendidos li input { background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; width: 100%; min-width: 0; }
 .campo select option { background: var(--chapa2); color: var(--texto); }
