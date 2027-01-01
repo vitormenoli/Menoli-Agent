@@ -145,11 +145,12 @@ function Atual() {
   const livre = useEstado((s) => s.servidor === 'dormindo' && s.aoVivo === null);
   const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
   const caixa = useRef<HTMLDivElement>(null);
-  const { aoRolar } = useSeguir(caixa, falas.at(-1)?.texto, `${falas[0]?.id} ${falas.length}`);
+  const achando = useEstado((s) => s.achar > 0);
+  // Uma resposta que chega não tira da tela o que a pessoa achou. Um pedido dela tira.
+  const { aoRolar } = useSeguir(caixa, falas.at(-1)?.texto, `${falas[0]?.id} ${falas.length}`, achando && falas.at(-1)?.de === 'assistente');
   const u = minha && livre ? ultimoPedido(falas) : null;
   const ultima = falas.at(-1);
   const ateAqui = u && !semCensura ? falas.indexOf(u.fala) : 0;
-  const achando = useEstado((s) => s.achar > 0);
   useEffect(() => () => useEstado.setState({ achar: 0 }), []);
   return <>
     {achando && falas.length > 0 && <Achar caixa={caixa} mudou={`${falas[0]!.id} ${falas.length} ${ultima!.texto.length}`} />}
