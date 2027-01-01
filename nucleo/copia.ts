@@ -91,7 +91,6 @@ export function lerCopia(texto: string): Copia {
     objetivos: objetivosDoDisco(j.objetivos),
     pessoas: pessoasDoDisco(j.pessoas),
     cadernos: cadernosDoDisco(j.cadernos), paineis: paineisDoDisco(j.paineis),
-    ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}),
     ...(j.regras ? { regras: regrasDoDisco(j.regras) } : {}),
     ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}), ...(j.adiantar ? { adiantar: { ligado: adiantarDoDisco(j.adiantar).ligado } } : {}),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
