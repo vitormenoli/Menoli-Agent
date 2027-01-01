@@ -17,7 +17,7 @@ export function liveDaDemo(o: { mudou(e: EstadoDaLive): void; mostrar(): void })
   return {
     estado, ligada: () => chat !== null,
     partes: {
-      chat: () => chat, titulo: () => TITULO, temChave: () => true, mostrar: o.mostrar, mudou,
+      chat: () => chat, titulo: () => TITULO, temChave: () => true, exemplo: 'https://youtube.com/live/demonstracao', mostrar: o.mostrar, mudou,
       ia: () => ({ ia, max: 7000 }), quem: () => ({ nome: 'Menoli', dono: '' }),
       entrar: async () => {
         chat = new ChatDaLive();

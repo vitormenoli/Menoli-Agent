@@ -10,6 +10,8 @@ export interface PartesDaLive {
   entrar(link: string, sinal: AbortSignal): Promise<void>;
   sair(): boolean;
   temChave(): boolean;
+  /** Só na demonstração do site: sem link, entra nesta. */
+  exemplo?: string;
   ia(): { ia: Provedor; max: number } | null;
   quem(): { nome: string; dono: string };
   /** Abre a aba Live. */
@@ -42,7 +44,7 @@ export function ferramentaDaLive(p: PartesDaLive): Ferramenta {
       const mostrar = (): void => { if (!ctx.deLonge && ctx.origem !== 'painel') p.mostrar(); };
       switch (a.fazer as FazerNaLive) {
         case 'entrar': {
-          const link = String(a.link ?? '').trim();
+          const link = String(a.link ?? '').trim() || (p.chat() ? '' : p.exemplo ?? '');
           if (!link) {
             mostrar();
             const c = p.chat();
