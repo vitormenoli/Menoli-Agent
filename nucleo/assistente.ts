@@ -6,7 +6,7 @@ import { guiaParaIa, type Habilidade } from './habilidades';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarReuniao } from './reuniao';
-import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, SO_LEU, SO_LI } from './disseQueFez';
+import { contouQueRodou, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueSalvou, NADA_RODOU, nadaFeito, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } from './erroDaTela';
@@ -924,7 +924,7 @@ export class Assistente {
         // Os modelos pequenos às vezes dizem "pronto, mudei" sem mudar nada. O app sabe, e dá mais uma chance.
         // Com um anexo, "arruma isso" é sobre o texto, e a resposta já é o que foi pedido.
         if (dito === null && !agiu && !turno.solto && !turno.erro && !turno.plano && disseQueFez(fala, turno.anexos.length || turno.imagens.length ? '' : texto)) {
-          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: nadaFeito(ferramentaDoPedido(texto, abertas.map((f) => f.nome))) });
+          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: contouQueRodou(fala, texto) ? NADA_RODOU : nadaFeito(ferramentaDoPedido(texto, abertas.map((f) => f.nome))) });
           dito = fala;
           fala = '';
           continue;
@@ -945,7 +945,7 @@ export class Assistente {
         }
         let final = fala || feito || 'Fiquei sem resposta para isso.';
         if (dito !== null) {
-          const falta = soLeu && !mudou ? (!fala.trim() || disseQueSalvou(fala, '') || disseQueFez(fala, '') ? SO_LI : fala.trim()) : depoisDeConferir(fala, texto, agiu, falhou);
+          const falta = soLeu && !mudou ? (!fala.trim() || disseQueSalvou(fala, '') || disseQueFez(fala, '') ? SO_LI : fala.trim()) : contouQueRodou(dito, texto) ? depoisDeRodar(fala || feito, texto, mudou) : depoisDeConferir(fala, texto, agiu, falhou);
           final = falta ? `${dito}\n\n${falta}` : dito;
           if (falta && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
         }

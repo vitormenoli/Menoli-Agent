@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
-import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, NADA_FEITO, NAO_FIZ, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
+import { depoisDeConferir, disseQueFez, disseQueSalvou, nadaFeito, NADA_FEITO, NADA_RODOU, NAO_FIZ, NAO_RODEI, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
 import { ferramentaDoPedido } from '../nucleo/escolha';
 import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
@@ -105,6 +105,21 @@ describe('na conversa', () => {
     expect(await falar()).toBe(`Pronto, agora estou verde.\n\n${NAO_FIZ}`);
     expect(falado()).toBe(`Pronto, agora estou verde.\n\n${NAO_FIZ}`);
     expect(pedidos).toHaveLength(2);
+  });
+  it('contou um resultado que não rodou: o "OK" não deixa o inventado valer', async () => {
+    const inventado = 'De novo, código 0, todos os testes passaram.';
+    const p = 'roda o npm test de novo';
+    passos = [dizer(inventado), dizer('OK')];
+    expect(await falar(p)).toBe(`${inventado}\n\n${NAO_RODEI}`);
+    expect(pedidos[1]!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', texto: NADA_RODOU });
+    passos = [dizer(inventado), dizer('Rodou de novo e passou.')];
+    expect(await falar(p)).toBe(`${inventado}\n\n${NAO_RODEI}`);
+    passos = [dizer(inventado), usar('pintar'), dizer('Rodei, e desta vez um teste falhou.')];
+    expect(await falar(p)).toBe(`${inventado}\n\nAgora rodei de verdade. Rodei, e desta vez um teste falhou.`);
+    passos = [dizer(inventado), usar('ler'), dizer('Rodou de novo e passou.')];
+    expect(await falar(p)).toBe(`${inventado}\n\n${NAO_RODEI}`);
+    passos = [dizer(inventado), dizer('Não consigo rodar: o terminal está desligado.')];
+    expect(await falar(p)).toBe(`${inventado}\n\nNão consigo rodar: o terminal está desligado.`);
   });
   it('só leu e disse que salvou: ganha uma chance, e se insistir a pessoa fica sabendo', async () => {
     const claro = 'O texto está bom. Fiz a revisão e salvei a versão revisada no arquivo.';
