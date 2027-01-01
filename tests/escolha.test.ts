@@ -75,6 +75,8 @@ const PEDIDOS: string[][] = [
   ['quero ouvir a opinião de outra inteligência sobre esse título', 'segunda_opiniao'],
   ['me avisa quando o download acabar', 'vigiar'],
   ['me avisa quando esse teclado baixar de 300 reais', 'vigiar_pagina', 'pesquisar_na_web'],
+  ['compara uns fones sem fio até 300 reais pra mim', 'comparar_compra', 'pesquisar_na_web'],
+  ['qual o melhor notebook custo benefício até 4 mil', 'comparar_compra'],
   ['roda os testes do projeto no terminal', 'rodar_comando'],
   ['cria um agente que revisa os meus roteiros', 'criar_agente'],
   ['faz o commit do que eu mudei', 'rodar_comando'],

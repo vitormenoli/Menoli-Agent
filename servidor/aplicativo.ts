@@ -117,7 +117,8 @@ import { ferramentasDoEscritorio } from '../nucleo/ferramentas/escritorio';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ferramentaDeVigiarPagina, PaginasVigiadas, paginasNaTela } from '../nucleo/ferramentas/paginasVigiadas';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
-import { lerParaVigiar } from '../nucleo/paginasVigiadas';
+import { ferramentaDeComparar } from '../nucleo/ferramentas/comparar';
+import { lerParaVigiar, type Leitura } from '../nucleo/paginasVigiadas';
 import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { naNuvem } from '../nucleo/nuvem';
 import type { DaEscuta, DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
@@ -392,6 +393,7 @@ export class Aplicativo {
   private readonly janelas = new JanelasDoPc();
   private readonly vigia: Vigia;
   private readonly paginas: PaginasVigiadas;
+  private readonly lerLoja: (url: string, sinal: AbortSignal) => Promise<Leitura>;
   private readonly aprendiz: Aprendiz;
   private readonly vozes: InstaladorDeVozes;
   private readonly estudio: Record<PacoteId, InstaladorDeVozes>;
@@ -561,10 +563,12 @@ export class Aplicativo {
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Controlar com a mão', texto, falar: false, tom }),
     });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
+    const lerLoja = async (url: string, sinal: AbortSignal) => { const f = this.registro.obter('vigiar_pagina'), nunca = f && julgar(deposito.ler().regras, { f, args: {} }, new Date()).find((r) => r.tipo === 'nunca'); if (nunca) throw new ErroFerramenta(recusa(nunca, false)); const b = await (o.baixarPagina ?? baixar)(url, sinal, { entrar }), p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); };
+    this.lerLoja = lerLoja;
     this.paginas = new PaginasVigiadas({
       armazem: armazemDePaginas(join(o.pastaDados, 'paginas.json')), ligada: () => deposito.ler().config.internet, avisar: (a) => { this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }); this.agendarRetrato(); },
       // A página já vigiada também para quando a pessoa fecha a internet depois.
-      ler: async (url, sinal) => { const f = this.registro.obter('vigiar_pagina'), nunca = f && julgar(deposito.ler().regras, { f, args: {} }, new Date()).find((r) => r.tipo === 'nunca'); if (nunca) throw new ErroFerramenta(recusa(nunca, false)); const b = await (o.baixarPagina ?? baixar)(url, sinal, { entrar }), p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); },
+      ler: lerLoja,
     });
     this.maozinha = new MaozinhaDoPc({
       cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
@@ -686,7 +690,7 @@ export class Aplicativo {
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDoGitHub(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
         trazer: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.trazerDepois(atras); return atras !== null; },
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
-      }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia, this.paginas), ferramentaDeVigiarPagina(this.paginas),
+      }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia, this.paginas), ferramentaDeVigiarPagina(this.paginas), ferramentaDeComparar({ ligada: () => deposito.ler().config.internet, ler: this.lerLoja }),
       ...ferramentasDeAcoesFeitas({ guarda: this.acoes, ligado: () => deposito.ler().config.guardarAcoes, mostrar: (busca) => this.emitir({ tipo: 'mostrar_acoes', busca }) }),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, copiar: (pasta, nome) => this.copiasDoProjeto.criar(pasta, nome), cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),

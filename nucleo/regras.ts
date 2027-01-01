@@ -1,4 +1,5 @@
 import type { Cuidado } from './cuidado';
+import { lerOpcoes } from './comparar';
 import type { Args } from './esquema';
 import type { Ferramenta } from './ferramentas/registro';
 import { enderecosNoTexto } from './internet';
@@ -65,7 +66,7 @@ const MANDA_NO_TERMINAL = /\b(?:git\s+push|gh\s+(?:pr|issue|release|gist)\s+(?:c
 const TELA = new Set(['ver_tela', 'acompanhar_tela', 'usar_tela']);
 const CAMERA = new Set(['ver_camera', 'mao', 'fotografar']);
 const GRAVA = new Set(['gravar_tela', 'reuniao', 'legenda', 'acompanhar_reuniao']);
-const PESQUISA = new Set(['pesquisar', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'vigiar_pagina', 'usar_navegador', 'cotacao', 'previsao_do_tempo']);
+const PESQUISA = new Set(['pesquisar', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'vigiar_pagina', 'comparar_compra', 'usar_navegador', 'cotacao', 'previsao_do_tempo']);
 const MANDAM = new Set(['mandar_mensagem', 'mandar_agente', 'mandar_para_o_celular', 'abrir_pr', 'ligar_para']);
 
 const noTerminal = (a: Ato): string => (a.f.nome === 'rodar_comando' ? String(a.args.comando ?? '') : '');
@@ -120,6 +121,7 @@ export function sitesDe(nome: string, args: Args): string[] {
   for (const c of ['site', 'endereco', 'pagina']) { const s = normalizar(String(args[c] ?? '')).trim(); if (s && Object.hasOwn(SITES, s)) l.push(SITES[s]!); }
   if (DO_YOUTUBE.has(nome)) l.push(SITES.youtube!);
   if (nome === 'pesquisar') l.push(args.onde === 'youtube' ? SITES.youtube! : SITES.google!);
+  if (nome === 'comparar_compra') l.push(...lerOpcoes(String(args.opcoes ?? '')).map((o) => o.url));
   if (nome === 'rodar_comando') l.push(...enderecosNoTexto(String(args.comando ?? '')));
   // O pedido de quem trabalha no navegador ou na tela pode dizer o site com as palavras da pessoa.
   if (nome === 'usar_navegador' || nome === 'usar_tela') l.push(...enderecosNoTexto(String(args.objetivo ?? '')));

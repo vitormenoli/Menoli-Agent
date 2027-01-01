@@ -827,6 +827,16 @@ O fim do render é uma conclusão: o arquivo ficou pelo menos um minuto sem cres
 
 Vale enquanto ele estiver aberto, por até um dia. Só lê nomes e tamanhos, nunca o conteúdo.
 
+### Comparar antes de comprar
+
+"Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.
+
+- **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
+- **Avisar quando baixar** põe a opção [de olho](#de-olho-em-uma-página).
+- **Menor preço** só aparece entre as que ele conseguiu ler e que têm estoque. Frete e cupom não entram na conta.
+
+Ele não compra nada e não entra em conta nenhuma. A comparação fica guardada na conversa, com a data dos preços. Precisa de uma IA. Algumas lojas recusam leitura automática, e a opção dela aparece sem o preço conferido.
+
 ### De olho em uma página
 
 Ele olha uma página da internet de tempos em tempos e avisa quando acontece o que você espera:
