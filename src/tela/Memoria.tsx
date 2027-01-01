@@ -146,6 +146,7 @@ function Conversas() {
   return (
     <section className="fatos"><h3>Conversas</h3>
       <Chave nome="Guardar as conversas" dica={`Ficam só ${aparelho ? 'neste celular' : 'neste PC'}, com o texto e os links. Imagens e textos colados não entram, e o que parece chave de acesso é apagado antes. A do modo sem censura nunca é guardada.`} ligada={config.guardarConversas} aoMudar={(guardarConversas) => configurar({ guardarConversas })} />
+      {!aparelho && <Chave nome="Sugerir rotinas" dica="Quando você faz o mesmo pedido em 3 dias, perto do mesmo horário, eu ofereço virar rotina. A conta é feita aqui, com as conversas guardadas, sem IA e sem mandar nada para fora." ligada={config.sugerirRotinas && config.guardarConversas} aoMudar={(sugerirRotinas) => configurar({ sugerirRotinas, ...(sugerirRotinas ? { guardarConversas: true } : {}) })} />}
       {total > 0 && <span className="junto">
         <button onClick={() => useEstado.setState({ janela: 'conversa', buscaDeConversas: '' })}>Ver {total === 1 ? 'a conversa guardada' : `as ${total} conversas`}</button>
         {certeza

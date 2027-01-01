@@ -267,6 +267,16 @@ export class Conversas {
     return this.comum.lendo;
   }
 
+  /** As que mudaram depois desta hora, inteiras e uma de cada vez, para a janela não travar com um histórico grande. Com ele desligado, nenhuma. */
+  async desde(quando: string, fn: (c: Readonly<ConversaGuardada>) => void): Promise<void> {
+    if (!this.ligado()) return;
+    for (const r of [...(await this.indice()).values()]) {
+      if (r.mudadaEm < quando) continue;
+      const c = await this.ler(r.id).catch(() => null);
+      if (c) fn(c);
+    }
+  }
+
   async quantas(): Promise<number> { return (await this.indice()).size; }
 
   /** `dia`, como "2026-12-30", no horário de quem usa. Com busca, as que mais combinam primeiro; sem ela, as fixas e depois as mais novas. */

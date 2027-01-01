@@ -98,6 +98,19 @@ Ele só olha programas e pastas quando uma rotina ligada precisa, e nada disso s
 
 Rotina com horário só roda com o Menoli aberto. Se ele estava fechado ou o PC dormindo na hora, ele avisa em vez de rodar atrasado. Até 15 minutos de atraso, ainda roda.
 
+### Percebi que você repete
+
+Fez o mesmo pedido em 3 dias diferentes, perto do mesmo horário? Aparece uma faixa no alto com o pedido, os dias e o horário da rotina que ele criaria. **Criar rotina** cria. **Não quero**, ou fechar no X, e ele não sugere esse pedido de novo.
+
+- Ele olha os últimos 28 dias das conversas guardadas neste computador, no máximo uma vez por hora e com o aplicativo parado. Não usa IA e não manda nada para fora.
+- Dias úteis viram "de segunda a sexta", o mesmo dia da semana vira "toda segunda", e o resto vira "todo dia".
+- Aparece no máximo uma sugestão por dia. Se você não estava olhando, ela pode voltar mais uma vez em outro dia, e depois não volta mais.
+- Só entram pedidos completos, com 3 palavras ou mais, que consultam ou abrem algo. Apagar, enviar, comprar, instalar, desligar, rodar comando e criar tarefa ou lembrete ficam de fora.
+- Conversa temporária, do modo sem censura, de um projeto ou do terminal não conta, e pedido com anexo também não.
+- A faixa não aparece durante gravação, reunião, jogo ou chamada, nem no aplicativo do celular.
+
+Para desligar, diga "para de sugerir rotinas" ou use **Sugerir rotinas** em Configurações, na aba Memória. Sem as conversas guardadas, a função não funciona.
+
 ### Aprender olhando
 
 Em vez de ditar os passos, mostre. Funciona no Windows.
