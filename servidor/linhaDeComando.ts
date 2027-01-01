@@ -45,7 +45,7 @@ export interface PartesDosTerminais {
   /** Olha de novo os comandos que estas pastas trazem. */
   comandos(pastas: string[]): Promise<NonNullable<Extract<ParaTerminal, { tipo: 'pronto' }>['barras']>>;
   quem(ia: QualIa | undefined): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
-  quadro(qual: Quadro, t: { busca: string; ia: QualIa | undefined; pasta: string; temporaria: boolean }): string;
+  quadro(qual: Quadro, t: { busca: string; ia: QualIa | undefined; pasta: string; temporaria: boolean }): string | Promise<string>;
   copiar(texto: string): Promise<void>;
   /** A imagem que está copiada, ou a deste arquivo. */
   imagem(caminho?: string): Promise<Imagem>;
@@ -212,7 +212,7 @@ export class Terminais {
         if (m.modelo === undefined) return mandar({ tipo: 'modelos_da_ia', ia, modelos });
         return m.modelo === '' || modelos.includes(m.modelo) ? trocar({ cerebro: ia.id, modelo: m.modelo }) : mandar({ tipo: 'trocou_ia', texto: `${ia.nome} não tem esse modelo.` });
       }
-      if (m.tipo === 'mostrar') return mandar({ tipo: 'mostrou', texto: this.p.quadro(m.quadro, { busca: typeof m.busca === 'string' ? m.busca.slice(0, 200) : '', ia: this.escolhas.get(s), pasta: this.historicos.get(s)!.pasta, temporaria: a.temporaria }) });
+      if (m.tipo === 'mostrar') return mandar({ tipo: 'mostrou', texto: await this.p.quadro(m.quadro, { busca: typeof m.busca === 'string' ? m.busca.slice(0, 200) : '', ia: this.escolhas.get(s), pasta: this.historicos.get(s)!.pasta, temporaria: a.temporaria }) });
       if (m.tipo === 'copiar') {
         const ultima = this.historicos.get(s)!.conversas.aberta?.falas.findLast((f) => f.de !== 'voce');
         if (!ultima) return mandar({ tipo: 'mostrou', texto: 'Ainda não respondi nada nesta conversa.' });

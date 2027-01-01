@@ -119,7 +119,12 @@ function Legenda() {
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
   const { solta, aoRolar } = useSeguir(caixa, resposta?.texto, resposta?.id);
   // Pronta, ela volta para o começo, a não ser que a pessoa já esteja lendo em outro ponto.
-  useEffect(() => { if (resposta?.pronta && !solta.current) caixa.current?.scrollTo({ top: 0 }); }, [resposta?.id, resposta?.pronta]);
+  useEffect(() => {
+    if (!resposta?.pronta || solta.current) return;
+    caixa.current?.scrollTo({ top: 0 });
+    // Uma resposta que chega inteira ainda vai ter o tamanho medido, e isso levaria para o fim de novo.
+    solta.current = true;
+  }, [resposta?.id, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}

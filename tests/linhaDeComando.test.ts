@@ -293,7 +293,7 @@ describe('a conversa pelo terminal', () => {
     expect(copiado.at(-1)).toBe(resposta?.tipo === 'resposta' && resposta.texto);
     const inteira = await mostrou({ tipo: 'inteira' });
     expect(inteira).toMatchObject({ tipo: 'inteira', arquivo: expect.stringMatching(/plantas\.md$/) as string, texto: expect.stringContaining('cria uma tarefa molhar as plantas') as string });
-    for (const quadro of ['permissoes', 'conectores', 'memoria', 'ajustes', 'estado'] as const) expect(await mostrou({ tipo: 'mostrar', quadro })).toMatchObject({ tipo: 'mostrou', texto: expect.stringMatching(/\S{3}/) as string });
+    for (const quadro of ['permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'diagnostico'] as const) expect(await mostrou({ tipo: 'mostrar', quadro })).toMatchObject({ tipo: 'mostrou', texto: expect.stringMatching(/\S{3}/) as string });
     expect(await mostrou({ tipo: 'mostrar', quadro: 'estado' })).toMatchObject({ texto: expect.stringContaining(realpathSync.native(trabalho)) as string });
     c.ws.close();
   });

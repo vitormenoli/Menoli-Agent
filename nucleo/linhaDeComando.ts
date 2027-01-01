@@ -35,7 +35,7 @@ export type DoTerminal =
   /** A conversa em texto, para o terminal salvar em um arquivo. */
   | { tipo: 'inteira' };
 
-export type Quadro = 'permissoes' | 'conectores' | 'memoria' | 'ajustes' | 'estado';
+export type Quadro = 'permissoes' | 'conectores' | 'memoria' | 'ajustes' | 'estado' | 'diagnostico';
 
 /** O resumo do que um pedido mudou em um arquivo. */
 export type ArquivoMudado = Pick<Diferenca, 'caminho' | 'mais' | 'menos' | 'novo'>;
@@ -51,7 +51,7 @@ export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /**
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
 /** O que o Tab completa depois da barra. */
-export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pr', 'pesquisar', 'imagem', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
+export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pr', 'pesquisar', 'imagem', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'diagnostico', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
@@ -85,6 +85,7 @@ Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc p
 /modelo mostra as IAs prontas e troca só neste terminal: "/modelo opus", "/modelo ollama" ou "/modelo padrão" para voltar à do aplicativo.
 /uso mostra quanto desta conversa já foi usado e o que ela gastou. /compactar resume o começo dela, para responder mais rápido.
 /permissoes, /conectores, /memoria, /ajustes e /estado mostram como está, sem gastar nada. "/memoria café" procura. Para mudar, é só pedir.
+/diagnostico confere se a IA, a voz, as pastas, os conectores e o backup estão funcionando, e diz como arrumar o que não estiver.
 /copiar leva a última resposta para a área de transferência. /salvar grava a conversa nesta pasta, e aceita o nome: /salvar reunião.md.
 !comando roda aqui mesmo, sem passar por mim, como em: !npm test. Eu leio o que apareceu no seu próximo pedido.
 /projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
@@ -140,10 +141,10 @@ export function buscaDeConversas(linha: string): { busca?: string; todas?: true 
 
 /** "/permissões", "/memoria café". Nulo quando não é um destes. */
 export function pedidoDeQuadro(linha: string): { quadro: Quadro; busca?: string } | null {
-  const m = /^\/(permiss(?:ao|ão|oes|ões)|permissions|conector(?:es)?|mcp|mem[oó]ria|memory|ajustes?|configura(?:cao|ção|coes|ções)|config|estado|status)(?:\s+(.+))?$/i.exec(linha.trim());
+  const m = /^\/(permiss(?:ao|ão|oes|ões)|permissions|conector(?:es)?|mcp|mem[oó]ria|memory|ajustes?|configura(?:cao|ção|coes|ções)|config|estado|status|diagn[oó]stico|doctor)(?:\s+(.+))?$/i.exec(linha.trim());
   if (!m) return null;
   const qual = m[1]!.toLowerCase();
-  const quadro: Quadro = /^perm/.test(qual) ? 'permissoes' : /^(?:conec|mcp)/.test(qual) ? 'conectores' : /^mem/.test(qual) ? 'memoria' : /^(?:estado|status)/.test(qual) ? 'estado' : 'ajustes';
+  const quadro: Quadro = /^perm/.test(qual) ? 'permissoes' : /^(?:conec|mcp)/.test(qual) ? 'conectores' : /^mem/.test(qual) ? 'memoria' : /^(?:estado|status)/.test(qual) ? 'estado' : /^(?:diag|doc)/.test(qual) ? 'diagnostico' : 'ajustes';
   const busca = m[2]?.trim().slice(0, 200);
   // Com algo junto, só a memória sabe procurar. O resto é um pedido.
   return busca && quadro !== 'memoria' ? null : { quadro, ...(busca ? { busca } : {}) };

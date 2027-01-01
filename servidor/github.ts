@@ -9,6 +9,7 @@ const noLugarDeSempre = (): string | null => {
   const c = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'GitHub CLI', 'gh.exe');
   try { return statSync(c).isFile() ? c : null; } catch { return null; }
 };
+export const acharGh = (): string | null => acharNoPath('gh') ?? noLugarDeSempre();
 const ENTRAR = 'Abra o terminal, use "gh auth login" para entrar na sua conta do GitHub e peça de novo.';
 
 /** O que dá para pedir ao GitHub. Nos testes, é de mentira. */
@@ -28,7 +29,7 @@ export class GitHubDoGh implements GitHub {
   constructor(readonly programa: string) {}
 
   static achar(): GitHub {
-    const gh = acharNoPath('gh') ?? noLugarDeSempre();
+    const gh = acharGh();
     if (!gh || /\.cmd$/i.test(gh)) throw new ErroFerramenta(`Para isso eu preciso do GitHub CLI, o programa gratuito do próprio GitHub: cli.github.com. Depois de instalar, use "gh auth login" no terminal para entrar na sua conta.`);
     return new GitHubDoGh(gh);
   }

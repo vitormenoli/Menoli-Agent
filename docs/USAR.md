@@ -286,6 +286,16 @@ Pergunte "o que você consegue mudar?". Ele troca voz, tom, volume, velocidade, 
 
 Por voz ele nunca solta permissões, liga plugins nem mexe em chaves e endereços: isso só muda com um clique em Configurações. Ele pode ficar mais rígido por voz: "pergunta antes de fazer qualquer coisa".
 
+### Conferir se ele está funcionando
+
+"Confere se você está funcionando", "faz um diagnóstico do Menoli" ou `/diagnostico`, na janela e no terminal. Ele olha a IA em uso, a voz, o microfone, as pastas liberadas, os conectores, o Telegram, o celular, o comando `menoli`, o Git, o GitHub CLI, o backup e o espaço em disco. O que não está bem vem primeiro, com o jeito de arrumar.
+
+- Não gasta nada da IA: ele só pede a lista de modelos dela. Com Claude Code, Codex e OpenCode, ele confere se o programa está instalado.
+- Com o Ollama, diz se o modelo coube inteiro na placa de vídeo. Quando não cabe, ele fica lento.
+- O som do microfone e da caixa ele não testa: diz só se estão ligados e se as vozes estão baixadas.
+
+"Por que meu PC está lento?" é outra coisa: isso ele olha no computador.
+
 ### Arquivos no PC todo
 
 Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configurações > Arquivos e agentes**, você escolhe entre **só nas pastas escolhidas** (o padrão) e **PC inteiro**.
@@ -555,6 +565,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 | `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
 | `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado`, dentro de uma conversa | Mostram como está, sem gastar nada da IA. `/memoria café` procura. Para mudar, é só pedir: "libera a pasta D:\site", "volume 50" |
+| `/diagnostico`, dentro de uma conversa | Confere se ele está funcionando e diz como arrumar o que não estiver |
 | `/imagem foto.png`, dentro de uma conversa | Leva a imagem de um arquivo para o próximo pedido. Sem o nome, a que está copiada |
 | `/copiar`, dentro de uma conversa | Leva a última resposta para a área de transferência |
 | `/salvar`, dentro de uma conversa | Grava a conversa em um arquivo desta pasta. `/salvar reunião.md` escolhe o nome. Nunca grava por cima de outro arquivo |

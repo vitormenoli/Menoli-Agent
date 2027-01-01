@@ -246,6 +246,10 @@ const AGENDA_DE = new RegExp(`^(?:(?:e|ei|oi|entao|me (?:diz|fala|mostra)|diz|fa
 const HORAS = /^(?:(?:e|ei|oi|opa|mas|entao|agora|ai|vc|voce|sabe|ve|olha|me|pode|consegue|diz|dizer|fala|falar|conta|contar|informa|por favor|pfv)[, ]+)*(?:que horas? (?:ja )?(?:sao|e|tem|deu)|que horas|quantas horas sao|as horas|a hora(?: certa| exata)?|que dia (?:da semana )?(?:e|eh) hoje|hoje e que dia(?: da semana)?)(?:[, ]+(?:agora|hoje|mesmo|ai|aqui|ja|por favor|pfv|exatamente|certinho|nesse momento|neste momento))*$/;
 
 /** Entende os pedidos comuns por regra, sem IA. É rápido, funciona sem internet e move a demonstração. */
+const EM_MIM = '(?:voce|vc|(?:o |do |no )?menoli)';
+/** Só quando é sobre ele mesmo: "confere se está tudo funcionando" pode ser sobre o projeto aberto, e "tudo bem com você?" é conversa. */
+const DIAGNOSTICO = new RegExp(`^(?:/(?:diagnostico|doctor)|(?:(?:me )?(?:faz|faca|fazer|roda|rode|da) )?(?:um |o |seu )*auto ?diagnostico|(?:(?:me )?(?:faz|faca|fazer|roda|rode) )(?:um |o )?(?:seu diagnostico|diagnostico (?:seu|de si mesmo|(?:de |em |sobre )?${EM_MIM}))|(?:(?:confere|confira|ve|veja|verifica|verifique|testa|teste|olha|olhe) )?(?:se )?(?:${EM_MIM} (?:esta|ta) (?:todo |tudo )?funcionando(?: (?:direito|bem|certo|certinho|normal|normalmente))?|(?:esta |ta )?tudo (?:esta |ta )?funcionando (?:com|em) ${EM_MIM})|o que (?:falta|precisa) (?:configurar|arrumar|ligar) em ${EM_MIM}|o que (?:esta|ta) (?:errado|quebrado|faltando) (?:com|em) ${EM_MIM})$`);
+
 export function interpretar(entrada: string, agora: Date, recente = false): Pedido | null {
   const texto = limparPontas(entrada.normalize('NFC')).replace(/^(?:por favor|pfv)[, ]+/i, '');
   const n = normalizar(texto);
@@ -257,6 +261,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   if (/^(?:ajuda|me ajuda|o que voce (?:faz|sabe fazer)|quais (?:sao )?(?:os |seus )?comandos)$/.test(n)) return { acao: 'ajuda', args: {} };
   if (HORAS.test(n)) return { acao: 'que_horas', args: {} };
+  if (DIAGNOSTICO.test(n)) return { acao: 'diagnostico_menoli', args: {} };
   const sozinha = interpretarHoraEm(texto) ?? interpretarSorteio(texto);
   if (sozinha) return sozinha;
   // Antes da agenda: "como foi meu dia" é sobre o que já passou.
