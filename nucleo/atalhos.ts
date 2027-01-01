@@ -23,7 +23,7 @@ const pedir = (texto: string): FazAtalho => ({ tipo: 'pedir', texto });
 const ajustes = (aba: string): FazAtalho => ({ tipo: 'ajustes', aba });
 
 /** O que aparece quando a pessoa digita uma barra no começo do campo. */
-export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'> & Partial<Pick<Retrato, 'config' | 'conectores' | 'atividades'>>): Atalho[] {
+export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'projeto' | 'habilidades' | 'rotinas'> & Partial<Pick<Retrato, 'config' | 'conectores' | 'atividades' | 'comandosDoProjeto'>>): Atalho[] {
   const pc = r.aparelho === undefined;
   // Em um projeto com pasta o pedido já está completo. Fora dele falta dizer onde.
   const noProjeto = (id: string): FazAtalho => (r.projetos.some((p) => p.id === r.projeto && p.pasta !== '') ? pedir(`/${id}`) : { tipo: 'escrever', texto: `/${id} ` });
@@ -54,6 +54,7 @@ export function atalhosDaBarra(r: Pick<Retrato, 'aparelho' | 'projetos' | 'proje
       { id: 'pastas', dica: 'As pastas em que eu mexo', faz: ajustes('agentes') },
       { id: 'teclado', dica: 'Os atalhos do teclado', faz: { tipo: 'teclado' as const } },
     ] : []),
+    ...(pc ? r.comandosDoProjeto ?? [] : []).map((c): Atalho => ({ id: c.barra, dica: `Deste projeto: ${c.descricao}`, faz: c.pede ? { tipo: 'escrever', texto: `/${c.barra} ` } : pedir(`/${c.barra}`) })),
     ...r.projetos.filter((p) => p.id !== r.projeto).map((p): Atalho => ({ id: `projeto-${emBarra(p.nome)}`, dica: `Entra no projeto ${p.nome}`, faz: { tipo: 'projeto', id: p.id } })),
     ...(r.projeto ? [{ id: 'projeto-sair', dica: 'Sai do projeto e começa outra conversa', faz: { tipo: 'projeto' as const, id: '' } }] : []),
     ...r.rotinas.map((x): Atalho => ({ id: emBarra(x.nome), dica: 'Roda esta rotina', faz: pedir(`roda a rotina ${x.nome}`) })),

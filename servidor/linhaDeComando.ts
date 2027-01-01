@@ -38,6 +38,8 @@ export interface PartesDosTerminais {
     criar(pasta: string): Promise<string>;
   };
   agentes(): Agentes;
+  /** Olha de novo os comandos que estas pastas trazem. */
+  comandos(pastas: string[]): Promise<NonNullable<Extract<ParaTerminal, { tipo: 'pronto' }>['barras']>>;
   quem(ia: QualIa | undefined): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
   /** Confere se a pasta existe. */
   pasta(dita: string): Promise<string>;
@@ -110,7 +112,10 @@ export class Terminais {
         const continua = ultima && !this.p.impede() ? await a.retomar(ultima.id) : null;
         const projeto = pasta ? this.p.projeto.de(pasta) : '';
         const guia = pasta && !projeto ? await this.p.projeto.guia(pasta) : '';
-        return mandar({ tipo: 'pronto', ...this.p.quem(this.escolhas.get(s)), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: deOnde(continua) } : {}) });
+        const daPasta = await this.p.comandos(a.pastasDosComandos);
+        const { barras: deConector = [], ...quem } = this.p.quem(this.escolhas.get(s));
+        const barras = [...deConector, ...daPasta].filter((b, i, todas) => todas.findIndex((x) => x.barra === b.barra) === i);
+        return mandar({ tipo: 'pronto', ...quem, ...(barras.length ? { barras } : {}), ...(projeto ? { projeto } : {}), ...(guia ? { guia } : {}), ...(m.continuar === true ? { continua: deOnde(continua) } : {}) });
       }
       const a = this.abertos.get(s);
       if (!a) return;
@@ -121,6 +126,7 @@ export class Terminais {
         const impede = this.p.impede();
         if (impede) return mandar({ tipo: 'resposta', id: m.id, texto: impede, erro: true });
         doApp = this.p.ia();
+        if (m.texto.trimStart().startsWith('/')) await this.p.comandos(a.pastasDosComandos);
         return a.falar(m.id, m.texto, false, anexos);
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true);
