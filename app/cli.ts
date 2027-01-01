@@ -101,6 +101,7 @@ async function main(): Promise<void> {
   let acabou: ((erro: boolean) => void) | null = null;
   let listou: (() => void) | null = null;
   let cartao = '';
+  let escolhendo = false;
   let etapas: string[] = [];
   let achadas: ResumoDeConversa[] = [];
   let feitos: PedidoFeito[] = [];
@@ -115,7 +116,26 @@ async function main(): Promise<void> {
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
 
+  /** Um número, mais de um, ou as próprias palavras. Enter deixa para ele. */
+  const escolherOpcao = async (p: PedidoConfirmacao, e: NonNullable<PedidoConfirmacao['escolha']>): Promise<void> => {
+    if (!comPessoa) return mandar({ tipo: 'confirmar', id: p.id, aceita: false });
+    if (saiu && !saiu.endsWith('\n')) linha();
+    linha(`\n${pinta('1', semComandos(`${p.titulo}?`))}`);
+    e.opcoes.forEach((o, i) => linha(`${String(i + 1).padStart(3)}. ${semComandos(o.nome)}${o.detalhe ? fraco(`  ${semComandos(o.detalhe)}`) : ''}`));
+    linha(fraco(e.varias ? 'Escreva os números, como "1 e 3", ou responda com as suas palavras. Enter deixa comigo.' : 'Escreva o número, ou responda com as suas palavras. Enter deixa comigo.'));
+    cartao = p.id;
+    escolhendo = true;
+    const desde = Date.now();
+    let resposta = await perguntarLinha('> ', true);
+    while (cartao === p.id && resposta !== null && Date.now() - desde < 400) resposta = await perguntarLinha('> ');
+    if (cartao !== p.id) return;
+    cartao = '';
+    escolhendo = false;
+    const dita = (resposta ?? '').trim();
+    mandar({ tipo: 'confirmar', id: p.id, aceita: dita !== '', ...(dita ? { resposta: dita } : {}) });
+  };
   const perguntar = async (p: PedidoConfirmacao): Promise<void> => {
+    if (p.escolha) return escolherOpcao(p, p.escolha);
     negados.push(semComandos(p.titulo));
     if (saiu && !saiu.endsWith('\n')) linha();
     aviso(`\n${pinta('1', semComandos(`${p.titulo}?`))}${p.motivo ? `\n${pinta('33', semComandos(p.motivo))}` : ''}\n${p.diferenca ? `  ${semComandos(p.diferenca.caminho)}\n${emCores(p.diferenca)}` : semComandos(p.detalhe).split('\n').map((l) => `  ${l}`).join('\n')}`);
@@ -169,7 +189,7 @@ async function main(): Promise<void> {
       }
       case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
       case 'confirmacao': return void perguntar(m.pedido);
-      case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); teclado?.largar(); } return;
+      case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; if (escolhendo) { escolhendo = false; linha(fraco('\nO tempo acabou, então eu decido.')); } else { negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); } teclado?.largar(); } return;
       case 'aviso': return aviso(fraco(semComandos(`${m.titulo}: ${m.texto}`)));
       case 'relatorio': return aviso(`\n${pinta('1', semComandos(`Relatório do agente ${m.nome}`))}\n${semComandos(m.texto)}\n`);
       case 'resposta': {

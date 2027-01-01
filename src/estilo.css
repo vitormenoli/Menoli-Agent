@@ -274,6 +274,11 @@ dialog.veu { width: 100%; max-width: none; height: 100dvh; max-height: none; mar
 .confirmar pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--fundo); border-radius: 10px; padding: 12px 14px; margin: 14px 0 18px; max-height: 40vh; overflow: auto; }
 .confirmar .sempre { display: grid; justify-items: start; gap: 6px; margin: -4px 0 18px; } .confirmar .sempre small { color: var(--suave); overflow-wrap: anywhere; }
 .confirmar footer, .primeira footer { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+.perguntando { width: min(520px, 100%); outline: 0; } .perguntando .opcoes { display: grid; gap: 8px; margin: 16px 0 12px; max-height: 50vh; overflow: auto; }
+.confirmar .opcoes button { display: flex; align-items: baseline; gap: 12px; text-align: left; width: 100%; padding: 11px 14px; white-space: normal; } .perguntando .opcoes i { flex: none; min-width: 1ch; font-style: normal; font-variant-numeric: tabular-nums; color: var(--suave); }
+.perguntando .opcoes span { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; } .perguntando .opcoes b { font-weight: 600; } .perguntando .opcoes small { color: var(--suave); font-size: 13px; line-height: 1.4; }
+.perguntando .opcoes [aria-pressed='true'] { border-color: var(--cor); } .perguntando .opcoes [aria-pressed='true'] i { color: var(--cor); }
+.perguntando form { display: flex; gap: 8px; margin-bottom: 16px; } .perguntando form input { flex: 1; min-width: 0; background: var(--fundo); border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 12px; } .perguntando form button:disabled { opacity: .45; }
 .prazo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cor); transform-origin: left; animation: prazo linear forwards; }
 @keyframes prazo { to { transform: scaleX(0); } }
 .confirmar button, .primeira footer button, .miolo button:not([role]):not(.link):not(nav *):not(header *):not(li *):not(.acoes *):not(.lista-prov *), .detalhe button:not([role]) { border: 1px solid var(--linha2); border-radius: 10px; padding: 9px 16px; white-space: nowrap; }

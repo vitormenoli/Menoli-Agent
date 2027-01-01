@@ -1,3 +1,4 @@
+import type { Pergunta, RespostaDada } from './perguntas';
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
@@ -183,7 +184,7 @@ export interface ExtensaoNova {
   atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string; /** Quem pede é uma conversa que está em segundo plano. */ conversa?: string; /** Em quantos segundos ele desiste de esperar. */ prazo?: number }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Uma pergunta com opções, e não um pedido de permissão. Quem não conhece isto mostra a lista no detalhe. */ escolha?: Omit<Pergunta, 'pergunta'>; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string; /** Quem pede é uma conversa que está em segundo plano. */ conversa?: string; /** Em quantos segundos ele desiste de esperar. */ prazo?: number }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -191,7 +192,7 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 export type DoCliente =
   | { tipo: 'entrar'; token: string }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
-  | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
+  | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   | { tipo: 'cancelar' }
   | { tipo: 'parar_de_ver' }
   | { tipo: 'parar_de_gravar' }

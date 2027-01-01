@@ -1,3 +1,4 @@
+import { cortarFrase } from '../nucleo/mini';
 import { randomInt } from 'node:crypto';
 import { MAX_IMAGEM } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
@@ -73,7 +74,7 @@ export class Celular {
   private vez = 0;
   private saida: Promise<unknown> = Promise.resolve();
   private fontes = new Map<string, Fonte[]>();
-  private cartoes = new Map<string, { texto: string; mensagem: Promise<number | null>; resposta?: boolean }>();
+  private cartoes = new Map<string, { texto: string; mensagem: Promise<number | null>; resposta?: boolean; /** As opções, quando é uma pergunta. */ opcoes?: string[]; escolheu?: string }>();
 
   constructor(private readonly o: PartesDoCelular) {
     this.agora = o.agora ?? Date.now;
@@ -263,6 +264,11 @@ export class Celular {
     if (comando === 'nova') { this.vez++; this.conversa.novaConversa(); return this.mandar('Certo, conversa nova.'); }
     if (comando === 'start' || comando === 'ajuda' || comando === 'help') return this.mandar(AJUDA_NO_CELULAR);
     if (this.naFila >= MAX_FILA) return this.mandar('Calma, ainda estou nas mensagens anteriores. Mande esta de novo daqui a pouco.');
+    // Com uma pergunta aberta, a mensagem é a resposta. Na fila, ela ficaria atrás do pedido que espera por ela.
+    if (this.conversa.esperandoEscolha && !m.forward_origin && !m.photo && (m.text || m.voice) && !comando) {
+      void this.atender(m, sinal, () => !sinal.aborted && this.conversa.esperandoEscolha).catch((e: unknown) => { if (!sinal.aborted) console.error('[celular]', semConversa(e)); });
+      return;
+    }
     // Com um cartão esperando o toque, uma mensagem nova quer dizer que ela desistiu dele.
     if (this.conversa.esperandoResposta) this.conversa.cancelar();
     const vez = this.vez;
@@ -336,12 +342,15 @@ export class Celular {
   private clicou(c: NonNullable<Novidade['callback_query']>): void {
     const responder = (t: string) => void this.api?.ouviClique(c.id, t, AbortSignal.timeout(20_000)).catch(() => undefined);
     if (!this.pronto || c.from?.id !== this.dono!.id || c.message?.chat?.type !== 'private') return;
-    const [, sim, id] = /^([sn]):([\w-]{1,60})$/.exec(c.data ?? '') ?? [];
+    const [, qual, id] = /^([sn]|\d):([\w-]{1,60})$/.exec(c.data ?? '') ?? [];
     const cartao = id ? this.cartoes.get(id) : undefined;
     if (!cartao) return responder('Esse pedido já passou.');
-    cartao.resposta = sim === 's';
+    const n = /\d/.test(qual!) ? Number(qual) : -1;
+    if (n >= 0 && cartao.opcoes?.[n] === undefined) return responder('');
+    cartao.resposta = qual !== 'n';
+    if (n >= 0) cartao.escolheu = cartao.opcoes![n]!;
     responder('');
-    this.conversa.confirmar(id!, cartao.resposta);
+    this.conversa.confirmar(id!, cartao.resposta, false, n >= 0 ? { marcadas: [n] } : {});
   }
 
   private emitir(m: DoServidor): void {
@@ -356,17 +365,18 @@ export class Celular {
       }
       case 'aviso': if (m.tom === 'erro') this.mandar(`${m.titulo}: ${m.texto}`); return;
       case 'confirmacao': {
-        const { id, titulo, detalhe, motivo, botao } = m.pedido;
-        const texto = partirTexto([`${titulo}?`, motivo, detalhe].filter(Boolean).join('\n\n'))[0]!;
-        const botoes = [{ text: 'Não', callback_data: `n:${id}` }, { text: (botao ?? 'Autorizar').slice(0, 40), callback_data: `s:${id}` }];
+        const { id, titulo, detalhe, motivo, botao, escolha } = m.pedido;
+        const dica = escolha && (escolha.varias ? 'Para marcar mais de uma, escreva os números. Se preferir, responda com as suas palavras.' : 'Toque em uma, ou responda com as suas palavras.');
+        const texto = partirTexto([`${titulo}?`, motivo, detalhe, dica].filter(Boolean).join('\n\n'))[0]!;
+        const botoes = escolha ? [...escolha.opcoes.map((o, i) => ({ text: cortarFrase(o.nome, 40), callback_data: `${i}:${id}` })), { text: 'Decide você', callback_data: `n:${id}` }] : [{ text: 'Não', callback_data: `n:${id}` }, { text: (botao ?? 'Autorizar').slice(0, 40), callback_data: `s:${id}` }];
         const mensagem = this.sair((api, chat, sinal) => api.mandar(chat, texto, sinal, botoes)).then((r) => r?.message_id ?? null);
-        this.cartoes.set(id, { texto, mensagem });
+        this.cartoes.set(id, { texto, mensagem, ...(escolha ? { opcoes: escolha.opcoes.map((o) => o.nome) } : {}) });
         return;
       }
       case 'confirmacao_fim': {
         const c = this.cartoes.get(m.id);
         this.cartoes.delete(m.id);
-        if (c) void c.mensagem.then((id) => { if (id !== null) void this.sair((api, chat, sinal) => api.trocar(chat, id, `${c.texto}\n\n${c.resposta === undefined ? 'Passou o tempo ou foi cancelado.' : c.resposta ? 'Autorizado.' : 'Não autorizado.'}`.slice(0, 4096), sinal)); });
+        if (c) void c.mensagem.then((id) => { if (id !== null) void this.sair((api, chat, sinal) => api.trocar(chat, id, `${c.texto}\n\n${c.opcoes ? (c.escolheu ? `Você escolheu: ${c.escolheu}.` : c.resposta === false ? 'Você deixou comigo.' : 'Pergunta encerrada.') : c.resposta === undefined ? 'Passou o tempo ou foi cancelado.' : c.resposta ? 'Autorizado.' : 'Não autorizado.'}`.slice(0, 4096), sinal)); });
         return;
       }
       default:

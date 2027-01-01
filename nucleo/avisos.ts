@@ -20,7 +20,7 @@ export class Avisos {
     if (m.tipo === 'estado') { if (m.estado === 'dormindo') this.desde = 0; else this.desde ||= agora; return null; }
     // Uma rotina roda na hora marcada, com a pessoa em outro lugar.
     if (m.tipo === 'rotina') { this.rotina = m.id; return null; }
-    if (m.tipo === 'confirmacao') return { avisar: { tipo: 'cartao', id: m.pedido.id, titulo: `${m.pedido.agente ?? nome} precisa do seu sim`, texto: cortarFrase(`${m.pedido.conversa ? `${m.pedido.conversa}: ` : ''}${m.pedido.titulo}`, MAX_TEXTO), calado: false } };
+    if (m.tipo === 'confirmacao') return { avisar: { tipo: 'cartao', id: m.pedido.id, titulo: m.pedido.escolha ? `${nome} tem uma pergunta` : `${m.pedido.agente ?? nome} precisa do seu sim`, texto: cortarFrase(`${m.pedido.conversa ? `${m.pedido.conversa}: ` : ''}${m.pedido.titulo}${m.pedido.escolha ? '?' : ''}`, MAX_TEXTO), calado: false } };
     if (m.tipo === 'confirmacao_fim') return { fechar: m.id };
     if (m.tipo === 'aviso') return m.falar || m.urgente ? { avisar: { tipo: 'lembrete', id: `a${++this.n}`, titulo: m.titulo, texto: cortarFrase(m.texto, MAX_TEXTO), calado: calado && m.falar } } : null;
     if (m.tipo !== 'resposta') return null;

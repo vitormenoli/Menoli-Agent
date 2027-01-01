@@ -13,7 +13,7 @@ export function pedidoDePlano(texto: string): string | null {
   return n.length <= 2000 && (SO.test(n) || SEM_FAZER.test(n)) ? texto.trim() : null;
 }
 
-export const MODO_PLANO = 'A pessoa quer só o plano. Neste pedido você não muda nada: pode ler, procurar e pesquisar o que precisar, e o app recusa o resto. Olhe o que existe antes de propor. Responda com o plano: em uma frase, o que vai mudar; depois os passos numerados, cada um com o arquivo, o programa ou o lugar em que mexe; no fim, só se houver, o que pode dar errado e o que você precisa que ela decida. Não diga que já fez, e não pergunte se pode começar: o app mostra um botão para isso.';
+export const MODO_PLANO = 'A pessoa quer só o plano. Neste pedido você não muda nada: pode ler, procurar e pesquisar o que precisar, e o app recusa o resto. Olhe o que existe antes de propor. Se uma escolha dela muda o plano inteiro, pergunte antes, com perguntar_com_opcoes. Responda com o plano: em uma frase, o que vai mudar; depois os passos numerados, cada um com o arquivo, o programa ou o lugar em que mexe; no fim, só se houver, o que pode dar errado e o que você precisa que ela decida. Não diga que já fez, e não pergunte se pode começar: o app mostra um botão para isso.';
 /** Quando ela tenta abrir uma ferramenta que muda coisas. Sem isto, modelo pequeno procura outra até cansar. */
 export const SO_PLANEJE = 'Neste pedido você só planeja, e o que muda coisas fica para depois do sim da pessoa. Não procure outra ferramenta: escreva agora o plano, em passos numerados.';
 export const APROVEI = 'Pode fazer o que você planejou.';

@@ -5,6 +5,7 @@ import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../pr
 import type { ConversaGuardada, Conversas } from '../conversas';
 import type { Deposito } from '../deposito';
 import type { Etapa } from '../etapas';
+import type { Escolha, Pergunta } from '../perguntas';
 import type { Diferenca, MudouTexto } from '../diferenca';
 import { conferirDeFora } from '../conectores/esquema';
 import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
@@ -48,6 +49,8 @@ export interface Contexto {
   pensar?(p: Pick<PedidoPasso, 'sistema' | 'mensagens' | 'ferramentas' | 'semPensar'>): Promise<{ passo: Passo; id: string }>;
   /** Mostra um cartão no meio do trabalho. */
   perguntar?(p: { titulo: string; detalhe: string; motivo?: string; botao?: string; /** A pessoa vai fazer uma parte: espera bem mais. */ ajuda?: true; /** Quando resolve, vale como o clique no botão. */ feito?: Promise<unknown> }): Promise<boolean>;
+  /** Uma pergunta com opções. Sem isto, não há pessoa para responder: rotina, agente ou conversa ao vivo. */
+  escolher?(p: Pergunta): Promise<{ escolha: Escolha; motivo: 'pulou' | 'tempo' }>;
   /** Alguém mandou parar fora da conversa, como no Esc. Para este pedido, e não o da conversa que estiver na frente. */
   interromper?(texto: string): void;
   /** Usa outra ferramenta em nome da IA, com todas as travas dela. */

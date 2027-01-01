@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import { lerRespostaDada } from '../nucleo/perguntas';
 import type { Agentes } from '../nucleo/agentes';
 import { conferirAnexos, MAX_ESCRITO } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
@@ -131,7 +132,7 @@ export class Terminais {
         if (m.texto.trimStart().startsWith('/')) await this.p.comandos(a.pastasDosComandos);
         return a.falar(m.id, m.texto, false, anexos);
       }
-      if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true);
+      if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true, lerRespostaDada(m));
       if (m.tipo === 'mudancas' && typeof m.id === 'string') return mandar({ tipo: 'diferencas', id: m.id, arquivos: a.diferencas(m.id) });
       if (m.tipo === 'voltar') {
         const meus = (this.historicos.get(s)!.conversas.aberta?.falas ?? []).filter((f) => f.de === 'voce' && !f.agente && f.id);

@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { lerRespostaDada } from '../nucleo/perguntas';
 import type { Assistente } from '../nucleo/assistente';
 import { conferirImagens } from '../nucleo/anexos';
 import { compromisso, deTexto, ErroDoElo, iguais, MAX_CELULARES, MAX_CORPO, numeroBonito, numeroDosDois, Par, paraTexto, PAREAR_VALE_MS, podePeloElo, PORTA_DO_ELO, provaDoCelular, provaDoPc, segredoDosDois, SEM_ELO, sorteio, Tubo, VERSAO_DO_ELO, type Bytes, type ConfigElo, type EstadoElo } from '../nucleo/elo';
@@ -310,7 +311,7 @@ export class Elo {
         void assistente.falar(m.id, m.texto, false, anexos, conferirImagens(m.imagens) ?? []).catch((e: unknown) => console.error('[elo]', semConversa(e)));
         return;
       }
-      case 'confirmar': if (curto(m.id)) assistente.confirmar(m.id, m.aceita === true); return;
+      case 'confirmar': if (curto(m.id)) assistente.confirmar(m.id, m.aceita === true, false, lerRespostaDada(m)); return;
       case 'cancelar': assistente.cancelar(); return;
       case 'nova_conversa': assistente.novaConversa(m.temporaria === true); return;
       default: throw new ErroDoElo('forma');

@@ -33,6 +33,7 @@ import { soAPasta } from './captura';
 import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
 import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas } from './conversas';
+import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, PERGUNTAR, resumoDaEscolha, semInterrogacao, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -47,7 +48,7 @@ import type { SistemaDoAparelho } from './ferramentas/aparelho';
 import { AVISO_CAMERA } from './ferramentas/camera';
 import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
 import { SEM_CENSURA } from './semCensura';
-import { normalizar, separarAtivacao } from './texto';
+import { normalizar, pedeSilencio, separarAtivacao } from './texto';
 import { novoId, type Atividade, type Origem, type Rotina } from './tipos';
 
 export interface Dependencias {
@@ -146,7 +147,7 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
-interface Turno { id: string; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** Quantas perguntas com opções ele já fez neste pedido. */ perguntas?: number; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 const SEM_MEMORIA = 'Esta conversa é temporária: você não lê nem guarda nada na memória. Se a pessoa perguntar algo sobre ela que não está nesta conversa, diga isso em uma frase e pare. Não procure em arquivos, na tela nem na internet.';
 const PENSOU_DEMAIS = '(Aviso do app, que a pessoa não vê: você pensou até acabar o espaço, e nada saiu. Faça agora o próximo passo do pedido, com a ferramenta certa, ou responda.)';
@@ -190,6 +191,7 @@ export class Assistente {
   /** Conversa normal, guardada de lado enquanto o modo sem censura está ligado. Nulo: modo desligado. */
   private normal: { historico: Mensagem[]; antigas: string[]; temExterno: boolean; viuErro: boolean; ultimo: Assistente['ultimoGuardado'] } | null = null;
   private historico: Mensagem[] = [];
+  private perguntando: { id: string; p: Pergunta } | null = null;
   private adiantado: { chave: string; nomes: string[]; comeco: string; quando: number; controle: AbortController } | null = null;
   /** O modelo está indo para a placa. `depois`: o que foi escrito nesse meio tempo. */
   private carregandoIa: { depois?: string } | null = null;
@@ -224,7 +226,7 @@ export class Assistente {
   /** Até quando "tá muito alto" ainda é sobre o que ele acabou de falar. */
   private falandoAte = 0;
   private turno: Turno | null = null;
-  private esperando = new Map<string, (aceita: boolean, sempre?: boolean) => void>();
+  private esperando = new Map<string, (aceita: boolean, sempre?: boolean, resposta?: RespostaDada) => void>();
   private desfazeres = new Map<string, () => string | Promise<string>>();
   private saiu = false;
   /** O antes e o depois dos textos que ele mudou. Vive junto com o desfazer. */
@@ -250,6 +252,8 @@ export class Assistente {
   get podeIrAoFundo(): boolean { return this.turno !== null && !this.turno.controle.signal.aborted && !this.semCensura && !this.temporaria && !(this.turno.fazendo && soNaFrente(this.turno.fazendo)); }
   /** Tem um cartão na tela esperando o clique. */
   get esperandoResposta(): boolean { return this.esperando.size > 0; }
+  /** Há uma pergunta com opções aberta: a próxima frase é a resposta dela. */
+  get esperandoEscolha(): boolean { return this.perguntando !== null; }
 
   /** Um comando que as regras entendem, sem precisar de IA nenhuma. */
   resolveSozinho(texto: string): boolean {
@@ -301,11 +305,12 @@ export class Assistente {
     return {
       sistema: `${instrucoes(deposito.ler(), this.agora())}\n${escreverNota(novoMomento(this.agora(), this.temporaria ? [] : deposito.lembrancas.resumo(), [], []), this.temporaria ? new Set() : deposito.lembrancas.linhas())}\n${AO_VIVO}`,
       // A foto só chega às IAs da conversa escrita: por aqui ela seria tirada à toa.
-      ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && f.grupo !== 'conectores' && !f.soImagem).map(descrever),
+      ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && f.grupo !== 'conectores' && !f.soImagem && f.nome !== PERGUNTAR).map(descrever),
       sinal: turno.controle.signal,
       ouviu: (texto) => { turno.pedido = texto; turno.sozinho = 0; turno.negadas.length = 0; },
       usar: async (nome, args, sinal) => {
         const f = registro.obter(nome);
+        if (nome === PERGUNTAR) return { texto: 'Nesta conversa, pergunte falando.', erro: true };
         if (f?.grupo === 'tela' || f?.soImagem) return { texto: 'Nesta conversa ao vivo eu não vejo a tela nem imagens. Peça fora dela.', erro: true };
         // Cada ação tem o próprio corte: o Google pode cancelar uma sem acabar a conversa.
         const controle = new AbortController();
@@ -331,6 +336,13 @@ export class Assistente {
 
   async falar(id: string, entrada: string, solto = false, colados: string[] = [], imagens: Imagem[] = []): Promise<void> {
     const { chamou, resto } = separarAtivacao(entrada.slice(0, MAX_ESCRITO), this.d.deposito.ler().config.nome);
+    if (this.perguntando && resto && !colados.length && !imagens.length && !resto.startsWith('/') && !pedeSilencio(resto)) {
+      const { id: cartao, p } = this.perguntando;
+      // Sem ninguém ter chamado, só conta o que é claramente uma das opções.
+      if (!solto || lerEscolha(resto, p)?.escolhidas.length) this.confirmar(cartao, true, false, { resposta: resto });
+      this.d.emitir({ tipo: 'calado', id });
+      return;
+    }
     const plano = pedidoDePlano(resto);
     const noProjeto = plano === null ? pedidoNoProjeto(resto) : null;
     const meta = plano === null && !noProjeto && !solto && !this.semCensura ? pedidoDeMeta(resto) : null;
@@ -543,7 +555,7 @@ export class Assistente {
   }
 
   /** `sempre` só vale em um cartão que ofereceu isso. */
-  confirmar(id: string, aceita: boolean, sempre = false): void { this.esperando.get(id)?.(aceita, sempre); }
+  confirmar(id: string, aceita: boolean, sempre = false, resposta: RespostaDada = {}): void { this.esperando.get(id)?.(aceita, sempre, resposta); }
 
   /** Ninguém mais vê esta conversa. */
   despedir(): void { this.saiu = true; this.cancelar(); }
@@ -914,10 +926,13 @@ export class Assistente {
     this.responder(turno, r.texto, r);
   }
 
+  /** Uma rotina e um agente trabalham sem ninguém olhando. */
+  private temQuemResponda(turno: Partial<Turno>): boolean { return !turno.rotina && !this.d.agente; }
+
   /** O começo de um pedido para a IA, que não depende do que foi pedido: as ações que ela pode ter e as instruções. */
   private async montar(turno: Pick<Turno, 'separado'> & Partial<Turno>): Promise<{ config: Config; ferramentas: Ferramenta[]; extras: string; pensar: Config['pensar']; sistema: string }> {
     const config = this.d.deposito.ler().config;
-    const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)) && (turno.noProjeto !== 'commit' || soOlha(f) || f.nome === 'gravar_commit'));
+    const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)) && (turno.noProjeto !== 'commit' || soOlha(f) || f.nome === 'gravar_commit') && (f.nome !== PERGUNTAR || this.temQuemResponda(turno)));
     const projeto = turno.separado ? null : this.projetoDeAgora();
     const extras = (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const pensar = turno.pensar ?? config.pensar;
@@ -1186,11 +1201,13 @@ export class Assistente {
         if (pedida) abrir([pedida]);
         const r = await this.usar(turno, c.nome, c.args);
         if (turno.controle.signal.aborted) return null;
-        if (c.nome !== MARCAR_ETAPAS) agiu = true;
+        // Perguntar também não é agir.
+        const fez = c.nome !== MARCAR_ETAPAS && c.nome !== PERGUNTAR;
+        if (fez) agiu = true;
         falhou ||= r.erro;
         if (!r.erro && c.nome === 'chamar_agente') chamados.add(normalizar(acharAgente(this.d.deposito.ler().agentes, String((c.args as { agente?: unknown } | null)?.agente ?? ''))?.nome ?? ''));
-        mudou ||= !r.erro && !pedida?.soLeitura && c.nome !== MARCAR_ETAPAS;
-        if (!r.erro && !r.externo && c.nome !== MARCAR_ETAPAS) feito = (r.fala ?? r.texto).trim().slice(0, 600);
+        mudou ||= !r.erro && !pedida?.soLeitura && fez;
+        if (!r.erro && !r.externo && fez) feito = (r.fala ?? r.texto).trim().slice(0, 600);
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
         const texto = semNota(this.paraIa(r));
@@ -1417,6 +1434,7 @@ export class Assistente {
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
         perguntar: ({ feito, ...p }) => this.pedirConfirmacao(turno, p, undefined, feito),
         interromper: (texto) => { if (this.turno === turno) this.interromper(texto); },
+        ...(turno.origem === 'ia' && this.temQuemResponda(turno) ? { escolher: (p: Pergunta) => this.perguntarComOpcoes(turno, p) } : {}),
         coladas: () => this.coladas(turno),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
@@ -1688,11 +1706,32 @@ export class Assistente {
     return origem === 'ia' && foraDoModo(f) ? 'No modo sem censura a IA não usa nada que mande dados para fora do PC. A pessoa pode pedir isso direto.' : null;
   }
 
-  private pedirConfirmacao(turno: Turno, { ajuda, ...pedido }: Omit<PedidoConfirmacao, 'id'> & { ajuda?: true }, liberou?: () => void, feito?: Promise<unknown>): Promise<boolean> {
+  private async perguntarComOpcoes(turno: Turno, p: Pergunta): Promise<{ escolha: Escolha; motivo: 'pulou' | 'tempo' }> {
+    turno.perguntas = (turno.perguntas ?? 0) + 1;
+    if (turno.perguntas > MAX_PERGUNTAS) throw new ErroFerramenta('Chega de perguntas neste pedido. Siga pela opção mais fácil de desfazer e diga, no fim, qual foi.');
+    const titulo = semInterrogacao(p.pergunta);
+    const { opcoes, varias } = p;
+    let escolha: Escolha = null, motivo: 'pulou' | 'tempo' = 'tempo';
+    await this.pedirConfirmacao(turno, { titulo, detalhe: opcoesEmLinhas(opcoes), botao: 'Responder', ajuda: true, escolha: { opcoes, ...(varias ? { varias } : {}) } }, undefined, undefined, {
+      abriu: (id) => { this.perguntando = { id, p }; },
+      respondeu: (aceita, r) => { motivo = 'pulou'; if (aceita) escolha = escolhaDada(p, r); },
+      fechou: () => { this.perguntando = null; },
+    });
+    if (!turno.controle.signal.aborted) {
+      const dita = escolha ? `Você respondeu: ${resumoDaEscolha(escolha)}` : motivo === 'tempo' ? 'Ninguém respondeu, então eu decido' : 'Você deixou comigo';
+      turno.feito.push(`Pergunta à pessoa, "${titulo}?": ${escolha ? `ela respondeu ${resumoDaEscolha(escolha)}` : 'ela não escolheu'}`);
+      this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: PERGUNTAR, titulo: dita });
+    }
+    return { escolha, motivo };
+  }
+
+  private pedirConfirmacao(turno: Turno, { ajuda, ...pedido }: Omit<PedidoConfirmacao, 'id'> & { ajuda?: true }, liberou?: () => void, feito?: Promise<unknown>, pergunta?: { abriu(id: string): void; respondeu(aceita: boolean, r: RespostaDada): void; fechou(): void }): Promise<boolean> {
     const id = novoId();
     return new Promise((resolver) => {
-      const fim = (aceita: boolean, sempre = false) => {
+      const fim = (aceita: boolean, sempre = false, resposta?: RespostaDada) => {
         if (!this.esperando.delete(id)) return;
+        if (resposta) pergunta?.respondeu(aceita, resposta);
+        pergunta?.fechou();
         if (aceita && sempre && pedido.sempre) liberou?.();
         clearTimeout(relogio);
         turno.controle.signal.removeEventListener('abort', aoCancelar);
@@ -1705,6 +1744,7 @@ export class Assistente {
       const relogio = setTimeout(() => fim(false), this.d.noFundo?.() ? Math.max(espera, ESPERA_NO_FUNDO_MS) : espera);
       turno.controle.signal.addEventListener('abort', aoCancelar);
       this.esperando.set(id, fim);
+      pergunta?.abriu(id);
       this.d.emitir({ tipo: 'confirmacao', pedido: { id, ...pedido, prazo: espera / 1000 } });
       void feito?.then(() => fim(true));
     });

@@ -133,6 +133,9 @@ export function recado(titulo: string, texto: string, tom: Recado['tom'] = 'info
 export const fecharRecado = (id: number): void => mudar((s) => ({ recados: s.recados.filter((r) => r.id !== id) }));
 
 /** `solto`: ouviu sem ninguém chamar o nome, então o assistente pode decidir que não era com ele. */
+/** A pergunta com opções da conversa da frente, que a voz também responde. */
+export const perguntaAberta = (): NonNullable<PedidoConfirmacao['escolha']> | null => { const c = ler().confirmacao; return c?.escolha && !c.conversa ? c.escolha : null; };
+
 export function dizer(texto: string, solto = false, anexos: string[] = [], vistos: Enviado[] = []): void {
   const limpo = texto.trim();
   if (!limpo && !anexos.length && !vistos.length) return;

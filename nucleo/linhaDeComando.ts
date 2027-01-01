@@ -1,3 +1,4 @@
+import type { RespostaDada } from './perguntas';
 import type { TrabalhoDeAgente } from './agentes';
 import type { ResumoDeConversa } from './conversas';
 import type { Diferenca } from './diferenca';
@@ -9,7 +10,7 @@ import { normalizar } from './texto';
 export type DoTerminal =
   | { tipo: 'entrar'; token: string; pasta: string; /** Volta para a última conversa desta pasta. */ continuar?: true; /** A IA ou o modelo só deste terminal, como a pessoa escreveu. */ modelo?: string }
   | { tipo: 'falar'; id: string; texto: string; anexos?: string[] }
-  | { tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true }
+  | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   /** Ctrl+C ou Esc no meio de um pedido. */
   | { tipo: 'parar' }
   | { tipo: 'nova'; temporaria?: true }

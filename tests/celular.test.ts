@@ -309,6 +309,41 @@ describe('pelo servidor, com um Telegram simulado', { timeout: 30_000 }, () => {
     expect(tg.arquivos).toHaveLength(1);
   });
 
+  it('uma pergunta com opções vira botões, e escrever também responde', async () => {
+    const lidas: string[] = [];
+    const ia = createServer((q, r) => {
+      const partes: Buffer[] = [];
+      q.on('data', (b: Buffer) => partes.push(b)).on('end', () => {
+        if (q.url !== '/api/chat') { r.statusCode = 404; return void r.end('{}'); }
+        const ultima = (JSON.parse(Buffer.concat(partes).toString('utf8')) as { messages: Array<{ role: string; content: string }> }).messages.at(-1)!;
+        if (ultima.role === 'tool') lidas.push(ultima.content);
+        const message = ultima.role === 'tool' ? { content: 'Certo, entendi.' } : { content: '', tool_calls: [{ function: { name: 'perguntar_com_opcoes', arguments: { pergunta: 'Qual cor?', opcoes: 'Azul: combina\nVerde\nRoxo' } } }] };
+        r.end(`${JSON.stringify({ message, done: true })}\n`);
+      });
+    });
+    await new Promise<void>((ok) => { ia.listen(0, '127.0.0.1', ok); });
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'ollama', provedores: { ollama: { modelo: 'falso', url: `http://127.0.0.1:${(ia.address() as AddressInfo).port}` } } }); });
+    await conectar();
+    const cartoes = () => tg.mandadas.filter((m) => m.metodo === 'sendMessage' && m.corpo.reply_markup);
+    tg.diz('me pergunta a cor do site');
+    await ate(() => cartoes().length === 1);
+    expect(cartoes()[0]!.corpo.text).toContain('Qual cor?\n\n1. Azul: combina\n2. Verde\n3. Roxo');
+    const linhas = cartoes()[0]!.corpo.reply_markup.inline_keyboard as Array<Array<{ text: string; callback_data: string }>>;
+    expect(linhas.map((l) => l.map((b) => b.text))).toEqual([['Azul'], ['Verde'], ['Roxo'], ['Decide você']]);
+    tg.toca(linhas[1]![0]!.callback_data.replace(/^1/, '7'));
+    tg.toca(linhas[1]![0]!.callback_data);
+    await ate(() => lidas.length === 1);
+    expect(lidas[0]).toBe('A pessoa escolheu: Verde.');
+    await ate(() => tg.mandadas.some((m) => m.metodo === 'editMessageText' && m.corpo.text.endsWith('Você escolheu: Verde.')));
+    await ate(() => tg.textos().some((t) => t === 'Certo, entendi.'));
+    tg.diz('me pergunta a cor do site de novo');
+    await ate(() => cartoes().length === 2);
+    tg.diz('a terceira');
+    await ate(() => lidas.length === 2);
+    expect(lidas[1]).toBe('A pessoa escolheu: Roxo.');
+    ia.close();
+  });
+
   it('avisos do PC vão junto, e param quando a pessoa desliga', async () => {
     await conectar();
     const emitir = (m: DoServidor) => (app as unknown as { emitir(m: DoServidor): void }).emitir(m);

@@ -1,3 +1,4 @@
+import { lerRespostaDada } from '../../nucleo/perguntas';
 import { parteDaPesquisa } from '../../nucleo/aFundo';
 import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
@@ -36,6 +37,7 @@ import { ferramentasDoEscritorio } from '../../nucleo/ferramentas/escritorio';
 import { Agentes } from '../../nucleo/agentes';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../../nucleo/ferramentas/agentes';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
+import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
 import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
@@ -361,7 +363,7 @@ export function ligarDemo(): void {
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(conversas, (busca) => entregar({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, pasta: async (p) => p, mostrar: () => entregar({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
-    ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
+    ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
     ...ferramentasDeJanelas({
@@ -465,7 +467,7 @@ export function ligarDemo(): void {
   definirEnvio((m: DoCliente) => {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
-      case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); return assistente.confirmar(m.id, m.aceita, m.sempre);
+      case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); return assistente.confirmar(m.id, m.aceita, m.sempre, lerRespostaDada(m));
       case 'agente': return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();
       case 'nova_conversa': return assistente.novaConversa(m.temporaria === true);
