@@ -165,10 +165,16 @@ export function atenderPedidos(token: string): void {
       if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
       await foi.arrayBuffer();
     };
-    /** Um PDF: desenhar algumas páginas para a IA, ou mostrar todas para a pessoa arrumar. */
+    /** Um PDF: desenhar algumas páginas para a IA, ler o que está escrito, ou mostrar todas para a pessoa arrumar. */
     const verPdf = async (andou: (feito: number) => void): Promise<VistoCru> => {
-      const nada: VistoCru = { duracao: 0, largura: 0, altura: 0, de: 0, ate: 0, imagens: [], falas: [], semSom: '' }, { abrirPdf } = await import('./pdf'), pdf = await abrirPdf(new URL(onde, location.origin).href, m.bytes, corte.signal);
+      const nada: VistoCru = { duracao: 0, largura: 0, altura: 0, de: 0, ate: 0, imagens: [], falas: [], semSom: '' }, { abrirPdf } = await import('./pdf'), pdf = await abrirPdf(new URL(onde, location.origin).href, m.bytes, corte.signal, m.texto !== undefined);
       try {
+        if (m.texto) {
+          const quais = m.texto.length ? m.texto : Array.from({ length: pdf.total }, (_, i) => i + 1), lidas: unknown[] = [];
+          for (const [i, p] of quais.entries()) { try { lidas.push(await pdf.texto(p, corte.signal)); } catch { corte.signal.throwIfAborted(); lidas.push(null); } if (i % 5 === 0) andou(i / quais.length); }
+          await devolver(new Blob([JSON.stringify(lidas)]), 'Esse PDF tem texto demais para uma vez só. Peça algumas páginas.');
+          return { ...nada, paginas: { total: pdf.total, vistas: [] } };
+        }
         if (!m.paginas) { const { arrumarPaginas } = await import('./tela/PaginasDoPdf'); andou(1); await arrumarPaginas({ id: m.id, nome: m.arrumar ?? '', pdf, sinal: corte.signal, viva: () => andou(1) }); return nada; }
         const { de, quantas, lado } = m.paginas, vistas: number[] = [], imagens: string[] = [];
         for (let p = de; p < de + quantas && p <= pdf.total; p++) {
@@ -181,7 +187,7 @@ export function atenderPedidos(token: string): void {
     };
     const ver = async (): Promise<VistoCru> => {
       const andou = (feito: number): void => void fetch(`/api/midia/${m.id}/andou`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: String(feito), signal: corte.signal }).catch(() => undefined);
-      if (m.paginas || m.arrumar !== undefined) return verPdf(andou);
+      if (m.paginas || m.texto || m.arrumar !== undefined) return verPdf(andou);
       if (m.misturar) {
         const { pronta, duracao } = await naMistura(await baixar(), corte.signal, andou);
         await devolver(pronta, 'O áudio ficou grande demais.');

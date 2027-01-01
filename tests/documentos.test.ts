@@ -64,6 +64,13 @@ describe('Word', () => {
     expect(peca(b, 'word/_rels/document.xml.rels')).toContain('https://exemplo.com');
     expect(semMarkdown(t)).not.toMatch(/[*#]|---/);
   });
+  it('a coluna curta da tabela cabe em uma linha, e a soma é a folha', () => {
+    const larguras = (t: string): number[] => [...peca(word(t), 'word/document.xml').matchAll(/<w:gridCol w:w="(\d+)"/g)].map((m) => Number(m[1]));
+    const [item, dia, valor] = larguras(`| Item | Vencimento | Valor |\n|---|---|---|\n| ${'Condomínio com a taxa extra da reforma do telhado '.repeat(2)} | dia 5 | R$ 2.450,00 |`) as [number, number, number];
+    expect([dia >= 1400, valor >= 1500, item > dia + valor]).toEqual([true, true, true]);
+    const folha = item + dia + valor;
+    for (const t of ['| A | B |\n|---|---|\n| 1 | 2 |', `|${' coluna comprida |'.repeat(12)}\n|${'---|'.repeat(12)}\n|${' x |'.repeat(12)}`]) expect(Math.abs(larguras(t).reduce((s, x) => s + x, 0) - folha)).toBeLessThan(15);
+  });
   it('troca um trecho partido em vários estilos', () => {
     const b = word('O valor é **R$ 1.200,00** por mês.\n\nPago no dia 10.\n\nAviso no dia 10.');
     expect(mudar(b, '.docx', 'trocar', 'é R$ 1.200,00 por', 'virou R$ 900,00 por').texto).toContain('virou R$ 900,00 por mês');

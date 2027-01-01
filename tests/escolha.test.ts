@@ -48,6 +48,8 @@ const PEDIDOS: string[][] = [
   ['junta esses contratos em um pdf só', 'mexer_pdf'],
   ['esse pdf tá muito pesado pro email', 'mexer_pdf'],
   ['passa as fotos do documento pra pdf', 'mexer_pdf'],
+  ['quero esse pdf em word pra poder mexer no texto', 'mexer_pdf'],
+  ['converte o extrato.pdf numa planilha', 'mexer_pdf'],
   ['na proposta.docx, troca padaria por confeitaria em todo lugar', 'editar_arquivo', 'ler_arquivo'],
   ['no solar.pptx, muda o título do slide 2 para Vantagens', 'editar_arquivo', 'ler_arquivo'],
   ['muda a cor do fundo dessa página para azul claro', 'editar_arquivo'],
