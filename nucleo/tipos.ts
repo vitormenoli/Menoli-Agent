@@ -194,6 +194,8 @@ export interface Config {
   celular: ConfigCelular;
   /** O aplicativo do celular mandando neste PC. */
   elo: ConfigElo;
+  /** O Estúdio: a pasta dos modelos (vazia, fica na de dados) e com qual ele cria. Vazio, o melhor dos baixados. */
+  atelie: { pasta: string; modelo: string };
   /** O Escritório 3D deste PC. O endereço só muda com clique. */
   escritorio: { endereco: string; avisar: boolean };
   /** O que o cartão da reunião já traz ligado. */

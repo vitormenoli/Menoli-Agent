@@ -9,7 +9,8 @@ import type { Acesso, Lugares } from '../lugares';
 import type { MidiaDoPc } from '../midia';
 import { existe, nomeLivre } from './mexer';
 
-const COLADA = /^colad[oa](?: ?(\d))?$/i;
+/** "colada", "colada 2". */
+export const COLADA = /^colad[oa](?: ?(\d))?$/i;
 const NOME_DA_COLADA = 'Imagem colada';
 const semMarca = (nome: string): string => nome.replace(/ \(editada\)(?: \(\d+\))?$/, '');
 

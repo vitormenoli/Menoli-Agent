@@ -109,6 +109,7 @@ import { EscritorDoWindows } from './escritorWindows';
 import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
+import { Estudio, type PartesDoEstudio } from './ligarEstudio';
 import { lerPagina } from '../nucleo/pagina';
 import { baixar } from './rede';
 import { CopiasDoProjeto } from './copiaDoProjeto';
@@ -205,6 +206,8 @@ export interface Opcoes {
   areaDeCopia?: { vigia(aoCopiar: (texto: string) => void): Pick<VigiaDeCopia, 'existe' | 'ligar' | 'fechar'>; copiar(texto: string): Promise<void> };
   /** Trocado nos testes, para os avisos não demorarem. */
   olharEscritorioMs?: number;
+  /** Só nos testes: o programa que cria imagem e a medida da placa. */
+  estudio?: PartesDoEstudio['motor'];
   /** Só nos testes: quem responde sobre o limite, no lugar dos programas de verdade. */
   limites?: Partial<Pick<LigacoesDosLimites, 'programa' | 'claude' | 'codex'>>;
   /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
@@ -406,6 +409,7 @@ export class Aplicativo {
   private readonly gravador: GravadorDaTela;
   /** Prints e vídeos salvos desde que ele abriu, pelo nome: é o que os botões da conversa podem abrir. */
   private readonly capturas = new Map<string, string>();
+  private readonly atelie: Estudio;
   private readonly modeloMao: InstaladorDeVozes;
   private resumindo: AbortController | null = null;
   private procurandoNomes: AbortController | null = null;
@@ -548,6 +552,12 @@ export class Aplicativo {
     this.conversas.eventos.em('apagou', (id) => this.andamento.esquecer(id));
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
+    this.atelie = new Estudio({
+      config: () => deposito.ler().config, usar: (modelo) => this.naFila(() => this.configurar({ atelie: { modelo } })), pastaDados: o.pastaDados, saida: () => pastaDe('Imagens'), pc: placa, nuvem: o.nuvem === true, midia: this.midia, imagens, lixeira: paraLixeira, abrir: (c) => this.pc.abrirArquivo(c),
+      emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), salvou, lembrar: (t, caminhos) => deposito.lembrancas.seguirRastro(caminhos.map((caminho) => ({ fez: 'criou' as const, caminho })), t.titulo),
+      ia: () => { const id = this.semCensura.estado === 'ligado' ? SEM_CENSURA : deposito.ler().config.cerebro; try { return id === 'comandos' ? null : this.iaDoClique(id, 'traduzir').ia; } catch { return null; } },
+      placa: { liberar: (mb) => this.liberarAPlaca(mb), devolver: () => this.vozEstudio.reservar(false) }, ...(o.estudio ? { motor: o.estudio } : {}),
+    });
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'), o.imprimir);
     this.aprendiz = new Aprendiz({
       mudou: () => this.agendarRetrato(),
@@ -617,7 +627,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ferramentaDeAcompanhar({ tarefas: () => { const meu = this.assistente.pedidoDeAgora?.id; return quadro(this.retrato()).filter((t) => t.id !== meu); }, mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => this.navegador.existe }), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos, () => deposito.ler().agentes), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...this.atelie.ferramentas, ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ferramentaDeAcompanhar({ tarefas: () => { const meu = this.assistente.pedidoDeAgora?.id; return quadro(this.retrato()).filter((t) => t.id !== meu); }, mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => this.navegador.existe }), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos, () => deposito.ler().agentes), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -1108,6 +1118,7 @@ export class Aplicativo {
     const reuniao = this.reuniao.fechar();
     this.celular.fechar();
     this.elo.fechar();
+    this.atelie.fechar();
     if (this.agendado) clearTimeout(this.agendado);
     clearTimeout(this.esperaIa);
     this.assistente.cancelar();
@@ -1214,6 +1225,8 @@ export class Aplicativo {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new PedidoRuim(405, 'Não permitido.');
       const midia = /^\/midia\/([\w-]{20,64})$/.exec(caminho);
       if (midia) { if (!this.midia.servir(midia[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
+      const criada = /^\/estudio\/([\w-]{32})$/.exec(caminho);
+      if (criada) { if (!await this.atelie.trabalho.servir(criada[1]!, req, res, cab)) throw new PedidoRuim(404, 'Não existe.'); return; }
       const pronto = this.entregas && /^\/baixar\/([\w-]{32})$/.exec(caminho);
       if (pronto) { if (!await this.entregas!.servir(pronto[1]!, req, res, cab)) throw new PedidoRuim(404, 'Este link já venceu. Clique em Baixar de novo na conversa.'); return; }
       if (caminho.startsWith('/previa/')) { if (!await this.previas.servir(new URL(req.url ?? '/', 'http://x').pathname, req, res, this.porta, this.o.origemDev)) throw new PedidoRuim(404, 'Não existe.'); return; }
@@ -1399,6 +1412,16 @@ export class Aplicativo {
     if (this.semCensura.estado === 'ligando') throw new ErroFerramenta('Espere o modo sem censura terminar de ligar.');
     if (id !== para) throw new ErroFerramenta('A IA mudou depois que a tela mostrou o destino. Confira e clique de novo.');
     return { ia: separado ? this.livre.provedor(this.semCensura.modelo, false) : this.criar(id), nuvem: !separado && provedorPorId(id)?.grupo !== 'local' };
+  }
+
+  /** Criar imagem ocupa a placa inteira. Enquanto isso fala a voz leve, e o que estiver carregado e parado sai. */
+  private async liberarAPlaca(precisaMb: number): Promise<void> {
+    this.vozEstudio.reservar(true);
+    const falta = async (): Promise<boolean> => Number.parseInt(await pcDeVerdade.memoriaLivre(), 10) < precisaMb;
+    if (!await falta()) return;
+    this.vozEstudio.largar();
+    await new Promise((ok) => setTimeout(ok, 1500));
+    if (await falta()) await this.livre.soltarTodos();
   }
 
   private async resumirReuniao(para: string): Promise<void> {
@@ -1663,6 +1686,11 @@ export class Aplicativo {
         if (m.fazer === 'parar') return this.palco.parar(m.id);
         return this.palco.tirar(m.id);
       }
+      case 'atelie':
+        try { return await this.atelie.atender(m); } catch (e) {
+          if (!(e instanceof ErroFerramenta)) throw e;
+          return responder({ tipo: 'aviso', titulo: 'Criar imagem', texto: e.message, falar: false, tom: 'erro' });
+        }
       case 'quadro':
         return mexerNoQuadro(this.andamento, m, () => quadro(this.retrato()));
       case 'navegador':
@@ -1892,7 +1920,7 @@ export class Aplicativo {
       })),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       plugins: this.plugins.resumo(d.config.plugins), conectores: this.conectores.estado(),
-      pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(),
+      pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(), atelie: this.atelie.trabalho.estado(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
       tela: this.olhos.estado(), camera: this.webcam.estado(), gravador: { ...this.gravador.estado(), existe: this.gravador.existe },
       dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(), elo: this.elo.estado(),
@@ -1934,7 +1962,8 @@ export class Aplicativo {
     const abertos = this.terminal.abertos().length;
     return this.gravava || this.gravador.estado().etapa !== 'parado' ? 'de uma gravação' : this.reuniao.reuniao.estado().etapa !== 'parado' ? 'de uma reunião' : this.assistente.ocupado || this.palco.algumaAberta ? 'de um pedido'
       : this.servicos.lista.some((s) => s.estado === 'rodando') || this.equipe.trabalhos.some((t) => t.estado === 'rodando' || t.estado === 'esperando') ? 'do trabalho de um agente'
-        : abertos ? `de ${abertos === 1 ? 'um comando que está rodando' : `${abertos} comandos que estão rodando`}` : null;
+        : this.atelie.trabalho.ocupado ? 'de uma imagem'
+          : abertos ? `de ${abertos === 1 ? 'um comando que está rodando' : `${abertos} comandos que estão rodando`}` : null;
   }
   /** Só chega aqui pelo clique na janela: nem a IA nem a voz instalam. */
   private async instalarVersao(): Promise<void> {

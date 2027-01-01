@@ -104,7 +104,7 @@ const VARIAS_PARTES = /\b(?:depois|em seguida|por fim|passo a passo|etapas?|para
 const COMPRIDO = 220;
 const DE_AGENTE = /\b(?:cri\w+|faz\w*|fac\w+|mont\w+|nov[oa]|quero|adiciona\w*)\b[^.]{0,30}\bagentes?\b/;
 
-const VAZIAS = new Set('para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
+const VAZIAS = new Set('faz faca fazer para pra pro por com sem que qual quais uma uns umas dos das nos nas num numa meu minha meus minhas seu sua seus suas voce ele ela isso isto esse essa este esta aquele aquela aqui ali mais muito bem agora hoje favor pfv mim tem ter ser foi era vai vou quero queria pode poderia consegue como quando onde porque mas tambem depois antes ainda tudo todo toda todos todas'.split(' '));
 /** Como as pessoas pedem, no lugar da palavra que está na descrição. */
 const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:adi[ae]r?|antecip\w+|remar\w+|empurr\w+|(?:uma|meia|\d+) horas? (?:antes|depois)|(?:mud[ae]r?|pass[ae]r?)\b.*\b(?:reuniao|compromisso|lembrete|consulta|horario|amanha|\d{1,2} ?h)\b)/, 'mudar horario compromisso'],

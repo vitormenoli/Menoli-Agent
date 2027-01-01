@@ -181,3 +181,4 @@ export function useDestino(oque: string): { id: string; dica: string; /** O text
 }
 
 export const megas = (b: number): string => `${Math.round(b / 1e6)} MB`;
+export const gigas = (b: number): string => (b < 1e9 ? megas(b) : `${(b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`);

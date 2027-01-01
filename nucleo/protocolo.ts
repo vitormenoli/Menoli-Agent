@@ -28,6 +28,7 @@ import type { EstadoDaCamera } from './ferramentas/camera';
 import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
+import type { EstadoDoEstudio, ModeloDoEstudioId, PedidoDaTela } from './atelie';
 import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
 import type { Entrega } from './entregas';
@@ -153,6 +154,8 @@ export interface Retrato {
   vozes: EstadoVozes;
   /** Modelos opcionais, cada um com o próprio download. Total zero: não existe para este sistema. */
   estudio: EstadoEstudio;
+  /** Criar imagens nesta máquina. Não existe no aplicativo do celular. */
+  atelie?: EstadoDoEstudio;
   semCensura: EstadoSemCensura;
   dono: EstadoDono;
   tela: EstadoTela;
@@ -283,6 +286,11 @@ export type DoCliente =
   | { tipo: 'sem_censura'; ligar: boolean; modelo?: string; maior?: boolean }
   | { tipo: 'testar'; provedor: string }
   | { tipo: 'vozes'; fazer: 'baixar' | 'cancelar' | 'remover'; pacote?: PacoteId }
+  /** A tela do Estúdio. Baixar e apagar modelo só saem de um clique. */
+  | { tipo: 'atelie'; fazer: 'olhar' }
+  | { tipo: 'atelie'; fazer: 'baixar' | 'cancelar' | 'remover'; modelo: ModeloDoEstudioId; id?: undefined }
+  | { tipo: 'atelie'; fazer: 'parar' | 'ja' | 'tirar' | 'abrir' | 'pasta'; id: string; modelo?: undefined }
+  | { tipo: 'atelie'; fazer: 'criar'; pedido: PedidoDaTela }
   | { tipo: 'aparelhos'; microfones: Array<{ id: string; nome: string }>; iniciaSozinho: boolean | null; noAplicativo: boolean; pequeno?: boolean }
   | { tipo: 'procurar_memoria'; busca: string }
   /** Só no aplicativo do celular: abre o pedido de permissão ou a tela do sistema em que a pessoa liga. */
@@ -322,6 +330,8 @@ export type DoCliente =
 export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
   | { tipo: 'vozes'; vozes: EstadoVozes; estudio: EstadoEstudio }
+  | { tipo: 'atelie'; atelie: EstadoDoEstudio }
+  | { tipo: 'abrir_atelie'; ver: 'criar' | 'modelos' }
   | { tipo: 'pc'; pc: EstadoPc }
   | { tipo: 'estado'; estado: EstadoNucleo }
   | { tipo: 'trecho'; id: string; texto: string }

@@ -25,7 +25,7 @@ export const GRAVADOR_PARADO: EstadoGravador = { etapa: 'parado', desde: 0, ate:
 
 const dois = (n: number) => String(n).padStart(2, '0');
 /** "Print 2026-12-31 02h15m07.png". A segunda do mesmo segundo ganha um número. */
-export const nomeDaCaptura = (tipo: 'Print' | 'Gravação', d: Date, fim: string, vez = 1): string =>
+export const nomeDaCaptura = (tipo: 'Print' | 'Gravação' | 'Imagem', d: Date, fim: string, vez = 1): string =>
   `${tipo} ${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())} ${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}${vez > 1 ? ` (${vez})` : ''}.${fim}`;
 
 export const tamanhoDito = (bytes: number): string => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);

@@ -54,6 +54,12 @@ export class OllamaSemCensura {
     await this.pedir('/api/chat', { model: nome, messages: [], stream: false, keep_alive: 0 }, AbortSignal.timeout(5000)).then((r) => r.text()).catch(() => undefined);
   }
 
+  /** O que estiver carregado e parado sai. Quem está no meio de uma resposta, o próprio Ollama só tira no fim. */
+  async soltarTodos(): Promise<void> {
+    const { models } = await this.pedir('/api/ps', undefined, AbortSignal.timeout(3000)).then((r) => r.json() as Promise<{ models?: Array<{ name?: unknown; size_vram?: unknown }> }>, () => ({ models: [] }));
+    await Promise.all((models ?? []).slice(0, 10).flatMap((m) => (typeof m.name === 'string' && Number(m.size_vram) > 0 ? [this.soltar(m.name)] : [])));
+  }
+
   provedor(modelo: string, ferramentas: boolean): Provedor {
     return { id: SEM_CENSURA, listarModelos: async () => [modelo], passo: (p) => passoNoOllama((c, corpo, sinal) => this.pedir(c, corpo, sinal), { think: false, keep_alive: FICA }, modelo, ferramentas, p) };
   }
