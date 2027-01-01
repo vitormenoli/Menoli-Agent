@@ -18,7 +18,7 @@ const MAX_ESCOLHIDAS = 24;
 const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
-const CRESCE = 26_500;
+const CRESCE = 27_500;
 const CRESCE_LOCAL = 23_500;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;

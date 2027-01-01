@@ -1,0 +1,18 @@
+html, body, #raiz { background: transparent; }
+body { overflow: hidden; }
+#raiz { height: auto; padding: 8px 16px 24px; }
+.barra { display: flex; flex-direction: column; border: 1px solid var(--linha2); border-radius: 18px; background: var(--chapa2); box-shadow: 0 8px 18px rgb(0 0 0 / .38); overflow: hidden; }
+.barra form { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 12px; }
+.barra .corpo { flex: none; width: 40px; height: 40px; }
+.barra textarea { flex: 1; min-width: 0; max-height: 132px; padding: 8px 0; border: 0; outline: 0; resize: none; background: none; color: var(--texto); font: inherit; font-size: 18px; line-height: 1.4; scrollbar-width: thin; }
+.barra textarea::placeholder { color: var(--suave); opacity: 1; }
+.barra .enviar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--cor); color: var(--sobre); }
+.barra .enviar:disabled { background: var(--linha); color: var(--suave); opacity: 1; }
+.barra .linha { flex: none; padding: 9px 18px 12px; border-top: 1px solid var(--linha); color: var(--suave); }
+.barra .linha button, .barra footer button { padding: 0; color: var(--cor); text-decoration: underline; text-underline-offset: 3px; }
+.barra .troca { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 4px; border-top: 1px solid var(--linha); }
+.barra .pedido { flex: none; color: var(--suave); font-size: 14px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.barra .resposta { flex: none; max-height: min(380px, var(--alto, 380px)); font-size: 16px; font-weight: 400; line-height: 1.5; text-align: left; text-shadow: none; outline-offset: -2px; }
+.barra .passo { flex: none; margin: 0; font-size: 16px; text-align: left; }
+.barra footer { flex: none; display: flex; align-items: center; gap: 18px; padding: 8px 18px 13px; font-size: 14px; }
+.barra footer small { margin-left: auto; color: var(--suave); font-size: 13px; }

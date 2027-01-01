@@ -8,6 +8,8 @@ import { Cofre } from './cofre';
 import { ComandoNoPc } from './comandoNoPc';
 import { semConversa } from '../nucleo/erro';
 import { RESPOSTAS_DA_MINHA_JANELA, type AcaoDaMinhaJanela, type RespostaDaMinhaJanela } from '../nucleo/minhaJanela';
+import type { ConfigTeclas } from '../nucleo/teclas';
+import type { ParaAvisar } from '../nucleo/avisos';
 import { novoToken } from './seguranca';
 
 // Um erro que derruba o servidor ainda deixa uma linha no registro, sem nada da conversa.
@@ -70,6 +72,21 @@ const minhaJanela = (acao: AcaoDaMinhaJanela): Promise<RespostaDaMinhaJanela> =>
   mexidas.set(n, pronto);
   aoPai({ tipo: 'minha-janela', n, m: acao });
 });
+const livres = new Map<number, (sim: boolean) => void>();
+let livre = 0;
+/** Os atalhos do computador inteiro e a barra rápida são do aplicativo. */
+const teclas = {
+  valer: (m: ConfigTeclas) => aoPai({ tipo: 'teclas', m }),
+  barra: () => aoPai({ tipo: 'barra' }),
+  livres: (m: string): Promise<boolean> => new Promise((ok) => {
+    const n = ++livre;
+    const pronto = (sim: boolean) => { clearTimeout(prazo); livres.delete(n); ok(sim); };
+    const prazo = setTimeout(() => pronto(false), 5000);
+    livres.set(n, pronto);
+    aoPai({ tipo: 'teclas-livres', n, m });
+  }),
+};
+const notificar = (m: ParaAvisar): void => aoPai({ tipo: 'notificar', m });
 const pdfs = new Map<number, (pdf: Uint8Array | null) => void>();
 let pdf = 0;
 /** Quem transforma a página em PDF é o aplicativo, que já tem o navegador. */
@@ -89,7 +106,7 @@ const app = new Aplicativo({
   comando, ...(process.env.MENOLI_TESTE === '1' ? {} : { olharVersao: true as const }),
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir } : {}),
+  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, minhaJanela, imprimir, teclas, notificar } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
 const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
@@ -98,6 +115,7 @@ const url = `${origemDev ?? `http://127.0.0.1:${porta}`}/#t=${token}`;
 gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
 console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
 aoPai({ tipo: 'pronto', url });
+teclas.valer(deposito.ler().config.teclas);
 
 let saindo = false;
 const sair = () => {
@@ -113,6 +131,8 @@ janela?.on('message', (m) => {
   const d = m.data as { tipo?: string; n?: number; m?: unknown; sim?: boolean } | null;
   if (d?.tipo === 'sair') sair();
   else if (d?.tipo === 'voltou') app.voltou();
+  else if (d?.tipo === 'teclas-valendo') app.dasTeclas(d.m);
+  else if (d?.tipo === 'teclas-livres') livres.get(d.n ?? 0)?.(d.sim === true);
   else if (d?.tipo === 'mao') app.daCamera(d.m);
   else if (d?.tipo === 'webcam') app.daWebcam(d.m);
   else if (d?.tipo === 'maozinha') app.daMaozinha(d.m);

@@ -48,15 +48,21 @@ const ordenar = (a: Compromisso, b: Compromisso) => a.inicio.localeCompare(b.ini
 
 export const saudacao = (h: Date): string => (h.getHours() < 5 ? 'Boa madrugada' : h.getHours() < 12 ? 'Bom dia' : h.getHours() < 18 ? 'Boa tarde' : 'Boa noite');
 
+/** Vazio quando não tem nada pendente. */
+const pendentes = (d: Readonly<Dados>): string => {
+  const tar = d.tarefas.filter((t) => !t.feita);
+  return tar.length ? `${plural(tar.length, 'tarefa pendente', 'tarefas pendentes')}: ${enumerar(tar.slice(0, 5).map((t) => t.texto))}${tar.length > 5 ? ', entre outras' : ''}.` : '';
+};
+
 /** Vazio quando não tem nada marcado. */
 export function resumoDeHoje(d: Readonly<Dados>, h: Date): string {
   const comp = d.compromissos.filter((c) => mesmoDia(c.inicio, h) && new Date(c.inicio) >= h);
   const lem = d.lembretes.filter((l) => !l.avisado && mesmoDia(l.quando, h));
-  const tar = d.tarefas.filter((t) => !t.feita);
   const partes: string[] = [];
+  const tarefas = pendentes(d);
   if (comp.length) partes.push(`Na agenda: ${enumerar(comp.map((c) => `${c.titulo} às ${hora(c.inicio)}`))}.`);
   if (lem.length) partes.push(`Vou te lembrar de: ${enumerar(lem.map((l) => `${l.texto} às ${hora(l.quando)}`))}.`);
-  if (tar.length) partes.push(`${plural(tar.length, 'tarefa pendente', 'tarefas pendentes')}: ${enumerar(tar.slice(0, 5).map((t) => t.texto))}${tar.length > 5 ? ', entre outras' : ''}.`);
+  if (tarefas) partes.push(tarefas);
   if (!comp.length) {
     const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
     if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
@@ -75,11 +81,21 @@ export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: 
   }
   const lista = marcados.filter((m) => m.quando >= de && m.quando < ate).sort((a, b) => a.quando.getTime() - b.quando.getTime());
   const umDia = ate.getTime() - de.getTime() < 36 * 3_600_000;
-  if (!lista.length) return `${nome}: nada marcado.`;
+  // Tarefa não tem dia. Em um período que começa hoje, como "essa semana", ela também é o que falta fazer.
+  const tarefas = !umDia && de <= agora ? pendentes(d) : '';
+  const comTarefas = (t: string) => [t, tarefas].filter(Boolean).join(' ');
+  if (!lista.length) return comTarefas(`${nome}: nada marcado.`);
   const [mostra, resto] = [lista.slice(0, 12), lista.length - 12];
-  return `${nome}: ${enumerar(mostra.map((m) => `${m.texto}${umDia ? ` às ${hora(m.quando.toISOString())}` : `, ${falarQuando(m.quando, agora)}`}`))}${resto > 0 ? `, e mais ${resto}` : ''}.`;
+  return comTarefas(`${nome}: ${enumerar(mostra.map((m) => `${m.texto}${umDia ? ` às ${hora(m.quando.toISOString())}` : `, ${falarQuando(m.quando, agora)}`}`))}${resto > 0 ? `, e mais ${resto}` : ''}.`);
 }
 
+const SE_REPETE = /\b(?:todo (?:santo )?dia|todos os (?:dias|domingos|sabados)|toda semana|todo mes|todas as (?:segundas|tercas|quartas|quintas|sextas)|tod[oa] (?:domingo|segunda|terca|quarta|quinta|sexta|sabado)|diariamente|semanalmente|mensalmente)\b/;
+/** "Marca dentista sexta e me lembra todo dia de beber água": o que se repete é a água, e não o dentista. */
+function repete(pedido: string, titulo: string): boolean {
+  const parte = normalizar(pedido).split(/[,;.]| e /).find((t) => SE_REPETE.test(t));
+  const deste = () => normalizar(titulo).split(/\s+/).some((p) => p.length > 3 && parte!.includes(p));
+  return parte !== undefined && (deste() || !/\b(?:lembr|avis|marc|agend|coloc|cri[ae])/.test(parte));
+}
 const PEDE_NOVO = /\b(?:marc\w+|agend\w+|cri[ae]\w*|anot\w+|coloc\w+|poe|ponha|bota\w*|adicion\w+|outr[oa]s?|tambem|mais um\w*|todo|toda)\b/;
 
 const lerMinutos = (v: unknown): number => {
@@ -198,13 +214,14 @@ export function ferramentasDoDia(): Ferramenta[] {
     },
     {
       nome: 'criar_compromisso', titulo: 'Marcar na agenda', grupo: 'dia', nivel: 'livre', autonoma: 'sempre',
-      descricao: 'Marca um compromisso na agenda local do aplicativo (não mexe no Google Agenda).',
+      descricao: 'Marca um compromisso de um dia só na agenda local (não mexe no Google Agenda). O que se repete é criar_lembrete.',
       parametros: esquema({
         titulo: { type: 'string', description: 'Nome do compromisso', maxLength: 200 },
         inicio: { type: 'string', description: 'Data e hora locais em ISO ou em português', maxLength: 80 },
         avisar: { type: 'number', description: `Minutos antes para avisar. Padrão: ${AVISA_ANTES}` },
       }, ['titulo', 'inicio']),
       executar: (a, ctx) => {
+        if (ctx.origem === 'ia' && repete(ctx.pedido, String(a.titulo))) throw new ErroFerramenta('A agenda guarda um dia só. Como isto se repete, use criar_lembrete com repetir.');
         const inicio = lerQuando(String(a.inicio), ctx);
         // Uma IA pequena marca de novo quando a pessoa só quis mudar a hora, e a agenda fica com vários iguais.
         const igual = ctx.origem === 'ia' && !PEDE_NOVO.test(normalizar(ctx.pedido)) ? ctx.deposito.ler().compromissos.find((x) => normalizar(x.titulo) === normalizar(String(a.titulo)).trim() && new Date(x.inicio) > ctx.agora()) : undefined;

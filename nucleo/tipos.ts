@@ -14,6 +14,7 @@ import type { ConfigCelular } from './celular';
 import type { ConfigElo } from './elo';
 import type { Paciencia } from './turno';
 import type { Pensar } from './pensar';
+import type { ConfigTeclas } from './teclas';
 /** Tipos do domínio. Este diretório não importa nada de Node nem do navegador. */
 
 export type Nivel = 'livre' | 'confirmar' | 'bloqueada';
@@ -199,6 +200,10 @@ export interface Config {
   mao: ConfigMao;
   /** A bolinha com o limite de uso da IA, no canto da janela. */
   limites: ConfigLimites;
+  /** Os atalhos de teclado do computador inteiro. */
+  teclas: ConfigTeclas;
+  /** Notificação do sistema quando a janela não está na frente. */
+  notificacoes: boolean;
   corpo: 'nucleo' | 'avatar';
   /** Id de uma forma pronta ou de um desenho dele. Só vale com o corpo em 'nucleo'. */
   forma: string;

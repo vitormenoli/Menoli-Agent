@@ -78,6 +78,14 @@ const abrirMenoli = () => ate('o Menoli voltar', async () => {
   throw new Error(`Na frente: ${naFrente()}. ${/mCurrentFocus=.*/.exec(sh('dumpsys window'))?.[0] ?? ''}`);
 });
 
+/** O Android anota o que a linha principal fazia quando o aplicativo parou de responder. */
+function travou() {
+  const linhas = sh('dumpsys activity lastanr-traces').split('\n');
+  const inicio = linhas.findIndex((l) => l.startsWith('"main"'));
+  const motivo = linhas.find((l) => /Subject:|Reason:/.test(l)) ?? sh('dumpsys activity lastanr').split('\n').find((l) => /Reason:/.test(l));
+  return motivo || inicio >= 0 ? `      Parou de responder: ${motivo ?? ''}\n${linhas.slice(inicio, inicio + 45).filter((l) => /^"main"|^ +(at|native|- )/.test(l)).join('\n')}` : '      O Android não anotou nenhuma parada.';
+}
+
 // ------------------------------------------------------------ os testes
 
 const { teste, sair } = contagem(async (n) => {
@@ -85,6 +93,9 @@ const { teste, sair } = contagem(async (n) => {
   console.log(`      Na frente: ${naFrente()}. Respostas: ${JSON.stringify((await respostas()).slice(-2))}. Alvo: ${JSON.stringify(doAlvo().slice(-6))}`);
   const vezes = ia.pedidos.filter((p) => p.url === '/api/chat').slice(-14).map((p) => p.quando);
   console.log(`      Segundos entre um pedido à IA e o outro: ${vezes.slice(1).map((v, i) => ((v - vezes[i]) / 1000).toFixed(1)).join(', ')}`);
+  // Sem isto, uma falha que só acontece no emulador dos testes não conta onde parou.
+  console.log(`      Por dentro: ${await js('JSON.stringify({ ...(({ ligado, servidor, passo, janela, confirmacao }) => ({ ligado, servidor, passo, janela, cartao: Boolean(confirmacao) }))(menoliTeste.estado()), pagina: document.visibilityState, tempos: window.tempos })').catch((e) => String(e))}`);
+  console.log(travou());
   ia.roteiro = [];
   await enviar({ tipo: 'cancelar' });
   await abrirMenoli();
