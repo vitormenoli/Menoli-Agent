@@ -26,6 +26,7 @@ import { pegarToken } from '../ligacao';
 import { JanelaDeConversas, Temporaria } from './Conversas';
 import { Fila, MenuDoCampo, NoFundo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opinioes, Recados, Veu } from './Pecas';
+import { useSeguir } from './seguir';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
 import { FaixaDaVersao } from './FaixaDaVersao';
@@ -113,12 +114,14 @@ function Legenda() {
   const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
   const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
-  useEffect(() => { caixa.current?.scrollTo({ top: resposta?.pronta ? 0 : 1e6 }); }, [resposta?.texto, resposta?.pronta]);
+  const { solta, aoRolar } = useSeguir(caixa, resposta?.texto, resposta?.id);
+  // Pronta, ela volta para o começo, a não ser que a pessoa já esteja lendo em outro ponto.
+  useEffect(() => { if (resposta?.pronta && !solta.current) caixa.current?.scrollTo({ top: 0 }); }, [resposta?.id, resposta?.pronta]);
   return (
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto} />

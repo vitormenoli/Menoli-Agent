@@ -12,6 +12,7 @@ import { aprovarPlano, continuarDaqui, conversaNova, enviar, recado, refazer, ul
 import { Icone } from './Icones';
 import { Etapas, Fontes, Fotos, Janela, Opinioes } from './Pecas';
 import { FichaDoProjeto, ProjetosNaLista, type EmEdicao } from './Projetos';
+import { useSeguir } from './seguir';
 import { copiarTexto, Texto } from './Texto';
 
 const GRUPOS = ['Fixadas', 'Hoje', 'Ontem', 'Últimos 7 dias', 'Últimos 30 dias', 'Mais antigas'] as const;
@@ -142,18 +143,16 @@ function Atual() {
   const minha = useEstado((s) => s.retrato?.meuPc?.conversando !== true);
   const livre = useEstado((s) => s.servidor === 'dormindo' && s.aoVivo === null);
   const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
-  const fim = useRef<HTMLDivElement>(null);
-  // Com chaves: no Chromium novo, scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
-  useEffect(() => { fim.current?.scrollIntoView(); }, [falas.length, falas[0]?.id]);
+  const caixa = useRef<HTMLDivElement>(null);
+  const { aoRolar } = useSeguir(caixa, falas.at(-1)?.texto, `${falas[0]?.id} ${falas.length}`);
   const u = minha && livre ? ultimoPedido(falas) : null;
   const ultima = falas.at(-1);
   const ateAqui = u && !semCensura ? falas.indexOf(u.fala) : 0;
   return (
-    <div className="rolar conversa">
+    <div className="rolar conversa" ref={caixa} onScroll={aoRolar}>
       {!falas.length && <p className="nada">{temporaria ? 'Esta conversa é temporária: ela não entra no histórico, a memória fica de fora, e tudo some quando você começar outra.' : 'O que vocês conversarem aparece aqui.'}</p>}
       {falas.map((f, i) => <Uma key={f.id} f={f} nome={nome} fontes={fontes[f.id]} fotos={fotos[f.id]} opinioes={opinioes[f.id]} etapas={etapas[f.id]} paginas={paginas[f.id]} andando={!f.pronta && trabalhando}
         acoes={!u ? '' : f === u.fala && u.corrigir ? 'corrigir' : f === ultima && f.de === 'assistente' && u.refazer ? 'refazer' : f.pronta && i < ateAqui ? 'daqui' : ''} />)}
-      <div ref={fim} />
     </div>
   );
 }
