@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conferirComparacao, conferirOpcao, contarComparacao, falaDele, lerDito, lerEscolha, lerOpcoes, maisBarata, precoDito, repetidas, type Comparacao } from '../nucleo/comparar';
+import { conferirComparacao, conferirOpcao, contarComparacao, falaDele, lerDito, lerEscolha, lerOpcoes, maisBarata, precoDito, querComparar, repetidas, type Comparacao } from '../nucleo/comparar';
 import type { Args } from '../nucleo/esquema';
 import { ferramentaDeComparar } from '../nucleo/ferramentas/comparar';
 import type { Contexto } from '../nucleo/ferramentas/registro';
@@ -10,6 +10,11 @@ const leitura = (titulo: string, reais: number | null, mais: Partial<Leitura> = 
 const LINHAS = `1. Fone Alfa 20 | https://loja-a.com.br/fone-alfa-20 | preço: R$ 249,90 | bom: bateria de 40 h; leve | ruim: sem cancelamento de ruído.
 - **Fone Beta Pro** | https://loja-b.com.br/p/9 | pontos bons: cancela o ruído
 Fone Gama | https://loja-c.com.br/gama | contras: caro; grande`;
+
+describe('quem quer comparar', () => {
+  it.each(['compara um teclado mecânico barato pra mim', 'qual o melhor fone até 300 reais?', 'vale mais a pena comprar o Kindle ou o Kobo?', 'melhor custo benefício em monitor'])('%s', (t) => expect(querComparar(t)).toBe(true));
+  it.each(['compara esses dois arquivos', 'qual o melhor jeito de aprender Rust?', 'quanto tá o dólar?', 'onde eu comprei o teclado?'])('%s: não', (t) => expect(querComparar(t)).toBe(false));
+});
 
 describe('o que a IA mandou', () => {
   it('uma opção por linha, com ou sem marcador, na ordem que vier', () => {

@@ -131,6 +131,8 @@ const PEDIDOS: string[][] = [
   ['anima essa imagem para mim', 'estudio'],
   ['faz um podcast com duas vozes sobre a história do café', 'criar_som'],
   ['grava uma narração desse roteiro', 'criar_som'],
+  ['narra esse texto que eu te mandei', 'criar_som'],
+  ['quero uma locução animada pro meu anúncio de pão', 'criar_som'],
   ['faz uns shorts da live de ontem', 'fazer_cortes'],
   ['pega as melhores partes desse vídeo e faz cortes pro TikTok', 'fazer_cortes'],
   ['faz a legenda desse vídeo em inglês', 'fala_do_video'],

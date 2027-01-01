@@ -467,7 +467,7 @@ Precisa de uma IA ligada, e cada tarefa gasta um pouco do seu uso. Confira preç
 
 ### Painéis e cadernos
 
-**Cadernos** guardam números que você fala no dia a dia. "Gastei 50 reais no mercado", "ontem paguei 120 de luz", "recebi 2 mil de salário", "meu peso é 72,5", "anota 5 km no caderno corrida". Ele anota na hora, sem usar IA, escolhe a categoria e diz quanto já deu no mês.
+**Cadernos** guardam números que você fala no dia a dia. "Gastei 50 reais no mercado", "ontem paguei 120 de luz", "recebi 2 mil de salário", "meu peso é 72,5", "anota 5 km no caderno corrida", "cria um caderno de leitura e anota 30 páginas". Ele anota na hora, sem usar IA, escolhe a categoria e diz quanto já deu no mês.
 
 - **Pergunte.** "Quanto gastei esse mês?", "quanto gastei com mercado em dezembro?", "meu peso".
 - **Ponha um limite.** "Coloca um limite de 1500 reais nos gastos". Ele avisa quando passar de 80% e quando estourar, e a [ronda](#ronda) também fica sabendo.
@@ -620,6 +620,7 @@ Um miniapp é uma telinha só sua, para o que você usa sempre: pomodoro, contro
 | "meus miniapps", ou `/miniapps` | A lista, em **Acompanhar**, na aba **Miniapps**, com ideias para começar |
 | "apaga o miniapp pomodoro" | Sai da lista com o que ele guardava. O arquivo continua na pasta, e "desfaz" traz tudo de volta |
 
+- **Sempre dá para ler.** Se a IA escrever letra escura em fundo escuro, ele troca a cor dela na hora.
 - **Ele roda preso**, como a [prévia](#prévia-de-páginas): sem acesso ao PC, e sem internet até você clicar em Deixar.
 - **Ele pode perguntar para a sua IA**, e só depois de você clicar em Deixar. A IA recebe só o texto que ele mandar, sem a sua memória, sem a conversa e sem poder fazer nada. São até 30 perguntas por hora, e gastam o uso da sua IA. Para cortar, clique em **IA** no cartão dele, na lista.
 - **Ele fala**: pode avisar em voz alta enquanto está aberto na tela. Fechado, ele não faz nada. Para algo que precisa tocar com a janela fechada, peça um lembrete ou um alarme.
@@ -1130,6 +1131,7 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
 
 - **De um arquivo:** "narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma". Serve txt, md, csv, docx, pptx e pdf. O texto vai direto do arquivo para a voz: nenhuma IA recebe.
 - **Podcast:** "lê esse PDF e faz um podcast com duas vozes". Aqui a IA lê, escreve a conversa e manda gravar.
+- **Texto na própria conversa:** "narra este texto em vídeo em pé: era uma vez...". Ele lê palavra por palavra, sem mudar nada e sem gastar IA.
 - **Na tela do Estúdio:** escolha **Narração** e cole o texto. Para mais de uma voz, comece cada fala com o nome de quem fala, até 4 pessoas:
 
   ```
@@ -1175,6 +1177,7 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
 - **Quem ouve e quem escolhe:** a escuta roda na sua máquina, e o som e a imagem não saem daqui. O texto do que foi dito vai para a IA que você usa na conversa, que escolhe os momentos. Com IA no seu computador, nada sai.
 - **O que precisa:** a janela do Menoli aberta, porque é ela que monta o vídeo, e a escuta baixada em Configurações, na aba Voz. Sem a escuta, ele ainda corta o trecho que você disser, só que sem legenda.
 - **Tamanho:** ouve vídeos de até 4 horas, em MP4, MOV, MKV ou WEBM. Se o vídeo estiver em um formato que ele não abre, ele avisa: converta para MP4.
+- **Com IA pequena, no seu computador:** ele confere cada trecho escolhido mais uma vez, para ficar em um assunto só e o título dizer o que foi dito. Se ela se perder em um vídeo comprido, ele avisa: troque de modelo ou diga o trecho.
 - Ele escolhe pelo que é falado. Uma cena muda, um gol sem narração ou uma careta ele não percebe: nesse caso, diga o trecho. Confira cada corte antes de publicar.
 
 #### Legenda e textos de um vídeo

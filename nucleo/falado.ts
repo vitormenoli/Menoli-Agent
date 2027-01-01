@@ -4,7 +4,7 @@ import { emDuas, hora } from './narracao';
 import type { Ouvida } from './ouvidas';
 import type { Provedor } from './provedores/tipos';
 import { emPartes } from './reuniao';
-import { limparPontas, normalizar, semGentileza } from './texto';
+import { limparPontas, normalizar, semGentileza, semMarcas } from './texto';
 
 /** O que foi dito em um vídeo vira legenda, capítulos e os textos para publicar, ou diz em que parte se falou de alguma coisa. */
 export type FazerComAFala = 'publicar' | 'legenda' | 'achar';
@@ -72,7 +72,7 @@ const LETRAS_DA_TRADUCAO = 4500;
 const semPensamento = (t: string): string => t.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '');
 const umaLinha = (v: unknown, max: number): string => {
   if (typeof v !== 'string') return '';
-  const t = v.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^["“]+|["”]+$/g, '').trim();
+  const t = semMarcas(v).replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^["“]+|["”]+$/g, '').trim();
   return t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, '')}…`;
 };
 const passo = async (ia: Provedor, sistema: string, texto: string, sinal: AbortSignal): Promise<string> => semPensamento((await ia.passo({ sistema, mensagens: [{ papel: 'usuario', texto }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(PRAZO_MS)]), aoTexto: () => undefined })).texto);

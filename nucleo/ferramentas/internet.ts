@@ -1,4 +1,5 @@
 import { pesquisarAFundo } from '../aFundo';
+import { querComparar } from '../comparar';
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Pagina } from '../internet';
 import { videoDoYoutube } from '../midia';
@@ -23,6 +24,9 @@ const TIPOS: Record<string, string> = { word: '.docx', pdf: '.pdf', markdown: '.
 /** O que o Windows não aceita em nome de arquivo sai. */
 const nomeDoArquivo = (titulo: string): string => titulo.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '') || 'Pesquisa';
 const linha = (t: string, max: number) => t.replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Um modelo pequeno fica pesquisando de novo no lugar de montar a comparação. */
+const COMPARE = 'A pessoa quer comparar para comprar. Com duas ou mais páginas de produto abaixo, chame comparar_compra agora: ela lê o preço em cada loja e mostra a tabela. Só pesquise de novo se abaixo não houver dois produtos.';
 
 export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
   /** Endereços que a IA pode abrir sozinha nesta conversa: vieram da pesquisa ou já foram abertos. */
@@ -56,6 +60,7 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
           texto: [`Resultados de ${NOMES_BUSCADORES[r.quem]} para "${termo}". As fontes já aparecem na tela: não leia endereços em voz alta.`, nota, ...achados.map((x, i) => `${i + 1}. ${x.titulo}\n${x.endereco}\n${x.resumo}`)].filter(Boolean).join('\n\n'),
           fala: `Achei ${achados.length} ${achados.length === 1 ? 'resultado' : 'resultados'}. O primeiro é ${achados[0]!.titulo}. Os links estão na tela.`,
           resumo: `${termo}, com ${NOMES_BUSCADORES[r.quem]}`, externo: true,
+          ...(ctx.origem === 'ia' && querComparar(ctx.pedido) ? { notaDoApp: COMPARE } : {}),
           fontes: achados.map(({ titulo, endereco }) => ({ titulo, endereco })),
         };
       },

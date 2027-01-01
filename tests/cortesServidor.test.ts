@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrabalhoDoEstudio } from '../nucleo/atelie';
-import type { Frase, Momento, PedidoDeCortes, Recorte } from '../nucleo/cortes';
+import { RespostaPerdida, type Frase, type Momento, type PedidoDeCortes, type Recorte } from '../nucleo/cortes';
 import { contarCortes, ferramentaDeCortes } from '../nucleo/ferramentas/cortes';
 import type { Contexto } from '../nucleo/ferramentas/registro';
 import type { Ouvida } from '../nucleo/ouvidas';
@@ -74,6 +74,7 @@ describe('os cortes no Estúdio', () => {
     ['só som', { escutar: async () => ({ dura: 60, largura: 0, altura: 0, palavras: falada(2), semSom: false }) }, 'só tem som'],
     ['ninguém fala', { escutar: async () => ({ dura: 60, largura: 64, altura: 64, palavras: [], semSom: false }) }, 'Não ouvi ninguém falando'],
     ['a IA caiu', { acharMomentos: async () => { throw new Error('rede'); } }, 'A IA não respondeu'],
+    ['a IA se perdeu', { acharMomentos: async () => { throw new RespostaPerdida('x'); } }, 'se perdeu na hora de escolher'],
     ['sem IA', { acharMomentos: async () => null }, 'preciso de uma IA ligada'],
     ['nada serviu', { acharMomentos: async () => [] }, 'um trecho que funcione sozinho'],
   ])('%s: explica o que falta', async (_, o, frase) => {

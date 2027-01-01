@@ -77,19 +77,20 @@ describe('a fila', () => {
       await aprender(22);
       expect([sabe(), e.quantoLeva('klein4', 4)]).toEqual([[22, undefined, []], 88]);
       passa(21);
-      expect([sabe(), e.quantoLeva('klein4', 4)]).toEqual([[22, 78, []], 166]);
+      // Os 78 a mais ganham uma folga: o disco nem sempre lê no mesmo tempo.
+      expect([sabe(), e.quantoLeva('klein4', 4)]).toEqual([[22, 94, []], 182]);
       // Com o aplicativo aberto de novo, o modelo está frio outra vez, e ele ainda sabe.
       e.fechar();
       nova();
-      await vi.waitFor(() => expect(sabe()).toEqual([22, 78, []]));
+      await vi.waitFor(() => expect(sabe()).toEqual([22, 94, []]));
     } finally { agora.mockRestore(); }
     const levas: number[] = [], feitos: number[] = [];
     const w = e.pedir(pedido()), relogio = setInterval(() => { if (w.t.leva) levas.push(w.t.leva); feitos.push(w.t.feito); }, 5);
     await w.esperar(semFim(), 30_000);
     clearInterval(relogio);
-    // 100 + 22 + 22, mais a voz e a montagem. Não 300.
-    expect(levas[0]).toBeGreaterThan(143);
-    expect(levas[0]).toBeLessThan(150);
+    // 116 + 22 + 22, mais a voz e a montagem. Não 350.
+    expect(levas[0]).toBeGreaterThan(159);
+    expect(levas[0]).toBeLessThan(166);
     expect(feitos.slice(1, -1)).toEqual([...feitos.slice(1, -1)].sort((x, y) => x - y));
   });
 

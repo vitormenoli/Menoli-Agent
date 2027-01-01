@@ -15,6 +15,7 @@ import type { DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import { Lugares } from '../servidor/lugares';
 import { Copias } from '../servidor/copias';
+import { LETRA_LEGIVEL } from '../servidor/legivel';
 import { espiaoDoMiniapp, GuardadoDosMiniapps, miniappDoArquivo, miniappsNaCopia, miniappsNoDisco, PedidosDosMiniapps } from '../servidor/miniapps';
 import { Previas } from '../servidor/previa';
 
@@ -107,6 +108,29 @@ describe('dentro da página', () => {
     await expect(um).resolves.toBe('olá');
     await expect(dois).rejects.toThrow('A pessoa não deixou.');
     expect(cores).toEqual({ '--app-cor': '#0f0' });
+  });
+});
+
+describe('dá para ler', () => {
+  type El = { tagName: string; childNodes: unknown[]; filhos?: El[]; parentElement: El | null; cor: string; fundo: string; imagem?: string; off?: boolean; virou?: string; getBoundingClientRect(): object; matches(): boolean; style: object };
+  const olhar = (...quais: Array<Partial<El> & { pai?: Partial<El> }>): Array<string | undefined> => {
+    class HTMLElement { /* só para o instanceof */ }
+    const criar = (x: Partial<El>, pai: El | null): El => { const e = Object.assign(new HTMLElement(), { tagName: 'P', childNodes: [{ nodeType: 3, data: 'oi' }], parentElement: pai, cor: 'rgb(0, 0, 0)', fundo: 'rgba(0, 0, 0, 0)', getBoundingClientRect: () => ({ left: 0, top: 0, width: 10, height: 10 }), matches: () => e.off === true, ...x }) as El; e.style = { setProperty: (_: string, v: string) => { e.virou = v; } }; return e; };
+    const body = criar({ tagName: 'BODY', childNodes: [], fundo: 'rgb(10, 10, 10)' }, null), els = quais.map(({ pai, ...x }) => criar(x, pai ? criar({ childNodes: [], ...pai }, body) : body)), ouvem: Record<string, () => void> = {}, w: Record<string, unknown> = {};
+    Object.assign(w, { HTMLElement, innerWidth: 100, innerHeight: 100, setTimeout: (f: () => void) => { f(); return 1; }, addEventListener: (t: string, f: () => void) => { ouvem[t] = f; }, MutationObserver: class { observe(): void { /* nada muda */ } },
+      getComputedStyle: (e: El) => ({ color: e.cor, backgroundColor: e.fundo, backgroundImage: e.imagem ?? 'none', visibility: 'visible', webkitTextFillColor: e.cor }),
+      document: { body: Object.assign(body, { querySelectorAll: () => els, append: () => undefined }), documentElement: {}, elementsFromPoint: () => [], createElement: () => Object.assign(criar({ cor: 'rgb(238, 238, 238)' }, body), { remove: () => undefined }) } });
+    w.window = w;
+    runInNewContext(LETRA_LEGIVEL, w);
+    ouvem.load!();
+    return els.map((e) => e.virou);
+  };
+  it('a letra que some no fundo ganha a cor do texto, e a que dá para ler fica como está', () => {
+    expect(olhar({ cor: 'rgb(34, 34, 34)' }, { cor: 'rgb(136, 136, 136)' }, { cor: 'rgb(119, 221, 119)' }, { cor: 'rgb(142, 224, 142)', fundo: 'rgb(119, 221, 119)' }, { cor: 'rgba(0, 0, 0, 0.5)', pai: { fundo: 'rgba(255, 255, 255, 0.9)' } }))
+      .toEqual(['var(--app-texto)', undefined, undefined, '#111', undefined]);
+  });
+  it('não mexe onde não sabe a cor de trás, nem no botão desligado', () => {
+    expect(olhar({ cor: 'rgb(34, 34, 34)', pai: { imagem: 'linear-gradient(#000, #111)' } }, { cor: 'rgb(34, 34, 34)', pai: { tagName: 'svg' } }, { cor: 'rgb(34, 34, 34)', off: true }, { cor: 'color(srgb 1 1 1)' }, { cor: 'rgb(34, 34, 34)', childNodes: [] })).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });
 

@@ -187,8 +187,10 @@ const COM_FUNDO = / (?:com|usando) (?:(?:as?|minhas?) )*((?:\d{1,2} )?ultimas?(?
 const COM_CENAS = / (?:com (?:(\d{1,2}) )?(?:imagens|cenas) (?:novas|criadas|desenhadas)(?: por voce)?|e (?:cri[ae]|desenh[ae]|ger[ae]) (?:(?:as|umas) |(\d{1,2}) )?(?:imagens|cenas)|(?:criando|desenhando|gerando) (?:(?:as|umas) |(\d{1,2}) )?(?:imagens|cenas))(?: (?:pra|para) (?:ele|o video|cada parte))?(?= |$)/;
 const COM_TRILHA = / (?:e |com |usando )+(?:(?:a|o|uma|minha|meu|essa) )*((?:ultima (?:musica|trilha)(?: que (?:voce|vc) (?:criou|fez|gerou|compos))?)|(?:(?:musica|trilha)(?: sonora)?(?: de fundo| chamada)?:? )?((?:(?! com | usando |vozes? )[^,;]){1,80}?\.(?:mp3|wav|m4a|aac|ogg|opus|flac)))(?: (?:de fundo|no fundo|ao fundo|atras))?(?:,? ((?:(?:bem|mais|um pouco|muito) )*(?:baix\w*|alt[ao])))?(?: (?:de fundo|no fundo|ao fundo|atras))?(?= |$)/;
 const EM_VIDEO = / (?:em|num|como|para|pra) (?:um )?video(?: (em pe|vertical|deitado|horizontal|quadrado|(?:para|pra|pro|no formato d[eo]|de) (?:o |os )?(?:youtube )?(?:shorts?|reels?|tik ?tok|stories|youtube|celular|feed)))?$/;
-/** "Narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma", "narra o conto.txt em vídeo em pé com as últimas 4 imagens". Um assunto, ou pedir um podcast, é com a IA. */
-export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: { tipo: 'narracao'; arquivo: string; vozes?: string; video?: Forma; fundo?: string; trilha?: string } } | null {
+type PedidoDeNarracao = { acao: 'criar_som'; args: { tipo: 'narracao'; arquivo?: string; texto?: string } & Jeito };
+type Jeito = { vozes?: string; video?: Forma; fundo?: string; trilha?: string };
+/** Tira do pedido a voz, o vídeo, as imagens e a música. O que sobra diz o que narrar. */
+function separarJeito(texto: string): { cru: string; base: string; jeito: Jeito } | null {
   let cru = limparPontas(texto.normalize('NFC')), n = normalizar(cru);
   if (cru.length !== n.length || n.length > 300 || /\b(?:resum\w+|traduz\w*|podcast|conversa|depois|e me)\b/.test(n)) return null;
   const musica = COM_TRILHA.exec(n), daMusica = musica && (musica[2] ? cru.slice(musica.index + musica[0].indexOf(musica[2]), musica.index + musica[0].indexOf(musica[2]) + musica[2].length) : 'última');
@@ -197,6 +199,21 @@ export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: {
   if (imagens) { const ate = imagens.index + imagens[0].length; cru = cru.slice(0, imagens.index) + cru.slice(ate); n = n.slice(0, imagens.index) + n.slice(ate); }
   const voz = COM_VOZ.exec(n), fim = voz ? voz.index : n.length, video = EM_VIDEO.exec(n.slice(0, fim)), base = n.slice(0, video ? video.index : fim);
   if (imagens && !video) return null;
+  return { cru, base, jeito: { ...(voz ? { vozes: cru.slice(fim + voz[0].length - voz[1]!.length) } : {}), ...(video ? { video: formaDita(video[1] ?? '') ?? 'em_pe' } : {}), ...(novas ? { fundo: ['criar', novas[1] ?? novas[2] ?? novas[3]].filter(Boolean).join(' ') } : imagens ? { fundo: imagens[1]! } : {}), ...(daMusica ? { trilha: musica[3] ? `${daMusica}, ${musica[3]}` : daMusica } : {}) } };
+}
+const DITO_AQUI = new RegExp(`^(?:(?:${GRAVA}(?:um |uma |o |a )?(?:narracao|audio|locucao)|narra|narre)(?: (?:com |d[eoa] )?(?:isso|isto|(?:(?:ess[ea]|est[ea]|dess[ea]|dest[ea]|o|a|meu|minha) )?(?:texto|roteiro|historia|mensagem|frase))?)?(?: (?:aqui|abaixo|a seguir))?|(?:transform[ae]|convert[ae]|pass[ae]) (?:isso|isto|(?:ess[ea]|est[ea]|o|a) (?:texto|roteiro|historia|mensagem|frase))(?: (?:aqui|abaixo|a seguir))? (?:em|para|pra) (?:audio|narracao|locucao))(?: em (?:audio|voz alta))?$`);
+/** "Narra este texto em vídeo em pé: Oi, eu sou o Menoli." O texto vai palavra por palavra, sem passar por uma IA. */
+export function narracaoColada(texto: string): PedidoDeNarracao | null {
+  const m = /^\s*([^:\n]{5,200}?)\s*(?::|\n)\s*(\S[\s\S]*)$/.exec(texto), dito = m?.[2]!.trim().replace(/^(["“'])([\s\S]+)["”']$/, (tudo, _a: string, dentro: string) => (/["“”]/.test(dentro) ? tudo : dentro)) ?? '';
+  if (!m || !/\p{L}.*\p{L}/su.test(dito) || /^\S.{0,120}\.(?:txt|md|csv|docx|pptx|pdf)$/i.test(dito)) return null;
+  const p = separarJeito(m[1]!);
+  return p && DITO_AQUI.test(p.base.trim()) ? { acao: 'criar_som', args: { tipo: 'narracao', texto: dito, ...p.jeito } } : null;
+}
+/** "Narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma", "narra o conto.txt em vídeo em pé com as últimas 4 imagens". Um assunto, ou pedir um podcast, é com a IA. */
+export function interpretarNarracao(texto: string): PedidoDeNarracao | null {
+  const p = separarJeito(texto);
+  if (!p) return null;
+  const { cru, base, jeito } = p;
   const m = new RegExp(`^(?:${GRAVA}(?:um |uma |o |a )?(?:narracao|audio|locucao) (?:com |d[eoa] )|(?:narra|narre|transforma|transforme|converte|converta|passa|passe|coloca|bota|grav[ae]) )${DO_ARQUIVO}(?=\\S)`).exec(base);
   if (!m) return null;
   const arquivo = /^(.+?\.(?:txt|md|csv|docx|pptx|pdf))(?: (?:em|para|pra|como|e salva em|num arquivo de|em um arquivo de) (?:um )?(?:audio|mp3|wav|narracao|arquivo de audio|locucao))?$/.exec(base.slice(m[0].length));
@@ -204,5 +221,5 @@ export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: {
   // "Passa o roteiro.txt" sozinho não diz que é para virar som. "Transforma o slides.pdf em vídeo" pode ser outra coisa.
   if (/^(?:transforma|transforme|converte|converta|passa|passe|coloca|bota|grav[ae])/.test(m[0]) && !/\baudio|narrac|locuc|mp3|wav/.test(base.replace(arquivo[1]!, ''))) return null;
   const de = m[0].length;
-  return { acao: 'criar_som', args: { tipo: 'narracao', arquivo: cru.slice(de, de + arquivo[1]!.length), ...(voz ? { vozes: cru.slice(fim + voz[0].length - voz[1]!.length) } : {}), ...(video ? { video: formaDita(video[1] ?? '') ?? 'em_pe' } : {}), ...(novas ? { fundo: ['criar', novas[1] ?? novas[2] ?? novas[3]].filter(Boolean).join(' ') } : imagens ? { fundo: imagens[1]! } : {}), ...(daMusica ? { trilha: musica[3] ? `${daMusica}, ${musica[3]}` : daMusica } : {}) } };
+  return { acao: 'criar_som', args: { tipo: 'narracao', arquivo: cru.slice(de, de + arquivo[1]!.length), ...jeito } };
 }

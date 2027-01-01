@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PintorDeResposta } from '../nucleo/cores';
-import { arrumarDiagrama, desenharDiagrama, desenhistaDeTexto, diagramaDaCerca, diagramaEmTexto, MAX_DIAGRAMA, NO_PAPEL, palavrasDoDiagrama, type CoresDoDiagrama } from '../nucleo/diagrama';
+import { arrumarDiagrama, desenharDiagrama, desenhistaDeTexto, diagramaDaCerca, diagramaEmTexto, MAX_DIAGRAMA, NO_PAPEL, palavrasDoDiagrama, semChaveSobrando, type CoresDoDiagrama } from '../nucleo/diagrama';
 import { lerDocumento } from '../nucleo/documentos/ler';
 import { partes } from '../nucleo/marcas';
 import { paraFalar } from '../nucleo/texto';
@@ -52,6 +52,14 @@ describe('desenha', () => {
     await expect(desenharDiagrama('flowchart TD\n  A[Abre --> B{{', ESCURO)).rejects.toThrow();
     await expect(desenharDiagrama('isto não é um diagrama', ESCURO)).rejects.toThrow();
     await expect(desenharDiagrama(`flowchart TD\n${'A-->B\n'.repeat(MAX_DIAGRAMA / 4)}`, ESCURO)).rejects.toThrow('grande demais');
+  });
+  it('a chave que sobrou vira o losango da pergunta, ou some', async () => {
+    const cru = 'flowchart TD\n  A[Resposta] --> B["{Correto?}"]\n  B -->|{Sim}| C[{Errado}]\n  B --> D{"{Tem mais?}"} --> E{{Hex}} --> F[("{banco}")] --> G["usa {nome} aqui"]';
+    expect(semChaveSobrando(cru)).toBe('flowchart TD\n  A[Resposta] --> B{"Correto?"}\n  B -->|"Sim"| C["Errado"]\n  B --> D{"Tem mais?"} --> E{{Hex}} --> F[("{banco}")] --> G["usa {nome} aqui"]');
+    const ditas = palavrasDoDiagrama((await desenharDiagrama('flowchart TD\n  A["{Correto?}"] --> B[{Errado}]', ESCURO)).svg);
+    expect(ditas).toMatch(/Correto\?.*Errado/s);
+    expect(ditas).not.toMatch(/[{}]/);
+    expect(semChaveSobrando('classDiagram\n  class A["{x}"]')).toBe('classDiagram\n  class A["{x}"]');
   });
   it('o que vem dentro do texto não vira código, e não muda as travas', async () => {
     const d = await desenharDiagrama('---\nconfig:\n  securityLevel: loose\n  themeCSS: "* { background: url(https://x.invalid/a) }"\n---\nflowchart TD\n  A["<img src=x onerror=alert(1)><script>alert(2)</script>"] --> B\n  click B "javascript:alert(3)"\n  click A call alert(4)', ESCURO);

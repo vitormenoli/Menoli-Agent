@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, extname, join, sep } from 'node:path';
 import type { Previa } from '../nucleo/previa';
 import type { Miniapp } from '../nucleo/miniapps';
+import { LETRA_LEGIVEL } from './legivel';
 import { espiaoDoMiniapp } from './miniapps';
 import { guardaSegredo } from './segredo';
 
@@ -128,7 +129,7 @@ export class Previas {
     if (m[2] === '~espiao.js') {
       const mini = this.miniapps?.de(p.caminho);
       res.writeHead(200, { ...cab, 'content-type': TIPOS['.js']! });
-      res.end(mini ? espiaoDoMiniapp(this.miniapps!.guardado(mini.id)) + ESPIAO : ESPIAO);
+      res.end(mini ? espiaoDoMiniapp(this.miniapps!.guardado(mini.id)) + LETRA_LEGIVEL + ESPIAO : ESPIAO);
       return true;
     }
     let pedido: string;

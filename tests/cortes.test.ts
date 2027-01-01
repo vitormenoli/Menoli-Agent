@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acharMomentos, arrumar, duraOs, emendar, escolherCortes, frasesDe, interpretarCortes, legendaDoCorte, lerHora, lerMomentos, lerTrecho, montarRecorte, naOrigem, nivelar, noCorte, pedacosDe, tituloLimpo, type Momento } from '../nucleo/cortes';
+import { acharMomentos, RespostaPerdida, arrumar, duraOs, emendar, escolherCortes, frasesDe, interpretarCortes, legendaDoCorte, lerHora, lerMomentos, lerTrecho, montarRecorte, naOrigem, nivelar, noCorte, pedacosDe, tituloLimpo, type Momento } from '../nucleo/cortes';
 import type { Ouvida } from '../nucleo/ouvidas';
 import type { Provedor } from '../nucleo/provedores/tipos';
 
@@ -45,12 +45,39 @@ describe('o que a IA escolhe', () => {
     const frases = frasesDe(fala(Array.from({ length: 30 }, () => comPalavras(10))));
     const andou: number[] = [], r = await acharMomentos(ia, frases, { quantos: 2, assunto: 'as partes engraçadas', max: 1200 }, new AbortController().signal, (f) => andou.push(f));
     expect(pedidos.length).toBeGreaterThan(2);
-    expect(r).toHaveLength(pedidos.length - 1);
+    const escolhas = pedidos.filter((x) => x.startsWith('Você escolhe'));
+    expect(r).toHaveLength(escolhas.length - 1);
+    expect(pedidos.length - escolhas.length).toBe(2);
     expect(r[0]!.de).toBeGreaterThan(0);
     expect(pedidos[0]).toContain('A pessoa quer: as partes engraçadas');
     expect(andou.at(-1)).toBe(1);
     const morta = { ...ia, passo: async () => { throw new Error('caiu'); } } as unknown as Provedor;
     await expect(acharMomentos(morta, frases, { quantos: 2, max: 9000 }, new AbortController().signal)).rejects.toThrow('caiu');
+  });
+});
+
+describe('com uma IA pequena', () => {
+  const frases = frasesDe(fala(Array.from({ length: 30 }, () => comPalavras(10))));
+  const comIa = (...respostas: string[]): { ia: Provedor; pedidos: string[] } => { const pedidos: string[] = []; return { pedidos, ia: { id: 'x', listarModelos: async () => [], passo: async (p: { mensagens: Array<{ texto: string }> }) => { pedidos.push(p.mensagens[0]!.texto); return { texto: respostas[pedidos.length - 1] ?? 'não sei' }; } } as unknown as Provedor }; };
+  const achar = (ia: Provedor, quantos = 1): Promise<Momento[]> => acharMomentos(ia, frases, { quantos, max: 20_000 }, new AbortController().signal);
+  it('a resposta sem sentido ganha mais uma chance, e depois é dito que ela se perdeu', async () => {
+    const um = comIa('O vídeo fala de cópias.', '{"cortes":[{"inicio":3,"fim":8,"nota":80,"titulo":"A"}]}');
+    await expect(achar(um.ia)).resolves.toMatchObject([{ de: 2, ate: 7, titulo: 'A' }]);
+    expect(um.pedidos[1]).toContain('Responda só com o JSON');
+    await expect(achar(comIa('nada', 'nada').ia)).rejects.toBeInstanceOf(RespostaPerdida);
+    // Ler tudo e não achar nada que valha é uma resposta.
+    const nenhum = comIa('{"cortes":[]}');
+    await expect(achar(nenhum.ia)).resolves.toEqual([]);
+    expect(nenhum.pedidos).toHaveLength(1);
+  });
+  it('cada escolhido é conferido de perto: um assunto só, e o título do que foi dito', async () => {
+    const dois = comIa('{"cortes":[{"inicio":5,"fim":14,"nota":90,"titulo":"Ele apagou e tudo voltou"},{"inicio":16,"fim":20,"nota":70,"titulo":"B"}]}', '{"inicio":6,"fim":11,"titulo":"Copie antes de apagar","descricao":"Guarde uma cópia.<br>Sempre. &amp; confira #backup"}', '{"inicio":1,"fim":30,"titulo":"fora"}');
+    await expect(achar(dois.ia, 2)).resolves.toEqual([{ de: 5, ate: 10, nota: 90, titulo: 'Copie antes de apagar', descricao: 'Guarde uma cópia. Sempre. & confira #backup' }, { de: 15, ate: 19, nota: 70, titulo: 'B', descricao: '' }]);
+    // Vê um pouco em volta, sem entrar no outro corte.
+    expect([...dois.pedidos[1]!.matchAll(/^(\* )?(\d+) \[/gm)].map((m) => `${m[1] ? '*' : ''}${m[2]}`)).toEqual(['3', '4', '*5', '*6', '*7', '*8', '*9', '*10', '*11', '*12', '*13', '*14', '15']);
+  });
+  it('a marca que faz parte do assunto fica no título', () => {
+    expect(tituloLimpo('O que a tag <div> faz<br/>de verdade')).toBe('O que a tag <div> faz de verdade');
   });
 });
 

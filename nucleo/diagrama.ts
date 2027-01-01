@@ -73,10 +73,21 @@ export function arrumarDiagrama(codigo: string): string {
     .replace(/\|(?!")([^|"]*[(){}[\]<>][^|"]*)\|/g, (_, t: string) => `|${COM_ASPAS(t)}|`))).join('\n');
 }
 
+/** `["{Deu certo?}"]` desenha as chaves. Quem escreveu assim queria o losango da pergunta, ou só o texto. */
+export function semChaveSobrando(codigo: string): string {
+  if (!/^\s*(?:flowchart|graph)\b/m.test(codigo)) return codigo;
+  const dentro = '"?\\s*\\{\\s*"?([^{}"\\[\\]|]+?)"?\\s*\\}\\s*"?';
+  return codigo
+    .replace(new RegExp(`(?<![\\[(])\\[\\s*${dentro}\\s*\\](?!\\])`, 'g'), (_, t: string) => (t.trim().endsWith('?') ? `{"${t.trim()}"}` : `["${t.trim()}"]`))
+    .replace(new RegExp(`(?<![{(])\\{\\s*"\\s*\\{\\s*([^{}"]+?)\\s*\\}\\s*"\\s*\\}(?!\\})`, 'g'), (_, t: string) => `{"${t}"}`)
+    .replace(new RegExp(`\\|\\s*${dentro}\\s*\\|`, 'g'), (_, t: string) => `|"${t.trim()}"|`);
+}
+
 const carregar = async () => (await import('mermaid')).default;
 type Mermaid = Awaited<ReturnType<typeof carregar>>;
 
-async function comConserto<T>(codigo: string, fazer: (texto: string) => Promise<T>): Promise<T> {
+async function comConserto<T>(cru: string, fazer: (texto: string) => Promise<T>): Promise<T> {
+  const codigo = semChaveSobrando(cru);
   if (codigo.length > MAX_DIAGRAMA) throw new Error('O diagrama ficou grande demais.');
   try { return await fazer(codigo); } catch (e) {
     const outro = arrumarDiagrama(codigo);
@@ -109,7 +120,8 @@ export async function diagramaEmTexto(codigo: string, colunas: number): Promise<
 export async function desenhistaDeTexto(): Promise<(codigo: string, colunas: number) => string | null> {
   const m: Mermaid = await carregar();
   await m.preload({ types: m.getRegisteredDiagramsMetadata().map((d) => d.id).filter((id) => m.supportsFormat(id, 'ascii')), formats: ['ascii'] });
-  return (codigo, colunas) => {
+  return (cru, colunas) => {
+    const codigo = semChaveSobrando(cru);
     for (const t of new Set([codigo, arrumarDiagrama(codigo)])) {
       if (t.length > MAX_DIAGRAMA) return null;
       try { return m.renderSync(t, EM_TEXTO(colunas)).text; } catch { /* tenta o texto arrumado */ }

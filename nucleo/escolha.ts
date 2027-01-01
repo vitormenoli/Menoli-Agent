@@ -93,6 +93,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:pesquis\w+|investig\w+|estud\w+|relatorio|levantamento)\b.*\b(?:a fundo|profund\w+|aprofundad\w+|complet\w+|detalhad\w+|fontes?)\b|\bdeep research\b/, 'pesquisar_a_fundo'],
   // "Um vídeo de um barco na chuva" não é sobre o tempo.
   [/\b(?:cri[ae]|criar|ger[ae]|gerar|faz|faca|fazer|desenha)\b(?: me)?(?: (?:uma?s?|outr[oa]s?|mais|\d+))* (?:videos?|imagem|imagens|desenhos?|ilustrac\w+) (?:de|d[oa]s?|com|em)\b/, 'estudio'],
+  [/\b(?:narr[ae]|narrar|narracao|locucao|locutor|podcast)\b/, 'criar_som'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
 ];

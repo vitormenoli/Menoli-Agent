@@ -10,7 +10,7 @@ import {
   type Criacao, type EstadoDoEstudio, type EstadoDoTrabalho, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type QuemFaz, type TipoDeCriacao, type TrabalhoDoEstudio,
 } from '../nucleo/atelie';
 import { nomeDaCaptura } from '../nucleo/captura';
-import { escolherCortes, frasesDe, legendaDoCorte, montarRecorte, type Corte, type Frase, type Momento, type PedidoDeCortes, type Recorte } from '../nucleo/cortes';
+import { escolherCortes, frasesDe, legendaDoCorte, montarRecorte, RespostaPerdida, type Corte, type Frase, type Momento, type PedidoDeCortes, type Recorte } from '../nucleo/cortes';
 import { duraUns, partesDe, partir, quantasCenas, trocasDosCortes } from '../nucleo/cenas';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
@@ -175,6 +175,8 @@ interface Fase { de: number; ate: number; nome?: string }
 interface Desenhos { fundos: Array<{ caminho: string }>; cortes: number[]; falta: string }
 /** Ler um modelo do disco pode levar minutos. Depois ele fica um tempo na memória do sistema, e a próxima vez é bem mais rápida. */
 const ESFRIA_MS = 20 * 60_000;
+/** O disco lê o mesmo modelo em tempos bem diferentes. Melhor dizer um pouco a mais do que passar do prometido. */
+const FOLGA_FRIO = 1.2;
 const QUEM_FAZ: readonly QuemFaz[] = [...TODOS_DO_ESTUDIO.map((m) => m.id), 'vozes', 'escuta'];
 const VIVOS: ReadonlySet<EstadoDoTrabalho> = new Set(['fila', 'esperando', 'rodando']);
 
@@ -232,7 +234,7 @@ export class EstudioDoPc {
   quantoLeva(id: QuemFaz, vezes = 1): number | undefined { const f = this.frios[id], uma = this.tempos[id] ?? (f && f.total / f.vezes); return uma === undefined ? undefined : uma * vezes + this.aMais(id); }
   private daVoz(v: Vivo): number { return (this.tempos.vozes ?? 0.6) * v.t.vezes; }
   private frio(id: QuemFaz): boolean { const u = this.usados.get(id); return u === undefined || Date.now() - u > ESFRIA_MS; }
-  private aMais(id: QuemFaz): number { const f = this.frios[id], uma = this.tempos[id]; return f && uma !== undefined && this.frio(id) ? Math.max(0, Math.round(f.total - uma * f.vezes)) : 0; }
+  private aMais(id: QuemFaz): number { const f = this.frios[id], uma = this.tempos[id]; return f && uma !== undefined && this.frio(id) ? Math.max(0, Math.round((f.total - uma * f.vezes) * FOLGA_FRIO)) : 0; }
   /** Guarda quanto levou. Quem saiu do disco agora conta separado: a próxima vez não vai pagar por isso. */
   private async aprender(id: QuemFaz, total: number, vezes: number): Promise<void> {
     if (this.frio(id)) this.frios = { ...this.frios, [id]: { total, vezes } };
@@ -482,7 +484,7 @@ export class EstudioDoPc {
       cortes = [{ de: c.de!, ate, titulo: c.titulo || (m?.titulo ?? ''), descricao: m?.descricao ?? '' }];
     } else {
       if (!frases.length) throw new ErroFerramenta('Não ouvi ninguém falando nesse vídeo, e é pela fala que eu escolho. Me diga o trecho, como "de 3:20 a 4:10".');
-      const momentos = await escolher(frases, c.quantos).catch((e: unknown) => { if (sinal.aborted) return []; console.error('[cortes, momentos]', e instanceof Error ? e.name : 'erro'); throw new ErroFerramenta('A IA não respondeu na hora de escolher os momentos. Tente de novo, ou me diga o trecho, como "de 3:20 a 4:10".'); });
+      const momentos = await escolher(frases, c.quantos).catch((e: unknown) => { if (sinal.aborted) return []; console.error('[cortes, momentos]', e instanceof Error ? e.name : 'erro'); throw new ErroFerramenta(e instanceof RespostaPerdida ? 'A IA em uso se perdeu na hora de escolher os momentos. Acontece com modelo pequeno. Troque de modelo e tente de novo, ou me diga o trecho, como "de 3:20 a 4:10".' : 'A IA não respondeu na hora de escolher os momentos. Tente de novo, ou me diga o trecho, como "de 3:20 a 4:10".'); });
       if (!vivo()) return;
       if (!momentos) throw new ErroFerramenta('Para escolher os melhores momentos eu preciso de uma IA ligada. Sem ela, me diga o trecho, como "de 3:20 a 4:10".');
       cortes = escolherCortes(momentos, frases, c.quantos, dura, c.comPausas === true);
