@@ -24,7 +24,7 @@ const TIPOS: Record<string, string> = {
 
 /** Um arquivo aberto do PC ou uma imagem que só existe na conversa. */
 type Fonte = Pick<FileHandle, 'read' | 'close'>;
-interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void }
+interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void }
 
 const daMemoria = (dados: Buffer): Fonte => ({
   close: async () => undefined,
@@ -85,13 +85,20 @@ export class MidiaDoPc implements OlhosDeArquivo {
 
   /** O vídeo cru do Estúdio vira MP4 na página, que já traz o codificador. `mini`: um quadro do meio, para a conversa. Nulo quando não há janela aberta. */
   async emMp4(avi: Buffer, sinal: AbortSignal): Promise<{ pronta: Buffer; mini: string } | null> {
+    return this.filme(avi, 'video/x-msvideo', { emMp4: true }, sinal);
+  }
+  /** A narração vira vídeo na página: ela desenha as palavras e as imagens e junta o som. */
+  async filmar(pacote: Uint8Array, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
+    return this.filme(Buffer.from(pacote.buffer, pacote.byteOffset, pacote.byteLength), 'application/octet-stream', { filmar: true }, sinal, andou);
+  }
+  private async filme(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
     if (!this.o.temTela()) return null;
     // Uma janela pode não ter o codificador, ou estar travada: a próxima tenta.
     const foram = new Set<object>();
     for (let erro: unknown; ;) {
       const antes = foram.size;
       try {
-        const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(avi), tamanho: avi.length, tipo: 'video/x-msvideo' }, { especie: 'video', emMp4: true }, sinal, foram);
+        const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(cru), tamanho: cru.length, tipo }, { especie: 'video', ...como }, sinal, foram, andou);
         if (pronta?.toString('latin1', 4, 8) !== 'ftyp' || !visto.imagens[0]) throw new ErroFerramenta('O vídeo não chegou inteiro. Tente de novo.');
         return { pronta, mini: visto.imagens[0].dados };
       } catch (e) {
@@ -112,7 +119,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; regua?: true }, sinal: AbortSignal, foram?: Set<object>): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; filmar?: true; regua?: true }, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;
@@ -121,7 +128,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
       const visto = await new Promise<Visto>((ok, falha) => {
         const vivo = () => { clearTimeout(relogio); relogio = setTimeout(() => falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.')), this.silencioMs); };
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 ? { devolve: true as const } : {}), ok, falha, vivo });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}) });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));
@@ -139,11 +146,22 @@ export class MidiaDoPc implements OlhosDeArquivo {
 
   /** Só recebe arquivo quem pediu um de volta. */
   esperaPronta(id: string): boolean { return this.bilhetes.get(id)?.devolve === true; }
+  /** Um vídeo inteiro é bem maior do que uma imagem. */
+  eFilme(id: string): boolean { return this.bilhetes.get(id)?.andou !== undefined; }
   receberPronta(id: string, pronta: Buffer): boolean {
     const b = this.bilhetes.get(id);
     if (!b?.devolve) return false;
     b.vivo();
     b.pronta = pronta;
+    return true;
+  }
+
+  /** A página ainda está montando o vídeo, e conta quanto já fez, de 0 a 1. */
+  andou(id: string, feito: number): boolean {
+    const b = this.bilhetes.get(id);
+    if (!b) return false;
+    b.vivo();
+    if (feito >= 0 && feito <= 1) b.andou?.(feito);
     return true;
   }
 

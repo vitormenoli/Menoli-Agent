@@ -1,3 +1,4 @@
+import { comoSeFala } from '../../nucleo/porExtenso';
 import { emFrases, paraFalar } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { pacoteDaVoz, TEXTO_REFERENCIA, vozLeveParecida } from '../../nucleo/vozes';
@@ -216,7 +217,7 @@ export class Falante {
   private navegador(texto: string, c: ConfigVoz): Promise<void> {
     if (!('speechSynthesis' in window)) return Promise.reject(new Error('Este navegador não sabe falar.'));
     return new Promise((ok, falha) => {
-      const f = new SpeechSynthesisUtterance(texto);
+      const f = new SpeechSynthesisUtterance(comoSeFala(texto));
       const voz = escolherVoz(c.vozNavegador);
       f.lang = voz?.lang ?? 'pt-BR';
       if (voz) f.voice = voz;

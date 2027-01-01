@@ -1,5 +1,6 @@
-import { acharModeloDeSom, cabe, cabeDito, duracaoDita, escolherModeloDeSom, MAX_DESCRICAO, MAX_LETRA, MODELOS_DE_SOM, recomendadoDeSom, recusaDoEstudio, segundosDoSom, type ModeloDeSom, type PedidoDoEstudio } from '../atelie';
+import { acharModeloDeSom, cabe, cabeDito, duracaoDita, escolherModeloDeSom, FORMAS_DE_IMAGEM, MAX_DESCRICAO, MAX_LETRA, MODELOS_DE_SOM, recomendadoDeSom, recusaDoEstudio, segundosDoSom, type ModeloDeSom, type PedidoDoEstudio } from '../atelie';
 import { esquema, type Args } from '../esquema';
+import { MAX_FILME_S } from '../filmagem';
 import { caberNaNarracao, escolherVozes, lerRoteiro, lerVozes, MAX_NARRACAO } from '../narracao';
 import { quantoDura } from '../leitura';
 import { avisoDaNuvem, ESPERA_MS, naoCabe, SEM_PROGRAMA, tamanhoDoModelo, tempoDito, type Atelie } from './atelie';
@@ -38,18 +39,22 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
     const { pessoas, trechos } = lerRoteiro(texto), letras = trechos.reduce((n, t) => n + t.texto.length, 0);
     if (!letras) throw new ErroFerramenta('Não achei nada para dizer nesse texto.');
     const ditas = lerVozes(String(a.vozes ?? ''), pessoas, prontas), vozes = escolherVozes(pessoas, ditas.vozes, f.narrar.deSempre(), prontas);
-    const w = f.pedir({ fazer: 'narracao', modelo: 'vozes', titulo: lido.titulo ? `Narração de ${lido.titulo}` : ctx.pedido || trechos[0]!.texto, descricao: texto, forma: 'quadrada', quantas: 1, vozes: vozes.map((v) => v.id) });
-    const quem = pessoas.length ? pessoas.map((p, i) => `${p} com a voz ${vozes[i]!.nome}`).join(', ').replace(/, ([^,]*)$/, ' e $1') : `com a voz ${vozes[0]!.nome}`;
+    const forma = FORMAS_DE_IMAGEM.find((x) => x.id === a.video)?.id, dito = String(a.fundo ?? '').trim(), fundos = forma && dito ? await f.fundos?.(dito, ctx) : undefined;
+    const w = f.pedir({ fazer: 'narracao', modelo: 'vozes', titulo: lido.titulo ? `Narração de ${lido.titulo}` : ctx.pedido || trechos[0]!.texto, descricao: texto, forma: forma ?? 'quadrada', quantas: 1, vozes: vozes.map((v) => v.id), ...(forma ? { filme: true as const, ...(fundos?.length ? { fundos } : {}) } : {}) });
+    const comVoz = (v: { nome: string } | undefined): string => `com a ${/^voz /i.test(v!.nome) ? '' : 'voz '}${v!.nome}`;
+    const quem = pessoas.length ? pessoas.map((p, i) => `${p} ${comVoz(vozes[i])}`).join(', ').replace(/, ([^,]*)$/, ' e $1') : comVoz(vozes[0]);
     const aviso = [ditas.naoAchei.length ? `Não achei a voz ${ditas.naoAchei.join(' nem ')}.` : '', cortou ? `O texto é comprido demais, então vai só o começo, até ${MAX_NARRACAO.toLocaleString('pt-BR')} letras.` : ''].filter(Boolean).map((x) => ` ${x}`).join('');
     if (!await esperar(w, ctx)) {
       const leva = f.quantoLeva('vozes');
-      return { texto: `${w.t.estado === 'esperando' ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou gravando, ${quem}. São cerca de ${quantoDura(letras)} de áudio${leva ? `, e costuma levar ${tempoDito(leva * w.t.vezes)}` : ''}`}. Aviso quando ficar pronta.${aviso}`, paraIa: `Ainda gravando. A narração aparece sozinha na conversa quando ficar pronta: não peça de novo nem espere.${aviso}` };
+      return { texto: `${w.t.estado === 'esperando' ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou gravando, ${quem}. São cerca de ${quantoDura(letras)} de áudio${leva ? `, e costuma levar ${tempoDito(leva * w.t.vezes)}` : ''}`}. Aviso quando ${forma ? 'o vídeo ficar pronto' : 'ficar pronta'}.${aviso}`, paraIa: `Ainda gravando. ${forma ? 'O vídeo aparece sozinho na conversa quando ficar pronto' : 'A narração aparece sozinha na conversa quando ficar pronta'}: não peça de novo nem espere.${aviso}` };
     }
     const dura = duracaoDita(w.t.segundos ?? 1), fim = w.t.agora ? ` ${w.t.agora}` : '';
+    // Sem janela aberta, ou comprido demais, o vídeo que ela pediu sai só em áudio.
+    const filme = w.t.filme === true, oque = filme ? 'o vídeo' : 'a narração';
     return {
-      texto: `Pronto, a narração tem ${dura}, ${quem}. Está na pasta Menoli, dentro de Músicas, com a legenda em SRT do lado.${fim}${aviso}`, fala: `Pronto, a narração tem ${dura}.`,
-      paraIa: `Narração gravada: ${dura}, ${quem}.${fim}${aviso} O áudio já aparece na conversa, com os botões de abrir. Você não ouviu: não descreva como ficou. A legenda .srt está ao lado, com o mesmo nome. Arquivo:\n${w.caminhos.join('\n')}`,
-      ...await entregar(w, 'a narração'),
+      texto: `Pronto, ${oque} tem ${dura}, ${quem}. Está na pasta Menoli, dentro de ${filme ? 'Vídeos' : 'Músicas'}, com a legenda em SRT do lado.${fim}${aviso}`, fala: `Pronto, ${oque} tem ${dura}.`,
+      paraIa: `${filme ? 'Vídeo narrado pronto' : 'Narração gravada'}: ${dura}, ${quem}.${fim}${aviso} ${filme ? 'O vídeo' : 'O áudio'} já aparece na conversa, com os botões de abrir. Você não ${filme ? 'assistiu' : 'ouviu'}: não descreva como ficou. A legenda .srt está ao lado, com o mesmo nome. Arquivo:\n${w.caminhos.join('\n')}`,
+      ...await entregar(w, oque),
     };
   };
   return {
@@ -62,6 +67,8 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
       texto: { type: 'string', description: 'Narração: o que é dito, palavra por palavra, sem título nem rubrica. Podcast ou conversa: uma fala por linha, "Ana: ...", "Beto: ..."', maxLength: MAX_FALADO },
       arquivo: { type: 'string', description: 'Narração de um arquivo inteiro, do jeito que está: o nome dele, no lugar do texto. Você não recebe o conteúdo', maxLength: 1000 },
       vozes: { type: 'string', description: 'Narração: só se ela disser quais, na ordem de quem fala, como "mulher calma, voz 8"', maxLength: 200 },
+      video: { type: 'string', description: `Narração que sai em vídeo de até ${MAX_FILME_S / 60} minutos, com as palavras na tela. em_pe: Shorts, Reels e TikTok`, enum: ['em_pe', 'deitada', 'quadrada'] },
+      fundo: { type: 'string', description: 'Com video: as imagens de fundo, na ordem, com os nomes separados por ";", ou "últimas 4" para as que o Estúdio acabou de criar. Vazio: um fundo que se mexe com a voz', maxLength: 2000 },
       segundos: { type: 'number', description: 'Música: até 180, padrão 60. Efeito: até 30, padrão 5' },
       modelo: { type: 'string', description: 'Só se ela disser qual, como "ACE-Step"', maxLength: 60 },
     }),
@@ -70,7 +77,7 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
     pronta: () => f.semIa(),
     exigeSempre: async (a) => (f.nuvem && a.tipo !== 'narracao' && modeloPara(a) ? 'Neste servidor isso demora.' : null),
     detalhe: async (a) => {
-      if (a.tipo === 'narracao') return `Gravar uma narração${a.arquivo && !a.texto ? ` de ${String(a.arquivo)}` : a.texto ? `:\n${String(a.texto).slice(0, 600)}` : ''}`;
+      if (a.tipo === 'narracao') return `Gravar uma narração${a.video ? ' em vídeo' : ''}${a.arquivo && !a.texto ? ` de ${String(a.arquivo)}` : a.texto ? `:\n${String(a.texto).slice(0, 600)}` : ''}`;
       const m = modeloPara(a), letra = letraDe(a);
       return `${fazDe(a) === 'musica' ? 'Criar a música' : 'Criar o efeito sonoro'}${m ? ` com o ${m.nome}` : ''}${a.descricao ? `: ${String(a.descricao).slice(0, 400)}` : ''}${letra ? `\n\nLetra:\n${letra.slice(0, 600)}` : ''}${f.nuvem && m ? `\n\n${avisoDaNuvem(await f.medir(), undefined, 'som')}` : ''}`;
     },

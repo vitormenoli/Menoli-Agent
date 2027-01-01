@@ -1,5 +1,7 @@
 import { emFrases, limparPontas, normalizar } from './texto';
 import { partesDaLeitura } from './leitura';
+import { formaDita } from './filmagem';
+import type { Forma } from './atelieBase';
 import { pacoteDaVoz, PACOTES, TOM, VOZES, VOZ_LEVE_PADRAO, type VozEmbutida } from './vozes';
 
 /** Um texto que vira um arquivo de áudio, com uma voz ou com uma voz para cada pessoa da conversa. */
@@ -176,17 +178,22 @@ function emDuas(t: string): string {
 const GRAVA = '(?:(?:me )?(?:faz|faca|cri[ae]|grav[ae]|ger[ae]|salv[ae]|quero) )';
 const DO_ARQUIVO = '(?:(?:o|a|do|da|desse|deste|esse|este|meu|minha|de|um) )*(?:(?:arquivo|documento|pdf)(?: chamad[oa])? |(?:texto|roteiro) chamado )?';
 const COM_VOZ = / com (?:a |as )?(?:voz(?:es)? (?:d[aeo]s? )?)?(.{2,80})$/;
-/** "Narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma". Um assunto, ou pedir um podcast, é com a IA. */
-export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: { tipo: 'narracao'; arquivo: string; vozes?: string } } | null {
-  const cru = limparPontas(texto.normalize('NFC')), n = normalizar(cru);
+const COM_FUNDO = / (?:com|usando) (?:(?:as?|minhas?) )*((?:\d{1,2} )?ultimas?(?: \d{1,2})?(?: (?:imagens|imagem|fotos?))?)(?: (?:de fundo|no fundo|que (?:voce|vc) (?:criou|fez)))*(?= |$)/;
+const EM_VIDEO = / (?:em|num|como|para|pra) (?:um )?video(?: (em pe|vertical|deitado|horizontal|quadrado|(?:para|pra|pro|no formato d[eo]|de) (?:o |os )?(?:youtube )?(?:shorts?|reels?|tik ?tok|stories|youtube|celular|feed)))?$/;
+/** "Narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma", "narra o conto.txt em vídeo em pé com as últimas 4 imagens". Um assunto, ou pedir um podcast, é com a IA. */
+export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: { tipo: 'narracao'; arquivo: string; vozes?: string; video?: Forma; fundo?: string } } | null {
+  let cru = limparPontas(texto.normalize('NFC')), n = normalizar(cru);
   if (cru.length !== n.length || n.length > 300 || /\b(?:resum\w+|traduz\w*|podcast|conversa|depois|e me)\b/.test(n)) return null;
-  const voz = COM_VOZ.exec(n), fim = voz ? voz.index : n.length, base = n.slice(0, fim);
+  const imagens = COM_FUNDO.exec(n);
+  if (imagens) { const ate = imagens.index + imagens[0].length; cru = cru.slice(0, imagens.index) + cru.slice(ate); n = n.slice(0, imagens.index) + n.slice(ate); }
+  const voz = COM_VOZ.exec(n), fim = voz ? voz.index : n.length, video = EM_VIDEO.exec(n.slice(0, fim)), base = n.slice(0, video ? video.index : fim);
+  if (imagens && !video) return null;
   const m = new RegExp(`^(?:${GRAVA}(?:um |uma |o |a )?(?:narracao|audio|locucao) (?:com |d[eoa] )|(?:narra|narre|transforma|transforme|converte|converta|passa|passe|coloca|bota|grav[ae]) )${DO_ARQUIVO}(?=\\S)`).exec(base);
   if (!m) return null;
   const arquivo = /^(.+?\.(?:txt|md|csv|docx|pptx|pdf))(?: (?:em|para|pra|como|e salva em|num arquivo de|em um arquivo de) (?:um )?(?:audio|mp3|wav|narracao|arquivo de audio|locucao))?$/.exec(base.slice(m[0].length));
   if (!arquivo) return null;
-  // "Passa o roteiro.txt" sozinho não diz que é para virar som.
+  // "Passa o roteiro.txt" sozinho não diz que é para virar som. "Transforma o slides.pdf em vídeo" pode ser outra coisa.
   if (/^(?:transforma|transforme|converte|converta|passa|passe|coloca|bota|grav[ae])/.test(m[0]) && !/\baudio|narrac|locuc|mp3|wav/.test(base.replace(arquivo[1]!, ''))) return null;
   const de = m[0].length;
-  return { acao: 'criar_som', args: { tipo: 'narracao', arquivo: cru.slice(de, de + arquivo[1]!.length), ...(voz ? { vozes: cru.slice(fim + voz[0].length - voz[1]!.length) } : {}) } };
+  return { acao: 'criar_som', args: { tipo: 'narracao', arquivo: cru.slice(de, de + arquivo[1]!.length), ...(voz ? { vozes: cru.slice(fim + voz[0].length - voz[1]!.length) } : {}), ...(video ? { video: formaDita(video[1] ?? '') ?? 'em_pe' } : {}), ...(imagens ? { fundo: imagens[1]! } : {}) } };
 }

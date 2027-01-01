@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AUMENTAR, cabe, cabeDito, duracaoDita, DURACOES, DURACOES_DO_SOM, escolherModelo, escolherModeloDeSom, escolherModeloDeVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, melhorParaTexto, MODELOS_DE_IMAGEM, pedeTexto, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, oQueE, recomendado, recomendadoDeSom, recomendadoDeVideo, tipoDo, usoDito, type Criacao, type Duracao, type EstadoDoEstudio, type Forma, type ModeloDoEstudio, type PedidoDaTela, type TrabalhoDoEstudio } from '../../nucleo/atelie';
+import { AUMENTAR, cabe, cabeDito, duracaoDita, DURACOES, DURACOES_DO_SOM, escolherModelo, escolherModeloDeSom, escolherModeloDeVideo, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, melhorParaTexto, MODELOS_DE_IMAGEM, pedeTexto, MODELOS_DE_SOM, MODELOS_DE_VIDEO, modeloDeSom, modeloDeVideo, oQueE, oQueSai, recomendado, recomendadoDeSom, recomendadoDeVideo, tipoDo, usoDito, type Criacao, type Duracao, type EstadoDoEstudio, type Forma, type ModeloDoEstudio, type PedidoDaTela, type TrabalhoDoEstudio } from '../../nucleo/atelie';
 import { avisoDaNuvem } from '../../nucleo/ferramentas/atelie';
 import { quantoDura } from '../../nucleo/leitura';
+import { MAX_FILME_S, MAX_FUNDOS } from '../../nucleo/filmagem';
 import { escolherVozes, lerRoteiro, MAX_NARRACAO } from '../../nucleo/narracao';
 import { PACOTES, VOZES } from '../../nucleo/vozes';
 import { configurar, enviar, useEstado } from '../estado';
@@ -21,16 +22,16 @@ export function BotaoEstudio() {
   const atelie = useEstado((s) => s.retrato?.atelie);
   const visto = useEstado((s) => s.atelie);
   if (!atelie?.existe) return null;
-  const agora = atelie.trabalhos.find((t) => VIVOS.has(t.estado)), criando = agora !== undefined, nome = agora ? `Estúdio: criando ${UM[agora.fazer] ?? 'uma imagem'}` : 'Estúdio: criar imagens, vídeos e sons';
+  const agora = atelie.trabalhos.find((t) => VIVOS.has(t.estado)), criando = agora !== undefined, nome = agora ? `Estúdio: criando ${UM[oQueSai(agora)] ?? 'uma imagem'}` : 'Estúdio: criar imagens, vídeos e sons';
   return <button className={`botao-estudio${criando ? ' criando' : ''}`} aria-label={nome} title={nome} aria-pressed={visto !== ''} onClick={() => abrir(visto ? '' : 'criar')}><Icone n="arte" /></button>;
 }
 
 /** O que está nascendo agora: a imagem ou o vídeo se formando, ou o som, quanto falta e como parar. */
 function Nascendo({ t, atelie, atras }: { t: TrabalhoDoEstudio; atelie: EstadoDoEstudio; atras: number }) {
-  const leva = atelie.tempos[t.modelo], falta = leva && t.estado === 'rodando' && t.feito > 0 ? leva * t.vezes * (1 - t.feito) : 0;
+  const leva = atelie.tempos[t.modelo], falta = leva && t.estado === 'rodando' && t.feito > 0 && !(t.filme && t.agora === 'Montando o vídeo') ? leva * t.vezes * (1 - t.feito) : 0;
   return (
     <div className="nascendo">
-      {t.previa ? <img src={endereco(t.previa)} alt={`${oQueE(t.fazer)} ainda se formando`} /> : <div className="sem-previa" aria-hidden="true" />}
+      {t.previa ? <img src={endereco(t.previa)} alt={`${oQueE(oQueSai(t))} ainda se formando`} /> : <div className="sem-previa" aria-hidden="true" />}
       <div className="quanto-falta" role="status">
         <p><b>{t.agora}</b>{t.estado === 'rodando' && t.feito > 0 && ` ${Math.round(t.feito * 100)}%`}{falta > 4 && `, faltam uns ${tempo(falta)}`}</p>
         {t.estado === 'rodando' && <progress max={100} value={t.feito > 0 ? Math.round(t.feito * 100) : undefined} aria-label="Andamento" />}
@@ -52,6 +53,8 @@ function Pronta({ c, escolhida }: { c: Criacao; escolhida: boolean }) {
   return c.tipo === 'video' ? <video key={c.id} src={endereco(c.id)} controls autoPlay loop playsInline muted={!escolhida} aria-label={c.nome} /> : <img key={c.id} src={endereco(c.id)} alt={c.nome} />;
 }
 
+/** Uma imagem de fundo do vídeo: da galeria, pelo endereço, ou do computador. */
+interface Fundo { de: string | NonNullable<PedidoDaTela['colada']>; mini: string }
 interface Partida { de?: string; colada?: PedidoDaTela['colada']; mini: string }
 
 type Tipo = 'imagem' | 'video' | 'musica' | 'efeito' | 'narracao';
@@ -64,6 +67,21 @@ const TEXTOS: Readonly<Record<Tipo, { nome: string; oque: string; exemplo: strin
   narracao: { nome: 'Narração', oque: 'narração', exemplo: 'Cole aqui o roteiro. Para duas vozes, comece cada fala com o nome:\n\nAna: Oi, gente! Hoje é sobre café.\nBeto: E eu vim só pelo pão de queijo.', peca: 'narra o roteiro.docx em áudio', campo: 'O que eu vou narrar' },
 };
 
+/** As imagens que passam atrás das palavras, na ordem em que foram escolhidas. */
+function Fundos({ fundos, aoMudar, galeria, aoEscolher }: { fundos: Fundo[]; aoMudar(f: Fundo[]): void; galeria: Criacao[]; aoEscolher(): void }) {
+  const cheio = fundos.length >= MAX_FUNDOS, tem = new Set(fundos.map((f) => f.de)), livres = galeria.filter((g) => !tem.has(g.id)).slice(0, 24);
+  return (
+    <div className="fundos-do-video" role="group" aria-label="Imagens de fundo do vídeo">
+      <p>{fundos.length ? `${fundos.length === 1 ? 'Uma imagem' : `${fundos.length} imagens`} atrás das palavras, nesta ordem.` : 'Sem imagem, o fundo se mexe com a voz.'}</p>
+      <ul>
+        {fundos.map((f, i) => <li key={i}><button type="button" className="escolhido" aria-label={`Tirar a imagem ${i + 1}`} title="Tirar" onClick={() => aoMudar(fundos.filter((_, j) => j !== i))}><img src={f.mini} alt="" /><b>{i + 1}</b></button></li>)}
+        {!cheio && livres.map((g) => <li key={g.id}><button type="button" aria-label={`Usar ${g.nome}`} title={g.nome} onClick={() => aoMudar([...fundos, { de: g.id, mini: endereco(g.id) }])}><img src={endereco(g.id)} alt="" loading="lazy" decoding="async" /></button></li>)}
+      </ul>
+      {!cheio && <button type="button" className="do-pc" onClick={aoEscolher}>Escolher do computador</button>}
+    </div>
+  );
+}
+
 function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
   const config = useEstado((s) => s.retrato!.config), nuvem = useEstado((s) => s.retrato!.nuvem === true);
   const temIa = config.cerebro !== 'comandos';
@@ -72,6 +90,8 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
   const [tipo, setTipo] = useState<Tipo>(semModelo && prontas.length ? 'narracao' : 'imagem'), [quaisVozes, setQuaisVozes] = useState<Array<number | null>>([]), narra = tipo === 'narracao', video = tipo === 'video', faz = tipo === 'musica' || tipo === 'efeito' ? tipo : null, textos = TEXTOS[tipo];
   const [doSom, setDoSom] = useState({ musica: 60, efeito: 5 }), [letra, setLetra] = useState('');
   const [texto, setTexto] = useState(''), [forma, setForma] = useState<Forma>('quadrada'), [formaDoVideo, setFormaDoVideo] = useState<Forma>('deitada'), [segundos, setSegundos] = useState<Duracao>(5), [quantas, setQuantas] = useState('1'), [caprichar, setCaprichar] = useState(true);
+  /** A narração também sai em vídeo, com as palavras na tela. */
+  const [filme, setFilme] = useState<'nao' | Forma>('nao'), [fundos, setFundos] = useState<Fundo[]>([]), varias = useRef<HTMLInputElement>(null);
   const [vista, setVista] = useState(''), [partida, setPartida] = useState<Partida | null>(null), [erro, setErro] = useState('');
   /** No servidor, a primeira criação depois de abrir o Estúdio avisa que demora e espera o sim. */
   const [ciente, setCiente] = useState(!nuvem), [espera, setEspera] = useState<{ pedido: PedidoDaTela; partida: Partida | null } | null>(null);
@@ -91,7 +111,11 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
     const pedido: PedidoDaTela = { fazer, modelo: qual, descricao: texto.trim(), forma: video ? formaDoVideo : forma, quantas: video || faz ? 1 : Number(quantas), ...(video || faz ? { segundos: duracao } : {}), ...(som?.canta && letra.trim() ? { letra: letra.trim() } : {}), caprichar: caprichar && temIa, ...(de?.de ? { de: de.de } : {}), ...(de?.colada ? { colada: de.colada } : {}) };
     if (ciente) enviar({ tipo: 'atelie', fazer: 'criar', pedido }); else setEspera({ pedido, partida });
   };
-  const narrar = () => { setVista(''); enviar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'narracao', modelo: 'vozes', descricao: texto.trim(), forma: 'quadrada', quantas: 1, vozes: vozes.map((v) => v.id), caprichar: false } }); };
+  const narrar = () => { setVista(''); enviar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'narracao', modelo: 'vozes', descricao: texto.trim(), forma: filme === 'nao' ? 'quadrada' : filme, quantas: 1, vozes: vozes.map((v) => v.id), ...(filme === 'nao' ? {} : { filme: true as const, fundos: fundos.map((f) => f.de) }), caprichar: false } }); };
+  const porFundos = async (lista: File[]) => {
+    setErro('');
+    try { for (const f of lista.slice(0, MAX_FUNDOS - fundos.length)) { const i = await prepararImagem(f); setFundos((x) => [...x, { de: { tipo: 'image/jpeg', dados: i.dados }, mini: i.mini }]); } } catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui abrir essa imagem.'); }
+  };
   const mudar = (p: Partida, para: Tipo = tipo) => { setTipo(para); setPartida(p); campo.current?.focus(); };
   const escolher = async (f: File | undefined) => {
     if (!f) return;
@@ -126,11 +150,12 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
       </ul>}
       {(temModelo || prontas.length > 0) && <form onSubmit={(e) => { e.preventDefault(); if (narra) { if (letras && vozes.length) narrar(); return; } if (modelo && texto.trim()) { pedir(faz ?? (video ? (partida ? 'animar' : 'video') : partida ? 'mudar' : 'criar'), modelo, partida ?? undefined); setTexto(''); setLetra(''); setPartida(null); } }}>
         {partida && <p className="de-partida"><img src={partida.mini} alt="" /><span>{video ? 'Dando movimento a esta imagem' : 'Mudando esta imagem'}</span><button type="button" aria-label="Criar do zero" title="Criar do zero" onClick={() => setPartida(null)}><Icone n="fechar" /></button></p>}
-        <textarea ref={campo} rows={narra ? 9 : 3} maxLength={narra ? MAX_NARRACAO : MAX_DESCRICAO} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (narra ? e.ctrlKey || e.metaKey : !e.shiftKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} aria-label={!partida ? textos.campo : video ? 'O que se mexe na foto' : 'O que mudar na imagem'} placeholder={!partida ? textos.exemplo : video ? 'O cabelo balança com o vento e a câmera chega mais perto' : 'Troca o fundo por uma praia no fim da tarde'} />
+        <textarea ref={campo} rows={narra ? (filme === 'nao' ? 9 : 5) : 3} maxLength={narra ? MAX_NARRACAO : MAX_DESCRICAO} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (narra ? e.ctrlKey || e.metaKey : !e.shiftKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} aria-label={!partida ? textos.campo : video ? 'O que se mexe na foto' : 'O que mudar na imagem'} placeholder={!partida ? textos.exemplo : video ? 'O cabelo balança com o vento e a câmera chega mais perto' : 'Troca o fundo por uma praia no fim da tarde'} />
         {som?.canta && <textarea rows={3} maxLength={MAX_LETRA} value={letra} onChange={(e) => setLetra(e.target.value)} aria-label="Letra da música" placeholder="Letra, se for para cantar. Use uma sua. Vazio: só instrumental" />}
         <div className="ajustes-da-imagem">
           <Escolha nome="O que criar" valor={tipo} opcoes={(Object.keys(TEXTOS) as Tipo[]).map((t) => [t, TEXTOS[t].nome] as const)} aoMudar={(t) => { setTipo(t); if (t !== 'imagem' && t !== 'video') setPartida(null); }} />
           {narra && vozes.map((v, i) => <label key={i}>{roteiro!.pessoas[i] ?? 'Voz'} <select value={v.id} onChange={(e) => setQuaisVozes(vozes.map((x, j) => (j === i ? Number(e.target.value) : x.id)))}>{prontas.map((x) => <option key={x.id} value={x.id}>{x.nome}{PACOTES.find((p) => p.id === x.pacote) ? `, ${PACOTES.find((p) => p.id === x.pacote)!.nome}` : ''}</option>)}</select></label>)}
+          {narra && <label>Sai em <select value={filme} onChange={(e) => setFilme(e.target.value as 'nao' | Forma)}><option value="nao">Áudio</option><option value="em_pe">Vídeo em pé</option><option value="deitada">Vídeo deitado</option><option value="quadrada">Vídeo quadrado</option></select></label>}
           {!partida && !faz && !narra && <Escolha nome="Formato" valor={video ? formaDoVideo : forma} opcoes={FORMAS_DE_IMAGEM.map((f) => [f.id, f.nome] as const)} aoMudar={video ? setFormaDoVideo : setForma} />}
           {faz ? <label>Duração <select value={duracao} onChange={(e) => setDoSom({ ...doSom, [faz]: Number(e.target.value) })}>{DURACOES_DO_SOM[faz].filter((d) => !som || d <= som.maximo).map((d) => <option key={d} value={d}>{duracaoDita(d)}</option>)}</select></label>
             : video ? <label>Duração <select value={segundos} onChange={(e) => setSegundos(Number(e.target.value) as Duracao)}>{DURACOES.map((d) => <option key={d} value={d}>{d} segundos</option>)}</select></label>
@@ -138,14 +163,16 @@ function Criar({ atelie }: { atelie: EstadoDoEstudio }) {
           {!narra && daqui.length > 1 && <label>Modelo <select value={modelo ?? ''} onChange={(e) => configurar({ atelie: { [tipo === 'imagem' ? 'modelo' : tipo]: e.target.value } })}>{daqui.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
           {temIa && !narra && <label title="A IA em uso escreve uma descrição mais completa a partir da sua. Vai só o texto."><input type="checkbox" checked={caprichar} onChange={(e) => setCaprichar(e.target.checked)} /> A IA capricha na descrição</label>}
         </div>
+        {narra && filme !== 'nao' && <Fundos fundos={fundos} aoMudar={setFundos} galeria={atelie.galeria.filter((g) => !g.tipo)} aoEscolher={() => varias.current?.click()} />}
         {escreve && cabe(escreve, atelie.maquina) !== 'nao' && <p className="dica-do-texto" role="status"><span>O {ficha!.nome} costuma errar palavras. O {escreve.nome} escreve melhor.</span><button type="button" onClick={() => (ids.includes(escreve.id) ? configurar({ atelie: { modelo: escreve.id } }) : abrir('modelos'))}>{ids.includes(escreve.id) ? `Usar o ${escreve.nome}` : 'Ver os modelos'}</button></p>}
         <div className="enviar-imagem">
-          <small>{narra ? !prontas.length ? 'Falta baixar as minhas vozes, em Configurações, na aba Voz.' : letras ? `${letras < 900 ? 'Menos de 1 minuto' : `Uns ${quantoDura(letras)}`} de áudio.${atelie.tempos.vozes ? ` Leva uns ${tempo((atelie.tempos.vozes * texto.length) / 100)}.` : ''}` : 'A voz da conversa continua igual.' : ficha ? [leva ? `Leva uns ${tempo(leva * vezes)}.` : '', modeloDeVideo(ficha.id)?.som ? 'Sai com som.' : '', ficha.uso === 'livre' ? '' : usoDito(ficha)].filter(Boolean).join(' ') : !instalados.length ? `Falta baixar um modelo de ${textos.oque}.` : `Nenhum modelo baixado ${video ? 'parte de uma foto' : 'muda fotos'}. Os que fazem isso dizem na aba Modelos.`}{!narra && ficha?.credito && <> <Credito m={ficha} /></>}</small>
+          <small>{narra ? !prontas.length ? 'Falta baixar as minhas vozes, em Configurações, na aba Voz.' : letras ? `${letras < 900 ? 'Menos de 1 minuto' : `Uns ${quantoDura(letras)}`} de ${filme === 'nao' ? 'áudio' : 'vídeo'}.${filme !== 'nao' && letras > MAX_FILME_S * 15 ? ` O vídeo vai até ${MAX_FILME_S / 60} minutos: passando disso, fica só o áudio.` : ''}${atelie.tempos.vozes ? ` Leva uns ${tempo((atelie.tempos.vozes * texto.length) / 100)}.` : ''}` : 'A voz da conversa continua igual.' : ficha ? [leva ? `Leva uns ${tempo(leva * vezes)}.` : '', modeloDeVideo(ficha.id)?.som ? 'Sai com som.' : '', ficha.uso === 'livre' ? '' : usoDito(ficha)].filter(Boolean).join(' ') : !instalados.length ? `Falta baixar um modelo de ${textos.oque}.` : `Nenhum modelo baixado ${video ? 'parte de uma foto' : 'muda fotos'}. Os que fazem isso dizem na aba Modelos.`}{!narra && ficha?.credito && <> <Credito m={ficha} /></>}</small>
           {!narra && !ficha && <button type="button" onClick={() => abrir('modelos')}>Ver os modelos</button>}
           {!faz && !narra && (video ? podeAnimar : podeMudar) && !partida && <button type="button" onClick={() => arquivo.current?.click()}>{video ? 'Partir de uma foto' : 'Mudar uma foto'}</button>}
           <button className="principal" disabled={narra ? !letras || !vozes.length : !modelo || !texto.trim()}>{partida && !video ? 'Mudar' : vivos.length ? 'Pôr na fila' : narra ? 'Narrar' : 'Criar'}</button>
         </div>
         {erro && <small className="ruim" role="alert">{erro}</small>}
+        <input ref={varias} type="file" accept="image/*" multiple hidden onChange={(e) => { void porFundos([...e.target.files ?? []]); e.target.value = ''; }} />
         <input ref={arquivo} type="file" accept="image/*" hidden onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ''; }} />
       </form>}
     </div>

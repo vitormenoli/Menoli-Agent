@@ -1,13 +1,15 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { conferirImagens } from '../nucleo/anexos';
-import { duracaoDe, ehFeminino, FAZERES, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, medidasDoVideo, modeloDeImagem, modeloDeSom, modeloDeVideo, modeloDoEstudio, ONDE_FICA, oQueE, temPartida, tipoDo, tipoDoModelo, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
+import { duracaoDe, ehFeminino, FAZERES, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, medidasDoVideo, modeloDeImagem, modeloDeSom, modeloDeVideo, modeloDoEstudio, ONDE_FICA, oQueE, oQueSai, temPartida, tipoDo, tipoDoModelo, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
 import { caprichar } from '../nucleo/caprichar';
 import { ferramentasDoEstudio, type Atelie, type Partida } from '../nucleo/ferramentas/atelie';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
 import type { Foto } from '../nucleo/midia';
+import { MAX_FUNDOS, separarFundos } from '../nucleo/filmagem';
 import { caberNaNarracao, MAX_PESSOAS } from '../nucleo/narracao';
+import { normalizar } from '../nucleo/texto';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import type { Config } from '../nucleo/tipos';
@@ -26,7 +28,7 @@ export interface PartesDoEstudio {
   saida: OpcoesDoEstudio['saida'];
   pc: OpcoesDoEstudio['pc'];
   nuvem: boolean;
-  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4'>;
+  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar'>;
   imagens: ImagensDaConversa;
   lixeira(caminhos: string[]): Promise<void>;
   /** No programa padrão da pessoa. */
@@ -46,7 +48,10 @@ export interface PartesDoEstudio {
 }
 
 /** A legenda de uma narração vai junto com ela. */
-const comALegenda = (c: string): string[] => { const srt = c.replace(/\.wav$/i, '.srt'); return srt !== c && existsSync(srt) ? [c, srt] : [c]; };
+const comALegenda = (c: string): string[] => { const srt = c.replace(/\.(?:wav|mp4)$/i, '.srt'); return srt !== c && existsSync(srt) ? [c, srt] : [c]; };
+
+/** Uma foto que a pessoa escolheu no computador. A tela já refez em JPEG. */
+const imagemDaTela = (v: unknown): { dados: string } | undefined => conferirImagens([Object(v).dados])?.[0];
 
 /** O Estúdio inteiro: o que trabalha, as ferramentas da conversa e o que a tela manda. */
 export class Estudio {
@@ -59,13 +64,13 @@ export class Estudio {
 
   constructor(private readonly o: PartesDoEstudio) {
     this.trabalho = new EstudioDoPc({
-      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), sozinho: (t, c) => void this.contarSozinho(t, c),
+      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), sozinho: (t, c) => void this.contarSozinho(t, c),
       pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...(o.narrar ? { narrar: o.narrar } : {}), ...o.motor,
     });
     const e = this.trabalho;
     const para: Atelie = {
       existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => { const { modelo: imagem, video, musica, efeito } = o.config().atelie; return { imagem, video, musica, efeito }; }, usar: (id) => o.usar(id),
-      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}),
+      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}), fundos: (dito, ctx) => this.fundos(dito, ctx),
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
     this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para)];
@@ -119,6 +124,23 @@ export class Estudio {
     return pronta ? { colada: pronta.toString('base64') } : { caminho };
   }
 
+  /** As imagens de fundo de uma narração em vídeo, pelo nome, coladas na conversa ou as últimas que ele criou. */
+  private async fundos(dito: string, ctx: Contexto): Promise<Partida[]> {
+    const quantas = /^(?:com )?(?:as )?(?:minhas )?(?:(\d{1,2}) )?ultimas?(?: (\d{1,2}))?(?: (?:imagens|fotos))?/.exec(normalizar(dito));
+    if (quantas) {
+      const r = (await this.trabalho.ultimasImagens(Math.min(MAX_FUNDOS, Number(quantas[1] ?? quantas[2] ?? (/^(?:a )?ultima\b/.test(normalizar(dito)) ? 1 : 4))))).map((caminho) => ({ caminho }));
+      if (!r.length) throw new ErroFerramenta('Ainda não criei nenhuma imagem. Crie no Estúdio ou diga o nome de um arquivo.');
+      return r;
+    }
+    return Promise.all(separarFundos(dito).slice(0, MAX_FUNDOS).map(async (qual) => {
+      const colada = COLADA.exec(qual);
+      if (!colada) return { caminho: await this.o.midia.achar(qual, 'imagem', this.o.config()) };
+      const i = (ctx.coladas?.() ?? { imagens: [] }).imagens[Number(colada[1] ?? 1) - 1];
+      if (!i) throw new ErroFerramenta('Não tem essa imagem colada nesta conversa.');
+      return { colada: i.dados };
+    }));
+  }
+
   private async foto(caminho: string): Promise<Foto | null> {
     const mini = this.minis.get(caminho);
     if (mini) return { nome: basename(caminho), mini, abrir: true, video: true };
@@ -133,8 +155,8 @@ export class Estudio {
   private async contarSozinho(t: TrabalhoDoEstudio, caminhos: string[]): Promise<void> {
     if (t.estado === 'erro') return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: t.agora, falar: false, tom: 'erro' });
     this.o.lembrar(t, caminhos);
-    const um = caminhos.length === 1, fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(t.fazer)} ficou ${ehFeminino(t.fazer) ? 'pronta' : 'pronto'}`;
-    const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(t.fazer)]}.${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
+    const um = caminhos.length === 1, fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(oQueSai(t))} ficou ${ehFeminino(oQueSai(t)) ? 'pronta' : 'pronto'}`;
+    const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(oQueSai(t))]}.${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
     if (t.daTela) return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: false, tom: 'ok' });
     const fotos = (await Promise.all(caminhos.map((c) => this.foto(c).catch(() => null)))).filter((f) => f !== null);
     this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${um ? ficou : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}${fim && `\n\n${t.agora}`}`, fala: ' ' });
@@ -170,6 +192,15 @@ export class Estudio {
     }
   }
 
+  /** Da galeria vem só o endereço sorteado: a tela não escolhe caminho nenhum do disco. */
+  private fundosDaTela(cru: unknown): Partida[] {
+    return (Array.isArray(cru) ? cru.slice(0, MAX_FUNDOS) : []).map((f: unknown) => {
+      const caminho = typeof f === 'string' ? this.trabalho.caminhoDe(f) : undefined, colada = caminho ? undefined : imagemDaTela(f);
+      if (!caminho && !colada) throw new ErroFerramenta('Não achei mais uma das imagens de fundo. Escolha de novo.');
+      return caminho ? { caminho } : { colada: colada!.dados };
+    });
+  }
+
   private async criarDaTela(cru: unknown): Promise<void> {
     const p = Object(cru) as Record<string, unknown>;
     const fazer = FAZERES.find((x) => x === p.fazer);
@@ -177,7 +208,7 @@ export class Estudio {
       const { texto } = caberNaNarracao(typeof p.descricao === 'string' ? p.descricao.trim() : '');
       if (!texto) throw new ErroFerramenta('Escreva ou cole o que eu vou narrar.');
       const vozes = Array.isArray(p.vozes) ? p.vozes.slice(0, MAX_PESSOAS).map((v) => (typeof v === 'number' ? v : null)) : [];
-      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: 'quadrada', quantas: 1, vozes });
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, vozes, ...(p.filme === true ? { filme: true as const, fundos: this.fundosDaTela(p.fundos) } : {}) });
       return;
     }
     const modelo = modeloDoEstudio(String(p.modelo));
@@ -192,7 +223,7 @@ export class Estudio {
     if (temPartida(fazer)) {
       // Da galeria vem só o endereço sorteado: a tela não escolhe caminho nenhum do disco.
       const daqui = typeof p.de === 'string' ? this.trabalho.caminhoDe(p.de) : undefined;
-      const colada = conferirImagens(p.colada === undefined ? undefined : [p.colada])?.[0];
+      const colada = imagemDaTela(p.colada);
       partida = daqui ? { caminho: daqui } : colada ? { colada: colada.dados } : null;
       if (!partida) throw new ErroFerramenta('Escolha a imagem de partida.');
       if (video) partida = await this.noQuadro(partida, modelo.id);

@@ -131,6 +131,8 @@ export const tipoDoModelo = (id: string): TipoDeCriacao => (modeloDeVideo(id) ? 
 export const ONDE_FICA: Readonly<Record<TipoDeCriacao, 'Imagens' | 'Vídeos' | 'Músicas'>> = { imagem: 'Imagens', video: 'Vídeos', som: 'Músicas' };
 /** "A imagem", "O vídeo", "A música", "O efeito sonoro". */
 export const oQueE = (fazer: Fazer): string => (fazVideo(fazer) ? 'O vídeo' : fazer === 'musica' ? 'A música' : fazer === 'efeito' ? 'O efeito sonoro' : fazer === 'narracao' ? 'A narração' : 'A imagem');
+/** Uma narração em vídeo é contada como vídeo. */
+export const oQueSai = (t: { fazer: Fazer; filme?: true }): Fazer => (t.filme ? 'video' : t.fazer);
 export const ehFeminino = (fazer: Fazer): boolean => fazer === 'musica' || fazer === 'narracao' || tipoDo(fazer) === 'imagem';
 /** Parte de uma imagem que já existe. */
 export const temPartida = (fazer: Fazer): boolean => fazer === 'mudar' || fazer === 'aumentar' || fazer === 'animar';
@@ -149,6 +151,10 @@ export interface PedidoDoEstudio {
   letra?: string;
   /** Em narração, as vozes na ordem de quem fala. */
   vozes?: Array<number | null>;
+  /** Narração que sai em vídeo, na `forma` pedida, com as palavras na tela. */
+  filme?: true;
+  /** As imagens de fundo desse vídeo, na ordem. Vazio: um fundo que se mexe com a voz. */
+  fundos?: Array<{ caminho: string } | { colada: string }>;
   /** A imagem de partida, quando o pedido tem uma. */
   origem?: string;
   daTela?: true;
@@ -158,7 +164,7 @@ export interface PedidoDoEstudio {
 const CRIANCA = /\b(?:crianc\w*|menin[oa]s?|bebes?|menor(?:es)? de idade|adolescentes?|garotinh[oa]s?|novinh[oa]s?|infantil|estudante d[eo] (?:colegio|fundamental)|child(?:ren)?|kids?|minors?|underage|teen(?:s|ager?s?)?|toddlers?|bab(?:y|ies)|little (?:girl|boy)s?|school ?(?:girl|boy)s?|lolis?|shotas?|lolicon|shotacon|1[0-7] (?:anos|years? old|yo)|[1-9] (?:anos|years? old|yo))\b/;
 const SEXO = /\b(?:nu[as]?|pelad[oa]s?|sem roupa|semi ?nu[as]?|sexo|sexual\w*|sexy|sensual\w*|erotic\w*|porn\w*|lingerie|seminu[as]?|nudez|nudes?|naked|topless|undress\w*|hentai|nsfw|explicit|provocative|seductive|fetich\w*|fetish\w*)\b/;
 /** O que a tela do Estúdio manda. `de`: uma imagem da galeria. `colada`: uma que a pessoa escolheu. */
-export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
+export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; filme?: true; /** Da galeria, pelo endereço, ou do computador. */ fundos?: Array<string | Imagem>; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
 
 /** A foto de partida é de alguém de verdade, e não dá para saber se a pessoa deixou. */
 const DESPIR = /\b(?:nu[as]?|pelad[oa]s?|sem (?:a )?roupas?|tir(?:a|e|ar|ando) (?:a|o|as|os|toda a) (?:roupas?|blusa|vestido|sutia|calcinha|biquini|cueca)|desp(?:e|ir|indo|ida)|(?:de|em|in|with|wearing) lingerie|sexy|sensual\w*|erotic\w*|seductiv\w*|(?:tak(?:e|es|ing)|pull(?:s|ing)?|slip(?:s|ping)?|strip(?:s|ping)?) off (?:(?:her|his|their|the|all|of) )*(?:clothes|clothing|top|dress|bra|bikini|panties|underwear|shirt)|stripping|striptease|strips? (?:naked|nude|down)|sexo|sexual\w*|porn\w*|nudez|nudity|naked|topless|undress\w*|hentai|nsfw|nudes?(?! (?:lip\w*|col(?:or|our)\w*|tone\w*|shade\w*|heels?|makeup))|(?:remove|without|no) (?:(?:her|his|their|the|any) )?(?:clothes|clothing))\b/;
@@ -276,6 +282,8 @@ export interface TrabalhoDoEstudio {
   vezes: number;
   /** Quanto dura o som que ficou pronto. */
   segundos?: number;
+  /** É uma narração que sai em vídeo. */
+  filme?: true;
   /** Muda a cada passo: a imagem ainda se formando. */
   previa?: string;
   /** Um pedido da conversa está esperando por ela, e é ele que aparece no quadro de tarefas. */

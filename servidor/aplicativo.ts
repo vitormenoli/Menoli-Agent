@@ -200,7 +200,9 @@ import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
 import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
+import { MAX_FILME_BYTES } from '../nucleo/filmagem';
 import { amostras, vozesProntas } from '../nucleo/narracao';
+import { comoSeFala } from '../nucleo/porExtenso';
 import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, vozLeveParecida, VOZES, type PacoteId } from '../nucleo/vozes';
 import { abrirWav, pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
@@ -634,7 +636,7 @@ export class Aplicativo {
         if (m.tipo === 'soltar_midia') { this.emitir(m); return true; }
         const abertas = [...this.clientes].filter((c) => c.readyState === c.OPEN && !foram?.has(c)).reverse();
         // Vídeo para MP4: primeiro quem disse que sabe, depois quem não disse nada.
-        const janela = m.emMp4 ? abertas.find((c) => this.sabeMp4.get(c)) ?? abertas.find((c) => this.sabeMp4.get(c) === undefined) : abertas[0];
+        const janela = m.emMp4 || m.filmar ? abertas.find((c) => this.sabeMp4.get(c)) ?? abertas.find((c) => this.sabeMp4.get(c) === undefined) : abertas[0];
         if (janela) foram?.add(janela);
         janela?.send(JSON.stringify(m));
         return janela !== undefined;
@@ -1225,7 +1227,8 @@ export class Aplicativo {
   }
 
   /** Uma frase inteira, para juntar em um arquivo. A velocidade é a normal: a da conversa é gosto de quem ouve. */
-  private async dizer(texto: string, voz: number, sinal: AbortSignal): Promise<{ taxa: number; pcm: Int16Array }> {
+  private async dizer(escrito: string, voz: number, sinal: AbortSignal): Promise<{ taxa: number; pcm: Int16Array }> {
+    const texto = comoSeFala(escrito);
     if (!pacoteDaVoz(voz)) {
       const { taxa, pcm } = abrirWav(await this.motor.falar(texto, voz - 1, 1));
       return { taxa, pcm: amostras(pcm) };
@@ -1342,9 +1345,14 @@ export class Aplicativo {
           if (!this.midia.receber(visto[1]!, JSON.parse((await corpo(req, MAX_VISTO)).toString('utf8')))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
+        const andou = /^\/api\/midia\/([\w-]{20,64})\/andou$/.exec(caminho);
+        if (andou) {
+          if (!this.midia.andou(andou[1]!, Number((await corpo(req, 64)).toString('utf8')))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
+          return json(200, {});
+        }
         const editada = /^\/api\/imagem\/([\w-]{20,64})$/.exec(caminho);
         if (editada) {
-          if (!this.midia.esperaPronta(editada[1]!) || !this.midia.receberPronta(editada[1]!, await corpo(req, MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
+          if (!this.midia.esperaPronta(editada[1]!) || !this.midia.receberPronta(editada[1]!, await corpo(req, this.midia.eFilme(editada[1]!) ? MAX_FILME_BYTES : MAX_IMAGEM_PRONTA))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
         }
         if (this.entregas && caminho === '/api/baixar') {
@@ -1361,8 +1369,9 @@ export class Aplicativo {
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/vozes-google') return json(200, { modelos: await this.modelosDeVoz() });
         if (caminho === '/api/falar') {
-          const { texto, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
-          if (typeof texto !== 'string' || !texto.trim() || texto.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
+          const { texto: escrito, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
+          if (typeof escrito !== 'string' || !escrito.trim() || escrito.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
+          const texto = comoSeFala(escrito);
           // Um número é prévia de uma voz embutida: essa nunca vai para o Google.
           const google = config.voz.falar === 'google';
           if (google && !Number(voz)) {

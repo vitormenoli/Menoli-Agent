@@ -34,7 +34,7 @@ export async function emMp4({ largura, altura, fps, quadros, som }: Avi): Promis
 }
 
 /** Um segundo de som. */
-async function porSom(trilha: AudioSampleSource, { canais, taxa, pcm }: NonNullable<Avi['som']>, segundo: number): Promise<void> {
+export async function porSom(trilha: AudioSampleSource, { canais, taxa, pcm }: NonNullable<Avi['som']>, segundo: number): Promise<void> {
   const data = pcm.slice(segundo * taxa * canais, (segundo + 1) * taxa * canais);
   if (!data.length) return;
   const pedaco = new AudioSample({ data, format: 's16', numberOfChannels: canais, sampleRate: taxa, timestamp: segundo });

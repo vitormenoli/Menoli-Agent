@@ -24,6 +24,8 @@ export interface Atelie {
   quantoLeva(id: QuemFaz): number | undefined;
   /** As vozes do aplicativo, e como tirar o texto de um arquivo sem ele passar pela IA. */
   narrar?: { prontas(): VozEmbutida[]; deSempre(): number; ler(a: Args, ctx: Contexto): Promise<{ titulo: string; texto: string }> };
+  /** As imagens de fundo que a pessoa disse, para a narração em vídeo. */
+  fundos?(dito: string, ctx: Contexto): Promise<Partida[]>;
   foto(caminho: string): Promise<Foto | null>;
   lixeira(caminhos: string[]): Promise<void>;
   mostrar(ver: 'criar' | 'modelos'): void;

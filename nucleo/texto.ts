@@ -1,3 +1,5 @@
+import { comoSeFala } from './porExtenso';
+
 /** Tira acentos e deixa minúsculo SEM mudar o tamanho, para os índices baterem com o texto original. */
 export function normalizar(texto: string): string {
   let saida = '';
@@ -157,7 +159,8 @@ const palavras = (t: string) => normalizar(t).match(/[\p{L}\p{N}]+/gu) ?? [];
 export function ehEco(ouvido: string, falando: string): boolean {
   const o = palavras(ouvido);
   if (!o.length) return true;
-  const f = new Set(palavras(falando));
+  // "R$ 50,00" sai da voz como "cinquenta reais", e cada ouvido escreve de um jeito.
+  const f = new Set([...palavras(falando), ...palavras(comoSeFala(falando))]);
   return o.filter((p) => f.has(p)).length / o.length >= 0.6;
 }
 

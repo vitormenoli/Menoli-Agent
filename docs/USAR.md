@@ -36,7 +36,7 @@
 | "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
-| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF" | Grava com as vozes dele, em WAV e com a legenda: veja [Narração e podcast](#narração-e-podcast) |
+| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela: veja [Narração e podcast](#narração-e-podcast) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -1136,8 +1136,13 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
   ```
 
   Ele sugere uma voz para cada nome, e você troca na lista. Com vozes do mesmo modelo fica bem mais rápido, porque ele não precisa carregar outro a cada fala.
+- **Valores e datas:** "R$ 1.250,00", "12,5%", "15h30" e "31/12/2026" são ditos por extenso. Na legenda continuam como você escreveu.
 - **O que não é dito:** marcações para quem grava, como "(risos)" e "[vinheta]".
-- **O que sai:** um WAV com as vozes na mesma altura e as pausas no lugar, e uma legenda **SRT** com o mesmo nome, que todo editor de vídeo e o YouTube abrem. Ficam em Músicas, na pasta Menoli.
+- **O que sai em áudio:** um WAV com as vozes na mesma altura e as pausas no lugar, e uma legenda **SRT** com o mesmo nome, que todo editor de vídeo e o YouTube abrem. Ficam em Músicas, na pasta Menoli.
+- **Em vídeo:** "narra o conto.txt em vídeo em pé com as últimas 4 imagens", ou escolha **Sai em** na tela. Sai um MP4 pronto para postar: em pé (1080 × 1920, para Shorts, Reels e TikTok), deitado (1920 × 1080) ou quadrado (1080 × 1080), até 10 minutos.
+  - As palavras aparecem grandes, e a que está sendo dita fica colorida, com uma cor para cada pessoa. O tempo de cada palavra é calculado pelo som, sem IA: pode adiantar ou atrasar um pouquinho.
+  - Atrás passam até 12 imagens, na ordem que você escolher, com a câmera se mexendo devagar: as do Estúdio ou as do seu computador. Na conversa, diga os nomes: "com a praia.png e o farol.jpg de fundo". Sem imagem, aparecem barras que se mexem com a voz.
+  - Fica em Vídeos, na pasta Menoli, também com a legenda SRT. Quem monta é a janela do Menoli, então ela precisa estar aberta. Se não der, o áudio fica salvo e ele diz o motivo.
 - **Tamanho:** até 40 mil letras por vez, perto de 45 minutos. De um texto maior, ele grava o começo e avisa.
 - **Placa de vídeo ocupada:** se já estiver antes de começar, ele usa uma voz leve e diz. Se um jogo ou uma gravação abrir no meio, ele espera e continua com a mesma voz. Só com vozes leves, não espera nada.
 
