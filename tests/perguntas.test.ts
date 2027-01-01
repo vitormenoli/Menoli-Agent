@@ -103,6 +103,26 @@ describe('no meio de um pedido', () => {
     expect(JSON.stringify(pedidos.at(-1)!.mensagens)).toContain('ela respondeu Verde');
   });
 
+  const LISTA = 'Tenho duas ideias:\n1. Azul\n2. Verde\n\nQual você prefere?';
+  it('a resposta que termina em opções leva os botões, e a IA deste PC sabe disso', async () => {
+    roda = () => ({ texto: LISTA, chamadas: [] });
+    await criar().falar('1', 'faz um site');
+    expect(resposta()).toMatchObject({ texto: LISTA, escolher: { nomes: ['Azul', 'Verde'] } });
+    expect(pedidos[0]!.sistema).toContain('termine com a pergunta "Qual você prefere?"');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'openai' }); });
+    await criar().falar('2', 'faz um site');
+    expect(pedidos.at(-1)!.sistema).not.toContain('Qual você prefere?');
+  });
+  it('se já perguntou com o cartão neste pedido, a resposta não leva botões', async () => {
+    roda = (n) => (n === 1 ? perguntar() : { texto: LISTA, chamadas: [] });
+    const a = criar();
+    const fim = a.falar('1', 'faz um site');
+    a.confirmar((await cartao()).id, true, false, { marcadas: [1] });
+    await fim;
+    expect(resposta()).toMatchObject({ texto: LISTA });
+    expect(resposta()).not.toHaveProperty('escolher');
+  });
+
   it('falando ou escrevendo, a frase é a resposta e não um pedido novo', async () => {
     const a = criar();
     const fim = a.falar('1', 'faz um site');

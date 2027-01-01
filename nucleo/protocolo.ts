@@ -1,4 +1,4 @@
-import type { Pergunta, RespostaDada } from './perguntas';
+import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
 import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
@@ -320,7 +320,7 @@ export type DoServidor =
   /** A lista inteira, cada vez que muda. */
   | { tipo: 'etapas'; id: string; etapas: Etapa[] }
   | { tipo: 'passo'; id: string; ferramenta: string; titulo: string }
-  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao' }
+  | { tipo: 'resposta'; id: string; texto: string; fala?: string; erro?: boolean; por?: string; uso?: Uso; /** É um plano, ou uma revisão de código: a tela oferece fazer. */ plano?: true | 'revisao'; /** Termina em uma lista com uma pergunta: a tela mostra um botão para cada opção. */ escolher?: ParaEscolher }
   | { tipo: 'diferencas'; id: string; arquivos: Diferenca[] }
   /** Uma rotina começou pelo horário ou por um clique, sem ninguém falar. */
   | { tipo: 'rotina'; id: string; nome: string }

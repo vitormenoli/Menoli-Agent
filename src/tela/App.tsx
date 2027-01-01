@@ -26,7 +26,7 @@ import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas, Temporaria } from './Conversas';
 import { Fila, MenuDoCampo, NoFundo, useMenuDoCampo } from './Atalhos';
-import { Etapas, Fontes, Fotos, Medidor, Opinioes, Recados, Veu } from './Pecas';
+import { Etapas, Fontes, Fotos, Medidor, Opcoes, Opinioes, Recados, Veu } from './Pecas';
 import { useSeguir } from './seguir';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
@@ -131,6 +131,7 @@ function Legenda() {
           <Opinioes lista={opinioes} />
           <Fontes lista={fontes} texto={resposta.texto} />
           {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={() => aprovarPlano(resposta.plano)}>{resposta.plano === 'revisao' ? 'Corrigir' : 'Pode fazer'}</button>{resposta.plano === true && <button onClick={mudarPlano}>Mudar o plano</button>}</p>}
+          {resposta.escolher && resposta.pronta && servidor === 'dormindo' && <Opcoes key={resposta.id} {...resposta.escolher} />}
           {etapas && andando && <p className="passo">{passo || 'Pensando'}<i /></p>}
         </div>
       ) : servidor !== 'dormindo' ? <p className="passo">{passo || 'Pensando'}<i /></p>

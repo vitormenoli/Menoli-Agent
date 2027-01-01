@@ -121,3 +121,43 @@ export function escolhaDada(p: Pergunta, { marcadas = [], resposta }: RespostaDa
   if (nomes.length) return { escolhidas: nomes, ...(resposta ? { disse: resposta } : {}) };
   return resposta ? lerEscolha(resposta, p) : null;
 }
+
+/** Para a IA deste PC, que não tem a ferramenta. */
+export const TERMINE_COM_OPCOES = 'Quando a decisão for da pessoa e mudar o resultado, não adivinhe: escreva de 2 a 4 opções curtas em uma lista numerada, a que você recomenda primeiro, e termine com a pergunta "Qual você prefere?". Para um detalhe pequeno, escolha você e conte.';
+
+/** O que uma resposta em texto deixou para a pessoa escolher. */
+export interface ParaEscolher { nomes: string[]; /** "Quais você quer?": dá para marcar mais de uma. */ varias?: true }
+/** Um item comprido é um parágrafo do texto, e não uma opção. */
+const MAX_ITEM = 320;
+const ITEM = /^ {0,3}(?:\d{1,2}[.)]|[a-f]\)|[-*•])\s+(\S.*)$/i;
+/** Perguntas de escolher. "Entendeu?" depois de uma lista não é uma. */
+const ESCOLHER = /\b(?:qual|quais|prefere|preferem|escolh\w+|por onde|(?:o que|como) (?:voce )?(?:quer|prefere|gostaria))\b/;
+
+/** A IA deste PC não tem a ferramenta de perguntar: ela escreve a lista e termina perguntando. Nulo quando a lista é só parte do texto. */
+export function paraEscolher(texto: string): ParaEscolher | null {
+  const linhas = texto.replace(/\r/g, '').trimEnd().split('\n');
+  const pergunta = normalizar((linhas.pop() ?? '').replace(/[*_`]+/g, '')).trim();
+  if (pergunta.length > 240 || ITEM.test(pergunta) || !/\?$/.test(pergunta) || !ESCOLHER.test((/[^.!?]*\?$/.exec(pergunta) ?? [''])[0])) return null;
+  while (linhas.length && !linhas.at(-1)!.trim()) linhas.pop();
+  const itens: string[] = [];
+  for (let linha = linhas.pop(); linha !== undefined; linha = linhas.pop()) {
+    const item = ITEM.exec(linha)?.[1];
+    if (item) itens.unshift(item.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`+/g, '').replace(/\s+[—–-]\s+/, ': ').trim());
+    // Linha vazia entre os itens, ou a continuação de um deles.
+    else if (linha.trim() && !/^\s{2,}/.test(linha)) break;
+  }
+  if (itens.length < 2 || itens.length > MAX_OPCOES || itens.some((x) => x.length > MAX_ITEM || /\?\W*$/.test(x))) return null;
+  const nomes = lerOpcoes(itens.join('\n')).map((o) => o.nome);
+  // "Outra", no fim, sai. Se saiu uma do meio, o número do botão não seria o da lista.
+  if (nomes.length < 2 || lerOpcoes(itens.slice(0, nomes.length).join('\n')).length !== nomes.length) return null;
+  return { nomes, ...(/\bquais\b/.test(pergunta) ? { varias: true as const } : {}) };
+}
+
+/**
+ * O que vai para a conversa quando a pessoa clica. Só o número: o texto da opção foi a IA que escreveu, talvez com algo
+ * que leu em uma página, e não pode virar um pedido com as palavras da pessoa.
+ */
+export function escolhi(quais: readonly number[]): string {
+  const n = [...quais].sort((a, b) => a - b).map((x) => x + 1);
+  return n.length === 1 ? `Escolhi a opção ${n[0]}.` : `Escolhi as opções ${n.slice(0, -1).join(', ')} e ${n.at(-1)}.`;
+}

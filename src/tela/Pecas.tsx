@@ -3,9 +3,10 @@ import type { Foto } from '../../nucleo/midia';
 import type { Fonte } from '../../nucleo/internet';
 import { andamento, type Etapa } from '../../nucleo/etapas';
 import type { Opiniao } from '../../nucleo/opinioes';
+import { escolhi, type ParaEscolher } from '../../nucleo/perguntas';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SEM_CENSURA } from '../../nucleo/semCensura';
-import { enviar, fecharRecado, useEstado } from '../estado';
+import { dizer, enviar, fecharRecado, useEstado } from '../estado';
 import { aoMudarTela, telaVisivel } from '../visivel';
 import { nivel } from '../voz/audio';
 import { Icone } from './Icones';
@@ -145,6 +146,18 @@ export function Etapas({ lista, andando }: { lista: Etapa[] | undefined; andando
     <ol className={`etapas${andando ? ' andando' : ''}`} aria-label={`Etapas: ${andamento(lista)} prontas`}>
       {lista.map((e, i) => <li key={i} className={e.estado}><i aria-hidden="true" /><span>{e.texto}</span>{e.estado === 'feita' && <small className="so-leitor">feita</small>}</li>)}
     </ol>
+  );
+}
+
+/** Os botões de uma resposta que termina perguntando qual opção a pessoa quer. Escrever outra coisa no campo continua valendo. */
+export function Opcoes({ nomes, varias }: ParaEscolher) {
+  const [marcadas, setMarcadas] = useState<readonly number[]>([]);
+  const clicar = (i: number) => (varias ? setMarcadas((m) => (m.includes(i) ? m.filter((x) => x !== i) : [...m, i])) : dizer(escolhi([i])));
+  return (
+    <div className="para-escolher" role="group" aria-label={varias ? 'Marque as opções que você quer' : 'Escolha uma opção'}>
+      {nomes.map((o, i) => <button key={o} {...(varias ? { 'aria-pressed': marcadas.includes(i) } : {})} onClick={() => clicar(i)}><i aria-hidden="true">{i + 1}</i>{o}</button>)}
+      {varias && <button className="principal" disabled={!marcadas.length} onClick={() => dizer(escolhi(marcadas))}>{marcadas.length > 1 ? `Mandar as ${marcadas.length}` : 'Mandar'}</button>}
+    </div>
   );
 }
 
