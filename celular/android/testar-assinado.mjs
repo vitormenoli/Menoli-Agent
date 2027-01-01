@@ -45,6 +45,8 @@ await teste('instala do zero e abre', async () => {
 await teste('não deixa ninguém entrar pelas portas de teste', async () => {
   let entrou = ''; try { entrou = sh(`run-as ${APP} id`); } catch (e) { entrou = `${e.stdout}${e.stderr}`; }
   verdade(/not debuggable/.test(entrou), entrou);
+  // O WebView abre essa porta sozinho em um Android de desenvolvedor, como o do emulador, mesmo com o aplicativo pedindo para não abrir.
+  if (sh('getprop ro.debuggable') === '1') return console.log('      A porta do WebView só dá para conferir em um celular comum: neste Android ela abre para todos.');
   igual(sh('cat /proc/net/unix').split('\n').filter((l) => l.includes(`webview_devtools_remote_${sh(`pidof ${APP}`)}`)), []);
 });
 await teste('recusa uma versão assinada por outra pessoa', async () => {
