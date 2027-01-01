@@ -92,7 +92,8 @@ describe.runIf(process.platform === 'win32' && Boolean(process.env.CI))('mexendo
   beforeEach(async () => {
     await pedir('zerar');
     await fica({ ativa: 'f', um: 0, caixa: '20,250' });
-    vista = await mao.olhar(1);
+    // Com a máquina cheia, as primeiras olhadas voltam sem os alvos: o tempo de ler cada janela acaba antes.
+    await vi.waitFor(async () => { vista = await mao.olhar(1); expect(vista.alvos.length).toBeGreaterThan(0); }, { timeout: 15_000, interval: 300 });
     janela = vista.janelas.find((j) => j.titulo === 'Teste da maozinha')!;
     expect(janela).toMatchObject({ programa: 'Bancada', protegida: false, eu: false });
   }, 30_000);

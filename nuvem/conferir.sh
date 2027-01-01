@@ -18,8 +18,13 @@ status() { pede -o /dev/null -w '%{http_code}' "$@"; }
 
 # Com outro programa na 80 ou na 443, o instalador entra atrás dele, e este teste confere o https próprio.
 # A máquina do GitHub às vezes vem com um site no ar: ela é descartável, então ele sai. Em outra máquina, só avisa.
+# Outras vezes é a saída de rede do próprio GitHub, em 127.0.0.2:443. Nela ninguém mexe: o teste atende só em 127.0.0.1.
 nas_portas() { $SUDO ss -Hltnp '( sport = :80 or sport = :443 )'; }
-if [[ -n $(nas_portas) ]]; then
+no_caminho() { nas_portas | awk '$4 !~ /^127\./ || $4 ~ /^127\.0\.0\.1:/'; }
+if [[ -n $(nas_portas) && -z $(no_caminho) ]]; then
+  echo 'Alguém usa a 80 ou a 443 só em outro endereço daqui de dentro. Vou atender em 127.0.0.1:'; nas_portas
+  LEVA+=(MENOLI_OUVE=127.0.0.1)
+elif [[ -n $(nas_portas) ]]; then
   echo 'Já tem gente na porta 80 ou 443:'; nas_portas
   [[ -z ${GITHUB_ACTIONS:-} ]] || $SUDO systemctl stop nginx apache2 caddy 2>/dev/null || true
   for _ in {1..20}; do [[ -n $(nas_portas) ]] || break; sleep 1; done
