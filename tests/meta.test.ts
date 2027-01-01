@@ -100,6 +100,11 @@ describe('trabalhando até conseguir', () => {
     montar({ ...mexer, nivel: 'confirmar' } as never); depoisDoClique = 'nao'; fazer = (n) => (n === 1 ? roda('apagar') : diz('Você não deixou.')); julgar = () => 'FALTA: apagar';
     await a.falar('1', '/meta arrumar'); expect(rodou).toEqual([]); expect(ditas[0]).toMatch(/ficou faltando a sua permissão\. Falta: apagar$/);
   });
+  it('um não no começo e o tempo acabando depois: o motivo é o tempo', async () => {
+    montar({ ...mexer, nivel: 'confirmar' } as never); depoisDoClique = 'nao'; fazer = (n) => { agora += 20 * 60_000; return n === 1 ? roda('apagar') : diz('Olhei de outro jeito.'); }; julgar = () => 'FALTA: o arquivo';
+    await a.falar('1', '/meta esperar o arquivo, por até 30 minutos'); expect(rodou).toEqual([]);
+    expect(ditas[0]).toMatch(/acabou o tempo, em uma volta, 40 min\. Um cartão também ficou sem a sua permissão\. Falta: o arquivo$/);
+  });
   it('cancelar no meio cala tudo', async () => {
     fazer = (n) => (n % 2 ? roda(`${n}`) : diz('Fiz.')); julgar = (n) => { if (n === 2) a.cancelar(); return 'FALTA: mais'; };
     await a.falar('1', '/meta arrumar'); expect(conferidas).toHaveLength(2); expect(ditas.join()).not.toMatch(/meta/); expect(trechos).not.toContain('Volta 3'); expect(a.ocupado).toBe(false);
