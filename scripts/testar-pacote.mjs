@@ -45,6 +45,27 @@ async function testarExtensao(base, token, dados) {
   throw new Error('A extensão instalou, mas não respondeu em 20 segundos.');
 }
 
+/** Um print copiado chega no terminal. Só nas máquinas de teste: em outro computador, trocaria o que a pessoa copiou. */
+async function testarColar({ porta, token }) {
+  if (!process.env.CI || process.platform === 'linux') return;
+  const foto = resolve('build', 'icon.png');
+  if (process.platform === 'win32') execFileSync('powershell.exe', ['-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; [Windows.Forms.Clipboard]::SetImage([Drawing.Image]::FromFile($env:FOTO))'], { env: { ...process.env, FOTO: foto }, timeout: 30_000 });
+  else execFileSync('osascript', ['-e', `set the clipboard to (read (POSIX file ${JSON.stringify(foto)}) as «class PNGf»)`], { timeout: 30_000 });
+  const ws = new WebSocket(`ws://127.0.0.1:${porta}/terminal`, { origin: `http://127.0.0.1:${porta}` });
+  const veio = (tipo) => new Promise((ok, falha) => {
+    const prazo = setTimeout(() => falha(new Error(`O terminal não recebeu "${tipo}".`)), 20_000);
+    ws.on('message', (m) => { const r = JSON.parse(String(m)); if (r.tipo === tipo) { clearTimeout(prazo); ok(r); } });
+  });
+  await new Promise((ok, falha) => { ws.on('open', ok); ws.on('error', falha); });
+  ws.send(JSON.stringify({ tipo: 'entrar', token, pasta: resolve('.') }));
+  await veio('pronto');
+  ws.send(JSON.stringify({ tipo: 'ver_imagem', n: 1 }));
+  const { porque } = await veio('imagem');
+  ws.close();
+  if (porque) throw new Error(`A imagem copiada não chegou no terminal: ${porque}`);
+  console.log('a imagem copiada chegou no terminal');
+}
+
 /** A janela de verdade, pela porta de testes do Chromium. */
 async function naJanela(porta) {
   let alvo;
@@ -149,6 +170,7 @@ for (let i = 0; i < 160 && app.exitCode === null; i++) {
       const comecou = Date.now();
       await testarNavegador(janela, loja); console.log(`o navegador do Menoli fez um pedido inteiro em ${Date.now() - comecou} ms`);
       janela.fechar();
+      await testarColar(s);
       await testarExtensao(base, s.token, dados); console.log('extensão .mcpb instalada e aberta');
     } catch (e) { erro = e.message; }
     break;
