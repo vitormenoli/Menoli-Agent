@@ -159,6 +159,21 @@ describe('o que ele nunca faz e o que ele pergunta', () => {
     expect(perguntas()[0]).toMatchObject({ titulo: 'Isto pode gastar dinheiro', detalhe: expect.stringMatching(/Finalizar compra[\s\S]*Loja/) });
     expect(tela.feito.filter((f) => f.startsWith('um'))).toEqual([]);
   });
+  it('depois do não, a IA que insiste no mesmo botão para sem mostrar o cartão de novo', async () => {
+    tela.alvos = [alvo('Comprar', 10)]; respostas = [false, true];
+    await pedir('compra esse teclado pra mim na tela', usa(['clicar', { alvo: 1, o_que: 'comprar' }]), usa(['clicar', { x: 50, y: 140, o_que: 'finalizar a compra' }]));
+    expect(perguntas()).toHaveLength(1);
+    expect(tela.feito.filter((f) => f.startsWith('um'))).toEqual([]);
+    expect(vista()).toContain('Parei aqui, sem o seu sim no cartão "Isto pode gastar dinheiro"');
+  });
+  it('dois nãos seguidos do mesmo tipo também encerram; um sim no meio começa de novo', async () => {
+    tela.alvos = [alvo('Excluir', 10), alvo('Excluir', 200), alvo('Excluir', 400), alvo('Excluir', 600)]; respostas = [false, true, false, false];
+    const apaga = (n: number) => usa(['clicar', { alvo: n, o_que: 'excluir' }]);
+    await pedir('clica nos itens antigos dessa lista na tela', apaga(1), apaga(2), apaga(3), apaga(4));
+    expect(perguntas()).toHaveLength(4);
+    expect(tela.feito.filter((f) => f.startsWith('um'))).toEqual(['um Excluir']);
+    expect(vista()).toContain('Parei aqui');
+  });
   it('enviar mostra o texto escrito, e depois do sim confere a tela de novo', async () => {
     tela.alvos = [alvo('Mensagem', 10, { tipo: 'campo' }), alvo('Enviar', 200)]; respostas = [true];
     await pedir('escreve oi e manda pra Ana na tela', usa(['escrever', { alvo: 1, texto: 'Oi, Ana' }], ['clicar', { alvo: 2, o_que: 'enviar' }]), pronto());
