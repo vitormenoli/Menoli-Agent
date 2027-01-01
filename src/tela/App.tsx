@@ -27,6 +27,7 @@ import { Fila, MenuDoCampo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opinioes, Recados, Veu } from './Pecas';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
+import { FaixaDaVersao } from './FaixaDaVersao';
 import { Teleprompter } from './Teleprompter';
 import { Texto } from './Texto';
 import { Aprender, FaixaAprender } from './Aprender';
@@ -488,14 +489,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
               <button onClick={() => { voz.falante.calar(); enviar({ tipo: 'sem_censura', ligar: false }); }}>Desligar</button>
             </div>
           )}
-          {retrato.versaoNova && !retrato.config.primeiraVez && (
-            <div className="sem-censura versao-nova" role="status">
-              <span><b>Saiu a versão {retrato.versaoNova.versao}</b></span>
-              <a href={retrato.versaoNova.pagina} target="_blank" rel="noreferrer">O que mudou</a>
-              {retrato.versaoNova.baixar && <a className="principal" href={retrato.versaoNova.baixar} target="_blank" rel="noreferrer">Baixar</a>}
-              <button aria-label="Não mostrar mais esta versão" title="Não mostrar mais esta versão" onClick={() => enviar({ tipo: 'versao', fazer: 'dispensar' })}><Icone n="fechar" /></button>
-            </div>
-          )}
+          {!retrato.config.primeiraVez && <FaixaDaVersao />}
           <FaixaAoVivo aoEncerrar={() => voz.encerrarAoVivo()} /><FaixaLeitura voz={voz} /><FaixaCorte /><FaixaGravacao /><FaixaJogo /><FaixaDitado /><FaixaLegenda /><FaixaMao /><FaixaHabilidade /><FaixaAprender escondida={passosEscondidos} aoConferir={() => esconderPassos(false)} /><FaixaReuniao escondida={reuniaoEscondida} aoConferir={() => esconderReuniao(false)} /></div>
           <aside className="lado esquerdo"><PainelDia /></aside>
           <main className="centro"><Legenda /><Comando voz={voz} /></main>

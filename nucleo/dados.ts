@@ -17,6 +17,7 @@ export function lerDados(cru: string): Dados {
     notas: lista(j.notas), fatos: lista(j.fatos), rotinas: lerRotinas(j.rotinas), habilidades: habilidadesDoDisco(j.habilidades), agentes: agentesDoDisco(j.agentes), projetos: projetosDoDisco(j.projetos), atividades: lista(j.atividades),
     ...(typeof j.criadorCitadoEm === 'string' ? { criadorCitadoEm: j.criadorCitadoEm.slice(0, 10) } : {}),
     ...(typeof j.versaoDispensada === 'string' ? { versaoDispensada: j.versaoDispensada.slice(0, 20) } : {}),
+    ...(typeof j.versaoUsada === 'string' ? { versaoUsada: j.versaoUsada.slice(0, 20) } : {}),
     ...(typeof j.aoVivo?.dia === 'string' && Number.isFinite(j.aoVivo.segundos) ? { aoVivo: { dia: j.aoVivo.dia.slice(0, 10), segundos: Math.max(0, j.aoVivo.segundos) } } : {}),
     ...(g && !Number.isNaN(Date.parse(g.inicio)) && (g.fim === undefined || !Number.isNaN(Date.parse(g.fim))) ? { gravacao: {
       inicio: g.inicio, ...(g.fim ? { fim: g.fim } : {}),

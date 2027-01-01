@@ -19,7 +19,7 @@ import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
 import { ferramentasDeDiario } from '../nucleo/ferramentas/diario';
 import { ferramentasDeVersao } from '../nucleo/ferramentas/versao';
 import { ferramentaDeOpiniao } from '../nucleo/ferramentas/opinioes';
-import { contarVersao, sistemaDo, Versoes } from '../nucleo/versao';
+import { contarVersao, maisNova, paginaDa, sistemaDo, Versoes, type JeitoDeAtualizar } from '../nucleo/versao';
 import { discoCheio } from '../nucleo/ferramentas/pc';
 import { ferramentasDeCopia } from '../nucleo/ferramentas/copias';
 import { copiar, VigiaDeCopia } from './copiados';
@@ -89,6 +89,7 @@ import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor, type Provedor, type Uso } from '../nucleo/provedores/tipos';
 import type { DepositoEmArquivo } from './armazenamento';
 import { estaDentro } from './caminhos';
+import { Atualizador } from './atualizar';
 import { Busca } from './busca';
 import { pedirJson, QUEM_PEDE } from '../nucleo/pesquisa';
 import { Ditado, type Escritor } from './ditado';
@@ -169,6 +170,8 @@ export interface Opcoes {
   olharVersao?: true;
   /** Trocado nos testes, para não falar com o GitHub. */
   pegarVersao?(url: string, sinal: AbortSignal): Promise<unknown>;
+  /** O aplicativo instalado troca a própria versão. Fora dele, a pessoa baixa pelo navegador. */
+  atualizar?: { jeito: JeitoDeAtualizar; instalar(arquivo: string): void; /** Trocados nos testes, que não falam com o GitHub. */ buscar?(url: string, sinal: AbortSignal): Promise<Response>; confiavel?(url: string): boolean };
   pastaDados: string;
   /** Só os testes trocam, para o Windows não mostrar o aviso. */
   administrador?: Administrador;
@@ -344,6 +347,9 @@ export class Aplicativo {
   private semCensura: EstadoSemCensura & { ferramentas: boolean } = { modelo: '', estado: 'desligado', ferramentas: false };
   private ligandoLivre: AbortController | null = null;
   private gravava: boolean;
+  private readonly atualizador: Atualizador;
+  /** A primeira vez aberto em uma versão mais nova. */
+  private atualizou: { versao: string; pagina: string } | null = null;
   private readonly ditado: Ditado;
   private readonly reuniao: ReuniaoDoPc;
   private readonly legenda: LegendaDoPc;
@@ -402,6 +408,14 @@ export class Aplicativo {
       atual: o.versao, sistema: sistemaDo(process.platform), ligado: () => deposito.ler().config.avisarVersao, mudou: () => this.agendarRetrato(),
       pegar: o.pegarVersao ?? ((url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE, accept: 'application/vnd.github+json' } })),
       dispensada: () => deposito.ler().versaoDispensada, dispensar: (v) => { deposito.mudar((d) => { if (v) d.versaoDispensada = v; else delete d.versaoDispensada; }); },
+    });
+    this.atualizador = new Atualizador({
+      pasta: join(o.pastaDados, 'atualizacao'), atual: o.versao, mudou: () => this.agendarRetrato(),
+      buscar: o.atualizar?.buscar ?? ((url, sinal) => fetch(url, { signal: sinal, redirect: 'follow', headers: { 'user-agent': QUEM_PEDE } })),
+      ...(o.atualizar ? { jeito: o.atualizar.jeito } : {}), ...(o.atualizar?.confiavel ? { confiavel: o.atualizar.confiavel } : {}),
+      terminou: (versao, motivo) => this.emitir(motivo
+        ? { tipo: 'aviso', titulo: `A ${versao} não chegou`, texto: `${motivo} O botão para tentar de novo está no alto da tela.`, falar: false, tom: 'erro' }
+        : { tipo: 'aviso', titulo: `A ${versao} está pronta`, texto: o.atualizar?.jeito === 'abre' ? 'Abra o instalador pelo botão no alto da tela.' : 'Clique em Reabrir, no alto da tela, quando puder.', falar: false, tom: 'ok' }),
     });
     this.limites = new LimitesDoPc({
       arquivo: join(o.pastaDados, 'limites.json'), conhecidos: (id) => provedorPorId(id) !== undefined, programa: acharAgente, mudou: () => this.agendarRetrato(),
@@ -556,7 +570,7 @@ export class Aplicativo {
         agentes: () => { this.verAgentes(); return this.agentes; },
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
-      ...ferramentasDeVersao(this.versoes, (url) => this.pc.abrirEndereco(url)),
+      ...ferramentasDeVersao(this.versoes, (url) => this.pc.abrirEndereco(url), (v) => this.atualizador.baixar(v)),
       ...ferramentasDosConectores({ ligar: (id, sim) => this.conectores.ligar(id, sim), estado: () => this.conectores.estado() }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
       ...ferramentasDeConsulta({ ligada: () => deposito.ler().config.internet, pegar: (url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -657,6 +671,9 @@ export class Aplicativo {
       }),
     });
     this.gravava = gravando(deposito.ler());
+    const usada = deposito.ler().versaoUsada;
+    if (usada !== o.versao) { if (usada && maisNova(o.versao, usada)) this.atualizou = { versao: o.versao, pagina: paginaDa(o.versao) }; deposito.mudar((d) => { d.versaoUsada = o.versao; }); }
+    void this.atualizador.limpar();
     deposito.eventos.em('mudou', () => { this.verGravacao(); this.agendarRetrato(); });
     deposito.lembrancas.eventos.em('mudou', () => this.agendarRetrato());
     this.http = createServer((req, res) => void this.atender(req, res));
@@ -1540,7 +1557,10 @@ export class Aplicativo {
       case 'parar_comando': if (this.terminal.abertos().some((c) => c.numero === m.numero)) await this.terminal.parar(m.numero); return;
       case 'configurar': return this.naFila(() => this.configurar(m.config));
       case 'versao':
-        if (m.fazer === 'dispensar') return this.versoes.dispensar();
+        if (m.fazer === 'dispensar') { if (this.atualizou) { this.atualizou = null; return this.agendarRetrato(); } return this.versoes.dispensar(); }
+        if (m.fazer === 'baixar') { const v = this.versoes.estado(); if (v) this.atualizador.baixar(v); return; }
+        if (m.fazer === 'cancelar') return this.atualizador.cancelar();
+        if (m.fazer === 'instalar') return this.instalarVersao();
         return void this.versoes.perguntar().then((v) => this.emitir({ tipo: 'aviso', falar: false, ...contarVersao(v) }));
       case 'conector': return mexerNosConectores(this.conectores, m, responder);
       case 'aparelhos':
@@ -1651,7 +1671,7 @@ export class Aplicativo {
   private retrato(): Retrato {
     const d = this.o.deposito.ler();
     return {
-      versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, config: d.config, desenhos: d.desenhos,
+      versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
@@ -1676,6 +1696,23 @@ export class Aplicativo {
     this.terminais.relatorio(relatorio, (a) => { if (!erro) a.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo); });
     this.emitir({ tipo: 'aviso', titulo: `Agente ${t.nome}`, texto: erro ? `${t.nome} parou com erro.` : `${t.nome} terminou. O relatório está na conversa.`, falar: true, tom: erro ? 'erro' : 'ok' });
     if (!erro) this.assistente.contarRelatorio(t.nome, t.pedido, t.resultado ?? '', externo);
+  }
+
+  /** O que se perderia se eu fechasse agora. */
+  private noMeioDe(): string | null {
+    const abertos = this.terminal.abertos().length;
+    return this.gravava || this.gravador.estado().etapa !== 'parado' ? 'de uma gravação' : this.reuniao.reuniao.estado().etapa !== 'parado' ? 'de uma reunião' : this.assistente.ocupado ? 'de um pedido'
+      : this.servicos.lista.some((s) => s.estado === 'rodando') || this.equipe.trabalhos.some((t) => t.estado === 'rodando' || t.estado === 'esperando') ? 'do trabalho de um agente'
+        : abertos ? `de ${abertos === 1 ? 'um comando que está rodando' : `${abertos} comandos que estão rodando`}` : null;
+  }
+  /** Só chega aqui pelo clique na janela: nem a IA nem a voz instalam. */
+  private async instalarVersao(): Promise<void> {
+    const v = this.versoes.estado();
+    if (!v || !this.o.atualizar) return;
+    const meio = this.noMeioDe();
+    if (meio) return this.emitir({ tipo: 'aviso', titulo: 'Espere um pouco', texto: `Estou no meio ${meio}. Quando acabar, ou se você parar, clique de novo.`, falar: false, tom: 'info' });
+    const arquivo = await this.atualizador.paraInstalar(v);
+    if (arquivo) this.o.atualizar.instalar(arquivo);
   }
 
   private backupDoDia(): void { this.copias.diaria().catch((e: unknown) => console.error('[backup] O backup do dia não saiu:', semConversa(e))); }
