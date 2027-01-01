@@ -292,6 +292,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const nome = useEstado((s) => s.retrato?.config.nome ?? 'Menoli');
   const sempre = useEstado((s) => s.retrato?.config.voz.sempreOuvindo && s.retrato.config.voz.ouvir !== 'desligado');
   const semNome = useEstado((s) => s.retrato?.config.voz.semNome);
+  const emChamada = useEstado((s) => s.chamada !== null);
   const mutado = useMutado();
   const podeDitar = useEstado((s) => s.retrato?.ditado.pode === true && !s.retrato.ditado.ligado);
   const podeChamar = useEstado((s) => s.retrato !== null && !s.retrato.aparelho && !s.retrato.nuvem && !s.retrato.demonstracao && s.retrato.config.voz.ouvir !== 'desligado' && !s.chamada);
@@ -470,7 +471,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
         <input ref={seletor} type="file" hidden multiple accept={nuvem ? undefined : ACEITA} onChange={(e) => { arquivos.receber(e.target.files ?? []); e.target.value = ''; campo.current?.focus(); }} />
         <button type="button" className={`mic${escutando ? ' ativo' : ''}${mutado ? ' mutado' : ''}`} aria-label={escutando ? 'Parar de ouvir' : mutado ? 'Voltar a ouvir' : 'Falar'} aria-pressed={escutando} title={mutado ? `Microfone mutado. Clique para ${sempre ? 'ligar' : 'ligar e falar'}` : 'Falar (Ctrl+Espaço)'} onClick={() => (mutado ? voz.desmutar() : voz.alternar())}><Icone n={mutado ? 'semMic' : 'mic'} /></button>
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart); if (iaNoPc && e.target.value.length < 2000) enviar({ tipo: 'rascunho', texto: e.target.value }); }} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} {...menu.campo} onPaste={colar} maxLength={MAX_ESCRITO} enterKeyHint={CELULAR.matches ? 'enter' : 'send'}
-          onKeyDown={(e) => { if (menu.tecla(e) || seta(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
+          onKeyDown={(e) => { if (menu.tecla(e) || seta(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : emChamada || sempre ? (emChamada || semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
         {podeChamar && <button type="button" className="clipe" aria-label="Conversar por voz" title="Chamada por voz: eu fico ouvindo, e você não precisa dizer o meu nome" onClick={() => comecarChamada()}><Icone n="chamada" /></button>}
         {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
@@ -521,6 +522,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
   const estado = useEstado(estadoVisual);
   const janela = useEstado((s) => s.janela);
   const esperandoNome = useEstado((s) => s.atento) && estado === 'dormindo';
+  const emChamada = useEstado((s) => s.chamada !== null);
   const gasto = useEstado((s) => s.gasto);
   const microfoneMudo = useEstado((s) => s.microfoneMudo);
   const mutado = useMutado();
@@ -553,7 +555,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {retrato && (
         <div className={`tela${previa || acompanhar || atelie ? ' com-previa' : ''}${gaveta ? ' com-gaveta' : ''}${temBolinha ? ` bolinha-${retrato.config.limites.canto}` : ''}`}>
           <header className="topo">
-            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? 'Ouvindo o nome' : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
+            <div className="marca"><h1>{retrato.config.nome}</h1><p className={`estado ${esperandoNome ? 'atento' : mutado && parado ? 'mutado' : estado}`}>{ligado === 'caiu' ? 'Reconectando' : mutado && parado ? 'Microfone mutado' : microfoneMudo && parado ? 'Microfone no mudo' : esperandoNome ? (emChamada ? 'Em chamada' : 'Ouvindo o nome') : NOMES[estado]}{(esperandoNome || estado === 'ouvindo') && <Medidor />}</p></div>
             <Relogio />
             <nav>
               <button className="cerebro" onClick={() => useEstado.setState({ janela: 'config', aba: 'cerebro' })} title="Trocar o cérebro" aria-label="Trocar o cérebro">
