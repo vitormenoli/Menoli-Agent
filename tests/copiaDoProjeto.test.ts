@@ -17,7 +17,10 @@ const copias = new CopiasDoProjeto();
 vi.setConfig({ testTimeout: 60_000 });
 beforeEach(() => {
   base = realpathSync.native(mkdtempSync(join(tmpdir(), 'menoli-copia-'))); p = join(base, 'site'); mkdirSync(p);
-  git('init', '-q', '-b', 'main'); por(p, 'src/conta.js', 'exports.soma = (a, b) => a - b;\n'); por(p, 'leia.md', '# Site\n'); commit('Começo');
+  git('init', '-q', '-b', 'main');
+  // O aplicativo usa o Git deste computador, que no Windows costuma trocar o fim das linhas.
+  git('config', 'core.autocrlf', 'false');
+  por(p, 'src/conta.js', 'exports.soma = (a, b) => a - b;\n'); por(p, 'leia.md', '# Site\n'); commit('Começo');
 });
 afterEach(async () => { await vi.waitFor(() => rmSync(base, { recursive: true, force: true, maxRetries: 3 }), { timeout: 8000 }); });
 
