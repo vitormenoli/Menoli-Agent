@@ -2,6 +2,7 @@ import { Fragment, memo, useMemo, useRef, useState } from 'react';
 import { pintar, type LinhaPintada, type Pedaco } from '../../nucleo/cores';
 import { partes, type Trecho } from '../../nucleo/marcas';
 import { recado } from '../estado';
+import { Diagrama } from './Diagrama';
 
 /** Só no clique da pessoa. Pela seleção, porque o aplicativo não libera a área de transferência para páginas. */
 export function copiarTexto(texto: string): boolean {
@@ -61,7 +62,7 @@ export const Texto = memo(function Texto({ texto }: { texto: string }) {
       case 'paragrafo': return <p key={i}><Trechos lista={p.trechos} /></p>;
       case 'citacao': return <blockquote key={i}><Trechos lista={p.trechos} /></blockquote>;
       case 'titulo': return <p key={i} className={`titulo t${Math.min(p.nivel, 3)}`} role="heading" aria-level={Math.min(p.nivel + 2, 6)}><Trechos lista={p.trechos} /></p>;
-      case 'codigo': return <Bloco key={i} texto={p.texto} {...(p.lingua ? { lingua: p.lingua } : {})} />;
+      case 'codigo': return p.diagrama ? <Diagrama key={i} codigo={p.diagrama} chegando={p.chegando === true}><Bloco texto={p.texto} /></Diagrama> : <Bloco key={i} texto={p.texto} {...(p.lingua ? { lingua: p.lingua } : {})} />;
       case 'linha': return <hr key={i} />;
       case 'lista': return <ul key={i} className="lista">{p.itens.map((x, k) => <li key={k} style={x.nivel ? { marginLeft: `${x.nivel * 1.3}em` } : undefined}><span className="marca" role="img" aria-label={x.feito === undefined ? undefined : x.feito ? 'Feito' : 'Falta'}>{x.feito === undefined ? x.numero === undefined ? '•' : `${x.numero}.` : x.feito ? '✓' : '○'}</span><span><Trechos lista={x.trechos} /></span></li>)}</ul>;
       case 'tabela': return <div key={i} className="tabela" tabIndex={0}><table><thead><tr>{p.cabeca.map((c, k) => <th key={k}><Trechos lista={c} /></th>)}</tr></thead><tbody>{p.linhas.map((l, k) => <tr key={k}>{l.map((c, j) => <td key={j}><Trechos lista={c} /></td>)}</tr>)}</tbody></table></div>;

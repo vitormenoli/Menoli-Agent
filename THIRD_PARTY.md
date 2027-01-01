@@ -4,6 +4,7 @@
 |---|---|---|
 | React, React DOM | MIT | Interface |
 | three.js | MIT | Cena 3D |
+| Mermaid | MIT | Desenhar os diagramas |
 | zustand | MIT | Estado da interface |
 | ws | MIT | WebSocket do servidor |
 | @anthropic-ai/sdk | Apache-2.0 | API do Claude |
