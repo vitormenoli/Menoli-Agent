@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { aberta, ESTADOS_DO_QUADRO, quadro, type Tarefa } from '../../nucleo/andamento';
 import { comAPessoa } from '../../nucleo/objetivos';
 import { enviar, useEstado } from '../estado';
@@ -106,10 +106,13 @@ export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | '
   const achou = ronda ? novos(ronda).length : 0;
   const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) || (ver === 'miniapps' && !temMiniapps) || ver === 'sozinho' ? 'tarefas' : ver;
   const esperam = useEstado((s) => s.retrato!.objetivos.lista.some((o) => o.estado === 'andando' && comAPessoa(o).length > 0));
+  const abas = useRef<HTMLDivElement>(null);
+  // Em tela estreita as abas rolam, e a aberta precisa estar à vista.
+  useEffect(() => { abas.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [qual]);
   return (
     <section className="previa acompanhar" aria-label="Acompanhar">
       <header>
-        <div role="tablist" aria-label="O que acompanhar">
+        <div role="tablist" aria-label="O que acompanhar" ref={abas}>
           <button role="tab" aria-selected={qual === 'tarefas'} onClick={() => abrir('tarefas')}>Tarefas</button>
           <button role="tab" aria-selected={qual === 'objetivos'} onClick={() => abrir('objetivos')}>Objetivos{esperam && <i className="espera" aria-label="esperando você" />}</button>
           {ronda && <button role="tab" aria-selected={qual === 'ronda'} onClick={() => abrir('ronda')}>Ronda{achou > 0 && <i className="espera" aria-label={achou === 1 ? 'uma coisa nova' : `${achou} coisas novas`} />}</button>}

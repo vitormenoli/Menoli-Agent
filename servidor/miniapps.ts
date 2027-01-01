@@ -4,11 +4,12 @@ import { basename, dirname, extname, join } from 'node:path';
 import type { Deposito } from '../nucleo/deposito';
 import type { PartesDosMiniapps } from '../nucleo/ferramentas/miniapps';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { lerGuardado, MAX_AVISO, MAX_GUARDADO, MAX_PERGUNTA, paginaInteira, PERGUNTAS_POR_HORA, PRAZO_DA_PERGUNTA, sistemaDoMiniapp, tituloDaPagina, type Miniapp } from '../nucleo/miniapps';
+import { lerGuardado, MAX_AVISO, MAX_GUARDADO, MAX_HTML_NA_COPIA, MAX_MINIAPPS, MAX_PERGUNTA, paginaInteira, PERGUNTAS_POR_HORA, PRAZO_DA_PERGUNTA, sistemaDoMiniapp, tituloDaPagina, type Miniapp, type MiniappNaCopia } from '../nucleo/miniapps';
 import { daParaVer } from '../nucleo/previa';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import { ErroProvedor, type Provedor } from '../nucleo/provedores/tipos';
-import type { Config } from '../nucleo/tipos';
+import { normalizar } from '../nucleo/texto';
+import { novoId, type Config } from '../nucleo/tipos';
 import { gravarSeguro } from './arquivoSeguro';
 import { acharPaginas } from './ferramentas/previa';
 import { existe, nomeLivre } from './ferramentas/mexer';
@@ -16,6 +17,8 @@ import type { Lugares } from './lugares';
 import type { Previas } from './previa';
 import { mesmoNome } from './projetos';
 
+/** O backup inteiro tem limite, e as páginas não podem tirar o lugar do resto. */
+const MAX_NA_COPIA = 15_000_000;
 const ID = /^[\w-]{4,60}$/;
 
 /** O que cada miniapp guardou, em um arquivo por miniapp, longe da página: trocar a página não apaga nada. */
@@ -138,6 +141,47 @@ export function miniappsNoDisco(o: { deposito: Deposito; lugares: Lugares; previ
       const f = await open(caminho), { buffer, bytesRead } = await f.read(Buffer.alloc(20_000), 0, 20_000, 0).finally(() => f.close());
       const nome = basename(caminho, extname(caminho));
       return { arquivo: caminho, titulo: tituloDaPagina(buffer.toString('utf8', 0, bytesRead)) || (/^index$/i.test(nome) ? basename(dirname(caminho)) : nome) };
+    },
+  };
+}
+
+/** O que vai e volta no backup. Trocar por um de outro dia nunca escreve por cima de uma página: a de agora fica no lugar, e a do backup ganha outra pasta. */
+export function miniappsNaCopia({ deposito, guardado, escrever }: Pick<PartesDosMiniapps, 'deposito' | 'escrever'> & { guardado: GuardadoDosMiniapps }): { ler(): Promise<MiniappNaCopia[]>; por(l: MiniappNaCopia[], modo: 'juntar' | 'trocar'): Promise<{ novos: number; faltaram: string[] }> } {
+  const pagina = async (arquivo: string): Promise<string> => { const e = await stat(arquivo).catch(() => null); return e?.isFile() && e.size <= 4 * MAX_HTML_NA_COPIA ? readFile(arquivo, 'utf8').catch(() => '') : ''; };
+  return {
+    ler: async () => {
+      const l: MiniappNaCopia[] = [];
+      let cabe = MAX_NA_COPIA;
+      for (const m of deposito.ler().miniapps) {
+        const html = await pagina(m.arquivo), dados = JSON.stringify(guardado.ler(m.id));
+        if (!html.trim() || html.length > MAX_HTML_NA_COPIA || (cabe -= html.length + dados.length) < 0) continue;
+        l.push({ nome: m.nome, icone: m.icone, criadoEm: m.criadoEm, html, guardado: dados });
+      }
+      return l;
+    },
+    por: async (l, modo) => {
+      const faltaram: string[] = [], ficam = new Set<string>();
+      let novos = 0;
+      for (const x of l) {
+        const tem = deposito.ler().miniapps.find((m) => normalizar(m.nome) === normalizar(x.nome));
+        if (tem) ficam.add(tem.id);
+        if (tem && modo === 'juntar') continue;
+        try {
+          let id = tem?.id;
+          if (!tem || await pagina(tem.arquivo) !== x.html) {
+            const { arquivo } = await escrever(x.nome, x.html);
+            id = tem?.id ?? novoId();
+            const novo: Miniapp = { ...(tem ?? { id, criadoEm: x.criadoEm }), nome: x.nome, icone: x.icone, arquivo };
+            deposito.mudar((d) => { d.miniapps = tem ? d.miniapps.map((m) => (m.id === id ? novo : m)) : [...d.miniapps, novo].slice(-MAX_MINIAPPS); });
+          }
+          guardado.gravar(id!, lerGuardado(x.guardado) ?? {});
+          ficam.add(id!);
+          novos++;
+        } catch { faltaram.push(x.nome); }
+      }
+      // Trocar deixa a lista como no dia do backup. As páginas que saem dela continuam na pasta.
+      if (modo === 'trocar') deposito.mudar((d) => { for (const m of d.miniapps) if (!ficam.has(m.id)) guardado.apagar(m.id); d.miniapps = d.miniapps.filter((m) => ficam.has(m.id)); });
+      return { novos, faltaram };
     },
   };
 }

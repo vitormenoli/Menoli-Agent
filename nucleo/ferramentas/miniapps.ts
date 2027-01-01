@@ -76,7 +76,7 @@ export function ferramentasDeMiniapps(p: PartesDosMiniapps): Ferramenta[] {
       },
     },
     {
-      nome: 'miniapp', titulo: 'Miniapps', grupo: 'arquivos', nivel: 'livre', autonoma: 'sem-externo',
+      nome: 'miniapp', titulo: 'Miniapps', grupo: 'dia', nivel: 'livre', autonoma: 'sem-externo',
       descricao: 'Os miniapps que a pessoa já tem: lista com o arquivo de cada um, abre, lê o que ela guardou em um deles, muda o nome ou tira da lista.',
       parametros: esquema({
         fazer: { type: 'string', description: 'O que fazer', enum: [...COM] },

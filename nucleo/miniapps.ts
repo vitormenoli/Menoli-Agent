@@ -34,6 +34,16 @@ export function iconeDe(v: unknown): string {
   return primeiro && primeiro.segment.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(primeiro.segment) ? primeiro.segment : '';
 }
 
+/** Como ele vai no backup: a página e o que ela guardou. As permissões ficam de fora, e a pessoa deixa de novo. */
+export interface MiniappNaCopia { nome: string; icone: string; criadoEm: string; html: string; guardado: string }
+/** Uma página maior que isso não vai no backup. */
+export const MAX_HTML_NA_COPIA = 1_000_000;
+export const miniappsDaCopia = (v: unknown): MiniappNaCopia[] => (Array.isArray(v) ? v as unknown[] : []).slice(0, MAX_MINIAPPS).flatMap((x): MiniappNaCopia[] => {
+  const m = (x ?? {}) as Record<string, unknown>, nome = nomeDoMiniapp(m.nome);
+  if (!nome || typeof m.html !== 'string' || !m.html.trim() || m.html.length > MAX_HTML_NA_COPIA) return [];
+  return [{ nome, icone: iconeDe(m.icone), criadoEm: typeof m.criadoEm === 'string' && m.criadoEm.length <= 40 && !Number.isNaN(Date.parse(m.criadoEm)) ? m.criadoEm : new Date(0).toISOString(), html: m.html, guardado: JSON.stringify(lerGuardado(m.guardado) ?? {}) }];
+});
+
 export function miniappsDoDisco(v: unknown): Miniapp[] {
   const saida: Miniapp[] = [];
   for (const x of (Array.isArray(v) ? v : []) as Array<Partial<Miniapp> | null>) {

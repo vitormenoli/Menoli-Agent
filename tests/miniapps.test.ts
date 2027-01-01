@@ -14,7 +14,8 @@ import { iconeDe, interpretarMiniapp, lerGuardado, MAX_GUARDADO, miniappsDoDisco
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import { Lugares } from '../servidor/lugares';
-import { espiaoDoMiniapp, GuardadoDosMiniapps, miniappDoArquivo, miniappsNoDisco, PedidosDosMiniapps } from '../servidor/miniapps';
+import { Copias } from '../servidor/copias';
+import { espiaoDoMiniapp, GuardadoDosMiniapps, miniappDoArquivo, miniappsNaCopia, miniappsNoDisco, PedidosDosMiniapps } from '../servidor/miniapps';
 import { Previas } from '../servidor/previa';
 
 const app = (nome: string, x: Partial<Miniapp> = {}): Miniapp => ({ id: `id-${nome.toLowerCase().replace(/[^a-z]/g, '')}`, nome, icone: '', arquivo: `/x/${nome}/index.html`, criadoEm: '2027-01-01T12:00:00.000Z', ...x });
@@ -184,6 +185,39 @@ describe('no disco', () => {
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { acessoArquivos: 'pastas', pastasBusca: [so] }); });
     await fazer('criar_miniapp', { nome: 'Placar', html: '<b>1</b>' });
     expect(deposito.ler().miniapps[0]!.arquivo).toBe(join(so, 'Miniapps', 'Placar', 'index.html'));
+  });
+  it('vai e volta no backup, com o que guardou e sem as permissões', async () => {
+    await fazer('criar_miniapp', { nome: 'Água', icone: '💧', html: '<h1>Oi</h1>' });
+    const m = deposito.ler().miniapps[0]!;
+    deposito.mudar((d) => { d.miniapps = d.miniapps.map((x) => ({ ...x, ia: true as const, internet: true as const })); });
+    guardado.gravar(m.id, { copos: '5' });
+    const partes = miniappsNoDisco({ deposito, lugares: new Lugares(casa, [], false), previas, guardado, criados: () => [], lixeira: async () => undefined, emitir: () => undefined });
+    const mini = miniappsNaCopia({ ...partes, guardado });
+    const copias = new Copias({ pasta: join(casa, 'dados', 'copias'), deposito, versao: '1', mudou: () => undefined, conferir: async (c) => c, mudarPasta: async () => undefined, miniapps: mini });
+    const { copia } = await copias.fazer();
+    expect(copia.contagem.miniapps).toBe(1);
+    const texto = await copias.baixar(copia.nome);
+    expect(texto).not.toMatch(/"(?:ia|internet)": true/);
+
+    // Mudou depois: trocar traz o do dia, em outra pasta, e a página de agora fica onde está.
+    writeFileSync(m.arquivo, '<h1>Novo</h1>'); guardado.gravar(m.id, { copos: '9' });
+    await fazer('criar_miniapp', { nome: 'Placar', html: '<b>1</b>' });
+    expect(await copias.voltar(copia.nome, 'juntar')).toContain('Já tenho tudo');
+    expect(guardado.ler(m.id)).toEqual({ copos: '9' });
+    await copias.voltar(copia.nome, 'trocar');
+    const [agora, ...resto] = deposito.ler().miniapps;
+    expect([resto, guardado.ler(agora!.id), readFileSync(agora!.arquivo, 'utf8').includes('Oi'), readFileSync(m.arquivo, 'utf8')]).toEqual([[], { copos: '5' }, true, '<h1>Novo</h1>']);
+
+    // Em outro PC, a partir do arquivo: chega sem poder usar a IA nem a internet.
+    deposito.mudar((d) => { d.miniapps = []; });
+    expect(await copias.voltarDeArquivo(texto, 'juntar')).toContain('Juntei 1 item');
+    const [novo] = deposito.ler().miniapps;
+    expect([novo!.nome, novo!.icone, novo!.ia, novo!.internet, guardado.ler(novo!.id)]).toEqual(['Água', '💧', undefined, undefined, { copos: '5' }]);
+  });
+  it('conta qual miniapp do backup não deu para trazer', async () => {
+    const mini = miniappsNaCopia({ deposito, guardado, escrever: async () => { throw new Error('sem acesso'); } });
+    expect(await mini.por([{ nome: 'Água', icone: '', criadoEm: '2027-01-01T00:00:00Z', html: '<b>1</b>', guardado: '{}' }], 'juntar')).toEqual({ novos: 0, faltaram: ['Água'] });
+    expect(deposito.ler().miniapps).toEqual([]);
   });
   it('o guardado volta depois de fechar o app, e um id estranho não vira caminho', () => {
     guardado.gravar('abcd1234', { a: '1' });

@@ -172,7 +172,7 @@ import { criarProvedor } from './provedores/criar';
 import { textoDoAviso } from '../nucleo/limites';
 import { ferramentasDeLimites } from '../nucleo/ferramentas/limites';
 import { LimitesDoPc, type LigacoesDosLimites } from './limites';
-import { GuardadoDosMiniapps, miniappDoArquivo, miniappsNoDisco, PedidosDosMiniapps } from './miniapps';
+import { GuardadoDosMiniapps, miniappDoArquivo, miniappsNaCopia, miniappsNoDisco, PedidosDosMiniapps } from './miniapps';
 import { ferramentasDeMiniapps } from '../nucleo/ferramentas/miniapps';
 import { Previas } from './previa';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
@@ -617,9 +617,11 @@ export class Aplicativo {
     });
     this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null) });
     const vista = new ListaVista();
+    const miniapps = miniappsNoDisco({ deposito, lugares, previas: this.previas, guardado: this.guardado, lixeira: paraLixeira, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) });
     this.copias = new Copias({
       pasta: join(o.pastaDados, 'copias'), deposito, versao: o.versao, mudou: () => this.agendarRetrato(),
       conferir: (c) => lugares.paraLiberar(c, false), mudarPasta: (pasta) => this.configurar({ copias: { pasta } }),
+      miniapps: miniappsNaCopia({ ...miniapps, guardado: this.guardado }),
     });
     const aoCopiar = (t: string) => { if (deposito.ler().config.guardarCopiados) this.copiados.guardar(t, new Date()); };
     this.vigiaDeCopia = o.areaDeCopia?.vigia(aoCopiar) ?? new VigiaDeCopia(aoCopiar);
@@ -708,7 +710,7 @@ export class Aplicativo {
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer,
       ...(o.nuvem ? [ferramentaDeEntregar({ lugares, criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) })] : []),
-      ...ferramentasDeMiniapps(miniappsNoDisco({ deposito, lugares, previas: this.previas, guardado: this.guardado, lixeira: paraLixeira, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) })),
+      ...ferramentasDeMiniapps(miniapps),
       ...ferramentasDePrevia({ previas: this.previas, lugares, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), minhas: () => [this.porta, PORTA_DO_ELO], nuvem: o.nuvem === true }), ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler(), async () => { const g = await this.gravador.parar(); return g && resultadoDoGravado(g); }),
       ...ferramentasDeCopiados({ copiados: this.copiados, existe: this.vigiaDeCopia.existe, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'memoria' }), copiar: o.areaDeCopia?.copiar ?? copiar }),
       ...ferramentasDeDiario({

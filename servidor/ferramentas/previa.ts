@@ -19,8 +19,10 @@ export function acharPaginas({ lugares, criados }: { lugares: Lugares; criados: 
     const dela = pasta && !isAbsolute(pedido) ? await aqui(join(pasta, pedido || 'index.html'), acesso).catch(() => null) : null;
     if (dela) return dela;
     if (/[\\/]/.test(pedido)) { const c = await aqui(pedido, acesso); if (c) return c; }
+    // Quem disse o nome do arquivo quer aquele, e não outro parecido que eu criei.
+    const nome = extname(pedido) && !/[\\/]/.test(pedido) ? pedido.toLowerCase() : '';
     for (const c of criados(pedido)) {
-      if (!daParaVer(c)) continue;
+      if (!daParaVer(c) || (nome && basename(c).toLowerCase() !== nome)) continue;
       const vale = await aqui(c, acesso).catch(() => null);
       if (vale) return vale;
     }
