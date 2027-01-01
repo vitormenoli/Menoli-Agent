@@ -23,7 +23,7 @@ export function tirarDaFila(id: number): NaFila | undefined {
 }
 
 /** Quando ele é interrompido ou algo dá errado, o resto espera a pessoa decidir. */
-export function pararFila(porque: 'interrompido' | 'erro'): void { if (ler().fila.length) mudar({ filaParada: porque }); }
+export function pararFila(porque: 'interrompido' | 'erro' | 'outra'): void { if (ler().fila.length) mudar({ filaParada: porque }); }
 
 /** Manda o próximo quando ele termina: nada rodando, nenhum cartão aberto e a voz já calada. */
 export function cuidarDaFila(mandar: (x: NaFila) => void): () => void {

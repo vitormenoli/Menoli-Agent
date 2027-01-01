@@ -33,7 +33,10 @@ export function pedaco(falas: readonly string[], sobre: string): string | null {
   return `${de ? '[…]\n\n' : ''}${falas.slice(de, ate).join('\n\n')}${ate < falas.length ? '\n\n[…]' : ''}`;
 }
 
-export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: string) => void): Ferramenta[] {
+/** As conversas da janela que continuam em segundo plano. `trazer` é falso quando ela não está lá. */
+export interface Atras { trazer(id: string): boolean; tirar(id: string): void }
+
+export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: string) => void, atras?: Atras): Ferramenta[] {
   /** A conversa de quem pediu: a da janela, ou a de um terminal. */
   const daqui = (c?: { conversas?: Conversas }) => (c?.conversas ?? conversas).aberta;
   /** Pelo código, ou pelas palavras quando só uma combina de verdade. */
@@ -102,6 +105,7 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       executar: async (a, ctx) => {
         const r = await achar(a, ctx.agora(), ctx);
         if (r.id === daqui(ctx)?.id) return { texto: 'Já estamos nessa conversa.' };
+        if (ctx.conversas === conversas && atras?.trazer(r.id)) return { texto: `Abrindo "${r.titulo}".`, resumo: r.titulo };
         const c = await trocar(ctx, r.id);
         if (!c) throw new ErroFerramenta('Não consegui abrir essa conversa.');
         return { texto: `Voltei para "${c.titulo}", de ${quandoFoiDita(c.mudadaEm, ctx.agora())}. Pode continuar.`, resumo: c.titulo };
@@ -154,6 +158,8 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
       executar: async (a, ctx) => {
         const r = await desta(a, ctx);
         const agora = r.id === daqui(ctx)?.id;
+        // Trabalhando, ela gravaria de novo no fim.
+        atras?.tirar(r.id);
         const voltar = await conversas.apagar(r.id);
         if (!voltar) throw new ErroFerramenta('Não achei mais essa conversa.');
         if (agora) await ctx.trocarConversa?.(null);

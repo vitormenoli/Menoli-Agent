@@ -94,7 +94,7 @@ interface Estado {
   buscaDeConversas: string | null;
   /** O que a pessoa escreveu enquanto ele trabalhava. Parada, espera ela decidir. */
   fila: NaFila[];
-  filaParada: '' | 'interrompido' | 'erro';
+  filaParada: '' | 'interrompido' | 'erro' | 'outra';
   /** O que o @ achou no PC, com a busca que trouxe. */
   nomes: { busca: string; itens: Achado[] } | null;
   /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
@@ -184,6 +184,7 @@ export function continuarDaqui(f: Fala): void {
 }
 
 const doAgente = (nome: string, texto: string): string => `Relatório do agente ${nome}:\n\n${texto}`;
+const deTras = (p: PedidoConfirmacao): boolean => p.agente !== undefined || p.conversa !== undefined;
 const GUARDADA = 'guardada-';
 const REABERTA = /^guardada-\d+-/;
 let reabertas = 0;
@@ -202,6 +203,13 @@ function reabrir(guardadas: FalaGuardada[]): Pick<Estado, 'falas' | 'fontes' | '
     return [{ id, de: f.de, texto: agente ? doAgente(agente, f.texto) : f.texto, pronta: true, ...(f.por ? { por: f.por } : {}), ...(faltou ? { faltou } : {}) }];
   });
   return { ...LIMPA, falas, fontes, etapas };
+}
+
+/** O pedido que ainda está no meio não está na conversa guardada: entra com o mesmo nome, e o resto do texto continua nele. */
+function comAndamento<T extends Pick<Estado, 'falas'>>(s: T, a: Extract<DoServidor, { tipo: 'conversa_aberta' }>['andando']): T {
+  if (!a) return s;
+  const resposta: Fala[] = a.texto || a.pronta ? [{ id: a.id, de: 'assistente', texto: a.texto, pronta: a.pronta === true, ...(a.erro ? { erro: true } : {}) }] : [];
+  return { ...s, falas: [...s.falas, { id: `${a.id}v`, de: 'voce', texto: a.voce, pronta: true }, ...resposta] };
 }
 
 /** Na conversa ao vivo o texto chega aos pedaços, dos dois lados. */
@@ -224,8 +232,9 @@ export function receber(m: DoServidor): void {
     case 'legenda': return mudar({ textoDaLegenda: { falas: m.falas, parcial: m.parcial, original: m.original } });
     case 'texto_da_reuniao': return mudar({ textoDaReuniao: m.texto });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });
-    case 'conversa_limpa': return mudar(LIMPA);
-    case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(reabrir(m.falas));
+    // O que esperava na fila era para a conversa que foi para trás.
+    case 'conversa_limpa': return mudar((s) => ({ ...LIMPA, ...(m.fundo && s.fila.length ? { filaParada: 'outra' as const } : {}) }));
+    case 'conversa_aberta': return m.inicio && ler().falas.length ? undefined : mudar(comAndamento(reabrir(m.falas), m.andando));
     case 'diferencas': return mudar({ mudancas: { id: m.id, arquivos: m.arquivos } });
     case 'nomes': return mudar({ nomes: { busca: m.busca, itens: m.itens } });
     case 'conversas': return mudar({ conversas: { busca: m.busca, projeto: m.projeto, itens: m.itens, total: m.total, atual: m.atual } });
@@ -284,8 +293,8 @@ export function receber(m: DoServidor): void {
     case 'calado': return mudar((s) => ({ falas: s.falas.filter((f) => f.id !== `${m.id}v` && f.id !== m.id) }));
     case 'confirmacao': return mudar(({ confirmacao: agora, esperando }) => {
       if (!agora) return { confirmacao: m.pedido };
-      // O que a pessoa acabou de pedir passa na frente dos agentes.
-      return agora.agente && !m.pedido.agente ? { confirmacao: m.pedido, esperando: [agora, ...esperando] } : { esperando: [...esperando, m.pedido] };
+      // O que a pessoa acabou de pedir passa na frente dos agentes e das outras conversas.
+      return deTras(agora) && !deTras(m.pedido) ? { confirmacao: m.pedido, esperando: [agora, ...esperando] } : { esperando: [...esperando, m.pedido] };
     });
     case 'confirmacao_fim': return mudar(({ confirmacao: agora, esperando }) => {
       const resto = esperando.filter((p) => p.id !== m.id);
