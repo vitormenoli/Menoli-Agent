@@ -442,6 +442,7 @@ describe('a própria voz dele, que volta pela caixa de som', () => {
 describe('barulho enquanto ele fala', () => {
   const montar = () => {
     vi.useFakeTimers();
+    (controle as unknown as { eco: number }).eco = 0;
     const c = controle as unknown as { daEscuta(m: DaEscuta): void; ajustarDetector(f: boolean): void; falante: { readonly podePausar: boolean; readonly falando: boolean; pausar(): void; abaixar(): void; retomar(): void; calar(): void; dito: string } };
     c.ajustarDetector(true);
     vi.spyOn(c.falante, 'podePausar', 'get').mockReturnValue(true);
@@ -468,6 +469,27 @@ describe('barulho enquanto ele fala', () => {
     eco(); eco(); eco();
     expect(feito.filter((x) => x === 'pausar')).toHaveLength(1);
     expect(feito.filter((x) => x === 'abaixar')).toHaveLength(2);
+  });
+  it('quem já ouviu a si mesmo não para mais nas respostas seguintes, até o eco sumir', () => {
+    const { c, feito } = montar();
+    const resposta = (comEco: boolean) => {
+      c.ajustarDetector(true);
+      vi.advanceTimersByTime(1000);
+      c.daEscuta({ tipo: 'comecou' });
+      vi.advanceTimersByTime(4000);
+      c.daEscuta(comEco ? { tipo: 'fala', texto: 'três arquivos que usam o endereço antigo', volume: 0.1, ms: 1 } as DaEscuta : { tipo: 'descartada' });
+      c.ajustarDetector(false);
+      return feito.splice(0).filter((x) => x === 'pausar').length;
+    };
+    expect([resposta(true), resposta(true), resposta(true)]).toEqual([1, 0, 0]);
+    // Com o eco conhecido, uma frase de verdade continua parando a fala.
+    c.ajustarDetector(true);
+    c.daEscuta({ tipo: 'comecou' });
+    c.daEscuta({ tipo: 'fala', texto: 'espera, não é essa pasta que eu falei', volume: 0.1, ms: 1 } as DaEscuta);
+    expect(feito.splice(0)).toContain('calar');
+    c.ajustarDetector(false);
+    // Pôs o fone: três respostas limpas e o som sozinho volta a valer.
+    expect([resposta(false), resposta(false), resposta(false), resposta(false)]).toEqual([0, 0, 0, 1]);
   });
   it('depois dos alarmes, a fala de verdade ainda interrompe', () => {
     const { c, feito } = montar();

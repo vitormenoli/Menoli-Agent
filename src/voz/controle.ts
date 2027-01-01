@@ -39,6 +39,12 @@ const FIM_DO_ECO_MS = 300;
 const BAIXO = 0.15;
 /** Com a própria voz voltando pelo microfone, o som sozinho deixa de valer: só as palavras param a fala. */
 const MUITOS_ALARMES = 2;
+/** Quem ouve a si mesmo na caixa de som vai ouvir também na próxima resposta. Só depois de tantas limpas o som sozinho volta a valer. */
+const RESPOSTAS_LIMPAS = 3;
+/** Uma resposta mais curta que isto não prova que o eco acabou. */
+const FALA_QUE_PROVA_MS = 4000;
+const ONDE_FICA_O_ECO = 'menoli-eco';
+const ecoGuardado = (): number => { try { return Math.min(RESPOSTAS_LIMPAS, Number(localStorage.getItem(ONDE_FICA_O_ECO)) || 0); } catch { return 0; } };
 
 const MUTADO = 'O microfone está mutado. Clique no botão dele para eu voltar a ouvir.';
 export const reconhecedor = (): ConstrutorReconhecimento | undefined => window.SpeechRecognition ?? window.webkitSpeechRecognition;
@@ -83,6 +89,10 @@ export class ControleDeVoz {
   private relogioPausa = 0;
   /** Sons que não eram ninguém falando com ele, nesta resposta. */
   private alarmes = 0;
+  /** Quantas respostas limpas faltam para esquecer que a voz dele volta pelo microfone. */
+  private eco = ecoGuardado();
+  private ecoAgora = false;
+  private falaDesde = 0;
   private leitura: Leitura | null = null;
   private lendo = false;
   /** Chegou do servidor e espera a resposta dele, para uma não calar a outra. */
@@ -530,10 +540,24 @@ export class ControleDeVoz {
   }
 
   private ajustarDetector(falando: boolean): void {
-    this.alarmes = 0;
+    if (falando) { this.ecoAgora = false; this.falaDesde = Date.now(); }
+    else if (this.eco && !this.ecoAgora && this.falaDesde && Date.now() - this.falaDesde >= FALA_QUE_PROVA_MS) this.lembrarEco(this.eco - 1);
+    this.alarmes = this.eco ? MUITOS_ALARMES : 0;
     if (!this.detector) return;
     this.detector.silencioMs = falando ? 550 : 800;
     this.detector.exigencia = 1;
+  }
+
+  private lembrarEco(faltam: number): void {
+    if (faltam === this.eco) return;
+    this.eco = faltam;
+    try { localStorage.setItem(ONDE_FICA_O_ECO, String(faltam)); } catch { /* sem onde guardar, vale até fechar */ }
+  }
+  /** Uma ou duas palavras iguais podem ser da pessoa. */
+  private ouviuASiMesmo(limpo: string, dito: string): void {
+    if (limpo.split(/\s+/).length < 3 || !ehEco(limpo, dito)) return;
+    this.ecoAgora = true;
+    this.lembrarEco(RESPOSTAS_LIMPAS);
   }
 
   private mostrarOuvido(texto: string): void {
@@ -574,7 +598,7 @@ export class ControleDeVoz {
   private ouvidoNaFala(limpo: string, final: boolean, volume: number, continua: boolean): void {
     if (this.lendo && this.ordemOuvida(limpo, final)) return;
     const d = decidirInterrupcao({ ouvido: limpo, dito: this.falante.dito, nome: this.nome, grafias: this.cfg()?.grafias ?? [], modo: this.cfg()?.interromper ?? 'fala', baixo: this.volumeNormal > 0 && volume > 0 && volume < this.volumeNormal * BAIXO, agora: new Date() });
-    if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
+    if (d === 'ignorar') { if (final) { this.ouviuASiMesmo(limpo, this.falante.dito); this.mostrarOuvido(limpo); this.continuarFala(); } return; }
     if (!final) return this.pararUmPouco(3000);
     clearTimeout(this.relogioPausa);
     const { resto: pedido } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
@@ -621,7 +645,7 @@ export class ControleDeVoz {
       if (final && pedeSegundoPlano(resto)) this.falante.calar(); else if (pedeSilencio(limpo)) this.interromper(); else this.cortarFala();
       if (!final) { this.abrirJanela(); return; }
     }
-    if (!this.falante.falando && this.ehMinhaVoz(limpo, chamou, volume)) { if (final) { this.mostrarOuvido(limpo); if (!continua) this.vozParou(); } return; }
+    if (!this.falante.falando && this.ehMinhaVoz(limpo, chamou, volume)) { if (final) { this.ouviuASiMesmo(limpo, this.acabou.dito); this.mostrarOuvido(limpo); if (!continua) this.vozParou(); } return; }
     // Gravando ou lendo o roteiro, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
     const aberta = this.montando !== '' || (Date.now() < this.abertoAte && !(noVideo && this.abertaSozinha));
     // Sem o nome, só "marca aí" é com ele.
