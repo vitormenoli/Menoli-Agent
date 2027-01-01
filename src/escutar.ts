@@ -42,10 +42,10 @@ async function escutar(p: PedidoDeEscuta): Promise<void> {
     const duracao = await entrada.getDurationFromMetadata() ?? await entrada.computeDuration(), medidas = { duracao, largura: video ? await video.getDisplayWidth() : 0, altura: video ? await video.getDisplayHeight() : 0 };
     if (video && !await video.canDecode()) throw new ErroMidia('A imagem desse vídeo está em um formato que eu não abro. Converta para MP4 e tente de novo.');
     if (!faixa) return responder({ ...medidas, semSom: 'Ele não tem som.' });
-    if (!await faixa.canDecode()) { if (p.soMedir) return responder({ ...medidas, semSom: 'O som está em um formato que eu não abro.' }); throw new ErroMidia('O som desse vídeo está em um formato que eu não abro. Converta para MP4 e tente de novo.'); }
+    if (!await faixa.canDecode()) { if (p.soMedir) return responder({ ...medidas, semSom: 'O som está em um formato que eu não abro.' }); throw new ErroMidia('O som dele está em um formato que eu não abro. Converta para MP4, ou para MP3 se for só som, e tente de novo.'); }
     if (p.soMedir) return responder({ ...medidas, semSom: '' });
     const fim = Math.min(duracao, p.fim || Infinity), total = Math.max(0.1, fim - p.inicio);
-    if (total > MAX_VIDEO_S) throw new ErroMidia(`Esse vídeo passa de ${MAX_VIDEO_S / 3600} horas. Me diga um trecho, como "de 1:03:20 a 1:04:10", ou divida ele antes.`);
+    if (total > MAX_VIDEO_S) throw new ErroMidia(`Ele passa de ${MAX_VIDEO_S / 3600} horas. Me diga um trecho, como "de 1:03:20 a 1:04:10", ou divida ele antes.`);
     let afinador: Afinador | undefined, taxa = 0, escrito = 0, indo: Promise<void> = Promise.resolve();
     const mandar = async (som: Int16Array<ArrayBuffer>, acabou: boolean, ate: number): Promise<void> => {
       // Um pedaço na escuta e outro sendo lido: nunca mais do que isso na memória.

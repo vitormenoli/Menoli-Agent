@@ -62,7 +62,7 @@ describe('a fala de um vídeo no Estúdio', () => {
     expect((await pronto()).t.agora).toContain('Os capítulos não saíram');
   });
   it('sem IA ou com ela caída, a legenda sai do mesmo jeito e ele diz o que faltou', async () => {
-    nova({ daFala: { textos: () => null, traduzir: () => null, procurar: () => null } });
+    nova({ daFala: { notas: () => null, textos: () => null, traduzir: () => null, procurar: () => null } });
     const sem = await pronto({ idiomas: ['en'] });
     expect(sem.t.agora).toContain('Sem uma IA ligada eu não traduzo para inglês. Saiu só a legenda');
     expect(arquivos()).toEqual(['live de quinta.srt']);

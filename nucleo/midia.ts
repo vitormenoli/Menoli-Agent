@@ -26,6 +26,7 @@ export interface Foto { nome: string; mini: string; /** Um print ou vídeo que e
 export const IMAGENS = '.png .jpg .jpeg .webp .gif .bmp .avif'.split(' ');
 export const VIDEOS = '.mp4 .m4v .mov .mkv .webm'.split(' ');
 export const SONS = '.mp3 .wav .m4a .aac .ogg .opus .flac'.split(' ');
+export const ehSom = (nome: string): boolean => SONS.some((s) => nome.toLowerCase().endsWith(s));
 
 /** Cada folha junta quatro momentos do vídeo, para caber mais em menos imagens. */
 export const POR_FOLHA = 4;

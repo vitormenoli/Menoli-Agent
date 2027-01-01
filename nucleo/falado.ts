@@ -1,6 +1,7 @@
 import type { Frase } from './cortes';
 import { relogio } from './midia';
 import { emDuas, hora } from './narracao';
+import type { Notas } from './notas';
 import type { Ouvida } from './ouvidas';
 import { perguntarIa } from './perguntarIa';
 import type { Provedor } from './provedores/tipos';
@@ -8,7 +9,8 @@ import { emPartes } from './reuniao';
 import { limparPontas, normalizar, semGentileza, semMarcas } from './texto';
 
 /** O que foi dito em um vídeo vira legenda, capítulos e os textos para publicar, ou diz em que parte se falou de alguma coisa. */
-export type FazerComAFala = 'publicar' | 'legenda' | 'achar';
+export type FazerComAFala = 'publicar' | 'legenda' | 'achar' | 'notas';
+export const lerFazer = (v: unknown): FazerComAFala => (v === 'legenda' || v === 'achar' || v === 'notas' ? v : 'publicar');
 export interface PedidoDeFala {
   fazer: FazerComAFala;
   /** Vazio só para achar: procura em tudo o que ele já ouviu. */
@@ -22,7 +24,7 @@ export interface Capitulo { de: number; titulo: string }
 /** O que vai para a página do vídeo. */
 export interface Textos { titulos: string[]; descricao: string; capitulos: Capitulo[]; hashtags: string[]; marcadores: string[]; comentario: string }
 export interface Achada { de: number; texto: string; /** De que vídeo, quando a procura é em todos. */ onde?: string }
-export interface FalaPronta { fazer: FazerComAFala; nome: string; procura?: string; /** O vídeo, pelo endereço, para dar para cortar uma parte achada. */ video?: string; textos?: Textos; achadas?: Achada[]; arquivos: Array<{ id: string; nome: string }> }
+export interface FalaPronta { fazer: FazerComAFala; nome: string; procura?: string; /** O vídeo, pelo endereço, para dar para cortar uma parte achada. */ video?: string; textos?: Textos; achadas?: Achada[]; notas?: Notas; /** O que foi dito, quando é curto o bastante para mostrar inteiro. */ dito?: string; /** Em que pasta ficou. */ pasta?: 'Vídeos' | 'Músicas'; arquivos: Array<{ id: string; nome: string }> }
 
 export const IDIOMAS: ReadonlyArray<readonly [codigo: string, nome: string]> = [['en', 'inglês'], ['es', 'espanhol'], ['fr', 'francês'], ['it', 'italiano'], ['de', 'alemão'], ['ja', 'japonês'], ['ko', 'coreano'], ['zh', 'chinês'], ['ru', 'russo'], ['ar', 'árabe'], ['hi', 'hindi'], ['pt', 'português']];
 export const MAX_IDIOMAS = 3;

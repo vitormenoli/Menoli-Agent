@@ -1,6 +1,6 @@
 import { extname } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { VIDEOS } from '../nucleo/midia';
+import { ehSom, VIDEOS } from '../nucleo/midia';
 import { acharMidia } from './acharMidia';
 import type { Acesso, Lugares } from './lugares';
 import { doMaisNovo, passear, type Achado } from './passear';
@@ -10,18 +10,27 @@ const ehVideo = (nome: string): boolean => VIDEOS.includes(extname(nome).toLower
 const naoEhCorte = (nome: string): boolean => !/^Corte \d{4}-\d{2}-\d{2} /.test(nome);
 const NO_MENU = 60;
 
-/** Os vídeos da pessoa, de onde saem os cortes. */
+/** O que o próprio Menoli gravou não é uma gravação da pessoa. */
+const naoEhNosso = (nome: string): boolean => !/^(?:Narração|Música|Efeito) \d{4}-\d{2}-\d{2} /.test(nome);
+
+/** Os vídeos e as gravações da pessoa, de onde saem os cortes, as legendas e as notas. */
 export class VideosDoPc {
   constructor(private readonly lugares: Lugares) {}
 
-  async listar(acesso: Acesso): Promise<Achado[]> { return doMaisNovo(await passear(this.lugares, acesso, [['Vídeos', 3], ['Downloads', 2], ['Área de Trabalho', 1]], (nome) => ehVideo(nome) && naoEhCorte(nome)), NO_MENU); }
+  async listar(acesso: Acesso): Promise<Achado[]> {
+    const videos = await passear(this.lugares, acesso, [['Vídeos', 3], ['Downloads', 2], ['Área de Trabalho', 1]], (nome) => ehVideo(nome) && naoEhCorte(nome));
+    // O gravador do Windows guarda em Documentos. Em Músicas ficam as músicas, e ninguém quer a letra delas em uma lista de reuniões.
+    const sons = await passear(this.lugares, acesso, [['Downloads', 2], ['Área de Trabalho', 1], ['Documentos', 2], ['Vídeos', 2]], (nome) => ehSom(nome) && naoEhNosso(nome));
+    return doMaisNovo([...videos, ...sons], NO_MENU);
+  }
 
   /** O que já foi ouvido continua valendo só para o que ele ainda pode abrir. */
   async pode(caminho: string, acesso: Acesso): Promise<boolean> { return this.lugares.conferir(caminho, acesso).then((r) => r.existe, () => false); }
 
-  async achar(dito: string, acesso: Acesso): Promise<string> {
-    const caminho = await acharMidia(this.lugares, dito, acesso, { serve: naoEhCorte });
-    if (!ehVideo(caminho)) throw new ErroFerramenta('Esse arquivo só tem som, e isto eu faço com um vídeo.');
+  /** `som`: também serve um arquivo que só tem som. */
+  async achar(dito: string, acesso: Acesso, som = false): Promise<string> {
+    const caminho = await acharMidia(this.lugares, dito, acesso, { serve: (nome) => naoEhCorte(nome) && naoEhNosso(nome), som });
+    if (!som && !ehVideo(caminho)) throw new ErroFerramenta('Esse arquivo só tem som, e isto eu faço com um vídeo.');
     return caminho;
   }
 }
