@@ -12,7 +12,7 @@ import type { Passo } from '../nucleo/provedores/tipos';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentasDeCodigo, lerPeriodoDosArquivos, padraoParaRegex } from '../servidor/ferramentas/codigo';
 import type { Administrador } from '../servidor/administrador';
-import { ferramentasDeTerminal } from '../servidor/ferramentas/terminal';
+import { ferramentasDeTerminal, temEComercial } from '../servidor/ferramentas/terminal';
 import { soPermitido } from '../nucleo/ferramentas/ajustes';
 import { Lugares } from '../servidor/lugares';
 import { limparSaida, montar, Saida, Terminal } from '../servidor/terminal';
@@ -51,6 +51,22 @@ const fazer = async (nome: string, args: Record<string, unknown>): Promise<Resul
   return f.executar(v.args, { deposito, agora: () => new Date(), sinal: corte.signal, origem: 'ia', pedido: '', conversa: 0 } as never);
 };
 const site = () => join(casa, 'Documents', 'site');
+
+/** O PowerShell do Windows recusa os primeiros e aceita os outros: conferido com o leitor dele mesmo. */
+const RECUSADOS = ['cd site && npm test', 'npm test||echo falhou', 'git commit -m "a && b" && git push', "echo 'it''s' && dir", 'echo a#b && dir', 'echo "x`"" && dir', '# primeiro\ndir && dir', 'echo “oi” && dir', 'cmd --% /c a && b'];
+const ACEITOS = ['npm test; if ($?) { npm run build }', 'git commit -m "a && b"', "echo 'a || b'", 'cmd /c "npm run a && npm run b"', 'dir # um && dois', '<# a && b #> dir', 'echo "x`" && y"', 'echo `&`&', "@'\na && b\n'@", '@"\na || b\n"@', 'echo “a && b”', 'dir | sort'];
+
+describe('o && no PowerShell do Windows', () => {
+  it.each(RECUSADOS)('recusa: %s', (x) => expect(temEComercial(x)).toBe(true));
+  it.each(ACEITOS)('deixa passar: %s', (x) => expect(temEComercial(x)).toBe(false));
+
+  it.runIf(WINDOWS)('fala com a IA antes do cartão, e o cmd continua aceitando', async () => {
+    const f = registro.obter('rodar_comando')!;
+    await expect(f.detalhe!({ comando: 'cd site && npm test' }, deposito.ler().config)).rejects.toThrow('não aceita &&');
+    await expect(fazer('rodar_comando', { comando: 'echo um && echo dois' })).rejects.toThrow('Nada rodou');
+    expect((await fazer('rodar_comando', { comando: 'echo um && echo dois', terminal: 'cmd' })).texto).toContain('dois');
+  });
+});
 
 describe('rodar comando', () => {
   it('devolve o que saiu, com acento e aspas, na pasta pedida', async () => {
