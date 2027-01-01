@@ -62,12 +62,16 @@ async function testarCliques(porta) {
   });
   // Enquanto a página ainda carrega, não há onde rodar o código: conta como "ainda não".
   const valor = async (expression) => (await mandar('Runtime.evaluate', { expression, returnByValue: true }).catch((e) => { if (/context/i.test(e.message)) return null; throw e; }))?.result.value;
-  const esperar = async (expression, oque) => { for (let i = 0; i < 60; i++) { const v = await valor(expression); if (v) return v; await new Promise((ok) => setTimeout(ok, 250)); } throw new Error(`Na tela, não aconteceu: ${oque}`); };
+  const esperar = async (expression, oque, voltas = 60) => { for (let i = 0; i < voltas; i++) { const v = await valor(expression); if (v) return v; await new Promise((ok) => setTimeout(ok, 250)); } throw new Error(`Na tela, não aconteceu: ${oque}. Ela mostra: ${await valor('document.body.innerText.slice(0, 300)')}`); };
   const clicar = async (seletor, oque) => {
     const [x, y] = await esperar(`(() => { const r = document.querySelector(${JSON.stringify(seletor)})?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null })()`, oque);
     for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await mandar('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
   };
-  await clicar('.comando textarea', 'o campo aparecer');
+  // Uma máquina cheia leva bem mais que o normal para abrir a janela. O tempo fica escrito, para uma demora nova aparecer.
+  const abriu = Date.now();
+  await esperar(`Boolean(document.querySelector('.comando textarea'))`, 'o campo aparecer', 160);
+  console.log(`campo na tela depois de ${Date.now() - abriu} ms`);
+  await clicar('.comando textarea', 'o campo ter tamanho');
   await esperar(`document.activeElement === document.querySelector('.comando textarea')`, 'o clique levar o cursor para o campo');
   await mandar('Input.insertText', { text: '/plane' });
   await clicar('#lista-de-atalhos li', 'a barra abrir o menu');

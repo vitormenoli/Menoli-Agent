@@ -179,8 +179,9 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   if (sdk >= 33) sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
   const guardados = () => sh(`run-as ${APP} cat shared_prefs/avisos.xml`);
   // A página manda a lista dela quando algo muda. Por isso a de teste só vai depois que ela sossega.
+  // Em um emulador lento, fechar o aplicativo leva segundos: com uma hora curta, ele era fechado bem no meio do aviso.
   await dormir(1500);
-  await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 9000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 8000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
+  await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 25_000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 24_000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
   sh('input keyevent 3');
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
