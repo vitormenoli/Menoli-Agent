@@ -219,6 +219,12 @@ function ligarServidor(): Promise<string> {
         const contar = (sim: boolean) => p.postMessage({ tipo: 'imagem-copiada', n: m.n, sim });
         void readFile(String(m.m)).then((b) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(b)], { type: 'image/png' }) })])).then(() => contar(true), () => contar(false));
       }
+      else if (m.tipo === 'ler-imagem') {
+        void clipboard.read().then(async (itens) => {
+          const item = itens.find((x) => x.types.includes('image/png'));
+          return item ? new Uint8Array(await (await item.getType('image/png')).arrayBuffer()) : null;
+        }).catch(() => null).then((png) => p.postMessage({ tipo: 'imagem-lida', n: m.n, m: png }));
+      }
       else if (m.tipo === 'foto') {
         mini?.esconderDaFoto(m.sim === true);
         barra?.esconderDaFoto(m.sim === true);

@@ -84,6 +84,8 @@ async function main(): Promise<void> {
   try { sessao = JSON.parse(readFileSync(join(resolve(process.env.MENOLI_DADOS || join(homedir(), '.menoli')), 'sessao.json'), 'utf8')) as typeof sessao; } catch { return desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); }
 
   const anexos: string[] = [];
+  /** Os números das imagens que vão no próximo pedido. */
+  let imagens: number[] = [];
   if (uso.fazer === 'pedido' && uso.entrada) {
     if (noTeclado) return desistir('Não veio nada por |. Exemplo: git diff | menoli "explica" -');
     process.stdin.setEncoding('utf8');
@@ -176,6 +178,7 @@ async function main(): Promise<void> {
       case 'trocou_ia': linha(semComandos(m.texto)); return listou?.();
       case 'mostrou': linha(semComandos(m.texto)); return listou?.();
       case 'inteira': inteira = m; return listou?.();
+      case 'imagem': if (m.porque) { teclado?.tirarImagem(m.n); linha(semComandos(m.porque)); } return;
       case 'mudou': mudou = m; return;
       case 'diferencas':
         for (const d of m.arquivos) linha(`\n${pinta('1', nomeEConta(d, d.caminho))}\n${emCores(d)}`);
@@ -233,8 +236,9 @@ async function main(): Promise<void> {
     negou = false;
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
     atual = randomUUID();
-    mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}) });
+    mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}), ...(imagens.length ? { imagens: imagens.splice(0) } : {}) });
   });
+  const verImagem = (n: number, caminho?: string): void => mandar({ tipo: 'ver_imagem', n, ...(caminho ? { caminho } : {}) });
   const listar = (m: DoTerminal): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar(m); });
   /** O número só vale logo depois da lista. */
   const escolher = async (): Promise<void> => {
@@ -329,7 +333,7 @@ async function main(): Promise<void> {
   };
   if (comPessoa) {
     teclado = new Teclado({
-      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper, fechar: () => sair(130),
+      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper, fechar: () => sair(130), imagem: (n) => verImagem(n),
       completar: (l) => completar(l, process.cwd(), barrasDosConectores, (nomes) => linha(fraco(`${nomes.slice(0, 12).map(semComandos).join('\n')}${nomes.length > 12 ? `\ne mais ${nomes.length - 12}` : ''}`))),
     });
   }
@@ -368,6 +372,8 @@ async function main(): Promise<void> {
       if (qual) { await (qual[1] ? listar({ tipo: 'modelo', dito: qual[1] }) : escolherIa()); continue; }
       const quadro = barras.some((b) => `/${b.barra}` === l.toLowerCase()) ? null : pedidoDeQuadro(l);
       if (quadro) { await listar({ tipo: 'mostrar', ...quadro }); continue; }
+      const figura = /^\/imagem(?:\s+(.+))?$/i.exec(l);
+      if (figura) { const nome = figura[1]?.trim().replace(/^@?"(.*)"$|^@/, '$1'); verImagem(teclado!.porImagem(), nome ? caminhoDito(nome, process.cwd()) : undefined); continue; }
       if (/^\/copiar$/i.test(l)) { await listar({ tipo: 'copiar' }); continue; }
       const nome = /^\/salvar(?:\s+(.+))?$/i.exec(l);
       if (nome) { await salvar(nome[1]?.trim() ?? ''); continue; }
@@ -387,6 +393,7 @@ async function main(): Promise<void> {
       if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && pedidoDeUso(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       if (aberto.anexos.length) anexos.push(...aberto.anexos.flatMap((t) => Array.from({ length: Math.ceil(t.length / MAX_ANEXO) }, (_, i) => t.slice(i * MAX_ANEXO, (i + 1) * MAX_ANEXO))).slice(0, MAX_ANEXOS));
       while (anexos.length > MAX_ANEXOS) anexos.shift();
+      imagens = aberto.imagens;
       await pedir(l);
     }
   };

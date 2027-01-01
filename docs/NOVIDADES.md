@@ -27,6 +27,7 @@ Em preparação: ainda não dá para baixar.
 - **Barra rápida.** Ctrl+Alt+Enter abre um campo por cima de qualquer programa: você pede, lê a resposta ali e volta ao que estava fazendo. As teclas mudam em Configurações ou falando.
 - **Avisa quando termina.** Com a janela escondida, uma notificação diz que ele terminou, que precisa do seu sim ou que chegou um lembrete. Antes o cartão esperava só 2 minutos, sem ninguém saber. Com o OBS aberto, ela não mostra o texto.
 - **Volte a qualquer ponto da conversa.** Em um pedido antigo, **Pedir de outro jeito**. Em uma resposta antiga, **Continuar daqui**. Abre uma cópia até aquele ponto, e a conversa inteira continua no histórico. No terminal, `/voltar` também desfaz o que mudou nos arquivos dali em diante.
+- **Cole um print no terminal.** `Ctrl+V` ou `Alt+V` mandam a imagem que está copiada, e `/imagem foto.png` manda a de um arquivo.
 - **Escolha a IA em cada terminal.** `menoli --modelo opus` ou `/modelo` no meio da conversa: cada terminal pode usar uma IA diferente, sem mudar a da janela.
 - **Procure dentro da conversa.** `Ctrl+F` marca na tela cada lugar em que a palavra aparece, com ou sem acento, e o Enter pula para o próximo.
 - **Letra do seu tamanho.** `Ctrl` com `+` e `-`, ou "aumenta a letra da tela": a janela inteira cresce até 160%, e ele lembra.

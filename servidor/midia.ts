@@ -62,16 +62,20 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return r.caminho;
   }
 
-  async ver(caminho: string, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number; regua?: true }, sinal: AbortSignal): Promise<Visto> {
-    return (await this.pelaPagina(await this.abrir(caminho), { especie, ...(pedaco.regua ? { regua: true } : {}), ...(pedaco.inicio ? { inicio: pedaco.inicio } : {}), ...(pedaco.fim ? { fim: pedaco.fim } : {}) }, sinal)).visto;
+  /** `de`: o caminho, ou a própria imagem. */
+  async ver(de: string | Buffer, especie: 'imagem' | 'video', pedaco: { inicio?: number; fim?: number; regua?: true }, sinal: AbortSignal): Promise<Visto> {
+    return (await this.pelaPagina(await this.fonte(de), { especie, ...(pedaco.regua ? { regua: true } : {}), ...(pedaco.inicio ? { inicio: pedaco.inicio } : {}), ...(pedaco.fim ? { fim: pedaco.fim } : {}) }, sinal)).visto;
   }
 
   /** A página desenha as mudanças e devolve a imagem pronta. Quem grava é a ferramenta, sempre em outro arquivo. */
   async editar(de: string | Buffer, editar: Edicao, sinal: AbortSignal, regua = false): Promise<{ pronta: Buffer; visto: Visto }> {
-    const fonte = typeof de === 'string' ? await this.abrir(de) : { arquivo: daMemoria(de), tamanho: de.length, tipo: 'image/jpeg' };
-    const { pronta, visto } = await this.pelaPagina(fonte, { especie: 'imagem', editar, ...(regua ? { regua } : {}) }, sinal);
+    const { pronta, visto } = await this.pelaPagina(await this.fonte(de), { especie: 'imagem', editar, ...(regua ? { regua } : {}) }, sinal);
     if (!pronta || !visto.imagens.length || tipoDaImagem(pronta) !== editar.formato) throw new ErroFerramenta('A imagem editada não chegou inteira. Tente de novo.');
     return { pronta, visto };
+  }
+
+  private async fonte(de: string | Buffer): Promise<{ arquivo: Fonte; tamanho: number; tipo: string }> {
+    return typeof de === 'string' ? this.abrir(de) : { arquivo: daMemoria(de), tamanho: de.length, tipo: 'image/jpeg' };
   }
 
   private async abrir(caminho: string): Promise<{ arquivo: Fonte; tamanho: number; tipo: string }> {

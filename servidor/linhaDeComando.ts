@@ -1,13 +1,14 @@
 import type { WebSocket } from 'ws';
 import { lerRespostaDada } from '../nucleo/perguntas';
 import type { Agentes } from '../nucleo/agentes';
-import { conferirAnexos, MAX_ESCRITO } from '../nucleo/anexos';
+import { conferirAnexos, MAX_ESCRITO, MAX_IMAGENS } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
 import { emTexto, nomeDeArquivo, type Conversas, type ConversaGuardada } from '../nucleo/conversas';
 import { semConversa } from '../nucleo/erro';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import type { Continua, DoTerminal, ParaTerminal, Quadro } from '../nucleo/linhaDeComando';
 import type { DoServidor } from '../nucleo/protocolo';
+import type { Imagem } from '../nucleo/provedores/tipos';
 import { acharIa, acharNela, type IaPronta, type QualIa } from '../nucleo/qualIa';
 import { tokenCerto } from './seguranca';
 
@@ -16,6 +17,8 @@ const MAX_TERMINAIS = 6;
 const GUARDADAS = 6;
 /** Quantas conversas cabem na lista do terminal. */
 const NA_LISTA = 10;
+/** As imagens que cada terminal ainda pode mandar de novo, trazendo o pedido com a seta. */
+const IMAGENS_GUARDADAS = MAX_IMAGENS * 2;
 
 const deOnde = (c: Readonly<ConversaGuardada> | null): Continua | null => (c ? { titulo: c.titulo, ultima: c.falas.at(-1)?.texto.slice(-1500) ?? '' } : null);
 
@@ -44,6 +47,8 @@ export interface PartesDosTerminais {
   quem(ia: QualIa | undefined): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
   quadro(qual: Quadro, t: { busca: string; ia: QualIa | undefined; pasta: string; temporaria: boolean }): string;
   copiar(texto: string): Promise<void>;
+  /** A imagem que está copiada, ou a deste arquivo. */
+  imagem(caminho?: string): Promise<Imagem>;
   /** Confere se a pasta existe. */
   pasta(dita: string): Promise<string>;
   /** Motivo para não atender agora, como o modo sem censura ligado. */
@@ -67,6 +72,9 @@ export class Terminais {
     let entrou = false;
     /** A IA do aplicativo quando o pedido começou. */
     let doApp: QualIa | null = null;
+    const imagens = new Map<number, Promise<Imagem | null>>();
+    /** Quantas vezes a pessoa mandou parar: um pedido que ainda espera a imagem também para. */
+    let paradas = 0;
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -128,9 +136,16 @@ export class Terminais {
         if (typeof m.texto !== 'string' || m.texto.length > MAX_ESCRITO || !anexos) return mandar({ tipo: 'resposta', id: m.id, texto: 'Essa mensagem passou do limite de tamanho, então eu não li.', erro: true });
         const impede = this.p.impede();
         if (impede) return mandar({ tipo: 'resposta', id: m.id, texto: impede, erro: true });
+        const quais = Array.isArray(m.imagens) ? m.imagens : [];
+        if (quais.length > MAX_IMAGENS) return mandar({ tipo: 'resposta', id: m.id, texto: `Cabem até ${MAX_IMAGENS} imagens em um pedido.`, erro: true });
+        const antes = paradas;
+        const vao = quais.length ? await Promise.all(quais.map((n) => imagens.get(n) ?? null)) : [];
+        const prontas = vao.filter((x) => x !== null);
+        if (prontas.length < vao.length) return mandar({ tipo: 'resposta', id: m.id, texto: 'Uma das imagens não está mais aqui. Cole de novo e mande outra vez.', erro: true });
         doApp = this.p.ia();
         if (m.texto.trimStart().startsWith('/')) await this.p.comandos(a.pastasDosComandos);
-        return a.falar(m.id, m.texto, false, anexos);
+        if (paradas !== antes) return;
+        return a.falar(m.id, m.texto, false, anexos, prontas);
       }
       if (m.tipo === 'confirmar' && typeof m.id === 'string') return a.confirmar(m.id, m.aceita === true, m.sempre === true, lerRespostaDada(m));
       if (m.tipo === 'mudancas' && typeof m.id === 'string') return mandar({ tipo: 'diferencas', id: m.id, arquivos: a.diferencas(m.id) });
@@ -147,7 +162,15 @@ export class Terminais {
         try { await a.continuarDe(String(m.id), true); } catch (e) { if (!(e instanceof ErroFerramenta)) throw e; return mandar({ tipo: 'voltou', texto: e.message }); }
         return mandar({ tipo: 'voltou', texto: [...ditas, `Voltei para antes desse pedido.${inteira ? ' A conversa inteira continua no histórico.' : ''}`].join('\n'), pedido });
       }
-      if (m.tipo === 'parar') return a.cancelar();
+      if (m.tipo === 'ver_imagem') {
+        if (!Number.isInteger(m.n)) return;
+        const vindo = this.p.imagem(typeof m.caminho === 'string' ? m.caminho.slice(0, 1000) : undefined);
+        imagens.set(m.n, vindo.catch(() => null));
+        for (const velha of [...imagens.keys()].slice(0, -IMAGENS_GUARDADAS)) imagens.delete(velha);
+        const porque = await vindo.then(() => '', (e: unknown) => (e instanceof ErroFerramenta ? e.message : 'Não consegui abrir essa imagem.'));
+        return mandar({ tipo: 'imagem', n: m.n, ...(porque ? { porque } : {}) });
+      }
+      if (m.tipo === 'parar') { paradas += 1; return a.cancelar(); }
       if (m.tipo === 'nova') return a.novaConversa(m.temporaria === true);
       if (m.tipo === 'conversas') {
         const { pasta, conversas } = this.historicos.get(s)!;

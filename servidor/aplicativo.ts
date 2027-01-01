@@ -148,7 +148,7 @@ import type { ComandoNoPc } from './comandoNoPc';
 import type { ComandoNoUnix } from './comandoNoUnix';
 import { Terminais, type PartesDosTerminais } from './linhaDeComando';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
-import { MAX_FOLHAS } from '../nucleo/midia';
+import { IMAGENS, MAX_FOLHAS } from '../nucleo/midia';
 import { semConversa } from '../nucleo/erro';
 import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
@@ -218,6 +218,8 @@ export interface Opcoes {
   gravador?: (m: unknown) => void;
   /** Põe um print na área de transferência. Só o aplicativo faz. */
   copiarImagem?: (caminho: string) => Promise<boolean>;
+  /** A imagem que está copiada, em PNG. Nulo quando não tem. */
+  lerImagemCopiada?: () => Promise<Uint8Array | null>;
   /** Transforma uma página em PDF. Só o aplicativo sabe. */
   imprimir?: Imprimir;
   /** Mexe na janela do próprio Menoli. Só o aplicativo sabe. */
@@ -685,6 +687,13 @@ export class Aplicativo {
       },
       quem,
       copiar: o.areaDeCopia?.copiar ?? copiar,
+      imagem: async (caminho) => {
+        if (caminho === undefined && !o.lerImagemCopiada) throw new ErroFerramenta('Para colar uma imagem, o aplicativo do Menoli precisa estar aberto. Para mandar a de um arquivo: /imagem foto.png');
+        if (caminho !== undefined && !IMAGENS.includes(extname(caminho).toLowerCase())) throw new ErroFerramenta(`Esse arquivo não é uma imagem que eu abro. Eu vejo ${IMAGENS.join(', ')}.`);
+        const de = caminho ?? await o.lerImagemCopiada!();
+        if (!de) throw new ErroFerramenta('Não tem nenhuma imagem copiada. Para mandar a de um arquivo: /imagem foto.png');
+        return (await this.midia.ver(typeof de === 'string' ? de : Buffer.from(de), 'imagem', {}, AbortSignal.timeout(30_000))).imagens[0]!;
+      },
       quadro: (qual, t) => {
         const c = deposito.ler().config;
         const { ia } = quem(t.ia);

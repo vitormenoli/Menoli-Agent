@@ -48,9 +48,9 @@ const montar = (largura = 40) => {
   const entrada = new PassThrough();
   const saida = Object.assign(new Writable({ decodeStrings: false, write: (t: string | Buffer, _e, ok) => { terminal.escrever(String(t)); ok(); } }), { columns: largura });
   const interromper = vi.fn<(onde: string, escrevia: boolean) => void>();
-  const fechar = vi.fn();
-  const t = new Teclado({ entrada, saida, interromper, fechar, completar: (l) => (l === '/me' ? [['/meta '], l] : [[], '']), marcaDaFila: (f) => `${f.length ? `[${f.length} na fila] ` : ''}> ` });
-  return { t, terminal, interromper, fechar, bater: (x: string) => { entrada.emit('data', Buffer.from(x)); } };
+  const fechar = vi.fn(), imagem = vi.fn<(n: number) => void>();
+  const t = new Teclado({ entrada, saida, interromper, fechar, imagem, completar: (l) => (l === '/me' ? [['/meta '], l] : [[], '']), marcaDaFila: (f) => `${f.length ? `[${f.length} na fila] ` : ''}> ` });
+  return { t, terminal, interromper, fechar, imagem, bater: (x: string) => { entrada.emit('data', Buffer.from(x)); } };
 };
 const CIMA = '\u001b[A', ESQUERDA = '\u001b[D';
 
@@ -183,6 +183,38 @@ describe('o teclado do comando menoli', () => {
     expect(t.abrirColados('[Colado 9: 2 linhas]').texto).toBe('[Colado 9: 2 linhas]');
   });
 
+  it('Ctrl+V e Alt+V põem a marca da imagem onde o cursor está, e ela sai se não tinha imagem', async () => {
+    const { t, terminal, imagem, bater } = montar();
+    let l = t.pedido('> ');
+    bater('olha isto\u0016e isto ');
+    expect(terminal.tela).toBe('> olha isto [Imagem 1] e isto');
+    bater('\u001bv');
+    expect(imagem.mock.calls).toEqual([[1], [2]]);
+    bater('fim');
+    t.tirarImagem(1);
+    t.escrever('Não tem nenhuma imagem copiada.\n');
+    expect(terminal.tela).toBe('Não tem nenhuma imagem copiada.\n> olha isto e isto [Imagem 2] fim');
+    bater('!\r');
+    const lido = t.abrirColados((await l)!);
+    expect(lido).toEqual({ texto: 'olha isto e isto [Imagem 1] fim!', anexos: [], imagens: [2] });
+    expect(t.abrirColados('[Imagem 2] e [Imagem 1] e [Imagem 2] e [Imagem 7]')).toMatchObject({ texto: '[Imagem 1] e [Imagem 2] e [Imagem 1] e [Imagem 7]', imagens: [2, 1] });
+    // Em uma pergunta de sim ou não, não entra nada.
+    const sim = t.pergunta('Certo? ');
+    bater('\u0016s\r');
+    expect(await sim).toBe('s');
+    expect(imagem).toHaveBeenCalledTimes(2);
+    // Enquanto eu trabalho, vai para o próximo pedido.
+    bater('\u0016');
+    expect(terminal.tela).toMatch(/> \[Imagem 3\]$/);
+    t.tirarImagem(3);
+    expect(terminal.tela).toMatch(/Certo\? s$/);
+    // O /imagem começa o próximo pedido com ela.
+    expect(t.porImagem()).toBe(4);
+    l = t.pedido('> ');
+    bater('o que é?\r');
+    expect(t.abrirColados((await l)!)).toMatchObject({ texto: '[Imagem 1] o que é?', imagens: [4] });
+  });
+
   it('Ctrl+J, Alt+Enter e uma barra sozinha no fim pulam linha', async () => {
     const { t, bater } = montar();
     let l = t.pedido('> ');
@@ -268,6 +300,7 @@ public static class Alheio {
     for (int i = 0; i < s.Length; i++) for (int k = 0; k < 2; k++) {
       char c = s[i]; ushort vk = 0; uint ctrl = 0; char letra = c;
       if (c == '\\u2191') { vk = 0x26; letra = '\\0'; ctrl = 0x100; } else if (c == '\\u2190') { vk = 0x25; letra = '\\0'; ctrl = 0x100; }
+      else if (c == '\\u24e5') { vk = 0x56; letra = 'v'; ctrl = 2; }
       else if (c == '\\r') vk = 0x0D; else if (c == '\\b') vk = 8; else if (c == '\\t') vk = 9; else if (c < ' ') { vk = (ushort)(c + 64); ctrl = 8; }
       t[i * 2 + k] = new Tecla { tipo = 1, desce = k == 0 ? 1 : 0, vezes = 1, vk = vk, letra = letra, controle = ctrl };
     }
@@ -317,6 +350,7 @@ describe.runIf(process.platform === 'win32')('o teclado no console do Windows', 
       chegou.push(m);
       const mandar = (x: unknown) => s.send(JSON.stringify(x));
       if (m.tipo === 'entrar') mandar({ tipo: 'pronto', nome: 'Menoli', ia: 'teste' });
+      if (m.tipo === 'ver_imagem') mandar({ tipo: 'imagem', n: m.n, porque: 'Sem imagem.' });
       if (m.tipo !== 'falar') return;
       if (m.texto.startsWith('devagar')) return mandar({ tipo: 'trecho', id: m.id, texto: 'Fazendo com ação…' });
       mandar({ tipo: 'trecho', id: m.id, texto: `Ouvi: ${m.texto.length}` });
@@ -355,7 +389,11 @@ describe.runIf(process.platform === 'win32')('o teclado no console do Windows', 
     await bater('\r');
     await vi.waitFor(() => expect(falas().at(-1)).toBe('um\ndois\ntrês'), 10_000);
     await aparece(/^Ouvi: 12\n\n> ?$/m);
-    await bater('devagar\r');
+    // Alt+V: o console conta a tecla, e a marca sai quando não tem imagem.
+    await bater('olha \u24e5');
+    await aparece(/^Sem imagem\.\n> olha$/m);
+    expect(chegou.at(-1)).toEqual({ tipo: 'ver_imagem', n: 1 });
+    await bater(`${'\b'.repeat(5)}devagar\r`);
     await aparece('Fazendo com ação…');
     await bater('\u0003');
     await aparece(/^Parei\.\n\n> ?$/m);

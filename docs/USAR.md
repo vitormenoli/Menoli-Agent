@@ -552,6 +552,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 | `/modelo`, dentro de uma conversa | Mostra as IAs prontas e os modelos de cada uma. `/modelo opus` ou `/modelo ollama` troca direto, e `/modelo padrão` volta para a do aplicativo. Se mudar de IA, a conversa começa de novo: o que você disse para uma não vai sozinho para outra |
 | `/voltar`, dentro de uma conversa | Mostra os seus pedidos e volta para antes do que você escolher. Ele pergunta se é para desfazer também o que mudou dali em diante |
 | `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado`, dentro de uma conversa | Mostram como está, sem gastar nada da IA. `/memoria café` procura. Para mudar, é só pedir: "libera a pasta D:\site", "volume 50" |
+| `/imagem foto.png`, dentro de uma conversa | Leva a imagem de um arquivo para o próximo pedido. Sem o nome, a que está copiada |
 | `/copiar`, dentro de uma conversa | Leva a última resposta para a área de transferência |
 | `/salvar`, dentro de uma conversa | Grava a conversa em um arquivo desta pasta. `/salvar reunião.md` escolhe o nome. Nunca grava por cima de outro arquivo |
 | `!npm test`, dentro de uma conversa | Roda o comando aqui mesmo, sem passar pela IA. Ela lê o que apareceu no seu próximo pedido |
@@ -561,7 +562,7 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os comandos rodam nela, e um arquivo sem caminho, como `notas.txt`, é o dela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
-**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
+**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
 Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 
