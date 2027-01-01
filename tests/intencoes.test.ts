@@ -263,6 +263,15 @@ describe('abrir sem dizer o quê', () => {
   });
 });
 
+describe('lembra, sem ser lembrete', () => {
+  it.each(['lembra: nesta conversa a palavra é ABACAXI', 'Lembre: o projeto usa pnpm', 'lembra, nesta conversa a gente só fala inglês', 'lembra nessa conversa que o cliente é a Ana'])('%s vai para a IA', (t) => {
+    expect(interpretar(t, new Date(2026, 9, 1, 10))).toBeNull();
+  });
+  it.each(['lembra: dentista às 15h', 'me lembra: pagar a luz', 'lembra de pagar a luz', 'lembrete: pagar a luz'])('%s continua lembrete', (t) => {
+    expect(interpretar(t, new Date(2026, 9, 1, 10))).toMatchObject({ acao: 'criar_lembrete' });
+  });
+});
+
 describe('lista de compras e de tarefas', () => {
   it('uma lista que a IA precisa pensar não vira tarefa', () => {
     for (const t of ['faz uma lista de tarefas para organizar uma festa', 'monta uma lista de tarefas com as etapas da mudança', 'faz uma lista de tarefas do projeto']) expect(interpretarVarios(t, new Date(2026, 11, 30, 10)), t).toBeNull();

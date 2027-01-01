@@ -83,6 +83,7 @@ Planos gratuitos que dormem quando ninguém usa, como o da Render, não servem: 
 | `sudo menoli copia` | Guarda memória, arquivos e senha em um arquivo só |
 | `sudo menoli restaurar ARQUIVO` | Volta uma cópia. O que estava lá é guardado antes |
 | `sudo menoli registro` | Mostra o que aconteceu, para achar um problema |
+| `sudo menoli registro https` | O mesmo, só do endereço e do certificado |
 | `sudo menoli remover` | Tira o programa, e pergunta se apaga também a memória |
 
 Também dá para perguntar na conversa: "como está o servidor?".

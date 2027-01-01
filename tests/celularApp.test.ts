@@ -44,6 +44,18 @@ describe('Menoli dentro do celular', () => {
     expect(await dizer('fecha a janela do chrome')).toMatch(/app do PC|não|comandos/i);
   });
 
+  it('mostra o que está fazendo no celular também', async () => {
+    const { dizer, retrato, recebidas, mandar } = await abrir();
+    expect(await dizer('o que você está fazendo?')).toBe('Não estou fazendo nada agora.');
+    expect(recebidas.filter((m) => m.tipo === 'acompanhar')).toEqual([{ tipo: 'acompanhar', ver: 'tarefas' }]);
+    await dizer('liga a lanterna');
+    const r = await retrato();
+    expect(r.andamento!.pedidos).toMatchObject([{ titulo: 'liga a lanterna', estado: 'concluida' }]);
+    expect(r.navegador?.existe ?? false).toBe(false);
+    mandar({ tipo: 'quadro', fazer: 'limpar' });
+    expect((await retrato()).andamento!.pedidos).toEqual([]);
+  });
+
   it('guarda no aparelho e marca o lembrete no sistema', async () => {
     const { n, dizer, deposito } = await abrir();
     await dizer('me lembra de beber água daqui a 1 hora');

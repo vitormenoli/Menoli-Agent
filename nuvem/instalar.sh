@@ -179,6 +179,7 @@ conferir_https() {
   diz '1. As portas 80 e 443 estão fechadas no painel de quem aluga o servidor (na Oracle: Security List, regras de entrada para TCP 80 e 443).'
   eh_ip "$ENDERECO" || diz "2. $ENDERECO ainda não aponta para ${IP:-este servidor}."
   diz 'Ele continua tentando sozinho. Depois de acertar, espere um minuto e abra o endereço.'
+  diz 'Para ver o motivo:   sudo menoli registro https'
 }
 
 mostrar_fim() {

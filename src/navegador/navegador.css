@@ -41,6 +41,7 @@ header { height: 92px; }
 #usando i { width: 9px; height: 9px; border-radius: 50%; background: var(--cor); animation: pulsa 1.6s ease-in-out infinite; }
 #usando b { font-weight: 600; }
 #parar { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 7px 0 12px; background: #fff; color: #0b120d; font-weight: 600; }
+#assumir { height: 28px; padding: 0 11px; color: #fff; font-weight: 600; border: 1px solid rgb(255 255 255 / .3); }
 #parar:hover { background: #ffd9d6 !important; }
 #parar kbd { padding: 1px 6px; border-radius: 5px; background: rgb(11 18 13 / .12); font: inherit; font-size: 12px; }
 

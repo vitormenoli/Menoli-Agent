@@ -14,6 +14,8 @@ export interface PorDentro {
   ponto(x: number, y: number): PontoDeDentro;
   foco(): PontoDeDentro;
   escolher(x: number, y: number, opcao: string): string | null;
+  /** As opções da lista que está neste ponto. */
+  opcoes(x: number, y: number): string[] | null;
   ler(de: number, quanto: number): { texto: string; total: number };
   /** A mãozinha desenhada por cima da página. Nulo tira. */
   mao(m: { x: number; y: number; ms: number; jeito: string; texto: string; cor: string; luva: string[] } | null): void;
@@ -286,6 +288,10 @@ export function porDentro(): PorDentro {
       const p = ponto(e);
       // Dentro da moldura de outro site não dá para saber em que campo se está: pode ser o do cartão.
       return moldura(e) ? { alvo: { ...p.alvo!, segredo: true } } : p;
+    },
+    opcoes: (x, y) => {
+      const e = clicavel(noPonto(x, y));
+      return e?.localName === 'select' && !(e as HTMLSelectElement).disabled ? [...(e as HTMLSelectElement).options].filter((o) => !o.disabled && !o.hidden).slice(0, 400).map((o) => enxuto(o.text, 200)) : null;
     },
     escolher: (x, y, opcao) => {
       const e = clicavel(noPonto(x, y));

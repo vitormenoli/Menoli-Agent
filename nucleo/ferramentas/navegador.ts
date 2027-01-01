@@ -14,7 +14,7 @@ import { semOlhos } from './tela';
 export interface FontesDoNavegador {
   /** Por que não dá aqui. Vazio quando dá. */
   semPoder(): string;
-  mexedor(): MexedorDoNavegador;
+  mexedor(sinal?: AbortSignal): MexedorDoNavegador;
   /** `parar`: para o pedido que está usando o navegador. */
   mostrar(parar?: (texto: string) => void): Mostrador;
   /** Há uma pergunta na janela grande: em um monitor só, ela passa para a frente. */
@@ -67,7 +67,7 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
       const objetivo = String(a.objetivo);
       if (!config.usarNavegador && !ctx.total) f.lembrar();
       const tudo = tudoLiberado(config);
-      const mexedor = f.mexedor(), mostrar = f.mostrar(ctx.interromper);
+      const mexedor = f.mexedor(ctx.sinal), mostrar = f.mostrar(ctx.interromper);
       const perguntar: Trabalho['perguntar'] = async (p) => {
         const feito = p.ajuda ? f.vez(p.detalhe) : undefined;
         if (!p.ajuda) f.pergunta(true);
@@ -105,7 +105,8 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
         if (a.endereco) {
           await mostrar.comecar({ x: 0, y: 0, l: 0, a: 0 });
           ctx.contar?.(`Abrindo ${CASA(enderecoEscrito(String(a.endereco)) ?? '') || 'uma pesquisa'}`);
-          const r = await abrir(String(a.endereco));
+          // Se a pessoa assumiu logo no começo, vale a página em que ela deixou.
+          const r = await abrir(String(a.endereco)).catch((e: unknown) => { if (e instanceof ErroDaMao && e.motivo === 'mudou' && !ctx.sinal.aborted) return { texto: '', erro: false }; throw e; });
           if (r.erro) throw new ErroFerramenta(r.texto.replace('A pessoa não deixou abrir esse endereço. Não tente ele de novo.', 'Tudo bem, não abri.'));
         }
         const fim = await new Operador({

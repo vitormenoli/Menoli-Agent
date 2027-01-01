@@ -10,7 +10,7 @@ IMAGEM=${MENOLI_CI_IMAGEM:-menoli:ci} PRONTA=localhost:5000/menoli:ci LOJA=${MEN
 SENHA="teste-$RANDOM-$RANDOM-$RANDOM"
 LEVA=(env "MENOLI_ORIGEM=http://127.0.0.1:8899" "MENOLI_PRONTA=$PRONTA" MENOLI_ESPERA=60 MENOLI_ESPERA_HTTPS=5)
 certo() { printf '\033[32mcerto\033[0m  %s\n' "$*"; }
-errado() { printf '\033[31merrado\033[0m %s\n' "$*"; $SUDO sh -c 'cd /opt/menoli && docker compose logs --tail 40' 2>/dev/null || true; exit 1; }
+errado() { printf '\033[31merrado\033[0m %s\n' "$*"; $SUDO sh -c 'cd /opt/menoli && cat ligar.log; docker compose ps -a; docker compose logs --tail 40; docker inspect --format "{{json .State}} {{json .NetworkSettings.Ports}}" menoli-https-1' 2>&1 || true; exit 1; }
 igual() { if [[ $2 == "$3" ]]; then certo "$1"; else errado "$1: esperava $3 e veio $2"; fi; }
 tem() { if [[ $2 == *"$3"* ]]; then certo "$1"; else tail -n 15 <<<"$2"; errado "$1: faltou \"$3\""; fi; }
 pede() { curl -sk --noproxy localhost "$@"; }

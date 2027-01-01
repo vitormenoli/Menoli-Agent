@@ -71,8 +71,10 @@ import { GravadorDaTela } from './gravador';
 import { ImpressoraDoPc, type TirarPrint } from './print';
 import { gravadorAberto, WebcamDoPc } from './webcam';
 import { MaozinhaDoPc } from './maozinha';
-import { NavegadorDoPc } from './navegador';
-import { COR_DO_TEMA } from '../nucleo/navegador';
+import { NavegadorDoPc, type QuemVe } from './navegador';
+import { Andamento, mexerNoQuadro, quadro, type PedidoNoQuadro } from '../nucleo/andamento';
+import { COR_DO_TEMA, lerMexida } from '../nucleo/navegador';
+import { ferramentaDeAcompanhar } from '../nucleo/ferramentas/acompanhar';
 import { ferramentasDoNavegador } from '../nucleo/ferramentas/navegador';
 import { ferramentasDaMaozinha } from '../nucleo/ferramentas/maozinha';
 import { CarregadorDoWindows, type Carregador } from './maoWindows';
@@ -326,6 +328,9 @@ export class Aplicativo {
   private readonly copias: Copias;
   private readonly copiasDoProjeto = new CopiasDoProjeto();
   private readonly palco: Palco;
+  /** Em que pé está cada pedido, de qualquer conversa, para a tela Acompanhar. */
+  private readonly andamento = new Andamento({ mudou: () => this.agendarRetrato() });
+  private cenas = 0;
   /** Quem está na tela. Quem ficou atrás continua no palco. */
   private readonly comandosDoProjeto = new ComandosDoProjeto(() => this.agendarRetrato());
   private get assistente(): Assistente { return this.palco.assistente; }
@@ -487,7 +492,7 @@ export class Aplicativo {
       ...(o.maozinha ? { mandar: o.maozinha } : {}), ...(o.semMini ? { semMini: o.semMini } : {}),
     });
     this.navegador = new NavegadorDoPc({
-      cfg: () => deposito.ler().config, parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarNavegador: true })), cor: () => COR_DO_TEMA[deposito.ler().config.tema], ...(o.navegador ? { mandar: o.navegador } : {}),
+      cfg: () => deposito.ler().config, parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarNavegador: true })), cor: () => COR_DO_TEMA[deposito.ler().config.tema], mudou: () => this.agendarRetrato(), ...(o.navegador ? { mandar: o.navegador } : {}),
     });
     const janelas = o.janelas ?? this.janelas;
     /** "print do Discord": acha pelo nome do programa. Minimizada não tem imagem, então ela volta para a tela antes. */
@@ -540,6 +545,7 @@ export class Aplicativo {
     this.diario = o.diario ?? new DiarioDoPc({ arquivo: join(o.pastaDados, 'diario.bin'), nuncaVer: () => deposito.ler().config.nuncaVer, mudou: () => this.agendarRetrato() });
     this.conversas = new Conversas(new ConversasNaPasta(join(o.pastaDados, 'conversas')), () => deposito.ler().config.guardarConversas);
     let temporaria = false;
+    this.conversas.eventos.em('apagou', (id) => this.andamento.esquecer(id));
     this.conversas.eventos.em('mudou', () => { this.emitir({ tipo: 'conversas_mudaram' }); if (this.conversas.temporaria !== temporaria) { temporaria = this.conversas.temporaria; this.agendarRetrato(); } });
     const imagens = new ImagensDaConversa(() => deposito.lembrancas.criados().flatMap(caminhosDaLembranca), lugares);
     const mexer = ferramentasDeMexer(lugares, paraLixeira, join(o.pastaDados, 'versoes'), o.imprimir);
@@ -611,7 +617,7 @@ export class Aplicativo {
         alerta: async () => discoCheio(await this.pc.estado()), salvar: async () => { await this.diario.guardar(); this.agendarRetrato(); return !this.diario.diario.mudou; },
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos, () => deposito.ler().agentes), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ferramentaDeAcompanhar({ tarefas: () => { const meu = this.assistente.pedidoDeAgora?.id; return quadro(this.retrato()).filter((t) => t.id !== meu); }, mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => this.navegador.existe }), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos, () => deposito.ler().agentes), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -664,7 +670,7 @@ export class Aplicativo {
     });
     this.palco = new Palco({
       conversas: this.conversas, criar: (x) => { const d = daJanela(x); return { d, assistente: new Assistente(d) }; },
-      emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(),
+      emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), andamento: this.andamento,
       terminou: (c) => this.emitir({ tipo: 'aviso', titulo: 'Em segundo plano', texto: c.estado === 'erro' ? `"${c.titulo}" parou com um erro.` : c.negou ? `"${c.titulo}" já respondeu, sem fazer o que você negou.` : `Terminei "${c.titulo}".`, falar: true, tom: c.estado === 'erro' ? 'erro' : 'ok' }),
     });
     this.equipe = new Agentes({
@@ -726,11 +732,11 @@ export class Aplicativo {
         return quadroDePermissoes(c, this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, nivel: this.registro.nivelDe(f, c), deFabrica: f.nivel })), new Date(), this.administrador.existe);
       },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
-      assistente: (emitir, pasta, conversas, ia) => new Assistente({
+      assistente: (falar, pasta, conversas, ia) => this.contando('terminal', falar, (emitir) => new Assistente({
         deposito: new DepositoComOutraIa(deposito, ia), registro: this.registro, emitir, naPasta, terminal: { pasta }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto, conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
         nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), prazoConfirmacaoMs: ESPERA_O_SIM,
         provedor: async (id) => this.criar(id, ia()),
-      }),
+      })),
     });
     this.celular = new Celular({
       cofre, endereco: o.enderecoTelegram, config: () => deposito.ler().config.celular, mudou: () => this.agendarRetrato(),
@@ -740,22 +746,22 @@ export class Aplicativo {
         return ouvirRecado(ogg, () => this.motor.transcrever(), sinal);
       },
       // Uma conversa à parte: a do PC não muda, e o que é liberado na frente do PC não vale de longe.
-      assistente: (emitir) => new Assistente({
+      assistente: (falar) => this.contando('celular', falar, (emitir) => new Assistente({
         deposito: new DepositoDoCelular(deposito), registro: new RegistroDoCelular(this.registro, () => deposito.ler().config.celular), emitir,
         remoto: { ajuda: AJUDA_NO_CELULAR, naoTem: naoTemNoCelular, instrucao: () => instrucaoDoCelular(deposito.ler().config.celular) },
         nomesPrivados: nomesDestePc(), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
         provedor: async (id) => this.criar(id), prazoConfirmacaoMs: 5 * 60_000,
-      }),
+      })),
     });
     this.elo = new Elo({
       cofre, ...(o.portaDoElo !== undefined ? { porta: o.portaDoElo } : {}), ...(o.ondeDoElo ? { onde: o.ondeDoElo } : {}), config: () => deposito.ler().config.elo, mudou: () => this.agendarRetrato(), nome: hostname().slice(0, 40),
       ligar: (ligado) => this.naFila(() => this.configurar({ elo: { ligado } })),
-      assistente: (emitir) => new Assistente({
+      assistente: (falar) => this.contando('celular', falar, (emitir) => new Assistente({
         deposito: new DepositoDoCelular(deposito), registro: new RegistroDoElo(this.registro, () => deposito.ler().config.elo), emitir,
         remoto: { ajuda: AJUDA_PELO_ELO, naoTem: naoTemPeloElo, instrucao: () => instrucaoDoElo(deposito.ler().config.elo) },
         nomesPrivados: nomesDestePc(), nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(),
         provedor: async (id) => this.criar(id), prazoConfirmacaoMs: 5 * 60_000,
-      }),
+      })),
     });
     this.gravava = gravando(deposito.ler());
     const usada = deposito.ler().versaoUsada;
@@ -1454,11 +1460,14 @@ export class Aplicativo {
 
   private conectar(s: WebSocket): void {
     let dentro = false;
+    const responder = (r: DoServidor): void => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); };
+    const tela: QuemVe = { estado: (estado) => responder({ tipo: 'navegador_ao_vivo', estado }), quadro: (dados) => responder({ tipo: 'navegador_quadro', dados }) };
     const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
       this.clientes.delete(s);
+      this.navegador.naoVer(tela);
       if (!dentro || this.clientes.size) return;
       this.ditado.desligar(); this.aprendiz.descartar();
       // Ninguém mais na tela para responder: o que estava esperando confirmação é cancelado. Em um servidor, a pessoa fecha a página e volta depois.
@@ -1487,11 +1496,11 @@ export class Aplicativo {
         } else if (aberta) s.send(JSON.stringify({ tipo: 'conversa_aberta', titulo: aberta.titulo, falas: aberta.falas, inicio: true } satisfies DoServidor));
         return;
       }
-      this.receber(m, (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }).catch((e: unknown) => console.error('[mensagem]', semConversa(e)));
+      this.receber(m, responder, tela).catch((e: unknown) => console.error('[mensagem]', semConversa(e)));
     });
   }
 
-  private async receber(m: DoCliente, responder: (r: DoServidor) => void): Promise<void> {
+  private async receber(m: DoCliente, responder: (r: DoServidor) => void, tela: QuemVe): Promise<void> {
     const texto = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
     const { deposito, cofre } = this.o;
     switch (m.tipo) {
@@ -1654,6 +1663,19 @@ export class Aplicativo {
         if (m.fazer === 'parar') return this.palco.parar(m.id);
         return this.palco.tirar(m.id);
       }
+      case 'quadro':
+        return mexerNoQuadro(this.andamento, m, () => quadro(this.retrato()));
+      case 'navegador':
+        switch (m.fazer) {
+          case 'ver': return this.navegador.ver(tela);
+          case 'nao_ver': return this.navegador.naoVer(tela);
+          case 'recebi': return this.navegador.recebi(tela);
+          case 'assumir': return this.navegador.assumir();
+          case 'devolver': return this.navegador.devolver();
+          case 'janela': if (this.navegador.existe) await this.navegador.janela('mostrar'); return;
+          case 'mexer': { const o = lerMexida(m.o); if (o) await this.navegador.mexer(o); return; }
+          default: return;
+        }
       case 'nova_conversa': if (!this.livrarAFrente(responder)) return; this.equipe.recomecar(); return this.assistente.novaConversa(m.temporaria === true);
       case 'fechar_administrador': return this.administrador.fechar();
       case 'comando_menoli':
@@ -1847,12 +1869,22 @@ export class Aplicativo {
     this.agentes = (['claude-code', 'opencode'] as const).map((id) => ({ id, nome: NOMES_AGENTES[id], caminho: acharAgente(id) }));
   }
 
+  /** Uma conversa de fora da janela também aparece no quadro de quem acompanha. */
+  private contando(por: NonNullable<PedidoNoQuadro['por']>, falar: (m: DoServidor) => void, criar: (emitir: (m: DoServidor) => void) => Assistente): Assistente {
+    const cena = `${por}-${++this.cenas}`;
+    const a: Assistente = criar((m) => {
+      this.andamento.ouvir(m, { cena, pedido: a.pedidoDeAgora, parou: a.parou, passageira: a.temporaria, por, parar: () => a.cancelar() });
+      falar(m);
+    });
+    return a;
+  }
+
   private retrato(): Retrato {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
