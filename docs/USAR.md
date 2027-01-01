@@ -194,6 +194,19 @@ Ele não escreve em campo de senha, terminal, Executar, Explorador de Arquivos, 
 
 Se outra pessoa falar perto do microfone, a fala dela também é escrita. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz).
 
+### Conversar por voz, em chamada
+
+Diga ou escreva "vamos conversar" ou "modo chamada", ou clique no telefone ao lado do campo. Ele fica ouvindo direto, e você não precisa dizer o nome dele a cada pedido. Uma faixa no alto mostra o tempo, com **Mudo** e **Encerrar**.
+
+- **Para encerrar:** "pode desligar", "encerra a chamada", "tchau" ou o botão. Funciona até com ele falando. O trabalho que ele estava fazendo continua. Com um cartão aberto na tela, ou se ele perguntou se pode desligar alguma coisa, só a frase com a palavra "chamada" encerra.
+- **Encerra sozinha:** depois de 3 minutos sem ninguém falar, com um aviso na faixa 15 segundos antes, ou depois de 2 horas. Ele falando ou trabalhando não conta como silêncio. Começar uma reunião, um ditado, uma gravação ou o modo jogo também encerra.
+- **Depois dela, a escuta volta a ser a que você configurou,** também se o aplicativo fechar no meio. O **Mudo** da faixa vale só para a chamada. Se o microfone já estava no mudo, ele continua fechado até você clicar em **Ligar o microfone**.
+- **O resumo:** se vocês conversaram de verdade, aparece do que se tratou, o que foi decidido, o que ficou para fazer e o que ficou sem resposta. Cada item para fazer tem um botão para virar tarefa, e outro para virar lembrete quando você disse o dia. Nada é criado sem o clique. O resumo some quando você fecha.
+
+O som não é gravado. A chamada usa a escuta que você escolheu na aba Voz, e não a conversa ao vivo do Google. Quem resume é a mesma IA da conversa; no modo sem censura, é o modelo deste PC. Sem IA escolhida, a chamada funciona e não tem resumo.
+
+Outra pessoa falando perto também é ouvida, porque o nome não é pedido. Para evitar isso, ligue [Só a minha voz](#só-a-minha-voz). Por enquanto funciona só no aplicativo do computador: no celular, na nuvem, no terminal e no Telegram ele diz isso e não começa.
+
 ### Anotar uma reunião
 
 Diga "começa a reunião", "anota essa aula" ou "anota essa ligação". Aparece um cartão com o que ele vai ouvir, e nada começa antes de você clicar em **Começar**. Precisa da escuta do aplicativo, que transcreve neste PC. Avise as outras pessoas de que você está anotando.

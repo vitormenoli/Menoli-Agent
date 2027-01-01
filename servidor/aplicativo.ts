@@ -1,3 +1,4 @@
+import { lerFalasDaChamada } from '../nucleo/chamada';
 import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -1644,6 +1645,11 @@ export class Aplicativo {
       case 'rapida':
         if (texto(m.id, 64) && texto(m.texto, MAX_ESCRITO)) void this.assistente.perguntaRapida(m.id, m.texto, responder);
         return;
+      case 'resumir_chamada': {
+        const falas = lerFalasDaChamada(m.falas);
+        if (texto(m.id, 64) && falas.length) responder({ tipo: 'resumo_da_chamada', id: m.id, resposta: await this.assistente.resumirChamada(falas, m.separado === true) });
+        return;
+      }
       case 'parar_rapida': return this.assistente.pararRapida();
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();

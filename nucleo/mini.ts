@@ -1,3 +1,4 @@
+import type { Chamada } from './chamada';
 import { limparPontas, normalizar, semGentileza } from './texto';
 import type { EstadoNucleo } from './tipos';
 
@@ -25,12 +26,14 @@ export interface EstadoMini {
   ditado: { programa: string; aviso: string } | null;
   /** Nulo sem reunião. `desde` em 0: pausada. */
   reuniao: { tempo: number; desde: number } | null;
+  /** Nulo sem chamada por voz. `ultima`: quando alguém falou, para o aviso de silêncio. */
+  chamada: Chamada | null;
   /** Quando o vídeo da tela começou. Zero sem gravação. */
   gravando: number;
   /** Quanto já foi usado, de 0 a 1. Nulo com a bolinha escondida ou sem número nenhum. */
   limites: { nome: string; sessao: number | null; semana: number | null } | null;
 }
-export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', forma: 'esfera', pecas: '', cartao: false, jogo: false, ditado: null, reuniao: null, gravando: 0, limites: null };
+export const MINI_VAZIA: EstadoMini = { estado: 'dormindo', frase: '', microfone: 'fechado', cor: '#77dd77', nome: 'Menoli', forma: 'esfera', pecas: '', cartao: false, jogo: false, ditado: null, reuniao: null, chamada: null, gravando: 0, limites: null };
 
 const MAX_FRASE = 90;
 const ESTADOS: ReadonlySet<string> = new Set<EstadoNucleo>(['dormindo', 'ouvindo', 'pensando', 'trabalhando', 'falando', 'erro']);
@@ -50,6 +53,7 @@ export function lerEstadoMini(m: unknown): EstadoMini {
   const o = Object(m) as Record<string, unknown>;
   const texto = (v: unknown, max: number) => (typeof v === 'string' ? cortarFrase(v, max) : '');
   const r = o.reuniao && typeof o.reuniao === 'object' ? o.reuniao as Record<string, unknown> : null;
+  const ch = o.chamada && typeof o.chamada === 'object' ? o.chamada as Record<string, unknown> : null;
   const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
   const l = o.limites && typeof o.limites === 'object' ? o.limites as Record<string, unknown> : null;
   const usado = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : null);
@@ -66,18 +70,20 @@ export function lerEstadoMini(m: unknown): EstadoMini {
     cartao: o.cartao === true, jogo: o.jogo === true,
     ditado: d && { programa: texto(d.programa, 40), aviso: texto(d.aviso, MAX_FRASE) },
     reuniao: r && { tempo: numero(r.tempo), desde: numero(r.desde) },
+    chamada: ch && { desde: numero(ch.desde), mudo: ch.mudo === true, ultima: numero(ch.ultima) },
     gravando: numero(o.gravando),
     limites: l && { nome: texto(l.nome, 40), sessao: usado(l.sessao), semana: usado(l.semana) },
   };
 }
 
 /** Quem aparece agora. `grande` nulo deixa a janela principal como a pessoa deixou. `naTela`: a mãozinha está trabalhando, e ela já é o Menoli em miniatura. */
-export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado' | 'reuniao'>, pedidaNoJogo = false, naTela = false): { grande: boolean | null; mini: boolean } {
+export function quemAparece(modo: ModoDaJanela, e: Pick<EstadoMini, 'cartao' | 'jogo' | 'ditado' | 'reuniao'> & Partial<Pick<EstadoMini, 'chamada'>>, pedidaNoJogo = false, naTela = false): { grande: boolean | null; mini: boolean } {
   // Ninguém aprova nada sem ler: o cartão só existe na janela grande.
   // Com a mãozinha em outro programa, a janela grande pode estar atrás dele.
   if ((modo !== 'grande' || naTela) && e.cartao) return { grande: true, mini: false };
   // O ditado escreve em outro programa e a reunião anota o que se fala: a faixa deles precisa estar sempre à vista.
-  const mini = e.ditado !== null || e.reuniao !== null || (modo === 'mini' && !naTela && (!e.jogo || pedidaNoJogo));
+  // Na chamada o microfone fica aberto: com a janela grande escondida, a faixa aparece na pequena.
+  const mini = e.ditado !== null || e.reuniao !== null || (modo !== 'grande' && !naTela && !!e.chamada) || (modo === 'mini' && !naTela && (!e.jogo || pedidaNoJogo));
   return { grande: modo === 'grande' ? null : false, mini };
 }
 

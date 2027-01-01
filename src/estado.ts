@@ -1,3 +1,4 @@
+import type { Chamada, PorqueAcabou, RespostaDaChamada } from '../nucleo/chamada';
 import type { PaginaDeAcoes, PedidoDeAcoes } from '../nucleo/acoesFeitas';
 import type { Fonte } from '../nucleo/internet';
 import type { Opiniao } from '../nucleo/opinioes';
@@ -101,6 +102,9 @@ interface Estado {
   carregandoVoz: boolean;
   /** Conversa com o Google aberta agora: desde quando, e os segundos já usados e permitidos no dia. */
   aoVivo: { desde: number; hoje: number; limite: number } | null;
+  /** A conversa por voz sem o nome. Só na memória: se a tela fechar, ela acaba. */
+  chamada: Chamada | null;
+  resumoDaChamada: { id: string; durou: number; porque: PorqueAcabou; fim: number; resposta: RespostaDaChamada | null } | null;
   /** O último resultado da busca na aba Memória. */
   lembrancas: { busca: string; itens: Lembranca[] } | null;
   /** O texto inteiro da reunião, só com a tela de revisão aberta. */
@@ -144,7 +148,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -368,6 +372,7 @@ export function receber(m: DoServidor): void {
     case 'relatorio': return mudar((s) => ({
       falas: [...s.falas.slice(-MAX_NA_TELA), { id: m.id, de: 'assistente', texto: doAgente(m.nome, m.texto), pronta: true, ...(m.erro ? { erro: true } : {}), ...(m.uso?.custoUsd ? { custo: m.uso.custoUsd } : {}) }], gasto: s.gasto + (m.uso?.custoUsd ?? 0),
     }));
+    case 'resumo_da_chamada': return mudar((s) => (s.resumoDaChamada?.id === m.id ? { resumoDaChamada: { ...s.resumoDaChamada, resposta: m.resposta } } : {}));
     case 'rapida': return mudar((s) => (s.rapida?.id !== m.id || s.rapida.fim ? {} : { rapida: { ...s.rapida, texto: m.fim ? m.texto : s.rapida.texto + m.texto, ...(m.fim ? { fim: true as const } : {}), ...(m.erro ? { erro: true as const } : {}), ...(m.por ? { por: m.por } : {}) }, gasto: s.gasto + (m.uso?.custoUsd ?? 0) }));
     // Com o Estúdio aberto, a própria tela já mostra o que ficou pronto e o que falhou.
     case 'aviso': return m.titulo === 'Estúdio' && ler().atelie === 'criar' ? undefined : recado(m.titulo, m.texto, m.tom);

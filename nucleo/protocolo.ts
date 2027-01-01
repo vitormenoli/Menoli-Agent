@@ -1,3 +1,4 @@
+import type { FalaDaChamada, RespostaDaChamada } from './chamada';
 import type { PaginaDeAcoes, PedidoDeAcoes } from './acoesFeitas';
 import type { PaginaNaTela } from './ferramentas/paginasVigiadas';
 import type { ParaEscolher, Pergunta, RespostaDada } from './perguntas';
@@ -236,6 +237,8 @@ export type DoCliente =
   | { tipo: 'cancelar' }
   /** Uma pergunta ao lado da conversa, que não para o pedido em andamento. */
   | { tipo: 'rapida'; id: string; texto: string }
+  /** A chamada por voz acabou, e a tela pede o resumo do que foi dito. `separado`: teve parte no modo sem censura. */
+  | { tipo: 'resumir_chamada'; id: string; falas: FalaDaChamada[]; separado?: true }
   | { tipo: 'parar_rapida' }
   | { tipo: 'parar_de_ver' }
   | { tipo: 'parar_de_gravar' }
@@ -409,6 +412,7 @@ export type DoServidor =
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }
   | { tipo: 'confirmacao_fim'; id: string }
   /** A resposta da pergunta rápida, em pedaços. Com `fim`, o texto é ela inteira. */
+  | { tipo: 'resumo_da_chamada'; id: string; resposta: RespostaDaChamada }
   | { tipo: 'rapida'; id: string; texto: string; fim?: true; erro?: true; por?: string; uso?: Uso }
   | { tipo: 'aviso'; titulo: string; texto: string; falar: boolean; tom: 'info' | 'ok' | 'erro'; /** Lembrete: não espera o fim do jogo. */ urgente?: true }
   | { tipo: 'previas'; vozes: Array<{ id: number; nome: string }>; /** Toca já, no lugar da resposta falada. */ agora?: true }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fimDaChamada, interpretarChamada, MAX_DA_CHAMADA_MS, novaChamada, resumirChamada, SILENCIO_DA_CHAMADA_MS, tempoDaChamada, transcricaoDaChamada, valeResumir, type FalaDaChamada } from '../nucleo/chamada';
+import { Assistente } from '../nucleo/assistente';
+import { juntarConfig } from '../nucleo/config';
+import { Deposito } from '../nucleo/deposito';
+import { Registro } from '../nucleo/ferramentas/registro';
+import { lerEstadoMini, quemAparece } from '../nucleo/mini';
+import type { DoServidor } from '../nucleo/protocolo';
+import { ErroProvedor, type PedidoPasso } from '../nucleo/provedores/tipos';
+import { avisoDeSilencio, fimDaChamada, interpretarChamada, lerFalasDaChamada, MAX_DA_CHAMADA_MS, novaChamada, resumirChamada, SILENCIO_DA_CHAMADA_MS, tempoDaChamada, transcricaoDaChamada, valeResumir, type FalaDaChamada } from '../nucleo/chamada';
 
 const fora = (t: string) => interpretarChamada(t, 'Menoli', false), dentro = (t: string) => interpretarChamada(t, 'Menoli', true);
 const v = (texto: string): FalaDaChamada => ({ de: 'voce', texto }), a = (texto: string): FalaDaChamada => ({ de: 'assistente', texto });
@@ -11,6 +18,12 @@ describe('as frases', () => {
   it.each(['pode desligar o computador', 'pode desligar a luz da sala', 'desliga o PC às 22h', 'termina o texto que eu comecei', 'até amanhã eu preciso entregar o roteiro', 'é isso que eu quero', 'encerra o processo do Chrome', 'fecha o Chrome', 'vamos conversar'])('"%s" não encerra', (t) => { expect(dentro(t)).toBeNull(); });
   it('o mudo', () => { expect(dentro('fica no mudo')).toBe('mudo'); expect(dentro('muta o microfone')).toBe('mudo'); expect(dentro('muta o som do PC')).toBeNull(); expect(fora('fica no mudo')).toBeNull(); });
   it('um nome estranho não quebra a leitura', () => { expect(interpretarChamada('vamos conversar', 'A.I. (nova)', false)).toBe('comecar'); });
+});
+
+it('"pode desligar" responde a pergunta dele, quando ele perguntou disso', () => {
+  expect(interpretarChamada('pode desligar', 'Menoli', true, 'Quer que eu desligue o monitor?')).toBeNull();
+  expect(interpretarChamada('pode desligar', 'Menoli', true, 'Desliguei a luz. Mais alguma coisa?')).toBe('encerrar');
+  expect(interpretarChamada('encerra a chamada', 'Menoli', true, 'Quer que eu desligue o monitor?')).toBe('encerrar');
 });
 
 describe('quando acaba sozinha', () => {
@@ -52,5 +65,53 @@ describe('o resumo', () => {
     await resumirChamada(muitas, 'Menoli', 7000, async (_s, t) => { textos.push(t); return '{"frase":"Papo.","decisoes":[],"tarefas":[],"duvidas":[]}'; });
     expect(textos.length).toBeLessThanOrEqual(8);
     expect(textos.join()).toContain('fala número 399 '); expect(textos.join()).not.toContain('fala número 0 ');
+  });
+});
+
+describe('no servidor', () => {
+  const montar = (cerebro: string, resposta = '{"frase":"Papo sobre o título.","decisoes":[],"tarefas":[],"duvidas":[]}') => {
+    const deposito = new Deposito(), saidas: DoServidor[] = [], usadas: string[] = [], pedidos: PedidoPasso[] = [];
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro, reserva: ['ollama'] }); });
+    const ia = (id: string) => ({ passo: async (p: PedidoPasso) => { usadas.push(id); pedidos.push(p); if (resposta === 'cai') throw new ErroProvedor('Sem conexão.', 'rede'); return { texto: resposta, chamadas: [] }; } });
+    const assistente = new Assistente({ deposito, registro: new Registro([]), emitir: (m: DoServidor) => saidas.push(m), nomeProvedor: (id: string) => id, provedor: ia, semCensura: () => ia('so-local') } as never);
+    return { assistente, saidas, usadas, pedidos, deposito };
+  };
+  const papo = [v('preciso decidir o título do vídeo'), a('Que tal um novo?'), v('pode ser, fica esse título')];
+  it('usa a IA da conversa, sem ferramentas e sem criar nada', async () => {
+    const { assistente, usadas, pedidos, deposito } = montar('gemini');
+    expect(await assistente.resumirChamada(papo, false)).toMatchObject({ resumo: { frase: 'Papo sobre o título.' } });
+    expect(usadas).toEqual(['gemini']); expect(pedidos[0]!.ferramentas).toEqual([]);
+    expect(deposito.ler().tarefas).toEqual([]);
+  });
+  it('se ela cai, não manda para outra', async () => {
+    const { assistente, usadas } = montar('gemini', 'cai');
+    expect(await assistente.resumirChamada(papo, false)).toEqual({ sem: 'falhou', texto: 'Sem conexão.' });
+    expect(new Set(usadas)).toEqual(new Set(['gemini']));
+  });
+  it('sem IA, diz o que falta', async () => { const { assistente, usadas } = montar('comandos'); expect(await assistente.resumirChamada(papo, false)).toMatchObject({ sem: 'ia' }); expect(usadas).toEqual([]); });
+  it('o que foi dito no modo sem censura nunca vai para a outra IA', async () => {
+    const { assistente, usadas } = montar('gemini');
+    expect(await assistente.resumirChamada(papo, true)).toMatchObject({ sem: 'modo' });
+    expect(usadas).toEqual([]);
+  });
+  it('do terminal ou do Telegram, a frase responde o motivo', async () => {
+    const { assistente, saidas, usadas } = montar('gemini');
+    await assistente.falar('a', 'modo chamada');
+    expect(saidas.findLast((s) => s.tipo === 'resposta')).toMatchObject({ texto: expect.stringContaining('janela do aplicativo') });
+    expect(usadas).toEqual([]);
+  });
+  it('recusa o que não é fala', () => { expect(lerFalasDaChamada([{ de: 'sistema', texto: 'x' }, { de: 'voce', texto: ' ' }, null, { de: 'voce', texto: 'oi' }])).toEqual([v('oi')]); expect(lerFalasDaChamada('x')).toEqual([]); });
+});
+
+describe('o aviso e a janelinha', () => {
+  const c = novaChamada(1000), fim = 1000 + SILENCIO_DA_CHAMADA_MS;
+  it('quinze segundos antes, e só em silêncio', () => {
+    expect([avisoDeSilencio(c, false, fim - 15_001), avisoDeSilencio(c, false, fim - 15_000), avisoDeSilencio(c, false, fim - 1), avisoDeSilencio(c, true, fim - 5000)]).toEqual([0, 15, 1, 0]);
+  });
+  it('a janelinha aparece com a grande escondida', () => {
+    const e = lerEstadoMini({ chamada: { desde: 5, mudo: 'sim', ultima: 9 } });
+    expect(e.chamada).toEqual({ desde: 5, mudo: false, ultima: 9 });
+    expect(quemAparece('sumida', e).mini).toBe(true);
+    expect(quemAparece('grande', e).mini).toBe(false);
   });
 });

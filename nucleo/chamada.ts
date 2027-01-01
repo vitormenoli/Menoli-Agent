@@ -9,11 +9,16 @@ export interface Chamada {
   ultima: number;
 }
 export type PorqueAcabou = 'pessoa' | 'silencio' | 'tempo' | 'outro';
+/** O que foi dito, com a frase de fora: sem IA, com a conversa curta ou quando a IA falha, não há resumo. */
+export type RespostaDaChamada = { resumo: ResumoDaReuniao } | { sem: 'ia' | 'modo' | 'falhou'; texto: string };
 
 /** Sem ninguém falar por este tempo, o microfone não fica aberto. */
 export const SILENCIO_DA_CHAMADA_MS = 3 * 60_000;
 /** Uma televisão ligada pode nunca fazer silêncio. */
 export const MAX_DA_CHAMADA_MS = 2 * 3_600_000;
+
+/** Quantos segundos antes do fim a faixa avisa, sem voz. */
+export const AVISA_ANTES_S = 15;
 
 export const novaChamada = (agora: number): Chamada => ({ desde: agora, mudo: false, ultima: agora });
 
@@ -21,6 +26,12 @@ export const novaChamada = (agora: number): Chamada => ({ desde: agora, mudo: fa
 export function fimDaChamada(c: Chamada, ocupado: boolean, agora: number): Extract<PorqueAcabou, 'silencio' | 'tempo'> | null {
   if (agora - c.desde >= MAX_DA_CHAMADA_MS) return 'tempo';
   return !ocupado && agora - c.ultima >= SILENCIO_DA_CHAMADA_MS ? 'silencio' : null;
+}
+
+/** Quantos segundos faltam para acabar por silêncio, só no finzinho. Zero: ainda não é hora de avisar. */
+export function avisoDeSilencio(c: Chamada, ocupado: boolean, agora: number): number {
+  const faltam = Math.ceil((c.ultima + SILENCIO_DA_CHAMADA_MS - agora) / 1000);
+  return !ocupado && faltam > 0 && faltam <= AVISA_ANTES_S ? faltam : 0;
 }
 
 /** "4:05", "1:02:09" */
@@ -32,22 +43,30 @@ export function tempoDaChamada(ms: number): string {
 const AGORA = '(?: (?:agora|um pouco|um pouquinho|por voz|de verdade|comigo|aqui))*';
 const COMECA = new RegExp(`^(?:(?:bora|vamos|vamo|quero|queria|podemos|da pra|da para)(?: a gente)? (?:conversar|bater um papo|trocar uma ideia)${AGORA}|(?:(?:liga|ligue|ativa|ative|abre|abra|entra no|entre no|comeca|comece|inicia|inicie|faz|faca) )?(?:o |a |uma )?(?:modo (?:chamada|conversa)|chamada(?: de voz| por voz| com voce))${AGORA})$`);
 const ACABA = /^(?:(?:ja )?pode (?:desligar|encerrar|fechar)|(?:(?:pode )?(?:encerra|encerre|encerrar|desliga|desligue|desligar|termina|termine|terminar|fecha|feche|fechar|acaba|acabe|acabar) (?:com )?(?:a |o |essa |esta )?(?:chamada|ligacao|conversa|modo chamada|modo conversa)|sai(?:r)? d(?:a chamada|o modo chamada|o modo conversa)|(?:era|e) (?:so )?isso(?: mesmo)?(?: por (?:hoje|agora))?,? ?(?:obrigad[oa]|valeu|tchau|pode desligar)|tchau(?: tchau)?|ate (?:mais|logo|amanha|depois)))(?:,? (?:obrigad[oa]|valeu|tchau))?(?: por (?:hoje|agora))?$/;
+const PERGUNTOU_DISSO = /(?:deslig|encerr|fech)[^.!?]*\?["”')\s]*$/;
 const MUDO = /^(?:(?:fica|fique|entra|entre|me (?:bota|coloca|poe|deixa)) no mudo|(?:muta|mute|silencia|silencie)(?: o microfone| a chamada| ai)?)$/;
 
 /**
  * A ordem é da pessoa, e quem entende é o código: nenhuma IA, agente ou página abre o microfone por aqui.
  * "Pode desligar" e "tchau" só valem com a chamada aberta. "Vamos conversar sobre o vídeo" é assunto, e não ordem.
+ * `dito`: o que ele acabou de falar. Se ele perguntou "quer que eu desligue o monitor?", "pode desligar" é a resposta.
  */
-export function interpretarChamada(texto: string, nome: string, aberta: boolean): 'comecar' | 'encerrar' | 'mudo' | null {
+export function interpretarChamada(texto: string, nome: string, aberta: boolean, dito = ''): 'comecar' | 'encerrar' | 'mudo' | null {
   if (texto.length > 90) return null;
   const meu = normalizar(nome).replace(/[^a-z0-9 ]/g, '');
   const n = limparPontas(normalizar(texto)).replace(/[.!?]+$/, '').replace(/\s*,\s*/g, ' ').replace(new RegExp(`^(?:(?:ei|oi|ok|ola) )?${meu} | ${meu}$`, 'g'), '').trim();
+  if (aberta && /^(?:ja )?pode \S+$/.test(n) && PERGUNTOU_DISSO.test(normalizar(dito))) return null;
   if (aberta) return ACABA.test(n) ? 'encerrar' : MUDO.test(n) ? 'mudo' : null;
   return COMECA.test(n) ? 'comecar' : null;
 }
 
 export interface FalaDaChamada { de: 'voce' | 'assistente'; texto: string }
-const MAX_FALA = 1500;
+const MAX_FALA = 1500, MAX_FALAS = 800;
+/** O que veio da tela. As últimas, se foram muitas. */
+export const lerFalasDaChamada = (v: unknown): FalaDaChamada[] => (Array.isArray(v) ? v.slice(-MAX_FALAS) : []).flatMap((x) => {
+  const f = Object(x) as Record<string, unknown>;
+  return (f.de === 'voce' || f.de === 'assistente') && typeof f.texto === 'string' && f.texto.trim() ? [{ de: f.de, texto: f.texto.slice(0, MAX_FALA + 1) }] : [];
+});
 /** Cada fala em uma linha, para o resumo. A resposta comprida entra só no começo: o que ficou decidido é dito em poucas palavras. */
 export const transcricaoDaChamada = (falas: readonly FalaDaChamada[], nome: string): string => falas.flatMap((f) => {
   const t = f.texto.replace(/\s+/g, ' ').trim();

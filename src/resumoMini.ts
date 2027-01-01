@@ -18,13 +18,14 @@ export function resumoMini(s: Estado, cor: string): EstadoMini {
   return {
     estado: estadoVisual(s),
     frase: cortarFrase((s.escutando && s.parcial) || (s.servidor !== 'dormindo' && s.passo) || ultima?.texto || ''),
-    microfone: c?.voz.mutado && c.voz.ouvir !== 'desligado' ? 'mutado' : s.atento ? 'aberto' : 'fechado',
+    microfone: (c?.voz.mutado || s.chamada?.mudo) && c?.voz.ouvir !== 'desligado' ? 'mutado' : s.atento ? 'aberto' : 'fechado',
     cor, nome: c?.nome ?? 'Menoli',
     forma: c?.corpo === 'avatar' ? 'personagem' : c?.forma ?? 'esfera',
     pecas: (c?.corpo !== 'avatar' && s.retrato?.desenhos.find((x) => x.id === c?.forma)?.pecas) || '',
     cartao: temCartao(s), jogo: s.retrato?.jogo?.ligado === true,
     ditado: d?.ligado ? { programa: d.programa, aviso: d.aviso } : null,
     reuniao: r?.etapa === 'anotando' || r?.etapa === 'pausada' ? { tempo: r.tempo, desde: r.desde } : null,
+    chamada: s.chamada && { ...s.chamada, mudo: s.chamada.mudo || c?.voz.mutado === true },
     gravando: s.retrato?.gravador?.etapa === 'gravando' ? s.retrato.gravador.desde : 0,
     limites: b && { nome: s.retrato?.provedores.find((p) => p.id === b.provedor)?.nome.replace(/ \((?:CLI|API)\)$/, '') ?? '', sessao: usado(b.sessao), semana: usado(b.semana) },
   };

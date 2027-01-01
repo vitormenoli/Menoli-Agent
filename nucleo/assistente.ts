@@ -7,7 +7,8 @@ import { guiaParaIa, type Habilidade } from './habilidades';
 import { MESMA_CASA } from './ajustes';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, saiuDaqui, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
-import { interpretarReuniao } from './reuniao';
+import { interpretarChamada, resumirChamada, type FalaDaChamada, type RespostaDaChamada } from './chamada';
+import { interpretarReuniao, pedacoPara } from './reuniao';
 import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
@@ -167,6 +168,10 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
+/** Não é uma ferramenta: nenhuma IA abre o microfone. */
+const CHAMADA = 'chamada_por_voz';
+const PRAZO_DO_RESUMO = 180_000;
+
 interface Turno { id: string; /** O que já foi e voltou neste pedido, para a pergunta rápida. */ conversa?: Mensagem[]; /** Começou sozinho, porque um comando acabou. */ depois?: true; /** Quantas perguntas com opções ele já fez neste pedido. */ perguntas?: number; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** Na nuvem, o que este pedido deixou para baixar. */ entregas?: Entrega[]; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 const SEM_MEMORIA = 'Esta conversa é temporária: você não lê nem guarda nada na memória. Se a pessoa perguntar algo sobre ela que não está nesta conversa, diga isso em uma frase e pare. Não procure em arquivos, na tela nem na internet.';
@@ -285,6 +290,8 @@ export class Assistente {
   }
 
   private porRegras(texto: string): Pedido[] | null {
+    // Na janela quem entende é a tela, antes de chegar aqui. O que chega veio do terminal, do Telegram ou de outro lugar sem microfone.
+    if (interpretarChamada(texto, this.d.deposito.ler().config.nome, false)) return [{ acao: CHAMADA, args: {} }];
     const chamada = rotinaPeloNome(this.d.deposito.ler().rotinas, texto);
     if (chamada) return [{ acao: 'rodar_rotina', args: { nome: chamada.nome } }];
     const rotina = this.d.registro.porFrase(texto) ? null : pedidoDeRotina(texto, this.agora());
@@ -1050,6 +1057,7 @@ export class Assistente {
     let erro = false;
     let uso: Uso | undefined;
     for (const p of pedidos) {
+      if (p.acao === CHAMADA) { falas.push('A chamada por voz usa o microfone, então ela só abre na janela do aplicativo no computador.'); continue; }
       if (p.acao === 'ajuda') { falas.push(this.ajuda()); continue; }
       if (p.acao === 'desfazer') { falas.push(await (p.args.tudo ? this.desfazerPedido() : this.desfazer())); continue; }
       const r = await this.usar(turno, p.acao, p.args);
@@ -1101,6 +1109,22 @@ export class Assistente {
       acabar(e instanceof ErroProvedor ? e.message : 'A IA demorou demais ou falhou. Tente de novo.', { erro: true });
     } finally {
       if (this.rapida === controle) this.rapida = null;
+    }
+  }
+
+  /** Só a IA que já está com a conversa lê a chamada. Nada daqui fica guardado, e nenhuma tarefa é criada. */
+  async resumirChamada(falas: FalaDaChamada[], separado: boolean): Promise<RespostaDaChamada> {
+    if (separado !== this.semCensura) return { sem: 'modo', texto: 'O modo sem censura mudou durante a chamada, então não fiz o resumo.' };
+    const { cerebro, nome } = this.d.deposito.ler().config;
+    if (!separado && cerebro === 'comandos') return { sem: 'ia', texto: 'Para resumir eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.' };
+    try {
+      const provedor = separado ? this.d.semCensura!() : await this.d.provedor(cerebro);
+      const local = separado || provedorPorId(cerebro)?.grupo === 'local', prazo = AbortSignal.timeout(PRAZO_DO_RESUMO);
+      const resumo = await resumirChamada(falas, nome, pedacoPara(!local), async (sistema, texto) => (await provedor.passo({ sistema, mensagens: [{ papel: 'usuario', texto }], ferramentas: [], sinal: prazo, aoTexto: () => undefined })).texto);
+      return { resumo };
+    } catch (e) {
+      if (!(e instanceof ErroProvedor) && !(e instanceof ErroFerramenta) && !(e instanceof Error && e.name === 'TimeoutError')) console.error('[chamada]', semConversa(e));
+      return { sem: 'falhou', texto: e instanceof ErroProvedor || e instanceof ErroFerramenta ? e.message : 'A IA demorou demais ou falhou.' };
     }
   }
 

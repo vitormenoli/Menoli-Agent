@@ -14,6 +14,7 @@ import { configurar, dizer, enviar, perguntaAberta, recado, useEstado, type Envi
 import { lerEscolha, perguntaFalada } from '../../nucleo/perguntas';
 import { semParar } from '../aoVivo';
 import { pararFila, trabalhando } from '../fila';
+import { anotarNaChamada, encerrarChamada, mudoDaChamada, ordemDaChamada } from '../chamada';
 import { aoReceber } from '../ligacao';
 import { ordemFalada } from '../../nucleo/reuniao';
 import { abrirMicrofone, audio, DetectorDeFala, paraWav, type MicrofoneAberto } from './audio';
@@ -136,7 +137,7 @@ export class ControleDeVoz {
     let ditava = false;
     let reunia = false;
     useEstado.subscribe((s) => {
-      const v = s.retrato?.config.voz;
+      const v = this.cfg() ?? undefined;
       if (this.aoVivo && ((v && !podeAoVivo(v)) || s.teleprompter)) this.encerrarAoVivo();
       if (this.gravando !== gravava) {
         gravava = this.gravando;
@@ -180,7 +181,8 @@ export class ControleDeVoz {
     else this.donoDaVoz = true;
   }
 
-  private cfg(): ConfigVoz | null { return useEstado.getState().retrato?.config.voz ?? null; }
+  /** Com uma chamada aberta, a escuta dela vale por cima. Nada disto é gravado: sem a chamada, volta a ser a configuração. */
+  private cfg(): ConfigVoz | null { const { retrato, chamada } = useEstado.getState(), v = retrato?.config.voz; return v ? (chamada ? { ...v, sempreOuvindo: true, semNome: true, aoVivo: false, mutado: v.mutado || chamada.mudo } : v) : null; }
   private get gravando(): boolean { return gravando({ gravacao: useEstado.getState().retrato?.gravacao ?? undefined }); }
   private get ditando(): boolean { return useEstado.getState().retrato?.ditado?.ligado === true; }
   private get reunindo(): boolean { return ['anotando', 'pausada', 'fechando'].includes(useEstado.getState().retrato?.reuniao?.etapa ?? ''); }
@@ -188,6 +190,7 @@ export class ControleDeVoz {
 
   /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
   mutar(sim: boolean): void {
+    if (mudoDaChamada(sim)) return;
     if (sim) { this.falarAoDesmutar = false; this.parar(); }
     if (useEstado.getState().avisoVoz === MUTADO) useEstado.setState({ avisoVoz: '' });
     if (this.cfg()?.mutado !== sim) configurar({ voz: { mutado: sim } });
@@ -245,11 +248,13 @@ export class ControleDeVoz {
   pedir(texto: string, solto = false, anexos: string[] = [], vistos: Enviado[] = []): boolean {
     const ordem = this.leitura && !anexos.length && !vistos.length ? ordemDeLeitura(texto) : null;
     if (ordem) { this.mandarNaLeitura(ordem); return true; }
+    if (!anexos.length && !vistos.length && ordemDaChamada(texto, this.falante.dito || this.acabou.dito, solto)) return true;
     if (!anexos.length && !vistos.length && trabalhando(useEstado.getState()) && semParar(texto)) return true;
     const { colado } = useEstado.getState();
     if (colado && !solto && !vistos.length && pedeColadoNoTeleprompter(texto, anexos.length > 0 || colado.aqui)) { abrirTeleprompter('Texto colado', colado.texto); return true; }
     if (colado && !solto && !vistos.length && pedeColado(texto, anexos.length > 0 || colado.aqui)) { this.lerTexto('Texto colado', colado.texto); return true; }
-    dizer(texto, solto, anexos, vistos);
+    // Na chamada tudo é com ele, mesmo sem o nome.
+    dizer(texto, !anotarNaChamada(texto) && solto, anexos, vistos);
     return false;
   }
 
@@ -363,6 +368,7 @@ export class ControleDeVoz {
 
   private falhou(vez: number, e: unknown): void {
     if (vez !== this.vez) return;
+    encerrarChamada('outro');
     this.parar();
     useEstado.setState({ avisoVoz: e instanceof DOMException && e.name === 'NotAllowedError' ? 'O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.' : e instanceof Error ? e.message : 'Não consegui usar o microfone.' });
   }
@@ -635,6 +641,8 @@ export class ControleDeVoz {
     // Jogando, a pessoa fala com os amigos: só o nome chama.
     const noVideo = this.gravando || teleprompter !== null || retrato?.jogo?.ligado === true;
     if (noVideo && final && !this.falante.falando && !this.montando && ouvirNoTeleprompter(resto || limpo, chamou)) { useEstado.setState({ ouviu: '' }); return; }
+    // Encerrar a chamada vale com ele falando e sem o nome. Cala a voz, e o trabalho que ele já fazia continua.
+    if (final && useEstado.getState().chamada && !(this.falante.falando ? ehEco(limpo, this.falante.dito) : this.ehMinhaVoz(limpo, chamou, volume)) && ordemDaChamada(limpo, this.falante.dito || this.acabou.dito)) { clearTimeout(this.relogioPausa); this.falante.calar(); return; }
     if (this.falante.podePausar) return this.ouvidoNaFala(limpo, final, volume, continua);
     if (this.falante.falando) {
       if (this.lendo && this.ordemOuvida(limpo, final)) return;
