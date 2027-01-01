@@ -51,6 +51,8 @@ export class Teclado {
   private desvia = false;
   private rascunho = '';
   private resto = '';
+  /** O Node 24 entrega um pedido de várias linhas de trás para a frente, então eu guardo o que estava no campo. */
+  private mandada = '';
   private largura: number;
   fechou = false;
 
@@ -61,7 +63,7 @@ export class Teclado {
     o.saida.on('resize', () => { this.medir(o.saida.columns); tela.emit('resize'); });
     if (o.entrada.setRawMode) Object.assign(this.entrada, { setRawMode: (m: boolean) => o.entrada.setRawMode!(m) });
     this.r = createInterface({ input: this.entrada, output: tela, terminal: true, historySize: 200, removeHistoryDuplicates: true, escapeCodeTimeout: 100, completer: (l: string) => o.completar(l) }) as PorDentro;
-    this.r.on('line', (l) => this.linha(l));
+    this.r.on('line', () => this.linha(this.mandada));
     this.r.on('SIGINT', () => this.parar());
     this.r.on('close', () => { this.fechou = true; this.visivel = false; if (this.espera) this.responder(null); else o.fechar(); });
     // O readline não guarda em que altura da linha o cursor está quando ela passa da largura da janela.
@@ -252,7 +254,10 @@ export class Teclado {
     if (this.visivel && rows && !cols && this.r.cursor === this.r.line.length) { this.o.saida.write(' '); cursorTo(this.o.saida, 0); }
   }
 
-  private digitar(t: string): void { if (t) this.entrada.emit('data', t); }
+  private digitar(t: string): void {
+    if (t === '\r') this.mandada = this.r.line;
+    if (t) this.entrada.emit('data', t);
+  }
 
   private pularLinha(): void {
     const { line, cursor } = this.r, antes = this.altura();

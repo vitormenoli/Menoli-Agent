@@ -159,6 +159,9 @@ describe('o teclado do comando menoli', () => {
     bater('um\ndois\u001b\rtrês \\\rquatro\r');
     expect(await l).toBe('um\ndois\ntrês \nquatro');
     l = t.pedido('> ');
+    bater('\u001b[A\r');
+    expect(await l).toBe('um\ndois\ntrês \nquatro');
+    l = t.pedido('> ');
     bater('abre C:\\jogos\\\r');
     expect(await l).toBe('abre C:\\jogos\\');
   });
@@ -318,7 +321,7 @@ describe.runIf(process.platform === 'win32')('o teclado no console do Windows', 
     await vi.waitFor(() => expect(falas().at(-1)).toBe('olá mundXo!'), 10_000);
     await aparece(/^Ouvi: 11\n\n> ?$/m);
     await bater('um\rdois\rtrês');
-    await aparece('[Colado 1: 3 linhas]'.replace(/[[\]]/g, '\\$&'));
+    await aparece('[Colado 1: 3 linhas]');
     await bater('\r');
     await vi.waitFor(() => expect(falas().at(-1)).toBe('um\ndois\ntrês'), 10_000);
     await aparece(/^Ouvi: 12\n\n> ?$/m);
