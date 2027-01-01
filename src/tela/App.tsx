@@ -300,8 +300,15 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const token = useMemo(() => (__DEMO__ ? 'demo' : pegarToken()), []);
   const arquivos = useArquivos(token, anexos.length, (t) => setAnexos((l) => [...l, t]), setAviso);
   const podeMandar = texto.trim() !== '' || anexos.some((a) => trechoCitado(a) === null) || arquivos.prontos.length > 0;
-  // O campo cresce com o texto. O limite de altura fica no estilo.
-  useLayoutEffect(() => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; }, [texto]);
+  // O campo cresce com o texto, e de novo quando um painel abre do lado e ele fica mais estreito. O limite de altura fica no estilo.
+  const crescer = () => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; };
+  useLayoutEffect(crescer, [texto]);
+  useEffect(() => {
+    let antes = 0;
+    const olho = new ResizeObserver(([c]) => { const agora = c!.contentRect.width; if (agora !== antes) { antes = agora; crescer(); } });
+    olho.observe(campo.current!);
+    return () => olho.disconnect();
+  }, []);
   const pedir = (escrito: string, junto: string[] = [], vistos: Enviado[] = []) => {
     const { leitura } = useEstado.getState();
     if (!leitura) voz.falante.calar();
