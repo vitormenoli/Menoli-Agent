@@ -48,6 +48,7 @@ Em preparação: ainda não dá para baixar.
 - **Copiar ou mover para uma pasta que ainda não existe** cria a pasta. Antes, "copia o contrato.txt para backup" criava um arquivo sem extensão chamado backup.
 - **Agente sem acesso a arquivos avisa na hora** e diz onde liberar, em vez de tentar por vários minutos.
 - **Duas tarefas na mesma frase.** "Cria uma tarefa de ligar pro contador e outra de pagar a luz" virava uma tarefa só. Agora são duas, e vale para lembretes. "Todo dia às 8h me lembra de beber água" também funciona sem IA.
+- **Lista de compras na hora.** "Cria uma lista de compras com arroz, feijão e café", "coloca pilha na lista de compras": cada item vira uma tarefa, sem IA. Depois é só dizer "já comprei o arroz".
 - **Previsão do tempo e cotação.** "Vai chover amanhã em Curitiba?", "quanto tá o dólar?", "quanto é 50 dólares em reais?": responde na hora, sem IA e sem chave. Diga "lembra que eu moro em Curitiba" e depois é só "vai chover amanhã?".
 - **Um "não" basta.** Se você recusa uma ação, a IA não mostra o mesmo cartão de novo naquele pedido. Com três recusas, ela para de perguntar e diz o que ficou sem fazer.
 - **Pergunte direto sobre um arquivo.** "Qual é a multa no contrato.txt?", "soma a farinha do gastos.csv", "acha o contrato de aluguel e me diz o valor": com IA local ele tentava ler em voz alta até desistir, ou só achava o arquivo e parava. Agora abre, com a sua permissão, e responde.
