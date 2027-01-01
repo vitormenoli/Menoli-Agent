@@ -76,7 +76,7 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
   };
   return {
     nome: 'criar_som', titulo: 'Criar um som', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
-    descricao: 'Compõe uma música nova, com ou sem letra cantada, cria um efeito sonoro ou grava uma narração ou podcast, e salva em WAV. Tocar, pausar ou pular uma música que já existe: controlar_musica. Só se pedirem.',
+    descricao: 'Compõe uma música nova, com ou sem letra cantada, cria um efeito sonoro ou grava uma narração ou podcast. Tocar ou pausar uma música que já existe: controlar_musica. Só se pedirem.',
     parametros: esquema({
       tipo: { type: 'string', description: 'Padrão: musica. narracao: um texto dito por você, com uma voz ou uma para cada pessoa da conversa', enum: ['musica', 'efeito', 'narracao'] },
       descricao: { type: 'string', description: 'O que o modelo lê, em inglês. Música: estilo, clima, instrumentos, ritmo e, se for cantada, o tipo de voz. Sem nome de artista nem de música que já existe. Efeito: o som, o material e o lugar. Cenas: o estilo e cada personagem', maxLength: MAX_DESCRICAO },

@@ -6,6 +6,7 @@
 | three.js | MIT | Cena 3D |
 | Mermaid | MIT | Desenhar os diagramas |
 | zustand | MIT | Estado da interface |
+| [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | MIT | Juntar, separar e arrumar PDFs. Vai dentro de `dist-servidor/pdf.js`, e a licença vai em `dist/licencas` |
 | ws | MIT | WebSocket do servidor |
 | @anthropic-ai/sdk | Apache-2.0 | API do Claude |
 | sherpa-onnx-node | Apache-2.0 | Motor da voz embutida |

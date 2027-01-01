@@ -60,6 +60,7 @@
 | "cria um arquivo com a lista de compras" | Escreve o arquivo de texto em Documentos |
 | "faz uma planilha com os gastos de dezembro", "transforma isso em Word", "faz os slides da aula", "gera um PDF" | Cria o documento de verdade, do Office ou em PDF: veja [Documentos](#documentos) |
 | "manda o rascunho.txt para a lixeira" | Sempre pergunta, e nunca apaga de vez |
+| "junta esses dois PDFs", "tira a página 3 do contrato.pdf", "diminui o scan.pdf para menos de 5 MB" | Arruma o PDF e salva em outro arquivo: veja [Mexer em PDF](#mexer-em-pdf) |
 | "abre o arquivo que você acabou de criar" | Abre o último. Também: "abre o site da padaria que você criou" e "abre o contrato.pdf" |
 | "cadê aquele html que você criou?" | Mostra o caminho, a data e o pedido. "Abre o 1" abre |
 | "o que você lembra sobre o canal?" | Procura na memória dele: veja [Memória e backup](#memória-e-backup) |
@@ -366,11 +367,34 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 - **Criar:** "faz uma planilha com esses gastos e o total", "transforma o rascunho.md em Word", "monta 6 slides sobre buracos negros", "gera um PDF da proposta". A planilha sai com contas que continuam funcionando quando você muda um número, e a apresentação aceita anotações do apresentador.
 - **Ler:** "o que diz o contrato.docx?", "soma a coluna de valor do gastos.xlsx", "resume esse PDF". Ou arraste o arquivo para a conversa: Word, Excel, PowerPoint e PDF de até 40 MB viram anexo.
 - **Mudar:** "acrescenta o gás na planilha", "troca o nome do cliente na proposta.docx", "muda o prazo para 45 dias". Ele muda só aquele pedaço e mantém o resto do arquivo como estava. Linha nova entra antes do total, e o total passa a contar com ela. A versão anterior fica guardada, e "desfaz" volta.
-- PDF não se edita: ele faz outro. Em PDF digitalizado, que é só imagem, não há texto para ler, e ele avisa. Arquivo com senha também não abre.
+- PDF não se edita: ele faz outro. Para juntar, separar ou diminuir, veja [Mexer em PDF](#mexer-em-pdf).
+- **PDF digitalizado**, que é só a foto das páginas, ele lê olhando: "que dia vence o aluguel do contrato.pdf?". São até 4 páginas de cada vez, e ele continua nas próximas se precisar. Vale também para o PDF que você arrasta para a conversa. A IA em uso precisa enxergar imagens, e a janela do Menoli precisa estar aberta. Letra apagada ou torta pode sair errada: confira número e data. Página guardada em formato de fax não abre, e ele diz qual foi.
+- Arquivo com senha não abre.
 - Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
 - Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
 - No celular ele lê os documentos que você anexa. Criar é no PC.
 - Um [diagrama](#diagramas) entra desenhado no PDF. No Word e nos slides ele vai feito de letras, que você pode mudar.
+
+### Mexer em PDF
+
+Junta, separa e arruma PDFs no seu computador, sem site e sem mandar o arquivo para ninguém. Funciona até sem IA.
+
+| Diga | O que acontece |
+|---|---|
+| "junta o contrato.pdf e o anexo.pdf", "junta os PDFs da pasta Notas" | Um PDF só, na ordem que você disse. Da pasta, vai na ordem dos nomes |
+| "junta as últimas 5 fotos em um PDF", "transforma a nota.jpg em PDF" | Uma foto por página, em pé. Serve JPG, PNG, WebP, GIF, BMP e AVIF, e também as fotos coladas na conversa |
+| "tira a página 3 do contrato.pdf" | O mesmo PDF sem ela |
+| "separa as páginas 2 a 5 do livro.pdf", "separa cada página do livro.pdf" | Um arquivo com o trecho, ou uma pasta com uma página em cada |
+| "gira a página 2 do scan.pdf para a esquerda" | Endireita só aquela, ou todas |
+| "inverte a ordem das páginas do scan.pdf" | Conserta o que saiu do scanner de trás para a frente |
+| "numera as páginas do trabalho.pdf" | O número vai embaixo, no meio |
+| "diminui o scan.pdf para menos de 5 MB" | Refaz as imagens grandes até caber. Se não der, entrega o menor que ainda dá para ler e diz |
+
+- O original nunca muda: o resultado sai do lado dele, com outro nome, e "desfaz" manda o novo para a lixeira.
+- A página que você tira não fica escondida dentro do arquivo novo: o texto e as imagens dela saem junto.
+- PDF com senha ou protegido contra mudanças ele não mexe. Assinatura digital deixa de valer em qualquer arquivo novo, e ele avisa quando acha uma.
+- Ao juntar, o sumário que aparece do lado no leitor de PDF se perde. Foto do iPhone em HEIC não entra: mande em JPG.
+- PDF de texto, sem foto, quase não diminui.
 
 ### Diagramas
 
@@ -692,7 +716,7 @@ Ele guarda o que vale para depois: preferências, regras, decisões, projetos e 
 - Só nas pastas que você liberou, e nunca em arquivo com cara de senha ou chave.
 - Tudo acontece neste PC e nada fica guardado. Com uma IA na nuvem, ela recebe os nomes e os caminhos da lista, não o conteúdo.
 - Para em 9 segundos e avisa se faltou olhar algo.
-- Não lê PDF digitalizado ou com senha, nem arquivo que está só na nuvem.
+- Não procura dentro de PDF digitalizado ou com senha, nem arquivo que está só na nuvem.
 
 ### Internet
 
@@ -1557,7 +1581,7 @@ Muda só o tom das respostas da IA. Permissões e confirmações continuam iguai
 
 ### Ler em voz alta
 
-- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx, pptx e pdf das pastas liberadas. PDF digitalizado é só imagem, e ele avisa que não dá.
+- "Lê o arquivo contrato.pdf pra mim", ou "lê o 2" depois de uma busca. Vale para txt, md, csv, docx, pptx e pdf das pastas liberadas. PDF digitalizado é só imagem e não dá para ler em voz alta: pergunte o que quer saber dele, que ele olha as páginas.
 - Cole um texto grande e diga ou escreva "lê o que eu colei".
 - Durante a leitura: "pausa", "continua", "mais devagar", "mais rápido", "volta um pouco" e "para". Os botões ficam no alto da tela.
 - Qualquer outro pedido pausa a leitura. Diga "continua" para voltar ao mesmo ponto.

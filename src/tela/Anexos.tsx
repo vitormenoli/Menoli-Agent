@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { contar, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGENS, nomeDoAnexo, trechoCitado } from '../../nucleo/anexos';
+import { asPaginas, type PaginasVistas } from '../../nucleo/mexerPdf';
 import { contarVisto, IMAGENS, MAX_FOLHAS, relogio, SONS, VIDEOS } from '../../nucleo/midia';
 import { useEstado, type Enviado } from '../estado';
 import { guardarNoServidor } from '../entregas';
 import { ErroMidia, prepararImagem } from '../imagem';
-import { assistir } from '../midia';
+import { assistir, NO_CELULAR } from '../midia';
 import { Icone } from './Icones';
 import { trazerExtrato } from './MeusPaineis';
 import { Janela } from './Pecas';
@@ -49,9 +50,14 @@ function especieDe(f: File): NaBarra['especie'] | 'texto' | null {
   return f.type.startsWith('text/') ? 'texto' : null;
 }
 
+/** Quantas imagens ele leva no pedido. Um PDF digitalizado só se descobre depois de aberto. */
+const ocupa = (x: NaBarra): number => (x.especie === 'imagem' ? 1 : x.especie === 'video' ? MAX_FOLHAS : x.especie === 'documento' ? x.pronto?.imagens.length ?? 0 : 0);
+
 /** Os arquivos que a pessoa colou, soltou na janela ou escolheu, vistos aqui mesmo antes de mandar. */
 export function useArquivos(token: string, textosColados: number, aoTexto: (t: string) => void, aoErro: (t: string) => void) {
   const [lista, setLista] = useState<NaBarra[]>([]);
+  const agora = useRef(lista);
+  useEffect(() => { agora.current = lista; }, [lista]);
   const mudar = (id: string, m: Partial<NaBarra>) => setLista((l) => l.map((x) => (x.id === id ? { ...x, ...m } : x)));
 
   const nuvem = useEstado((s) => s.retrato?.nuvem === true);
@@ -70,6 +76,23 @@ export function useArquivos(token: string, textosColados: number, aoTexto: (t: s
     } else await abrir(f, item).catch((e: unknown) => { if (!onde || item.corte.signal.aborted) throw e; mudar(item.id, { pronto: so }); });
     if (onde) { const lugar = await onde; setLista((l) => l.map((x) => (x.id === item.id ? { ...x, onde: lugar, detalhe: x.detalhe ?? 'guardado no servidor' } : x))); }
   };
+  /** Quantas imagens ainda cabem neste pedido, sem contar este arquivo. */
+  const cabem = (menos: string) => MAX_IMAGENS - agora.current.reduce((s, x) => s + (x.id === menos || x.erro ? 0 : ocupa(x)), 0);
+  const olharPaginas = async (f: File, item: NaBarra) => {
+    mudar(item.id, { passo: 'Olhando as páginas' });
+    const CHEIO = 'Esse PDF é digitalizado, e não cabe mais imagem neste pedido. Mande ele depois, sozinho.', vagas = Math.min(MAX_FOLHAS, cabem(item.id));
+    if (vagas < 1) throw new ErroMidia(CHEIO);
+    const r = await fetch('/api/paginas', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/pdf', 'x-cabem': String(vagas) }, body: f, signal: item.corte.signal });
+    const v = (await r.json()) as PaginasVistas & { erro?: string };
+    if (!r.ok) throw new ErroMidia(v.erro ?? 'Não consegui abrir esse arquivo.');
+    // Outro arquivo pode ter ocupado o lugar enquanto este abria.
+    if (v.imagens.length > cabem(item.id)) throw new ErroMidia(CHEIO);
+    const quais = asPaginas(v.vistas.map((p) => p - 1)), ultima = Math.max(...v.vistas, ...v.cegas);
+    mudar(item.id, {
+      pronto: { nome: f.name, mini: `data:image/jpeg;base64,${v.imagens[0]!.dados}`, imagens: v.imagens.map((i) => i.dados), texto: [`Arquivo "${f.name}": é um PDF digitalizado, só com a foto das páginas. São ${v.total}, e ${quais} ${v.vistas.length === 1 ? 'veio' : 'vieram'} como imagem, na ordem.`, ...(v.cegas.length ? [`Não abriu ${asPaginas(v.cegas.map((p) => p - 1))}.`] : []), ...(ultima < v.total ? [`O resto não veio. Se souber onde o arquivo está, ler_arquivo com linha ${ultima + 1} continua: nele, linha é a página.`] : [])].join('\n') },
+      detalhe: `digitalizado, ${v.vistas.length} de ${v.total} ${v.total === 1 ? 'página' : 'páginas'}`,
+    });
+  };
   const abrir = async (f: File, item: NaBarra) => {
     if (item.especie === 'imagem') {
       const p = await prepararImagem(f);
@@ -77,12 +100,16 @@ export function useArquivos(token: string, textosColados: number, aoTexto: (t: s
     }
     if (item.especie === 'documento') {
       if (f.size > MAX_DOCUMENTO) throw new ErroMidia('Esse arquivo é grande demais para ler por aqui.');
-      const [{ lerDocumento }, { ErroDeDocumento }] = await Promise.all([import('../../nucleo/documentos/ler'), import('../../nucleo/documentos/erro')]);
+      const [{ lerDocumento }, { ErroDeDocumento, PdfSoDeFotos }] = await Promise.all([import('../../nucleo/documentos/ler'), import('../../nucleo/documentos/erro')]);
       try {
         const texto = lerDocumento(new Uint8Array(await f.arrayBuffer()), f.name.slice(f.name.lastIndexOf('.')).toLowerCase().replace(/m$/, 'x'));
         const cabe = MAX_ANEXO - 2000;
         return mudar(item.id, { pronto: { nome: f.name, mini: '', imagens: [], texto: `Arquivo "${f.name}":\n\n${texto.slice(0, cabe)}${texto.length > cabe ? '\n\n(Cortei aqui. O arquivo continua.)' : ''}` }, detalhe: texto.length > cabe ? `só o começo, ${contar(texto.slice(0, cabe))}` : contar(texto) });
-      } catch (e) { throw e instanceof ErroDeDocumento ? new ErroMidia(e.message) : e; }
+      } catch (e) {
+        // Só com a foto das páginas: o servidor tira as fotos de dentro, e elas vão como imagem.
+        if (e instanceof PdfSoDeFotos && !__DEMO__ && token !== NO_CELULAR) return olharPaginas(f, item);
+        throw e instanceof ErroDeDocumento ? new ErroMidia(e.message) : e;
+      }
     }
     const v = await assistir(f, { token, bytes: f.size, sinal: item.corte.signal, aoAndar: (passo) => mudar(item.id, { passo }) });
     mudar(item.id, {
@@ -92,7 +119,7 @@ export function useArquivos(token: string, textosColados: number, aoTexto: (t: s
   };
 
   const receber = (arquivos: Iterable<File>) => {
-    let vagas = MAX_IMAGENS - lista.reduce((s, x) => s + (x.especie === 'imagem' ? 1 : x.especie === 'video' ? MAX_FOLHAS : 0), 0);
+    let vagas = MAX_IMAGENS - lista.reduce((s, x) => s + ocupa(x), 0);
     let textos = textosColados + lista.filter((x) => x.especie !== 'imagem').length;
     aoErro('');
     for (const f of arquivos) {

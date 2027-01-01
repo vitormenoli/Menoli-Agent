@@ -146,6 +146,7 @@ import { EscritorDoWindows } from './escritorWindows';
 import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
+import { ferramentaDePdf } from './ferramentas/pdf';
 import { Estudio, type PartesDoEstudio } from './ligarEstudio';
 import { produtosDe } from '../nucleo/comparar';
 import { linksDoHtml } from '../nucleo/links';
@@ -180,6 +181,7 @@ import { ComandosProntos, Terminal } from './terminal';
 import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
 import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
 import { MAX_EXTENSAO } from './extensoes';
+import { olhosDePdf, PAGINAS_POR_VEZ } from './pdfDigitalizado';
 import { Plugins } from './plugins';
 import { acharGh } from './github';
 import { acharNoPath } from './processos';
@@ -351,6 +353,7 @@ const UMA_HORA = 3_600_000;
 /** A tela abriu a ligação e não disse nada a tempo. Em um PC lento é só isso, então ela tenta de novo: só um token errado (4401) é definitivo. */
 const DEMOROU = 4408;
 const MAX_AUDIO = 12 * 1024 * 1024;
+const MAX_PDF = 40 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
 /** O único arquivo da página que roda WebAssembly fora da leitura da mão. */
@@ -797,7 +800,7 @@ export class Aplicativo {
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
       ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
-      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca)), ...mexer,
+      ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), olhosDePdf(this.midia)), ...mexer,
       ...(o.nuvem ? [ferramentaDeEntregar({ lugares, criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) })] : []),
       ...ferramentasDeMiniapps(miniapps),
       ...ferramentasDePrevia({ previas: this.previas, lugares, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), minhas: () => [this.porta, PORTA_DO_ELO], nuvem: o.nuvem === true }), ...ferramentasDeJogo(this.jogo), ...ferramentasDeSilencio(lugares, this.silencios, () => (gravando(deposito.ler()) ? 'Você está gravando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo quando terminar.' : this.jogo.ligado ? 'Você está jogando, e cortar o vídeo agora deixaria o PC pesado. Peça de novo depois.' : null)), ...ferramentasDeGravacao(mexer.find((f) => f.nome === 'criar_arquivo'), () => deposito.ler(), async () => { const g = await this.gravador.parar(); return g && resultadoDoGravado(g); }),
@@ -808,7 +811,7 @@ export class Aplicativo {
         fora: (agora) => avisoDeFora({ deposito, fontes: () => this.retrato() }, agora),
       }),
       ...ferramentasDeFaxina(lugares, { mandar: paraLixeira, medir: tamanhoDaLixeira, abrir: () => this.pc.abrirLixeira() }),
-      ...ferramentasDeMidia(this.midia, imagens), ...this.atelie.ferramentas, ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ferramentaDeAcompanhar({ tarefas: () => { const meu = this.assistente.pedidoDeAgora?.id; return quadro(this.retrato()).filter((t) => t.id !== meu); }, mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => this.navegador.existe }), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos, () => deposito.ler().agentes), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
+      ...ferramentasDeMidia(this.midia, imagens), ...this.atelie.ferramentas, ...ferramentasDeImagens({ midia: this.midia, lugares, lixeira: paraLixeira, imagens }), ferramentaDePdf({ midia: this.midia, lugares, lixeira: paraLixeira }), ...ferramentasDeTela(this.olhos), ...ferramentasDaCamera(this.webcam, () => void this.naFila(() => this.configurar({ verCamera: true }))), ...ferramentasDaMaozinha(this.maozinha), ...ferramentasDoNavegador(this.navegador), ferramentaDeAcompanhar({ tarefas: () => { const meu = this.assistente.pedidoDeAgora?.id; return quadro(this.retrato()).filter((t) => t.id !== meu); }, mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => this.navegador.existe }), ...ferramentasDeCaptura({ impressora, janela: janelaParaPrint, gravador: this.gravador, lembrar: () => void this.naFila(() => this.configurar({ gravarTela: true })), lixeira: paraLixeira }), ...ferramentasDeServico(this.servicos, () => deposito.ler().agentes), ...ferramentasDoEscritorio(this.escritorio), ferramentaDeOpiniao, ferramentaDeMandar({ lugares, dono: () => this.celular.nomeDoDono, mandar: (caminho, sinal) => this.celular.mandarArquivo(caminho, sinal) }), ...ferramentasDeAjuste(this.painel()),
       ...ferramentasDeAcesso({
         mudar: (m) => this.painel().mudar(m), conferir: (p, para) => lugares.paraLiberar(p, para === 'agentes'), dentro: (a, b) => lugares.dentro(a, b),
         agentes: () => { this.verAgentes(); return this.agentes; },
@@ -1423,6 +1426,12 @@ export class Aplicativo {
           const dados = await corpo(req, novo[2] ? 64 : MAX_DO_ARQUIVO_NOVO);
           if (!(novo[2] ? this.midia.fecharPedacos(novo[1]!, Number(dados.toString('utf8'))) : await this.midia.guardarPedaco(novo[1]!, Number(req.headers['x-onde'] ?? NaN), dados))) throw new PedidoRuim(404, 'Ninguém mais espera por isso.');
           return json(200, {});
+        }
+        if (caminho === '/api/paginas') {
+          // Um PDF digitalizado que a pessoa soltou na conversa: a página dela não sabe abrir, e aqui ele vira imagem.
+          const parar = new AbortController(), cabem = Math.min(MAX_IMAGENS, Math.max(1, Math.trunc(Number(req.headers['x-cabem'])) || 1)), pdf = await corpo(req, MAX_PDF);
+          res.on('close', () => parar.abort());
+          return json(200, await olhosDePdf(this.midia)(pdf, 1, PAGINAS_POR_VEZ, parar.signal, cabem));
         }
         if (this.entregas && caminho === '/api/baixar') {
           const { caminho: qual } = JSON.parse((await corpo(req, 16_000)).toString('utf8')) as { caminho?: unknown };
