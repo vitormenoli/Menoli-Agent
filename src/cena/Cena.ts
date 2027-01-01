@@ -79,8 +79,8 @@ interface Anel { grupo: THREE.Group; velocidade: number; material: THREE.MeshBas
 
 /** Mais o tempo até a tela virar, dá uns 30 quadros por segundo. */
 const COCHILO = 26;
-/** Com a pessoa em outro programa, uns 20: quem está de canto de olho não nota, e o PC é dela. */
-const COCHILO_DE_CANTO = 42;
+/** Com a pessoa em outro programa, uns 15: quem está de canto de olho não nota, e o PC é dela. */
+const COCHILO_DE_CANTO = 58;
 /** Sem ninguém por perto, uns 12. */
 const COCHILO_LONGO = 70;
 

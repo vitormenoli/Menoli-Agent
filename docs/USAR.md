@@ -531,6 +531,10 @@ Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue 
 
 A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, e os comandos rodam nela. O aplicativo precisa estar aberto, porque é ele quem trabalha. Cada terminal tem a própria conversa, e ela fica guardada com as outras, na janela **Conversas**.
 
+**No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
+
+Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
+
 **Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 
 **Em um script.** `menoli --json` escreve uma linha só, com `ok`, `resposta`, `passos` (o que ele fez), `negados` (o que ficou sem fazer porque pedia a sua autorização) e `por` (a IA que respondeu). Quando nem dá para começar, vem `erro` no lugar da resposta. No PowerShell:

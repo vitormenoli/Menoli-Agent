@@ -53,7 +53,7 @@ try {
         elseif ($tecla -eq 'Delete') { $e = $esc + '[3~' }
         elseif ($tecla -eq 'Backspace') { $e = [string][char]$(if ($ctrl) { 23 } else { 127 }) }
         elseif ($tecla -eq 'Enter') { $e = $(if ($k.Modifiers) { "\`n" } else { "\`r" }) }
-        elseif ([int]$k.KeyChar -eq 22) { $e = $esc + '[200~' + (Get-Clipboard -Raw) + $esc + '[201~' }
+        elseif ([int]$k.KeyChar -eq 22) { $e = $esc + '[200~' + ([string](Get-Clipboard -Raw)).Replace($esc, '') + $esc + '[201~' }
         elseif ([int]$k.KeyChar) { $e = [string]$k.KeyChar }
         else { $e = '' }
         [void]$t.Append($e)
@@ -61,7 +61,7 @@ try {
         if ($t.Length -gt 1 -and -not [Console]::KeyAvailable) { Start-Sleep -Milliseconds 5 }
       }
       $t = $t.ToString()
-      if ($t -match "\`r[^\`r]" -and -not $t.Contains($esc)) { $t = $esc + '[200~' + $t + $esc + '[201~' }
+      if ($t -match "\`r[^\`r$esc]") { $t = $esc + '[200~' + $t.Replace($esc, '') + $esc + '[201~' }
       if ([Console]::WindowWidth -ne $largura) { $largura = [Console]::WindowWidth; $t = [char]0 + [string]$largura + [char]0 + $t }
       if (-not $t) { Start-Sleep -Milliseconds 20; continue }
       $bytes = [Text.Encoding]::UTF8.GetBytes($t)
