@@ -9,6 +9,7 @@ import { Entregas } from './Entregas';
 import { Paginas } from './Previa';
 import type { Opiniao } from '../../nucleo/opinioes';
 import { Comparado } from './Comparacao';
+import { Fechado } from './Fechamento';
 import { Voltar } from './Voltar';
 import { VerMudancas } from './Mudancas';
 import { aprovarPlano, continuarDaqui, conversaNova, enviar, recado, refazer, ultimoPedido, useEstado, type Fala } from '../estado';
@@ -117,7 +118,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
       <b>{f.de === 'voce' ? 'Você' : nome}</b>
       <Etapas lista={etapas} andando={andando} />
       {f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}
-      <Opinioes lista={opinioes} /><Comparado id={f.id} /><Paginas lista={paginas} /><Entregas lista={entregas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
+      <Opinioes lista={opinioes} /><Comparado id={f.id} /><Fechado id={f.id} /><Paginas lista={paginas} /><Entregas lista={entregas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
       {f.colados?.map((c, i) => <small key={i}>{c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
       {f.vistos?.map((v, i) => <figure key={i}>{v.mini && <img src={v.mini} alt="" />}<figcaption>{v.nome}</figcaption></figure>)}

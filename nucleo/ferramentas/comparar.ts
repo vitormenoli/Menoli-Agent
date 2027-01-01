@@ -44,7 +44,7 @@ export function ferramentaDeComparar(p: PartesDaComparacao): Ferramenta {
       if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
       const escolha = lerEscolha(String(a.escolha ?? ''), opcoes);
       const comparacao: Comparacao = { titulo: String(a.titulo).replace(/\s+/g, ' ').trim().slice(0, 90), quando: (p.agora?.() ?? new Date()).toISOString(), opcoes, ...(escolha ? { escolha } : {}) };
-      return { ...contarComparacao(comparacao), resumo: comparacao.titulo, externo: true, comparacao };
+      return { ...contarComparacao(comparacao, ctx.deLonge), resumo: comparacao.titulo, externo: true, comparacao };
     },
   };
 }

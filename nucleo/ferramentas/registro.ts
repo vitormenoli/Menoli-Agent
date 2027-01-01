@@ -1,6 +1,7 @@
 import type { TrabalhoDeAgente } from '../agentes';
 import { PEGAR } from '../escolha';
 import type { Comparacao } from '../comparar';
+import type { Fechamento } from '../fechamento';
 import type { Opiniao } from '../opinioes';
 import type { DescricaoFerramenta, Imagem, Passo, PedidoPasso, Uso } from '../provedores/tipos';
 import type { ConversaGuardada, Conversas } from '../conversas';
@@ -106,6 +107,8 @@ export interface Resultado {
   opinioes?: Opiniao[];
   /** Produtos lado a lado, com o preço lido em cada loja. */
   comparacao?: Comparacao;
+  /** O que foi feito, o que ficou e o que vem. */
+  fechamento?: Fechamento;
   /** A lista de etapas do pedido, que a pessoa acompanha na tela. */
   etapas?: Etapa[];
   /** Só na nuvem: o que a pessoa pode baixar por um botão na conversa. */

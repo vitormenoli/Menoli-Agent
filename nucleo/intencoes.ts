@@ -17,6 +17,7 @@ import { interpretarFaxina } from './faxina';
 import { interpretarForma } from './formas';
 import { interpretarCopiados } from './copiados';
 import { interpretarDiario } from './diario';
+import { interpretarFechamento } from './fechamento';
 import { interpretarCelular } from './celular';
 import { interpretarHabilidades } from './habilidades';
 import { interpretarSilencios } from './silencios';
@@ -272,7 +273,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   const sozinha = interpretarHoraEm(texto) ?? interpretarSorteio(texto);
   if (sozinha) return sozinha;
   // Antes da agenda: "como foi meu dia" é sobre o que já passou.
-  const diario = interpretarDiario(texto);
+  const diario = interpretarFechamento(texto) ?? interpretarDiario(texto);
   if (diario) return diario;
   const habilidades = interpretarHabilidades(texto);
   if (habilidades) return habilidades;

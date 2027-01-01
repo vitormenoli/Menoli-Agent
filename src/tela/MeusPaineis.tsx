@@ -16,7 +16,7 @@ function quandoVeio(iso: string): string {
 }
 
 /** Colunas para somas, linha para medidas. Uma série, uma cor: o título já diz o que é. */
-function NoTempo({ pontos, tipo, titulo, baixo }: { pontos: readonly Ponto[]; tipo: 'colunas' | 'linha'; titulo: string; baixo?: boolean }) {
+export function NoTempo({ pontos, tipo, titulo, baixo }: { pontos: readonly Ponto[]; tipo: 'colunas' | 'linha'; titulo: string; baixo?: boolean }) {
   const [em, setEm] = useState<number | null>(null);
   const valores = pontos.map((p) => p.valor), maior = Math.max(...valores), menor = Math.min(...valores), n = pontos.length;
   // Coluna sai do zero, senão o tamanho mente. Linha mostra a variação, com uma folga.

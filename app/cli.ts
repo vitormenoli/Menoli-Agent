@@ -5,7 +5,9 @@ import { extname, join, parse, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
+import { contarComparacao } from '../nucleo/comparar';
 import { emLinhas } from '../nucleo/etapas';
+import { contarFechamento } from '../nucleo/fechamento';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
 import { PintorDeResposta, type Cor } from '../nucleo/cores';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
@@ -119,7 +121,7 @@ async function main(): Promise<void> {
   let ias: IaPronta[] = [];
   let modelos: string[] = [];
   let inteira = { arquivo: '', texto: '' };
-  const passos: string[] = [];
+  const passos: string[] = [], cartoes: string[] = [];
   let mudou: { id: string; arquivos: ArquivoMudado[] } | null = null;
   const negados: string[] = [];
   /** O pedido em andamento. O que ainda chegar de um que eu parei não aparece. */
@@ -228,6 +230,9 @@ async function main(): Promise<void> {
       case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(pintor.juntar(t)); mostrarRapidas(); } return;
       case 'confirmacao': return void perguntar(m.pedido);
       case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; if (escolhendo) { escolhendo = false; linha(fraco('\nO tempo acabou, então eu decido.')); } else { negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); } teclado?.largar(); } return;
+      // O cartão que a janela mostraria, em texto.
+      case 'comparacao': if (m.id === atual) { cartoes.push(semComandos(contarComparacao(m.comparacao, true).texto)); if (!uso.json) aviso(cartoes.at(-1)!); } return;
+      case 'fechamento': if (m.id === atual) { cartoes.push(semComandos(contarFechamento(m.fechamento, new Date()).cheio)); if (uso.json) return; const resto = semComandos(contarFechamento(m.fechamento, new Date()).cheio).split('\n').slice(1); aviso(`${pinta('1', semComandos(m.fechamento.nome))}\n${resto.map((l) => l.replace(/^\*\*(.+)\*\*$/, (_x, t: string) => pinta('1', t))).join('\n')}\n`); } return;
       case 'rotina': {
         if (acabou || !comPessoa) return;
         atual = sozinho = m.id;
@@ -242,7 +247,7 @@ async function main(): Promise<void> {
       case 'resposta': {
         const texto = semComandos(m.texto).trimEnd();
         if (uso.json) {
-          linha(emJson({ ok: !m.erro && !negou, resposta: texto, ...(m.por ? { por: m.por } : {}), passos, ...(mudou ? { mudou: mudou.arquivos } : {}), negados, ...(m.uso ? { uso: m.uso } : {}) } satisfies EmJson));
+          linha(emJson({ ok: !m.erro && !negou, resposta: [...cartoes, texto].join('\n\n'), ...(m.por ? { por: m.por } : {}), passos, ...(mudou ? { mudou: mudou.arquivos } : {}), negados, ...(m.uso ? { uso: m.uso } : {}) } satisfies EmJson));
           return acabou?.(m.erro === true);
         }
         if (m.erro && !comPessoa) process.stderr.write(`${texto}\n`);
