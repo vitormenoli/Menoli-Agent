@@ -209,6 +209,12 @@ describe('portas de entrada', () => {
     expect(await d.fechou).toBe(4401);
     expect(abertos).toEqual([]);
   });
+  it('uma tela lenta, que não se apresenta a tempo, pode tentar de novo', async () => {
+    const c = ligar();
+    await c.abriu;
+    // 4401 deixaria a janela parada em "perdeu a chave de acesso".
+    expect(await c.fechou).toBe(4408);
+  }, 15_000);
 });
 
 describe('uso pela tela', () => {
