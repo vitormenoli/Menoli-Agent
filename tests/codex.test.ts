@@ -57,7 +57,7 @@ process.stdin.resume().on('end',()=>{const f=a.filter(x=>x.startsWith('--image='
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:f.map(x=>fs.readFileSync(x,'utf8')).join('+')+' '+f.join(' ')}}));console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}))});`);
     if (process.platform === 'win32') writeFileSync(join(p, 'codex.cmd'), `@"${process.execPath}" "%~dp0codex.mjs" %*\r\n`);
     else { writeFileSync(join(p, 'codex'), `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); chmodSync(join(p, 'codex'), 0o755); }
-    vi.stubEnv('PATH', `${p}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('PATH', process.platform === 'win32' ? p : `${p}${delimiter}${process.env.PATH}`);
     vi.stubEnv('MENOLI_DADOS', join(p, 'dados'));
     vi.resetModules();
     const { prepararPastas, PASTA_VAZIA } = await import('../servidor/caminhos');
@@ -95,7 +95,8 @@ if(e>=0&&a[e+1]==='low'){console.error("error: unknown option '--effort'");proce
 process.stdin.resume().on('end',()=>console.log(JSON.stringify({type:'result',result:'oi',is_error:false})));`);
     if (process.platform === 'win32') writeFileSync(join(p, 'claude.cmd'), `@"${process.execPath}" "%~dp0claude.mjs" %*\r\n`);
     else { writeFileSync(join(p, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`); chmodSync(join(p, 'claude'), 0o755); }
-    vi.stubEnv('PATH', `${p}${delimiter}${process.env.PATH}`);
+    // Só o de mentira: com o PATH do PC, um claude.exe de verdade ganhava do .cmd e gastava o plano da pessoa.
+    vi.stubEnv('PATH', process.platform === 'win32' ? p : `${p}${delimiter}${process.env.PATH}`);
     vi.stubEnv('MENOLI_DADOS', join(p, 'dados'));
     vi.resetModules();
     (await import('../servidor/caminhos')).prepararPastas();

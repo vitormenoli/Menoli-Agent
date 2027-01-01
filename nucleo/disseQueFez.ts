@@ -1,7 +1,7 @@
 import { normalizar } from './texto';
 
 /** "Abri", "salvei", "virei". Ficam de fora os que sem acento são outra coisa, como "inclui" e "diminui". */
-const FEITOS = 'mudei|troquei|ajustei|alterei|configurei|coloquei|botei|pus|deixei|virei|voltei|abri|fechei|criei|salvei|gravei|apaguei|removi|tirei|anotei|guardei|memorizei|registrei|marquei|agendei|adicionei|liguei|desliguei|ativei|desativei|aumentei|abaixei|baixei|subi|reduzi|movi|minimizei|maximizei|renomeei|copiei|enviei|mandei|cancelei|pausei';
+const FEITOS = 'mudei|troquei|ajustei|alterei|configurei|coloquei|botei|pus|deixei|virei|voltei|abri|fechei|criei|salvei|gravei|apaguei|removi|tirei|anotei|guardei|memorizei|registrei|marquei|agendei|adicionei|liguei|desliguei|ativei|desativei|aumentei|abaixei|baixei|subi|reduzi|movi|minimizei|maximizei|renomeei|copiei|enviei|mandei|cancelei|pausei|rodei|executei';
 const PRONTAS = '(?:guardad|anotad|registrad|ajustad|salv|mudad|trocad|feit|criad|marcad|agendad|adicionad|ligad|desligad|ativad|desativad|aumentad|diminuid|abaixad|abert|fechad|movid|removid|apagad|cancelad)[oa]s?';
 const CORES = 'verde|azul|rox[oa]|violeta|vermelh[oa]|laranja|rosa|amarel[oa]|branc[oa]|ciano|dourad[oa]';
 const ACAO = new RegExp(`(?<!\\b(?:nao|nem|nunca) (?:\\w+ )?)\\b(?:${FEITOS})\\b`);
@@ -12,6 +12,9 @@ const SOBRE_ANTES = /\b(?:voce|vc|ja|que|quando|onde|quem)\b[^.!]*\b(?:fez|mudou
 
 /** Pedidos que só uma ferramenta resolve, ditos do jeito que for. */
 const PEDE = /\b(?:guard[ae]|anot[ae]|lembr[ae]|memoriz[ae]|registr[ae]|salv[ae]|poe|bot[ae]|coloc[ae]|mud[ae]|troc[ae]|troque|vir[ae]|ajust[ae]|aument[ae]|diminui|diminua|abaix[ae]|baix[ae]|reduz|lig[ae]|ligue|deslig[ae]|desligue|ativ[ae]|desativ[ae]|abr[ae]|abre|fech[ae]|apag[ae]|apague|tir[ae]|remov[ae]|mov[ae]|marc[ae]|marque|agend[ae]|cancel[ae]|adicion[ae]|minimiz[ae]|maximiz[ae]|renomei[ae]|(?:mudar|trocar|guardar|anotar|abrir|fechar|ligar|desligar|colocar|aumentar|diminuir|abaixar|baixar|apagar|marcar|agendar|salvar)|da uma (?:maneirada|abaixada|aumentada|arrumada|baixada)|cri[ae] (?:uma? )?(?:nova? )?(?:tarefa|lembrete|pasta|arquivo|rotina|compromisso|nota)|quer(?:o|ia) (?:que )?(?:voce|te ver))\b/;
+/** "Roda o npm test de novo": sem rodar agora, o resultado que ele conta é o da vez passada. */
+const PEDE_RODAR = /^(?:por favor |agora |entao |menoli )*(?:rod[ae]|execut[ae]|compil[ae]|test[ae])\b/;
+const RODOU = /\b(?:rodou|rodaram|executou|compilou|passou|passaram|falhou|falharam|codigo \d+)\b/;
 /** "Como liga o Bluetooth?" e "onde guarda isso?" pedem uma explicação. */
 const PERGUNTA = /^(?:e |mas |entao |menoli )*(?:como|onde|quando|qual|quais|quem|quanto|quantos|quantas|por ?que|o que|que|sera|existe|tem|vale)\b/;
 /** Recusou, ofereceu ou perguntou: não disse que fez. */
@@ -31,6 +34,7 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
   const p = normalizar(pedido).trim();
   if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
   if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
+  if (PEDE_RODAR.test(p) && RODOU.test(r) && !NAO_DISSE.test(r)) return true;
   const pediu = p.length <= CURTA && PEDE.test(p) && !PERGUNTA.test(p) && !NAO_DISSE.test(r);
   // 'Pronto. O título ficou "Vantagens"': com um arquivo no pedido, as aspas são do que ele diz que mudou.
   if (pediu && /[\w)-]\.[a-z]{2,4}\b/.test(p) && /\b(?:pronto|prontinho|ficou|ficaram)\b/.test(r)) return true;
