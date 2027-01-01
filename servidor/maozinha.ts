@@ -96,7 +96,10 @@ export class MaozinhaDoPc implements FontesDaMaozinha {
 
   async dormir(ms: number, sinal?: AbortSignal): Promise<void> { await esperar(ms, undefined, sinal ? { signal: sinal } : {}).catch(() => undefined); }
 
-  mostrar(): Mostrador {
+  private parar: (texto: string) => void = (texto) => this.o.parar(texto);
+
+  mostrar(parar?: (texto: string) => void): Mostrador {
+    this.parar = parar ?? ((texto) => this.o.parar(texto));
     const mandar = (m: object) => this.o.mandar?.(m);
     let onde: Lugar | null = null;
     return {
@@ -137,8 +140,8 @@ export class MaozinhaDoPc implements FontesDaMaozinha {
     if (x.fazer === 'pronta') this.pronta?.();
     else if (x.fazer === 'ok') this.oks.get(Number(x.n))?.();
     else if (!this.trabalhando) return;
-    else if (x.fazer === 'parar') this.o.parar('Parei. Não mexo mais em nada.');
-    else if (x.fazer === 'caiu') this.o.parar('A mãozinha sumiu da tela, então parei.');
+    else if (x.fazer === 'parar') this.parar('Parei. Não mexo mais em nada.');
+    else if (x.fazer === 'caiu') this.parar('A mãozinha sumiu da tela, então parei.');
   }
 
   fechar(): void {

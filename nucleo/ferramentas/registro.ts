@@ -47,7 +47,9 @@ export interface Contexto {
   /** Uma ida e volta à IA em uso, para uma ferramenta que trabalha olhando. Sem reserva: o ok da pessoa foi para esta IA. */
   pensar?(p: Pick<PedidoPasso, 'sistema' | 'mensagens' | 'ferramentas' | 'semPensar'>): Promise<{ passo: Passo; id: string }>;
   /** Mostra um cartão no meio do trabalho. */
-  perguntar?(p: { titulo: string; detalhe: string; motivo?: string; botao?: string }): Promise<boolean>;
+  perguntar?(p: { titulo: string; detalhe: string; motivo?: string; botao?: string; /** A pessoa vai fazer uma parte: espera bem mais. */ ajuda?: true; /** Quando resolve, vale como o clique no botão. */ feito?: Promise<unknown> }): Promise<boolean>;
+  /** Alguém mandou parar fora da conversa, como no Esc. Para este pedido, e não o da conversa que estiver na frente. */
+  interromper?(texto: string): void;
   /** Usa outra ferramenta em nome da IA, com todas as travas dela. */
   chamar?(nome: string, args: Args): Promise<{ texto: string; erro: boolean }>;
   /** Conta na tela em que parte está. */

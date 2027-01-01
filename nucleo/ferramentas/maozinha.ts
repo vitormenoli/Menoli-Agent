@@ -13,7 +13,8 @@ export interface FontesDaMaozinha {
   /** Por que não dá aqui. Vazio quando dá. */
   semPoder(): string;
   mexedor(): Mexedor;
-  mostrar(): Mostrador;
+  /** `parar`: para o pedido que está usando a mãozinha, mesmo que a pessoa já esteja em outra conversa. */
+  mostrar(parar?: (texto: string) => void): Mostrador;
   naoPode: Trabalho['naoPode'];
   /** A pessoa aceitou o primeiro cartão: das próximas vezes, vai direto. */
   lembrar(): void;
@@ -67,7 +68,7 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
       // O "Acesso total" não vale como o primeiro clique: ao desligar, a primeira vez volta a perguntar.
       if (!config.usarTela && !ctx.total) f.lembrar();
       const fim = await new Operador({
-        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), total: ctx.total === true, mexedor: f.mexedor(), mostrar: f.mostrar(), ...(f.celular ? { celular: true as const } : {}), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
+        objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), total: ctx.total === true, mexedor: f.mexedor(), mostrar: f.mostrar(ctx.interromper), ...(f.celular ? { celular: true as const } : {}), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
         ...(ctx.pensar && !semOlhos(config) ? { pensar: ctx.pensar } : {}),
         perguntar: (p) => ctx.perguntar!(p), abrir: (o) => abrir(o, ctx.chamar!), contar: (t) => ctx.contar?.(t),
         dormir: (ms) => f.dormir(ms, ctx.sinal), agora: () => ctx.agora().getTime(),

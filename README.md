@@ -38,6 +38,7 @@ Fora do Windows, ainda não há vozes de estúdio. No Linux, a bandeja e os atal
 - **Conversa por voz**, com nome, voz e cor que você escolhe. Você interrompe falando.
 - **Cuida do dia:** lembretes, agenda, tarefas e notas, até sem IA nenhuma.
 - **Mexe no PC:** abre programas e sites, mostra como está a máquina, acha, cria e organiza arquivos e arruma as janelas no Windows, com "desfaz".
+- **Navega por você:** entra em sites, compara, preenche e lê em uma janela só dele, com o seu mouse livre.
 - **Passa serviço** para o Claude Code ou o OpenCode.
 - **Muda falando:** voz, volume, nome, microfone, IA e modelo.
 

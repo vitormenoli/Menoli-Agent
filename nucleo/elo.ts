@@ -166,7 +166,7 @@ const NO_PC = new Set([
   'criar_arquivo', 'editar_arquivo', 'criar_pasta', 'mover_arquivo', 'copiar_arquivo', 'renomear_arquivo', 'organizar_arquivos', 'apagar_arquivo', 'editar_imagem',
   'cortar_silencios', 'medir_silencios', 'parar_corte', 'marcar_gravacao', 'ver_marcas', 'criar_alarme', 'cronometro', 'rodar_rotina', 'parar_de_gravar', 'parar_de_ver', 'ver_limites', 'marcar_etapas',
 ]);
-const NA_TELA_DO_PC = new Set(['ver_tela', 'usar_tela', 'tirar_print']);
+const NA_TELA_DO_PC = new Set(['ver_tela', 'usar_tela', 'usar_navegador', 'tirar_print']);
 
 export const podePeloElo = (nome: string, c: Pick<ConfigElo, 'tela'>): boolean => DO_CELULAR.has(nome) || NO_PC.has(nome) || (c.tela && NA_TELA_DO_PC.has(nome));
 

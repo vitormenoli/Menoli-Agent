@@ -24,6 +24,7 @@ import { interpretarLegenda } from './legenda';
 import { interpretarLimites } from './limites';
 import { interpretarMao } from './mao';
 import { interpretarCaptura } from './captura';
+import { interpretarNavegador } from './navegador';
 import { interpretarMaozinha } from './usarTela';
 import { interpretarReuniao } from './reuniao';
 import { interpretarGravacao } from './gravacao';
@@ -337,6 +338,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
   if (daVersao) return daVersao;
   const ajuste = interpretarAjuste(texto, recente);
   if (ajuste) return ajuste;
+  const noMeu = interpretarNavegador(texto);
+  if (noMeu) return noMeu;
   const naTela = interpretarMaozinha(texto);
   if (naTela) return naTela;
 
@@ -517,6 +520,8 @@ const VERBO = 'abr[ae]|minimiz[ae]|maximiz[ae]|cri[ae]|anot[ae]|pesquis[ae]|busc
  */
 export function interpretarVarios(entrada: string, agora: Date, recente = false): Pedido[] | null {
   // "Usa a tela: escreve Ana no nome, pesquisa e marca a caixa": as partes só fazem sentido juntas.
+  const noMeu = interpretarNavegador(entrada);
+  if (noMeu) return [noMeu];
   const pedidos = varios(entrada, agora, recente) ?? [interpretarMaozinha(entrada)].filter((p) => p !== null);
   if (!pedidos.length) return null;
   // "Liga o conector do Notion e cria uma nota": a nota é lá, e só a IA sabe chamar as ações dele.

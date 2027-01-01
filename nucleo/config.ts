@@ -63,7 +63,7 @@ export function configPadrao(): Config {
     niveis: {},
     acessoArquivos: 'pastas',
     pastasBusca: [],
-    verTela: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: true, usarTela: false, gravarTela: false, gravador: { ...GRAVADOR_PADRAO },
+    verTela: false, telaSempre: false, verCamera: false, cameraSempre: false, cameraNaTela: true, usarTela: false, usarNavegador: false, gravarTela: false, gravador: { ...GRAVADOR_PADRAO },
     nuncaVer: [],
     trabalhador: { agente: 'claude-code', pastas: [], modo: 'analisar' },
     plugins: [],
@@ -220,6 +220,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     cameraSempre: sim(m.verCamera, atual.verCamera) && sim(m.cameraSempre, atual.cameraSempre),
     cameraNaTela: sim(m.cameraNaTela, atual.cameraNaTela),
     usarTela: sim(m.usarTela, atual.usarTela),
+    usarNavegador: sim(m.usarNavegador, atual.usarNavegador),
     gravarTela: sim(m.gravarTela, atual.gravarTela),
     gravador: {
       som: sim(gr.som, atual.gravador.som), microfone: sim(gr.microfone, atual.gravador.microfone), qualidade: um(gr.qualidade, QUALIDADES_DO_VIDEO, atual.gravador.qualidade),

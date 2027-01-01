@@ -1,4 +1,5 @@
 // Abre o aplicativo já empacotado, sem mostrar janela, e confere o servidor, a tela e o motor de voz.
+import { createServer } from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,8 +45,8 @@ async function testarExtensao(base, token, dados) {
   throw new Error('A extensão instalou, mas não respondeu em 20 segundos.');
 }
 
-/** Clica e escreve na janela de verdade, pela porta de testes do Chromium. Um clique que passa direto pelo campo não aparece em nenhum outro teste. */
-async function testarCliques(porta) {
+/** A janela de verdade, pela porta de testes do Chromium. */
+async function naJanela(porta) {
   let alvo;
   for (let i = 0; i < 60 && !alvo; i++) {
     alvo = (await (await fetch(`http://127.0.0.1:${porta}/json`)).json()).find((x) => x.type === 'page' && /^http:\/\/127/.test(x.url) && !/[?&]/.test(x.url.split('#')[0]));
@@ -68,6 +69,11 @@ async function testarCliques(porta) {
     const [x, y] = await esperar(`(() => { const r = document.querySelector(${JSON.stringify(seletor)})?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null })()`, oque);
     for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await mandar('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
   };
+  return { mandar, valor, esperar, clicar, fechar: () => ws.close() };
+}
+
+/** Clica e escreve. Um clique que passa direto pelo campo não aparece em nenhum outro teste. */
+async function testarCliques({ mandar, esperar, clicar }) {
   // Uma máquina cheia leva bem mais que o normal para abrir a janela. O tempo fica escrito, para uma demora nova aparecer.
   const abriu = Date.now();
   await esperar(`Boolean(document.querySelector('.comando textarea'))`, 'o campo aparecer', 160);
@@ -77,12 +83,51 @@ async function testarCliques(porta) {
   await mandar('Input.insertText', { text: '/plane' });
   await clicar('#lista-de-atalhos li', 'a barra abrir o menu');
   await esperar(`document.querySelector('.comando textarea').value === '/planejar '`, 'o clique no menu escolher o comando');
-  ws.close();
+}
+
+/** Uma loja e uma IA de mentira: o pedido vai inteiro, da frase até o formulário que chega na loja. */
+function lojaEIa() {
+  const chegou = [], recebido = [];
+  const numero = (texto, qual) => Number(texto.split('\n').find((l) => qual.test(l))?.match(/^(\d+) /)?.[1] ?? 0);
+  const passos = [
+    () => ['abrir', { o_que: `localhost:${servidor.address().port}` }],
+    (t) => ['escrever', { alvo: numero(t, /^\d+ campo/), texto: 'teclado é bom' }],
+    (t) => ['escolher', { alvo: numero(t, /^\d+ lista/), opcao: 'Azul' }],
+    (t) => ['clicar', { alvo: numero(t, /^\d+ botão/), o_que: 'buscar' }],
+    (t) => ['pronto', { conseguiu: true, resumo: `Na loja está escrito: ${/Achei \d+ teclados/.exec(t)?.[0] ?? 'nada'}.` }],
+  ];
+  const servidor = createServer(async (q, r) => {
+    let corpo = '';
+    for await (const c of q) corpo += c;
+    const u = new URL(q.url, 'http://loja');
+    if (q.method === 'GET') {
+      r.setHeader('content-type', 'text/html; charset=utf-8');
+      if (u.pathname === '/achou') { chegou.push(Object.fromEntries(u.searchParams)); return r.end('<title>Achou</title><p>Achei 3 teclados'); }
+      return r.end('<title>Loja</title><form action="/achou"><input name="q" placeholder="O que procura?"><select name="cor" aria-label="Cor"><option>Preto<option>Azul</select><button>Buscar</button></form>');
+    }
+    if (u.pathname !== '/api/chat') { r.statusCode = 404; return r.end('{}'); }
+    const p = JSON.parse(corpo), doNavegador = p.tools?.some((t) => t.function.name === 'responder_caixa');
+    const [name, args] = doNavegador && passos.length ? passos.shift()(String(p.messages.at(-1).content)) : [];
+    if (doNavegador) recebido.push(String(p.messages.at(-1).content));
+    r.setHeader('content-type', 'application/x-ndjson');
+    r.end(`${JSON.stringify({ message: { role: 'assistant', content: name ? '' : 'Certo, entendi.', ...(name ? { tool_calls: [{ function: { name, arguments: args } }] } : {}) }, done: true })}\n`);
+  });
+  return new Promise((ok) => { servidor.listen(0, '127.0.0.1', () => ok({ porta: servidor.address().port, chegou, recebido, fechar: () => { servidor.closeAllConnections(); servidor.close(); } })); });
+}
+
+async function testarNavegador({ mandar, esperar, clicar }, loja) {
+  await clicar('.comando textarea', 'o campo ter tamanho');
+  await esperar(`(() => { const c = document.querySelector('.comando textarea'); c.select(); return document.activeElement === c; })()`, 'o campo ficar pronto para outro texto');
+  await mandar('Input.insertText', { text: `no seu navegador, entra em localhost:${loja.porta} e busca um teclado azul` });
+  for (const type of ['rawKeyDown', 'char', 'keyUp']) await mandar('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'char' ? { text: '\r' } : {}) });
+  try { await esperar(`/Na loja está escrito: Achei 3 teclados/.test(document.body.innerText)`, 'o navegador do Menoli terminar o pedido', 240); } catch (e) { throw new Error(`${e.message}\nA loja recebeu ${JSON.stringify(loja.chegou)}. A IA recebeu:\n${loja.recebido.join('\n---\n').slice(0, 3000)}`); }
+  if (JSON.stringify(loja.chegou) !== '[{"q":"teclado é bom","cor":"Azul"}]') throw new Error(`O formulário chegou errado: ${JSON.stringify(loja.chegou)}`);
 }
 
 const PORTA_DA_TELA = 4791;
+const loja = await lojaEIa();
 const dados = mkdtempSync(join(tmpdir(), 'menoli-pacote-'));
-writeFileSync(join(dados, 'dados.json'), JSON.stringify({ config: { primeiraVez: false } }));
+writeFileSync(join(dados, 'dados.json'), JSON.stringify({ config: { primeiraVez: false, cerebro: 'ollama', usarNavegador: true, provedores: { ollama: { url: `http://127.0.0.1:${loja.porta}/v1`, modelo: 'de-mentira' } }, voz: { falar: 'desligado', ouvir: 'desligado' } } }));
 const app = spawn(programa, ['--mute-audio', `--remote-debugging-port=${PORTA_DA_TELA}`], { env: { ...process.env, MENOLI_TESTE: '1', MENOLI_DADOS: dados, MENOLI_PORTA: '4790' }, stdio: ['ignore', 'ignore', 'inherit'] });
 let erro = 'O aplicativo não respondeu em 40 segundos.';
 for (let i = 0; i < 160 && app.exitCode === null; i++) {
@@ -98,7 +143,14 @@ for (let i = 0; i < 160 && app.exitCode === null; i++) {
     execFileSync(programa, [join(recursos, 'app.asar', 'dist-app', 'cli.cjs'), 'agentes'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', MENOLI_DADOS: dados }, encoding: 'utf8', timeout: 10_000 });
     console.log('comando menoli respondeu');
     erro = '';
-    try { await testarCliques(PORTA_DA_TELA); console.log('a tela responde ao mouse e ao teclado'); await testarExtensao(base, s.token, dados); console.log('extensão .mcpb instalada e aberta'); } catch (e) { erro = e.message; }
+    try {
+      const janela = await naJanela(PORTA_DA_TELA);
+      await testarCliques(janela); console.log('a tela responde ao mouse e ao teclado');
+      const comecou = Date.now();
+      await testarNavegador(janela, loja); console.log(`o navegador do Menoli fez um pedido inteiro em ${Date.now() - comecou} ms`);
+      janela.fechar();
+      await testarExtensao(base, s.token, dados); console.log('extensão .mcpb instalada e aberta');
+    } catch (e) { erro = e.message; }
     break;
   } catch { /* ainda abrindo */ }
 }
@@ -106,6 +158,7 @@ for (let i = 0; i < 160 && app.exitCode === null; i++) {
 if (!erro) { await new Promise((ok) => setTimeout(ok, 3000)); if (app.exitCode !== null) erro = `O aplicativo fechou sozinho, código ${app.exitCode}.`; }
 const fim = new Promise((ok) => app.once('exit', ok));
 if (app.exitCode === null) { app.kill(); await Promise.race([fim, new Promise((ok) => setTimeout(ok, 6000))]); }
+loja.fechar();
 try { rmSync(dados, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* o sistema limpa depois */ }
 if (erro) { console.error(erro); process.exit(1); }
 process.exit(0);

@@ -24,6 +24,7 @@
 | "liga a câmera", "desliga a câmera" | Deixa a câmera aberta, com um aviso aceso, para ele ver você na hora |
 | "mostra a minha câmera", "esconde a câmera" | A sua imagem em um canto da tela, como um espelho |
 | "clica em Salvar", "abre o YouTube e pausa o vídeo", "usa o mouse para…" | A mãozinha faz na sua frente, só no Windows: veja [Usar a tela por você](#usar-a-tela-por-você) |
+| "no seu navegador, compara o preço desse teclado em três lojas", "usa o seu navegador e preenche esse formulário" | Ele entra no site e mexe nele em uma janela própria, com o seu mouse livre: veja [Navegador do Menoli](#navegador-do-menoli) |
 | "pesquisa na internet…", "o que saiu de novo sobre…", "resume esse site: …" | Responde com os links na tela, se houver uma IA ligada: veja [Internet](#internet) |
 | "pesquisa a fundo sobre…", "faz uma pesquisa completa de… e salva em PDF" | Lê várias páginas e escreve um relatório com as fontes: veja [Pesquisa a fundo](#pesquisa-a-fundo) |
 | "olha a foto do gato em Downloads", ou uma imagem colada na barra | Conta o que vê: veja [Imagens e vídeos](#imagens-e-vídeos) |
@@ -441,7 +442,7 @@ As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se a sua 
 
 "Desliga a internet" e "pode usar a internet" mudam isso falando; a chave também fica em Permissões. Desligar não mexe na internet do computador.
 
-Ele lê páginas comuns e PDFs com texto. Não lê o que pede login, PDF que é só imagem nem página que só aparece com scripts.
+Ele lê páginas comuns e PDFs com texto. Não lê o que pede login, PDF que é só imagem nem página que só aparece com scripts. Para essas, peça "no seu navegador": veja [Navegador do Menoli](#navegador-do-menoli).
 
 ### Pesquisa a fundo
 
@@ -702,6 +703,21 @@ Experimental, e só no aplicativo para Windows. Diga o que quer: "clica em Salva
 - **Nunca** escreve senha, número de cartão ou código, não resolve captcha, não escreve em terminal e não mexe em janela de administrador nem na dele mesmo.
 - **Ritmo.** Cada passo com IA leva alguns segundos, conforme a IA. Pedidos diretos, como "clica em Salvar", não precisam dela. Jogo de reflexo não dá; jogo de turno, sim. Jogo online com proteção contra trapaça pode punir a sua conta por mouse automático: não use nele.
 - Para desligar, diga "para de usar o mouse" ou use **Configurações**, na aba **Tela**.
+
+### Navegador do Menoli
+
+No aplicativo para Windows, Mac e Linux, ele tem um navegador só dele. Diga o que quer: "no seu navegador, compara o preço desse teclado em três lojas", "usa o seu navegador e vê quando abre o posto", "abre o localhost:3000 no seu navegador e testa o cadastro". Ele abre o site, clica, escreve, escolhe nas listas e lê a página inteira. O seu mouse e o seu teclado continuam livres, e a janela pode ficar atrás das outras.
+
+- **Precisa de uma IA ligada.** Com uma que entende imagens ele também vê a foto da página. Com as outras, ele trabalha pelo texto e pelos botões.
+- **Os seus logins não estão lá.** Ele não usa nada do Chrome nem do Edge. Se quiser que ele use uma conta sua, diga "abre o seu navegador" e entre nela. Ela fica guardada até você usar **Sair das contas e limpar**, em **Configurações**, na aba **Tela**.
+- **Sua vez.** Para entrar em uma conta, resolver um captcha ou escolher um arquivo, uma faixa amarela diz o que falta. Faça na própria janela e clique em **Já fiz**: ele continua dali.
+- **Parar.** O botão **Parar** da janela, Esc dentro dela, fechar a janela ou dizer "para".
+- **Pergunta sempre** antes de comprar, dar permissão e mexer com uma conta, e antes de abrir um endereço que nem você nem a página mostraram. Apagar, enviar e publicar também perguntam, com as mesmas regras de [Usar a tela por você](#usar-a-tela-por-você).
+- **Nunca** escreve senha, cartão ou código, não resolve captcha, não baixa arquivo e não lê página de banco, de pagamento ou de cofre de senhas.
+- O texto e a foto da página vão para a IA que você estiver usando.
+- Para desligar, diga "não usa mais o seu navegador" ou use **Configurações**, na aba **Tela**.
+
+Para só ler uma página ou pesquisar, não precisa dele: veja [Internet](#internet).
 
 ### Resolver um erro
 

@@ -234,6 +234,8 @@ export interface Config {
   cameraNaTela: boolean;
   /** Pode usar o mouse e o teclado, com a mãozinha à vista. */
   usarTela: boolean;
+  /** Já houve um clique que deixa usar o navegador do próprio Menoli. */
+  usarNavegador: boolean;
   /** Já houve um clique que deixa gravar a tela quando a pessoa pedir. */
   gravarTela: boolean;
   gravador: ConfigGravador;

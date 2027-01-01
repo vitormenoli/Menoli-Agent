@@ -47,6 +47,10 @@ export interface Passo {
 export interface Provedor {
   readonly id: string;
   passo(pedido: PedidoPasso): Promise<Passo>;
+  /** Lê o começo do pedido, sem responder. Só nas IAs que rodam no PC. */
+  adiantar?(pedido: PedidoPasso): Promise<void>;
+  /** Põe o modelo na memória. Devolve se ele ainda não estava lá. */
+  carregar?(sinal: AbortSignal): Promise<boolean>;
   listarModelos(sinal: AbortSignal): Promise<string[]>;
 }
 

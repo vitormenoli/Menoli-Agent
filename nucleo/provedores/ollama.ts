@@ -12,9 +12,9 @@ interface Trecho { message?: Fala; done?: boolean; done_reason?: string; prompt_
 type Pedir = (caminho: string, corpo: unknown, sinal: AbortSignal) => Promise<Response>;
 
 /** Um passo pela API do próprio Ollama. A que imita a OpenAI não aceita o tamanho do contexto. */
-export async function passoNoOllama(pedir: Pedir, opcoes: { think?: boolean | string; keep_alive?: string }, modelo: string, comFerramentas: boolean, p: PedidoPasso): Promise<Passo> {
+export async function passoNoOllama(pedir: Pedir, opcoes: { think?: boolean | string; keep_alive?: string }, modelo: string, comFerramentas: boolean, p: PedidoPasso, palavras?: number): Promise<Passo> {
   const r = await pedir('/api/chat', {
-    model: modelo, stream: true, ...(p.semPensar ? { think: false } : {}), ...opcoes, options: { num_ctx: CONTEXTO },
+    model: modelo, stream: true, ...(p.semPensar ? { think: false } : {}), ...opcoes, options: { num_ctx: CONTEXTO, ...(palavras ? { num_predict: palavras } : {}) },
     messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.flatMap(converter)],
     ...(comFerramentas && p.ferramentas.length ? { tools: p.ferramentas.map((f) => ({ type: 'function', function: { name: f.nome, description: f.descricao, parameters: f.parametros } })) } : {}),
   }, p.sinal);
@@ -73,6 +73,23 @@ export class ProvedorOllama implements Provedor {
       }
       throw e;
     }
+  }
+
+  /** O Ollama guarda o que já leu. Se o pedido chega com o mesmo começo, ele só lê o que falta. */
+  async adiantar(p: PedidoPasso): Promise<void> {
+    const { modelo } = this.o;
+    const think = p.pensar ? await this.quanto(p.pensar, modelo, p.sinal) : undefined;
+    await passoNoOllama((c, corpo, sinal) => this.pedir(c, corpo, sinal), think === undefined ? {} : { think }, modelo, true, p, 1);
+  }
+
+  async carregar(sinal: AbortSignal): Promise<boolean> {
+    const { modelo } = this.o;
+    if (!modelo) return false;
+    const r = await this.buscar(`${this.base()}/api/ps`, { redirect: 'error', signal: sinal, headers: this.cabecalhos() });
+    const prontos = r.ok ? ((await r.json()) as { models?: Array<{ name?: string }> }).models : undefined;
+    if (!Array.isArray(prontos) || prontos.some((m) => m.name === modelo || m.name === `${modelo}:latest`)) return false;
+    await (await this.pedir('/api/chat', { model: modelo, messages: [], stream: false, options: { num_ctx: CONTEXTO } }, sinal)).text();
+    return true;
   }
 
   /** Cada modelo diz o que aceita: ligar e desligar, ou níveis. Os que não raciocinam só aceitam desligado. https://docs.ollama.com/capabilities/thinking */

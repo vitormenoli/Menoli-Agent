@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <title>Navegador do Menoli</title>
+  </head>
+  <body>
+    <header>
+      <div class="abas">
+        <div id="abas" role="tablist" aria-label="Abas"></div>
+        <button id="nova" type="button" title="Nova aba (Ctrl T)" aria-label="Nova aba"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg></button>
+      </div>
+      <form id="barra">
+        <button id="voltar" type="button" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg></button>
+        <button id="avancar" type="button" title="Avançar" aria-label="Avançar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg></button>
+        <button id="recarregar" type="button" title="Recarregar" aria-label="Recarregar"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="girar" d="M13 8a5 5 0 1 1-1.500-3.500M13 2v3h-3" /><path class="parar-x" d="M4 4l8 8M12 4l-8 8" /></svg></button>
+        <label class="endereco">
+          <span id="inseguro" hidden>Não seguro</span>
+          <input id="endereco" type="text" spellcheck="false" autocomplete="off" placeholder="Endereço ou pesquisa" aria-label="Endereço ou pesquisa" />
+          <span id="bonito" aria-hidden="true"><b id="site"></b><span id="resto"></span></span>
+        </label>
+        <div id="usando" role="status" hidden><i></i><span><b id="quem"></b> está usando</span><button id="parar" type="button">Parar<kbd>Esc</kbd></button></div>
+      </form>
+      <div id="vez" role="status" hidden><b>Sua vez</b><span id="vez-texto"></span><button id="feito" type="button">Já fiz</button></div>
+    </header>
+    <main id="inicio">
+      <h1 id="titulo">Este navegador é do Menoli</h1>
+      <p id="explica">Ele entra em sites, clica e preenche aqui, e o seu mouse continua livre. Os seus logins do Chrome ou do Edge não vêm para cá: se quiser que ele use uma conta sua, entre nela por aqui.</p>
+    </main>
+    <script type="module" src="/src/navegador/navegador.ts"></script>
+  </body>
+</html>

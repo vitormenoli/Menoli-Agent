@@ -205,11 +205,14 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   // A página manda a lista dela quando algo muda. Por isso a de teste só vai depois que ela sossega.
   // Em um emulador lento, fechar o aplicativo leva segundos: com uma hora curta, ele era fechado bem no meio do aviso.
   await dormir(1500);
+  // O "forçar parada" de um teste anterior apaga o despertador por um aviso do sistema. No emulador lento ele chegava depois deste pedido, e levava a hora nova junto.
+  sh('timeout 60 cmd activity wait-for-broadcast-idle > /dev/null 2>&1 || true');
   await pedir('avisos', { lista: [{ id: 'l-x', quando: Date.now() + 25_000, titulo: 'Menoli', texto: 'Beber água agora' }, { id: 'r-y', quando: Date.now() + 24_000, titulo: 'Rotina', texto: 'Toque', repetir: 'diario' }] });
   sh('input keyevent 3');
   // Fechado de verdade, mas sem "forçar parada": esse botão desliga até o despertador do aplicativo.
   await dormir(1200);
   verdade(/l-x/.test(guardados()), `A lista de teste sumiu antes da hora: ${guardados()}`);
+  verdade(achar('dumpsys alarm', new RegExp(APP)) !== 'nada', 'O despertador do sistema não foi marcado.');
   // O "am kill" não fecha quem acabou de sair da frente, e a página viva trocaria a lista de teste pela dela.
   for (let i = 0; i < 20 && sh(`pidof ${APP} || true`).trim(); i++) { sh(`run-as ${APP} kill -9 $(pidof ${APP}) || true`); await dormir(250); }
   igual(sh(`pidof ${APP} || true`).trim(), '');
