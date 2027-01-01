@@ -520,10 +520,29 @@ export function interpretarVarios(entrada: string, agora: Date, recente = false)
 }
 const DEPOIS_DE_ABRIR = /(?:,| e| depois) (?:clica|clique|aperta|aperte|pausa|pause|despausa|escreve|escreva|digita|digite|rola|role|arrasta|arraste|preenche|preencha|seleciona|selecione|curte|curta|joga|jogue|da (?:um )?(?:play|clique|duplo clique)|faz|faca)\b/;
 
+const MAX_ITENS = 20;
+/** "Cria uma lista de compras com arroz e café", "coloca pilha na lista de compras": cada item é uma tarefa. Com um arquivo no pedido, a lista é outra coisa. */
+function itensDaLista(entrada: string): Pedido[] | null {
+  const texto = limparPontas(entrada.normalize('NFC'));
+  const n = normalizar(texto);
+  if (/\b(?:arquivo|pasta|planilha|excel|word|pdf|txt|documento|notion|e me|depois|lembr\w+|avis\w+)\b|[.?!;\n]/.test(n)) return null;
+  const nova = /^(?:cri[ae]|faz|faca|mont[ae]) (?:uma |a |minha )?lista de (compras|tarefas)(?: com| de)?:? /.exec(n);
+  const poe = nova ? null : /^(?:coloc[ae]|coloque|adicion[ae]|bot[ae]|poe|inclui|inclua|acrescent[ae]) (.+) n?a (?:minha )?lista de (compras|tarefas)$/.exec(n);
+  const ditos = nova ? texto.slice(nova[0].length) : poe ? texto.slice(n.indexOf(poe[1]!, poe[0].indexOf(' ')), n.indexOf(poe[1]!, poe[0].indexOf(' ')) + poe[1]!.length) : '';
+  if (!ditos) return null;
+  const compras = (nova?.[1] ?? poe?.[2]) === 'compras';
+  // "Ligar pro João e Maria" é uma tarefa só. "Comprar pilha e ligar pro contador" são duas.
+  const itens = ditos.split(compras ? /\s*,\s*(?:e\s+)?|\s+e\s+/ : /\s*,\s*(?:e\s+)?|\s+e\s+(?=\p{L}+[aei]r\s)/u).map((x) => limparPontas(x)).filter(Boolean);
+  if (!itens.length || itens.length > MAX_ITENS) return null;
+  return itens.map((x) => ({ acao: 'criar_tarefa', args: { texto: compras && !/^comprar\b/i.test(x) ? `Comprar ${x}` : x[0]!.toUpperCase() + x.slice(1) } }));
+}
+
 function varios(entrada: string, agora: Date, recente: boolean): Pedido[] | null {
   // A pergunta pode ter várias frases e verbos: nada nela é outro pedido.
   const opiniao = interpretarOpiniao(entrada);
   if (opiniao) return [opiniao];
+  const lista = itensDaLista(entrada);
+  if (lista) return lista;
   // "Marca dentista às 14h, me lembra 30 minutos antes": o aviso é do compromisso, e não outro lembrete.
   const aviso = /^(?:marca|marque|agenda|agende)\b/.test(normalizar(entrada)) ? ME_AVISA.exec(normalizar(entrada)) : null;
   if (aviso && lerAntes(entrada.slice(aviso.index + aviso[0].length).replace(/[.!\s]+$/, ''))?.resto === '') { const um = interpretar(entrada, agora, recente); if (um) return [um]; }

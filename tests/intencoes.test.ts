@@ -261,3 +261,17 @@ describe('abrir sem dizer o quê', () => {
     for (const t of ['abre o arquivo, sim', 'abre ele', 'abre isso aí', 'abre o arquivo', 'abre a foto do gato', 'abre o html que você fez e muda a cor pra azul']) expect(interpretar(t, new Date()), t).toBeNull();
   });
 });
+
+describe('lista de compras e de tarefas', () => {
+  const agora = new Date(2026, 11, 30, 10, 0);
+  const itens = (t: string) => interpretarVarios(t, agora)?.map((p) => (p.acao === 'criar_tarefa' ? p.args.texto : p.acao)) ?? null;
+  it.each([
+    ['cria uma lista de compras com arroz, feijão e café', ['Comprar arroz', 'Comprar feijão', 'Comprar café']],
+    ['coloca pilha e pão de queijo na lista de compras', ['Comprar pilha', 'Comprar pão de queijo']],
+    ['coloca comprar pilha e ligar pro contador na lista de tarefas', ['Comprar pilha', 'Ligar pro contador']],
+    ['adiciona ligar pro João e Maria na minha lista de tarefas', ['Ligar pro João e Maria']],
+  ])('%s', (t, sim) => expect(itens(t)).toEqual(sim));
+  it('com arquivo, ou outro pedido junto, não é com a regra', () => {
+    for (const t of ['cria uma lista de compras com arroz e café em um arquivo txt', 'cria uma lista de compras com arroz e me avisa amanhã', 'cria uma lista de compras']) expect(itens(t)?.some((x) => String(x).startsWith('Comprar')) ?? false, t).toBe(false);
+  });
+});
