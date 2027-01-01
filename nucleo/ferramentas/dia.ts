@@ -4,6 +4,7 @@ import { falarHoraEm } from '../fusos';
 import { AVISA_ANTES, avisarQue, extrairQuando, falarAntes, MAIOR_ANTES, falarQuando, falarRepeticao, horaDita, lerPeriodo, type Periodo, novoHorario, proximaVez } from '../datas';
 import { esquema } from '../esquema';
 import { comAPessoa } from '../objetivos';
+import { pessoasDeHoje, pessoasNoPeriodo } from '../pessoas';
 import { limparPontas, normalizar } from '../texto';
 import { novoId, type Compromisso, type Dados, type Lembrete, type Tarefa } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta } from './registro';
@@ -64,6 +65,7 @@ export function resumoDeHoje(d: Readonly<Dados>, h: Date): string {
   if (comp.length) partes.push(`Na agenda: ${enumerar(comp.map((c) => `${c.titulo} às ${hora(c.inicio)}`))}.`);
   if (lem.length) partes.push(`Vou te lembrar de: ${enumerar(lem.map((l) => `${l.texto} às ${hora(l.quando)}`))}.`);
   if (tarefas) partes.push(tarefas);
+  partes.push(...pessoasDeHoje(d.pessoas, h));
   if (!comp.length) {
     const prox = d.compromissos.find((c) => new Date(c.inicio) > h);
     if (prox) partes.push(`Seu próximo compromisso é ${prox.titulo}, ${falarQuando(new Date(prox.inicio), h)}.`);
@@ -86,7 +88,7 @@ export function agendaDe(d: Readonly<Dados>, { de, ate, nome }: Periodo, agora: 
   const umDia = ate.getTime() - de.getTime() < 36 * 3_600_000;
   // Tarefa não tem dia. Em um período que começa hoje, como "essa semana", ela também é o que falta fazer.
   const tarefas = !umDia && de <= agora ? pendentes(d) : '';
-  const comTarefas = (t: string) => [t, tarefas].filter(Boolean).join(' ');
+  const comTarefas = (t: string) => [t, ...pessoasNoPeriodo(d.pessoas, de, ate, agora), tarefas].filter(Boolean).join(' ');
   if (!lista.length) return comTarefas(`${nome}: nada marcado.`);
   const [mostra, resto] = [lista.slice(0, 12), lista.length - 12];
   return comTarefas(`${nome}: ${enumerar(mostra.map((m) => `${m.texto}${umDia ? ` às ${hora(m.quando.toISOString())}` : `, ${falarQuando(m.quando, agora)}`}`))}${resto > 0 ? `, e mais ${resto}` : ''}.`);

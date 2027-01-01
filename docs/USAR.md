@@ -9,6 +9,7 @@
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "quero vender meu carro até o fim do mês", "me ajuda a organizar a viagem de março" | Vira um objetivo: ele divide em passos e avança um pouco por dia, sozinho. Veja [Objetivos](#objetivos) |
+| "combinei com a Ana de mandar o orçamento até sexta", "quem faz aniversário este mês?", "esquece o João" | Uma ficha de cada pessoa. Veja [Pessoas](#pessoas) |
 | "nunca mexa na pasta Fotos", "sempre me pergunte antes de mandar e-mail", "quais são as minhas regras?" | Uma ordem que vale para sempre, em todo lugar. Veja [Suas regras](#suas-regras) |
 | "liga a ronda", "olha também os e-mails da Ana na ronda", "o que você achou na ronda?" | De tempos em tempos ele olha sozinho o que mudou e só fala quando importa. Veja [Ronda](#ronda) |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
@@ -322,6 +323,19 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 - Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
 - Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
 - No celular ele lê os documentos que você anexa. Criar é no PC.
+- Um [diagrama](#diagramas) entra desenhado no PDF. No Word e nos slides ele vai feito de letras, que você pode mudar.
+
+### Diagramas
+
+Fluxograma, mapa mental, linha do tempo, organograma, cronograma, pizza: peça, e ele desenha na conversa, nas cores do seu tema.
+
+- "faz um fluxograma de como eu edito um vídeo", "um mapa mental do meu canal", "linha do tempo da corrida espacial", "me explica com um desenho como funciona o login".
+- **Ampliar** abre o desenho em uma janela com zoom. **Salvar imagem** guarda em PNG, e **Ver o texto** mostra o código em [Mermaid](https://mermaid.js.org), que abre no GitHub, no Notion e no Obsidian.
+- Para mudar, peça: "põe uma etapa de revisão antes de publicar". Ele refaz o desenho.
+- "Salva esse diagrama em um PDF na área de trabalho" cria o arquivo com o desenho dentro.
+- No [terminal](#o-comando-menoli), ele desenha com letras. Com a saída indo para um arquivo, vai o texto do diagrama.
+- O desenho é feito no seu aparelho, sem internet. É só uma imagem: link, foto ou código que alguém esconda dentro do texto não abre nem roda.
+- No celular dá para ver e ampliar. Salvar a imagem é no PC.
 
 ### Conversas
 
@@ -1086,6 +1100,28 @@ Diga uma vez e vale para sempre: na conversa, nos agentes, nos objetivos, na ron
 - **No backup** elas vão junto. Voltar um backup nunca apaga uma regra sua, e as de "pode" que vierem de um arquivo de fora voltam desligadas.
 
 O que uma regra de pasta não pega: um programa aberto pelo terminal, ou um agente de código como o Claude Code, pode abrir um arquivo sem escrever o caminho no comando, e aí eu não tenho como ver. O nome da pasta também continua aparecendo quando eu listo a pasta de fora. Se a pasta é séria, junte "nunca rode comandos no terminal". No navegador comum, que eu uso com o mouse, também não vejo o endereço: a regra de site vale no meu navegador. No aplicativo do celular, não há regra de pasta, e um site que desvia para outro não é conferido de novo.
+
+### Pessoas
+
+Eu guardo uma ficha de quem você conhece: nome, apelidos, quem é, contato, aniversário, o que ficou combinado e as conversas. Ela fica em Configurações, aba **Memória**, e dá para mudar tudo por lá.
+
+| Você diz | O que eu faço |
+| --- | --- |
+| "combinei com a Ana de mandar o orçamento até sexta", "prometi pro João que vou revisar o site" | Guardo o que **você** ficou de fazer, com o dia |
+| "o Carlos ficou de me mandar as fotos" | Guardo o que **ele** ficou de fazer |
+| "o aniversário da Ana é 12 de março", "a Ana é minha irmã", "o telefone da Ana é ..." | Ponho na ficha |
+| "falei com o João ontem sobre o contrato" | Guardo a última conversa |
+| "o que eu combinei com a Ana?", "me fala do João", "quais são meus combinados?" | Conto a ficha, e o que há dele na agenda, nas tarefas e na memória |
+| "quem faz aniversário este mês?" | Mostro os aniversários |
+| "cumpri o combinado com a Ana" | Marco como feito |
+| "esquece o João" | Apago a ficha inteira. "Desfaz" traz de volta |
+
+- **No bom dia e na ronda** entram o aniversário de hoje e de amanhã e o combinado que vence ou já venceu.
+- **Duas pessoas com o mesmo nome:** eu pergunto qual.
+- **Um nome novo precisa de letra maiúscula** quando você escreve. "Combinei com o cliente" não cria ninguém.
+- **Só entra o que você conta.** Se a ideia é da IA, ou se a conversa tem algo de um site, e-mail ou arquivo, aparece um cartão antes, mesmo com o "Acesso total".
+- **O que vai para a IA:** a ficha de quem você citou no pedido, uma por vez. No bom dia e na ronda vai só o aniversário e o combinado do dia. O resto não sai daqui. No modo sem censura, nenhuma.
+- **No backup** elas vão junto. As de um arquivo de fora chegam marcadas, e a IA só lê depois que você abre, confere e salva.
 
 ### Ele confere o que sai do PC
 

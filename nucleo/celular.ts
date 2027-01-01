@@ -52,7 +52,7 @@ export const DO_CELULAR: ReadonlySet<string> = new Set([
   'que_horas', 'meu_dia', 'bom_dia', 'criar_tarefa', 'listar_tarefas', 'concluir_tarefa', 'apagar_tarefa', 'criar_lembrete', 'listar_lembretes', 'cancelar_lembrete', 'criar_compromisso', 'cancelar_compromisso', 'remarcar', 'calendario', 'sortear', 'listar_rotinas', 'criar_objetivo', 'ver_objetivos', 'mudar_objetivo', 'ronda', 'o_que_aconteceu', 'adiantar_tarefa', 'trabalho_sozinho', 'anotar_valor', 'caderno', 'painel',
   'anotar', 'ler_notas', 'lembrar_fato', 'buscar_memoria', 'ver_criados', 'esquecer_fato', 'o_que_eu_fiz', 'onde_parei',
   'estado_pc', 'medico_pc', 'diagnostico_menoli', 'analisar_espaco', 'ver_lixeira', 'vigiar', 'ver_vigias', 'parar_de_vigiar',
-  'regras', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'previsao_do_tempo', 'cotacao', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades', 'perguntar_com_opcoes',
+  'regras', 'pessoa', 'pesquisar_na_web', 'pesquisar_a_fundo', 'ler_pagina', 'previsao_do_tempo', 'cotacao', 'segunda_opiniao', 'ver_escritorio', 'usar_habilidade', 'parar_habilidade', 'ver_habilidades', 'perguntar_com_opcoes',
 ]);
 const DE_ARQUIVO = new Set(['buscar_arquivos', 'achar_por_assunto', 'ler_arquivo', 'mandar_para_o_celular']);
 
@@ -68,7 +68,7 @@ export function naoTemNoCelular(nome: string): string {
 
 export function instrucaoDoCelular(c: ConfigCelular): string {
   return [
-    'Esta conversa é pelo Telegram, no celular da pessoa, que está longe do computador: ela lê a resposta, não ouve. Escreva curto e sem markdown.',
+    'Esta conversa é pelo Telegram, no celular da pessoa, que está longe do computador: ela lê a resposta, não ouve. Escreva curto, sem markdown e sem diagrama: um desenho só aparece na janela do Menoli.',
     'Daqui você só tem as ferramentas desta conversa. Se ela pedir para abrir programa, mexer em janela, ver a tela, criar ou apagar arquivo ou mudar um ajuste seu, diga que isso só dá para fazer com ela no PC, e não prometa fazer depois.',
     c.avisos ? '' : 'Os avisos no celular estão desligados: lembretes e "me avisa quando terminar" só aparecem no PC. Diga isso quando criar um.',
   ].filter(Boolean).join(' ');

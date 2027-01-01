@@ -192,6 +192,7 @@ export class Teclado {
   }
   private novaLinha(): void { if (!this.noComeco) this.cru('\n'); }
   private por(l: string): void { Object.assign(this.r, { line: l, cursor: l.length }); }
+  get colunas(): number { return this.largura; }
   private medir(n: number | undefined): void { this.largura = n || this.largura; this.r.prevRows = this.altura(); }
   private altura(): number { return this.visivel ? this.r.getCursorPos().rows : 0; }
   /** Onde o cursor para depois de um texto que começou na margem. */

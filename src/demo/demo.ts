@@ -47,6 +47,7 @@ import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
 import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
 import { AJUDANTE_DOS_PAINEIS, CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
 import { AJUDANTE_DA_RONDA } from '../../nucleo/ronda';
+import { ferramentasDePessoas, mexerNasPessoas } from '../../nucleo/ferramentas/pessoas';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
 import { AJUDANTE_DA_LISTA, COMO_ADIANTAR } from '../../nucleo/adiantar';
 import { CuidarDaLista } from '../../nucleo/cuidarDaLista';
@@ -92,6 +93,7 @@ const esperar = (ms: number, sinal?: AbortSignal) => new Promise<void>((ok, falh
 /** Respostas prontas. Não é uma IA: é o que dá para mostrar em uma página sem servidor. */
 const FALAS: Array<[RegExp, string]> = [
   [/\b(?:oi|ola|e ai|bom dia|boa tarde|boa noite)\b/, 'Oi! Tudo certo por aqui. Esta é a demonstração, então meu cérebro é simulado. Mas tarefas, lembretes, agenda e permissões funcionam de verdade nesta aba.'],
+  [/\b(?:diagrama|fluxograma|mapa mental|organograma)\b/, 'O caminho de um pedido, do que você fala até a resposta.\n\n```mermaid\nflowchart TD\n  A["Você fala ou escreve"] --> B{"Dá para fazer sem IA?"}\n  B -->|Sim| C["Faço na hora"]\n  B -->|Não| D["Pergunto para a IA que você escolheu"]\n  D --> E{"Precisa da sua permissão?"}\n  E -->|Sim| F["Mostro um cartão e espero"]\n  E -->|Não| G["Faço"]\n  F --> G\n```\n\nEste é um exemplo pronto. No seu PC, eu desenho o que você pedir.'],
   [/\berro\b/, 'Exemplo de como eu explico um erro: "Cannot find module \'vite\'" quer dizer que o projeto procura uma peça que não está na pasta.\n\nQuase sempre é porque as dependências ainda não foram instaladas.\n\nAbra o terminal na pasta do projeto e cole:\n\n```\nnpm install\n```\n\nAqui na demonstração eu não vejo a sua tela. No seu PC, eu pergunto antes de olhar.'],
   [/\bpiada\b/, 'Por que o programador confunde Natal com Halloween? Porque outubro 31 é igual a dezembro 25. Em octal e decimal, claro.'],
   [/\b(?:quem e voce|seu nome|se apresenta)\b/, 'Eu sou o Menoli, um assistente que roda no seu PC. Você escolhe meu nome, minha cor e qual IA pensa por mim: na nuvem, em um roteador ou local, com o Ollama.'],
@@ -431,7 +433,8 @@ export function ligarDemo(): void {
     ...ferramentasDePaineis({ deposito, mostrar: (painel) => entregar({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => paineis.atualizar(b), salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) }),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ferramentaDeAcompanhar({ tarefas: () => quadro(retrato()).filter((t) => t.id !== assistente.pedidoDeAgora?.id), mostrar: (ver) => entregar({ tipo: 'acompanhar', ver }), navegador: () => false }),
-    ...ferramentasDasRegras({ deposito, ferramentas: () => registro.todas(), mostrar: (frase = '') => entregar({ tipo: 'mostrar_regras', frase }) }),
+    ...ferramentasDePessoas({ deposito, mostrar: (id) => entregar({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
+      ...ferramentasDasRegras({ deposito, ferramentas: () => registro.todas(), mostrar: (frase = '') => entregar({ tipo: 'mostrar_regras', frase }) }),
     ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
     ...rotinas, ...ferramentasDeAprender({ aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => '' }),
     ...ferramentasDoPc({ abrirEndereco: () => undefined, abrirPrograma: async (n) => `${n} (de mentira, porque isto é a demonstração)`, estado: pc }),
@@ -544,6 +547,7 @@ export function ligarDemo(): void {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
       case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); objetivos.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita, m.sempre, lerRespostaDada(m));
+      case 'pessoa': { const r = mexerNasPessoas(deposito, m, new Date()); if (r) entregar(r); return mandar(); }
       case 'regra': return void mexerNasRegras({ deposito, ferramentas: () => registro.todas() }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'agente': if (m.fazer === 'parar' && m.id === AJUDANTE_DA_RONDA) { ronda.parar(); return mandar(); } if (m.fazer === 'parar' && m.id === AJUDANTE_DOS_PAINEIS) { paineis.parar(); return; } if (m.fazer === 'parar' && m.id === AJUDANTE_DA_LISTA) { lista.parar(); return; } if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();

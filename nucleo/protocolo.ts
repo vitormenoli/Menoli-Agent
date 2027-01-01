@@ -6,6 +6,7 @@ import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { Objetivo } from './objetivos';
+import type { Pessoa } from './pessoas';
 import type { Regra, TipoDeRegra } from './regras';
 import type { Ronda } from './ronda';
 import type { Espera, Sozinho } from './sozinho';
@@ -133,6 +134,7 @@ export interface Retrato {
   rotinas: Rotina[];
   /** As regras da pessoa, com o que o código entendeu de cada uma. */
   regras: RegraNaTela[];
+  pessoas: Pessoa[];
   /** As páginas da internet que ele olha de tempos em tempos. Só onde o servidor faz isso. */
   vigiadas?: PaginaNaTela[];
   habilidades: HabilidadesNaTela;
@@ -350,6 +352,10 @@ export type DoCliente =
   | { tipo: 'projeto'; fazer: 'apagar' | 'entrar' | 'levar'; id: string }
   | { tipo: 'projeto'; fazer: 'sair' }
   | { tipo: 'projeto'; fazer: 'olhar'; pasta: string }
+  | { tipo: 'pessoa'; fazer: 'salvar'; id?: string; nome: string; apelidos?: string; quem?: string; contato?: string; aniversario?: string; nota?: string }
+  | { tipo: 'pessoa'; fazer: 'apagar'; id: string }
+  | { tipo: 'pessoa'; fazer: 'tirar'; id: string; item: string }
+  | { tipo: 'pessoa'; fazer: 'feito'; id: string; item: string; sim: boolean }
   | { tipo: 'regra'; fazer: 'entender' | 'salvar'; frase: string }
   | { tipo: 'regra'; fazer: 'ligar' | 'desligar' | 'apagar'; id: string }
   | { tipo: 'agente'; fazer: 'salvar'; id?: string; agente: unknown }
@@ -443,6 +449,7 @@ export type DoServidor =
   /** O que o código entendeu de uma frase, antes de salvar. Sem `diz`, não deu para virar regra. */
   | { tipo: 'regra_entendida'; frase: string; diz: string; regra?: TipoDeRegra; /** Por que a pasta não serve, por exemplo. */ motivo?: string }
   /** Abre "Suas regras" com esta frase no campo. */
+  | { tipo: 'mostrar_pessoas'; id?: string }
   | { tipo: 'mostrar_regras'; frase: string }
   | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' | 'equipe' | 'onde' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
