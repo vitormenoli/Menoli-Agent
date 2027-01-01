@@ -1,7 +1,7 @@
 import type { Andamento } from './andamento';
 import type { RespostaDada } from './perguntas';
 import type { Assistente, Dependencias } from './assistente';
-import { tituloDe, type Conversas } from './conversas';
+import { paraATela, tituloDe, type Conversas } from './conversas';
 import type { Ferramenta } from './ferramentas/registro';
 import type { DoServidor, PedidoConfirmacao } from './protocolo';
 import { normalizar } from './texto';
@@ -166,7 +166,7 @@ export class Palco {
     const { andando, sobrou, titulo } = this.frente;
     const { aberta } = this.p.conversas;
     const a = andando ?? sobrou?.a;
-    const conversa: DoServidor = { tipo: 'conversa_aberta', titulo: aberta?.titulo ?? titulo, falas: aberta?.falas ?? [], ...(a ? { andando: { id: a.id, voce: a.voce, texto: andando ? a.texto : sobrou!.r.texto, ...(andando ? {} : { pronta: true as const, ...(sobrou!.r.erro ? { erro: true as const } : {}) }) } } : {}) };
+    const conversa: DoServidor = { tipo: 'conversa_aberta', titulo: aberta?.titulo ?? titulo, falas: paraATela(aberta?.falas ?? []), ...(a ? { andando: { id: a.id, voce: a.voce, texto: andando ? a.texto : sobrou!.r.texto, ...(andando ? {} : { pronta: true as const, ...(sobrou!.r.erro ? { erro: true as const } : {}) }) } } : {}) };
     return [conversa, ...(a?.extras ?? []), ...(andando ? [{ tipo: 'estado', estado: 'pensando' } as const] : []), ...(andando?.passo ? [{ tipo: 'passo', id: andando.id, ferramenta: '', titulo: andando.passo } as const] : [])];
   }
 

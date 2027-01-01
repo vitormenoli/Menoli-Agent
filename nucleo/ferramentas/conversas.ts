@@ -90,7 +90,7 @@ export function ferramentasDeConversas(conversas: Conversas, mostrar: (busca: st
         const r = await achar(a, agora(), ctx);
         const c = await conversas.ver(r.id);
         if (!c) throw new ErroFerramenta('Não consegui ler essa conversa.');
-        const falas = c.falas.map((f) => `${f.agente ? `Pedido ao agente ${f.agente}` : f.de === 'voce' ? 'Pessoa' : 'Você'}: ${f.texto}`);
+        const falas = c.falas.map((f) => `${f.agente ? `Pedido ao agente ${f.agente}` : f.de === 'voce' ? 'Pessoa' : 'Você'}: ${f.paraIa ?? f.texto}`);
         const tudo = pedaco(falas, String(a.sobre ?? '')) ?? falas.join('\n\n');
         // O fim costuma ser a decisão. O começo diz do que era.
         const texto = tudo.length <= MAX_LIDO ? tudo : `${tudo.slice(0, 3000)}\n\n[… um pedaço do meio ficou de fora …]\n\n${tudo.slice(-(MAX_LIDO - 3000))}`;

@@ -34,7 +34,7 @@ import { querVoltar } from './mini';
 import { soAPasta } from './captura';
 import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
-import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas } from './conversas';
+import { avisoDeAgente, paraAIa, paraATela, somarUso, type ConversaGuardada, type Conversas } from './conversas';
 import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, PERGUNTAR, resumoDaEscolha, semInterrogacao, TERMINE_COM_OPCOES, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
 import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
@@ -633,7 +633,7 @@ export class Assistente {
 
   private minhasRespostas(): string[] {
     const falas = this.semCensura ? [] : this.d.conversas?.aberta?.falas ?? [];
-    return [...this.historico.flatMap((m) => (m.papel === 'assistente' ? [m.texto] : [])), ...falas.flatMap((f) => (f.de === 'assistente' && !f.agente ? [f.texto] : []))];
+    return [...this.historico.flatMap((m) => (m.papel === 'assistente' ? [m.texto] : [])), ...falas.flatMap((f) => (f.de === 'assistente' && !f.agente ? [f.texto, ...(f.paraIa ? [f.paraIa] : [])] : []))];
   }
   get temporaria(): boolean { return !this.semCensura && this.d.conversas?.temporaria === true; }
 
@@ -760,7 +760,7 @@ export class Assistente {
     // O relatório de um agente não é um pedido: o último que dá para corrigir é o de antes dele.
     const pedido = this.historico[c.falas.slice(-2 * FICAM).findLastIndex((f) => f.de === 'voce' && !f.agente)];
     this.ultimoGuardado = pedido ? { id: '', pedido } : null;
-    this.d.emitir({ tipo: 'conversa_aberta', titulo: c.titulo, falas: c.falas });
+    this.d.emitir({ tipo: 'conversa_aberta', titulo: c.titulo, falas: paraATela(c.falas) });
     return c;
   }
 
@@ -966,7 +966,7 @@ export class Assistente {
     }
     if (turno.anexos.length + turno.imagens.length) falas.push(`O que você mandou junto eu ${turno.imagens.length ? 'não vi' : 'não li'}: para isso, escolha uma IA nas configurações.`);
     const fala = falas.join(' ');
-    this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '), undefined, uso);
+    this.guardar(turno, texto, falas.map((f, i) => guardadas.get(i) ?? f).join(' '), undefined, uso, fala);
     this.responder(turno, fala, { ...(erro ? { erro } : {}), ...(emVoz.length === falas.length && emVoz.length ? { fala: emVoz.join(' ') } : {}), ...(uso ? { uso } : {}) });
   }
 
@@ -1890,7 +1890,7 @@ export class Assistente {
     });
   }
 
-  private guardar(turno: Turno, usuario: string, assistente: string, por?: string, uso?: Uso): void {
+  private guardar(turno: Turno, usuario: string, assistente: string, por?: string, uso?: Uso, naTela = assistente): void {
     // O modo mudou no meio do pedido: este trecho não pode cair na outra conversa.
     if (turno.separado !== this.semCensura || turno.trocou) return;
     const feito = turno.feito.slice(turno.contados ?? 0);
@@ -1905,7 +1905,7 @@ export class Assistente {
     somarUso(this.gasto, uso);
     if (!turno.separado) {
       this.d.conversas?.anotar({
-        id: turno.id, voce: usuario, assistente, quando: this.agora(), ...(uso ? { uso } : {}), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
+        id: turno.id, voce: usuario, assistente: naTela, ...(naTela !== assistente ? { paraIa: assistente } : {}), quando: this.agora(), ...(uso ? { uso } : {}), ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.terminal?.pasta() ? { pasta: this.d.terminal.pasta() } : {}), ...(por ? { por: this.d.nomeProvedor(por) } : {}), externo: this.temExterno,
         ...(turno.anexos.length ? { colados: turno.anexos.length } : {}), ...(turno.imagens.length ? { imagens: turno.imagens.length } : {}), ...(turno.fontes ? { fontes: turno.fontes } : {}), ...(turno.etapas ? { etapas: this.etapas } : {}), ...(turno.entregas?.length ? { entregas: turno.entregas } : {}),
       });
     }
