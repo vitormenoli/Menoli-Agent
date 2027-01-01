@@ -511,7 +511,10 @@ Ele roda comandos no terminal do seu PC, sem precisar do Claude Code: PowerShell
 
 - "Roda os testes do projeto em D:\projetos\site", "faz o commit do que mudou", "instala o 7-Zip pelo winget".
 - "Liga o servidor de desenvolvimento": ele deixa rodando e diz o número. "O que o comando 2 escreveu?", "para o comando 2" ou o botão Parar no painel **Terminal**.
+- "Faz o build e, quando terminar, copia a pasta dist para o site": ele não fica esperando. Quando o comando acaba, ele volta sozinho, lê o que saiu e faz o combinado, com as mesmas permissões de sempre. Se o comando falhou, ele conta antes de seguir.
 - "Onde essa função é usada?", "acha todos os .css do projeto", "lê o arquivo a partir da linha 200", "troca essa cor no css e roda o build".
+
+**Comando que demora.** Passou de dois minutos, ele deixa o comando rodando e segue a conversa. Quando acaba, avisa na tela, em voz alta e na notificação do sistema, mesmo que você já esteja em outro assunto. O que ficou combinado aparece no painel **Terminal**, em "Quando acabar", e dá para mudar de ideia: **Não continuar**, ou "quando o comando 2 terminar, só me avisa". Também dá para combinar depois: "quando o comando 2 terminar, roda os testes". Se você estiver no meio de um pedido, ele espera acabar. Fechar o Menoli para os comandos.
 
 **Revisar o que mudou.** `/revisar`, ou "revisa as mudanças do projeto": ele lê o que está sem commit, abre o que usa aquele código e conta o que pode quebrar, do mais grave para o menos grave, com arquivo e linha. Não mexe em nada: o botão **Corrigir** é que começa. Também vale "/revisar o último commit" e "/revisar a branch". Precisa do Git e de uma IA.
 

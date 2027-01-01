@@ -15,7 +15,7 @@ const MARCA = /\[Colado (\d+): [^\]\n]*\]/g;
 /** O que o readline tem e os tipos dele não contam. */
 type PorDentro = Interface & { line: string; cursor: number; prevRows: number; history: string[] };
 export interface ColaDoTerminal { entrada: NodeJS.ReadableStream & { setRawMode?(m: boolean): unknown }; saida: NodeJS.WritableStream & { columns?: number } }
-interface Espera { pedido: boolean; ok(l: string | null): void }
+interface Espera { pedido: boolean; marca: string; ok(l: string | null): void }
 
 export interface OpcoesDoTeclado extends ColaDoTerminal {
   /** O que o Tab completa: as opções e o pedaço que elas trocam. */
@@ -36,6 +36,8 @@ export class Teclado {
   private readonly entrada = new PassThrough();
   private readonly letras = new StringDecoder('utf8');
   private espera: Espera | null = null;
+  /** O pedido que a pessoa ia escrever quando apareceu uma pergunta de um trabalho que começou sozinho. */
+  private adiada: Espera | null = null;
   private fila: string[] = [];
   private readonly colados: string[] = [];
   /** A linha de digitar está na tela. */
@@ -65,7 +67,7 @@ export class Teclado {
     this.r = createInterface({ input: this.entrada, output: tela, terminal: true, historySize: 200, removeHistoryDuplicates: true, escapeCodeTimeout: 100, completer: (l: string) => o.completar(l) }) as PorDentro;
     this.r.on('line', () => this.linha(this.mandada));
     this.r.on('SIGINT', () => this.parar());
-    this.r.on('close', () => { this.fechou = true; this.visivel = false; if (this.espera) this.responder(null); else o.fechar(); });
+    this.r.on('close', () => { this.fechou = true; this.visivel = false; if (this.espera) this.responder(null); else o.fechar(); const e = this.adiada; this.adiada = null; e?.ok(null); });
     // O readline não guarda em que altura da linha o cursor está quando ela passa da largura da janela.
     this.entrada.prependListener('keypress', () => { this.r.prevRows = this.altura(); });
     this.entrada.on('keypress', (_t: string, tecla?: { name?: string }) => this.depoisDaTecla(tecla?.name));
@@ -99,7 +101,8 @@ export class Teclado {
       this.esconder();
       if (!pedido) { this.rascunho = this.r.line || this.rascunho; this.por(''); }
       this.novaLinha();
-      this.espera = { pedido, ok };
+      if (!pedido && this.espera?.pedido) this.adiada = this.espera;
+      this.espera = { pedido, marca, ok };
       this.r.setPrompt(marca);
       this.mostrar();
     });
@@ -113,6 +116,7 @@ export class Teclado {
     this.desvia = false;
     this.voltarAoRascunho();
   }
+
 
   esvaziarFila(): number { return this.fila.splice(0).length; }
 
@@ -201,7 +205,14 @@ export class Teclado {
   private voltarAoRascunho(): void {
     this.por(this.rascunho);
     this.rascunho = '';
-    this.conferir();
+    const e = this.adiada;
+    this.adiada = null;
+    if (!e) return this.conferir();
+    const l = this.fila.shift();
+    if (l !== undefined) { this.cru(`${e.marca}${l}\n`); this.conferir(); return e.ok(l); }
+    this.espera = e;
+    this.r.setPrompt(e.marca);
+    this.mostrar();
   }
 
   /** Enquanto eu trabalho, a linha só aparece quando tem algo escrito nela ou na fila. */

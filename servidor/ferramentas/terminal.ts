@@ -22,6 +22,13 @@ const curto = (c: string): string => { const t = esconderChaves(c); return t.len
 const estado = (c: Comando): string => c.fim === undefined ? `rodando há ${quanto(Date.now() - c.inicio)}`
   : c.parado === 'prazo' ? `parei no prazo, depois de ${quanto(c.fim - c.inicio)}` : c.parado ? 'parado' : `terminou com o código ${c.codigo}, em ${quanto(c.fim - c.inicio)}`;
 
+const QUANDO = 'O que fazer quando ele acabar, se a pessoa pediu: o app te chama de volta';
+const depoisDe = (a: Args): string => String(a.quando_terminar ?? '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+const combinado = (depois: string, volta: boolean): string => (depois && volta
+  ? 'Combinado: quando ele acabar, o app te chama de volta para fazer isso. Diga isso à pessoa e termine por aqui, sem esperar.'
+  : depois ? 'Daqui o app não consegue te chamar de volta. Use ver_saida com esperar, ou diga à pessoa o que falta fazer quando ele acabar.'
+    : 'Quando ele acabar, o app avisa a pessoa sozinho.');
+
 /** Os comandos como administrador, que a pessoa liga em Configurações. */
 export interface ComAdministrador { ligado(): boolean; ajudante: Administrador }
 
@@ -64,14 +71,15 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
       nome: 'rodar_comando', naPasta: true, titulo: 'Rodar um comando no terminal', grupo: 'terminal', nivel: 'confirmar', nivelMinimo: 'confirmar', sai: true, sigilosa: true,
       descricao: `Roda um comando no terminal deste computador (${TERMINAIS.map((t) => NOMES[t]).join(', ')}) e devolve o que ele escreveu: git, npm, python, build, testes, winget. Ninguém responde perguntas por ele: use opções como -y. Para ler e editar arquivos, prefira as ferramentas de arquivo.`,
       parametros: esquema({
-        comando: { type: 'string', description: 'O comando inteiro, como se escreve no terminal', maxLength: 7500 },
-        pasta: { type: 'string', description: 'Caminho completo da pasta em que ele roda. Sem isto, a pasta da pessoa', maxLength: 1000 },
+        comando: { type: 'string', description: 'O comando inteiro', maxLength: 7500 },
+        pasta: { type: 'string', description: 'Caminho completo da pasta. Sem isto, a da pessoa', maxLength: 1000 },
         terminal: { type: 'string', description: `Qual terminal. Sem isto, ${NOMES[TERMINAIS[0]]}`, enum: [...TERMINAIS] },
-        prazo: { type: 'number', description: `Em segundos, até ${PRAZO_MAX}. Passou disso, ele é parado. Sem isto, ${PRAZO}` },
-        administrador: { type: 'boolean', description: 'Verdadeiro só quando o comando exige administrador' },
-        deixar_rodando: { type: 'boolean', description: 'Verdadeiro para servidor e o que fica aberto: devolve o número dele e não espera acabar' },
+        prazo: { type: 'number', description: `Em segundos, até ${PRAZO_MAX}. Passou disso, ele é parado. Sem isto, segue rodando depois de ${PRAZO}` },
+        administrador: { type: 'boolean', description: 'Só quando o comando exige' },
+        deixar_rodando: { type: 'boolean', description: 'Para servidor e o que leva minutos: devolve o número dele, sem esperar' },
+        quando_terminar: { type: 'string', description: QUANDO },
       }, ['comando']),
-      detalhe: async (a) => `${comandoDe(a)}\n\n${comoAdministrador(a) ? `COMO ADMINISTRADOR. ${adm!.ajudante.aberto ? '' : 'O Windows vai perguntar também, com o nome Windows PowerShell.'}\n` : ''}No ${NOMES[qual(a)]}, na pasta ${await pastaDe(a)}${a.deixar_rodando === true ? '\nFica rodando até você mandar parar.' : ''}`,
+      detalhe: async (a) => `${comandoDe(a)}\n\n${comoAdministrador(a) ? `COMO ADMINISTRADOR. ${adm!.ajudante.aberto ? '' : 'O Windows vai perguntar também, com o nome Windows PowerShell.'}\n` : ''}No ${NOMES[qual(a)]}, na pasta ${await pastaDe(a)}${a.deixar_rodando === true ? '\nFica rodando até acabar ou você mandar parar.' : ''}${depoisDe(a) ? `\nQuando acabar: ${depoisDe(a)}` : ''}`,
       botao: () => 'Rodar uma vez',
       exigeSempre: (a, _c, q) => (q.externo
         ? 'A conversa tem conteúdo de fora, que pode ter pedido este comando. Confira se foi você que quis.'
@@ -82,7 +90,7 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
         const pasta = await pastaDe(a);
         return rodarDeUmaVez(comandoDe(a), qual(a), pasta, a.administrador !== true && !comandoGrave(comandoDe(a), pasta, homedir()));
       },
-      executar: async (a, { sinal, pedido }) => {
+      executar: async (a, { sinal, pedido, aoAcabar }) => {
         const comando = comandoDe(a);
         const pasta = await pastaDe(a);
         const ajudante = comoAdministrador(a);
@@ -92,26 +100,40 @@ export function ferramentasDeTerminal(terminal: Terminal, lugares: Pick<Lugares,
           try { await ajudante.abrir(sinal); recusou = null; } catch (e) { recusou = { pedido, ate: Date.now() + 120_000 }; throw e; }
         }
         const c = terminal.abrir(comando, qual(a), pasta, ajudante);
-        const fica = a.deixar_rodando === true;
+        const depois = depoisDe(a);
+        const fica = a.deixar_rodando === true || depois !== '';
         const prazo = Math.min(PRAZO_MAX, Math.max(1, Number(a.prazo ?? PRAZO))) * 1000;
-        if (!await terminal.esperar(c.numero, fica ? COMECO_MS : prazo, sinal) && (!fica || sinal.aborted)) await terminal.parar(c.numero, sinal.aborted ? 'pessoa' : 'prazo');
+        const acabou = await terminal.esperar(c.numero, fica ? COMECO_MS : prazo, sinal);
+        // Um prazo pedido é para valer. Sem ele, o que já andou não se perde: uma compilação de cinco minutos é só demorada.
+        if (!acabou && (sinal.aborted || (!fica && a.prazo !== undefined))) await terminal.parar(c.numero, sinal.aborted ? 'pessoa' : 'prazo');
         if (sinal.aborted) throw new ErroFerramenta('Parei o comando.');
+        terminal.deixar(c.numero, aoAcabar ? depois : '', aoAcabar);
         const resumo = `${curto(comando)} (${estado(c)})`;
-        return { externo: true, resumo, texto: saidaDe(c), ...(c.fim !== undefined && !c.parado && c.codigo !== undefined ? { codigo: c.codigo } : {}), fala: c.fim === undefined ? 'Está rodando.' : c.parado ? 'Demorou demais, então parei o comando.' : c.codigo === 0 ? 'Rodei o comando.' : 'O comando terminou com erro.' };
+        return { externo: true, resumo, texto: `${saidaDe(c)}${c.fim === undefined ? `\n\n${combinado(depois, Boolean(aoAcabar))}` : ''}`, ...(c.fim !== undefined && !c.parado && c.codigo !== undefined ? { codigo: c.codigo } : {}), fala: c.fim === undefined ? 'Está rodando. Eu aviso quando terminar.' : c.parado ? 'Demorou demais, então parei o comando.' : c.codigo === 0 ? 'Rodei o comando.' : 'O comando terminou com erro.' };
       },
     },
     {
       nome: 'ver_saida', titulo: 'Ver a saída de um comando', grupo: 'terminal', nivel: 'livre', soLeitura: true, sai: true, sigilosa: true,
       descricao: 'Mostra o que um comando do terminal escreveu até agora. Sem número, lista os comandos.',
-      parametros: esquema({ numero, esperar: { type: 'number', description: 'Segundos para esperar ele acabar, até 120' } }),
-      executar: async (a, { sinal }) => {
+      parametros: esquema({ numero, esperar: { type: 'number', description: 'Segundos para esperar ele acabar, até 120' }, quando_terminar: { type: 'string', description: 'Como em rodar_comando. "nada" cancela' } }),
+      executar: async (a, { sinal, aoAcabar }) => {
         if (!a.numero) {
           const l = terminal.todos();
           return { externo: true, texto: l.length ? l.map((c) => `${c.numero}. ${curto(c.comando)} (${estado(c)})`).join('\n') : 'Nenhum comando rodou desde que o aplicativo abriu.' };
         }
         const c = terminal.achar(Number(a.numero));
-        if (a.esperar) await terminal.esperar(c.numero, Math.min(120, Math.max(0, Number(a.esperar))) * 1000, sinal);
-        return { externo: true, resumo: `${curto(c.comando)} (${estado(c)})`, texto: saidaDe(c) };
+        const rodava = c.fim === undefined;
+        if (a.esperar && rodava) {
+          c.olhando = true;
+          try { await terminal.esperar(c.numero, Math.min(120, Math.max(0, Number(a.esperar))) * 1000, sinal); } finally { delete c.olhando; }
+        }
+        const agora = rodava && c.fim !== undefined && c.depois ? `\n\nFicou combinado para agora: ${c.depois}` : '';
+        const dito = c.fim === undefined ? depoisDe(a) : '';
+        const desistiu = /^(?:nada|nenhum|cancelar?|s[oó] avisar)\.?$/i.test(dito);
+        if (desistiu) terminal.soAvisar(c.numero);
+        const depois = desistiu ? '' : dito;
+        if (depois) terminal.deixar(c.numero, aoAcabar ? depois : '', aoAcabar);
+        return { externo: true, resumo: `${curto(c.comando)} (${estado(c)})`, texto: `${saidaDe(c)}${agora}${dito ? `\n\n${combinado(depois, Boolean(aoAcabar))}` : ''}` };
       },
     },
     {

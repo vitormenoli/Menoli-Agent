@@ -113,6 +113,10 @@ async function main(): Promise<void> {
   const negados: string[] = [];
   /** O pedido em andamento. O que ainda chegar de um que eu parei não aparece. */
   let atual = '';
+  /** O que começou sem a pessoa pedir agora: um comando acabou, e ficou algo combinado para depois dele. */
+  let sozinho = '';
+  let liberar: (() => void) | null = null;
+  const acabouSozinho = (): void => { sozinho = ''; liberar?.(); liberar = null; };
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
 
@@ -190,6 +194,15 @@ async function main(): Promise<void> {
       case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
       case 'confirmacao': return void perguntar(m.pedido);
       case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; if (escolhendo) { escolhendo = false; linha(fraco('\nO tempo acabou, então eu decido.')); } else { negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); } teclado?.largar(); } return;
+      case 'rotina': {
+        if (acabou || !comPessoa) return;
+        atual = sozinho = m.id;
+        etapas = [];
+        saiu = '';
+        const [titulo = '', ...resto] = semComandos(m.texto ?? m.nome).split('\n');
+        return aviso(`\n${pinta('1', titulo)}${resto.length ? `\n${fraco(resto.join('\n'))}` : ''}`);
+      }
+      case 'estado': if (sozinho && m.estado === 'dormindo') acabouSozinho(); return;
       case 'aviso': return aviso(fraco(semComandos(`${m.titulo}: ${m.texto}`)));
       case 'relatorio': return aviso(`\n${pinta('1', semComandos(`Relatório do agente ${m.nome}`))}\n${semComandos(m.texto)}\n`);
       case 'resposta': {
@@ -212,7 +225,11 @@ async function main(): Promise<void> {
       case 'calado': if (uso.json) linha(emJson({ ok: true, resposta: '' } satisfies EmJson)); return acabou?.(false);
     }
   });
-  const pedir = (texto: string): Promise<boolean> => new Promise((ok) => {
+  const pedir = async (texto: string): Promise<boolean> => {
+    if (sozinho) await new Promise<void>((ok) => { liberar = ok; });
+    return mandarPedido(texto);
+  };
+  const mandarPedido = (texto: string): Promise<boolean> => new Promise((ok) => {
     negou = false;
     acabou = (erro) => { acabou = null; ok(!erro && !negou); };
     atual = randomUUID();
@@ -296,6 +313,14 @@ async function main(): Promise<void> {
       linha(fraco(`\nParei.${tirei ? ` Também tirei ${tirei > 1 ? `os ${tirei} pedidos` : 'o pedido'} da fila.` : ''}`));
       if (uso.fazer === 'pedido') return sair(130);
       return acabou(true);
+    }
+    if (sozinho && (onde !== 'pedido' || !escrevia)) {
+      cartao = '';
+      atual = '';
+      saiu = '';
+      mandar({ tipo: 'parar' });
+      linha(fraco('\nParei.'));
+      return acabouSozinho();
     }
     if (onde === 'pergunta' || escrevia) return;
     if (Date.now() - querSair < 2000) return sair(130);

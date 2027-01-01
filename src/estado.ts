@@ -261,7 +261,7 @@ export function receber(m: DoServidor): void {
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
     // O relógio ou o botão chamou uma rotina: ela entra na conversa como se a pessoa tivesse pedido.
-    case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${m.id}v`, de: 'voce', texto: `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
+    case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${m.id}v`, de: 'voce', texto: m.texto ?? `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
     case 'fontes': return mudar((s) => {
       const todas = [...(s.fontes[m.id] ?? []), ...m.fontes];
       const fontes = { ...s.fontes, [m.id]: todas.filter((f, i) => todas.findIndex((x) => x.endereco === f.endereco) === i) };

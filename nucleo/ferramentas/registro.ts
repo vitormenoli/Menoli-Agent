@@ -65,7 +65,14 @@ export interface Contexto {
   relatar?(t: Readonly<TrabalhoDeAgente>, extra: { externo: boolean; uso?: Uso }): 'aqui' | 'longe' | false;
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
+  /** Quem recebe um comando que ficou rodando, quando ele acabar. Sem isto, ninguém volta para continuar: agente, modo sem censura ou vezes demais seguidas. */
+  aoAcabar?: AoAcabar;
 }
+
+/** Um comando do terminal que ficou rodando e acabou sozinho. `fazer`: o que a IA combinou com a pessoa para depois dele. */
+export interface ComandoAcabou { numero: number; comando: string; codigo: number; saida: string; fazer: string }
+/** `ocupada`: ela está no meio de um pedido, tente daqui a pouco. Falso: a pessoa já foi para outra conversa. */
+export type AoAcabar = (c: ComandoAcabou) => boolean | 'ocupada';
 
 export interface Resultado {
   /** O que o assistente fala, ou o que a IA lê. */
