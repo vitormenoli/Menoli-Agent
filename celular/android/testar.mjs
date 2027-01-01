@@ -200,6 +200,8 @@ await teste('o botão de voltar fecha a janela aberta e depois sai', async () =>
 await teste('um lembrete chega com o Menoli fechado', async () => {
   if (sdk >= 33) sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
   const guardados = () => sh(`run-as ${APP} cat shared_prefs/avisos.xml`);
+  // Filtrar aqui, e não no celular: num emulador que já está falhando, o "grep" dele também cai.
+  const achar = (comando, o_que) => { try { return sh(comando).split('\n').filter((l) => o_que.test(l)).slice(-40).join('\n') || 'nada'; } catch (e) { return `não li: ${String(e.message).slice(0, 200)}`; } };
   // A página manda a lista dela quando algo muda. Por isso a de teste só vai depois que ela sossega.
   // Em um emulador lento, fechar o aplicativo leva segundos: com uma hora curta, ele era fechado bem no meio do aviso.
   await dormir(1500);
@@ -214,7 +216,7 @@ await teste('um lembrete chega com o Menoli fechado', async () => {
   verdade(/l-x/.test(guardados()), `A lista de teste sumiu ao fechar: ${guardados()}`);
   try { await ate('a notificação', () => /Beber (?:á|\S+)gua agora/.test(sh('dumpsys notification --noredact')), 90_000); }
   catch (e) {
-    console.log(`      Guardado: ${guardados()}\n      Agora: ${Date.now()}, no celular: ${sh('date +%s').trim()}\n      Despertador: ${sh(`dumpsys alarm | grep -A4 ${APP} | head -40 || true`)}\n      Sistema: ${sh(`logcat -d -t 4000 | grep -iE 'menoli|AlarmManager|BroadcastQueue' | tail -30 || true`)}`);
+    console.log(`      Guardado: ${guardados()}\n      Agora: ${Date.now()}, no celular: ${sh('date +%s').trim()}\n      Despertador: ${achar('dumpsys alarm', new RegExp(APP))}\n      Sistema: ${achar('logcat -d -b main,system,events,crash', /(?:am_proc|am_kill|am_crash|am_anr|broadcast|Alarm|DEBUG|Zygote).*menoli\.menoli|menoli\.menoli.*(?:died|Killing|Start proc|crash)|libc.*Fatal/i)}`);
     throw e;
   } finally {
     // Sem isto, os testes seguintes falariam com um aplicativo fechado.

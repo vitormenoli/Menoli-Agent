@@ -182,7 +182,7 @@ describe('a conversa pelo terminal', () => {
     const falsa = createServer((q, s) => {
       q.resume().on('end', () => {
         if (q.url !== '/api/chat') return void s.end(JSON.stringify({ models: [{ name: 'falso' }], capabilities: ['tools', 'completion'] }));
-        const message = vez++ ? { role: 'assistant', content: 'Pronto.' } : { role: 'assistant', content: '', tool_calls: [{ function: { name: 'editar_arquivo', arguments: { caminho: arquivo, modo: 'trocar', trecho: 'dois', novo: 'três' } } }] };
+        const message = vez++ ? { role: 'assistant', content: 'Pronto.' } : { role: 'assistant', content: '', tool_calls: [{ function: { name: 'editar_arquivo', arguments: { caminho: 'conta.ts', modo: 'trocar', trecho: 'dois', novo: 'três' } } }] };
         s.end(`${JSON.stringify({ model: 'falso', message, done: true, done_reason: 'stop' })}\n`);
       });
     });

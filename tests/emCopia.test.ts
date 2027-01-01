@@ -25,6 +25,11 @@ describe('os caminhos de quem trabalha em uma cópia', () => {
   it.each(['cd "D:\\Meus Sites\\site"; npm test', 'cat "/d/Meus Sites/site/a.ts"', 'type ..\\..\\..\\a.ts', 'cd ../../.. && ls', 'git -C "d:/meus sites/site" status'])('recusa no comando: %s', (x) => expect(trocar(win, 'comando', x)).toBe('recusou'));
   it.each(['npm test', `cd "${win.raiz}"; npm test`, 'cat ../ana-1/a.ts', 'git log HEAD~3..HEAD', 'dir "D:\\Meus Sites\\site2"'])('roda o comando: %s', (x) => expect(trocar(win, 'comando', x)).toBe(x));
   it('a subpasta do projeto conta na subida', () => { expect(trocar(nix, 'comando', 'ls ../../..')).toBe('ls ../../..'); expect(trocar(nix, 'comando', 'ls ../../../..')).toBe('recusou'); });
+  it('um caminho relativo não sobe até a original', () => {
+    expect(['..\\..\\..\\a.ts', './../../../a.ts', 'src/../../../../a.ts'].map((x) => trocar(win, 'caminho', x))).toEqual(['recusou', 'recusou', 'recusou']);
+    expect(trocar(win, 'caminho', 'src\\..\\a.ts')).toBe('a.ts');
+    expect([trocar(nix, 'caminho', '../a.ts'), trocar(nix, 'caminho', '../../../../a.ts')]).toEqual(['../a.ts', 'recusou']);
+  });
   it('a ação de um conector recusa em vez de trocar', () => {
     const f = { deFora: { type: 'object' as const, properties: {} } };
     expect(ficarNaCopia(f, { dados: JSON.stringify({ path: 'D:\\Meus Sites\\site\\a.ts' }) }, win)).toContain('só mexe na cópia');

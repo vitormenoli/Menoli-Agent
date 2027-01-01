@@ -13,7 +13,7 @@ import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
 import { lerDeUmaVez } from '../deUmaVez';
 import { descomprimir } from '../documentos';
-import { soPastas, type Acesso, type Lugares } from '../lugares';
+import { pastaDaVez, soPastas, type Acesso, type Lugares } from '../lugares';
 import { guardaSegredo } from '../segredo';
 import { ferramentasDeAssunto, ListaVista } from './assunto';
 
@@ -164,7 +164,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
   /** O cartão, a conferência e a ação perguntam o mesmo em seguida. Procurar no disco uma vez basta. */
   let ultimo: { chave: string; caminho: string; ate: number } | null = null;
   const acharParaAbrir = async (pedido: string, acesso: Acesso): Promise<string> => {
-    const chave = JSON.stringify([pedido, acesso.acessoArquivos, acesso.pastasBusca, tudoLiberado(acesso)]);
+    const chave = JSON.stringify([pedido, pastaDaVez(), acesso.acessoArquivos, acesso.pastasBusca, tudoLiberado(acesso)]);
     if (ultimo?.chave === chave && Date.now() < ultimo.ate) {
       const r = await lugares.conferir(ultimo.caminho, acesso).catch(() => null);
       if (r?.existe) return r.caminho;

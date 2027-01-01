@@ -110,7 +110,7 @@ import type { Imprimir } from './documentos';
 import { ferramentasDeMexer } from './ferramentas/mexer';
 import { paraLixeira, tamanhoDaLixeira } from './lixeira';
 import { ListaVista } from './ferramentas/assunto';
-import { Lugares } from './lugares';
+import { Lugares, naPasta } from './lugares';
 import { OlhosDoPc, proibida } from './tela';
 import { ferramentasDeTela } from '../nucleo/ferramentas/tela';
 import { PcDeVerdade } from './ferramentas/computador';
@@ -609,7 +609,7 @@ export class Aplicativo {
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
     const daJanela = (x: Required<Pick<Dependencias, 'emitir' | 'conversas' | 'noFundo'>>): Dependencias => ({
-      ...x, deposito, registro: this.registro, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
+      ...x, deposito, registro: this.registro, naPasta, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
       mexeuEm: (rastro, pedido) => { if (!x.noFundo()) void this.mostrarPaginas(rastro, pedido); }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto,
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(), prazoConfirmacaoMs: ESPERA_O_SIM,
       aprendendo: () => this.aprendiz.estado().etapa,
@@ -631,7 +631,7 @@ export class Aplicativo {
       terminou: (c) => this.emitir({ tipo: 'aviso', titulo: 'Em segundo plano', texto: c.estado === 'erro' ? `"${c.titulo}" parou com um erro.` : c.negou ? `"${c.titulo}" já respondeu, sem fazer o que você negou.` : `Terminei "${c.titulo}".`, falar: true, tom: c.estado === 'erro' ? 'erro' : 'ok' }),
     });
     this.equipe = new Agentes({
-      deposito, registro: this.registro, emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(),
+      deposito, registro: this.registro, emitir: (m) => this.emitir(m), mudou: () => this.agendarRetrato(), nomesPrivados: nomesDestePc(), naPasta,
       nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, provedor: async (id, config) => criarProvedor(id, config, this.o.cofre, (l) => this.limites.anotar(l)),
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'No modo sem censura os agentes não trabalham, porque a IA deles pode ser de fora deste PC.'),
       terminou: (t, extra) => this.agenteTerminou(t, extra),
@@ -668,7 +668,7 @@ export class Aplicativo {
       },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
       assistente: (emitir, pasta, conversas, ia) => new Assistente({
-        deposito: new DepositoComOutraIa(deposito, ia), registro: this.registro, emitir, terminal: { pasta }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto, conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
+        deposito: new DepositoComOutraIa(deposito, ia), registro: this.registro, emitir, naPasta, terminal: { pasta }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto, conversas, projetos: { guia: lerGuiaDaPasta, mesmoNome }, nomesPrivados: nomesDestePc(),
         nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), prazoConfirmacaoMs: ESPERA_O_SIM,
         provedor: async (id) => this.criar(id, ia()),
       }),
