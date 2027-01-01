@@ -1,4 +1,5 @@
 import { readFileSync, rmSync, writeSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Aplicativo } from './aplicativo';
@@ -37,6 +38,8 @@ try {
   }
 } catch { /* não tem outro rodando */ }
 const deposito = new DepositoEmArquivo(join(PASTA_DADOS, 'dados.json'));
+// No servidor existe uma pasta só para o trabalho dele, e ela já vem liberada.
+if (process.env.MENOLI_PONTE && !deposito.ler().config.pastasBusca.length) deposito.mudar((d) => { d.config.pastasBusca = [homedir()]; });
 const cofre = new Cofre(join(PASTA_DADOS, 'chaves'));
 await cofre.abrir();
 
@@ -108,6 +111,8 @@ const imprimir = (html: string): Promise<Uint8Array | null> => new Promise((ok) 
   aoPai({ tipo: 'pdf', n, m: html });
 });
 const origemDev = process.env.MENOLI_ORIGEM_DEV;
+/** A pasta que ele divide com a porta da rua (`porta.ts`), quando mora em um servidor. */
+const ponte = process.env.MENOLI_PONTE;
 const token = novoToken();
 // No aplicativo, este processo é o próprio Menoli.exe. Pelo "npm start", é o node.
 const teste = process.env.MENOLI_TESTE === '1';
@@ -125,7 +130,7 @@ const app = new Aplicativo({
   } } : {}),
   deposito, cofre, token, versao, pastaDados: PASTA_DADOS, pastaWeb: join(raiz, 'dist'),
   pastasPlugins: [{ pasta: PASTA_PLUGINS, origem: 'seu' }, { pasta: join(raiz, 'plugins'), origem: 'exemplo' }],
-  ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, lerImagemCopiada, minhaJanela, imprimir, teclas, notificar } : {}),
+  ...(ponte ? { nuvem: true as const } : {}), ...(origemDev ? { origemDev } : {}), ...(janela ? { semMini, copiarImagem, lerImagemCopiada, minhaJanela, imprimir, teclas, notificar } : {}),
   ...(janela ? { navegador: (m: unknown) => aoPai({ tipo: 'navegador', m }) } : {}),
   ...(janela && process.platform === 'win32' ? { gravador: (m: unknown) => aoPai({ tipo: 'gravador', m }), maozinha: (m: unknown) => aoPai({ tipo: 'maozinha', m }), camera: { mandar: (m: unknown) => aoPai({ tipo: 'mao', m }), foto: (m: unknown) => aoPai({ tipo: 'webcam', m }) } } : {}),
 });
@@ -133,7 +138,11 @@ const porta = await app.iniciar(Number(process.env.MENOLI_PORTA) || 4720);
 // O token fica depois do #, que o navegador nunca manda pela rede. Este arquivo deixa o "npm start" reabrir a janela.
 const url = `${origemDev ?? `http://127.0.0.1:${porta}`}/#t=${token}`;
 gravarSeguro(sessao, JSON.stringify({ porta, token, url, pid: process.pid }));
-console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
+if (ponte) {
+  await app.atenderEm(join(ponte, 'menoli.sock'));
+  gravarSeguro(join(ponte, 'ficha.json'), JSON.stringify({ porta, token, nome: deposito.ler().config.nome }));
+  console.log(`\n  ${deposito.ler().config.nome} está no ar, e só a porta com senha chega até aqui.\n`);
+} else console.log(`\n  ${deposito.ler().config.nome} está no ar, só neste PC.\n\n  Abra: ${url}\n\n  Para desligar: Ctrl+C\n`);
 aoPai({ tipo: 'pronto', url });
 teclas.valer(deposito.ler().config.teclas);
 // Um pedido comprido não pode morrer porque o PC dormiu no meio.

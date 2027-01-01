@@ -30,7 +30,7 @@ async function montar(atras = true) {
   const arquivo = join(mkdtempSync(join(tmpdir(), 'porta-')), 'porta.json');
   let agora = Date.parse('2027-01-01T12:00:00Z');
   const abrir = async () => {
-    const p = new Porteiro({ arquivo, dentro: { porta: (dentro.address() as AddressInfo).port, token: 'ficha-de-dentro' }, atras, nome: () => 'Menoli', agora: () => agora });
+    const p = new Porteiro({ arquivo, dentro: () => ({ porta: (dentro.address() as AddressInfo).port, token: 'ficha-de-dentro' }), atras, nome: () => 'Menoli', agora: () => agora });
     const porta = await p.abrir(0, '127.0.0.1');
     abertos.push(p);
     return { p, porta };

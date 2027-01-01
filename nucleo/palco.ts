@@ -64,6 +64,8 @@ export class Palco {
   get algumaAberta(): boolean { return this.fundo.some((c) => c.estado === 'rodando' || c.estado === 'esperando'); }
   lista(): ConversaDeFundo[] { return this.fundo.map(resumo); }
   cartoes(): PedidoConfirmacao[] { return this.fundo.flatMap((c) => c.cartao ?? []); }
+  /** O cartão da conversa da frente, para uma tela que abriu com ele já esperando. */
+  get cartaoDaFrente(): PedidoConfirmacao | null { return this.frente.cartao; }
   private agora(): string { return (this.p.agora?.() ?? new Date()).toISOString(); }
 
   private nova(): Cena {
@@ -150,15 +152,15 @@ export class Palco {
   }
 
   /** Desenha de novo na tela a conversa da frente, com o pedido que ainda está andando. */
-  mostrar(): void {
+  mostrar(): void { for (const m of this.desenho()) this.p.emitir(m); }
+
+  /** O que uma tela que acabou de abrir precisa receber para ficar igual às outras. */
+  desenho(): DoServidor[] {
     const { andando, sobrou, titulo } = this.frente;
     const { aberta } = this.p.conversas;
     const a = andando ?? sobrou?.a;
-    this.p.emitir({ tipo: 'conversa_aberta', titulo: aberta?.titulo ?? titulo, falas: aberta?.falas ?? [], ...(a ? { andando: { id: a.id, voce: a.voce, texto: andando ? a.texto : sobrou!.r.texto, ...(andando ? {} : { pronta: true as const, ...(sobrou!.r.erro ? { erro: true as const } : {}) }) } } : {}) });
-    for (const m of a?.extras ?? []) this.p.emitir(m);
-    if (!andando) return;
-    this.p.emitir({ tipo: 'estado', estado: 'pensando' });
-    if (andando.passo) this.p.emitir({ tipo: 'passo', id: andando.id, ferramenta: '', titulo: andando.passo });
+    const conversa: DoServidor = { tipo: 'conversa_aberta', titulo: aberta?.titulo ?? titulo, falas: aberta?.falas ?? [], ...(a ? { andando: { id: a.id, voce: a.voce, texto: andando ? a.texto : sobrou!.r.texto, ...(andando ? {} : { pronta: true as const, ...(sobrou!.r.erro ? { erro: true as const } : {}) }) } } : {}) };
+    return [conversa, ...(a?.extras ?? []), ...(andando ? [{ tipo: 'estado', estado: 'pensando' } as const] : []), ...(andando?.passo ? [{ tipo: 'passo', id: andando.id, ferramenta: '', titulo: andando.passo } as const] : [])];
   }
 
   /** Qual, das de trás, é esta conversa do histórico. */

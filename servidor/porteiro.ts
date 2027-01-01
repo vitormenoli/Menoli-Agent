@@ -14,7 +14,8 @@ import { paginaDoPorteiro } from './paginaDoPorteiro';
 interface Fontes {
   arquivo: string;
   /** O Menoli de verdade, nesta máquina. */
-  dentro: { porta: number; token: string };
+  /** Muda quando ele reinicia. `socket`: em outro contêiner, sem rede nenhuma entre os dois. */
+  dentro(): { porta: number; token: string; socket?: string };
   /** Tem alguém na frente cuidando do HTTPS, e é ele que diz de onde a pessoa vem. */
   atras: boolean;
   nome(): string;
@@ -101,6 +102,13 @@ export class Porteiro {
     this.guardado.aparelhos = this.guardado.aparelhos.filter((a) => a.id !== id);
     this.guardar();
     for (const s of this.abertas.get(id) ?? []) s.destroy();
+  }
+
+  /** Esqueceu a senha: só quem está no terminal do servidor consegue pedir. */
+  recomecar(): void {
+    for (const a of [...this.guardado.aparelhos]) this.esquecer(a.id);
+    this.guardado.senha = null; this.codigos = [];
+    this.guardar();
   }
 
   // ---------------------------------------------------------------- quem é
@@ -235,6 +243,8 @@ export class Porteiro {
       if (res.headersSent) return void res.destroy();
       if (e instanceof Recusa) return json(e.status, { erro: e.message });
       if (e instanceof SyntaxError) return json(400, { erro: 'Pedido inválido.' });
+      // Ele ainda não deixou a ficha desta vez.
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return this.esperar(req, res);
       console.error('[porta]', semConversa(e));
       json(500, { erro: 'Erro interno.' });
     }
@@ -242,17 +252,25 @@ export class Porteiro {
 
   /** O de dentro só aceita quem vem desta máquina e sabe o token. */
   private paraDentro(req: IncomingMessage): IncomingHttpHeaders {
-    const { porta, token } = this.o.dentro;
+    const { porta, token } = this.o.dentro();
     const h: IncomingHttpHeaders = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !DO_CAMINHO.has(k) && !k.startsWith('x-forwarded-') && !k.startsWith('sec-fetch-')));
     return { ...h, host: `127.0.0.1:${porta}`, authorization: `Bearer ${token}`, ...(req.headers.origin ? { origin: `http://127.0.0.1:${porta}` } : {}) };
   }
 
+  /** Ele está abrindo ou reiniciando. A página tenta de novo sozinha. */
+  private esperar(req: IncomingMessage, res: ServerResponse): void {
+    const pagina = req.url === '/';
+    res.writeHead(502, { 'content-type': pagina ? 'text/html; charset=utf-8' : 'application/json', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'" });
+    res.end(pagina ? '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta http-equiv="refresh" content="3"><title>Abrindo</title><p>Estou abrindo. Espere alguns segundos.</p>' : '{"erro":"Estou abrindo. Espere alguns segundos."}');
+  }
+  private ate(): { socketPath: string } | { host: string; port: number } { const { porta, socket } = this.o.dentro(); return socket ? { socketPath: socket } : { host: '127.0.0.1', port: porta }; }
+
   private passar(req: IncomingMessage, res: ServerResponse, entrada: boolean, hsts: string | undefined): void {
-    const { porta, token } = this.o.dentro;
+    const { token } = this.o.dentro();
     const h = this.paraDentro(req);
     // A página precisa chegar aberta para receber a ficha.
     if (entrada) { delete h['accept-encoding']; delete h['if-none-match']; delete h['if-modified-since']; delete h.range; }
-    const p = request({ host: '127.0.0.1', port: porta, method: req.method, path: req.url, headers: h }, (r) => {
+    const p = request({ ...this.ate(), method: req.method, path: req.url, headers: h }, (r) => {
       const volta: Record<string, string | string[] | undefined> = { ...r.headers, ...(hsts ? { 'strict-transport-security': hsts } : {}), 'x-robots-tag': 'noindex, nofollow' };
       delete volta.connection; delete volta['keep-alive'];
       const csp = volta['content-security-policy'];
@@ -266,7 +284,7 @@ export class Porteiro {
         res.end(Buffer.concat(partes).toString('utf8').replace('<head>', `<head><meta name="menoli-ficha" content="${token}">`));
       });
     });
-    p.on('error', () => { if (res.headersSent) return void res.destroy(); res.writeHead(502, { 'content-type': 'application/json' }); res.end('{"erro":"O Menoli está reiniciando. Espere um pouco."}'); });
+    p.on('error', () => { if (res.headersSent) return void res.destroy(); this.esperar(req, res); });
     res.on('close', () => p.destroy());
     req.on('error', () => p.destroy()).pipe(p);
   }
@@ -275,7 +293,7 @@ export class Porteiro {
     s.on('error', () => s.destroy());
     const a = this.seguro(req) && LINHAS.has(req.url ?? '') && req.headers.origin === this.origem(req) ? this.aparelhoDe(req) : null;
     if (!a) return void s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-    const p = request({ host: '127.0.0.1', port: this.o.dentro.porta, path: req.url, headers: { ...this.paraDentro(req), connection: 'Upgrade', upgrade: 'websocket' } });
+    const p = request({ ...this.ate(), path: req.url, headers: { ...this.paraDentro(req), connection: 'Upgrade', upgrade: 'websocket' } });
     p.on('error', () => s.destroy());
     p.on('response', () => s.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'));
     p.on('upgrade', (r, la, comeco) => {

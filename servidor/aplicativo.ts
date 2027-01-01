@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir, hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, rmSync, statSync } from 'node:fs';
 import { readdir, readFile, stat, statfs } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -92,7 +92,8 @@ import { VigiaDoEscritorio } from '../nucleo/escritorio';
 import { ferramentasDoEscritorio } from '../nucleo/ferramentas/escritorio';
 import { ferramentasDoPc } from '../nucleo/ferramentas/pc';
 import { ferramentasDeVigia, Vigia } from '../nucleo/ferramentas/vigia';
-import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
+import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
+import { naNuvem } from '../nucleo/nuvem';
 import type { DaEscuta, DoCliente, DoServidor, EstadoEstudio, Retrato } from '../nucleo/protocolo';
 import { CATALOGO, provedorPorId } from '../nucleo/provedores/catalogo';
 import { ErroProvedor, type Provedor, type Uso } from '../nucleo/provedores/tipos';
@@ -234,6 +235,8 @@ export interface Opcoes {
   /** Trocado nos testes, para nenhuma foto de verdade ser tirada. */
   tirarPrint?: TirarPrint;
   pastaWeb: string;
+  /** Mora em um servidor, e a pessoa fala com ele por uma página: fechar a página não para nada. */
+  nuvem?: true;
   pastasPlugins: Array<{ pasta: string; origem: 'exemplo' | 'seu' }>;
   origemDev?: string;
   pc?: PcDeVerdade;
@@ -269,6 +272,7 @@ const ESPERA_GOOGLE_MS = 8000;
 const GOOGLE_PARADO_MS = 5 * 60_000;
 /** A notificação chama a pessoa de volta: dois minutos era pouco para quem está em outro programa. */
 const ESPERA_O_SIM = 10 * 60_000;
+const MAX_PERDIDOS = 20;
 const MAX_AUDIO = 12 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
@@ -572,7 +576,7 @@ export class Aplicativo {
     });
     const rotinas = ferramentasDeRotinas({ deposito, comIa: () => deposito.ler().config.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t), gatilho: async (g) => { if (g.tipo === 'chegou') await pastaDoGatilho(g.alvo); } });
     this.administrador = o.administrador ?? new Administrador({ mudou: () => this.agendarRetrato() });
-    this.registro = new Registro([
+    const todas: Ferramenta[] = [
       ...ferramentasDoDia(), ...ferramentasDeTerminal(this.terminal, lugares, { ajudante: this.administrador, ligado: () => deposito.ler().config.administrador }), ...ferramentasDeCodigo(lugares), ...ferramentasDoGitHub(lugares), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca }), {
         trazer: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.trazerDepois(atras); return atras !== null; },
         tirar: (id) => { const atras = this.palco.onde(id); if (atras) this.palco.tirar(atras); },
@@ -614,7 +618,8 @@ export class Aplicativo {
         buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal, max) => lerPagina(await baixar(url, sinal), max),
         abrirPesquisa: (termo) => this.pc.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
       }),
-    ]);
+    ];
+    this.registro = new Registro(o.nuvem ? todas.filter((f) => naNuvem(f, o.navegador !== undefined)) : todas);
     this.livre = new OllamaSemCensura(() => deposito.ler().config.provedores.ollama?.url || provedorPorId('ollama')!.url);
     this.modeloDono = new InstaladorDeVozes(pastaVozes, () => this.ajustarDono(), [MODELO_DONO]);
     this.dono = new VozDoDono({
@@ -629,8 +634,9 @@ export class Aplicativo {
       avisar: (t) => this.emitir({ tipo: 'aviso', titulo: 'Conectores', texto: t, falar: false, tom: 'info' }),
       imagem: async (dados) => (await this.midia.editar(dados, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(30_000))).visto.imagens[0]!,
     });
+    const nuvem = o.nuvem ? { nuvem: { navegador: o.navegador !== undefined } } : {};
     const daJanela = (x: Required<Pick<Dependencias, 'emitir' | 'conversas' | 'noFundo'>>): Dependencias => ({
-      ...x, deposito, registro: this.registro, naPasta, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
+      ...x, ...nuvem, deposito, registro: this.registro, naPasta, projetos: { guia: lerGuiaDaPasta, mudou: () => this.agendarRetrato(), mesmoNome },
       mexeuEm: (rastro, pedido) => { if (!x.noFundo()) void this.mostrarPaginas(rastro, pedido); }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto,
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(), prazoConfirmacaoMs: ESPERA_O_SIM,
       semNinguem: () => this.aoVivo !== null || ![...this.clientes].some((s) => s.readyState === s.OPEN),
@@ -797,10 +803,11 @@ export class Aplicativo {
       }
     }
     this.porta = (this.http.address() as { port: number }).port;
+    // Sem tela aberta ninguém veria o aviso, então o lembrete espera a próxima. Em um servidor ele sai na hora, pelo Telegram, e fica guardado para quando a página abrir.
+    const alguem = () => this.o.nuvem === true || [...this.clientes].some((c) => c.readyState === c.OPEN);
     this.relogios.push(
-      // Sem tela aberta ninguém veria o aviso, então o lembrete espera a próxima.
-      setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) this.assistente.tique(); }, 1000),
-      setInterval(() => { if ([...this.clientes].some((c) => c.readyState === c.OPEN)) void this.vigia.tique(); }, 5000),
+      setInterval(() => { if (alguem()) this.assistente.tique(); }, 1000),
+      setInterval(() => { if (alguem()) void this.vigia.tique(); }, 5000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
       setInterval(() => void this.aprendiz.tique(), 1500),
       setInterval(() => void this.gatilhos.tique(), 2000),
@@ -1111,7 +1118,7 @@ export class Aplicativo {
     this.limites.guardar();
     for (const c of [...this.ws.clients, ...this.microfone.clients]) c.terminate();
     this.o.deposito.salvar();
-    await new Promise<void>((ok) => { this.http.close(() => ok()); this.http.closeAllConnections(); });
+    for (const h of [this.http, ...(this.porArquivo ? [this.porArquivo] : [])]) await new Promise<void>((ok) => { h.close(() => ok()); h.closeAllConnections(); });
     await diario;
     await reuniao;
     await this.conversas.assentar();
@@ -1409,6 +1416,19 @@ export class Aplicativo {
     });
   }
 
+  /** Na nuvem, o que eu avisei sem nenhuma página aberta. */
+  private perdidos: Array<Extract<DoServidor, { tipo: 'aviso' }>> = [];
+
+  /** Atende também por um arquivo desta máquina, sem abrir nenhuma porta de rede. É por ele que a porta com senha fala comigo. */
+  async atenderEm(caminho: string): Promise<void> {
+    rmSync(caminho, { force: true });
+    const s = createServer();
+    for (const e of ['request', 'upgrade'] as const) s.on(e, (...a: unknown[]) => { this.http.emit(e, ...a); });
+    await new Promise<void>((ok, nao) => { s.once('error', nao); s.listen(caminho, ok); });
+    this.porArquivo = s;
+  }
+  private porArquivo: Server | null = null;
+
   private conectar(s: WebSocket): void {
     let dentro = false;
     const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
@@ -1416,8 +1436,10 @@ export class Aplicativo {
     s.on('close', () => {
       clearTimeout(prazo);
       this.clientes.delete(s);
-      // Ninguém mais na tela para responder: o que estava esperando confirmação é cancelado.
-      if (dentro && !this.clientes.size) { this.assistente.cancelar(); this.palco.pararTodas(); this.ditado.desligar(); this.aprendiz.descartar(); }
+      if (!dentro || this.clientes.size) return;
+      this.ditado.desligar(); this.aprendiz.descartar();
+      // Ninguém mais na tela para responder: o que estava esperando confirmação é cancelado. Em um servidor, a pessoa fecha a página e volta depois.
+      if (!this.o.nuvem) { this.assistente.cancelar(); this.palco.pararTodas(); }
     });
     s.on('message', (cru, binario) => {
       let m: DoCliente;
@@ -1433,7 +1455,13 @@ export class Aplicativo {
         for (const pedido of [...this.equipe.cartoes(), ...this.palco.cartoes()]) s.send(JSON.stringify({ tipo: 'confirmacao', pedido } satisfies DoServidor));
         void this.mandarPc();
         const { aberta } = this.conversas;
-        if (aberta && this.semCensura.estado === 'desligado') s.send(JSON.stringify({ tipo: 'conversa_aberta', titulo: aberta.titulo, falas: aberta.falas, inicio: true } satisfies DoServidor));
+        if (this.semCensura.estado !== 'desligado') return;
+        // A página pode ter ficado fechada por horas, ou caído no meio de um pedido: ela volta igual ao que está acontecendo aqui.
+        if (this.o.nuvem) {
+          const { cartaoDaFrente: cartao } = this.palco;
+          const perdidos = this.perdidos.splice(0).map((a) => ({ ...a, falar: false }));
+          for (const x of [...perdidos, ...(aberta || this.assistente.ocupado ? this.palco.desenho() : []), ...(cartao ? [{ tipo: 'confirmacao', pedido: cartao } as const] : [])]) s.send(JSON.stringify(x satisfies DoServidor));
+        } else if (aberta) s.send(JSON.stringify({ tipo: 'conversa_aberta', titulo: aberta.titulo, falas: aberta.falas, inicio: true } satisfies DoServidor));
         return;
       }
       this.receber(m, (r) => { if (s.readyState === s.OPEN) s.send(JSON.stringify(r)); }).catch((e: unknown) => console.error('[mensagem]', semConversa(e)));
@@ -1950,6 +1978,7 @@ export class Aplicativo {
     // Só espera o que ele falaria sozinho no meio do jogo. Resposta e lembrete passam.
     if (m.tipo === 'aviso' && m.falar && !m.urgente && this.jogo.ligado) return this.jogo.guardar(`${m.titulo}: ${m.texto}`);
     if (m.tipo === 'aviso' && m.falar) { this.celular.avisar(m.titulo, m.texto); this.elo.avisar(m); }
+    if (m.tipo === 'aviso' && this.o.nuvem && !this.clientes.size) this.perdidos = [...this.perdidos, m].slice(-MAX_PERDIDOS);
     this.mandarATodos(m);
   }
 

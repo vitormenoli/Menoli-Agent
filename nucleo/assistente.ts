@@ -45,6 +45,7 @@ import { provedorPorId } from './provedores/catalogo';
 import { ErroProvedor, type DescricaoFerramenta, type Imagem, type Mensagem, type Passo, type PedidoPasso, type Provedor, type Uso } from './provedores/tipos';
 import { agendaDe, atrasoDeHoje, diaLocal, falarAgenda, lerPasso, passoPronto, pedidoDeRotina, rotinaPeloNome } from './rotinas';
 import type { SistemaDoAparelho } from './ferramentas/aparelho';
+import { AJUDA_DA_NUVEM, SO_COM_O_PC } from './nuvem';
 import { AVISO_CAMERA } from './ferramentas/camera';
 import { AVISO_TELA, IA_QUE_VE } from './ferramentas/tela';
 import { SEM_CENSURA } from './semCensura';
@@ -73,6 +74,8 @@ export interface Dependencias {
   remoto?: { ajuda: string; naoTem(ferramenta: string): string; instrucao(): string };
   /** Ele roda dentro do celular. `comando` entende o que só faz sentido lá. */
   aparelho?: { sistema: SistemaDoAparelho; ajuda: string; comando(texto: string, agora: Date): Pedido | null };
+  /** Ele roda em um servidor da pessoa, sem tela. */
+  nuvem?: { navegador: boolean };
   /** Esta conversa é de um agente, em segundo plano: tudo que chega vai para a IA. */
   agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean; /** Trabalhando em uma cópia do projeto, acerta os caminhos antes de conferir. Devolve por que não pode. */ naCopia?(f: Ferramenta, args: Args): string | null };
   /** Roda `f` com esta pasta como a de trabalho, para um caminho sem pasta ser dela. */
@@ -290,8 +293,8 @@ export class Assistente {
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(texto, this.agora(), this.agora().getTime() < this.falandoAte);
-    // Uma ordem que só existe no PC, no celular fica para a IA entender de outro jeito.
-    const soNoPc = this.d.aparelho && varios?.some((p) => !['ajuda', 'desfazer'].includes(p.acao) && !this.d.registro.obter(p.acao));
+    // Uma ordem que só existe no PC, no celular e na nuvem fica para a IA entender de outro jeito.
+    const soNoPc = (this.d.aparelho ?? this.d.nuvem) && varios?.some((p) => !['ajuda', 'desfazer'].includes(p.acao) && !this.d.registro.obter(p.acao));
     return soNoPc && this.d.deposito.ler().config.cerebro !== 'comandos' ? null : varios;
   }
 
@@ -953,6 +956,7 @@ export class Assistente {
   private ajuda(): string {
     if (this.d.remoto) return this.d.remoto.ajuda;
     if (this.d.aparelho) return this.d.aparelho.ajuda;
+    if (this.d.nuvem) return AJUDA_DA_NUVEM;
     return 'Posso abrir programas e sites, arrumar as janelas, avisar quando um render ou download terminar, pesquisar, criar tarefas, lembretes e compromissos, guardar notas, contar como está o PC, achar, criar e organizar arquivos, guardar rotinas ("quando eu falar modo live, abre o OBS e o Discord") e mandar serviço para o Claude Code ou o OpenCode. Por exemplo: "me lembra de gravar às três da tarde", "como está meu PC" ou "resumo do meu dia". Também mudo minha voz, volume, cor e nome: pergunte o que eu consigo mudar. Com uma IA ligada, também converso sobre qualquer coisa.';
   }
 
@@ -977,7 +981,7 @@ export class Assistente {
     const comLista = provedorPorId(config.cerebro)?.grupo === 'local' && !turno.separado && !turno.plano && this.temQuemResponda(turno);
     const extras = (comLista ? `\n${TERMINE_COM_OPCOES}` : '') + (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.noProjeto === 'pr' ? `\n${MODO_PR}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const pensar = turno.pensar ?? config.pensar;
-    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
+    const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema, this.d.nuvem) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
     return { config, ferramentas, extras, pensar, sistema };
   }
 
@@ -1370,7 +1374,7 @@ export class Assistente {
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
   private async conferirEUsar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
-    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
+    if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? (this.d.nuvem && SO_COM_O_PC) ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (this.d.noFundo?.() && soNaFrente(f)) return { texto: ESTA_NO_FUNDO, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
     const semEste = f.semEste?.(cru);
