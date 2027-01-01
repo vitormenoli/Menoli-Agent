@@ -315,8 +315,8 @@ export function montarCaderno(c: Caderno, quando: string, agora: Date): PainelVi
   };
 }
 
-export interface PaineisNaTela { lista: Array<Pick<Painel, 'id' | 'nome'>>; cadernos: Array<Pick<Caderno, 'id' | 'nome' | 'unidade' | 'conta'>> }
-export const paineisNaTela = (d: Readonly<Pick<Dados, 'paineis' | 'cadernos'>>): PaineisNaTela => ({ lista: d.paineis.map(({ id, nome }) => ({ id, nome })), cadernos: d.cadernos.map(({ id, nome, unidade, conta }) => ({ id, nome, unidade, conta })) });
+export interface PaineisNaTela { lista: Array<Pick<Painel, 'id' | 'nome'>>; cadernos: Array<Pick<Caderno, 'id' | 'nome' | 'unidade' | 'conta'>>; /** O que a IA procura sozinha, e quando. */ buscas: Array<{ id: string; painel: string; titulo: string; horas: string[]; dias: number[] }> }
+export const paineisNaTela = (d: Readonly<Pick<Dados, 'paineis' | 'cadernos'>>): PaineisNaTela => ({ lista: d.paineis.map(({ id, nome }) => ({ id, nome })), cadernos: d.cadernos.map(({ id, nome, unidade, conta }) => ({ id, nome, unidade, conta })), buscas: d.paineis.flatMap((p) => p.blocos.flatMap((b) => (b.fonte.de === 'ia' && b.fonte.horas.length ? [{ id: b.id, painel: p.id, titulo: `${p.nome}: ${b.titulo || b.fonte.pedido}`.slice(0, 120), horas: b.fonte.horas, dias: b.fonte.dias }] : []))) });
 /** O que a tela pediu para ver. Nulo quando não existe mais. */
 export function abrirPainel(d: Readonly<Base & Pick<Dados, 'paineis'>>, id: string, quando: string, agora: Date, buscando?: ReadonlySet<string>): PainelVisto | null {
   const c = id.startsWith('caderno:') ? d.cadernos.find((x) => x.id === id.slice(8)) : undefined, p = d.paineis.find((x) => x.id === id);

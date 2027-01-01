@@ -24,6 +24,7 @@ const PEDIDOS: string[][] = [
   ['quero que você fique de olho nos e-mails do banco e faça isso na ronda', 'ronda'],
   ['dá uma adiantada na tarefa do orçamento da gráfica pra mim', 'adiantar_tarefa'],
   ['passei a tarde na rua, aconteceu alguma coisa importante enquanto isso?', 'o_que_aconteceu'],
+  ['hoje eu preciso da IA só pra mim, segura o que você faz sozinho', 'trabalho_sozinho'],
   ['gastei uns 40 no almoço e 25 de estacionamento hoje', 'anotar_valor'],
   ['ontem corri 5 km, guarda isso', 'anotar_valor'],
   ['estou gastando muito com comida?', 'caderno'],

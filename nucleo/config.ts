@@ -10,6 +10,7 @@ import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
 import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
 import { ALCANCE_DA_MAO, MAO, VOLTA_DAS_CAMERAS } from './mao';
 import { CANTOS, LIMITES } from './limites';
+import { sozinhoPadrao } from './sozinho';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import { PENSARES } from './pensar';
 import { modeloDeImagem, modeloDeSom, modeloDeVideo, type ModeloDeSom } from './atelie';
@@ -78,7 +79,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], ronda: rondaPadrao(), adiantar: { ligado: false }, presenca: { vista: '' }, cadernos: [], paineis: [], agentes: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], ronda: rondaPadrao(), adiantar: { ligado: false }, sozinho: sozinhoPadrao(), presenca: { vista: '' }, cadernos: [], paineis: [], agentes: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>
