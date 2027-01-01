@@ -4,6 +4,7 @@ import { useEstado } from './estado';
 import { ErroMidia, jpeg, LADO, paraBase64, tela } from './imagem';
 import { aoReceber } from './ligacao';
 import type { DoFilme } from './filme';
+import type { DaFilmagem } from './filmar';
 import type { DaOficina } from './oficina';
 
 /** O que a página tirou de um arquivo, pronto para ir ao servidor. */
@@ -124,9 +125,9 @@ export async function assistir(fonte: string | Blob, o: OpcoesDeAssistir): Promi
 
 /** Mexer em uma imagem grande pararia a tela, e com a tela ocupada o navegador ainda deixa o salvamento para depois. */
 type Feita<T> = Exclude<T, { erro: string }>;
-function la<T extends object>(oficina: Worker, pedido: unknown, sinal: AbortSignal): Promise<Feita<T>> {
+function la<T extends object>(oficina: Worker, pedido: unknown, sinal: AbortSignal, andou?: (feito: number) => void): Promise<Feita<T>> {
   return new Promise<Feita<T>>((ok, falha) => {
-    oficina.onmessage = ({ data }: MessageEvent<T>) => { if ('erro' in data) falha(new ErroMidia(String(data.erro))); else ok(data as Feita<T>); };
+    oficina.onmessage = ({ data }: MessageEvent<T>) => { if ('feito' in data) andou?.(Number(data.feito)); else if ('erro' in data) falha(new ErroMidia(String(data.erro))); else ok(data as Feita<T>); };
     oficina.onerror = () => falha(new ErroMidia('Não consegui abrir esse arquivo.'));
     sinal.addEventListener('abort', () => falha(new DOMException('Cancelado', 'AbortError')), { once: true });
     oficina.postMessage(pedido);
@@ -134,6 +135,8 @@ function la<T extends object>(oficina: Worker, pedido: unknown, sinal: AbortSign
 }
 const naOficina = (arquivo: Blob, edicao: Edicao | undefined, regua: boolean, sinal: AbortSignal): Promise<Feita<DaOficina>> => la<DaOficina>(new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' }), { arquivo, edicao, regua }, sinal);
 const noFilme = (arquivo: Blob, sinal: AbortSignal): Promise<Feita<DoFilme>> => la<DoFilme>(new Worker(new URL('./filme.ts', import.meta.url), { type: 'module' }), arquivo, sinal);
+
+const naFilmagem = (arquivo: Blob, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<DoFilme>> => la<DaFilmagem>(new Worker(new URL('./filmar.ts', import.meta.url), { type: 'module' }), arquivo, sinal, andou) as Promise<Feita<DoFilme>>;
 
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
@@ -150,8 +153,9 @@ export function atenderPedidos(token: string): void {
       if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
     };
     const ver = async (): Promise<VistoCru> => {
-      if (m.emMp4) {
-        const { pronta, mini, ...p } = await noFilme(await baixar(), corte.signal);
+      if (m.emMp4 || m.filmar) {
+        const andou = (feito: number): void => void fetch(`/api/midia/${m.id}/andou`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: String(feito), signal: corte.signal }).catch(() => undefined);
+        const { pronta, mini, ...p } = await (m.filmar ? naFilmagem(await baixar(), corte.signal, andou) : noFilme(await baixar(), corte.signal));
         await devolver(pronta, 'O vídeo ficou grande demais.');
         return { ...p, imagens: [mini], de: 0, ate: p.duracao, falas: [], semSom: '' };
       }

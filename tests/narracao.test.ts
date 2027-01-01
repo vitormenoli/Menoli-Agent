@@ -8,6 +8,7 @@ import type { Args } from '../nucleo/esquema';
 import type { Atelie } from '../nucleo/ferramentas/atelie';
 import type { Contexto } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
+import { desempacotar } from '../nucleo/filmagem';
 import { interpretar } from '../nucleo/intencoes';
 import {
   acharVoz, amostras, caberNaNarracao, escolherVozes, interpretarNarracao, legendaDa, lerRoteiro, lerVozes, MAX_NARRACAO, montar, semSilencio, usaPlaca, vozesProntas, type Dito,
@@ -189,6 +190,17 @@ describe('a ferramenta', () => {
     expect(r.texto).toContain('Não achei a voz voz do Faustão');
     expect(ler).not.toHaveBeenCalled();
   });
+  it('em vídeo, com as imagens que a pessoa disse, e sem vídeo as imagens não importam', async () => {
+    const fundos = vi.fn(async () => [{ caminho: '/f/praia.png' }]), { pedir, rodar } = montarF({ fundos });
+    pedir.mockImplementation((p) => ({ t: { id: 't', fazer: p.fazer, titulo: '', modelo: 'vozes', estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, segundos: 9, filme: true, imagens: [{ id: 'i', nome: 'Narração 1.mp4', tipo: 'video' }] }, caminhos: ['/m/Narração 1.mp4'], esperar: async () => true }));
+    const r = await rodar({ arquivo: 'roteiro', video: 'em_pe', fundo: 'praia.png' });
+    expect(pedir.mock.calls[0]![0]).toMatchObject({ filme: true, forma: 'em_pe', fundos: [{ caminho: '/f/praia.png' }] });
+    expect(r.texto).toBe('Pronto, o vídeo tem 9 segundos, com a voz Homem calmo suave. Está na pasta Menoli, dentro de Vídeos, com a legenda em SRT do lado.');
+    expect(r.paraIa).toContain('Você não assistiu');
+    await rodar({ arquivo: 'roteiro', fundo: 'praia.png' });
+    expect(pedir.mock.calls[1]![0]).not.toHaveProperty('filme');
+    expect(fundos).toHaveBeenCalledTimes(1);
+  });
   it('sem voz baixada explica, sem texto pergunta, e o que demora vem depois', async () => {
     expect((await montarF({}, []).rodar({ texto: 'oi' })).texto).toContain('Baixe em Configurações, na aba Voz');
     await expect(montarF().rodar({})).rejects.toThrow('O que eu narro?');
@@ -280,6 +292,43 @@ describe('a fila', () => {
     expect(await d.esperar(semFim(), 2000)).toBe(true);
     expect([d.t.estado, readdirSync(join(pasta, 'Músicas')).filter((n) => n.endsWith('.wav'))]).toEqual(['parado', ['Narração 2027-01-01 05h30m07.wav']]);
   });
+  it('em vídeo: a janela recebe o som, as palavras e as imagens, e conta quanto já fez', async () => {
+    const vistos: number[] = [], foto = join(pasta, 'praia.png');
+    writeFileSync(foto, 'PNG');
+    let cena: ReturnType<typeof desempacotar> = null;
+    nova({}, { filmar: async (b, _s, andou) => { cena = desempacotar(b); andou(0.5); vistos.push(e.estado().trabalhos[0]!.feito); return { pronta: Buffer.from('MP4'), mini: '' }; } });
+    const w = e.pedir({ ...pedido('Ana: Oi, gente.\nBeto: Oi!', [22, 20]), forma: 'em_pe', filme: true, fundos: [{ caminho: foto }, { colada: Buffer.from('JPG').toString('base64') }] });
+    await w.esperar(semFim(), 9000);
+    expect([w.t.estado, w.t.agora, w.t.filme, vistos]).toEqual(['pronto', '', true, [0.5]]);
+    expect(cena!.cena).toMatchObject({ forma: 'em_pe', pessoas: ['Ana', 'Beto'], trocas: [0, expect.any(Number)] });
+    expect(cena!.cena.blocos.map((b) => b.quem)).toEqual([0, 1]);
+    expect(cena!.fundos.map((f) => Buffer.from(f).toString())).toEqual(['PNG', 'JPG']);
+    expect(readdirSync(join(pasta, 'Músicas')).sort()).toEqual(['Narração 2027-01-01 05h30m07.mp4', 'Narração 2027-01-01 05h30m07.srt']);
+    await e.olhar();
+    expect(e.estado().galeria.map((g) => g.tipo)).toEqual(['video']);
+  });
+  it('sem janela, ou se o vídeo falhar, o áudio fica e ele diz por quê', async () => {
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const [filmar, motivo] of [[async () => null, 'preciso da janela do Menoli aberta'], [async () => { throw new Error('caiu'); }, 'Não consegui montar o vídeo'], [undefined, 'preciso da janela']] as const) {
+      nova({}, filmar ? { filmar } : {});
+      const w = e.pedir({ ...pedido('Oi.'), forma: 'em_pe', filme: true });
+      await w.esperar(semFim(), 9000);
+      expect([w.t.estado, w.t.filme, w.caminhos[0]!.endsWith('.wav')]).toEqual(['pronto', undefined, true]);
+      expect(w.t.agora).toMatch(/^Ficou só o áudio/);
+      expect(w.t.agora).toContain(motivo);
+      e.fechar();
+    }
+    erro.mockRestore();
+  });
+  it('parar no meio do vídeo não deixa nada na pasta', async () => {
+    nova({}, { filmar: (_b, sinal) => new Promise((_ok, falha) => { sinal.addEventListener('abort', () => falha(new Error('parou'))); }) });
+    const w = e.pedir({ ...pedido('Oi.'), forma: 'em_pe', filme: true });
+    await vi.waitFor(() => expect(w.t.agora).toBe('Montando o vídeo'));
+    e.parar(w.t.id);
+    expect(await w.esperar(semFim(), 2000)).toBe(true);
+    await new Promise((ok) => setTimeout(ok, 30));
+    expect([w.t.estado, existsSync(join(pasta, 'Músicas'))]).toEqual(['parado', false]);
+  });
   it('sem voz baixada, e com o que não pode, nem entra na fila', () => {
     nova({ prontas: () => [] });
     expect(() => e.pedir(pedido('Oi.'))).toThrow(SEM_VOZES);
@@ -322,5 +371,53 @@ it('no aplicativo: a frase narra o arquivo, a tela cria com duas vozes, e a lege
     mandar({ tipo: 'falar', id: 'b', texto: 'narra o segredo.txt' });
     await vi.waitFor(() => expect(chegou.some((m) => m.tipo === 'resposta' && m.texto.includes('Não achei'))).toBe(true));
     expect(readdirSync(sons).every((n) => existsSync(join(sons, n)) && basename(n).startsWith('Narração '))).toBe(true);
+  } finally { c.close(); await app.fechar(); rmSync(pasta, { recursive: true, force: true }); }
+});
+
+it('no aplicativo: a janela monta o vídeo por um endereço sorteado, e a tela só usa imagem da galeria ou que ela mesma mandou', async () => {
+  const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'narra-video-'))), docs = join(pasta, 'docs'), saidas = join(pasta, 'Saídas');
+  mkdirSync(docs);
+  mkdirSync(saidas);
+  writeFileSync(join(docs, 'conto.txt'), 'Era uma vez.');
+  writeFileSync(join(docs, 'praia.png'), 'praia');
+  writeFileSync(join(saidas, 'Imagem 2027-01-01 05h00m00.png'), 'da galeria');
+  const deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
+  deposito.mudar((d) => { Object.assign(d.config, { primeiraVez: false, cerebro: 'comandos', pastasBusca: [docs] }); });
+  const app = new Aplicativo({
+    deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], lugares: new Lugares(pasta, [], false),
+    estudio: { medir: async () => ({ placa: '', placaMb: 0, ramMb: 8000, processador: '' }) }, narrar: { prontas: () => vozesProntas(true, new Set()), dizer: async () => ({ taxa: 24_000, pcm: tom(0.2, 24_000, 6000) }) },
+  });
+  const porta = await app.iniciar(0), chegou: DoServidor[] = [], base = `http://127.0.0.1:${porta}`, cenas: Array<NonNullable<ReturnType<typeof desempacotar>>> = [], respostas: number[] = [];
+  (app as unknown as { atelie: { trabalho: { o: OpcoesDoEstudio } } }).atelie.trabalho.o.saida = async () => saidas;
+  const c = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: base });
+  const postar = async (onde: string, body: string | Uint8Array<ArrayBuffer>): Promise<number> => (await fetch(`${base}/api/${onde}`, { method: 'POST', headers: { authorization: 'Bearer t', origin: base }, body })).status;
+  const VIDEO = '\0\0\0\x18ftypmp42', JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+  const montarVideo = async (id: string): Promise<void> => {
+    cenas.push(desempacotar(new Uint8Array(await (await fetch(`${base}/midia/${id}`)).arrayBuffer()))!);
+    respostas.push(await postar(`midia/${id}/andou`, '0.4'), await postar(`imagem/${id}`, new TextEncoder().encode(VIDEO)), await postar(`midia/${id}`, JSON.stringify({ largura: 1080, altura: 1920, duracao: 1, imagens: [JPG], de: 0, ate: 1, falas: [], semSom: false })));
+  };
+  try {
+    c.on('message', (m) => { const r = JSON.parse(String(m)) as DoServidor; chegou.push(r); if (r.tipo === 'abrir_midia' && r.filmar) void montarVideo(r.id); });
+    await new Promise((ok) => c.on('open', ok));
+    const mandar = (m: DoCliente): void => c.send(JSON.stringify(m));
+    mandar({ tipo: 'entrar', token: 't' });
+    await vi.waitFor(() => expect(chegou.some((m) => m.tipo === 'retrato')).toBe(true));
+    mandar({ tipo: 'falar', id: 'a', texto: 'narra o conto.txt em vídeo em pé com a última imagem' });
+    await vi.waitFor(() => expect(chegou.some((m) => m.tipo === 'resposta' && m.texto.includes('Pronto, o vídeo tem'))).toBe(true));
+    expect(cenas[0]!.fundos.map((f) => Buffer.from(f).toString())).toEqual(['da galeria']);
+    expect(respostas).toEqual([200, 200, 200]);
+    const video = readdirSync(saidas).find((n) => n.endsWith('.mp4'))!;
+    expect(readFileSync(join(saidas, video), 'utf8')).toBe(VIDEO);
+    // Pela tela: o endereço da galeria e uma foto do computador valem, um caminho do disco não.
+    const daGaleria = await vi.waitFor(() => chegou.filter((m) => m.tipo === 'atelie').at(-1)!.atelie.galeria.find((g) => !g.tipo)!.id);
+    const criar = (fundos: unknown[]): void => mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'narracao', modelo: 'vozes', descricao: 'Oi.', forma: 'quadrada', quantas: 1, caprichar: false, filme: true, fundos } } as DoCliente);
+    criar([daGaleria, { tipo: 'image/jpeg', dados: JPG }]);
+    await vi.waitFor(() => expect(cenas).toHaveLength(2));
+    expect([cenas[1]!.cena.forma, cenas[1]!.fundos.length, Buffer.from(cenas[1]!.fundos[1]!).toString('base64')]).toEqual(['quadrada', 2, JPG]);
+    criar([join(docs, 'praia.png')]);
+    await vi.waitFor(() => expect(JSON.stringify(chegou)).toContain('Não achei mais uma das imagens de fundo'));
+    expect(cenas).toHaveLength(2);
+    // Sem bilhete, ninguém conta andamento nem manda arquivo.
+    expect(await postar(`midia/${'a'.repeat(32)}/andou`, '0.4')).toBe(404);
   } finally { c.close(); await app.fechar(); rmSync(pasta, { recursive: true, force: true }); }
 });

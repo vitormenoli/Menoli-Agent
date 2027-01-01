@@ -11,7 +11,8 @@ import {
 } from '../nucleo/atelie';
 import { nomeDaCaptura } from '../nucleo/captura';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito } from '../nucleo/narracao';
+import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe } from '../nucleo/filmagem';
+import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto } from '../nucleo/narracao';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
 import { pedaco } from './midia';
 import { salvarSemSubstituir } from './print';
@@ -44,7 +45,7 @@ const MAX_GALERIA = 60;
 const TROCAR_MS = 5 * 60_000;
 const OLHAR_DE_NOVO_MS = 15_000;
 const TIPOS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav' };
-const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/, NOSSO = /^Vídeo \d{4}-\d{2}-\d{2} .*\.mp4$/, NOSSO_SOM = /^(?:Música|Efeito|Narração) \d{4}-\d{2}-\d{2} .*\.wav$/;
+const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/, NOSSO = /^(?:Vídeo|Narração) \d{4}-\d{2}-\d{2} .*\.mp4$/, NOSSO_SOM = /^(?:Música|Efeito|Narração) \d{4}-\d{2}-\d{2} .*\.wav$/;
 /** O vídeo que ficou no formato do programa porque nenhuma janela estava aberta para trocar. */
 const CRU = /^Vídeo \d{4}-\d{2}-\d{2} .*\.avi$/;
 const SEM_JANELA = 'Ficou em AVI, porque nenhuma janela minha estava aberta. Abra o Estúdio que eu passo para MP4.', NAO_TROCOU = 'Ficou em AVI, porque não consegui passar para MP4. Abra o Estúdio que eu tento de novo.';
@@ -95,6 +96,8 @@ export interface OpcoesDoEstudio {
   saida(tipo: TipoDeCriacao): Promise<string>;
   /** O vídeo cru do programa vira um MP4. Nulo quando não há nenhuma janela para fazer isso. */
   emMp4(avi: Buffer, sinal: AbortSignal): Promise<{ pronta: Buffer; mini: string } | null>;
+  /** Uma narração vira vídeo. `andou`: quanto já foi, de 0 a 1. Nulo quando não há nenhuma janela para fazer isso. */
+  filmar?(pacote: Uint8Array, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null>;
   /** Depois que o MP4 foi salvo, o arquivo cru não serve para mais nada. */
   descartar(caminho: string): Promise<void>;
   /** Mudou alguma coisa que a tela mostra. Vem muitas vezes por segundo. */
@@ -259,7 +262,7 @@ export class EstudioDoPc {
     if (som) p = { ...p, segundos: segundosDoSom(som, p.segundos) };
     let acabou = (): void => undefined;
     const fim = new Promise<void>((ok) => { acabou = ok; });
-    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], vezes: narra ? Math.max(1, Math.round(p.descricao.length / 100)) : som ? (som.fixo ? 1 : p.segundos!) : fazVideo(p.fazer) ? p.segundos ?? 3 : p.quantas, ...(p.daTela ? { daTela: true as const } : {}) };
+    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], vezes: narra ? Math.max(1, Math.round(p.descricao.length / 100)) : som ? (som.fixo ? 1 : p.segundos!) : fazVideo(p.fazer) ? p.segundos ?? 3 : p.quantas, ...(p.daTela ? { daTela: true as const } : {}), ...(p.filme ? { filme: true as const } : {}) };
     const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], corte: new AbortController(), ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
     v.descrever?.catch(() => undefined);
     const velhos = this.vivos.filter((x) => !VIVOS.has(x.t.estado)).slice(-MAX_GUARDADOS);
@@ -419,15 +422,42 @@ export class EstudioDoPc {
     }
     const pronta = montar(ditos);
     if (!pronta.tempos.length) throw new ErroFerramenta('O áudio saiu mudo. Tente de novo ou escolha outra voz.');
-    const pasta = await this.o.saida('som'), quando = this.agora();
-    const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Narração', quando, 'wav', vez), emWav(pronta.pcm.buffer as ArrayBuffer, pronta.taxa));
-    await writeFile(caminho.replace(/\.wav$/, '.srt'), legendaDa(pronta), { flag: 'wx' }).catch(() => undefined);
-    this.pronto(v, caminho, 'som');
+    const medida = Math.max(0.01, (Date.now() - comeco) / 1000 / v.t.vezes), filme = v.p.filme ? await this.emFilme(v, pronta) : null;
+    if (!VIVOS.has(v.t.estado)) return;
+    if (v.p.filme && !filme?.pronta) { delete v.t.filme; trocou = [filme?.falta ?? '', trocou].filter(Boolean).join(' '); }
+    const pasta = await this.o.saida(filme?.pronta ? 'video' : 'som'), quando = this.agora(), tipo = filme?.pronta ? 'mp4' : 'wav';
+    const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Narração', quando, tipo, vez), filme?.pronta ?? emWav(pronta.pcm.buffer as ArrayBuffer, pronta.taxa));
+    await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDa(pronta), { flag: 'wx' }).catch(() => undefined);
+    this.pronto(v, caminho, filme?.pronta ? 'video' : 'som', filme?.mini);
     v.t.segundos = Math.round(pronta.pcm.length / pronta.taxa);
-    this.tempos = { ...this.tempos, vozes: Math.max(0.01, (Date.now() - comeco) / 1000 / v.t.vezes) };
+    this.tempos = { ...this.tempos, vozes: medida };
     await writeFile(this.o.tempos, JSON.stringify(this.tempos)).catch(() => undefined);
     await this.olharGaleria();
     this.acabar(v, 'pronto', trocou);
+  }
+
+  /** As palavras na tela, na hora em que são ditas. Se não der, o áudio continua valendo: gravar de novo levaria minutos. */
+  private async emFilme(v: Vivo, pronta: Pronto): Promise<{ pronta?: Buffer; mini?: string; falta?: string }> {
+    const dura = pronta.pcm.length / pronta.taxa, { forma, fundos = [] } = v.p;
+    if (dura > MAX_FILME_S) return { falta: `Ficou só o áudio: o vídeo vai até ${MAX_FILME_S / 60} minutos.` };
+    Object.assign(v.t, { agora: 'Montando o vídeo', feito: 0 });
+    this.o.mudou();
+    try {
+      const imagens = await Promise.all(fundos.slice(0, MAX_FUNDOS).map((f) => ('caminho' in f ? readFile(f.caminho) : Buffer.from(f.colada, 'base64'))));
+      const blocos = blocosDe(palavrasDe(pronta), forma, dura), { pessoas } = lerRoteiro(v.p.descricao);
+      const pacote = empacotar({ forma, taxa: pronta.taxa, dura, pessoas, blocos, trocas: trocasDe(blocos, imagens.length, dura) }, pronta.pcm, imagens);
+      const r = await this.o.filmar?.(pacote, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') { v.t.feito = Math.min(0.99, feito); this.o.mudou(); } });
+      return r ?? { falta: 'Ficou só o áudio: para montar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.' };
+    } catch (e) {
+      if (v.corte.signal.aborted) return {};
+      console.error('[narracao, video]', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code ?? 'erro');
+      return { falta: `Ficou só o áudio. ${e instanceof ErroFerramenta ? e.message : 'Não consegui montar o vídeo.'}` };
+    }
+  }
+  /** As últimas imagens que ele criou, da mais antiga para a mais nova. */
+  async ultimasImagens(quantas: number): Promise<string[]> {
+    await this.olharGaleria();
+    return this.galeria.filter((g) => !g.tipo).slice(0, quantas).reverse().flatMap((g) => this.caminhoDe(g.id) ?? []);
   }
 
   private rodar(v: Vivo, args: string[], obra: string, previa: string): Promise<void> {
