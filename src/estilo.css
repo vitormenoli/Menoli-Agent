@@ -74,7 +74,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .topo nav .so-celular { display: none; }
 
 .lado { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
-.painel { background: var(--chapa); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 15px; backdrop-filter: blur(14px); min-height: 0; display: flex; flex-direction: column; flex-shrink: 0; }
+.painel { background: var(--chapa); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 15px; min-height: 0; display: flex; flex-direction: column; flex-shrink: 0; }
 .painel.cresce { flex: 0 1 auto; }
 .painel h2 { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; }
 .painel h2 em { font-style: normal; color: var(--suave); font-weight: 400; }
@@ -210,7 +210,8 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .mic, .enviar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .mic { background: var(--cor); color: var(--sobre); }
 .mic.mutado { background: var(--chapa2); color: var(--ruim); border: 1px solid var(--ruim); }
-.mic.ativo { animation: ouvindo 1.4s infinite; }
+/* Três pulsos ao ligar e um anel parado depois: um pulso sem fim redesenhava a janela inteira a cada volta da tela. */
+.mic.ativo { animation: ouvindo 1.4s 3; box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor) 32%, transparent); }
 @keyframes ouvindo { 0% { box-shadow: 0 0 0 0 var(--cor); } 100% { box-shadow: 0 0 0 13px transparent; } }
 .enviar:not(:disabled) { color: var(--cor); }
 .aviso-voz { justify-self: center; display: flex; align-items: center; gap: 8px; color: var(--aviso); font-size: 14px; background: var(--chapa2); border: 1px solid var(--linha); border-radius: 10px; padding: 6px 8px 6px 14px; }
