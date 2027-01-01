@@ -93,11 +93,12 @@ describe('editar_imagem', () => {
     const lugares = new Lugares(pasta, [join(pasta, 'sistema')], false);
     midia = new MidiaDoPc({
       lugares, chaveDoGoogle: () => undefined, modeloDoGoogle: () => '', pastaDasVozes: () => pasta, transcrever: () => { throw new Error('não'); },
+      temTela: () => true,
       pedirATela: (m) => {
         if (m.tipo !== 'abrir_midia') return true;
         pediu = m;
         queueMicrotask(() => {
-          if (pronta && m.editar) midia.receberImagem(m.id, pronta);
+          if (pronta && m.editar) midia.receberPronta(m.id, pronta);
           midia.receber(m.id, { duracao: 0, largura: 800, altura: 600, de: 0, ate: 0, imagens: [JPEG64, JPEG64], falas: [], semSom: '' });
         });
         return true;
@@ -189,7 +190,7 @@ describe('editar_imagem', () => {
     pronta = null;
     await expect(usar({ imagem: fotos('a.png'), mudancas: 'espelhar' })).rejects.toThrow('inteira');
     expect(readdirSync(fotos())).toEqual(['a.png', 'b.jpeg', 'nota.txt']);
-    expect(midia.receberImagem('x'.repeat(32), PNG)).toBe(false);
+    expect(midia.receberPronta('x'.repeat(32), PNG)).toBe(false);
   });
   it('pasta liberada por um atalho: salva do lado e aceita de volta o caminho que ele mesmo deu', async () => {
     symlinkSync(fotos(), join(pasta, 'atalho'), 'junction');

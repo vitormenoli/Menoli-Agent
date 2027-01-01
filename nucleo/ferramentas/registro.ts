@@ -231,16 +231,18 @@ export class Registro {
     const n = normalizar(limpo);
     for (const f of this.mapa.values()) {
       for (const frase of f.frases ?? []) {
-        const campos: string[] = [];
-        const padrao = normalizar(frase.normalize('NFC')).split(/\{(\w+)\}/).map((p, i) => {
+        const campos: Array<[campo: string, so?: string]> = [];
+        // "{fazer:video}" só aceita essa palavra, e ela vira o valor do campo.
+        const padrao = normalizar(frase.normalize('NFC')).split(/(\{\w+(?::\w+)?\})/).map((p, i) => {
           if (i % 2 === 0) return p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          campos.push(p);
-          return '(.+)';
+          const [campo, so] = p.slice(1, -1).split(':');
+          campos.push([campo!, so]);
+          return `(${so ?? '.+'})`;
         }).join('');
         const m = new RegExp(`^${padrao}$`, 'd').exec(n);
         if (!m) continue;
         const args: Args = {};
-        campos.forEach((c, i) => { const [ini, fim] = m.indices![i + 1]!; args[c] = limparPontas(limpo.slice(ini, fim)); });
+        campos.forEach(([c, so], i) => { const [ini, fim] = m.indices![i + 1]!; args[c] = so ?? limparPontas(limpo.slice(ini, fim)); });
         // "Cria um projeto chamado Site e usa a pasta D:\site": o nome levaria a frase toda. Quem separa é a IA.
         if (typeof args.nome === 'string' && MAIS_QUE_NOME.test(normalizar(args.nome))) continue;
         return { acao: f.nome, args };

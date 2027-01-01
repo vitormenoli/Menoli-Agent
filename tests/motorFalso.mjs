@@ -1,6 +1,7 @@
-// O programa que cria imagens, de mentira: mesma linha de comando, mesma barra de progresso e um PNG de verdade no fim.
+// O programa que cria imagens e vídeos, de mentira: mesma linha de comando, mesma barra de progresso e um PNG de verdade no fim. O AVI foi gravado pelo programa de verdade: 9 quadros de 64 por 32, com um segundo de som.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { crc32, deflateSync } from 'node:zlib';
+import { join } from 'node:path';
+import { crc32, deflateSync, gunzipSync } from 'node:zlib';
 
 const args = process.argv.slice(2), de = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -23,5 +24,6 @@ for (let n = 0; n < quantas; n++) for (let i = 1; i <= passos; i++) {
   if (args.includes('--preview-path')) writeFileSync(de('--preview-path'), arte(n, i / passos));
   process.stdout.write(`\r  |====>     | ${i}/${passos} - 3.22s/it - ETA 00:35\x1b[K`);
 }
+if (de('-M') === 'vid_gen') { writeFileSync(de('-o'), process.env.MOTOR_AVI ? readFileSync(process.env.MOTOR_AVI) : gunzipSync(readFileSync(join(import.meta.dirname, 'motorFalso.avi.gz')))); process.exit(0); }
 for (let n = 0; n < quantas; n++) writeFileSync(de('-o').replace('%d', String(n)), arte(n, 1));
 process.exit(0);

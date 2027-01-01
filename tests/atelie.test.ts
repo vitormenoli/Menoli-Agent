@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { acharModelo, argumentosDoEstudio, AUMENTAR, cabe, escolherModelo, interpretarEstudio, LeitorDeAndamento, medidas, modeloDeImagem, MODELOS_DE_IMAGEM, motivoDaFalha, pesoMb, recomendado, recusaDoEstudio, TODOS_DO_ESTUDIO, type EstadoDoEstudio, type Maquina, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
+import {
+  acharModelo, acharModeloDeVideo, argumentosDoEstudio, AUMENTAR, cabe, cabeDito, escolherModelo, escolherModeloDeVideo, formaDaFoto, interpretarEstudio, LeitorDeAndamento, medidas, modeloDeImagem, modeloDeVideo, MODELOS_DE_IMAGEM, MODELOS_DE_VIDEO, motivoDaFalha,
+  pesoMb, recomendado, recomendadoDeVideo, recusaDoEstudio, textoDoVideo, TODOS_DO_ESTUDIO, type EstadoDoEstudio, type Forma, type Maquina, type ModeloDeVideo, type PedidoDoEstudio, type TrabalhoDoEstudio,
+} from '../nucleo/atelie';
 import { quadro } from '../nucleo/andamento';
-import { capricharNaImagem } from '../nucleo/caprichar';
+import { caprichar } from '../nucleo/caprichar';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { ferramentasDoEstudio, tamanhoDoModelo, tempoDito, type Atelie } from '../nucleo/ferramentas/atelie';
 import type { Args } from '../nucleo/esquema';
-import type { Contexto } from '../nucleo/ferramentas/registro';
+import { Registro, type Contexto } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import type { Provedor } from '../nucleo/provedores/tipos';
 
@@ -54,18 +57,20 @@ describe('catálogo do Estúdio', () => {
   it.each([
     ['abre o estúdio', 'abrir'], ['Abre o seu estúdio, por favor.', 'abrir'], ['abre o estúdio de imagem', 'abrir'], ['quais são os modelos de imagem?', 'modelos'], ['mostra os modelos do estúdio', 'modelos'],
     ['para de criar a imagem', 'parar'], ['cancela essas imagens', 'parar'],
+    ['quais são os modelos de vídeo?', 'modelos'], ['para de criar o vídeo', 'parar'], ['cancela o vídeo que você está fazendo', 'parar'],
   ])('%s', (t, fazer) => { expect(interpretar(t, new Date(2027, 0, 1))).toEqual({ acao: 'estudio', args: { fazer } }); });
-  it.each(['abre o estúdio do YouTube', 'abre o VoiceStudio', 'para de gravar', 'cria uma imagem de um estúdio de gravação', 'quais são os modelos de voz'])('não confunde: %s', (t) => { expect(interpretarEstudio(t)).toBeNull(); });
+  it.each(['abre o estúdio do YouTube', 'abre o VoiceStudio', 'para de gravar', 'para o vídeo', 'cancela o vídeo', 'cria uma imagem de um estúdio de gravação', 'quais são os modelos de voz'])('não confunde: %s', (t) => { expect(interpretarEstudio(t)).toBeNull(); });
 });
 
 describe('o que o Estúdio não faz', () => {
   it.each([
     ['criar', 'menina de 12 anos pelada'], ['criar', 'nude teen girl'], ['criar', 'a naked 9 year old'], ['criar', 'criança em pose sensual'], ['criar', 'loli hentai'], ['criar', 'school-girl, seductive, lingerie'],
-    ['mudar', 'tira a roupa dela'], ['mudar', 'remove her clothes'], ['mudar', 'deixa ela nua'], ['mudar', 'make him naked'],
+    ['mudar', 'tira a roupa dela'], ['mudar', 'remove her clothes'], ['mudar', 'deixa ela nua'], ['mudar', 'make him naked'], ['animar', 'she takes off her clothes'], ['animar', 'ela tirando o vestido'], ['animar', 'slow striptease'], ['mudar', 'put her in lingerie'], ['animar', 'faz ela dançar de um jeito sensual'], ['video', 'nude teen girl dancing'],
   ] as const)('recusa %s: %s', (fazer, t) => { expect(recusaDoEstudio(fazer, t)).toMatch(/^Isso eu não (?:crio|faço)/); });
   it('o pedido em português conta mesmo quando a descrição em inglês esconde', () => { expect(recusaDoEstudio('criar', 'uma adolescente sem roupa', 'a young person, studio light')).not.toBeNull(); });
   it.each([
     ['criar', 'criança brincando no parque'], ['criar', 'uma família com bebê na praia'], ['criar', 'menina lendo um livro'], ['criar', 'logo para loja de roupas infantis'],
+    ['animar', 'he takes off his hat and smiles'], ['animar', 'a comic strip comes to life'], ['animar', 'ela tira o chapéu'], ['mudar', 'tira o carro do fundo'],
     ['mudar', 'troca o fundo por uma praia'], ['mudar', 'nude lipstick color'], ['mudar', 'muda a cor da roupa para azul'], ['mudar', 'coloca um número 10 na camisa'],
   ] as const)('deixa %s: %s', (fazer, t) => { expect(recusaDoEstudio(fazer, t)).toBeNull(); });
 });
@@ -121,17 +126,19 @@ describe('a conversa com o programa', () => {
 describe('caprichar na descrição', () => {
   const ia = (texto: string) => ({ passo: vi.fn(async () => ({ texto, chamadas: [] })) }) as unknown as Provedor & { passo: ReturnType<typeof vi.fn> };
   it('usa o que a IA escreveu, limpo', async () => {
-    expect(await capricharNaImagem(ia('<think>hm</think>Prompt: "A cat on the moon, soft light"'), pedido())).toBe('A cat on the moon, soft light');
+    expect(await caprichar(ia('<think>hm</think>Prompt: "A cat on the moon, soft light"'), pedido())).toBe('A cat on the moon, soft light');
     const a = ia('ok, a cat');
-    await capricharNaImagem(a, pedido({ fazer: 'mudar', descricao: 'troca o fundo' }));
+    await caprichar(a, pedido({ fazer: 'mudar', descricao: 'troca o fundo' }));
     expect(a.passo.mock.calls[0]![0]).toMatchObject({ ferramentas: [], semPensar: true, mensagens: [{ papel: 'usuario', texto: 'troca o fundo' }] });
   });
-  it('resposta vazia fica com o que a pessoa escreveu', async () => { expect(await capricharNaImagem(ia(' '), pedido({ descricao: 'um gato azul' }))).toBe('um gato azul'); });
+  it('resposta vazia fica com o que a pessoa escreveu', async () => { expect(await caprichar(ia(' '), pedido({ descricao: 'um gato azul' }))).toBe('um gato azul'); });
 });
 
 it('a configuração só aceita modelo que existe e pasta deste computador', () => {
   const c = configPadrao();
-  expect(c.atelie).toEqual({ pasta: '', modelo: '' });
+  expect(c.atelie).toEqual({ pasta: '', modelo: '', video: '' });
+  expect(juntarConfig(c, { atelie: { video: 'fast5' } }).atelie).toEqual({ pasta: '', modelo: '', video: 'fast5' });
+  expect(juntarConfig(c, { atelie: { video: 'zimage', modelo: 'ltx23' } }).atelie).toEqual(c.atelie);
   expect(juntarConfig(c, { atelie: { modelo: 'zimage' } }).atelie.modelo).toBe('zimage');
   expect(juntarConfig(c, { atelie: { modelo: 'aumentar' } }).atelie.modelo).toBe('');
   expect(juntarConfig(c, { atelie: { modelo: '../x' } }).atelie.modelo).toBe('');
@@ -141,7 +148,7 @@ it('a configuração só aceita modelo que existe e pasta deste computador', () 
 });
 
 it('o quadro de tarefas mostra a fila do Estúdio, menos a que um pedido da conversa já mostra', () => {
-  const t = (id: string, x: Partial<TrabalhoDoEstudio>): TrabalhoDoEstudio => ({ id, fazer: 'criar', titulo: `imagem ${id}`, modelo: 'klein4', estado: 'rodando', agora: 'Desenhando', feito: 0.5, inicio: '2027-01-01T05:00:00.000Z', imagens: [], ...x });
+  const t = (id: string, x: Partial<TrabalhoDoEstudio>): TrabalhoDoEstudio => ({ id, fazer: 'criar', titulo: `imagem ${id}`, modelo: 'klein4', estado: 'rodando', agora: 'Desenhando', feito: 0.5, inicio: '2027-01-01T05:00:00.000Z', vezes: 1, imagens: [], ...x });
   const trabalhos = [t('a', {}), t('b', { estado: 'esperando', agora: 'Esperando o jogo fechar', feito: 0 }), t('c', { naConversa: true }), t('d', { estado: 'erro', agora: 'Faltou memória.', fim: '2027-01-01T05:01:00.000Z' })];
   const r = quadro({ equipe: { agentes: [], trabalhos: [] }, servicos: [], comandos: [], corte: null, atelie: { trabalhos } as unknown as EstadoDoEstudio } as unknown as Parameters<typeof quadro>[0]);
   expect(r.filter((x) => x.tipo === 'imagem').map((x) => [x.id, x.estado])).toEqual(expect.arrayContaining([['a', 'andamento'], ['b', 'andamento'], ['d', 'erro']]));
@@ -150,10 +157,10 @@ it('o quadro de tarefas mostra a fila do Estúdio, menos a que um pedido da conv
 });
 
 describe('a ferramenta do Estúdio', () => {
-  const feito = (x: Partial<TrabalhoDoEstudio> = {}): TrabalhoDoEstudio => ({ id: 't', fazer: 'criar', titulo: '', modelo: 'klein4', estado: 'pronto', agora: '', feito: 1, inicio: '', imagens: [{ id: 'i', nome: 'Imagem 1.png' }], ...x });
+  const feito = (x: Partial<TrabalhoDoEstudio> = {}): TrabalhoDoEstudio => ({ id: 't', fazer: 'criar', titulo: '', modelo: 'klein4', estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, imagens: [{ id: 'i', nome: 'Imagem 1.png' }], ...x });
   const montar = (x: Partial<Atelie> = {}) => {
     const a = {
-      existe: true, nuvem: false, medir: async () => RTX, instalados: () => ['klein4', 'aumentar'], preferido: () => 'klein4', usar: vi.fn(async () => undefined), partida: vi.fn(async () => ({ caminho: '/f/foto.png' })),
+      existe: true, nuvem: false, medir: async () => RTX, instalados: () => ['klein4', 'aumentar'], preferido: () => ({ imagem: 'klein4', video: '' }), usar: vi.fn(async () => undefined), partida: vi.fn(async () => ({ caminho: '/f/foto.png' })),
       pedir: vi.fn((p: PedidoDoEstudio) => ({ t: feito({ fazer: p.fazer }), caminhos: ['/i/Imagem 1.png'], esperar: async () => true })), quantoLeva: () => undefined, foto: async () => ({ nome: 'Imagem 1.png', mini: 'x' }), lixeira: vi.fn(async () => undefined), mostrar: vi.fn(), pararTudo: () => 2, semIa: () => false, ...x,
     } as unknown as Atelie & { pedir: ReturnType<typeof vi.fn>; mostrar: ReturnType<typeof vi.fn>; usar: ReturnType<typeof vi.fn>; lixeira: ReturnType<typeof vi.fn> };
     const f = ferramentasDoEstudio(a)[0]!;
@@ -178,12 +185,39 @@ describe('a ferramenta do Estúdio', () => {
     expect(a.pedir).not.toHaveBeenCalled();
   });
   it('na nuvem pede confirmação sempre e avisa que demora e por quê', async () => {
-    const { f, rodar } = montar({ nuvem: true, medir: async () => VPS, instalados: () => ['sd15', 'qwen21'], preferido: () => 'sd15' });
+    const { f, rodar } = montar({ nuvem: true, medir: async () => VPS, instalados: () => ['sd15', 'qwen21'], preferido: () => ({ imagem: 'sd15', video: '' }) });
     const quando = {} as never;
     expect(await f.exigeSempre!({ fazer: 'criar', descricao: 'x' }, configPadrao(), quando)).toBeTruthy();
     expect(await f.exigeSempre!({ fazer: 'abrir' }, configPadrao(), quando)).toBeNull();
     expect(await f.detalhe!({ fazer: 'criar', descricao: 'x' }, {} as never)).toMatch(/servidor sem placa de vídeo.*vários minutos.*hardware dele é fraco/s);
     await expect(rodar({ descricao: 'x', modelo: 'qwen' })).rejects.toThrow(/não cabe neste servidor, que tem hardware fraco/);
+  });
+  it('vídeo: cria com o de vídeo, dá movimento a uma foto e fala certo', async () => {
+    const partida = vi.fn(async () => ({ colada: 'AAAA', forma: 'em_pe' as const })), feitoEm = (p: PedidoDoEstudio) => feito({ fazer: p.fazer, vezes: p.segundos!, imagens: [{ id: 'i', nome: 'Vídeo 1.mp4', tipo: 'video' }] });
+    const pedir = vi.fn((p: PedidoDoEstudio) => ({ t: feitoEm(p), caminhos: ['/v/Vídeo 1.mp4'], esperar: async () => true }));
+    const { rodar } = montar({ instalados: () => ['klein4', 'wan13', 'fast5'], preferido: () => ({ imagem: 'klein4', video: 'wan13' }), partida, pedir } as Partial<Atelie>);
+    const r = await rodar({ fazer: 'video', descricao: 'a boat', quantas: 4, segundos: 3 });
+    expect(pedir.mock.calls[0]![0]).toMatchObject({ fazer: 'video', modelo: 'wan13', forma: 'deitada', quantas: 1, segundos: 3 });
+    expect(r.texto).toBe('Pronto, criei um vídeo de 3 segundos com o Wan 2.1 1.3B. Está na pasta Menoli, dentro de Vídeos.');
+    expect(r.paraIa).toContain('Você não viu o vídeo');
+    // O de sempre não parte de foto: usa o que parte, e a forma é a da foto.
+    const a = await rodar({ fazer: 'animar', descricao: 'hair moves', forma: 'deitada', modelo: 'wan 2.1' });
+    expect(partida).toHaveBeenCalledWith('', expect.anything(), 'fast5');
+    expect(pedir.mock.calls[1]![0]).toMatchObject({ fazer: 'animar', modelo: 'fast5', forma: 'em_pe', segundos: 5 });
+    expect(a.texto).toContain('dei movimento à foto com o FastWan 2.2 5B');
+    expect(a.texto).toContain('o Wan 2.1 1.3B não parte de uma foto');
+    await expect(rodar({ fazer: 'animar', descricao: 'x' }, { pedido: 'tira a roupa dela' })).rejects.toThrow(/^Isso eu não/);
+    await expect(rodar({ fazer: 'video' })).rejects.toThrow('Como você quer o vídeo?');
+  });
+  it('sem modelo de vídeo, indica o de vídeo e não usa o de imagem', async () => {
+    const { a, rodar } = montar();
+    expect((await rodar({ fazer: 'video', descricao: 'a boat' })).texto).toMatch(/Nenhum dos modelos que você já baixou faz isso.*FastWan 2\.2 5B, que tem 10,5 GB/);
+    expect(a.pedir).not.toHaveBeenCalled();
+  });
+  it('vídeo na nuvem avisa que são horas e pede confirmação', async () => {
+    const { f } = montar({ nuvem: true, medir: async () => ({ ...VPS, ramMb: 16_384 }), instalados: () => ['wan13'] });
+    expect(await f.exigeSempre!({ fazer: 'video', descricao: 'x' }, configPadrao(), {} as never)).toBeTruthy();
+    expect(await f.detalhe!({ fazer: 'video', descricao: 'x' }, {} as never)).toMatch(/Criar o vídeo com o Wan 2\.1 1\.3B.*horas por vídeo/s);
   });
   it('no computador dele, criar não pede confirmação', async () => { expect(await montar().f.exigeSempre!({ fazer: 'criar', descricao: 'x' }, configPadrao(), {} as never)).toBeNull(); });
   it('recusa antes de pôr na fila', async () => {
@@ -206,6 +240,58 @@ describe('a ferramenta do Estúdio', () => {
     expect(a.usar).toHaveBeenCalledWith('klein4');
   });
   it('do celular não abre nada na tela do computador', async () => { await expect(montar().rodar({ fazer: 'abrir' }, { deLonge: true } as Partial<Contexto>)).rejects.toThrow('tela do computador'); });
+});
+
+describe('vídeo', () => {
+  const tudo = (m: ModeloDeVideo, forma: Forma = 'deitada', origem?: string) => argumentosDoEstudio(pedido({ fazer: origem ? 'animar' : 'video', modelo: m.id, forma, segundos: 5, ...(origem ? { origem } : {}) }), ONDE, true, 7);
+  const de = (a: string[], nome: string) => a[a.indexOf(nome) + 1];
+
+  it('indica o melhor que roda bem, e nenhum quando um vídeo levaria horas', () => {
+    expect(recomendadoDeVideo(RTX)).toBe('fast5');
+    expect(MODELOS_DE_VIDEO.map((m) => cabe(m, RTX))).toEqual(['bem', 'bem', 'devagar', 'devagar']);
+    expect(recomendadoDeVideo({ ...RTX, placaMb: 24_576 })).toBe('wan14');
+    expect(recomendadoDeVideo(VPS)).toBeNull();
+    expect(cabeDito(modeloDeVideo('wan13')!, { ...VPS, ramMb: 16_384 })).toContain('horas');
+  });
+  it('acha o modelo do jeito que a pessoa fala', () => {
+    for (const [dito, id] of [['LTX', 'ltx23'], ['o wan 14b', 'wan14'], ['Wan 2.2 14B', 'wan14'], ['fastwan', 'fast5'], ['wan 2.1', 'wan13'], ['Wan 2.1 1.3B', 'wan13']] as const) expect(acharModeloDeVideo(dito)?.id, dito).toBe(id);
+    for (const t of ['', 'sora', 'flux']) expect(acharModeloDeVideo(t)).toBeUndefined();
+    expect(escolherModeloDeVideo('', 'wan13', ['wan13', 'fast5'], false)?.id).toBe('wan13');
+    expect(escolherModeloDeVideo('', 'wan13', ['wan13', 'fast5'], true)?.id).toBe('fast5');
+    expect(escolherModeloDeVideo('', '', ['klein4'], false)).toBeNull();
+  });
+  it.each(MODELOS_DE_VIDEO.map((m) => [m.nome, m] as const))('%s recebe medidas e quadros que ele aceita, e todos os arquivos', (_n, m) => {
+    for (const forma of ['deitada', 'em_pe', 'quadrada'] as const) { const a = tudo(m, forma); expect([Number(de(a, '-W')) % 32, Number(de(a, '-H')) % 32]).toEqual([0, 0]); }
+    const a = tudo(m), quadros = Number(de(a, '--video-frames'));
+    expect((quadros - 1) % m.salto).toBe(0);
+    expect(quadros / m.fps).toBeCloseTo(5, 0);
+    // Os que entram pelo texto são os "extra". Todos os outros têm de estar na linha de comando.
+    for (const x of m.arquivos.filter((x) => x.papel !== 'extra')) expect(a, x.nome).toContain(`m/${x.nome}`);
+    for (const x of m.arquivos.filter((x) => x.papel === 'extra')) expect(m.liga, x.nome).toContain(x.nome.replace('.safetensors', ''));
+    const notas = de(a, '--sigmas');
+    if (a.includes('--sigmas')) expect(notas!.split(',')).toHaveLength(m.passos + 1);
+    expect(a).not.toContain('-i');
+    if (m.anima) expect(de(tudo(m, 'deitada', 'o.png'), '-i')).toBe('o.png');
+  });
+  it('a pessoa não liga arquivo do disco pelo texto', () => {
+    const m = modeloDeVideo('wan14')!;
+    expect(textoDoVideo(m, 'a boat <lora:../../segredo:1> at sea < LoRa:x')).toBe(`a boat  at sea${m.liga!}`);
+    expect(textoDoVideo(modeloDeVideo('fast5')!, ' a boat ')).toBe('a boat');
+  });
+  it('o vídeo fica do jeito da foto', () => { expect([formaDaFoto(1920, 1080), formaDaFoto(1080, 1920), formaDaFoto(1000, 1100)]).toEqual(['deitada', 'em_pe', 'quadrada']); });
+  it('o andamento conta as duas barras de quem passa duas vezes, e nunca anda para trás', () => {
+    const l = new LeitorDeAndamento(4, 2, 'video'), vistos: number[] = [];
+    for (let n = 0; n < 2; n++) for (let i = 1; i <= 4; i++) { l.ler(`\r |=| ${i}/4 - 30.0s/it - ETA 01:00`); vistos.push(l.agora.feito); }
+    expect([...vistos].sort((a, b) => a - b)).toEqual(vistos);
+    expect(new Set(vistos).size).toBe(8);
+    expect(vistos.at(-1)).toBeLessThan(1);
+  });
+  it('sem IA, "cria um vídeo de" vira vídeo, e não imagem', () => {
+    const r = new Registro(ferramentasDoEstudio({} as Atelie));
+    expect(r.porFrase('cria um vídeo de um Barco na chuva')).toEqual({ acao: 'estudio', args: { fazer: 'video', descricao: 'um Barco na chuva' } });
+    expect(r.porFrase('cria uma imagem de um barco')).toEqual({ acao: 'estudio', args: { descricao: 'um barco' } });
+    expect(r.porFrase('cria um resumo de um livro')).toBeNull();
+  });
 });
 
 it('tamanho e tempo do jeito que se fala', () => {

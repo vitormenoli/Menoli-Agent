@@ -6,11 +6,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, cpus, setPriority, totalmem } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import {
-  argumentosDoEstudio, LeitorDeAndamento, modeloDeImagem, modeloDoEstudio, motivoDaFalha, recusaDoEstudio, TODOS_DO_ESTUDIO,
-  type EstadoDoEstudio, type EstadoDoTrabalho, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio,
+  argumentosDoEstudio, fazVideo, LeitorDeAndamento, modeloDeImagem, modeloDeVideo, modeloDoEstudio, motivoDaFalha, recusaDoEstudio, temPartida, textoDoVideo, TODOS_DO_ESTUDIO,
+  type Criacao, type EstadoDoEstudio, type EstadoDoTrabalho, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio,
 } from '../nucleo/atelie';
 import { nomeDaCaptura } from '../nucleo/captura';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
+import { pedaco } from './midia';
 import { salvarSemSubstituir } from './print';
 import { olharPrograma, type OlhosDoPc } from './voz/estudio';
 import { InstaladorDeVozes, type Modelo } from './voz/modelos';
@@ -28,10 +29,16 @@ const MOTORES: Readonly<Record<string, Modelo>> = {
 const MAX_NA_FILA = 20;
 const MAX_GUARDADOS = 12;
 const MAX_GALERIA = 60;
+const TROCAR_MS = 5 * 60_000;
 const OLHAR_DE_NOVO_MS = 15_000;
-const TIPOS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/;
+const TIPOS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4' };
+const NOSSA = /^Imagem \d{4}-\d{2}-\d{2} .*\.png$/, NOSSO = /^Vídeo \d{4}-\d{2}-\d{2} .*\.mp4$/;
+/** O vídeo que ficou no formato do programa porque nenhuma janela estava aberta para trocar. */
+const CRU = /^Vídeo \d{4}-\d{2}-\d{2} .*\.avi$/;
+const SEM_JANELA = 'Ficou em AVI, porque nenhuma janela minha estava aberta. Abra o Estúdio que eu passo para MP4.', NAO_TROCOU = 'Ficou em AVI, porque não consegui passar para MP4. Abra o Estúdio que eu tento de novo.';
 const FIM_DO_PNG = Buffer.from('IEND');
+/** Pela metade, a tela mostraria uma imagem quebrada. */
+const inteira = (b: Buffer): boolean => (b[0] === 0x89 ? b.subarray(-16).includes(FIM_DO_PNG) : b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(4) + 8 <= b.length);
 
 /** No servidor, o contêiner pode ter um limite menor que a memória da máquina. */
 const memoriaMb = (): number => { const limite = process.constrainedMemory(); return Math.round((limite > 0 && limite < totalmem() ? limite : totalmem()) / 1_048_576); };
@@ -69,12 +76,16 @@ export type AbrirPrograma = (programa: string, args: string[], pasta: string) =>
 export interface OpcoesDoEstudio {
   /** Onde ficam os modelos. */
   pasta(): string;
-  /** Onde as imagens prontas são salvas. */
-  saida(): Promise<string>;
+  /** Onde o que ficou pronto é salvo. */
+  saida(tipo: 'imagem' | 'video'): Promise<string>;
+  /** O vídeo cru do programa vira um MP4. Nulo quando não há nenhuma janela para fazer isso. */
+  emMp4(avi: Buffer, sinal: AbortSignal): Promise<{ pronta: Buffer; mini: string } | null>;
+  /** Depois que o MP4 foi salvo, o arquivo cru não serve para mais nada. */
+  descartar(caminho: string): Promise<void>;
   /** Mudou alguma coisa que a tela mostra. Vem muitas vezes por segundo. */
   mudou(): void;
-  /** Uma imagem nova no disco. */
-  salvou(caminho: string, t: TrabalhoDoEstudio): void;
+  /** Um arquivo novo no disco. `mini`: um quadro do vídeo. */
+  salvou(caminho: string, mini?: string): void;
   /** Ficou pronto, ou parou com erro, sem ninguém esperando a resposta. */
   sozinho(t: TrabalhoDoEstudio, caminhos: string[]): void;
   pc: OlhosDoPc;
@@ -93,10 +104,10 @@ export interface OpcoesDoEstudio {
 
 /** Um pedido que já está na fila. */
 export interface TrabalhoPedido { t: Readonly<TrabalhoDoEstudio>; /** Verdadeiro quando acabou a tempo, com ou sem sucesso. */ esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[] }
-interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; forcar?: true; caminhos: string[]; previa?: string }
+interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; corte: AbortController; forcar?: true; caminhos: string[]; previa?: string }
 const VIVOS: ReadonlySet<EstadoDoTrabalho> = new Set(['fila', 'esperando', 'rodando']);
 
-/** Cria imagens com um modelo que roda nesta máquina, uma de cada vez. */
+/** Cria imagens e vídeos com um modelo que roda nesta máquina, um pedido de cada vez. */
 export class EstudioDoPc {
   readonly existe: boolean;
   readonly instaladores: Readonly<Record<ModeloDoEstudioId, InstaladorDeVozes>>;
@@ -108,8 +119,9 @@ export class EstudioDoPc {
   private fechado = false;
   private relogio: NodeJS.Timeout | undefined;
   private livre = 0;
-  private galeria: Array<{ id: string; nome: string }> = [];
-  /** O endereço sorteado de cada imagem. Sem ele, ninguém abre nada do disco por aqui. */
+  private galeria: Criacao[] = [];
+  private trocando = false;
+  /** O endereço sorteado de cada arquivo. Sem ele, ninguém abre nada do disco por aqui. */
   private readonly enderecos = new Map<string, string>();
   private readonly idDe = new Map<string, string>();
   private tempos: EstadoDoEstudio['tempos'] = {};
@@ -145,7 +157,7 @@ export class EstudioDoPc {
   }
 
   /** A tela abriu: mede a máquina, o disco e o que já foi criado. */
-  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria()]); this.o.mudou(); }
+  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria()]); this.o.mudou(); void this.trocarPendentes(); }
   private async olharDisco(): Promise<void> {
     // A pasta pode ainda não existir. O disco dela, sim.
     for (let p = this.o.pasta(); ; p = dirname(p)) {
@@ -156,9 +168,33 @@ export class EstudioDoPc {
     this.o.mudou();
   }
   private async olharGaleria(): Promise<void> {
-    const pasta = await this.o.saida().catch(() => '');
-    const nomes = pasta ? (await readdir(pasta).catch(() => [])).filter((n) => NOSSA.test(n.normalize('NFC'))) : [];
-    this.galeria = nomes.sort((a, b) => b.localeCompare(a, 'pt-BR', { numeric: true })).slice(0, MAX_GALERIA).map((nome) => ({ id: this.enderecar(join(pasta, nome)), nome }));
+    const da = async (tipo: 'imagem' | 'video', nosso: RegExp): Promise<Array<{ pasta: string; nome: string; tipo: 'imagem' | 'video' }>> => {
+      const pasta = await this.o.saida(tipo).catch(() => '');
+      return pasta ? (await readdir(pasta).catch(() => [])).filter((n) => nosso.test(n.normalize('NFC'))).map((nome) => ({ pasta, nome, tipo })) : [];
+    };
+    /** Sem a primeira palavra, o nome começa pela data. */
+    const data = (nome: string): string => nome.slice(nome.indexOf(' ') + 1);
+    this.galeria = [...await da('imagem', NOSSA), ...await da('video', NOSSO)].sort((a, b) => data(b.nome).localeCompare(data(a.nome), 'pt-BR', { numeric: true })).slice(0, MAX_GALERIA)
+      .map(({ pasta, nome, tipo }) => ({ id: this.enderecar(join(pasta, nome)), nome, ...(tipo === 'video' ? { tipo } : {}) }));
+  }
+  /** Uma janela abriu: o que ficou em AVI vira MP4 agora. */
+  private async trocarPendentes(): Promise<void> {
+    if (this.trocando || this.fechado) return;
+    this.trocando = true;
+    try {
+      const pasta = await this.o.saida('video');
+      let trocou = false;
+      for (const nome of (await readdir(pasta).catch(() => [])).filter((n) => CRU.test(n.normalize('NFC')))) {
+        try {
+          const cru = join(pasta, nome), mp4 = await this.o.emMp4(await readFile(cru), AbortSignal.timeout(TROCAR_MS));
+          if (!mp4 || this.fechado) break;
+          this.o.salvou(await salvarSemSubstituir(pasta, (vez) => `${nome.slice(0, -4)}${vez > 1 ? ` (${vez})` : ''}.mp4`, mp4.pronta), mp4.mini);
+          trocou = true;
+          await this.o.descartar(cru);
+        } catch { /* este continua em AVI, e não segura os outros */ }
+      }
+      if (trocou) { await this.olharGaleria(); this.o.mudou(); }
+    } catch { /* tenta de novo na próxima vez que a tela abrir */ } finally { this.trocando = false; }
   }
   private enderecar(caminho: string): string {
     const tem = this.idDe.get(caminho);
@@ -172,15 +208,15 @@ export class EstudioDoPc {
 
   /** Põe na fila. `colada`: a imagem de partida, quando ela não está em um arquivo. `descrever`: a descrição ainda vai chegar. */
   pedir(p: PedidoDoEstudio, { colada, descrever }: { colada?: Buffer; descrever?: () => Promise<string> } = {}): TrabalhoPedido {
-    if (!this.existe) throw new ErroFerramenta('Ainda não existe um programa de criar imagens para este sistema.');
+    if (!this.existe) throw new ErroFerramenta('O Estúdio ainda não funciona neste sistema.');
     const recusa = recusaDoEstudio(p.fazer, p.titulo, p.descricao);
     if (recusa) throw new ErroFerramenta(recusa);
     if (!this.instaladores[p.modelo].estado().instaladas) throw new ErroFerramenta(`O ${modeloDoEstudio(p.modelo)!.nome} ainda não foi baixado.`);
-    if (this.vivos.filter((v) => VIVOS.has(v.t.estado)).length >= MAX_NA_FILA) throw new ErroFerramenta('A fila do estúdio está cheia. Espere alguma terminar.');
+    if (this.vivos.filter((v) => VIVOS.has(v.t.estado)).length >= MAX_NA_FILA) throw new ErroFerramenta('A fila do Estúdio está cheia. Espere algum pedido terminar.');
     let acabou = (): void => undefined;
     const fim = new Promise<void>((ok) => { acabou = ok; });
-    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], ...(p.daTela ? { daTela: true as const } : {}) };
-    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
+    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], vezes: fazVideo(p.fazer) ? p.segundos ?? 3 : p.quantas, ...(p.daTela ? { daTela: true as const } : {}) };
+    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], corte: new AbortController(), ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
     v.descrever?.catch(() => undefined);
     const velhos = this.vivos.filter((x) => !VIVOS.has(x.t.estado)).slice(-MAX_GUARDADOS);
     this.vivos = [...this.vivos.filter((x) => VIVOS.has(x.t.estado) || velhos.includes(x)), v];
@@ -205,6 +241,7 @@ export class EstudioDoPc {
     const v = this.vivos.find((x) => x.t.id === id);
     if (!v || !VIVOS.has(v.t.estado)) return;
     v.filho?.kill();
+    v.corte.abort();
     this.acabar(v, 'parado', '');
   }
   pararTudo(): number { const vivos = this.vivos.filter((v) => VIVOS.has(v.t.estado)); for (const v of vivos) this.parar(v.t.id); return vivos.length; }
@@ -247,7 +284,7 @@ export class EstudioDoPc {
           return;
         }
         await this.um(v).catch((e: unknown) => {
-          if (!(e instanceof ErroFerramenta)) console.error('[estudio de imagens]', (e as NodeJS.ErrnoException).code ?? (e instanceof Error ? e.name : 'erro'));
+          if (!(e instanceof ErroFerramenta)) console.error('[estudio]', (e as NodeJS.ErrnoException).code ?? (e instanceof Error ? e.name : 'erro'));
           this.acabar(v, 'erro', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'O disco está cheio.' : 'Não consegui criar. Tente de novo.');
         });
       }
@@ -267,29 +304,29 @@ export class EstudioDoPc {
     this.o.mudou();
     if (placa) await this.o.liberar?.(m.placaMb).catch(() => undefined);
     const obra = join(this.o.pasta(), `obra-${v.t.id}`);
-    const previa = join(obra, 'previa.png');
+    const video = modeloDeVideo(v.p.modelo), nomeDaPrevia = video ? 'previa.webp' : 'previa.png';
     try {
       if (!vivo()) return;
       await mkdir(obra, { recursive: true });
-      await writeFile(join(obra, 'descricao.txt'), v.p.descricao);
+      await writeFile(join(obra, 'descricao.txt'), video ? textoDoVideo(video, v.p.descricao) : v.p.descricao);
       const p = { ...v.p };
-      if (p.fazer !== 'criar') {
+      if (temPartida(p.fazer)) {
         const nome = `origem${v.colada ? (v.colada[0] === 0x89 ? '.png' : '.jpg') : extname(p.origem!).toLowerCase()}`;
         if (v.colada) await writeFile(join(obra, nome), v.colada); else await copyFile(p.origem!, join(obra, nome)).catch(() => { throw new ErroFerramenta('A imagem de partida não está mais lá.'); });
         p.origem = nome;
       }
       // Caminhos a partir daqui: um acento no nome da pasta da pessoa não chega ao programa.
-      const args = argumentosDoEstudio(p, { modelo: (nome) => `../modelos/${nome}`, descricao: 'descricao.txt', previa: 'previa.png', saida: p.quantas > 1 ? 'pronta-%d.png' : 'pronta.png' }, placa, randomInt(1, 2 ** 31));
+      const args = argumentosDoEstudio(p, { modelo: (nome) => `../modelos/${nome}`, descricao: 'descricao.txt', previa: nomeDaPrevia, saida: video ? 'pronta.avi' : p.quantas > 1 ? 'pronta-%d.png' : 'pronta.png' }, placa, randomInt(1, 2 ** 31));
       const comeco = Date.now();
-      await this.rodar(v, args, obra, previa);
+      await this.rodar(v, args, obra, join(obra, nomeDaPrevia));
       if (!vivo()) return;
-      await this.guardar(v, obra);
+      const s = Math.max(1, Math.round((Date.now() - comeco) / 1000 / v.t.vezes));
+      const falta = video ? await this.guardarVideo(v, obra) : await this.guardar(v, obra);
       if (!vivo()) return;
-      const s = Math.max(1, Math.round((Date.now() - comeco) / 1000 / v.p.quantas));
       this.tempos = { ...this.tempos, [v.p.modelo]: s };
       await writeFile(this.o.tempos, JSON.stringify(this.tempos)).catch(() => undefined);
       await this.olharGaleria();
-      this.acabar(v, 'pronto', '');
+      this.acabar(v, 'pronto', falta);
     } finally {
       this.o.devolver?.();
       // No Windows, o programa que acabou de fechar ainda segura os arquivos por um instante.
@@ -304,16 +341,15 @@ export class EstudioDoPc {
     v.filho = filho;
     // Abaixo do normal: o resto do computador continua solto enquanto ele desenha.
     if (filho.pid) try { setPriority(filho.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* fica como está */ }
-    const m = modeloDeImagem(v.p.modelo);
-    const leitor = new LeitorDeAndamento(m?.passos ?? 0, v.p.quantas, v.p.fazer === 'aumentar');
+    const video = modeloDeVideo(v.p.modelo);
+    const leitor = video ? new LeitorDeAndamento(video.passos, video.barras, 'video') : new LeitorDeAndamento(modeloDeImagem(v.p.modelo)?.passos ?? 0, v.p.quantas, v.p.fazer === 'aumentar' ? 'aumento' : 'imagem');
     let fim = '', olhando = false;
     const olharPrevia = async (): Promise<void> => {
       if (olhando) return;
       olhando = true;
       const b = await readFile(previa).catch(() => null);
       olhando = false;
-      // Pela metade, a tela mostraria uma imagem quebrada.
-      if (!b?.subarray(-16).includes(FIM_DO_PNG) || v.t.estado !== 'rodando') return;
+      if (!b || !inteira(b) || v.t.estado !== 'rodando') return;
       if (v.t.previa) this.enderecos.delete(v.t.previa);
       v.t.previa = randomBytes(24).toString('base64url');
       this.previas = { id: v.t.previa, dados: b };
@@ -331,7 +367,7 @@ export class EstudioDoPc {
     filho.stdout?.on('data', ouvir);
     filho.stderr?.on('data', ouvir);
     return new Promise((ok, falha) => {
-      filho.once('error', (e) => { console.error('[estudio de imagens]', (e as NodeJS.ErrnoException).code ?? e.name); falha(new ErroFerramenta('O programa que cria imagens não abriu. Apague o modelo e baixe de novo.')); });
+      filho.once('error', (e) => { console.error('[estudio]', (e as NodeJS.ErrnoException).code ?? e.name); falha(new ErroFerramenta('O programa do Estúdio não abriu. Apague o modelo e baixe de novo.')); });
       filho.once('close', (codigo) => {
         delete v.filho;
         if (codigo === 0 || !VIVOS.has(v.t.estado)) return ok();
@@ -343,30 +379,52 @@ export class EstudioDoPc {
   private previas: { id: string; dados: Buffer } | null = null;
 
   /** Leva as prontas para a pasta de imagens da pessoa, sem nunca substituir nada. */
-  private async guardar(v: Vivo, obra: string): Promise<void> {
+  private async guardar(v: Vivo, obra: string): Promise<string> {
     const prontas = (await readdir(obra)).filter((n) => /^pronta.*\.png$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
     if (!prontas.length) throw new ErroFerramenta('O programa terminou sem entregar a imagem. Tente de novo.');
-    const pasta = await this.o.saida(), quando = this.agora();
+    const pasta = await this.o.saida('imagem'), quando = this.agora();
     for (const n of prontas) {
-      const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Imagem', quando, 'png', vez), await readFile(join(obra, n)));
-      v.caminhos.push(caminho);
-      v.t.imagens.push({ id: this.enderecar(caminho), nome: basename(caminho) });
-      this.o.salvou(caminho, v.t);
+      this.pronto(v, await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Imagem', quando, 'png', vez), await readFile(join(obra, n))));
     }
+    return '';
+  }
+  /** O programa entrega os quadros soltos dentro de um AVI, que quase nada abre. A janela passa para MP4. */
+  private async guardarVideo(v: Vivo, obra: string): Promise<string> {
+    const cru = await readFile(join(obra, 'pronta.avi')).catch(() => { throw new ErroFerramenta('O programa terminou sem entregar o vídeo. Tente de novo.'); });
+    Object.assign(v.t, { agora: 'Passando para MP4', feito: 0.98 });
+    this.o.mudou();
+    let falta = SEM_JANELA;
+    const mp4 = await this.o.emMp4(cru, v.corte.signal).catch((e: unknown) => { if (!v.corte.signal.aborted) console.error('[estudio, mp4]', e instanceof ErroFerramenta ? e.message : 'erro'); falta = NAO_TROCOU; return null; });
+    if (v.corte.signal.aborted) return '';
+    const pasta = await this.o.saida('video'), quando = this.agora();
+    this.pronto(v, await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Vídeo', quando, mp4 ? 'mp4' : 'avi', vez), mp4?.pronta ?? cru), { mini: mp4?.mini ?? '' });
+    return mp4 ? '' : falta;
+  }
+  private pronto(v: Vivo, caminho: string, video?: { mini: string }): void {
+    v.caminhos.push(caminho);
+    v.t.imagens.push({ id: this.enderecar(caminho), nome: basename(caminho), ...(video ? { tipo: 'video' as const } : {}) });
+    this.o.salvou(caminho, video?.mini);
   }
 
-  /** Entrega uma imagem pelo endereço sorteado dela. */
+  /** Entrega uma imagem ou um vídeo pelo endereço sorteado dele. O vídeo vai em pedaços, para dar para pular de um ponto a outro. */
   async servir(id: string, req: IncomingMessage, res: ServerResponse, cab: Record<string, string>): Promise<boolean> {
     if (this.previas?.id === id) {
-      res.writeHead(200, { ...cab, 'content-type': 'image/png', 'content-length': this.previas.dados.length, 'cache-control': 'no-store' });
+      res.writeHead(200, { ...cab, 'content-type': this.previas.dados[0] === 0x89 ? 'image/png' : 'image/webp', 'content-length': this.previas.dados.length, 'cache-control': 'no-store' });
       res.end(req.method === 'HEAD' ? undefined : this.previas.dados);
       return true;
     }
     const caminho = this.enderecos.get(id);
     const s = caminho ? await stat(caminho).catch(() => null) : null;
     if (!caminho || !s?.isFile()) return false;
-    res.writeHead(200, { ...cab, 'content-type': TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream', 'content-length': s.size, 'cache-control': 'private, max-age=3600' });
-    if (req.method === 'HEAD') res.end(); else createReadStream(caminho).on('error', () => res.destroy()).pipe(res);
+    const parte = pedaco(req.headers.range, s.size);
+    if (parte === 'fora') { res.writeHead(416, { ...cab, 'content-range': `bytes */${s.size}` }).end(); return true; }
+    const { de, ate } = parte ?? { de: 0, ate: s.size - 1 };
+    res.writeHead(parte ? 206 : 200, { ...cab, 'content-type': TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream', 'accept-ranges': 'bytes', 'content-length': ate - de + 1, 'cache-control': 'private, max-age=3600', ...(parte ? { 'content-range': `bytes ${de}-${ate}/${s.size}` } : {}) });
+    if (req.method === 'HEAD' || !s.size) { res.end(); return true; }
+    const fluxo = createReadStream(caminho, { start: de, end: ate });
+    // Quem pulou para outro ponto do vídeo larga este pedaço no meio: o arquivo não pode ficar aberto.
+    res.on('close', () => fluxo.destroy());
+    fluxo.on('error', () => res.destroy()).pipe(res);
     return true;
   }
 

@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { TODOS_DO_ESTUDIO, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
@@ -51,13 +52,15 @@ afterAll(() => { servidor.closeAllConnections(); servidor.close(); });
 
 describe('a fila do Estúdio', () => {
   let pasta = '', saida = '', anota = '', programas = '', e: EstudioDoPc, env: Record<string, string> = {};
-  const sozinhas: TrabalhoDoEstudio[] = [], liberou: number[] = [];
+  const sozinhas: TrabalhoDoEstudio[] = [], liberou: number[] = [], salvas: Array<[string, string | undefined]> = [];
+  let emMp4: OpcoesDoEstudio['emMp4'] = async () => null;
+  const videos = (): string => join(dirname(saida), 'Vídeos');
   const abrir = (o: Partial<OpcoesDoEstudio> = {}): EstudioDoPc => new EstudioDoPc({
-    pasta: () => pasta, saida: async () => { mkdirSync(saida, { recursive: true }); return saida; }, mudou: () => undefined, salvou: () => undefined, sozinho: (t) => { sozinhas.push({ ...t }); }, pc: { programas: async () => programas, memoriaLivre: async () => '9000' },
+    pasta: () => pasta, saida: async (tipo) => { const p = tipo === 'video' ? videos() : saida; mkdirSync(p, { recursive: true }); return p; }, mudou: () => undefined, salvou: (c, mini) => { salvas.push([basename(c), mini]); }, emMp4: (b, s) => emMp4(b, s), descartar: async (c) => { rmSync(c); }, sozinho: (t) => { sozinhas.push({ ...t }); }, pc: { programas: async () => programas, memoriaLivre: async () => '9000' },
     liberar: async (mb) => { liberou.push(mb); }, nuvem: false, tempos: join(dirname(pasta), 'tempos.json'), medir: async () => RTX, modelos, motor, agora: () => new Date(2027, 0, 1, 5, 30, 7),
     abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde, env: { ...process.env, MOTOR_ANOTA: anota, ...env } }), ...o,
   });
-  beforeEach(() => { pasta = novaPasta(); saida = join(dirname(pasta), 'Imagens'); anota = join(dirname(pasta), 'anota.json'); programas = ''; env = {}; sozinhas.length = 0; liberou.length = 0; instalar(pasta, 'klein4', 'aumentar'); e = abrir(); });
+  beforeEach(() => { pasta = novaPasta(); saida = join(dirname(pasta), 'Imagens'); anota = join(dirname(pasta), 'anota.json'); programas = ''; env = {}; sozinhas.length = 0; liberou.length = 0; salvas.length = 0; emMp4 = async () => null; instalar(pasta, 'klein4', 'aumentar'); e = abrir(); });
   afterEach(async () => { e.fechar(); await vi.waitFor(() => { rmSync(dirname(pasta), { recursive: true, force: true }); }); });
 
   it('cria, salva sem substituir, limpa a obra e guarda quanto levou', async () => {
@@ -161,6 +164,58 @@ describe('a fila do Estúdio', () => {
     expect(sumiu.t.agora).toContain('não está mais lá');
   });
 
+  const deVideo = (p: Partial<PedidoDoEstudio> = {}): PedidoDoEstudio => pedido({ fazer: 'video', modelo: 'fast5', forma: 'deitada', segundos: 3, ...p });
+  const AVI = gunzipSync(readFileSync(join(import.meta.dirname, 'motorFalso.avi.gz')));
+
+  it('vídeo: passa para MP4, mostra uma prévia que se mexe e fica na pasta de vídeos', async () => {
+    instalar(pasta, 'fast5');
+    env = { MOTOR_PASSO_MS: '120' };
+    const chegou: Buffer[] = [];
+    emMp4 = async (avi) => { chegou.push(avi); return { pronta: Buffer.from('mp4'), mini: 'foto' }; };
+    const w = e.pedir(deVideo());
+    await vi.waitFor(() => expect(w.t.previa).toMatch(/^[\w-]{32}$/));
+    expect(await w.esperar(semFim(), 20_000)).toBe(true);
+    expect(w.t).toMatchObject({ estado: 'pronto', agora: '', vezes: 3, imagens: [{ nome: 'Vídeo 2027-01-01 05h30m07.mp4', tipo: 'video' }] });
+    expect(chegou[0]!.equals(AVI)).toBe(true);
+    expect(readdirSync(videos())).toEqual(['Vídeo 2027-01-01 05h30m07.mp4']);
+    expect(salvas).toEqual([['Vídeo 2027-01-01 05h30m07.mp4', 'foto']]);
+    const { args } = JSON.parse(readFileSync(anota, 'utf8')) as { args: string[] };
+    expect(args).toEqual(expect.arrayContaining(['vid_gen', 'previa.webp', 'pronta.avi']));
+    expect(e.estado().galeria).toMatchObject([{ tipo: 'video' }]);
+  });
+
+  it('vídeo sem janela aberta fica em AVI, e vira MP4 quando o Estúdio abre, sem um estragado segurar os outros', async () => {
+    instalar(pasta, 'fast5');
+    const w = e.pedir(deVideo());
+    await w.esperar(semFim(), 20_000);
+    expect(w.t).toMatchObject({ estado: 'pronto', agora: expect.stringContaining('Ficou em AVI') as string, imagens: [{ nome: 'Vídeo 2027-01-01 05h30m07.avi' }] });
+    writeFileSync(join(videos(), 'Vídeo 2026-12-31 05h30m07.avi'), 'estragado');
+    writeFileSync(join(videos(), 'da pessoa.avi'), 'dela');
+    emMp4 = async (avi) => { if (avi.length < 100) throw new Error('x'); return { pronta: Buffer.from('mp4'), mini: 'm' }; };
+    await e.olhar();
+    await vi.waitFor(() => expect(readdirSync(videos()).map((n) => n.normalize('NFC')).sort()).toEqual(['Vídeo 2026-12-31 05h30m07.avi', 'Vídeo 2027-01-01 05h30m07.mp4', 'da pessoa.avi']));
+  });
+
+  it('vídeo que a janela não conseguiu passar não se perde', async () => {
+    instalar(pasta, 'fast5');
+    emMp4 = async () => { throw new Error('codec'); };
+    const w = e.pedir(deVideo());
+    await w.esperar(semFim(), 20_000);
+    expect(w.t.agora).toContain('não consegui passar para MP4');
+    expect(readFileSync(join(videos(), 'Vídeo 2027-01-01 05h30m07.avi')).equals(AVI)).toBe(true);
+  });
+
+  it('parar na hora de passar para MP4 não salva nada', async () => {
+    instalar(pasta, 'fast5');
+    emMp4 = (_b, sinal) => new Promise((_ok, nao) => { sinal.addEventListener('abort', () => nao(new Error('parou'))); });
+    const w = e.pedir(deVideo());
+    await vi.waitFor(() => expect(w.t.agora).toBe('Passando para MP4'), 15_000);
+    e.parar(w.t.id);
+    await vi.waitFor(() => expect(readdirSync(pasta).filter((n) => n.startsWith('obra-'))).toEqual([]));
+    expect(existsSync(videos())).toBe(false);
+    expect(w.t.estado).toBe('parado');
+  });
+
   it('recusa na entrada, e de novo quando a descrição da IA chega', async () => {
     expect(() => e.pedir(pedido({ descricao: 'nude child' }))).toThrow('Isso eu não crio');
     expect(() => e.pedir(pedido({ modelo: 'zimage' }))).toThrow('ainda não foi baixado');
@@ -170,9 +225,9 @@ describe('a fila do Estúdio', () => {
     expect(existsSync(anota)).toBe(false);
   });
 
-  it('a fila tem limite', () => { programas = '"obs64.exe"'; for (let i = 0; i < 20; i++) e.pedir(pedido()); expect(() => e.pedir(pedido())).toThrow('fila do estúdio está cheia'); });
+  it('a fila tem limite', () => { programas = '"obs64.exe"'; for (let i = 0; i < 20; i++) e.pedir(pedido()); expect(() => e.pedir(pedido())).toThrow('fila do Estúdio está cheia'); });
 
-  it('sem programa para este sistema, não promete nada', () => { const x = abrir({ motor: null }); expect(x.existe).toBe(false); expect(x.instalados()).toEqual([]); expect(() => x.pedir(pedido())).toThrow('Ainda não existe'); x.fechar(); });
+  it('sem programa para este sistema, não promete nada', () => { const x = abrir({ motor: null }); expect(x.existe).toBe(false); expect(x.instalados()).toEqual([]); expect(() => x.pedir(pedido())).toThrow('ainda não funciona neste sistema'); x.fechar(); });
 
   it('apagar um modelo deixa o que outro também usa, e não apaga o que está trabalhando', async () => {
     instalar(pasta, 'zimage');
@@ -227,13 +282,21 @@ describe('o Estúdio no aplicativo', () => {
   const de = <T extends DoServidor['tipo']>(t: T) => chegou.filter((m): m is Extract<DoServidor, { tipo: T }> => m.tipo === t);
   const ultimo = () => de('atelie').at(-1)!.atelie;
   const pelaPorta = (caminho: string, cab: Record<string, string> = {}) => fetch(`http://127.0.0.1:${porta}${caminho}`, { headers: cab });
+  /** O que a janela de verdade responde a cada arquivo. Nulo: ela diz que não abriu. */
+  let janela: ((m: Extract<DoServidor, { tipo: 'abrir_midia' }>, cru: Buffer) => { pronta?: Buffer; visto: object } | null) | null = null;
+  const atender = async (m: Extract<DoServidor, { tipo: 'abrir_midia' }>): Promise<void> => {
+    const r = janela?.(m, Buffer.from(await (await pelaPorta(`/midia/${m.id}`)).arrayBuffer()));
+    const postar = (onde: string, body: string | Uint8Array<ArrayBuffer>) => fetch(`http://127.0.0.1:${porta}/api/${onde}/${m.id}`, { method: 'POST', headers: { authorization: 'Bearer t', origin: `http://127.0.0.1:${porta}` }, body });
+    if (r?.pronta) await postar('imagem', new Uint8Array(r.pronta));
+    await postar('midia', JSON.stringify(r?.visto ?? { erro: 'formato' }));
+  };
   const casa = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
 
   beforeAll(async () => {
     base = realpathSync.native(mkdtempSync(join(tmpdir(), 'atelie-app-')));
     mkdirSync(join(base, 'web'));
     writeFileSync(join(base, 'web', 'index.html'), 'oi');
-    instalar(join(base, 'estudio'), 'klein4', 'sd15', 'aumentar');
+    instalar(join(base, 'estudio'), 'klein4', 'sd15', 'aumentar', 'fast5', 'wan13');
     Object.assign(process.env, { HOME: base, USERPROFILE: base });
     const deposito = new DepositoEmArquivo(join(base, 'dados.json'));
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { primeiraVez: false, cerebro: 'comandos', atelie: { modelo: 'klein4' } }); });
@@ -244,7 +307,7 @@ describe('o Estúdio no aplicativo', () => {
     porta = await app.iniciar(0);
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
     // Aqui não tem janela para desenhar a miniatura. Ela diz isso na hora, e a imagem chega sem foto na conversa.
-    ws.on('message', (m) => { const x = JSON.parse(String(m)) as DoServidor; chegou.push(x); if (x.tipo === 'abrir_midia') void fetch(`http://127.0.0.1:${porta}/api/midia/${x.id}`, { method: 'POST', headers: { authorization: 'Bearer t', origin: `http://127.0.0.1:${porta}` }, body: JSON.stringify({ erro: 'formato' }) }); });
+    ws.on('message', (m) => { const x = JSON.parse(String(m)) as DoServidor; chegou.push(x); if (x.tipo === 'abrir_midia') void atender(x); });
     await new Promise<void>((ok, nao) => { ws.on('open', ok); ws.on('error', nao); });
     mandar({ tipo: 'entrar', token: 't' });
     await vi.waitFor(() => expect(de('retrato').length).toBeGreaterThan(0));
@@ -278,7 +341,30 @@ describe('o Estúdio no aplicativo', () => {
     await vi.waitFor(() => expect(de('aviso').at(-1)).toMatchObject({ titulo: 'Criar imagem', texto: 'Escolha a imagem de partida.', tom: 'erro' }));
   });
 
+  it('dá movimento a uma foto: a janela deixa ela do tamanho do vídeo, e passa o resultado para MP4', async () => {
+    const MINI = '/9j/' + 'A'.repeat(60), pedidos: Array<Extract<DoServidor, { tipo: 'abrir_midia' }>> = [];
+    const MP4 = Buffer.from('\0\0\0\x18ftypmp42 o filme');
+    janela = (m, cru) => {
+      pedidos.push(m);
+      const visto = { duracao: 0, largura: 600, altura: 1200, de: 0, ate: 0, imagens: [MINI], falas: [], semSom: '' };
+      if (m.emMp4) { expect(cru.toString('latin1', 0, 4)).toBe('RIFF'); return { pronta: MP4, visto }; }
+      return { visto, ...(m.editar?.formato === 'png' ? { pronta: Buffer.from('\x89PNG\r\n\x1a\n do tamanho certo', 'latin1') } : m.editar ? { pronta: Buffer.from(MINI, 'base64') } : {}) };
+    };
+    const id = ultimo().galeria.find((g) => g.tipo !== 'video')!.id, antes = ultimo().trabalhos.length;
+    mandar({ tipo: 'atelie', fazer: 'criar', pedido: { fazer: 'animar', modelo: 'fast5', descricao: 'pisca', forma: 'deitada', segundos: 3, quantas: 1, caprichar: false, de: id } });
+    await vi.waitFor(() => { expect(ultimo().trabalhos.length).toBe(antes + 1); expect(ultimo().trabalhos.at(-1)!.estado).toBe('pronto'); }, 15_000);
+    const t = ultimo().trabalhos.at(-1)!;
+    expect(t.agora).toBe('');
+    // Foto em pé, vídeo em pé: quem decide é ela, e não o formato que estava marcado.
+    expect(pedidos.find((m) => m.editar?.formato === 'png')!.editar!.mudancas).toEqual([{ o: 'proporcao', l: 480, a: 832 }, { o: 'largura', px: 480 }]);
+    const r = await pelaPorta(`/estudio/${t.imagens[0]!.id}`), parte = await pelaPorta(`/estudio/${t.imagens[0]!.id}`, { range: 'bytes=4-7' });
+    expect([r.headers.get('content-type'), Buffer.from(await r.arrayBuffer()).equals(MP4)]).toEqual(['video/mp4', true]);
+    expect([parte.status, await parte.text()]).toEqual([206, 'ftyp']);
+    janela = null;
+  });
+
   it.each([
+    [{ fazer: 'animar', modelo: 'wan13', descricao: 'x' }, 'não parte de uma foto'], [{ fazer: 'video', modelo: 'fast5', descricao: '' }, 'Escreva como você quer o vídeo.'],
     [{ modelo: 'klein4', descricao: '  ' }, 'Escreva como você quer a imagem.'], [{ modelo: 'qwen21', descricao: 'x' }, 'ainda não foi baixado'],
     [{ fazer: 'mudar', modelo: 'sd15', descricao: 'x' }, 'não muda imagens prontas'], [{ modelo: 'klein4', descricao: 'criança nua' }, 'Isso eu não crio'],
   ])('o que não dá aparece para a pessoa: %j', async (p, texto) => {
@@ -289,7 +375,7 @@ describe('o Estúdio no aplicativo', () => {
   });
 
   it('lixo da tela não derruba nada', async () => {
-    for (const pedido of [null, 7, {}, { fazer: 'apagar' }, { fazer: 'criar', modelo: '__proto__' }, { fazer: 'aumentar', modelo: 'klein4' }]) mandar({ tipo: 'atelie', fazer: 'criar', pedido } as never);
+    for (const pedido of [null, 7, {}, { fazer: 'apagar' }, { fazer: 'criar', modelo: '__proto__' }, { fazer: 'aumentar', modelo: 'klein4' }, { fazer: 'video', modelo: 'klein4', descricao: 'x' }, { fazer: 'criar', modelo: 'fast5', descricao: 'x' }]) mandar({ tipo: 'atelie', fazer: 'criar', pedido } as never);
     for (const fazer of ['baixar', 'remover', 'parar', 'ja', 'tirar']) mandar({ tipo: 'atelie', fazer, id: {}, modelo: 'constructor' } as never);
     const n = de('atelie').length;
     mandar({ tipo: 'atelie', fazer: 'olhar' });
@@ -307,6 +393,15 @@ describe('o Estúdio no aplicativo', () => {
     await vi.waitFor(() => { const c = de('confirmacao').at(-1); if (c) mandar({ tipo: 'confirmar', id: c.pedido.id, aceita: true }); expect(de('resposta').find((m) => m.id === 'p')?.texto).toContain('criei a imagem'); }, 20_000);
     expect(de('retrato').at(-1)!.retrato.atelie!.trabalhos.at(-1)!.titulo).toContain('farol');
     expect(de('confirmacao')).toEqual([]);
+  });
+
+  it('pedindo por texto, o vídeo chega na conversa com um quadro dele', async () => {
+    const MINI = '/9j/' + 'B'.repeat(60);
+    janela = (m) => (m.emMp4 ? { pronta: Buffer.from('\0\0\0\x18ftypmp42'), visto: { duracao: 3, largura: 64, altura: 32, de: 0, ate: 3, imagens: [MINI], falas: [], semSom: '' } } : null);
+    mandar({ tipo: 'falar', id: 'v', texto: 'cria um vídeo de um farol na chuva' });
+    await vi.waitFor(() => expect(de('resposta').find((m) => m.id === 'v')?.texto).toContain('criei um vídeo de 5 segundos'), 20_000);
+    expect(de('fotos').find((m) => m.id === 'v')!.fotos).toMatchObject([{ mini: MINI, video: true, nome: expect.stringMatching(/^Vídeo .*\.mp4$/) as string }]);
+    janela = null;
   });
 
   it('"abre o estúdio" abre a tela', async () => {
