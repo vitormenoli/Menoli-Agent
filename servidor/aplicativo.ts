@@ -83,13 +83,15 @@ import { CuidarDaRonda } from '../nucleo/cuidarDaRonda';
 import { AJUDANTE_DA_RONDA } from '../nucleo/ronda';
 import { ferramentasDePessoas, mexerNasPessoas } from '../nucleo/ferramentas/pessoas';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela, type PartesDasRegras } from '../nucleo/ferramentas/regras';
-import { noSite, recusa, sitesProibidos, type CercasDasRegras } from '../nucleo/regras';
+import { noSite, julgar, recusa, sitesProibidos, type CercasDasRegras } from '../nucleo/regras';
 import { cercasNoDisco } from './cercas';
 import { ferramentasDaRonda } from '../nucleo/ferramentas/ronda';
 import { avisoDeFora, ferramentaDeAdiantar, ferramentaDoQueAconteceu } from '../nucleo/ferramentas/fora';
 import { AJUDANTE_DA_LISTA, LONGE_MS } from '../nucleo/adiantar';
 import { CuidarDaLista } from '../nucleo/cuidarDaLista';
 import { chegou, estaFora, foraParaTela } from '../nucleo/fora';
+import { comEspera, emFolga, esperaDe, type Espera } from '../nucleo/sozinho';
+import { ferramentaDoSozinho } from '../nucleo/ferramentas/sozinho';
 import { ferramentasDePaineis } from '../nucleo/ferramentas/paineis';
 import { abrirPainel, paineisNaTela } from '../nucleo/paineis';
 import { AJUDANTE_DOS_PAINEIS, CuidarDosPaineis } from '../nucleo/cuidarDosPaineis';
@@ -547,7 +549,8 @@ export class Aplicativo {
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
     this.paginas = new PaginasVigiadas({
       armazem: armazemDePaginas(join(o.pastaDados, 'paginas.json')), ligada: () => deposito.ler().config.internet, avisar: (a) => { this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }); this.agendarRetrato(); },
-      ler: async (url, sinal) => { const b = await (o.baixarPagina ?? baixar)(url, sinal, { entrar }), p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); },
+      // A página já vigiada também para quando a pessoa fecha a internet depois.
+      ler: async (url, sinal) => { const f = this.registro.obter('vigiar_pagina'), nunca = f && julgar(deposito.ler().regras, { f, args: {} }, new Date()).find((r) => r.tipo === 'nunca'); if (nunca) throw new ErroFerramenta(recusa(nunca, false)); const b = await (o.baixarPagina ?? baixar)(url, sinal, { entrar }), p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); },
     });
     this.maozinha = new MaozinhaDoPc({
       cfg: () => deposito.ler().config, gravando: () => gravando(deposito.ler()), parar: (texto) => this.assistente.interromper(texto), lembrar: () => void this.naFila(() => this.configurar({ usarTela: true })),
@@ -676,6 +679,7 @@ export class Aplicativo {
       ...ferramentasDePessoas({ deposito, mostrar: (id) => this.emitir({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), pasta: (dita) => lugares.daRegra(dita), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
       ferramentaDoQueAconteceu({ deposito, fontes: () => this.retrato(), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'tarefas' }) }), ferramentaDeAdiantar({ deposito, lista: () => this.lista, mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'tarefas' }) }),
+      ferramentaDoSozinho({ deposito, fontes: () => this.retrato(), espera: () => this.espera(), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'sozinho' }) }),
       ...ferramentasDePaineis({ deposito, mostrar: (painel) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => this.paineis.atualizar(b), paginas: () => paginasNaTela(this.paginas.lista), salvar: (nome, conteudo) => this.emitir({ tipo: 'copia', nome, conteudo }) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
@@ -913,9 +917,9 @@ export class Aplicativo {
     this.relogios.push(
       setInterval(() => { if (alguem()) this.assistente.tique(); }, 1000),
       setInterval(() => { if (alguem()) void this.vigia.tique(); }, 5000),
-      setInterval(() => { if (alguem()) void this.paginas.tique(); }, this.o.olharPaginasMs ?? 20_000),
+      setInterval(() => { if (alguem() && !emFolga(this.o.deposito.ler().sozinho, new Date())) void this.paginas.tique(); }, this.o.olharPaginasMs ?? 20_000),
       setInterval(() => { if (this.clientes.size) void this.mandarPc(); }, 4000),
-      setInterval(() => { if (alguem()) { this.objetivos.tique(); this.ronda.tique(); this.paineis.tique(); this.lista.tique(); } }, 60_000),
+      setInterval(() => { if (alguem() && !this.espera()) { this.objetivos.tique(); this.ronda.tique(); this.paineis.tique(); this.lista.tique(); } }, 60_000),
       setInterval(() => void this.aprendiz.tique(), 1500),
       setInterval(() => void this.gatilhos.tique(), 2000),
       setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
@@ -2028,7 +2032,7 @@ export class Aplicativo {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, pessoas: d.pessoas, regras: regrasNaTela(this.partesDasRegras), vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       historico: true as const,
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos, ...this.ronda.trabalhos, ...this.paineis.trabalhos, ...this.lista.trabalhos] }, paineis: paineisNaTela(d), ronda: { ...d.ronda, andando: this.ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: this.lista.fazendo, fila: this.lista.naFila }, ...foraParaTela(d.presenca), objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos, ...this.ronda.trabalhos, ...this.paineis.trabalhos, ...this.lista.trabalhos] }, paineis: paineisNaTela(d), ronda: { ...d.ronda, andando: this.ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: this.lista.fazendo, fila: this.lista.naFila }, sozinho: comEspera(d.sozinho, this.espera()), ...foraParaTela(d.presenca), objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),
@@ -2087,6 +2091,12 @@ export class Aplicativo {
     const nova = chegou(presenca, agora);
     this.o.deposito.mudar((d) => { d.presenca = vi && nova.desde ? { ...nova, visto: true } : nova; });
     this.agendarRetrato();
+  }
+
+  /** Por que nada começa sozinho agora: a pessoa mandou parar, ou o limite da IA está no fim. */
+  private espera(): Espera | null {
+    const { sozinho, config } = this.o.deposito.ler();
+    return esperaDe(sozinho, this.limites.lista(), { id: config.cerebro, nome: provedorPorId(config.cerebro)?.nome ?? config.cerebro }, new Date());
   }
 
   /** Ninguém está usando este programa nem a máquina para algo que um trabalho sozinho atrapalharia. */

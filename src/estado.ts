@@ -61,7 +61,7 @@ interface Estado {
   previa: Previa | null;
   versaoDaPrevia: number;
   /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
-  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'navegador';
+  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador';
   /** A tarefa da pessoa com o texto que ele adiantou aberto. */
   adiantoAberto: string;
   /** O painel ou o caderno aberto. Vazio: a lista. */

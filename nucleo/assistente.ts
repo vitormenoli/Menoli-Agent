@@ -45,6 +45,7 @@ import { interpretarPessoas, pessoasParaIa } from './pessoas';
 import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
 import { interpretarFora } from './fora';
 import { interpretarAdiantar } from './adiantar';
+import { emFolga, interpretarSozinho } from './sozinho';
 import { interpretarCaderno } from './cadernos';
 import { interpretarPainel } from './paineis';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
@@ -316,6 +317,8 @@ export class Assistente {
     if (regra) return [regra];
     const fora = this.d.registro.obter('o_que_aconteceu') ? interpretarFora(texto) : null, adiantar = this.d.registro.obter('adiantar_tarefa') ? interpretarAdiantar(texto) : null;
     if (fora ?? adiantar) return [(fora ?? adiantar)!];
+    const sozinho = this.d.registro.obter('trabalho_sozinho') ? interpretarSozinho(texto) : null;
+    if (sozinho) return [sozinho];
     if (this.d.registro.obter('caderno')) {
       const { paineis, cadernos } = this.d.deposito.ler(), numeros = interpretarPainel(texto, paineis, cadernos, this.agora()) ?? interpretarCaderno(texto, cadernos);
       if (numeros) return [numeros];
@@ -642,6 +645,7 @@ export class Assistente {
     if (!r?.gatilho || !r.ligada || this.normal || (dados.gravacao && !dados.gravacao.fim)) return true;
     // No jogo, só o que tem a ver com abrir e fechar programas.
     if (this.d.jogando?.() && r.gatilho.tipo !== 'abriu' && r.gatilho.tipo !== 'fechou') return true;
+    if (emFolga(dados.sozinho, this.agora())) return true;
     if (this.turno) return false;
     const { umaVez } = r.gatilho;
     this.d.deposito.mudar((d) => { const x = d.rotinas.find((y) => y.id === id); if (x) x.disparou = this.agora().toISOString(); });
@@ -997,6 +1001,8 @@ export class Assistente {
     for (const r of this.d.deposito.ler().rotinas) {
       const atraso = atrasoDeHoje(r, agora);
       if (atraso === null || atraso < 0) continue;
+      // A pessoa mandou parar: a de hoje passa, sem aviso de que foi pulada.
+      if (emFolga(this.d.deposito.ler().sozinho, agora)) { this.d.deposito.mudar((d) => { const x = d.rotinas.find((y) => y.id === r.id); if (x) x.ultima = diaLocal(agora); }); continue; }
       const perdeu = atraso > ATRASO_DA_ROTINA;
       // Não atropela um pedido em andamento, e no modo sem censura nada começa sozinho.
       if (!perdeu && (this.turno || this.normal)) continue;
