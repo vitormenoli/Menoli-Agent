@@ -75,6 +75,7 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
       };
       /** O que já apareceu como link neste trabalho: abrir é o mesmo que clicar. */
       const vistos = new Set<string>();
+      const negados = new Set<string>();
       let casa = '', leu = ctx.externo === true;
       const olheiro: MexedorDoNavegador = {
         ...mexedor,
@@ -93,7 +94,7 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
         const alvo = mesmoEndereco(url);
         const dito = Object.values(SITES).includes(url) || (alvo !== null && (vistos.has(alvo) || enderecosNoTexto(ctx.pedido).some((e) => mesmoEndereco(e) === alvo))) || soOSite(url, ctx.pedido) || falouDaCasa(url, ctx.pedido) || (casa !== '' && CASA(url) === casa);
         const direto = dito || ctx.total === true || (tudo && !daCasaDaPessoa(new URL(url).hostname) && (!leu || soACasa(url)));
-        if (!direto && !await perguntar({ titulo: 'Abrir este endereço', detalhe: url, motivo: leu ? ENDERECO_ESTRANHO : ENDERECO_ADIVINHADO, botao: 'Abrir' })) return { texto: 'A pessoa não deixou abrir esse endereço. Não tente ele de novo.', erro: true };
+        if (!direto && (negados.has(url) || !await perguntar({ titulo: 'Abrir este endereço', detalhe: url, motivo: leu ? ENDERECO_ESTRANHO : ENDERECO_ADIVINHADO, botao: 'Abrir' }))) { negados.add(url); return { texto: 'A pessoa não deixou abrir esse endereço. Não tente ele de novo.', erro: true }; }
         try { await mexedor.ir(url, outraAba); } catch (e) {
           if (e instanceof ErroDaMao && e.motivo === 'barrado') return { texto: 'Esse endereço não abre aqui.', erro: true };
           throw e;

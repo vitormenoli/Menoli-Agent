@@ -135,6 +135,8 @@ export class Operador {
   private acoes = 0;
   private escreveu = '';
   private ultimas: string[] = [];
+  /** O último cartão em que a pessoa disse não. */
+  private negado: { c: Cuidado; onde: string } | null = null;
   private caiu = 0;
   private readonly uso: Uso = { entrada: 0, saida: 0 };
 
@@ -390,6 +392,7 @@ export class Operador {
         if (e.motivo === 'ocupado') throw e;
         return { texto: RECUSA[e.motivo], erro: true };
       }
+      if (e instanceof Negado) return { texto: e.message, fim: true };
       if (e instanceof Recusado) return { texto: e.message, erro: true };
       throw e;
     }
@@ -426,12 +429,21 @@ export class Operador {
   }
 
   /** Verdadeiro: a pessoa clicou no cartão, então a janela saiu da frente e tudo precisa ser conferido de novo. */
-  private async autorizar(c: Cuidado | null, detalhe: string, janela: JanelaVista): Promise<boolean> {
+  private async autorizar(c: Cuidado | null, detalhe: string, janela: JanelaVista, alvo?: NoPonto['alvo']): Promise<boolean> {
     if (!c || vaiDireto(c, this.t.pedido, this.t.tudo, this.t.total)) return false;
+    const onde = `${c} ${janela.programa} ${normalizar(alvo?.nome ?? '')} ${alvo ? `${Math.round(alvo.area.x)},${Math.round(alvo.area.y)}` : ''}`;
+    // Uma IA teimosa volta ao mesmo botão sem parar, e a pessoa já respondeu.
+    if (alvo && this.negado?.onde === onde) throw new Negado(c);
     this.t.mostrar.jeito('espera', 'Esperando você');
     const ok = await this.t.perguntar({ ...CUIDADOS[c], detalhe: `${detalhe}\nEm: ${curto(janela.titulo, 90) || janela.programa}` });
     this.vivo();
-    if (!ok) throw new Recusado('A pessoa não deixou. Não tente isso de novo: se o objetivo depende disso, chame pronto com conseguiu falso.');
+    if (!ok) {
+      const denovo = this.negado?.c === c;
+      this.negado = { c, onde };
+      if (denovo) throw new Negado(c);
+      throw new Recusado('A pessoa não deixou. Não tente isso de novo: se o objetivo depende disso, chame pronto com conseguiu falso.');
+    }
+    this.negado = null;
     await this.trazer(janela.id);
     await this.t.dormir(150);
     return true;
@@ -447,7 +459,7 @@ export class Operador {
     if (ehCaptcha(...nomes, diz)) throw new Recusado('Isso é um teste para saber se é uma pessoa: só ela resolve. Use pedir_ajuda.');
     const c = jeito === 'direito' ? null : cuidadoCom(nomes, diz, np.janela.titulo);
     const nome = nomes.find(Boolean);
-    if (await this.autorizar(c, `Clicar em ${nome ? `"${curto(nome, 90)}"` : 'um ponto da tela'}${normalizar(diz) === normalizar(nome ?? '') ? '' : `: ${curto(diz, 160)}`}${c === 'enviar' && this.escreveu ? `\nO que eu escrevi: ${curto(this.escreveu, 600)}` : ''}`, np.janela)) {
+    if (await this.autorizar(c, `Clicar em ${nome ? `"${curto(nome, 90)}"` : 'um ponto da tela'}${normalizar(diz) === normalizar(nome ?? '') ? '' : `: ${curto(diz, 160)}`}${c === 'enviar' && this.escreveu ? `\nO que eu escrevi: ${curto(this.escreveu, 600)}` : ''}`, np.janela, np.alvo)) {
       const de = np;
       np = await this.conferir(l.p, l.alvo);
       if (np.janela.id !== de.janela.id || normalizar(np.alvo?.nome ?? '') !== normalizar(de.alvo?.nome ?? '')) throw new ErroDaMao('mudou');
@@ -558,7 +570,7 @@ export class Operador {
     let f = await this.noCampo();
     const c = this.cuidadoDaTecla(tecla, f);
     this.t.contar(`Apertando ${tecla}`);
-    if (await this.autorizar(c, `Apertar ${tecla === 'delete' ? 'Delete' : 'Enter'}${f.padrao || f.alvo?.nome ? ` em "${curto(f.padrao || f.alvo!.nome, 90)}"` : ''}${c === 'enviar' && this.escreveu ? `\nO que eu escrevi: ${curto(this.escreveu, 600)}` : ''}`, f.janela)) {
+    if (await this.autorizar(c, `Apertar ${tecla === 'delete' ? 'Delete' : 'Enter'}${f.padrao || f.alvo?.nome ? ` em "${curto(f.padrao || f.alvo!.nome, 90)}"` : ''}${c === 'enviar' && this.escreveu ? `\nO que eu escrevi: ${curto(this.escreveu, 600)}` : ''}`, f.janela, f.alvo)) {
       const de = f;
       f = await this.noCampo();
       if (f.janela.id !== de.janela.id || (f.alvo?.nome ?? '') !== (de.alvo?.nome ?? '')) throw new ErroDaMao('mudou');
@@ -626,3 +638,8 @@ export class Operador {
 
 /** A ação não foi feita, e a IA pode tentar outro caminho. */
 class Recusado extends Error {}
+
+/** A pessoa já disse não para isto, e a IA insistiu: o trabalho acaba. */
+class Negado extends Recusado {
+  constructor(c: Cuidado) { super(`Parei aqui, sem o seu sim no cartão "${CUIDADOS[c].titulo}".`); }
+}

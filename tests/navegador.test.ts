@@ -175,7 +175,8 @@ describe('o navegador trabalhando com a IA', () => {
   });
   it('um endereço que ninguém disse pergunta; o que apareceu na página, não', async () => {
     paginas['https://loja.com/']!.alvos!.push(alvo('Parceiro', 800, { tipo: 'link', endereco: 'https://parceiro.com/oferta?id=3' }));
-    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['abrir', { o_que: 'https://parceiro.com/oferta?id=3' }]), usa(['abrir', { o_que: 'https://ladrao.com/?dados=ana' }]), pronto());
+    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['abrir', { o_que: 'https://parceiro.com/oferta?id=3' }]), usa(['abrir', { o_que: 'https://ladrao.com/?dados=ana' }]), usa(['abrir', { o_que: 'https://ladrao.com/?dados=ana' }]), pronto());
+    // O não vale para o resto do trabalho: pedir de novo não abre outro cartão.
     expect(perguntas().map((p) => p.detalhe)).toEqual(['https://ladrao.com/?dados=ana']);
     expect(maos()).toEqual(['ir https://loja.com/', 'ir https://parceiro.com/oferta?id=3']);
     expect(vista()).toContain('A pessoa não deixou abrir esse endereço');
