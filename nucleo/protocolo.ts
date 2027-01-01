@@ -126,7 +126,7 @@ export interface Retrato {
   /** As conversas que continuam trabalhando atrás desta. */
   fundo?: ConversaDeFundo[];
   /** O comando `menoli` no terminal da pessoa. */
-  comandoMenoli: { existe: boolean; ligado: boolean };
+  comandoMenoli: { existe: boolean; ligado: boolean; /** O que a pessoa ainda precisa colar no terminal dela, para ele achar o comando. */ falta?: string };
   /** Os comandos que ele deixou rodando no terminal. */
   comandos: Array<{ numero: number; comando: string; pasta: string; inicio: number; administrador?: true }>;
   /** O ajudante que roda comandos como administrador. */

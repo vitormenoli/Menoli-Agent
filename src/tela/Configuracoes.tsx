@@ -27,6 +27,7 @@ import { Equipe } from './Equipe';
 import { Habilidades } from './Habilidades';
 import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
+import { Bloco } from './Texto';
 import { Campo, Chave, Escolha, Janela, Lista, Medidor, megas, Texto } from './Pecas';
 import { AtalhosDoTeclado } from './Teclas';
 import { EsteCelular, VozDoCelular } from './EsteCelular';
@@ -645,7 +646,9 @@ function ComandoNoTerminal() {
   return (
     <div className="campo"><span>Menoli no terminal</span>
       <Chave nome="Usar o comando menoli" ligada={c.ligado} aoMudar={(ligar) => enviar({ tipo: 'comando_menoli', ligar })} />
-      <small>Abra um terminal em qualquer pasta e escreva <code>menoli</code> para conversar, ou <code>menoli "faz tal coisa"</code> para um pedido só. Eu trabalho na pasta em que você está, com as mesmas permissões daqui, e este aplicativo precisa estar aberto. Muda só o PATH da sua conta, e desligar tira.</small></div>
+      <small>Abra um terminal em qualquer pasta e escreva <code>menoli</code> para conversar, ou <code>menoli "faz tal coisa"</code> para um pedido só. Eu trabalho na pasta em que você está, com as mesmas permissões daqui, e este aplicativo precisa estar aberto. Muda só a sua conta, e desligar tira.</small>
+      {c.falta && <><p className="alerta">O seu terminal ainda não olha a pasta do comando. Cole esta linha nele uma vez e abra outro terminal:</p><Bloco texto={c.falta} /></>}
+    </div>
   );
 }
 

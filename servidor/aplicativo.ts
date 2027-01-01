@@ -137,6 +137,7 @@ import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, voze
 import { VozDoDono } from './voz/dono';
 import { Administrador } from './administrador';
 import type { ComandoNoPc } from './comandoNoPc';
+import type { ComandoNoUnix } from './comandoNoUnix';
 import { Terminais } from './linhaDeComando';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
 import { MAX_FOLHAS } from '../nucleo/midia';
@@ -178,7 +179,7 @@ export interface Opcoes {
   /** Só os testes trocam, para o Windows não mostrar o aviso. */
   administrador?: Administrador;
   /** Põe e tira o comando `menoli` do terminal da pessoa. */
-  comando?: ComandoNoPc;
+  comando?: ComandoNoPc | ComandoNoUnix;
   /** Trocado nos testes, que rodam sem os modelos de voz. */
   trabalhadorDeVoz?: URL;
   /** Trocado nos testes: há um jogo em tela cheia agora? */
@@ -1528,10 +1529,10 @@ export class Aplicativo {
         if (typeof m.ligar !== 'boolean' || !this.o.comando) return;
         try {
           await this.o.comando.mudar(m.ligar);
-          responder({ tipo: 'aviso', titulo: 'Comando menoli', texto: m.ligar ? 'Pronto. Abra um terminal novo e escreva menoli.' : 'Tirei o comando do terminal.', falar: false, tom: 'ok' });
+          responder({ tipo: 'aviso', titulo: 'Comando menoli', texto: !m.ligar ? 'Tirei o comando do terminal.' : this.faltaNoTerminal() ? 'Falta um passo: cole no terminal a linha que apareceu embaixo da chave.' : 'Pronto. Abra um terminal novo e escreva menoli.', falar: false, tom: 'ok' });
         } catch (e) {
           console.error('[comando]', semConversa(e));
-          responder({ tipo: 'aviso', titulo: 'Comando menoli', texto: 'Não consegui mudar o PATH da sua conta. Nada mais foi mexido.', falar: false, tom: 'erro' });
+          responder({ tipo: 'aviso', titulo: 'Comando menoli', texto: e instanceof ErroFerramenta ? e.message : process.platform === 'win32' ? 'Não consegui mudar o PATH da sua conta. Nada mais foi mexido.' : 'Não consegui criar o comando em ~/.local/bin. Nada mais foi mexido.', falar: false, tom: 'erro' });
         }
         return this.agendarRetrato();
       case 'agente': {
@@ -1668,6 +1669,8 @@ export class Aplicativo {
     }
   }
 
+  private faltaNoTerminal(): string { const c = this.o.comando; return c && 'falta' in c ? c.falta : ''; }
+
   private async configurar(cru: unknown, noPedido = false): Promise<void> {
     const { deposito, cofre } = this.o;
     const antes = deposito.ler().config;
@@ -1718,7 +1721,7 @@ export class Aplicativo {
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, config: d.config, desenhos: d.desenhos,
       tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
-      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
+      atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: this.equipe.trabalhos }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}) })),
       provedores: CATALOGO.map((p) => ({
         ...p, url: d.config.provedores[p.id]?.url || p.url, modelo: d.config.provedores[p.id]?.modelo ?? '',
         temChave: Boolean(this.o.cofre.obter(p.id, d.config.provedores[p.id]?.url || p.url)), chaveDoAmbiente: this.o.cofre.doAmbiente(p.id, d.config.provedores[p.id]?.url || p.url),

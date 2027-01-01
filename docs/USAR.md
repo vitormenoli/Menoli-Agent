@@ -511,7 +511,7 @@ Um comando para sozinho em 2 minutos, ou no prazo que a IA pedir, até 10 minuto
 
 ### O comando menoli
 
-No Windows, dá para usar o Menoli direto do terminal. Ligue em **Configurações > Arquivos e agentes > Usar o comando menoli** e abra um terminal novo.
+Dá para usar o Menoli direto do terminal, no Windows, no Mac e no Linux. Ligue em **Configurações > Arquivos e agentes > Usar o comando menoli** e abra um terminal novo. No Mac e no Linux, se o terminal ainda não achar o comando, a tela mostra uma linha para você colar nele uma vez.
 
 | Comando | O que faz |
 | --- | --- |
@@ -544,7 +544,7 @@ O pedido usa a IA que está em uso no aplicativo, ou a de `--modelo`, com o limi
 
 **Permissões.** As mesmas da janela. O que ela pergunta em um cartão, o terminal pergunta em uma linha: `s` autoriza, `t` vale também para as próximas vezes quando ela oferecer, e Enter sozinho é não. Em um script, ou com a saída indo para um arquivo, não há quem responda, então a resposta é sempre não. O cartão de um agente aparece na janela do Menoli.
 
-**Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Mac e Linux ainda não têm o comando. Desligar a chave tira o comando do PATH da sua conta.
+**Limites.** No PowerShell 5, os acentos do texto que vem por `|` podem se perder: é ele que troca. No Git Bash, escreva `menoli.cmd`. Desligar a chave tira o comando do PATH da sua conta.
 
 ### Seus agentes
 

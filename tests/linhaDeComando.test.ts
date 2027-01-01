@@ -13,6 +13,7 @@ import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
 import { ComandoNoPc } from '../servidor/comandoNoPc';
+import { ComandoNoUnix, comoPorNoPath } from '../servidor/comandoNoUnix';
 import { PcDeVerdade } from '../servidor/ferramentas/computador';
 
 class PcFalso extends PcDeVerdade {
@@ -374,4 +375,45 @@ describe.runIf(process.platform === 'win32')('o comando no PATH da conta', () =>
     expect(path()).toEqual(['REG_EXPAND_SZ', '%USERPROFILE%\\bin;C:\\Outro Programa']);
     expect(existsSync(join(dados, 'bin', 'menoli.cmd'))).toBe(false);
   }, 30_000);
+});
+
+describe.runIf(process.platform !== 'win32')('o comando no Mac e no Linux', () => {
+  const casa = mkdtempSync(join(tmpdir(), "menoli d'ávila-"));
+  const arquivo = join(casa, '.local', 'bin', 'menoli');
+  afterAll(() => rmSync(casa, { recursive: true, force: true }));
+  const cli = join(casa, 'cli de teste.cjs');
+  const novo = (programa = process.execPath) => new ComandoNoUnix({ pastaDados: join(casa, 'dados'), programa, cli, casa, shell: '/bin/sh', mac: false });
+
+  it('chama o aplicativo com o que a pessoa escreveu, e sai sem deixar rastro', async () => {
+    writeFileSync(cli, 'console.log(JSON.stringify([process.env.MENOLI_DADOS, process.env.ELECTRON_RUN_AS_NODE, ...process.argv.slice(2)]));process.exit(3)');
+    const c = novo();
+    expect(c.ligado).toBe(false);
+    c.ajustar();
+    expect(existsSync(arquivo)).toBe(false);
+    await c.mudar(true);
+    let saiu = '';
+    try { execFileSync(arquivo, ['faz "isso" $HOME', "d'água", '-'], { encoding: 'utf8' }); } catch (e) { saiu = (e as { stdout: string }).stdout; expect((e as { status: number }).status).toBe(3); }
+    expect(JSON.parse(saiu)).toEqual([join(casa, 'dados'), '1', 'faz "isso" $HOME', "d'água", '-']);
+    // O teste não mexe no PATH de ninguém, então o terminal não acha.
+    expect(c.falta).toBe(comoPorNoPath('/bin/sh', false));
+    const depois = novo('/nao/existe/menoli');
+    expect(depois.ligado).toBe(true);
+    depois.ajustar();
+    expect(() => execFileSync(arquivo, { stdio: 'pipe' })).toThrow('não está aberto');
+    expect(new ComandoNoUnix({ pastaDados: join(casa, 'outros-dados'), programa: 'x', cli, casa }).ligado).toBe(false);
+    await depois.mudar(false);
+    expect(existsSync(arquivo)).toBe(false);
+  }, 30_000);
+  it('não mexe no programa de outra pessoa com o mesmo nome', async () => {
+    writeFileSync(arquivo, '#!/bin/sh\necho meu\n');
+    await expect(novo().mudar(true)).rejects.toThrow('Já existe outro programa');
+    await expect(novo().mudar(false)).rejects.toThrow('Já existe outro programa');
+    expect(readFileSync(arquivo, 'utf8')).toContain('echo meu');
+  });
+  it('a linha para colar combina com o terminal da pessoa', () => {
+    expect(comoPorNoPath('/bin/zsh', true)).toContain('~/.zshrc');
+    expect(comoPorNoPath('/bin/bash', true)).toContain('~/.bash_profile');
+    expect(comoPorNoPath('/usr/bin/bash', false)).toContain('~/.bashrc');
+    expect(comoPorNoPath('/usr/bin/fish', false)).toBe('fish_add_path ~/.local/bin');
+  });
 });
