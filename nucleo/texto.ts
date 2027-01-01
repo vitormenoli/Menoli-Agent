@@ -96,6 +96,8 @@ function nomeParecido(texto: string, nome: string, grafias: readonly string[]): 
     if (curto) return false;
     const d = diferencaDeSom(inteiro, alvo);
     if (d === 0) return true;
+    // De 350 mil palavras em português, só esta soa como Menoli e cai no fim de um pedido: "deixa as letras menores".
+    if (inteiro === 'menores') return false;
     const pista = () => CHAMADO.test(normalizar(texto).slice(partes[ate - 1]!.fim));
     if (ate - de === 1) return d < 0.5 || (d < 1 && pista());
     // "Menor e mais barato" não chama; "Menor e, abre o Chrome" chama.

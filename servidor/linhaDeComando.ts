@@ -2,10 +2,10 @@ import type { WebSocket } from 'ws';
 import type { Agentes } from '../nucleo/agentes';
 import { conferirAnexos, MAX_ESCRITO } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
-import type { Conversas, ConversaGuardada } from '../nucleo/conversas';
+import { emTexto, nomeDeArquivo, type Conversas, type ConversaGuardada } from '../nucleo/conversas';
 import { semConversa } from '../nucleo/erro';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import type { Continua, DoTerminal, ParaTerminal } from '../nucleo/linhaDeComando';
+import type { Continua, DoTerminal, ParaTerminal, Quadro } from '../nucleo/linhaDeComando';
 import type { DoServidor } from '../nucleo/protocolo';
 import { acharIa, acharNela, type IaPronta, type QualIa } from '../nucleo/qualIa';
 import { tokenCerto } from './seguranca';
@@ -41,6 +41,8 @@ export interface PartesDosTerminais {
   /** Olha de novo os comandos que estas pastas trazem. */
   comandos(pastas: string[]): Promise<NonNullable<Extract<ParaTerminal, { tipo: 'pronto' }>['barras']>>;
   quem(ia: QualIa | undefined): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
+  quadro(qual: Quadro, t: { busca: string; ia: QualIa | undefined; pasta: string; temporaria: boolean }): string;
+  copiar(texto: string): Promise<void>;
   /** Confere se a pasta existe. */
   pasta(dita: string): Promise<string>;
   /** Motivo para não atender agora, como o modo sem censura ligado. */
@@ -185,6 +187,16 @@ export class Terminais {
         const modelos = await this.p.modelos(ia.id);
         if (m.modelo === undefined) return mandar({ tipo: 'modelos_da_ia', ia, modelos });
         return m.modelo === '' || modelos.includes(m.modelo) ? trocar({ cerebro: ia.id, modelo: m.modelo }) : mandar({ tipo: 'trocou_ia', texto: `${ia.nome} não tem esse modelo.` });
+      }
+      if (m.tipo === 'mostrar') return mandar({ tipo: 'mostrou', texto: this.p.quadro(m.quadro, { busca: typeof m.busca === 'string' ? m.busca.slice(0, 200) : '', ia: this.escolhas.get(s), pasta: this.historicos.get(s)!.pasta, temporaria: a.temporaria }) });
+      if (m.tipo === 'copiar') {
+        const ultima = this.historicos.get(s)!.conversas.aberta?.falas.findLast((f) => f.de !== 'voce');
+        if (!ultima) return mandar({ tipo: 'mostrou', texto: 'Ainda não respondi nada nesta conversa.' });
+        return mandar({ tipo: 'mostrou', texto: await this.p.copiar(ultima.texto).then(() => 'Copiei a última resposta.', () => 'Não consegui copiar agora. Tente de novo.') });
+      }
+      if (m.tipo === 'inteira') {
+        const c = this.historicos.get(s)!.conversas.aberta;
+        return mandar({ tipo: 'inteira', arquivo: c ? `${nomeDeArquivo(c.titulo)}.md` : '', texto: c?.falas.length ? emTexto(c, this.p.quem(undefined).nome) : '' });
       }
       if (m.tipo === 'agentes') {
         const { trabalhos, lista } = this.p.agentes();

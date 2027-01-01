@@ -1,6 +1,7 @@
 import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { BARRA_VAZIA, lerEstadoDaBarra, lerPedidoDaBarra, lugarDaBarra, type EstadoDaBarra } from '../nucleo/barra';
+import { JANELINHAS } from './janelinhas';
 
 interface Fontes {
   raiz: string;
@@ -95,7 +96,7 @@ export class Barra {
       width: 680, height: 90, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, movable: true, maximizable: false, minimizable: false, fullscreenable: false,
       skipTaskbar: true, alwaysOnTop: true, title: 'Barra rápida do Menoli',
       ...(process.platform === 'win32' ? { type: 'toolbar' } : process.platform === 'darwin' ? { type: 'panel' } : {}),
-      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteBarra.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
+      webPreferences: { preload: join(this.f.raiz, 'dist-app', 'ponteBarra.cjs'), partition: JANELINHAS, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
     });
     this.j = j;
     this.pronta = false;

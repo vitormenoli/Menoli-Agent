@@ -24,7 +24,15 @@ export type DoTerminal =
   | { tipo: 'voltar'; id?: string; desfazer?: true }
   /** Sem nada, as IAs prontas. Com `ia`, os modelos dela. Com `modelo`, ou com um nome em `dito`, troca só neste terminal. */
   | { tipo: 'modelo'; dito?: string; ia?: string; modelo?: string }
-  | { tipo: 'agentes' };
+  | { tipo: 'agentes' }
+  /** Um quadro pronto, sem gastar nada da IA. `busca` só vale para a memória. */
+  | { tipo: 'mostrar'; quadro: Quadro; busca?: string }
+  /** A última resposta vai para a área de transferência. */
+  | { tipo: 'copiar' }
+  /** A conversa em texto, para o terminal salvar em um arquivo. */
+  | { tipo: 'inteira' };
+
+export type Quadro = 'permissoes' | 'conectores' | 'memoria' | 'ajustes' | 'estado';
 
 /** O resumo do que um pedido mudou em um arquivo. */
 export type ArquivoMudado = Pick<Diferenca, 'caminho' | 'mais' | 'menos' | 'novo'>;
@@ -35,12 +43,12 @@ export interface Continua { titulo: string; ultima: string }
 export interface AgenteNoTerminal { nome: string; faz: string; estado: TrabalhoDeAgente['estado'] | ''; andamento: string; pedido: string }
 /** Um pedido desta conversa. `desfaz`: dá para desfazer algo que ele fez. */
 export interface PedidoFeito { id: string; texto: string; desfaz?: true }
-export type ParaTerminal = DoServidor | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
+export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /** Vazio quando ninguém disse nada ainda. */ { tipo: 'inteira'; arquivo: string; texto: string } | { tipo: 'ias'; agora: string; ias: IaPronta[] } | { tipo: 'modelos_da_ia'; ia: IaPronta; modelos: string[] } | { tipo: 'trocou_ia'; texto: string } | /** Do mais novo para o mais antigo. */ { tipo: 'pedidos'; pedidos: PedidoFeito[] } | /** `pedido` é o que saiu da conversa, para a pessoa copiar. */ { tipo: 'voltou'; texto: string; pedido?: string } | /** Vem antes da resposta, e só quando algum arquivo de texto mudou. */ { tipo: 'mudou'; id: string; arquivos: ArquivoMudado[] } | { tipo: 'pronto'; nome: string; ia: string; /** Os comandos que os conectores trazem. `falta`: precisa de algo escrito junto. */ barras?: Array<{ barra: string; faz: string; falta: boolean }>; projeto?: string; /** A pasta tem instruções que ninguém mandou seguir ainda. */ guia?: string; /** Nulo quando não tinha conversa para continuar. */ continua?: Continua | null } | { tipo: 'achadas'; conversas: ResumoDeConversa[]; /** São todas, e não só as desta pasta. */ todas?: true } | { tipo: 'aberta'; continua: Continua | null } | { tipo: 'projeto'; texto: string } | { tipo: 'recusado'; porque: string } | { tipo: 'agentes'; agentes: AgenteNoTerminal[] };
 
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
 /** O que o Tab completa depois da barra. */
-export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pesquisar', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'ajuda', 'sair'] as const;
+export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pesquisar', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
@@ -71,6 +79,8 @@ Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc p
 /voltar mostra os seus pedidos e volta para antes do que você escolher, com ou sem o que eu mudei depois. A conversa inteira continua no histórico.
 /modelo mostra as IAs prontas e troca só neste terminal: "/modelo opus", "/modelo ollama" ou "/modelo padrão" para voltar à do aplicativo.
 /uso mostra quanto desta conversa já foi usado e o que ela gastou. /compactar resume o começo dela, para responder mais rápido.
+/permissoes, /conectores, /memoria, /ajustes e /estado mostram como está, sem gastar nada. "/memoria café" procura. Para mudar, é só pedir.
+/copiar leva a última resposta para a área de transferência. /salvar grava a conversa nesta pasta, e aceita o nome: /salvar reunião.md.
 !comando roda aqui mesmo, sem passar por mim, como em: !npm test. Eu leio o que apareceu no seu próximo pedido.
 /projeto faz desta pasta um projeto: as conversas dela ficam juntas, e eu sigo o AGENTS.md ou o CLAUDE.md dela.`;
 
@@ -121,6 +131,17 @@ export function buscaDeConversas(linha: string): { busca?: string; todas?: true 
   if (!m) return null;
   const busca = m[1]?.trim() ?? '';
   return !busca ? {} : /^(?:todas|tudo)$/.test(normalizar(busca)) ? { todas: true } : { busca: busca.slice(0, 200) };
+}
+
+/** "/permissões", "/memoria café". Nulo quando não é um destes. */
+export function pedidoDeQuadro(linha: string): { quadro: Quadro; busca?: string } | null {
+  const m = /^\/(permiss(?:ao|ão|oes|ões)|permissions|conector(?:es)?|mcp|mem[oó]ria|memory|ajustes?|configura(?:cao|ção|coes|ções)|config|estado|status)(?:\s+(.+))?$/i.exec(linha.trim());
+  if (!m) return null;
+  const qual = m[1]!.toLowerCase();
+  const quadro: Quadro = /^perm/.test(qual) ? 'permissoes' : /^(?:conec|mcp)/.test(qual) ? 'conectores' : /^mem/.test(qual) ? 'memoria' : /^(?:estado|status)/.test(qual) ? 'estado' : 'ajustes';
+  const busca = m[2]?.trim().slice(0, 200);
+  // Com algo junto, só a memória sabe procurar. O resto é um pedido.
+  return busca && quadro !== 'memoria' ? null : { quadro, ...(busca ? { busca } : {}) };
 }
 
 /** Quantas palavras o nome de um arquivo pode ter. */

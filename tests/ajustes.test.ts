@@ -23,6 +23,7 @@ describe('entende o pedido sem IA', () => {
     ['ajusta sua voz', 'ver_ajustes'], ['quais vozes você tem?', 'ver_ajustes'], ['o que você consegue mudar?', 'ver_ajustes'], ['toca a prévia da voz homem calmo', 'ouvir_previa'], ['toca as prévias das vozes', 'ouvir_previa'],
     ['tira o apertar pra falar', 'escuta'], ['para de me ouvir', 'mutar'], ['para de me ouvir um pouco', 'mutar'], ['muta o microfone', 'mutar'], ['Mutar o mic', 'mutar'], ['me muta', 'mutar'], ['coloca o microfone no mudo', 'mutar'], ['tira o microfone do mudo', 'mutar'], ['silencia meu microfone', 'mutar'], ['desmuta o microfone', 'mutar'], ['liga o microfone', 'mutar'], ['só me ouve quando eu apertar', 'escuta'], ['me ouve sempre', 'escuta'], ['desliga o microfone', 'mutar'], ['usa o microfone fifine', 'microfone'],
     ['só para se eu falar seu nome', 'interromper'], ['para com qualquer fala', 'interromper'], ['muda seu nome para Jorge', 'nome'], ['quero te chamar de Bia', 'nome'], ['aprende a ouvir o seu nome', 'ensinar_nome'],
+    ['aumenta a letra da tela', 'letra'], ['diminui um pouco as letras do app', 'letra'], ['deixa a letra maior aqui', 'letra'], ['as letras da tela maiores', 'letra'], ['letra do app em 125%', 'letra'], ['coloca a letra da tela no normal', 'letra'], ['aumenta o tamanho da letra do Menoli', 'letra'],
     ['muda a cor para azul', 'cor'], ['fica roxo', 'cor'], ['fica maior', 'tamanho'], ['aumenta o núcleo', 'tamanho'], ['aumenta um pouco o brilho', 'brilho'], ['diminui o seu brilho', 'brilho'], ['menos brilho', 'brilho'], ['coloca o brilho em 50%', 'brilho'], ['o brilho tá muito forte', 'brilho'], ['brilha menos', 'brilho'], ['brilho normal', 'brilho'], ['usa o Ollama', 'cerebro'], ['usa o OpenRouter', 'cerebro'], ['usa a NVIDIA', 'cerebro'], ['usa o microfone da webcam', 'microfone'], ['muda a sua voz para a mulher animada', 'voz'], ['troca a IA para o Claude Code', 'cerebro'], ['muda o modelo para sonnet', 'modelo'],
     ['abre junto com o Windows', 'iniciar_com_o_sistema'], ['para de abrir com o Windows', 'iniciar_com_o_sistema'], ['para de citar seu criador', 'citar_criador'], ['volta como estava', 'desfazer'], ['quem te criou?', 'quem_me_criou'],
     ['volta como tava', 'desfazer'], ['coloca a voz grossa', 'tom'], ['troca pra voz mais grossa', 'tom'], ['fala mais grosso', 'tom'], ['fala mais fino', 'tom'], ['abaixa um pouco', 'volume'], ['aumenta um pouco', 'volume'],
@@ -37,6 +38,7 @@ describe('entende o pedido sem IA', () => {
   ])('%s', (frase, acao) => expect(lido(frase)).toBe(acao));
 
   it.each([
+    ['aumenta a letra', null], ['letra maior', null], ['aumenta a letra do título', null], ['deixa a letra do site maior', null], ['aumenta a letra da tela do celular dele', null],
     ['aumenta o volume do computador', null], ['abaixa o volume do YouTube', null], ['coloca a voz do vídeo no final', null], ['usa o Claude para revisar o projeto inteiro', null], ['qual a cor do céu', null], ['seu nome é qual?', null],
     ['cria uma tarefa de mudar a cor do site', 'criar_tarefa'], ['anota que a voz ficou boa', 'anotar'], ['abre o Windows Media Player', 'abrir_programa'], ['me lembra de aumentar o volume às 15h', 'criar_lembrete'], ['para', null],
     ['não preciso falar com você agora', null], ['eu não quero falar disso', null], ['corta o vídeo no meio', null], ['espera um pouco', null],
@@ -315,6 +317,14 @@ describe('muda e desfaz', () => {
     expect(saidas).toContainEqual({ tipo: 'mini', pedido: 'sumir' });
     aparelhos.noAplicativo = false;
     expect(await falar('modo mini')).toMatch(/aplicativo instalado/);
+  });
+  it('a letra do aplicativo muda falando, e volta', async () => {
+    const pedidos: Array<[string, number]> = [['aumenta a letra da tela', 1.1], ['as letras da tela maiores', 1.2], ['deixa as letras do app menores', 1.1], ['letra do app em 140%', 1.4], ['letra da tela no máximo', 1.6], ['aumenta a letra da tela', 1.6], ['letra da tela normal', 1]];
+    for (const [f, quanto] of pedidos) { const dito = await falar(f); expect([cfg().letra, dito], f).toEqual([quanto, expect.any(String)]); }
+    await falar('aumenta a letra aqui'); await falar('volta como estava');
+    expect(cfg().letra).toBe(1);
+    aparelhos.noAplicativo = false;
+    expect(await falar('aumenta a letra da tela')).toMatch(/Ctrl e \+/);
   });
   it('iniciar com o sistema só no aplicativo', async () => {
     await falar('abre junto com o Windows');
