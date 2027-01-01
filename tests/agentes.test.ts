@@ -317,17 +317,38 @@ describe('pela conversa e pelos cliques', () => {
     await c.a.falar('2', 'e a Ana, também em uma cópia');
     expect(lidas.at(-1)).toContain('não mexe em arquivos');
   });
-  it('se a IA esquece da cópia que a pessoa pediu, não manda', async () => {
+  it.each([undefined, false])('a pessoa pediu cópia e a IA não disse (%s): o app faz a cópia sozinho', async (copia) => {
     const copiar = vi.fn(async (pasta: string) => ({ pasta: `${pasta}/c`, raiz: `${pasta}/c`, original: pasta, branch: 'menoli/r-1', semCommit: 0, guardar: async () => 'ok' }));
     const m = montar(() => passo('feito'), {}, copiar);
     m.criar({ pasta: '/projeto' });
     const lidas: string[] = [];
-    const c = conversa(m, (vez, p) => { lidas.push(JSON.stringify(p.mensagens.at(-1))); return vez < 2 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma', ...(vez ? { copia: true } : {}) }]) : passo('Mandei.'); });
+    const c = conversa(m, (vez, p) => { lidas.push(JSON.stringify(p.mensagens.at(-1))); return vez < 1 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma', ...(copia === undefined ? {} : { copia }) }]) : passo('Mandei.'); });
     await c.a.falar('1', 'pede ao revisor para arrumar a soma em uma cópia separada do projeto');
     await espera(() => m.fim.length === 1);
-    expect(lidas[1]).toContain('Chame de novo com copia: true');
-    expect(copiar).toHaveBeenCalledTimes(1);
+    expect(lidas[1]).toContain('em uma cópia do projeto, na branch menoli/r-1');
+    expect(copiar.mock.calls).toEqual([['/projeto', 'Revisor']]);
     expect(m.agentes.trabalhos).toHaveLength(1);
+  });
+  it('se a cópia não dá certo, o agente não vai para a pasta dela', async () => {
+    const m = montar(() => passo('feito'), {}, async () => { throw new ErroFerramenta('Esta pasta não tem Git.'); });
+    m.criar({ pasta: '/projeto' });
+    const lidas: string[] = [];
+    const c = conversa(m, (vez, p) => { lidas.push(JSON.stringify(p.mensagens.at(-1))); return vez < 1 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma' }]) : passo('Não deu: a pasta não tem Git.'); });
+    await c.a.falar('1', 'pede ao revisor para arrumar a soma em uma cópia separada do projeto');
+    expect(lidas[1]).toContain('Esta pasta não tem Git.');
+    expect(m.agentes.trabalhos).toHaveLength(0);
+  });
+  it('o cartão já diz que é em uma cópia, mesmo sem a IA dizer', async () => {
+    const copiar = async (pasta: string) => ({ pasta: `${pasta}/c`, raiz: `${pasta}/c`, original: pasta, branch: 'menoli/r-1', semCommit: 0, guardar: async () => 'ok' });
+    const m = montar(() => passo('feito'), {}, copiar);
+    m.criar({ pasta: '/projeto' });
+    const c = conversa(m, (vez) => (vez < 1 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma' }]) : passo('fim')));
+    const indo = c.a.falar('1', 'arruma a soma do site em uma cópia separada do projeto, por favor');
+    await espera(() => c.cartao() !== undefined);
+    expect(c.cartao()!.detalhe).toContain('em uma cópia separada, com outra branch');
+    c.a.confirmar(c.cartao()!.id, false);
+    await indo;
+    expect(m.agentes.trabalhos).toHaveLength(0);
   });
   it.each(['cada um em uma cópia separada', 'numa cópia só dele', 'em cópias separadas', 'arruma em outra branch', 'faz em uma cópia do projeto', 'em um worktree', 'em uma branch separada'])('pediu cópia: %s', (x) => expect(pediuCopia(x)).toBe(true));
   it.each(['faz uma cópia do contrato.docx', 'arruma a soma', 'sem fazer cópia separada', 'junta a branch menoli/ana-1', 'olha a outra branch', 'copia o texto da página'])('não pediu: %s', (x) => expect(pediuCopia(x)).toBe(false));
