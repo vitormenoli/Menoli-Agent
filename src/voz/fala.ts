@@ -226,7 +226,7 @@ export class Falante {
 
   /**
    * Pede a próxima frase enquanto a atual toca, para não ficar um buraco entre elas.
-   * A voz feita neste PC espera a atual ficar pronta: duas ao mesmo tempo dividem a placa, e a que está tocando engasga.
+   * A voz feita neste PC espera a atual ficar pronta: um servidor que faz duas ao mesmo tempo divide a placa, e a que está tocando engasga.
    */
   private adiantar(): void {
     const f = this.fila[0];

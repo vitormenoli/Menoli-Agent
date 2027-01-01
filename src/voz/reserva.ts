@@ -5,6 +5,12 @@ const DEPOIS_DO_ENGASGO = [0.6, 1.2, 2] as const;
 /** Passou disto, melhor começar a falar e arriscar uma pausa. */
 const ESPERA_MAXIMA_S = 3;
 const LEMBRA = 3;
+/**
+ * Antes de conhecer a voz. A de estúdio manda pedaços que crescem (0,08 s, 0,16, 0,32, 0,64...):
+ * tocando desde o primeiro, o quarto chega tarde.
+ */
+const ESPERA_INICIAL_S = 0.15;
+const FOLGA_S = 0.05;
 
 /** Quando cada pedaço da frase chegou, para saber quanto a próxima precisa esperar. */
 export class Chegada {
@@ -45,8 +51,9 @@ export function aprenderEspera(c: Chegada): void {
 }
 /** Quanto esperar depois do primeiro pedaço de uma frase deste tamanho, pelo que as últimas mostraram. */
 export function esperaDaFrase(segundos: number): number {
+  if (!vistas.length) return ESPERA_INICIAL_S;
   const s = Math.max(0, ...vistas.map((v) => Math.max(v.atraso, v.porSegundo * segundos)));
-  return s < 0.05 ? 0 : Math.min(ESPERA_MAXIMA_S, s * 1.15);
+  return s < 0.01 ? 0 : Math.min(ESPERA_MAXIMA_S, s + Math.max(FOLGA_S, s * 0.15));
 }
 export const esquecerEsperas = (): void => { vistas.length = 0; };
 

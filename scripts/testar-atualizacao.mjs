@@ -57,7 +57,12 @@ for (const type of ['keyDown', 'keyUp']) await mandar('Input.dispatchKeyEvent', 
 const clicar = async (texto) => { await ate(() => valor(`[...document.querySelectorAll('.versao-nova button')].some((b) => b.textContent.trim() === ${JSON.stringify(texto)})`), `o botão ${texto}`); console.log('faixa:', await valor(`document.querySelector('.versao-nova').innerText.replace(/\\n+/g, ' | ')`)); await valor(`[...document.querySelectorAll('.versao-nova button')].find((b) => b.textContent.trim() === ${JSON.stringify(texto)}).click()`); };
 await clicar('Atualizar');
 await clicar('Reabrir');
-await ate(() => !vivo(primeira.pid) && app.exitCode !== null, 'o aplicativo fechar', 40);
+await ate(() => !vivo(primeira.pid) && app.exitCode !== null, 'o aplicativo fechar', 40).catch((e) => {
+  // Já aconteceu uma vez no Linux, e sem esta lista não deu para saber quem ficou aberto.
+  console.log('janela viva:', vivo(primeira.pid), '| programa saiu com:', app.exitCode, app.signalCode, '| sessão nova:', sessao()?.token !== primeira.token);
+  if (!WIN) console.log(execFileSync('ps', ['-eo', 'pid,ppid,stat,etime,args'], { encoding: 'utf8' }).split('\n').filter((l) => /menoli/i.test(l)).map((l) => l.slice(0, 200)).join('\n'));
+  throw e;
+});
 console.log('fechou com o código', app.exitCode);
 ws.terminate();
 

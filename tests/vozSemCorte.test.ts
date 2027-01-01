@@ -74,13 +74,44 @@ const LONGA = 'Eu olhei a pasta inteira e achei três arquivos que ainda usam o 
 /** Pedaços de 0,4 s que levam `cada` ms para ficar prontos. */
 const pedacos = (n: number, cada: number): Pedaco[] => Array.from({ length: n }, (_, i) => [300 + i * cada, 0.4] as const);
 
+/** O que a voz de estúdio manda no PC com uma RTX 3060: pedaços que crescem, a `ritmo` segundos de som por segundo. */
+const deVerdade = (total: number, ritmo: number): Pedaco[] => {
+  const r: Pedaco[] = [];
+  let em = 180, feito = 0;
+  for (let p = 0.08; feito < total; p = Math.min(0.96, p * 2)) { if (feito) em += p / ritmo * 1000; r.push([em, p]); feito += p; }
+  return r;
+};
+
 describe('a voz não corta no meio da frase', () => {
+  it.each([1, 1.05, 1.4, 1.8])('com os tempos medidos na placa e a velocidade %s, não tem buraco nem na primeira frase', async (velocidade) => {
+    roteiro = () => deVerdade(11, 2.2);
+    const { f } = novo({ velocidade });
+    for (let i = 0; i < 3; i++) {
+      tocados = [];
+      const em = agora();
+      f.falar(LONGA);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(buracos()).toEqual([]);
+      expect(tocados[0]![0] - em).toBeLessThan(0.5);
+    }
+  });
+  it('com outro programa na placa, uma pausa no máximo, mesmo com a fala acelerada', async () => {
+    roteiro = () => deVerdade(6, 0.81);
+    const { f } = novo({ velocidade: 1.4 });
+    f.falar(LONGA);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(buracos().length).toBeLessThanOrEqual(1);
+    tocados = [];
+    f.falar(LONGA);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(buracos()).toEqual([]);
+  });
   it('com a placa folgada, começa logo e toca sem buraco', async () => {
     roteiro = () => pedacos(12, 200);
     novo().f.falar(LONGA);
     await vi.advanceTimersByTimeAsync(12_000);
     expect(buracos()).toEqual([]);
-    expect(tocados[0]![0]).toBeLessThan(0.4);
+    expect(tocados[0]![0]).toBeLessThan(0.5);
   });
   it('com a placa disputada, uma parada só, e as frases seguintes já esperam o bastante', async () => {
     // 0,4 s de som a cada 0,5 s: a voz sai mais devagar do que toca.
