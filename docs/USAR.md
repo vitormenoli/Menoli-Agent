@@ -712,7 +712,7 @@ No aplicativo para Windows, Mac e Linux, ele tem um navegador só dele. Diga o q
 - **Os seus logins não estão lá.** Ele não usa nada do Chrome nem do Edge. Se quiser que ele use uma conta sua, diga "abre o seu navegador" e entre nela. Ela fica guardada até você usar **Sair das contas e limpar**, em **Configurações**, na aba **Tela**.
 - **Sua vez.** Para entrar em uma conta, resolver um captcha ou escolher um arquivo, uma faixa amarela diz o que falta. Faça na própria janela e clique em **Já fiz**: ele continua dali.
 - **Parar.** O botão **Parar** da janela, Esc dentro dela, fechar a janela ou dizer "para".
-- **Pergunta sempre** antes de comprar, dar permissão e mexer com uma conta, e antes de abrir um endereço que nem você nem a página mostraram. Apagar, enviar e publicar também perguntam, com as mesmas regras de [Usar a tela por você](#usar-a-tela-por-você).
+- **Pergunta sempre** antes de comprar, dar permissão e mexer com uma conta, e antes de abrir um endereço que nem você nem a página mostraram. Apagar, enviar e publicar também perguntam, com as mesmas regras de [Usar a tela por você](#usar-a-tela-por-você). Se você disser não e a IA insistir na mesma coisa, ele encerra o trabalho em vez de repetir o cartão.
 - **Nunca** escreve senha, cartão ou código, não resolve captcha, não baixa arquivo e não lê página de banco, de pagamento ou de cofre de senhas.
 - O texto e a foto da página vão para a IA que você estiver usando.
 - Para desligar, diga "não usa mais o seu navegador" ou use **Configurações**, na aba **Tela**.
