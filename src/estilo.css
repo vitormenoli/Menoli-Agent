@@ -446,6 +446,8 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
   .cerebros { grid-template-columns: 1fr; } .rolar { padding: 18px; } .sugestoes button:nth-child(n + 3) { display: none; }
   .janela { width: 100vw; height: 100dvh; } .janela .miolo { border-radius: 0; border: 0; } .permissoes > div { flex-direction: column; align-items: flex-start; }
 }
+.rapida { display: grid; gap: 12px; }
+.rapida .resposta { font-size: 17px; max-height: none; overflow: visible; text-shadow: none; }
 @media (max-height: 640px) { .resposta { max-height: 26vh; } .sugestoes { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .prazo { animation: none !important; } }
 .mic-mudo { display: grid; gap: 6px; padding: 14px 22px; border: 1px solid var(--aviso); border-radius: 14px; background: var(--chapa2); color: var(--suave); font-size: 15px; text-align: center; }

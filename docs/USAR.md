@@ -409,7 +409,7 @@ Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozin
 - É uma resposta só, sem ferramentas: ele não abre arquivos, não pesquisa e não muda nada.
 - A pergunta e a resposta não entram na conversa, no histórico nem na memória.
 - Vai para a IA que você já usa na conversa, e nunca para a reserva. No modo sem censura, só para a IA do seu PC. Conta no seu limite de uso como qualquer pergunta.
-- No comando `menoli`, a resposta aparece acima do que você está digitando. Com uma IA local, ela pode esperar o pedido em andamento liberar a placa de vídeo.
+- No comando `menoli`, a resposta aparece acima do que você está digitando. Também vale no meio de um "Autorizar?": a confirmação continua esperando o seu sim ou não. Com uma IA local, ela pode esperar o pedido em andamento liberar a placa de vídeo.
 - No celular ainda não há o quadro: `/rapida` vale como um pedido comum.
 
 ### Prévia de páginas
