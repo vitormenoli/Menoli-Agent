@@ -436,7 +436,7 @@ export class Aplicativo {
     this.estudio = instaladoresDeEstudio(pastaVozes, mudou);
     // Outro programa lê os áudios de referência, e ele não enxerga dentro do pacote do aplicativo.
     const referencias = fileURLToPath(new URL('../vozes/', import.meta.url)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
-    const placa = { ...pcDeVerdade, jogando: () => gravando(deposito.ler()) || this.jogo.ligado || this.jogoAberto() };
+    const placa = { ...pcDeVerdade, ...(o.programas ? { programas: o.programas } : {}), jogando: () => gravando(deposito.ler()) || this.jogo.ligado || this.jogoAberto() };
     const carregando = (sim: boolean) => this.emitir({ tipo: 'carregando_voz', sim });
     this.vozEstudio = new VozPronta(() => new VozEstudio(pastaVozes, o.pastaDados, referencias, placa, carregando, () => deposito.ler().config.voz.semprePronta), placa);
     this.motor = new MotorDeVoz(pastaVozes, () => deposito.ler().config.nome, o.trabalhadorDeVoz ?? new URL('./trabalhador.js', import.meta.url));

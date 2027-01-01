@@ -373,6 +373,8 @@ describe('o Estúdio no aplicativo', () => {
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { primeiraVez: false, cerebro: 'comandos', atelie: { modelo: 'klein4' } }); });
     app = new Aplicativo({
       deposito, cofre: new Cofre(join(base, 'chaves')), pc, lugares: new Lugares(base, [], false), pastaDados: base, pastasPlugins: [], pastaWeb: join(base, 'web'), token: 't', versao: '9.9.9',
+      // Outro teste pode abrir um ffmpeg agora, e o Estúdio esperaria ele fechar.
+      programas: async () => '',
       estudio: { motor, motorDeSom, modelos, medir: async () => RTX, abrir: (_p, a, onde) => spawn(process.execPath, [MOTOR, ...a], { cwd: onde }) },
     });
     porta = await app.iniciar(0);
