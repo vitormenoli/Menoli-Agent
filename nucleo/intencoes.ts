@@ -470,6 +470,8 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
     const vezes = lerCada(lembrar);
     const dito = extrairQuando(vezes?.resto ?? lembrar, agora);
     const q = vezes && !(dito?.comHora && !dito.repetir) ? { quando: proximaVez({ quando: agora.toISOString(), ...vezes }, agora)!, resto: vezes.resto, repetir: undefined } : dito;
+    // "Lembra: nesta conversa a palavra é X" é para a IA ter em mente, e não um lembrete sem hora.
+    if (!q && /^lembr[ae](?:\s*:|[\s,]+[nd]?es[st]a conversa\b)/.test(n)) return null;
     const cru = q?.resto ?? lembrar;
     const o = limparPontas(cru.replace(/^(?:(?:de|para|pra|que|do|da)\s+)+/i, '').replace(/\s+(?:de|para|pra|às|as|no|na)$/i, ''));
     // Sem horário a ferramenta pergunta quando: não adianta chutar.

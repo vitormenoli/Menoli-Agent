@@ -79,6 +79,7 @@ Em preparação: ainda não dá para baixar.
 - **Sem compromisso repetido.** "Minha reunião com a Bia vai ter que ser uma hora depois" muda a que existe, em vez de marcar outra igual.
 - **Copiar ou mover para uma pasta que ainda não existe** cria a pasta. Antes, "copia o contrato.txt para backup" criava um arquivo sem extensão chamado backup.
 - **Agente sem acesso a arquivos avisa na hora** e diz onde liberar, em vez de tentar por vários minutos.
+- **"Lembra: ..." não vira mais lembrete sem hora.** "Lembra: nesta conversa a palavra é X" fazia ele perguntar "Para quando?". Agora vai para a IA. "Me lembra" e "lembra de" continuam lembretes.
 - **Duas tarefas na mesma frase.** "Cria uma tarefa de ligar pro contador e outra de pagar a luz" virava uma tarefa só. Agora são duas, e vale para lembretes. "Todo dia às 8h me lembra de beber água" também funciona sem IA.
 - **Lista de compras na hora.** "Cria uma lista de compras com arroz, feijão e café", "coloca pilha na lista de compras": cada item vira uma tarefa, sem IA. Depois é só dizer "já comprei o arroz".
 - **Previsão do tempo e cotação.** "Vai chover amanhã em Curitiba?", "quanto tá o dólar?", "quanto é 50 dólares em reais?": responde na hora, sem IA e sem chave. Diga "lembra que eu moro em Curitiba" e depois é só "vai chover amanhã?".
