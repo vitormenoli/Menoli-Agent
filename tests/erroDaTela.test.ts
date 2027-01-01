@@ -197,7 +197,7 @@ describe('na conversa', () => {
 it('o comando vira um bloco para copiar e não é lido em voz alta', () => {
   const t = 'Instale de novo.\n\n```powershell\nnpm install\nnpm start\n```\n\nDepois me conte.';
   const p = (texto: string) => ({ tipo: 'paragrafo', trechos: [{ tipo: 'texto', texto }] });
-  expect(partes(t)).toEqual([p('Instale de novo.'), { tipo: 'codigo', texto: 'npm install\nnpm start' }, p('Depois me conte.')]);
+  expect(partes(t)).toEqual([p('Instale de novo.'), { tipo: 'codigo', texto: 'npm install\nnpm start', lingua: 'ps' }, p('Depois me conte.')]);
   expect(partes('Rode:\n```\nnpm i')).toEqual([p('Rode:'), { tipo: 'codigo', texto: 'npm i' }]);
   expect(partes('use ```npm i``` aqui')).toEqual([p('use'), { tipo: 'codigo', texto: 'npm i' }, p('aqui')]);
   expect(paraFalar(t)).toBe('Instale de novo. Depois me conte.');

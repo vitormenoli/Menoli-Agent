@@ -348,7 +348,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Ver o que mudou, e voltar
 
-- Mudou um arquivo de texto ou de código? A resposta ganha o botão **Ver mudanças +8 −2**. Ele mostra cada arquivo linha por linha: em verde o que entrou, em vermelho o que saiu. **Desfazer neste arquivo** volta só aquele. No campo de escrever, `/mudancas` abre o último.
+- Mudou um arquivo de texto ou de código? A resposta ganha o botão **Ver mudanças +8 −2**. Ele mostra cada arquivo linha por linha: em verde e com + o que entrou, em vermelho e com − o que saiu. **Desfazer neste arquivo** volta só aquele. No campo de escrever, `/mudancas` abre o último.
 - Quando ele pede para editar um arquivo, o cartão já mostra essas linhas antes de você autorizar. Se houver uma letra invisível no meio do código, ela aparece escrita, como em [U+202E].
 - Quando um pedido muda alguma coisa, a resposta ganha o botão **Desfazer tudo**. Ele volta tudo daquele pedido, da última ação para a primeira: arquivos, pastas, tarefas, lembretes e ajustes.
 - Falando ou escrevendo: "desfaz tudo", "desfaz o que você fez", "desfaz o último pedido". "Desfaz", sozinho, volta só a última ação.
@@ -360,6 +360,7 @@ Funciona igual no terminal, no celular e pelo Telegram. Precisa de uma IA.
 
 ### Atalhos no campo de escrever
 
+- **Código nas respostas** aparece com cores, na janela e no comando `menoli`, nas linguagens mais comuns. Um bloco com mais de 100 mil letras aparece sem cor.
 - **`/`** no começo abre a lista de atalhos: pesquisa a fundo, revisar o código, conhecer um projeto, conversa nova, conversa temporária, conversas, projetos, rotinas, habilidades ligadas e as partes das configurações. Continue escrevendo para filtrar.
 - **`@`** em qualquer lugar acha um agente, um arquivo ou uma pasta pelo nome, e põe o caminho inteiro no pedido. Só procura no que você liberou. Em um projeto com pasta, procura nela. Para falar só de algumas linhas, escreva `@app.ts#L10-40`, ou `@app.ts#L10` para uma.
 - Setas escolhem, Enter ou Tab confirma, Esc fecha a lista.

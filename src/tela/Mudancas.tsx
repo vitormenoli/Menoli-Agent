@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
+import { linguaDoArquivo, pintarLinha, recortar, type Pedaco } from '../../nucleo/cores';
 import { contaDaDiferenca, noMeio, type Diferenca, type LinhaMudada, type TrechoMudado } from '../../nucleo/diferenca';
 import { enviar, useEstado } from '../estado';
 import { Janela } from './Pecas';
+import { Pedacos } from './Texto';
 
 const partir = (caminho: string): [pasta: string, nome: string] => { const i = Math.max(caminho.lastIndexOf('/'), caminho.lastIndexOf('\\')); return [caminho.slice(0, Math.max(i, 0)), caminho.slice(i + 1)]; };
 
@@ -28,8 +30,20 @@ function pares(linhas: readonly LinhaMudada[]): Map<number, { de: number; ate: n
   return m;
 }
 
-function Trecho({ t }: { t: TrechoMudado }) {
+/** As cores de cada linha. O que saiu e o que entrou são dois arquivos: um comentário aberto em um não passa para o outro. */
+function coresDe(linhas: readonly LinhaMudada[], lingua: string): Pedaco[][] {
+  let a = '', b = '';
+  return linhas.map((l) => {
+    const p = pintarLinha(l.texto, lingua, l.t === '-' ? a : b);
+    if (l.t !== '+') a = l.t === '-' ? p.aberto : pintarLinha(l.texto, lingua, a).aberto;
+    if (l.t !== '-') b = p.aberto;
+    return p.pedacos;
+  });
+}
+
+function Trecho({ t, lingua }: { t: TrechoMudado; lingua: string }) {
   const fortes = useMemo(() => pares(t.linhas), [t]);
+  const cores = useMemo(() => coresDe(t.linhas, lingua), [t, lingua]);
   let a = t.antes, b = t.depois;
   return (
     <div className="trecho">
@@ -41,7 +55,7 @@ function Trecho({ t }: { t: TrechoMudado }) {
         return (
           <div key={i} className={l.t === '+' ? 'entra' : l.t === '-' ? 'sai' : ''}>
             <i aria-hidden="true">{n}</i><b>{l.t === '-' ? '−' : l.t}</b>
-            <code>{f && f.ate > f.de ? <>{l.texto.slice(0, f.de)}<mark>{l.texto.slice(f.de, f.ate)}</mark>{l.texto.slice(f.ate)}</> : l.texto || ' '}</code>
+            <code>{f && f.ate > f.de ? <><Pedacos lista={recortar(cores[i]!, 0, f.de)} /><mark><Pedacos lista={recortar(cores[i]!, f.de, f.ate)} /></mark><Pedacos lista={recortar(cores[i]!, f.ate)} /></> : l.texto ? <Pedacos lista={cores[i]!} /> : ' '}</code>
           </div>
         );
       })}
@@ -51,9 +65,10 @@ function Trecho({ t }: { t: TrechoMudado }) {
 
 /** O que muda em um arquivo, linha por linha. */
 export function DiferencaNaTela({ d }: { d: Diferenca }) {
+  const lingua = linguaDoArquivo(d.caminho);
   return (
     <div className="diferenca">
-      {d.trechos.map((t, i) => <Trecho key={i} t={t} />)}
+      {d.trechos.map((t, i) => <Trecho key={i} t={t} lingua={lingua} />)}
       {!d.trechos.length && <p className="dica">{d.novo ? 'O arquivo nasceu vazio.' : 'Só mudaram as quebras de linha.'}</p>}
       {d.faltam !== undefined && <p className="dica">Mais {d.faltam === 1 ? '1 linha mudou' : `${d.faltam.toLocaleString('pt-BR')} linhas mudaram`} e não {d.faltam === 1 ? 'aparece' : 'aparecem'} aqui.</p>}
     </div>

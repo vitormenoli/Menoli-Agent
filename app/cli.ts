@@ -7,6 +7,7 @@ import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
 import { emLinhas } from '../nucleo/etapas';
 import { quandoFoiDita } from '../nucleo/ferramentas/conversas';
+import { PintorDeResposta, type Cor } from '../nucleo/cores';
 import { contaDaDiferenca, diferencaEmTexto, type Diferenca } from '../nucleo/diferenca';
 import { AJUDA, buscaDeConversas, comArquivos, disseSim, emJson, lerArgumentos, pedidoDeQuadro, semComandos, type AgenteNoTerminal, type ArquivoMudado, type Continua, type DoTerminal, type EmJson, type ParaTerminal, type PedidoFeito } from '../nucleo/linhaDeComando';
 import type { IaPronta } from '../nucleo/qualIa';
@@ -31,6 +32,9 @@ const noTeclado = process.env.MENOLI_TTY ? process.env.MENOLI_TTY === '1' : Bool
 const comPessoa = noTeclado && !uso.json;
 const pinta = (codigo: string, t: string): string => (comPessoa && !process.env.NO_COLOR ? `\u001b[${codigo}m${t}\u001b[0m` : t);
 const fraco = (t: string): string => pinta('2', t);
+const CORES: Record<Cor, string> = { '': '0', comentario: '2', texto: '32', numero: '33', palavra: '35', nome: '36', entra: '32', sai: '31' };
+/** As cores do código de uma resposta. Sem cor no terminal, tudo passa direto. */
+const pintor = new PintorDeResposta((cor, t) => pinta(CORES[cor], t));
 const escrever = (t: string): void => { if (teclado) teclado.escrever(t); else process.stdout.write(t); };
 const linha = (t = ''): void => escrever(`${t}\n`);
 /** Fora da resposta, para `menoli "..." > arquivo` guardar só ela. */
@@ -164,6 +168,9 @@ async function main(): Promise<void> {
   s.on('message', (cru) => {
     const m = JSON.parse(String(cru)) as ParaTerminal;
     if ((m.tipo === 'trecho' || m.tipo === 'passo' || m.tipo === 'etapas' || m.tipo === 'resposta' || m.tipo === 'calado') && m.id !== atual) return;
+    // O que vai aparecer não pode passar na frente do pedaço que esperava a linha acabar.
+    const resto = m.tipo === 'resposta' || m.tipo === 'calado' || m.tipo === 'rotina' ? pintor.acabar() : m.tipo === 'trecho' || m.tipo === 'estado' ? '' : pintor.soltar();
+    if (resto) escrever(resto);
     switch (m.tipo) {
       case 'recusado': return desistir(m.porque);
       case 'pronto': pronto = true; return void conversar(m);
@@ -194,7 +201,7 @@ async function main(): Promise<void> {
         if (saiu && !saiu.endsWith('\n')) { linha(); saiu += '\n'; }
         return aviso(novas.map((l) => (l.startsWith('[>]') ? semComandos(l) : fraco(semComandos(l)))).join('\n'));
       }
-      case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(t); } return;
+      case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(pintor.juntar(t)); } return;
       case 'confirmacao': return void perguntar(m.pedido);
       case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; if (escolhendo) { escolhendo = false; linha(fraco('\nO tempo acabou, então eu decido.')); } else { negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); } teclado?.largar(); } return;
       case 'rotina': {
@@ -215,7 +222,7 @@ async function main(): Promise<void> {
           return acabou?.(m.erro === true);
         }
         if (m.erro && !comPessoa) process.stderr.write(`${texto}\n`);
-        else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${texto}`);
+        else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${pintor.juntar(texto)}${pintor.acabar()}`);
         else if (!saiu.endsWith('\n')) linha();
         saiu = '';
         if (mudou?.id === m.id && comPessoa) {
