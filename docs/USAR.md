@@ -39,6 +39,7 @@
 | "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci", "narra o conto.txt com a chuva.mp3 de fundo" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, desenha as cenas e põe música atrás se você quiser: veja [Narração e podcast](#narração-e-podcast) |
 | "faz 3 cortes da live de ontem pra Shorts", "corta de 3:20 a 4:10 do aula.mp4 em pé" | Acha os melhores momentos de um vídeo comprido e monta os curtos, com legenda e título: veja [Cortes para Shorts](#cortes-para-shorts) |
 | "prepara o último vídeo para publicar", "faz a legenda dele em inglês", "em que parte da live eu falei de Docker?" | Ouve o vídeo e faz os títulos, a descrição com capítulos e a legenda, ou acha o momento: veja [Legenda e textos](#legenda-e-textos-de-um-vídeo) |
+| "transcreve o último áudio", "faz as notas da reuniao.m4a" | Ouve a gravação e escreve a transcrição, o resumo, as decisões e o que ficou para fazer: veja [Notas de uma gravação](#notas-de-uma-gravação) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -1211,12 +1212,27 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
 - **Só a legenda:** "faz a legenda do vídeo aula.mp4". Sai em SRT, com o mesmo nome do vídeo, pronta para o YouTube, o Premiere ou o CapCut.
 - **Em outra língua:** "faz a legenda do último vídeo em inglês e espanhol". Até 3 por vez, entre inglês, espanhol, francês, italiano, alemão, japonês, coreano, chinês, russo, árabe, hindi e português. Cada linha traduzida fica na mesma hora da original.
 - **Em que parte eu falei disso?** "Em que parte da live eu falei de Docker?" mostra a hora e a frase. Sem dizer o vídeo, "em qual vídeo eu falei de preço?" procura em todos os que ele já ouviu. No Estúdio, **Cortar daqui** leva o momento direto para os Cortes.
-- **Na tela:** botão de quadro no alto, **Legenda e textos**.
+- **Na tela:** botão de quadro no alto, **Legenda, textos e notas**.
 - **Onde fica:** em Vídeos, na pasta Menoli. Nunca troca um arquivo que já existe, e o vídeo só é lido.
-- **Ele não ouve de novo:** o que foi dito nos últimos 60 vídeos fica guardado no seu computador, só em texto. Por isso a segunda pergunta sobre o mesmo vídeo sai na hora. **Esquecer**, na mesma tela, apaga tudo. Nada é guardado em conversa temporária, no modo sem censura, nem com o histórico de conversas desligado.
+- **Ele não ouve de novo:** o que foi dito nos últimos 60 arquivos fica guardado no seu computador, só em texto. Por isso a segunda pergunta sobre o mesmo vídeo sai na hora. **Esquecer**, na mesma tela, apaga tudo. Nada é guardado em conversa temporária, no modo sem censura, nem com o histórico de conversas desligado.
 - **O que vai para a IA:** só o texto do que foi dito, e só para escrever, traduzir ou procurar pelo assunto. A legenda na língua do vídeo e a busca pela palavra funcionam sem IA.
 - **O que precisa:** a janela do Menoli aberta e a escuta baixada em Configurações, na aba Voz. Ouve vídeos de até 4 horas, em MP4, MOV, MKV ou WEBM.
 - Confira antes de publicar: nome próprio e termo em inglês são o que a escuta mais erra.
+
+#### Notas de uma gravação
+
+Para uma reunião, aula, entrevista, podcast ou mensagem de voz que já está gravada. "Transcreve o último áudio", "faz as notas da reuniao.m4a" ou "resume a gravação da aula e separa o que eu preciso fazer". Ele ouve o arquivo no seu computador e entrega:
+
+- **O resumo,** com os pontos principais e a hora em que cada um aparece.
+- **As decisões, as tarefas e o que ficou sem resposta.** Cada tarefa tem o botão **Criar tarefa** e, quando alguém disse um prazo, **Criar lembrete**. "Amanhã", dito na gravação, é contado a partir da data do arquivo. Nada entra na sua lista sem você clicar ou pedir.
+- **Tudo o que foi dito,** em parágrafos com a hora. Uma mensagem curta aparece inteira na conversa.
+- **Um documento do Word** com tudo isso, na pasta Menoli: dentro de Músicas se for áudio, dentro de Vídeos se for vídeo.
+
+Serve para MP3, M4A, WAV, OGG, OPUS (o do WhatsApp), FLAC, AAC e os vídeos de sempre. "O último áudio" é o mais novo de Downloads, Documentos, Vídeos e da Área de Trabalho. As músicas da pasta Músicas não entram na conta: para uma delas, diga o nome do arquivo.
+
+Sem uma IA ligada sai só a transcrição. Com ela, vai para a IA só o texto do que foi dito, e o que não tem nada a ver com a gravação é jogado fora. Mesmo assim, confira nomes, datas e valores antes de mandar para alguém. Para uma reunião que ainda vai acontecer, use [Anotar uma reunião](#anotar-uma-reunião).
+
+A legenda, a busca por assunto e os [cartões de estudo](#estudar-com-cartões) também aceitam áudio.
 
 **Na nuvem,** ele avisa que demora e pede para confirmar. Servidor comum não tem placa de vídeo: só o mais leve costuma caber, e cada imagem leva vários minutos. Se não der, ele diz que é a máquina que é fraca para isso.
 
