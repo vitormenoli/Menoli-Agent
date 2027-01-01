@@ -466,6 +466,13 @@ describe('o Estúdio no aplicativo', () => {
     await vi.waitFor(() => { const c = de('confirmacao').at(-1); if (c) mandar({ tipo: 'confirmar', id: c.pedido.id, aceita: true }); expect(de('resposta').find((m) => m.id === 'p')?.texto).toContain('criei a imagem'); }, 20_000);
     expect(de('retrato').at(-1)!.retrato.atelie!.trabalhos.at(-1)!.titulo).toContain('farol');
     expect(de('confirmacao')).toEqual([]);
+    // Quem abre a janela depois vê a resposta que apareceu, e não o recado que era só da IA.
+    const outra = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` }), veio: string[] = [];
+    outra.on('message', (m) => veio.push(String(m)));
+    outra.on('open', () => outra.send(JSON.stringify({ tipo: 'entrar', token: 't' })));
+    await vi.waitFor(() => expect(veio.find((x) => x.includes('"conversa_aberta"'))).toContain('criei a imagem'));
+    expect(veio.find((x) => x.includes('"conversa_aberta"'))).not.toContain('não descreva');
+    outra.close();
   });
 
   it('pedindo por texto, o vídeo chega na conversa com um quadro dele', async () => {

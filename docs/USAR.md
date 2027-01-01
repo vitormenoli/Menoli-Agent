@@ -1030,7 +1030,7 @@ Diga uma vez e vale para sempre: na conversa, nos agentes, nos objetivos, na ron
 - **O que não dá para garantir não vira regra.** "Fale menos" ou "nunca mande nada para o João" eu não tenho como conferir em cada ação. Nesse caso eu digo isso, e um gosto seu eu guardo na [memória](#memória-e-backup).
 - **No backup** elas vão junto. Voltar um backup nunca apaga uma regra sua, e as de "pode" que vierem de um arquivo de fora voltam desligadas.
 
-O que uma regra de pasta não pega: um programa aberto pelo terminal, ou um agente de código como o Claude Code, pode abrir um arquivo sem escrever o caminho no comando, e aí eu não tenho como ver. Se a pasta é séria, junte "nunca rode comandos no terminal". No navegador comum, que eu uso com o mouse, também não vejo o endereço: a regra de site vale no meu navegador. No aplicativo do celular, não há regra de pasta, e um site que desvia para outro não é conferido de novo.
+O que uma regra de pasta não pega: um programa aberto pelo terminal, ou um agente de código como o Claude Code, pode abrir um arquivo sem escrever o caminho no comando, e aí eu não tenho como ver. O nome da pasta também continua aparecendo quando eu listo a pasta de fora. Se a pasta é séria, junte "nunca rode comandos no terminal". No navegador comum, que eu uso com o mouse, também não vejo o endereço: a regra de site vale no meu navegador. No aplicativo do celular, não há regra de pasta, e um site que desvia para outro não é conferido de novo.
 
 ### Ele confere o que sai do PC
 
