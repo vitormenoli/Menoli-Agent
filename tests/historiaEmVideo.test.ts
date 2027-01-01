@@ -65,6 +65,34 @@ describe('a fila', () => {
     expect(e.quantoLeva('klein4')).toBeGreaterThan(0);
   });
 
+  it('o modelo que sai do disco demora mais só na primeira cena: a conta não multiplica isso', async () => {
+    const agora = vi.spyOn(Date, 'now'), passa = (min: number): void => { const t = Date.now(); agora.mockImplementation(() => t + min * 60_000); };
+    const aprender = async (s: number, vezes = 1): Promise<void> => (e as unknown as { aprender(id: string, s: number, vezes: number): Promise<void> }).aprender('klein4', s, vezes);
+    const sabe = (): unknown => { const { tempos, aMais, soFrios } = e.estado(); return [tempos.klein4, aMais.klein4, soFrios]; };
+    try {
+      nova();
+      await aprender(100);
+      // Uma vez só, e fria: serve para outra imagem, e não para multiplicar.
+      expect([sabe(), e.quantoLeva('klein4')]).toEqual([[100, undefined, ['klein4']], 100]);
+      await aprender(22);
+      expect([sabe(), e.quantoLeva('klein4', 4)]).toEqual([[22, undefined, []], 88]);
+      passa(21);
+      expect([sabe(), e.quantoLeva('klein4', 4)]).toEqual([[22, 78, []], 166]);
+      // Com o aplicativo aberto de novo, o modelo está frio outra vez, e ele ainda sabe.
+      e.fechar();
+      nova();
+      await vi.waitFor(() => expect(sabe()).toEqual([22, 78, []]));
+    } finally { agora.mockRestore(); }
+    const levas: number[] = [], feitos: number[] = [];
+    const w = e.pedir(pedido()), relogio = setInterval(() => { if (w.t.leva) levas.push(w.t.leva); feitos.push(w.t.feito); }, 5);
+    await w.esperar(semFim(), 30_000);
+    clearInterval(relogio);
+    // 100 + 22 + 22, mais a voz e a montagem. Não 300.
+    expect(levas[0]).toBeGreaterThan(143);
+    expect(levas[0]).toBeLessThan(150);
+    expect(feitos.slice(1, -1)).toEqual([...feitos.slice(1, -1)].sort((x, y) => x - y));
+  });
+
   it('a cena que falha deixa a anterior no lugar; a primeira que falha para tudo', async () => {
     const erro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     nova({ abrir: (_p, a, onde) => spawn(process.execPath, readFileSync(join(onde, 'descricao.txt'), 'utf8') === 'scene 2' ? ['-e', 'process.exit(3)'] : [MOTOR, ...a], { cwd: onde }) });
@@ -124,7 +152,7 @@ describe('a ferramenta', () => {
     const mostrou: string[] = [], pedir = vi.fn((p: PedidoDoEstudio) => ({ t: { id: 't', fazer: p.fazer, titulo: '', modelo: 'vozes', estado: 'rodando', agora: 'Desenhando a cena 1 de 6', feito: 0.1, inicio: '', vezes: 1, cenas: 6, leva: 840, imagens: [] } as TrabalhoDoEstudio, caminhos: [] as string[], cenas: [] as string[], esperar: async () => false }));
     const lixeira = vi.fn(async () => undefined), fundos = vi.fn(async () => []);
     const f = ferramentaDeSom({
-      existe: true, nuvem: false, medir: async () => RTX, instalados: () => ['zimage'], preferido: () => ({ imagem: '', video: '', musica: '', efeito: '' }), usar: async () => undefined, partida: async () => ({ caminho: '' }), pedir, quantoLeva: () => 2, foto: async () => null, lixeira, fundos,
+      existe: true, nuvem: false, medir: async () => RTX, instalados: () => ['zimage'], preferido: () => ({ imagem: '', video: '', musica: '', efeito: '' }), usar: async () => undefined, partida: async () => ({ caminho: '' }), pedir, quantoLeva: (_id, vezes = 1) => 2 * vezes, foto: async () => null, lixeira, fundos,
       mostrar: (v) => { mostrou.push(v); }, pararTudo: () => 0, semIa: () => false, narrar: { prontas: () => vozesProntas(true, new Set()), deSempre: () => 7, ler: async () => ({ titulo: 'conto.txt', texto: HISTORIA }) }, ...x,
     });
     return { f, pedir, mostrou, lixeira, fundos, rodar: (a: Args) => f.executar({ tipo: 'narracao', video: 'em_pe', ...a }, { pedido: 'faz um vídeo contando a história da pipa', sinal: new AbortController().signal } as Contexto) };

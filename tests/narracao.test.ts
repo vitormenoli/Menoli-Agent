@@ -166,7 +166,7 @@ describe('a ferramenta', () => {
     const pedir = vi.fn((p: PedidoDoEstudio) => ({ t: { id: 't', fazer: p.fazer, titulo: p.titulo, modelo: p.modelo, estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, segundos: 64, imagens: [{ id: 'i', nome: 'Narração 1.wav', tipo: 'som' }] } as TrabalhoDoEstudio, caminhos: ['/m/Narração 1.wav'], esperar: async () => true }));
     const ler = vi.fn(async () => ({ titulo: 'roteiro.docx', texto: 'Oi, gente.\n\nTchau.' })), lixeira = vi.fn(async () => undefined);
     const f = ferramentaDeSom({
-      existe: false, nuvem: true, medir: async () => ({ placa: '', placaMb: 0, ramMb: 8000, processador: '' }), instalados: () => [], preferido: () => ({ imagem: '', video: '', musica: '', efeito: '' }), usar: async () => undefined, partida: async () => ({ caminho: '' }), pedir, quantoLeva: () => 2, foto: async () => null, lixeira,
+      existe: false, nuvem: true, medir: async () => ({ placa: '', placaMb: 0, ramMb: 8000, processador: '' }), instalados: () => [], preferido: () => ({ imagem: '', video: '', musica: '', efeito: '' }), usar: async () => undefined, partida: async () => ({ caminho: '' }), pedir, quantoLeva: (_id, vezes = 1) => 2 * vezes, foto: async () => null, lixeira,
       mostrar: () => undefined, pararTudo: () => 0, semIa: () => false, narrar: { prontas: () => prontas, deSempre: () => 20, ler }, ...x,
     });
     return { f, pedir, ler, lixeira, rodar: (a: Args) => f.executar({ tipo: 'narracao', ...a }, { pedido: 'narra aí', sinal: new AbortController().signal } as Contexto) };
@@ -319,6 +319,37 @@ describe('a fila', () => {
       e.fechar();
     }
     erro.mockRestore();
+  });
+  it('a escuta ouve a narração antes, e a palavra acende na hora que ela disse', async () => {
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => undefined), filmar: OpcoesDoEstudio['filmar'] = async (b) => { cena = desempacotar(b); return { pronta: Buffer.from('MP4'), mini: '' }; };
+    let cena: ReturnType<typeof desempacotar> = null, vezes = 0;
+    const primeira = async (ouvir: Vozes['ouvir']): Promise<{ agora: string; de: number[] }> => {
+      nova({ dizer: async () => ({ taxa: 24_000, pcm: tom(2, 24_000, 6000) }), ouvir }, { filmar });
+      const w = e.pedir({ ...pedido('Oi, minha gente!', [22]), forma: 'em_pe', filme: true });
+      await w.esperar(semFim(), 9000);
+      e.fechar();
+      expect(w.caminhos[0]).toMatch(/mp4$/);
+      return { agora: w.t.agora, de: cena!.cena.blocos.flatMap((b) => b.linhas.flat()).map((p) => p.de) };
+    };
+    const certa = await primeira(async (som, _s, andou) => { vezes++; expect(som.tempos).toHaveLength(1); andou(0.5); return [['Oi,', som.tempos[0]!.de, 0.3], ['minha', 1.2, 1.4], ['gente!', 1.6, 1.9]]; });
+    expect([certa.agora, vezes]).toEqual(['', 1]);
+    expect(certa.de[1]).toBeCloseTo(1.2, 1);
+    expect(certa.de[2]).toBeCloseTo(1.6, 1);
+    // A escuta é um capricho: sem ela, ou com ela caindo, o vídeo sai do mesmo jeito.
+    const sem = await primeira(async () => []), caiu = await primeira(async () => { throw new Error('caiu'); });
+    expect(sem.agora).toBe('');
+    expect(caiu).toEqual(sem);
+    expect(sem.de[1]).toBeLessThan(0.9);
+    erro.mockRestore();
+  });
+  it('parar enquanto ela ouve para na hora', async () => {
+    nova({ ouvir: (_s, sinal) => new Promise((_ok, falha) => { sinal.addEventListener('abort', () => falha(new Error('parou'))); }) }, { filmar: async () => { throw new Error('não devia'); } });
+    const w = e.pedir({ ...pedido('Oi.'), forma: 'em_pe', filme: true });
+    await vi.waitFor(() => expect(w.t.agora).toBe('Acertando a hora de cada palavra'));
+    e.parar(w.t.id);
+    expect(await w.esperar(semFim(), 2000)).toBe(true);
+    await new Promise((ok) => setTimeout(ok, 30));
+    expect([w.t.estado, existsSync(join(pasta, 'Músicas'))]).toEqual(['parado', false]);
   });
   it('parar no meio do vídeo não deixa nada na pasta', async () => {
     nova({}, { filmar: (_b, sinal) => new Promise((_ok, falha) => { sinal.addEventListener('abort', () => falha(new Error('parou'))); }) });

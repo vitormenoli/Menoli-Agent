@@ -5,6 +5,7 @@ import { ErroMidia, jpeg, LADO, paraBase64, tela } from './imagem';
 import { aoReceber } from './ligacao';
 import type { DoFilme } from './filme';
 import type { DaFilmagem } from './filmar';
+import type { DaMistura } from './misturar';
 import type { DaOficina } from './oficina';
 
 /** O que a página tirou de um arquivo, pronto para ir ao servidor. */
@@ -137,6 +138,7 @@ const naOficina = (arquivo: Blob, edicao: Edicao | undefined, regua: boolean, si
 const noFilme = (arquivo: Blob, sinal: AbortSignal): Promise<Feita<DoFilme>> => la<DoFilme>(new Worker(new URL('./filme.ts', import.meta.url), { type: 'module' }), arquivo, sinal);
 
 const naFilmagem = (arquivo: Blob, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<DoFilme>> => la<DaFilmagem>(new Worker(new URL('./filmar.ts', import.meta.url), { type: 'module' }), arquivo, sinal, andou) as Promise<Feita<DoFilme>>;
+const naMistura = (arquivo: Blob, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Blob; duracao: number }> => la<DaMistura>(new Worker(new URL('./misturar.ts', import.meta.url), { type: 'module' }), arquivo, sinal, andou) as Promise<{ pronta: Blob; duracao: number }>;
 
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
@@ -153,8 +155,13 @@ export function atenderPedidos(token: string): void {
       if (!foi.ok) throw new ErroMidia(foi.status === 413 ? grande : 'O arquivo pronto não chegou inteiro. Tente de novo.');
     };
     const ver = async (): Promise<VistoCru> => {
+      const andou = (feito: number): void => void fetch(`/api/midia/${m.id}/andou`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: String(feito), signal: corte.signal }).catch(() => undefined);
+      if (m.misturar) {
+        const { pronta, duracao } = await naMistura(await baixar(), corte.signal, andou);
+        await devolver(pronta, 'O áudio ficou grande demais.');
+        return { duracao, largura: 0, altura: 0, imagens: [], de: 0, ate: duracao, falas: [], semSom: '' };
+      }
       if (m.emMp4 || m.filmar) {
-        const andou = (feito: number): void => void fetch(`/api/midia/${m.id}/andou`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: String(feito), signal: corte.signal }).catch(() => undefined);
         const { pronta, mini, ...p } = await (m.filmar ? naFilmagem(await baixar(), corte.signal, andou) : noFilme(await baixar(), corte.signal));
         await devolver(pronta, 'O vídeo ficou grande demais.');
         return { ...p, imagens: [mini], de: 0, ate: p.duracao, falas: [], semSom: '' };

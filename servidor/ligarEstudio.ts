@@ -11,12 +11,14 @@ import type { Foto } from '../nucleo/midia';
 import { MAX_FUNDOS, separarFundos } from '../nucleo/filmagem';
 import { caberNaNarracao, MAX_PESSOAS } from '../nucleo/narracao';
 import { normalizar } from '../nucleo/texto';
+import { EH_MUSICA, lerTrilha, VOLUMES } from '../nucleo/trilha';
 import type { DoCliente, DoServidor } from '../nucleo/protocolo';
 import type { Provedor } from '../nucleo/provedores/tipos';
 import type { Config } from '../nucleo/tipos';
 import { EstudioDoPc, type OpcoesDoEstudio } from './atelie';
 import { COLADA, type ImagensDaConversa } from './ferramentas/imagens';
 import type { MidiaDoPc } from './midia';
+import type { MusicasDoPc } from './musicas';
 
 type Pedido = Extract<DoCliente, { tipo: 'atelie' }>;
 /** A tela mostra o andamento, e mais do que isto por segundo ninguém vê. */
@@ -29,7 +31,8 @@ export interface PartesDoEstudio {
   saida: OpcoesDoEstudio['saida'];
   pc: OpcoesDoEstudio['pc'];
   nuvem: boolean;
-  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar'>;
+  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar' | 'misturar'>;
+  musicas: Pick<MusicasDoPc, 'listar' | 'achar'>;
   imagens: ImagensDaConversa;
   lixeira(caminhos: string[]): Promise<void>;
   /** No programa padrão da pessoa. */
@@ -48,6 +51,8 @@ export interface PartesDoEstudio {
   motor?: Partial<Pick<OpcoesDoEstudio, 'medir' | 'abrir' | 'modelos' | 'motor' | 'motorDeSom' | 'agora'>>;
 }
 
+/** Na tela quem escolhe a música é a pessoa, com um clique, como em uma janela de abrir arquivo. Na conversa valem as pastas liberadas. */
+const DA_PESSOA = { acessoArquivos: 'pc' as const, pastasBusca: [] };
 /** A legenda de uma narração vai junto com ela. */
 const comALegenda = (c: string): string[] => { const srt = c.replace(/\.(?:wav|mp4)$/i, '.srt'); return srt !== c && existsSync(srt) ? [c, srt] : [c]; };
 
@@ -65,14 +70,14 @@ export class Estudio {
 
   constructor(private readonly o: PartesDoEstudio) {
     this.trabalho = new EstudioDoPc({
-      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), sozinho: (t, c, cenas) => void this.contarSozinho(t, c, cenas),
+      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), misturar: (p, bytes, sinal) => o.midia.misturar(p, bytes, sinal), musicas: () => o.musicas.listar(DA_PESSOA), sozinho: (t, c, cenas) => void this.contarSozinho(t, c, cenas),
       escreverCenas: async (partes, p, sinal) => { const ia = o.ia(); if (!ia) throw new Error('sem IA'); return escreverCenas(ia, partes, { forma: p.forma, estilo: p.cenas!.estilo, soIngles: modeloDeImagem(p.cenas!.modelo)?.soIngles === true }, sinal); },
       pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...(o.narrar ? { narrar: o.narrar } : {}), ...o.motor,
     });
     const e = this.trabalho;
     const para: Atelie = {
       existe: e.existe, nuvem: o.nuvem, medir: async () => { await e.medir(); return e.aMaquina; }, instalados: () => e.instalados(), preferido: () => { const { modelo: imagem, video, musica, efeito } = o.config().atelie; return { imagem, video, musica, efeito }; }, usar: (id) => o.usar(id),
-      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id) => e.quantoLeva(id), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}), fundos: (dito, ctx) => this.fundos(dito, ctx),
+      partida: (qual, ctx, para) => this.partida(qual, ctx, para), pedir: (p, colada) => e.pedir(p, colada ? { colada: Buffer.from(colada, 'base64') } : {}), quantoLeva: (id, vezes) => e.quantoLeva(id, vezes), foto: (c) => this.foto(c), lixeira: (cs) => o.lixeira(cs.flatMap(comALegenda)), ...(o.narrar ? { narrar: o.narrar } : {}), fundos: (dito, ctx) => this.fundos(dito, ctx), trilha: (dito) => this.trilha(dito),
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
     this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para)];
@@ -143,6 +148,12 @@ export class Estudio {
     }));
   }
 
+  /** A música que toca atrás: pelo nome, ou a última que ele criou. */
+  private async trilha(dito: string): Promise<NonNullable<PedidoDoEstudio['trilha']>> {
+    const { qual, volume } = lerTrilha(dito);
+    return { ...await this.o.musicas.achar(qual, this.o.config()), volume };
+  }
+
   private async foto(caminho: string): Promise<Foto | null> {
     const mini = this.minis.get(caminho);
     if (mini) return { nome: basename(caminho), mini, abrir: true, video: true };
@@ -203,6 +214,12 @@ export class Estudio {
     });
   }
 
+  private trilhaDaTela(cru: unknown): NonNullable<PedidoDoEstudio['trilha']> {
+    const t = Object(cru) as Record<string, unknown>, caminho = typeof t.de === 'string' ? this.trabalho.caminhoDe(t.de) : undefined;
+    if (!caminho || !EH_MUSICA.test(caminho) || !existsSync(caminho)) throw new ErroFerramenta('Não achei mais essa música. Escolha de novo.');
+    return { caminho, nome: basename(caminho), volume: VOLUMES.find(([v]) => v === t.volume)?.[0] ?? 'media' };
+  }
+
   private cenasDaTela(cru: unknown): NonNullable<PedidoDoEstudio['cenas']> {
     const c = Object(cru) as Record<string, unknown>, quantas = Math.trunc(Number(c.quantas)) || 0, m = escolherModelo('', this.o.config().atelie.modelo, this.trabalho.instalados(), false);
     if (!this.o.ia()) throw new ErroFerramenta('Para desenhar as cenas eu preciso de uma IA ligada, em Configurações.');
@@ -217,7 +234,7 @@ export class Estudio {
       const { texto } = caberNaNarracao(typeof p.descricao === 'string' ? p.descricao.trim() : '');
       if (!texto) throw new ErroFerramenta('Escreva ou cole o que eu vou narrar.');
       const vozes = Array.isArray(p.vozes) ? p.vozes.slice(0, MAX_PESSOAS).map((v) => (typeof v === 'number' ? v : null)) : [];
-      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, vozes, ...(p.filme === true ? { filme: true as const, ...(p.cenas ? { cenas: this.cenasDaTela(p.cenas) } : { fundos: this.fundosDaTela(p.fundos) }) } : {}) });
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, vozes, ...(p.trilha ? { trilha: this.trilhaDaTela(p.trilha) } : {}), ...(p.filme === true ? { filme: true as const, ...(p.cenas ? { cenas: this.cenasDaTela(p.cenas) } : { fundos: this.fundosDaTela(p.fundos) }) } : {}) });
       return;
     }
     const modelo = modeloDoEstudio(String(p.modelo));

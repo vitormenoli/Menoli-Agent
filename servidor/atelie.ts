@@ -12,8 +12,10 @@ import {
 import { nomeDaCaptura } from '../nucleo/captura';
 import { duraUns, partesDe, partir, quantasCenas, trocasDosCortes } from '../nucleo/cenas';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
-import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe } from '../nucleo/filmagem';
+import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
+import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe, type Palavra } from '../nucleo/filmagem';
 import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto, type Trecho } from '../nucleo/narracao';
+import type { Ouvida } from '../nucleo/ouvidas';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
 import { pedaco } from './midia';
 import { salvarSemSubstituir } from './print';
@@ -99,6 +101,10 @@ export interface OpcoesDoEstudio {
   emMp4(avi: Buffer, sinal: AbortSignal): Promise<{ pronta: Buffer; mini: string } | null>;
   /** Uma narração vira vídeo. `andou`: quanto já foi, de 0 a 1. Nulo quando não há nenhuma janela para fazer isso. */
   filmar?(pacote: Uint8Array, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null>;
+  /** A narração com uma música atrás. Nulo quando não há nenhuma janela para fazer isso. `bytes`: o tamanho que tem que voltar. */
+  misturar?(pacote: Uint8Array, bytes: number, sinal: AbortSignal): Promise<Buffer | null>;
+  /** As músicas da pessoa, da mais nova para a mais antiga. */
+  musicas?(): Promise<Array<{ caminho: string; nome: string }>>;
   /** Depois que o MP4 foi salvo, o arquivo cru não serve para mais nada. */
   descartar(caminho: string): Promise<void>;
   /** Mudou alguma coisa que a tela mostra. Vem muitas vezes por segundo. */
@@ -134,16 +140,21 @@ export interface Vozes {
   /** A placa de vídeo está livre para esta voz? */
   podeUsar(voz: number): Promise<boolean>;
   dizer(texto: string, voz: number, sinal: AbortSignal): Promise<{ taxa: number; pcm: Int16Array }>;
+  /** A hora de cada palavra do que foi gravado, pela escuta deste PC. Vazio quando ela não está instalada. */
+  ouvir?(som: Pronto, sinal: AbortSignal, andou: (feito: number) => void): Promise<Ouvida[]>;
 }
 const ESPERA_A_PLACA = 'Esperando a placa de vídeo ficar livre', ESPERA_O_PC = 'Esperando a gravação, o editor ou o jogo fechar, para não travar';
 export const SEM_VOZES = 'Para narrar eu uso as minhas vozes, e elas ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
 /** Um pedido que já está na fila. */
 export interface TrabalhoPedido { t: Readonly<TrabalhoDoEstudio>; /** Verdadeiro quando acabou a tempo, com ou sem sucesso. */ esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[]; /** As imagens desenhadas para uma história, na ordem. */ cenas: readonly string[] }
-interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; corte: AbortController; forcar?: true; caminhos: string[]; cenas: string[]; /** A etapa de agora, dentro do pedido inteiro. */ fase?: Fase; previa?: string }
+interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; corte: AbortController; forcar?: true; caminhos: string[]; cenas: string[]; /** A etapa de agora, dentro do pedido inteiro. */ fase?: Fase; /** Os segundos de trabalho das etapas que já acabaram. */ gasto: number; previa?: string }
 interface Fase { de: number; ate: number; nome?: string }
 /** As imagens de uma história, e em que trecho cada uma entra. */
-interface Desenhos { fundos: Array<{ caminho: string }>; cortes: number[]; falta: string; voz: Fase; filme: Fase }
+interface Desenhos { fundos: Array<{ caminho: string }>; cortes: number[]; falta: string }
+/** Ler um modelo do disco pode levar minutos. Depois ele fica um tempo na memória do sistema, e a próxima vez é bem mais rápida. */
+const ESFRIA_MS = 20 * 60_000;
+const QUEM_FAZ: readonly QuemFaz[] = [...TODOS_DO_ESTUDIO.map((m) => m.id), 'vozes'];
 const VIVOS: ReadonlySet<EstadoDoTrabalho> = new Set(['fila', 'esperando', 'rodando']);
 
 /** Cria imagens, vídeos e sons com um modelo que roda nesta máquina, um pedido de cada vez. */
@@ -160,12 +171,16 @@ export class EstudioDoPc {
   private relogio: NodeJS.Timeout | undefined;
   private livre = 0;
   private galeria: Criacao[] = [];
+  private musicas: NonNullable<EstadoDoEstudio['musicas']> = [];
   private trocando = false;
   private faltaMp4 = false;
   /** O endereço sorteado de cada arquivo. Sem ele, ninguém abre nada do disco por aqui. */
   private readonly enderecos = new Map<string, string>();
   private readonly idDe = new Map<string, string>();
   private tempos: EstadoDoEstudio['tempos'] = {};
+  /** A última vez de cada um saindo do disco: quanto levou, e para quantas imagens ou segundos. */
+  private frios: Partial<Record<QuemFaz, { total: number; vezes: number }>> = {};
+  private readonly usados = new Map<QuemFaz, number>();
 
   constructor(private readonly o: OpcoesDoEstudio) {
     this.motor = o.motor === undefined ? MOTORES[`${process.platform}-${process.arch}`] ?? null : o.motor;
@@ -181,7 +196,7 @@ export class EstudioDoPc {
       const motor = this.motorDe(id);
       return [id, new InstaladorDeVozes(() => this.o.pasta(), () => { this.o.mudou(); if (this.instaladores[id].estado().etapa === 'parado') void this.olharDisco(); }, motor ? proprios : [], { modelos: motor ? [motor, ...divididos] : [], emUso })];
     })) as Record<ModeloDoEstudioId, InstaladorDeVozes>;
-    void readFile(o.tempos, 'utf8').then((t) => { const lido = Object(JSON.parse(t)) as Record<string, unknown>; for (const id of [...TODOS_DO_ESTUDIO.map((m) => m.id), 'vozes' as const]) { const s = lido[id]; if (typeof s === 'number' && s > 0 && s < 86_400) this.tempos[id] = s; } }).catch(() => undefined);
+    void readFile(o.tempos, 'utf8').then((t) => { const lido = Object(JSON.parse(t)) as Record<string, unknown>; for (const id of QUEM_FAZ) { const s = lido[id]; if (typeof s === 'number' && s > 0 && s < 86_400) this.tempos[id] = s; const f = Object(Object(lido.frios)[id]) as Record<string, unknown>; if (typeof f.total === 'number' && typeof f.vezes === 'number' && f.total > 0 && f.total < 86_400 && f.vezes > 0) this.frios[id] = { total: f.total, vezes: f.vezes }; } }).catch(() => undefined);
   }
 
   private motorDe(id: ModeloDoEstudioId): Modelo | null { return modeloDeSom(id) ? this.motorDeSom : this.motor; }
@@ -191,18 +206,36 @@ export class EstudioDoPc {
   get aMaquina(): Maquina { return this.maquina; }
   instalados(): ModeloDoEstudioId[] { return TODOS_DO_ESTUDIO.filter((m) => this.instaladores[m.id].estado().instaladas).map((m) => m.id); }
   get ocupado(): boolean { return this.vivos.some((v) => VIVOS.has(v.t.estado)); }
-  quantoLeva(id: QuemFaz): number | undefined { return this.tempos[id]; }
+  quantoLeva(id: QuemFaz, vezes = 1): number | undefined { const f = this.frios[id], uma = this.tempos[id] ?? (f && f.total / f.vezes); return uma === undefined ? undefined : uma * vezes + this.aMais(id); }
+  private daVoz(v: Vivo): number { return (this.tempos.vozes ?? 0.6) * v.t.vezes; }
+  private frio(id: QuemFaz): boolean { const u = this.usados.get(id); return u === undefined || Date.now() - u > ESFRIA_MS; }
+  private aMais(id: QuemFaz): number { const f = this.frios[id], uma = this.tempos[id]; return f && uma !== undefined && this.frio(id) ? Math.max(0, Math.round(f.total - uma * f.vezes)) : 0; }
+  /** Guarda quanto levou. Quem saiu do disco agora conta separado: a próxima vez não vai pagar por isso. */
+  private async aprender(id: QuemFaz, total: number, vezes: number): Promise<void> {
+    if (this.frio(id)) this.frios = { ...this.frios, [id]: { total, vezes } };
+    else this.tempos = { ...this.tempos, [id]: modeloDeSom(id) || id === 'vozes' ? Math.max(0.01, Math.round((total / vezes) * 100) / 100) : Math.max(1, Math.round(total / vezes)) };
+    this.usados.set(id, Date.now());
+    await writeFile(this.o.tempos, JSON.stringify({ ...this.tempos, frios: this.frios })).catch(() => undefined);
+  }
+  /** A próxima etapa de um pedido que tem várias. A barra vai pelo que já passou e pelo que falta, e nunca anda para trás. */
+  private etapa(v: Vivo, custo: number, depois: number, nome: string, sei: boolean): void {
+    const falta = Math.max(1, custo + depois), de = Math.max(v.fase?.ate ?? 0, v.gasto / (v.gasto + falta));
+    v.fase = { de, ate: de + (1 - de) * (custo / falta), ...(nome ? { nome } : {}) };
+    if (sei) v.t.leva = Math.round(falta / (1 - de)); else delete v.t.leva;
+    this.andou(v, nome, 0);
+  }
 
   estado(): EstadoDoEstudio {
     return {
-      existe: this.existe, maquina: this.maquina, pasta: this.o.pasta(), livre: this.livre, tempos: this.tempos, galeria: this.galeria,
+      existe: this.existe, maquina: this.maquina, pasta: this.o.pasta(), livre: this.livre, tempos: Object.fromEntries(QUEM_FAZ.flatMap((id) => { const f = this.frios[id], s = this.tempos[id] ?? (f && f.total / f.vezes); return s === undefined ? [] : [[id, s]]; })), aMais: Object.fromEntries(QUEM_FAZ.flatMap((id) => { const s = this.aMais(id); return s ? [[id, s]] : []; })), soFrios: QUEM_FAZ.filter((id) => this.frios[id] && this.tempos[id] === undefined), galeria: this.galeria,
       modelos: Object.fromEntries(TODOS_DO_ESTUDIO.map((m) => [m.id, this.instaladores[m.id].estado()])), trabalhos: this.vivos.map((v) => v.t),
-      ...(this.o.narrar ? { vozes: this.o.narrar.prontas().map(({ id, nome }) => ({ id, nome })) } : {}),
+      ...(this.o.narrar ? { vozes: this.o.narrar.prontas().map(({ id, nome }) => ({ id, nome })), musicas: this.musicas } : {}),
     };
   }
 
   /** A tela abriu: mede a máquina, o disco e o que já foi criado. */
-  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria()]); this.o.mudou(); void this.trocarPendentes(); }
+  async olhar(): Promise<void> { await Promise.all([this.medir(), this.olharDisco(), this.olharGaleria(), this.olharMusicas()]); this.o.mudou(); void this.trocarPendentes(); }
+  private async olharMusicas(): Promise<void> { this.musicas = (await this.o.musicas?.().catch(() => []) ?? []).map(({ caminho, nome }) => ({ id: this.enderecar(caminho), nome })); }
   private async olharDisco(): Promise<void> {
     // A pasta pode ainda não existir. O disco dela, sim.
     for (let p = this.o.pasta(); ; p = dirname(p)) {
@@ -273,8 +306,8 @@ export class EstudioDoPc {
     if (som) p = { ...p, segundos: segundosDoSom(som, p.segundos) };
     let acabou = (): void => undefined;
     const fim = new Promise<void>((ok) => { acabou = ok; });
-    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], vezes: narra ? Math.max(1, Math.round(p.descricao.length / 100)) : som ? (som.fixo ? 1 : p.segundos!) : fazVideo(p.fazer) ? p.segundos ?? 3 : p.quantas, ...(p.daTela ? { daTela: true as const } : {}), ...(p.filme ? { filme: true as const } : {}) };
-    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], cenas: [], corte: new AbortController(), ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
+    const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], vezes: narra ? Math.max(1, Math.round(p.descricao.length / 100)) : som ? (som.fixo ? 1 : p.segundos!) : fazVideo(p.fazer) ? p.segundos ?? 3 : p.quantas, ...(p.daTela ? { daTela: true as const } : {}), ...(p.filme ? { filme: true as const } : {}), ...(p.trilha ? { trilha: p.trilha.nome } : {}) };
+    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], cenas: [], gasto: 0, corte: new AbortController(), ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
     v.descrever?.catch(() => undefined);
     const velhos = this.vivos.filter((x) => !VIVOS.has(x.t.estado)).slice(-MAX_GUARDADOS);
     this.vivos = [...this.vivos.filter((x) => VIVOS.has(x.t.estado) || velhos.includes(x)), v];
@@ -381,11 +414,10 @@ export class EstudioDoPc {
       const comeco = Date.now();
       await this.rodar(v, args, obra, join(obra, nomeDaPrevia));
       if (!vivo()) return;
-      const levou = (Date.now() - comeco) / 1000 / v.t.vezes, s = som ? Math.max(0.01, Math.round(levou * 100) / 100) : Math.max(1, Math.round(levou));
+      const levou = (Date.now() - comeco) / 1000;
       const falta = video ? await this.guardarVideo(v, obra) : som ? await this.guardarSom(v, obra) : await this.guardar(v, obra);
       if (!vivo()) return;
-      this.tempos = { ...this.tempos, [v.p.modelo]: s };
-      await writeFile(this.o.tempos, JSON.stringify(this.tempos)).catch(() => undefined);
+      await this.aprender(v.p.modelo, levou, v.t.vezes);
       await this.olharGaleria();
       this.acabar(v, 'pronto', falta);
     } finally {
@@ -403,8 +435,8 @@ export class EstudioDoPc {
     if (!total) throw new ErroFerramenta('Não achei nada para dizer nesse texto.');
     const desenhos = v.p.cenas ? await this.desenhar(v, trechos) : null;
     if (!VIVOS.has(v.t.estado)) return;
-    if (desenhos) v.fase = desenhos.voz;
     v.t.estado = 'rodando';
+    if (desenhos) this.etapa(v, this.daVoz(v), duraUns(trechos) / 2, '', v.t.leva !== undefined);
     this.andou(v, 'Preparando a voz', 0);
     // Trocar de voz no meio ficaria no áudio. Então quem não couber na placa troca antes de começar.
     let trocou = '';
@@ -433,48 +465,79 @@ export class EstudioDoPc {
       feito += t.texto.length;
       this.andou(v, 'Gravando a narração', Math.min(0.99, feito / total));
     }
-    const pronta = montar(ditos);
-    if (!pronta.tempos.length) throw new ErroFerramenta('O áudio saiu mudo. Tente de novo ou escolha outra voz.');
-    const medida = Math.max(0.01, (Date.now() - comeco) / 1000 / v.t.vezes), filme = v.p.filme ? await this.emFilme(v, pronta, trechos, desenhos) : null;
+    const soVoz = montar(ditos);
+    if (!soVoz.tempos.length) throw new ErroFerramenta('O áudio saiu mudo. Tente de novo ou escolha outra voz.');
+    const falou = (Date.now() - comeco) / 1000;
+    v.gasto += falou;
+    const { pronta, falta } = await this.comMusica(v, soVoz), filme = v.p.filme && VIVOS.has(v.t.estado) ? await this.emFilme(v, pronta, soVoz, trechos, desenhos) : null;
     if (!VIVOS.has(v.t.estado)) return;
     if (v.p.filme && !filme?.pronta) { delete v.t.filme; trocou = [filme?.falta ?? '', trocou].filter(Boolean).join(' '); }
+    if (falta) { delete v.t.trilha; trocou = [trocou, falta].filter(Boolean).join(' '); }
     if (desenhos?.falta) trocou = [trocou, desenhos.falta].filter(Boolean).join(' ');
     const pasta = await this.o.saida(filme?.pronta ? 'video' : 'som'), quando = this.agora(), tipo = filme?.pronta ? 'mp4' : 'wav';
     const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Narração', quando, tipo, vez), filme?.pronta ?? emWav(pronta.pcm.buffer as ArrayBuffer, pronta.taxa));
-    await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDa(pronta), { flag: 'wx' }).catch(() => undefined);
+    await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDa(pronta, filme?.palavras), { flag: 'wx' }).catch(() => undefined);
     this.pronto(v, caminho, filme?.pronta ? 'video' : 'som', filme?.mini);
     v.t.segundos = Math.round(pronta.pcm.length / pronta.taxa);
-    this.tempos = { ...this.tempos, vozes: medida };
-    await writeFile(this.o.tempos, JSON.stringify(this.tempos)).catch(() => undefined);
+    this.usados.set('vozes', Date.now());
+    await this.aprender('vozes', falou, v.t.vezes);
     await this.olharGaleria();
     this.acabar(v, 'pronto', trocou);
   }
 
+  /** A música atrás da voz. Se não der, a narração continua valendo sem ela. */
+  private async comMusica(v: Vivo, voz: Pronto): Promise<{ pronta: Pronto; falta?: string }> {
+    const m = v.p.trilha;
+    if (!m) return { pronta: voz };
+    this.andou(v, 'Juntando a música', 0.99);
+    try {
+      const som = await this.o.misturar?.(pacoteDaMistura(voz, await readFile(m.caminho), m.volume), amostrasDaMistura(voz.pcm.length, voz.taxa) * 2, v.corte.signal);
+      if (!som) return { pronta: voz, falta: 'Ficou sem a música de fundo: para juntar as duas eu preciso da janela do Menoli aberta.' };
+      return { pronta: { taxa: taxaDaMistura(voz.pcm.length, voz.taxa), pcm: new Int16Array(new Uint8Array(som).buffer), tempos: voz.tempos } };
+    } catch (e) {
+      if (!v.corte.signal.aborted) console.error('[narracao, musica]', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code ?? 'erro');
+      return { pronta: voz, falta: `Ficou sem a música de fundo: ${e instanceof ErroFerramenta ? e.message.charAt(0).toLowerCase() + e.message.slice(1) : 'não consegui abrir ela.'}` };
+    }
+  }
+
   /** As palavras na tela, na hora em que são ditas. Se não der, o áudio continua valendo: gravar de novo levaria minutos. */
-  private async emFilme(v: Vivo, pronta: Pronto, trechos: readonly Trecho[], desenhos: Desenhos | null): Promise<{ pronta?: Buffer; mini?: string; falta?: string }> {
+  private async emFilme(v: Vivo, pronta: Pronto, soVoz: Pronto, trechos: readonly Trecho[], desenhos: Desenhos | null): Promise<{ pronta?: Buffer; mini?: string; falta?: string; palavras?: Palavra[] }> {
     const dura = pronta.pcm.length / pronta.taxa, { forma } = v.p, fundos = desenhos?.fundos ?? v.p.fundos?.slice(0, MAX_FUNDOS) ?? [];
     if (dura > MAX_FILME_S) return { falta: `Ficou só o áudio: o vídeo vai até ${MAX_FILME_S / 60} minutos.` };
-    if (desenhos) v.fase = desenhos.filme;
+    if (desenhos) this.etapa(v, duraUns(trechos) / 2, 0, '', v.t.leva !== undefined);
+    const ouvidas = await this.aHoraDasPalavras(v, soVoz);
+    if (!VIVOS.has(v.t.estado)) return {};
     this.andou(v, 'Montando o vídeo', 0);
     try {
+      const palavras = palavrasDe(soVoz, ouvidas);
       const imagens = await Promise.all(fundos.map((f) => ('caminho' in f ? readFile(f.caminho) : Buffer.from(f.colada, 'base64'))));
-      const blocos = blocosDe(palavrasDe(pronta), forma, dura), { pessoas } = lerRoteiro(v.p.descricao);
+      const blocos = blocosDe(palavras, forma, dura), { pessoas } = lerRoteiro(v.p.descricao);
       const cortes = desenhos?.cortes ?? (imagens.length <= trechos.length ? partir(trechos, imagens.length) : null);
       const pacote = empacotar({ forma, taxa: pronta.taxa, dura, pessoas, blocos, trocas: cortes ? trocasDosCortes(cortes, pronta) : trocasDe(blocos, imagens.length, dura) }, pronta.pcm, imagens);
       const r = await this.o.filmar?.(pacote, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') this.andou(v, 'Montando o vídeo', Math.min(0.99, feito)); });
-      return r ?? { falta: 'Ficou só o áudio: para montar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.' };
+      return r ? { ...r, palavras } : { falta: 'Ficou só o áudio: para montar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.' };
     } catch (e) {
       if (v.corte.signal.aborted) return {};
       console.error('[narracao, video]', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code ?? 'erro');
       return { falta: `Ficou só o áudio. ${e instanceof ErroFerramenta ? e.message : 'Não consegui montar o vídeo.'}` };
     }
   }
+  /** A escuta ouve a narração pronta para a palavra certa acender na hora certa. Sem ela, a hora vem da conta pelo som. */
+  private async aHoraDasPalavras(v: Vivo, soVoz: Pronto): Promise<Ouvida[]> {
+    const { ouvir } = this.o.narrar ?? {};
+    if (!ouvir || !this.o.filmar) return [];
+    const nome = 'Acertando a hora de cada palavra';
+    this.andou(v, nome, 0);
+    return ouvir(soVoz, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') this.andou(v, nome, Math.min(0.99, feito)); }).catch((e: unknown) => { if (!v.corte.signal.aborted) console.error('[narracao, palavras]', e instanceof Error ? e.name : 'erro'); return []; });
+  }
   /** Uma imagem nova para cada parte da história. A primeira tem que sair; daí em diante, no lugar da que falhar fica a anterior. */
   private async desenhar(v: Vivo, trechos: readonly Trecho[]): Promise<Desenhos | null> {
     const { modelo, quantas } = v.p.cenas!, m = modeloDeImagem(modelo)!, cortes = partir(trechos, quantasCenas(trechos, quantas)), vivo = (): boolean => VIVOS.has(v.t.estado);
-    const imagens = (this.tempos[modelo] ?? 90) * cortes.length, voz = (this.tempos.vozes ?? 0.6) * v.t.vezes, tudo = imagens + voz + duraUns(trechos) / 2, a = imagens / tudo, b = (imagens + voz) / tudo;
-    Object.assign(v.t, { estado: 'rodando', agora: 'Escrevendo as cenas', cenas: cortes.length, ...(this.tempos[modelo] ? { leva: Math.round(tudo) } : {}) });
-    this.o.mudou();
+    const depois = this.daVoz(v) + duraUns(trechos) / 2;
+    /** Só o tempo de quando o modelo já está na memória se multiplica. A primeira cena paga também a leitura dele. */
+    const cena = (i: number, nome: string): void => { const uma = this.tempos[modelo] ?? 90; this.etapa(v, uma + this.aMais(modelo), uma * (cortes.length - i - 1) + depois, nome, this.tempos[modelo] !== undefined); };
+    Object.assign(v.t, { estado: 'rodando', cenas: cortes.length });
+    cena(0, 'Escrevendo as cenas');
     await this.medir();
     const cenas = await this.o.escreverCenas?.(partesDe(trechos, cortes), v.p, v.corte.signal).catch((e: unknown) => { if (!v.corte.signal.aborted) console.error('[historia, cenas]', e instanceof Error ? e.name : 'erro'); return undefined; });
     if (!vivo()) return null;
@@ -483,8 +546,8 @@ export class EstudioDoPc {
     const semente = randomInt(1, 2 ** 31), certos: number[] = [], faltam: number[] = [];
     for (const [i, descricao] of cenas.entries()) {
       if (!await this.passarAVez(v)) return null;
-      v.fase = { de: (a * i) / cenas.length, ate: (a * (i + 1)) / cenas.length, nome: `Desenhando a cena ${i + 1} de ${cenas.length}` };
-      this.andou(v, '', 0);
+      if (!i) delete v.fase;
+      cena(i, `Desenhando a cena ${i + 1} de ${cenas.length}`);
       try {
         const caminho = await this.umaCena(v, m.id, m.placaMb, descricao, semente);
         if (!caminho) return null;
@@ -499,7 +562,7 @@ export class EstudioDoPc {
     }
     v.t.cenas = v.cenas.length;
     return {
-      fundos: v.cenas.map((caminho) => ({ caminho })), cortes: certos, voz: { de: a, ate: b }, filme: { de: b, ate: 1 },
+      fundos: v.cenas.map((caminho) => ({ caminho })), cortes: certos,
       falta: !faltam.length ? '' : faltam.length === 1 ? `A cena ${faltam[0]} não saiu, e a anterior ficou no lugar dela.` : `As cenas ${faltam.join(', ').replace(/, (\d+)$/, ' e $1')} não saíram, e as anteriores ficaram no lugar delas.`,
     };
   }
@@ -515,7 +578,9 @@ export class EstudioDoPc {
       const comeco = Date.now();
       await this.rodar(v, argumentosDoEstudio(p, { modelo: (nome) => `../modelos/${nome}`, descricao: 'descricao.txt', previa: 'previa.png', saida: 'pronta.png' }, placa, semente), obra, join(obra, 'previa.png'), p);
       if (!VIVOS.has(v.t.estado)) return '';
-      this.tempos = { ...this.tempos, [modelo]: Math.max(1, Math.round((Date.now() - comeco) / 1000)) };
+      const levou = (Date.now() - comeco) / 1000;
+      v.gasto += levou;
+      await this.aprender(modelo, levou, 1);
       const caminho = (await this.levar(obra))[0]!;
       this.o.salvou(caminho);
       await this.olharGaleria();
@@ -583,7 +648,7 @@ export class EstudioDoPc {
     filho.stdout?.on('data', ouvir);
     filho.stderr?.on('data', ouvir);
     // Este programa não diz quanto falta. Dá para estimar pelo tempo da última vez.
-    const costuma = som ? (this.tempos[p.modelo] ?? 0) * v.t.vezes : 0, comecou = Date.now();
+    const costuma = som ? this.quantoLeva(p.modelo, v.t.vezes) ?? 0 : 0, comecou = Date.now();
     const relogio = costuma > 2 ? setInterval(() => { if (v.t.estado !== 'rodando') return; v.t.feito = Math.min(0.95, (Date.now() - comecou) / 1000 / costuma); this.o.mudou(); }, 1000) : undefined;
     return new Promise<void>((ok, falha) => {
       filho.once('error', (e) => { console.error('[estudio]', (e as NodeJS.ErrnoException).code ?? e.name); falha(new ErroFerramenta('O programa do Estúdio não abriu. Apague o modelo e baixe de novo.')); });

@@ -21,11 +21,14 @@ export interface Atelie {
   /** A imagem que a pessoa quer mudar ou animar. Vazio: a colada agora ou a última que ele salvou. `para`: o modelo de vídeo que vai partir dela. */
   partida(qual: string, ctx: Contexto, para?: ModeloDoEstudioId): Promise<Partida>;
   pedir(p: PedidoDoEstudio, colada?: string): { t: Readonly<TrabalhoDoEstudio>; esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[]; /** As imagens desenhadas para uma história, na ordem. */ cenas?: readonly string[] };
-  quantoLeva(id: QuemFaz): number | undefined;
+  /** Em segundos, para tantas imagens ou segundos de vídeo ou de som. */
+  quantoLeva(id: QuemFaz, vezes?: number): number | undefined;
   /** As vozes do aplicativo, e como tirar o texto de um arquivo sem ele passar pela IA. */
   narrar?: { prontas(): VozEmbutida[]; deSempre(): number; ler(a: Args, ctx: Contexto): Promise<{ titulo: string; texto: string }> };
   /** As imagens de fundo que a pessoa disse, para a narração em vídeo. */
   fundos?(dito: string, ctx: Contexto): Promise<Partida[]>;
+  /** A música que a pessoa disse para tocar atrás da narração. */
+  trilha?(dito: string): Promise<NonNullable<PedidoDoEstudio['trilha']>>;
   foto(caminho: string): Promise<Foto | null>;
   lixeira(caminhos: string[]): Promise<void>;
   mostrar(ver: 'criar' | 'modelos'): void;
@@ -151,8 +154,8 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
       const dica = !escreve ? '' : escreve.id === m.id ? ` Usei o ${m.nome} porque a imagem leva texto, e ele erra menos.` : ` O ${m.nome} costuma errar palavras. Para texto, o ${escreve.nome} escreve melhor: são ${tamanhoDoModelo(escreve)}, e você baixa no Estúdio.`;
       const outro = dica || (quer && quer.id !== m.id ? ` Usei o ${m.nome}, porque o ${quer.nome} ${f.instalados().includes(quer.id) ? `não ${video ? 'parte de uma foto' : 'muda imagens'}` : 'ainda não foi baixado'}.` : '');
       if (!acabou) {
-        const leva = f.quantoLeva(m.id), espera = w.t.estado === 'esperando';
-        return { texto: `${espera ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou criando, com o ${m.nome}. ${leva ? `Costuma levar ${tempoDito(leva * w.t.vezes)}` : como !== 'bem' ? cabeDito(m, maquina) : video ? 'Vídeo leva alguns minutos' : 'A primeira vez é a mais demorada'}`}. Aviso quando ficar ${video ? 'pronto' : 'pronta'}.${outro}`, paraIa: `${espera ? w.t.agora : 'Ainda criando'}. ${video ? 'O vídeo aparece sozinho na conversa quando ficar pronto' : 'A imagem aparece sozinha na conversa quando ficar pronta'}: não peça de novo nem espere.${outro}` };
+        const leva = f.quantoLeva(m.id, w.t.vezes), espera = w.t.estado === 'esperando';
+        return { texto: `${espera ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou criando, com o ${m.nome}. ${leva ? `Costuma levar ${tempoDito(leva)}` : como !== 'bem' ? cabeDito(m, maquina) : video ? 'Vídeo leva alguns minutos' : 'A primeira vez é a mais demorada'}`}. Aviso quando ficar ${video ? 'pronto' : 'pronta'}.${outro}`, paraIa: `${espera ? w.t.agora : 'Ainda criando'}. ${video ? 'O vídeo aparece sozinho na conversa quando ficar pronto' : 'A imagem aparece sozinha na conversa quando ficar pronta'}: não peça de novo nem espere.${outro}` };
       }
       if (w.t.estado === 'parado') throw new ErroFerramenta('Cancelado.');
       if (w.t.estado === 'erro') throw new ErroFerramenta(`${w.t.agora}${f.nuvem ? ' Aqui na nuvem o hardware é fraco para isso.' : ''}`);

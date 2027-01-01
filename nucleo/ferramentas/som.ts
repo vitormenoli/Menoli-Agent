@@ -55,22 +55,22 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
     const ditas = lerVozes(String(a.vozes ?? ''), pessoas, prontas), vozes = escolherVozes(pessoas, ditas.vozes, f.narrar.deSempre(), prontas);
     const forma = FORMAS_DE_IMAGEM.find((x) => x.id === a.video)?.id, dito = String(a.fundo ?? '').trim(), novas = forma ? pedeCenas(dito) : null, quemDesenha = novas ? await paraAsCenas(ctx) : null;
     if (quemDesenha && !('modelo' in quemDesenha)) return quemDesenha;
-    const cenas = quemDesenha ? { ...novas, ...quemDesenha, estilo: String(a.descricao ?? '').trim() } : undefined, fundos = forma && dito && !cenas ? await f.fundos?.(dito, ctx) : undefined;
-    const w = f.pedir({ fazer: 'narracao', modelo: 'vozes', titulo: lido.titulo ? `Narração de ${lido.titulo}` : ctx.pedido || trechos[0]!.texto, descricao: texto, forma: forma ?? 'quadrada', quantas: 1, vozes: vozes.map((v) => v.id), ...(forma ? { filme: true as const, ...(cenas ? { cenas } : fundos?.length ? { fundos } : {}) } : {}) });
+    const cenas = quemDesenha ? { ...novas, ...quemDesenha, estilo: String(a.descricao ?? '').trim() } : undefined, fundos = forma && dito && !cenas ? await f.fundos?.(dito, ctx) : undefined, pediu = String(a.trilha ?? '').trim(), trilha = pediu ? await f.trilha?.(pediu) : undefined;
+    const w = f.pedir({ fazer: 'narracao', modelo: 'vozes', titulo: lido.titulo ? `Narração de ${lido.titulo}` : ctx.pedido || trechos[0]!.texto, descricao: texto, forma: forma ?? 'quadrada', quantas: 1, vozes: vozes.map((v) => v.id), ...(trilha ? { trilha } : {}), ...(forma ? { filme: true as const, ...(cenas ? { cenas } : fundos?.length ? { fundos } : {}) } : {}) });
     const comVoz = (v: { nome: string } | undefined): string => `com a ${/^voz /i.test(v!.nome) ? '' : 'voz '}${v!.nome}`;
-    const quem = pessoas.length ? pessoas.map((p, i) => `${p} ${comVoz(vozes[i])}`).join(', ').replace(/, ([^,]*)$/, ' e $1') : comVoz(vozes[0]);
+    const atras = trilha ? `, e ${trilha.nome} tocando atrás` : '', quem = (pessoas.length ? pessoas.map((p, i) => `${p} ${comVoz(vozes[i])}`).join(', ').replace(/, ([^,]*)$/, ' e $1') : comVoz(vozes[0])) + atras;
     const aviso = [ditas.naoAchei.length ? `Não achei a voz ${ditas.naoAchei.join(' nem ')}.` : '', cortou ? `O texto é comprido demais, então vai só o começo, até ${MAX_NARRACAO.toLocaleString('pt-BR')} letras.` : ''].filter(Boolean).map((x) => ` ${x}`).join('');
     if (!await esperar(w, ctx, cenas ? COMECOU_MS : ESPERA_MS)) {
-      const leva = f.quantoLeva('vozes');
+      const leva = f.quantoLeva('vozes', w.t.vezes);
       if (cenas) return { texto: `${w.t.estado === 'esperando' ? `${w.t.agora}. Começo sozinho depois.` : `Comecei. Desenho ${w.t.cenas === 1 ? 'uma cena' : w.t.cenas ? `${w.t.cenas} cenas` : 'as cenas'}, gravo a narração, ${quem}, e monto o vídeo. ${w.t.leva ? `Costuma levar ${tempoDito(w.t.leva)}.` : 'Leva alguns minutos por cena.'}`} Aviso quando ficar pronto.${aviso}`, paraIa: `Ainda criando o vídeo: cenas, narração e montagem. Ele aparece sozinho na conversa quando ficar pronto, e as imagens ficam na pasta Menoli, dentro de Imagens. Não peça de novo, não crie as imagens por fora nem espere.${aviso}` };
-      return { texto: `${w.t.estado === 'esperando' ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou gravando, ${quem}. São cerca de ${quantoDura(letras)} de áudio${leva ? `, e costuma levar ${tempoDito(leva * w.t.vezes)}` : ''}`}. Aviso quando ${forma ? 'o vídeo ficar pronto' : 'ficar pronta'}.${aviso}`, paraIa: `Ainda gravando. ${forma ? 'O vídeo aparece sozinho na conversa quando ficar pronto' : 'A narração aparece sozinha na conversa quando ficar pronta'}: não peça de novo nem espere.${aviso}` };
+      return { texto: `${w.t.estado === 'esperando' ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou gravando, ${quem}. São cerca de ${quantoDura(letras)} de áudio${leva ? `, e costuma levar ${tempoDito(leva)}` : ''}`}. Aviso quando ${forma ? 'o vídeo ficar pronto' : 'ficar pronta'}.${aviso}`, paraIa: `Ainda gravando. ${forma ? 'O vídeo aparece sozinho na conversa quando ficar pronto' : 'A narração aparece sozinha na conversa quando ficar pronta'}: não peça de novo nem espere.${aviso}` };
     }
     const dura = duracaoDita(w.t.segundos ?? 1), fim = w.t.agora ? ` ${w.t.agora}` : '';
     // Sem janela aberta, ou comprido demais, o vídeo que ela pediu sai só em áudio.
-    const filme = w.t.filme === true, oque = filme ? 'o vídeo' : 'a narração', n = w.cenas?.length ?? 0, desenhei = n ? ` ${n === 1 ? 'A cena que eu desenhei também ficou' : `As ${n} cenas que eu desenhei também ficaram`} em Imagens.` : '';
+    const filme = w.t.filme === true, oque = filme ? 'o vídeo' : 'a narração', n = w.cenas?.length ?? 0, semMusica = trilha !== undefined && !w.t.trilha, com = semMusica ? quem.slice(0, -atras.length) : quem, desenhei = n ? ` ${n === 1 ? 'A cena que eu desenhei também ficou' : `As ${n} cenas que eu desenhei também ficaram`} em Imagens.` : '';
     return {
-      texto: `Pronto, ${oque} tem ${dura}, ${quem}. Está na pasta Menoli, dentro de ${filme ? 'Vídeos' : 'Músicas'}, com a legenda em SRT do lado.${desenhei}${fim}${aviso}`, fala: `Pronto, ${oque} tem ${dura}.`,
-      paraIa: `${filme ? 'Vídeo narrado pronto' : 'Narração gravada'}: ${dura}, ${quem}.${fim}${aviso} ${filme ? 'O vídeo' : 'O áudio'} já aparece na conversa, com os botões de abrir. Você não ${filme ? 'assistiu' : 'ouviu'}: não descreva como ficou. A legenda .srt está ao lado, com o mesmo nome. Arquivo:\n${w.caminhos.join('\n')}${n ? `\nAs cenas, na ordem:\n${w.cenas!.join('\n')}\nPara trocar uma, crie outra com estudio e chame criar_som de novo com o mesmo texto e, em fundo, os nomes na ordem.` : ''}`,
+      texto: `Pronto, ${oque} tem ${dura}, ${com}. Está na pasta Menoli, dentro de ${filme ? 'Vídeos' : 'Músicas'}, com a legenda em SRT do lado.${desenhei}${fim}${aviso}`, fala: `Pronto, ${oque} tem ${dura}.`,
+      paraIa: `${filme ? 'Vídeo narrado pronto' : 'Narração gravada'}: ${dura}, ${com}.${fim}${aviso} ${filme ? 'O vídeo' : 'O áudio'} já aparece na conversa, com os botões de abrir. Você não ${filme ? 'assistiu' : 'ouviu'}: não descreva como ficou. A legenda .srt está ao lado, com o mesmo nome. Arquivo:\n${w.caminhos.join('\n')}${n ? `\nAs cenas, na ordem:\n${w.cenas!.join('\n')}\nPara trocar uma, crie outra com estudio e chame criar_som de novo com o mesmo texto e, em fundo, os nomes na ordem.` : ''}`,
       ...await entregar(w, oque),
     };
   };
@@ -86,6 +86,7 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
       vozes: { type: 'string', description: 'Narração: só se ela disser quais, na ordem de quem fala, como "mulher calma, voz 8"', maxLength: 200 },
       video: { type: 'string', description: `Narração que sai em vídeo de até ${MAX_FILME_S / 60} minutos, com as palavras na tela. em_pe: Shorts, Reels e TikTok`, enum: ['em_pe', 'deitada', 'quadrada'] },
       fundo: { type: 'string', description: 'Com video. História: "criar" desenha uma cena para cada parte ("criar 6", se ela disser quantas). Ou imagens prontas, na ordem, com os nomes separados por ";", ou "últimas 4". Vazio: um fundo que se mexe com a voz', maxLength: 2000 },
+      trilha: { type: 'string', description: 'Narração: música para tocar atrás. Nome do arquivo ou "última", a que você criou. Depois, "baixa" ou "alta", se ela disser', maxLength: 1000 },
       segundos: { type: 'number', description: 'Música: até 180, padrão 60. Efeito: até 30, padrão 5' },
       modelo: { type: 'string', description: 'Só se ela disser qual, como "ACE-Step"', maxLength: 60 },
     }),
@@ -94,7 +95,7 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
     pronta: (a) => a.tipo === 'narracao' || f.semIa(),
     exigeSempre: async (a) => (f.nuvem && (a.tipo === 'narracao' ? desenha(a) : modeloPara(a)) ? 'Neste servidor isso demora.' : null),
     detalhe: async (a) => {
-      if (a.tipo === 'narracao') return `Gravar uma narração${a.video ? ' em vídeo' : ''}${desenha(a) ? `, com ${pedeCenas(String(a.fundo))?.quantas ?? 'as'} cenas desenhadas agora` : ''}${a.arquivo && !a.texto ? ` de ${String(a.arquivo)}` : a.texto ? `:\n${String(a.texto).slice(0, 600)}` : ''}${f.nuvem && desenha(a) ? `\n\n${avisoDaNuvem(await f.medir(), undefined, 'imagem')}` : ''}`;
+      if (a.tipo === 'narracao') return `Gravar uma narração${a.video ? ' em vídeo' : ''}${desenha(a) ? `, com ${pedeCenas(String(a.fundo))?.quantas ?? 'as'} cenas desenhadas agora` : ''}${a.trilha ? `, com música: ${String(a.trilha).slice(0, 200)}` : ''}${a.arquivo && !a.texto ? ` de ${String(a.arquivo)}` : a.texto ? `:\n${String(a.texto).slice(0, 600)}` : ''}${f.nuvem && desenha(a) ? `\n\n${avisoDaNuvem(await f.medir(), undefined, 'imagem')}` : ''}`;
       const m = modeloPara(a), letra = letraDe(a);
       return `${fazDe(a) === 'musica' ? 'Criar a música' : 'Criar o efeito sonoro'}${m ? ` com o ${m.nome}` : ''}${a.descricao ? `: ${String(a.descricao).slice(0, 400)}` : ''}${letra ? `\n\nLetra:\n${letra.slice(0, 600)}` : ''}${f.nuvem && m ? `\n\n${avisoDaNuvem(await f.medir(), undefined, 'som')}` : ''}`;
     },
@@ -126,8 +127,8 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
         Number(a.segundos) > m.maximo ? `O ${m.nome} vai até ${duracaoDita(m.maximo)}.` : '',
       ].filter(Boolean).map((x) => ` ${x}`).join('');
       if (!acabou) {
-        const leva = f.quantoLeva(m.id), espera = w.t.estado === 'esperando';
-        return { texto: `${espera ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou criando, com o ${m.nome}. ${leva ? `Costuma levar ${tempoDito(leva * w.t.vezes)}` : como !== 'bem' ? cabeDito(m, maquina) : 'A primeira vez é a mais demorada'}`}. Aviso quando ficar ${pronto}.${aviso}`, paraIa: `${espera ? w.t.agora : 'Ainda criando'}. ${musica ? 'A música aparece sozinha' : 'O efeito aparece sozinho'} na conversa quando ficar ${pronto}: não peça de novo nem espere.${aviso}` };
+        const leva = f.quantoLeva(m.id, w.t.vezes), espera = w.t.estado === 'esperando';
+        return { texto: `${espera ? `${w.t.agora}. Começo sozinho depois` : `Ainda estou criando, com o ${m.nome}. ${leva ? `Costuma levar ${tempoDito(leva)}` : como !== 'bem' ? cabeDito(m, maquina) : 'A primeira vez é a mais demorada'}`}. Aviso quando ficar ${pronto}.${aviso}`, paraIa: `${espera ? w.t.agora : 'Ainda criando'}. ${musica ? 'A música aparece sozinha' : 'O efeito aparece sozinho'} na conversa quando ficar ${pronto}: não peça de novo nem espere.${aviso}` };
       }
       const oque = `${musica ? `criei uma música${letra ? ' cantada' : ''}` : 'criei um efeito sonoro'} de ${duracaoDita(segundos)}`;
       return {

@@ -3,13 +3,15 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
+import type { Trecho } from '../../nucleo/midia';
+import { palavrasOuvidas, type Ouvida } from '../../nucleo/ouvidas';
 import type { DoTrabalhador, ParaTrabalhador } from './motor';
 
 /** Roda fora da linha principal, porque transcrever e falar ocupam o processador. */
 interface Som { samples: Float32Array; sampleRate: number }
 interface Sherpa {
   Vad: new (c: unknown, segundos: number) => { acceptWaveform(s: Float32Array): void; isEmpty(): boolean; isDetected(): boolean; pop(): void; front(externo?: boolean): { start: number; samples: Float32Array }; reset(): void; flush(): void };
-  OfflineRecognizer: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void }; decode(s: unknown): void; getResult(s: unknown): { text: string } };
+  OfflineRecognizer: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void }; decode(s: unknown): void; getResult(s: unknown): { text: string; tokens?: unknown; timestamps?: unknown; durations?: unknown } };
   SpeakerEmbeddingExtractor: new (c: unknown) => { createStream(): { acceptWaveform(s: Som): void; inputFinished(): void }; compute(fluxo: unknown, externo?: boolean): Float32Array };
   OfflineTts: new (c: unknown) => { numSpeakers: number; generate(p: unknown): Som };
 }
@@ -117,29 +119,30 @@ if (papel === 'ouvir') {
   /** Onde acabou a última frase e onde começou a que está sendo dita. */
   let fimDaUltima = 0;
   let comecouEm = -1;
-  const entender = (de: number, ate: number): string => {
+  const entender = (de: number, ate: number): { texto: string; palavras: Ouvida[] } => {
     const som = new Float32Array(Math.max(0, ate - de) + 4800);
     for (let i = de; i < ate; i++) som[i - de] = guarda[i % guarda.length]!;
     const fluxo = ouvido.createStream();
     fluxo.acceptWaveform({ samples: som, sampleRate: 16_000 });
     ouvido.decode(fluxo);
-    return ouvido.getResult(fluxo).text.trim();
+    const r = ouvido.getResult(fluxo);
+    return { texto: r.text.trim(), palavras: aoVivo ? [] : palavrasOuvidas(r, de / 16_000) };
   };
   porta.on('message', (m: ParaTrabalhador) => {
     if (m.tipo === 'sair') process.exit(0);
     if (m.tipo !== 'pedaco') return;
     try {
-      const falas: Array<{ de: number; texto: string }> = [];
+      const falas: Trecho[] = [];
       const colher = () => {
         while (!vad.isEmpty()) {
           const { start, samples } = vad.front(false);
           vad.pop();
           // Um respiro nas pontas, com o som de verdade: rente à voz, a primeira e a última palavra saem erradas.
           // Ele não entra na frase anterior, senão a última palavra dela apareceria duas vezes.
-          const texto = entender(Math.max(fimDaUltima, total - guarda.length, start - 4800), Math.min(total, start + samples.length + 3200));
+          const { texto, palavras } = entender(Math.max(fimDaUltima, total - guarda.length, start - 4800), Math.min(total, start + samples.length + 3200));
           fimDaUltima = start + samples.length;
           comecouEm = -1;
-          if (texto) falas.push({ de: start / 16_000, texto });
+          if (texto) falas.push({ de: start / 16_000, texto, ...(palavras.length ? { palavras } : {}) });
         }
       };
       const cru = new Int16Array(m.pcm);
@@ -152,7 +155,7 @@ if (papel === 'ouvir') {
         if (!vad.isDetected()) comecouEm = -1; else if (comecouEm < 0) comecouEm = total;
       }
       if (m.fim) { vad.flush(); colher(); }
-      const parcial = m.espiar && comecouEm >= 0 && total - comecouEm >= 6400 ? entender(Math.max(fimDaUltima, total - guarda.length, comecouEm - 8000), total) : '';
+      const parcial = m.espiar && comecouEm >= 0 && total - comecouEm >= 6400 ? entender(Math.max(fimDaUltima, total - guarda.length, comecouEm - 8000), total).texto : '';
       dizer({ tipo: 'pedaco', id: m.id, falas, ...(parcial ? { parcial } : {}) });
     } catch (e) { dizer({ tipo: 'erro', id: m.id, texto: e instanceof Error ? e.message.slice(0, 200) : 'A escuta falhou.' }); }
   });
