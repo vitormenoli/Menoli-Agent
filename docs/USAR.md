@@ -9,6 +9,7 @@
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "quero vender meu carro até o fim do mês", "me ajuda a organizar a viagem de março" | Vira um objetivo: ele divide em passos e avança um pouco por dia, sozinho. Veja [Objetivos](#objetivos) |
+| "liga a ronda", "olha também os e-mails da Ana na ronda", "o que você achou na ronda?" | De tempos em tempos ele olha sozinho o que mudou e só fala quando importa. Veja [Ronda](#ronda) |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
 | "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
 | "me lembra às 9h e às 18h de tomar o remédio" | Dois lembretes em um pedido só |
@@ -366,6 +367,19 @@ Para o que leva dias ou semanas: vender o carro, organizar uma viagem, aprender 
 - **Espera a vez.** Com gravação, reunião, jogo ou um pedido seu em andamento, ele deixa para depois.
 
 Precisa de uma IA ligada para ele trabalhar. Sem ela, os passos funcionam como uma lista com lembrete. Cada vez que ele avança gasta um pouco do uso da sua IA: são até 8 objetivos andando e 30 guardados. Eles entram no backup, e de um arquivo de fora voltam pausados. No aplicativo do celular ele guarda os passos, e quem trabalha neles é o Menoli do PC ou da [nuvem](#na-nuvem).
+
+### Ronda
+
+Nos horários que você escolher, ele olha sozinho o que mudou e só chama quando vale a pena: alguém esperando a sua resposta, um prazo perto, duas coisas marcadas na mesma hora. Vem desligada. Diga "liga a ronda", ou ligue a chave na aba **Ronda** da tela de [Acompanhar](#acompanhar).
+
+- **O que ele olha.** Sempre a agenda, as tarefas, os lembretes e os objetivos. O resto é você que põe: "olha também os e-mails da Ana na ronda", "na ronda, olha se abriu inscrição para o curso". São até 12 assuntos. Para e-mail e outros serviços, ligue o [conector](#conectores) e libere as consultas dele.
+- **Quando.** "Faz a ronda às 9, 14 e 19h", "a cada 2 horas das 8 às 20", "só de segunda a sexta". Com o PC desligado na hora, ele ainda faz se você ligar em até 3 horas. Ou peça: "faz uma ronda agora".
+- **Como ele avisa.** O que não pode esperar, ele fala. O que é para hoje aparece calado, em uma notificação. O resto fica na tela, e no seu bom dia. Se não achou nada, fica quieto. O que já contou, não repete.
+- **Ele só olha.** Na ronda não há ação que mande, mude, apague ou compre, nem com o **Permitir tudo** e o **Acesso total**. O que pediria a sua permissão é pulado, sem mostrar cartão. Quando acha algo, ele se oferece: clique em **Escrever a resposta**, por exemplo, e aí o pedido é seu.
+- **O que foi consultado.** Cada ronda mostra o que ele abriu de verdade, contado pelo aplicativo.
+- **Espera a vez.** Com gravação, reunião, jogo ou um pedido seu em andamento, ele deixa para depois.
+
+Precisa de uma IA ligada. Cada ronda é um pedido para ela, com a sua agenda e as suas tarefas dos próximos dias: gasta um pouco do seu uso e, se a IA for da internet, esses dados vão para lá. No aplicativo do celular ela não roda: quem faz é o Menoli do PC ou da [nuvem](#na-nuvem).
 
 ### Etapas de um pedido comprido
 
