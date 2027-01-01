@@ -1,13 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Agentes, agentesDoDisco, configDoAgente, falouDoAgente, guardarAgente, interpretarAgentes, lerAgente, MAX_JUNTOS, serveAoAgente, type Agente, type AgenteNovo, type CopiaDoProjeto, type TrabalhoDeAgente } from '../nucleo/agentes';
 import { Assistente } from '../nucleo/assistente';
 import { configPadrao, juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
 import { esquema } from '../nucleo/esquema';
-import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
+import { ferramentasDosAgentes, pediuCopia, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
 import { ErroFerramenta, Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import type { DoServidor, PedidoConfirmacao } from '../nucleo/protocolo';
 import type { Passo, PedidoPasso, Provedor } from '../nucleo/provedores/tipos';
@@ -282,6 +282,20 @@ describe('pela conversa e pelos cliques', () => {
     await c.a.falar('2', 'e a Ana, também em uma cópia');
     expect(lidas.at(-1)).toContain('não mexe em arquivos');
   });
+  it('se a IA esquece da cópia que a pessoa pediu, não manda', async () => {
+    const copiar = vi.fn(async (pasta: string) => ({ pasta: `${pasta}/c`, raiz: `${pasta}/c`, original: pasta, branch: 'menoli/r-1', semCommit: 0, guardar: async () => 'ok' }));
+    const m = montar(() => passo('feito'), {}, copiar);
+    m.criar({ pasta: '/projeto' });
+    const lidas: string[] = [];
+    const c = conversa(m, (vez, p) => { lidas.push(JSON.stringify(p.mensagens.at(-1))); return vez < 2 ? passo('', ['chamar_agente', { agente: 'Revisor', pedido: 'arruma', ...(vez ? { copia: true } : {}) }]) : passo('Mandei.'); });
+    await c.a.falar('1', 'pede ao revisor para arrumar a soma em uma cópia separada do projeto');
+    await espera(() => m.fim.length === 1);
+    expect(lidas[1]).toContain('Chame de novo com copia: true');
+    expect(copiar).toHaveBeenCalledTimes(1);
+    expect(m.agentes.trabalhos).toHaveLength(1);
+  });
+  it.each(['cada um em uma cópia separada', 'numa cópia só dele', 'em cópias separadas', 'arruma em outra branch', 'faz em uma cópia do projeto', 'em um worktree', 'em uma branch separada'])('pediu cópia: %s', (x) => expect(pediuCopia(x)).toBe(true));
+  it.each(['faz uma cópia do contrato.docx', 'arruma a soma', 'sem fazer cópia separada', 'junta a branch menoli/ana-1', 'olha a outra branch', 'copia o texto da página'])('não pediu: %s', (x) => expect(pediuCopia(x)).toBe(false));
   it('a IA chamar um agente que a pessoa não citou pede cartão', async () => {
     const m = montar(() => passo('fim'));
     m.criar();
