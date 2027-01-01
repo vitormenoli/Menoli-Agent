@@ -231,8 +231,9 @@ describe('o comando de terminal', () => {
   const ve = async (c: string, base = trabalho) => (await citadas(c, base, [fotos], casa)).length > 0;
   it('pega a pasta em qualquer jeito de escrever', async () => {
     const f = fotos.replace(/\\/g, '/');
-    for (const c of [`type "${fotos}\\praia.txt"`, `cat ${f}/praia.txt`, `dir ${fotos}`, 'type ..\\Fotos\\praia.txt', 'cd .. && cd Fotos && dir', 'cd /d .. & type Fotos\\praia.txt', 'del ..\\Fo*', `rm -rf "${casa}"`, 'Get-ChildItem .. -Recurse', `powershell -Command "Get-Content '${fotos}\\praia.txt'"`, 'type $x\\Fotos\\praia.txt', 'type atalho\\praia.txt', `python x.py --entrada=${f}`, `echo oi > ${f}/a.txt`]) expect(await ve(c), c).toBe(true);
-    if (process.platform === 'win32') for (const c of [`type ${fotos.toUpperCase()}\\x`, `type "${fotos.slice(0, -2)}^os\\x"`, `cat /${f[0]!.toLowerCase()}${f.slice(2)}/praia.txt`]) expect(await ve(c), c).toBe(true);
+    for (const c of [`cat ${f}/praia.txt`, `dir ${fotos}`, 'cd .. && cd Fotos && dir', `rm -rf "${casa}"`, 'Get-ChildItem .. -Recurse', `python x.py --entrada=${f}`, `echo oi > ${f}/a.txt`, 'cat ../Fotos/praia.txt', 'rm -rf ../Fo*', 'cat atalho/praia.txt', 'cat $x/Fotos/praia.txt']) expect(await ve(c), c).toBe(true);
+    // Barra invertida, letra de disco e maiúsculas só são o mesmo caminho no Windows.
+    if (process.platform === 'win32') for (const c of [`type "${fotos}\\praia.txt"`, 'type ..\\Fotos\\praia.txt', 'cd /d .. & type Fotos\\praia.txt', 'del ..\\Fo*', `powershell -Command "Get-Content '${fotos}\\praia.txt'"`, 'type $x\\Fotos\\praia.txt', 'type atalho\\praia.txt', `type ${fotos.toUpperCase()}\\x`, `type "${fotos.slice(0, -2)}^os\\x"`, `cat /${f[0]!.toLowerCase()}${f.slice(2)}/praia.txt`]) expect(await ve(c), c).toBe(true);
   });
   it('de dentro da pasta, qualquer comando', async () => { expect(await ve('dir', join(fotos, 'Viagem'))).toBe(true); });
   it('não pega o que não encosta', async () => {
