@@ -24,7 +24,7 @@ export interface OpcoesDoTeclado extends ColaDoTerminal {
   /** Ctrl+C, ou Esc quando não é a vez de escrever um pedido. `escrevia`: havia um texto no campo, que foi apagado. */
   interromper(onde: 'pedido' | 'pergunta' | 'trabalho', escrevia: boolean): void;
   fechar(): void;
-  /** Uma linha escrita enquanto eu trabalho. Verdadeiro: já foi atendida, e não entra na fila. */
+  /** Uma linha escrita enquanto eu trabalho ou pergunto algo. Verdadeiro: já foi atendida, e não entra na fila. */
   naHora?(linha: string): boolean;
   /** Ctrl+V ou Alt+V: a linha já mostra a marca da imagem `n`, e falta buscar. */
   imagem(n: number): void;
@@ -273,6 +273,8 @@ export class Teclado {
     this.soltarGuardado();
     // Um "s" ou um número não é pedido, e não volta com a seta.
     if (!this.espera.pedido && this.r.history[0] === l) this.r.history.shift();
+    // Uma dúvida antes de responder não é a resposta: a pergunta continua valendo.
+    if (!this.espera.pedido && this.o.naHora?.(l)) return this.mostrar();
     this.responder(l);
   }
 

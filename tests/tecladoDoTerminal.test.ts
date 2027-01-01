@@ -63,6 +63,17 @@ describe('o teclado do comando menoli', () => {
     expect(await t.pedido('> ')).toBe('depois faz isto');
     expect(t.esvaziarFila()).toBe(0);
   });
+  it('uma dúvida no meio de uma pergunta não responde a pergunta', async () => {
+    const { t, terminal, bater } = montar(40, (l) => l.startsWith('/rapida')), resposta = vi.fn();
+    const p = t.pergunta('Autorizar? ').then(resposta);
+    bater('/rapida o que é isso?\r');
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(resposta).not.toHaveBeenCalled();
+    expect(terminal.tela.split('\n').at(-1)).toContain('Autorizar?');
+    bater('s\r');
+    await p;
+    expect(resposta).toHaveBeenCalledWith('s');
+  });
   it('edita no meio, completa com Tab e traz o pedido antigo com a seta', async () => {
     const { t, terminal, bater } = montar();
     let l = t.pedido('> ');
