@@ -5,6 +5,7 @@ import { ferramentaDePreencher } from './ferramentas/paineis';
 import { ErroFerramenta } from './ferramentas/registro';
 import { umaLinha } from './habilidades';
 import { AJUDANTE_DOS_PAINEIS, COMO_PREENCHER, comDado, pedidoDoBloco, tituloDe, vezDoBloco, type Bloco, type Dado, type Fonte, type Painel } from './paineis';
+import { julgar, recusa } from './regras';
 import type { Dados } from './tipos';
 
 export { AJUDANTE_DOS_PAINEIS };
@@ -82,6 +83,12 @@ export class CuidarDosPaineis {
     try {
       const f = this.p.registro.obter(nome);
       if (!f) throw new ErroFerramenta('Este aparelho não faz essa consulta.');
+      // Aqui não passa pela conversa, e não há ninguém para responder: uma regra de perguntar também para.
+      const regra = julgar(this.p.deposito.ler().regras, { f, args }, this.agora()).find((x) => x.tipo !== 'pode');
+      if (regra) {
+        if (regra.tipo === 'nunca') this.p.deposito.mudar((d) => { for (const x of d.regras) if (x.id === regra.id) { x.vezes++; x.ultimaEm = this.agora().toISOString(); } });
+        throw new ErroFerramenta(recusa(regra, false));
+      }
       const r = await f.executar(args, { deposito: this.p.deposito, agora: () => this.agora(), sinal: AbortSignal.timeout(20_000), origem: 'painel', pedido: '', conversa: 0 });
       this.trocar(b.id, (x) => comDado(x, doTexto(b.fonte, r.texto), this.agora()));
     } catch (e) {

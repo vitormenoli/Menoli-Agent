@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { basename, dirname, isAbsolute, join, normalize, parse, relative, sep } from 'node:path';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { tudoLiberado } from '../nucleo/autonomo';
+import { dentroDaPasta, naHora, recusa, type Regra, type VigiaDeCaminhos } from '../nucleo/regras';
 import { normalizar } from '../nucleo/texto';
 import type { Config } from '../nucleo/tipos';
 import { estaDentro as dentro, PASTA_DADOS, PASTAS_DO_APP } from './caminhos';
@@ -33,7 +34,7 @@ export type Acesso = Pick<Config, 'acessoArquivos' | 'pastasBusca'> & { autonomo
 export const soPastas = (a: Acesso): boolean => a.acessoArquivos === 'pastas' && !tudoLiberado(a);
 
 /** Caminho real, mesmo que a ponta ainda não exista. */
-async function caminhoReal(p: string): Promise<string> {
+export async function caminhoReal(p: string): Promise<string> {
   for (let base = p; ; base = dirname(base)) {
     const real = await realpath(base).catch(() => null);
     if (real !== null) return join(real, relative(base, p));
@@ -46,6 +47,10 @@ const daVez = new AsyncLocalStorage<string>();
 export const naPasta = <T>(pasta: string, f: () => Promise<T>): Promise<T> => daVez.run(pasta, f);
 export const pastaDaVez = (): string => daVez.getStore() ?? '';
 
+/** As regras de pasta da pessoa, na ação que está rodando. */
+const vigiaDaVez = new AsyncLocalStorage<VigiaDeCaminhos | null>();
+export const comVigia = <T>(v: VigiaDeCaminhos | null, f: () => Promise<T>): Promise<T> => vigiaDaVez.run(v, f);
+
 /** Decide onde o assistente pode mexer. Toda ferramenta de arquivos passa por aqui. */
 export class Lugares {
   private conhecidas: Record<Conhecida, string>;
@@ -53,6 +58,8 @@ export class Lugares {
   private principais: string[] = [];
   private readonly fechadas: string[];
   private readonly casas: string[];
+  /** As regras da pessoa. Fora de uma ação, como ao vigiar uma pasta por trás, só o "nunca" vale: não há a quem perguntar. */
+  regras: () => readonly Regra[] = () => [];
 
   constructor(private readonly casa = homedir(), fechadas?: string[], private readonly perguntarAoWindows = WINDOWS) {
     this.conhecidas = { documentos: join(casa, 'Documents'), desktop: join(casa, 'Desktop'), downloads: join(casa, 'Downloads'), imagens: join(casa, 'Pictures'), videos: join(casa, WINDOWS || process.platform === 'linux' ? 'Videos' : 'Movies'), musicas: join(casa, 'Music') };
@@ -140,7 +147,8 @@ export class Lugares {
     if (soPastas(acesso)) {
       if (![...await this.reais(acesso), ...await this.minhas()].some((p) => estaDentro(p, caminho))) throw new ErroFerramenta('Esse lugar está fora das pastas liberadas.');
     }
-    if (this.fechado(caminho)) throw new ErroFerramenta('Esse lugar é do sistema ou guarda senhas e perfis, então eu não mexo.');
+    if (this.doSistema(caminho)) throw new ErroFerramenta('Esse lugar é do sistema ou guarda senhas e perfis, então eu não mexo.');
+    await this.passar(caminho);
     return { caminho, existe: base === alvo };
   }
 
@@ -204,13 +212,49 @@ export class Lugares {
     return caminho;
   }
 
+  /** "Fotos", "D:\\x" ou "contrato.pdf" de uma regra, no caminho de verdade. Aceita um lugar que já tem regra, e o disco inteiro. */
+  async daRegra(dita: string): Promise<string> {
+    return comVigia(null, async () => {
+      await this.preparar();
+      const pc: Acesso = { acessoArquivos: 'pc', pastasBusca: [] };
+      if (!/[\\/]/.test(dita)) {
+        const achadas = [...new Set(await Promise.all((await this.peloNome(dita)).map(caminhoReal)))];
+        if (achadas.length > 1) throw new ErroFerramenta(`Achei mais de uma pasta com esse nome: ${achadas.slice(0, 5).join(' e ')}. Diga a regra com o caminho completo.`);
+        if (achadas[0]) return achadas[0];
+      }
+      const caminho = await caminhoReal(this.absoluto(dita, pc));
+      if (caminho.length > 1000) throw new ErroFerramenta('Esse caminho é comprido demais.');
+      if (await lstat(caminho).then(() => true, () => false)) return caminho;
+      throw new ErroFerramenta(`Não achei "${dita}". Diga a regra com o caminho completo, como "nunca mexa em ${WINDOWS ? 'D:\\Fotos' : '/home/eu/fotos'}".`);
+    });
+  }
+
   /** Só diz se está lá. Lugar fechado conta como não estar. */
   async existe(caminho: string): Promise<boolean> {
     await this.preparar();
     return !this.fechado(caminho) && lstat(caminho).then(() => true, () => false);
   }
 
+  /** A regra "nunca" que fecha este lugar agora. */
+  private proibida(caminho: string): Regra | undefined {
+    return this.regras().find((r) => r.ligada && r.tipo === 'nunca' && r.alvo.pasta && !r.alvo.assunto && (!r.alvo.fazer || r.alvo.fazer === 'ler') && dentroDaPasta(r.alvo.pasta, caminho) && naHora(r.alvo, new Date()));
+  }
+  private async passar(caminho: string): Promise<void> {
+    const vigia = vigiaDaVez.getStore();
+    if (vigia) return vigia.passar(caminho);
+    const r = vigia === null ? undefined : this.proibida(caminho);
+    if (r) throw new ErroFerramenta(recusa(r, false));
+  }
+  /** Para quem lê uma pasta sem ser por uma ferramenta, como as instruções de um projeto. */
+  async livreDeRegra(pasta: string): Promise<boolean> { return !this.proibida(await caminhoReal(pasta)); }
+
+  /** Não aparece nas listas nem nas buscas. */
   fechado(caminho: string): boolean {
+    const vigia = vigiaDaVez.getStore();
+    return this.doSistema(caminho) || (vigia ? vigia.escondido(caminho) : vigia !== null && this.proibida(caminho) !== undefined);
+  }
+
+  private doSistema(caminho: string): boolean {
     if (this.fechadas.some((p) => estaDentro(p, caminho))) return true;
     if (caminho.split(/[\\/]/).some((p) => NOMES_FECHADOS.has(p.toLowerCase()))) return true;
     if (WINDOWS && RAIZ_FECHADA.has(caminho.slice(parse(caminho).root.length).split(/[\\/]/)[0]!.toLowerCase())) return true;
@@ -227,6 +271,8 @@ export class Lugares {
     // O caminho real de um atalho é a pasta para onde ele aponta: apagar um apagaria a outra.
     if ((await lstat(this.absoluto(pedido, acesso))).isSymbolicLink()) throw new ErroFerramenta(`"${basename(this.absoluto(pedido, acesso))}" é um atalho para outro lugar, então eu não mexo nele.`);
     this.conferirOrigem(r.caminho);
+    // Mexer na pasta de fora leva junto a que tem regra.
+    for (const x of this.regras()) if (x.ligada && x.alvo.pasta && x.alvo.pasta !== r.caminho && dentroDaPasta(r.caminho, x.alvo.pasta)) await this.passar(x.alvo.pasta);
     if (soPastas(acesso)) {
       const liberadas = await Promise.all(acesso.pastasBusca.map(caminhoReal));
       if (liberadas.some((p) => estaDentro(r.caminho, p))) throw new ErroFerramenta(`"${basename(r.caminho)}" é uma pasta que você liberou para mim. Eu mexo no que está dentro dela, não nela.`);

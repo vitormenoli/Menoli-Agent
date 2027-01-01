@@ -9,6 +9,8 @@
 | "cria a tarefa revisar o roteiro" | Adiciona na lista |
 | "resumo do meu dia" | Junta agenda, lembretes e tarefas |
 | "quero vender meu carro até o fim do mês", "me ajuda a organizar a viagem de março" | Vira um objetivo: ele divide em passos e avança um pouco por dia, sozinho. Veja [Objetivos](#objetivos) |
+| "combinei com a Ana de mandar o orçamento até sexta", "quem faz aniversário este mês?", "esquece o João" | Uma ficha de cada pessoa. Veja [Pessoas](#pessoas) |
+| "nunca mexa na pasta Fotos", "sempre me pergunte antes de mandar e-mail", "quais são as minhas regras?" | Uma ordem que vale para sempre, em todo lugar. Veja [Suas regras](#suas-regras) |
 | "liga a ronda", "olha também os e-mails da Ana na ronda", "o que você achou na ronda?" | De tempos em tempos ele olha sozinho o que mudou e só fala quando importa. Veja [Ronda](#ronda) |
 | "me lembra de beber água de hora em hora das 8h às 18h", "me lembra todo dia 10 às 9h de pagar o aluguel" | Lembrete que repete. O de hora em hora não acumula com o programa fechado |
 | "quando é a Páscoa?", "quantos dias faltam pro Natal?", "que dia da semana cai 7/9/2027?" | Dia da semana e quantos dias faltam, sem IA |
@@ -1077,6 +1079,49 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 - **E um cuidado que vale sempre:** se o que vai sair do PC parece ter cartão, CPF, chave ou senha que você não escreveu no pedido, pergunto.
 - **O que eu não faço em modo nenhum:** ler senhas e chaves, mexer nas pastas do sistema, substituir um arquivo e apagar de vez.
 - Use com um backup em dia. A IA pode entender errado, e aqui ninguém confere antes.
+
+### Suas regras
+
+Diga uma vez e vale para sempre: na conversa, nos agentes, nos objetivos, na ronda, nos painéis, na lista que eu adianto, nas rotinas, no celular e no terminal. Ficam em Configurações, aba **Permissões**, com o que eu entendi de cada uma e quantas vezes ela valeu.
+
+| Tipo | Exemplo | O que acontece |
+| --- | --- | --- |
+| Nunca | "nunca mexa na pasta Fotos", "nunca entre no site exemplo.com", "não mande nada depois das 22h" | Eu não faço, nem com o "Permitir tudo" ou o "Acesso total", e digo qual regra parou |
+| Perguntar antes | "sempre me pergunte antes de mandar e-mail" | O cartão aparece toda vez, mesmo com tudo liberado |
+| Pode sem perguntar | "pode ler o Gmail sem perguntar" | Pula a pergunta comum daquilo |
+
+- **Do que uma regra pode falar.** Uma pasta ou um arquivo, um site, um programa, um conector, um tipo de ação (mandar, publicar, comprar, apagar, instalar, baixar, rodar comandos, ver a tela, usar a câmera) e os dias e as horas. Dá para juntar: "nunca mande e-mail no fim de semana". São até 40.
+- **Quando duas batem**, vale a mais rígida.
+- **Falando ou escrevendo**, você cria as de "nunca" e de "perguntar antes". A de "pode" só vale depois do seu clique na tela. Desligar e apagar também: nem eu, nem um agente, nem o celular afrouxam uma regra.
+- **"Pode" tem limite.** Apagar, pagar, instalar, mexer em conta e os comandos do terminal continuam perguntando, e também o que você marcou para confirmar nas permissões.
+- **"Nunca pesquise na internet"** também para a cotação e o tempo dos painéis e as páginas que eu já vigiava.
+- **Site** vale com os subdomínios: no meu navegador, ao ler uma página e ao vigiar uma. Nele, o site fechado é só para mim: quando você assume, entra onde quiser.
+- **O que não dá para garantir não vira regra.** "Fale menos" ou "nunca mande nada para o João" eu não tenho como conferir em cada ação. Nesse caso eu digo isso, e um gosto seu eu guardo na [memória](#memória-e-backup).
+- **No backup** elas vão junto. Voltar um backup nunca apaga uma regra sua, e as de "pode" que vierem de um arquivo de fora voltam desligadas.
+
+O que uma regra de pasta não pega: um programa aberto pelo terminal, ou um agente de código como o Claude Code, pode abrir um arquivo sem escrever o caminho no comando, e aí eu não tenho como ver. O nome da pasta também continua aparecendo quando eu listo a pasta de fora. Se a pasta é séria, junte "nunca rode comandos no terminal". No navegador comum, que eu uso com o mouse, também não vejo o endereço: a regra de site vale no meu navegador. No aplicativo do celular, não há regra de pasta, e um site que desvia para outro não é conferido de novo.
+
+### Pessoas
+
+Eu guardo uma ficha de quem você conhece: nome, apelidos, quem é, contato, aniversário, o que ficou combinado e as conversas. Ela fica em Configurações, aba **Memória**, e dá para mudar tudo por lá.
+
+| Você diz | O que eu faço |
+| --- | --- |
+| "combinei com a Ana de mandar o orçamento até sexta", "prometi pro João que vou revisar o site" | Guardo o que **você** ficou de fazer, com o dia |
+| "o Carlos ficou de me mandar as fotos" | Guardo o que **ele** ficou de fazer |
+| "o aniversário da Ana é 12 de março", "a Ana é minha irmã", "o telefone da Ana é ..." | Ponho na ficha |
+| "falei com o João ontem sobre o contrato" | Guardo a última conversa |
+| "o que eu combinei com a Ana?", "me fala do João", "quais são meus combinados?" | Conto a ficha, e o que há dele na agenda, nas tarefas e na memória |
+| "quem faz aniversário este mês?" | Mostro os aniversários |
+| "cumpri o combinado com a Ana" | Marco como feito |
+| "esquece o João" | Apago a ficha inteira. "Desfaz" traz de volta |
+
+- **No bom dia e na ronda** entram o aniversário de hoje e de amanhã e o combinado que vence ou já venceu.
+- **Duas pessoas com o mesmo nome:** eu pergunto qual.
+- **Um nome novo precisa de letra maiúscula** quando você escreve. "Combinei com o cliente" não cria ninguém.
+- **Só entra o que você conta.** Se a ideia é da IA, ou se a conversa tem algo de um site, e-mail ou arquivo, aparece um cartão antes, mesmo com o "Acesso total".
+- **O que vai para a IA:** a ficha de quem você citou no pedido, uma por vez. No bom dia e na ronda vai só o aniversário e o combinado do dia. O resto não sai daqui. No modo sem censura, nenhuma.
+- **No backup** elas vão junto. As de um arquivo de fora chegam marcadas, e a IA só lê depois que você abre, confere e salva.
 
 ### Ele confere o que sai do PC
 

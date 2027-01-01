@@ -54,7 +54,7 @@ export class ComandosDoProjeto {
   private readonly vistos = new Map<string, { quando: number; lista: Achado[] }>();
   private readonly olhando = new Map<string, Promise<void>>();
 
-  constructor(private readonly mudou: () => void = () => {}, private readonly agora: () => number = Date.now) {}
+  constructor(private readonly mudou: () => void = () => {}, private readonly agora: () => number = Date.now, private readonly pode: (pasta: string) => Promise<boolean> = async () => true) {}
 
   /** O que já se sabe desta pasta. Se ficou velho, olha de novo por trás e avisa quando mudar. */
   lista(pasta: string): ComandoDoProjeto[] {
@@ -71,7 +71,7 @@ export class ComandosDoProjeto {
     if (ja) return ja;
     const feito = (async () => {
       const antes = this.vistos.get(pasta)?.lista ?? [];
-      const lista = await olhar(pasta).catch(() => []);
+      const lista = await this.pode(pasta) ? await olhar(pasta).catch(() => []) : [];
       this.vistos.delete(pasta);
       this.vistos.set(pasta, { quando: this.agora(), lista });
       if (this.vistos.size > 20) this.vistos.delete(this.vistos.keys().next().value!);

@@ -30,6 +30,7 @@ import { Icone } from './Icones';
 import { OpcoesDaMao } from './Mao';
 import { Bloco } from './Texto';
 import { Campo, Chave, Escolha, Janela, Lista, Medidor, megas, Texto } from './Pecas';
+import { Regras } from './Regras';
 import { OndeRoda } from './OndeRoda';
 import { Servidor } from './Servidor';
 import { AtalhosDoTeclado } from './Teclas';
@@ -611,6 +612,7 @@ function Permissoes() {
     <div className="grade">
       <EscolherAutonomo />
       <ComoAdministrador />
+      <Regras />
       <Internet />
       <p className="dica">{tudoLiberado(r.config) ? `Com o "${acessoTotal(r.config) ? 'Acesso total' : 'Permitir tudo'}" ligado, só vale aqui o que você marcar como bloqueado.` : 'Aqui você decide ação por ação.'} Com o modo autônomo desligado, depois que eu leio algo de fora, como um arquivo, tudo que muda alguma coisa passa a pedir confirmação até a conversa recomeçar.</p>
       {Object.keys(TITULOS).map((g) => {

@@ -47,6 +47,7 @@ const PEDIDOS: string[][] = [
   ['olha esse vídeo https://youtu.be/abc e resume', 'assistir_youtube'],
   ['quanto tá o dólar?', 'pesquisar_na_web'],
   ['quem ganhou o jogo do Flamengo ontem', 'pesquisar_na_web'],
+  ['anota aí que o Marcos da padaria ficou de me pagar semana que vem', 'pessoa'],
   ['guarda que eu odeio café sem açúcar', 'lembrar_fato'],
   ['qual era o nome do cliente que te falei semana passada?', 'buscar_memoria'],
   ['põe pra eu ligar pro contador às quatro', 'criar_lembrete'],

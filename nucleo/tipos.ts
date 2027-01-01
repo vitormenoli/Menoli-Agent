@@ -9,6 +9,8 @@ import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
+import type { Pessoa } from './pessoas';
+import type { Regra } from './regras';
 import type { Ronda } from './ronda';
 import type { Presenca } from './fora';
 import type { Adiantar, Adianto } from './adiantar';
@@ -281,8 +283,12 @@ export interface Dados {
   projetos: Projeto[];
   /** O que leva dias, e ele ajuda a fazer andar. */
   objetivos: Objetivo[];
+  /** Quem a pessoa conhece: aniversário, combinados e conversas. */
+  pessoas: Pessoa[];
   /** A olhada geral que ele dá sozinho algumas vezes por dia. */
   ronda: Ronda;
+  /** O que a pessoa disse uma vez e vale para sempre. O código confere antes de cada ação. */
+  regras: Regra[];
   /** Trabalhar na lista de tarefas sozinho, com a pessoa longe. */
   adiantar: Adiantar;
   /** A pausa em tudo que ele começa sem ninguém pedir, e quanto da IA ele pode gastar nisso. */

@@ -2,7 +2,7 @@ import { cuidadoCom, CUIDADOS, ehCaptcha, vaiDireto, type Cuidado } from './cuid
 import { curto, FERRAMENTAS, FERRAMENTAS_DO_CELULAR, FERRAMENTAS_DO_NAVEGADOR, NOMES, RECUSA, sistema, sistemaDoCelular, sistemaDoNavegador, type AcaoNaTela } from './acoesNaTela';
 import { acharSigilo, falarAchados, naoDitos } from './conferirSaida';
 import { validar, type Args } from './esquema';
-import { ErroFerramenta } from './ferramentas/registro';
+import { ErroFerramenta, type PedidoDeRegra, type RegraNoMeio } from './ferramentas/registro';
 import { ErroDaMao, type Alvo, type Area, type Clique, type JanelaVista, type Lugar, type Mexedor, type MexedorDoNavegador, type NoPonto, type PaginaVista, type Vista } from './maozinha';
 import type { Imagem, Mensagem, Passo, PedidoPasso, Uso } from './provedores/tipos';
 import { normalizar } from './texto';
@@ -45,6 +45,8 @@ export interface Trabalho {
   /** Sem IA, só o que dá para fazer direto: clicar pelo nome e rolar. */
   pensar?: (p: Pick<PedidoPasso, 'sistema' | 'mensagens' | 'ferramentas' | 'semPensar'>) => Promise<{ passo: Passo; id: string }>;
   perguntar(p: { titulo: string; detalhe: string; motivo?: string; botao?: string; /** Não é licença: é a pessoa fazendo a parte dela, com calma. */ ajuda?: true }): Promise<boolean>;
+  /** A regra da pessoa para este clique. */
+  regra?(p: PedidoDeRegra): RegraNoMeio | null;
   /** Abre um programa ou site pelas ferramentas de sempre, com as regras delas. */
   abrir(oQue: string, outraAba?: boolean): Promise<{ texto: string; erro: boolean }>;
   contar(titulo: string): void;
@@ -436,12 +438,14 @@ export class Operador {
 
   /** Verdadeiro: a pessoa clicou no cartão, então a janela saiu da frente e tudo precisa ser conferido de novo. */
   private async autorizar(c: Cuidado | null, detalhe: string, janela: JanelaVista, alvo?: NoPonto['alvo']): Promise<boolean> {
-    if (!c || vaiDireto(c, this.t.pedido, this.t.tudo, this.t.total)) return false;
+    const regra = c && this.t.regra?.({ cuidado: c, janela: `${janela.titulo} ${janela.programa}`, ...(this.t.navegador ? { sites: [janela.programa] } : {}) });
+    if (regra?.fazer === 'nao') throw new ErroFerramenta(regra.texto);
+    if (!c || (!regra && vaiDireto(c, this.t.pedido, this.t.tudo, this.t.total))) return false;
     const onde = `${c} ${janela.programa} ${normalizar(alvo?.nome ?? '')} ${alvo ? `${Math.round(alvo.area.x)},${Math.round(alvo.area.y)}` : ''}`;
     // Uma IA teimosa volta ao mesmo botão sem parar, e a pessoa já respondeu.
     if (alvo && this.negado?.onde === onde) throw new Negado(c);
     this.t.mostrar.jeito('espera', 'Esperando você');
-    const ok = await this.t.perguntar({ ...CUIDADOS[c], detalhe: `${detalhe}\nEm: ${curto(janela.titulo, 90) || janela.programa}` });
+    const ok = await this.t.perguntar({ ...CUIDADOS[c], detalhe: `${detalhe}\nEm: ${curto(janela.titulo, 90) || janela.programa}`, ...(regra ? { motivo: regra.texto } : {}) });
     this.vivo();
     if (!ok) {
       const denovo = this.negado?.c === c;

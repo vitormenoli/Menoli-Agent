@@ -41,7 +41,7 @@ export function montarFerramenta(c: Readonly<Conector>, a: AcaoDoConector, nome:
   return {
     nome, titulo: `${c.nome}: ${a.titulo}`.slice(0, 90), descricao: `[${c.nome}] ${a.descricao || a.titulo}`,
     parametros: esquema({ dados: { type: 'string', description: 'JSON' } }), deFora: a.esquema,
-    grupo: 'conectores', conector: { id: c.id, nome: c.nome }, nivel: livre ? 'livre' : 'confirmar', ...(livre ? { soLeitura: true } : {}), sai: true,
+    grupo: 'conectores', conector: { id: c.id, nome: c.nome, ...(a.soLe ? { le: true as const } : {}), ...(apaga ? { apaga: true as const } : {}), ...(dinheiro ? { paga: true as const } : {}) }, nivel: livre ? 'livre' : 'confirmar', ...(livre ? { soLeitura: true } : {}), sai: true,
     detalhe: (args) => {
       const texto = mostrarArgs(lerDados(args));
       return `Conector: ${c.nome} (${c.resumo})\nAção: ${a.nome}${a.apaga ? '\nEle avisa que esta ação pode mudar ou apagar algo que já existe.' : ''}${texto ? `\n\n${texto}` : ''}`;
