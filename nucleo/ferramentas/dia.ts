@@ -2,7 +2,10 @@ import { ferramentaDeSorteio } from '../acaso';
 import { falarDia, lerDia } from '../calendario';
 import { falarHoraEm } from '../fusos';
 import { AVISA_ANTES, avisarQue, extrairQuando, falarAntes, MAIOR_ANTES, falarQuando, falarRepeticao, horaDita, lerPeriodo, type Periodo, novoHorario, proximaVez } from '../datas';
+import type { DoPrograma } from '../diario';
 import { esquema } from '../esquema';
+import { contarFechamento, fechar, periodoDoFechamento } from '../fechamento';
+import type { Novidade } from '../fora';
 import { comAPessoa } from '../objetivos';
 import { pessoasDeHoje, pessoasNoPeriodo } from '../pessoas';
 import { limparPontas, normalizar } from '../texto';
@@ -108,7 +111,10 @@ const lerMinutos = (v: unknown): number => {
   return Number(v);
 };
 
-export function ferramentasDoDia(): Ferramenta[] {
+/** O que só o aplicativo do PC sabe contar no fim do dia. */
+export interface PartesDoDia { novidades?(de: Date, ate: Date): Novidade[]; programas?(de: Date, ate: Date): DoPrograma[] }
+
+export function ferramentasDoDia(p: PartesDoDia = {}): Ferramenta[] {
   return [
     {
       nome: 'que_horas', titulo: 'Dizer as horas', grupo: 'dia', nivel: 'livre', soLeitura: true,
@@ -290,10 +296,24 @@ export function ferramentasDoDia(): Ferramenta[] {
     },
     {
       nome: 'meu_dia', titulo: 'Resumo do dia', grupo: 'dia', nivel: 'livre', soLeitura: true,
-      descricao: 'Diz os compromissos, lembretes e tarefas de hoje, ou o que está marcado em outro dia ou na semana.',
-      parametros: esquema({ quando: { type: 'string', description: 'Outro dia ou período, como "amanhã", "sexta", "05/01" ou "semana que vem". Vazio: hoje', maxLength: 60 } }),
-      executar: (a, { deposito, agora }) => {
+      descricao: 'Diz os compromissos, lembretes e tarefas de hoje, ou o que está marcado em outro dia ou na semana. Também fecha o dia ou a semana.',
+      parametros: esquema({
+        quando: { type: 'string', description: 'Outro dia ou período, como "amanhã", "sexta", "05/01" ou "semana que vem". Vazio: hoje', maxLength: 60 },
+        fechar: { type: 'string', description: 'Só para encerrar: mostra o que foi feito, o que ficou para depois e o que vem', enum: ['dia', 'semana'] },
+      }),
+      executar: (a, { deposito, agora, deLonge, origem }) => {
         const h = agora();
+        if (a.fechar === 'dia' || a.fechar === 'semana') {
+          const { de, ate } = periodoDoFechamento(a.fechar, h);
+          const arquivos = deposito.lembrancas.todas().flatMap((l) => { const d = new Date(l.quando.replace(' ', 'T')); return l.tipo === 'arquivo' && l.trocada === null && !Number.isNaN(+d) ? [{ titulo: l.titulo, quando: d.toISOString() }] : []; });
+          const fechamento = fechar(a.fechar, deposito.ler(), h, { novidades: p.novidades?.(de, ate) ?? [], arquivos, programas: p.programas?.(de, ate) ?? [] });
+          const { curto, cheio, fala } = contarFechamento(fechamento, h);
+          return {
+            resumo: fechamento.nome, texto: deLonge ? cheio : curto, fala, fechamento,
+            // Sem a IA no meio, isto fica na conversa como o que ele disse, e não pode levar ordem para ela.
+            paraIa: origem !== 'ia' ? cheio : `${cheio}\n${deLonge ? 'A pessoa só vê o que você escrever.' : 'A lista já está na tela da pessoa, com botões para concluir e para lembrar depois. Não repita a lista: responda em uma ou duas frases.'}`,
+          };
+        }
         const quando = String(a.quando ?? '').trim();
         const periodo = quando ? lerPeriodo(quando, h) : null;
         if (quando && !periodo) throw new ErroFerramenta('Não entendi o dia. Diga, por exemplo, "amanhã", "sexta" ou "semana que vem".');

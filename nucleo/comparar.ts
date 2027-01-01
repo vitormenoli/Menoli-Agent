@@ -84,10 +84,14 @@ export function precoDito(o: OpcaoComparada): { valor: string; nota: string } {
   const porque = o.sem === 'abrir' ? 'não consegui abrir a loja' : o.sem === 'outra' ? 'a página não é só deste produto' : 'a loja não mostra o preço para mim';
   return o.dito ? { valor: falarPreco(o.dito), nota: `Da pesquisa, sem conferir: ${porque}` } : { valor: 'Sem preço', nota: porque.charAt(0).toUpperCase() + porque.slice(1) };
 }
-export function contarComparacao(c: Comparacao): { texto: string; paraIa: string } {
+export function contarComparacao(c: Comparacao, deLonge = false): { texto: string; paraIa: string } {
   const barata = maisBarata(c.opcoes), lidos = c.opcoes.filter((o) => o.preco).length;
   const texto = `Comparei ${c.opcoes.length} opções${lidos === c.opcoes.length ? '' : lidos ? `, e li o preço de ${lidos} na loja` : ', mas não consegui ler o preço em nenhuma loja'}.${barata ? ` A mais barata agora é ${barata.nome}, por ${falarPreco(barata.preco!)}.` : ''}`;
   const linhas = c.opcoes.map((o) => { const p = precoDito(o); return `- ${o.nome} (${lojaDe(o.url)}): ${p.valor}. ${p.nota}.`; });
+  if (deLonge) {
+    const comTudo = c.opcoes.map((o, i) => `${linhas[i]}${o.bom.length ? ` A favor: ${o.bom.join('; ')}.` : ''}${o.ruim.length ? ` Contra: ${o.ruim.join('; ')}.` : ''} ${o.url}`);
+    return { texto: `${texto}\n${comTudo.join('\n')}`, paraIa: `${texto} Preços conferidos agora pelo aplicativo:\n${comTudo.join('\n')}\nA pessoa está longe do computador e só vê o que você escrever: mostre as opções com o preço e o endereço, e diga qual você recomenda e por quê. Use só estes preços e diga o que não deu para conferir. Você não compra nada.` };
+  }
   return { texto, paraIa: `A comparação já está na tela da pessoa, com os pontos de cada opção, o endereço e o botão para avisar quando o preço baixar. Preços conferidos agora pelo aplicativo:\n${linhas.join('\n')}\nResponda em uma a três frases com a sua recomendação e o porquê, usando só estes preços. Não repita a lista. Diga o que não deu para conferir, se mudar a escolha. Você não compra nada.` };
 }
 
