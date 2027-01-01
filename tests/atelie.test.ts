@@ -175,7 +175,7 @@ describe('a ferramenta do Estúdio', () => {
     expect(await fazer(['zimage'], POSTER)).toEqual(['zimage', expect.stringContaining('o FLUX.2 klein 4B escreve melhor')]);
     expect(await fazer(['klein4', 'zimage'], { ...POSTER, modelo: 'Z-Image' })).toEqual(['zimage', expect.not.stringContaining('escreve melhor')]);
     expect(await fazer(['klein4', 'zimage'], { descricao: 'a cat' }, 'um gato')).toEqual(['zimage', expect.not.stringContaining('texto')]);
-    expect((await fazer(['klein4', 'sd15'], POSTER, 'um cartaz', { placa: '', placaMb: 0, ramMb: 4096, processador: '' }))[0]).toBe('sd15');
+    expect((await fazer(['klein4', 'sd15'], POSTER, 'um cartaz', { placa: '', placaMb: 0, ramMb: 8192, processador: '' }))[0]).toBe('sd15');
   });
 
   const feito = (x: Partial<TrabalhoDoEstudio> = {}): TrabalhoDoEstudio => ({ id: 't', fazer: 'criar', titulo: '', modelo: 'klein4', estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, imagens: [{ id: 'i', nome: 'Imagem 1.png' }], ...x });
