@@ -50,9 +50,16 @@ describe('a fala de um vídeo no Estúdio', () => {
     expect(ler('live de quinta (inglês).srt')).toContain('inglês: Vamos instalar o Docker.');
     expect(e.caminhoDe(w.t.fala!.arquivos[0]!.id)).toBe(w.caminhos[0]);
     expect(w.t.imagens).toEqual([]);
-    // De novo: nada é escrito por cima.
+    // De novo, igual: serve a que já está lá. Com outra no lugar, nada é escrito por cima.
+    expect((await pronto({ fazer: 'legenda' })).t.fala!.arquivos.map((a) => a.nome)).toEqual(['live de quinta.srt']);
+    expect(arquivos()).toHaveLength(4);
+    writeFileSync(join(pasta, 'Vídeos', 'live de quinta.srt'), 'a que eu corrigi');
     await pronto({ fazer: 'legenda' });
     expect(arquivos()).toContain('live de quinta (2).srt');
+  });
+  it('quando os capítulos não saem, ele conta', async () => {
+    nova({ escutar: async () => ouvido({ dura: 300 }) });
+    expect((await pronto()).t.agora).toContain('Os capítulos não saíram');
   });
   it('sem IA ou com ela caída, a legenda sai do mesmo jeito e ele diz o que faltou', async () => {
     nova({ daFala: { textos: () => null, traduzir: () => null, procurar: () => null } });

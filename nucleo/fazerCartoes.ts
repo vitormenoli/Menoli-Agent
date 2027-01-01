@@ -1,7 +1,8 @@
 import { limparFrente, limparVerso, type Baralho, type Par } from './cartoes';
 import type { Frase } from './cortes';
-import { lerObjeto, passo } from './falado';
+import { lerObjeto } from './falado';
 import { relogio } from './midia';
+import { perguntarIa } from './perguntarIa';
 import type { Provedor } from './provedores/tipos';
 import { emPartes } from './reuniao';
 import { normalizar, semMarcas } from './texto';
@@ -97,7 +98,7 @@ export async function cartoesDoMaterial(ia: Provedor, m: Material, o: { quantos:
     const ja = jaFeitos([...pares.map((p) => p.frente), ...(o.jaTem ?? [])], Math.min(4000, o.max / 5));
     let novos = 0;
     try {
-      for (const c of lerCartoes(await passo(ia, sistemaDoMaterial(n, (o.assunto ?? '').slice(0, 300), ja), `<material>\n${parte}\n</material>`, sinal))) {
+      for (const c of lerCartoes(await perguntarIa(ia, sistemaDoMaterial(n, (o.assunto ?? '').slice(0, 300), ja), `<material>\n${parte}\n</material>`, sinal))) {
         const k = chave(c.frente);
         if (tem.has(k) || pares.length >= o.quantos) continue;
         if (!estaNoMaterial(c, tudo)) { inventados++; continue; }
@@ -133,7 +134,7 @@ export async function cartoesDoAssunto(ia: Provedor, assunto: string, o: { quant
     sinal.throwIfAborted();
     const antes = pares.length;
     try {
-      for (const c of lerCartoes(await passo(ia, sistemaDoAssunto(Math.min(POR_PEDIDO, o.quantos - pares.length), jaFeitos([...pares.map((p) => p.frente), ...(o.jaTem ?? [])], 2000)), assunto.slice(0, 1000), sinal))) {
+      for (const c of lerCartoes(await perguntarIa(ia, sistemaDoAssunto(Math.min(POR_PEDIDO, o.quantos - pares.length), jaFeitos([...pares.map((p) => p.frente), ...(o.jaTem ?? [])], 2000)), assunto.slice(0, 1000), sinal))) {
         const k = chave(c.frente);
         if (!tem.has(k) && pares.length < o.quantos) { tem.add(k); pares.push({ frente: c.frente, verso: c.verso }); }
       }

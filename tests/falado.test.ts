@@ -42,23 +42,49 @@ describe('a legenda', () => {
 });
 
 describe('a tradução', () => {
-  const linhas = Array.from({ length: 300 }, (_, i) => ({ de: i * 3, ate: i * 3 + 2, texto: `linha de número ${i + 1} do vídeo` }));
-  const traduz = (texto: string): string => [...texto.matchAll(/^(\d+)\| linha de número \d+/gm)].map(([, n]) => `${n}| line number ${n}`).join('\n');
-  it('vai em partes, guarda a hora e volta para buscar o que a IA pulou', async () => {
-    let pulou = false;
-    const x = ia((t) => { const r = traduz(t); if (pulou || !r.includes('7| ')) return r; pulou = true; return r.replace('7| line number 7\n', ''); }), andou: number[] = [], r = await traduzirLinhas(x, linhas, 'inglês', sinal, (f) => andou.push(f));
-    expect(x.pedidos.length).toBeGreaterThan(2);
-    expect(x.pedidos.at(-1)).toBe('<legenda>\n7| linha de número 7 do vídeo\n</legenda>');
-    expect(r.faltou).toBe(0);
-    expect(r.linhas.map((l) => l.texto)).toEqual(linhas.map((_, i) => `line number ${i + 1}`));
-    expect(r.linhas.map((l) => l.de)).toEqual(linhas.map((l) => l.de));
+  const linhas = Array.from({ length: 100 }, (_, i) => ({ de: i * 3, ate: i * 3 + 2, texto: `linha de número ${i + 1} do vídeo.` }));
+  const lidas = (texto: string): Array<[string, string]> => [...texto.matchAll(/^(\d+)\| (.+)$/gm)].map((m) => [m[1]!, m[2]!]);
+  const emIngles = (t: string): string => t.replace(/linha de número (\d+) do vídeo/g, 'line number $1');
+  const traduz = (texto: string): string => lidas(texto).map(([n, t]) => `${n}| ${emIngles(t)}`).join('\n');
+  const certas = (r: { linhas: Array<{ de: number; texto: string }> }): boolean => r.linhas.every((l) => l.texto === `line number ${l.de / 3 + 1}.`);
+  it('vai em levas, e cada linha fica na hora em que foi dita', async () => {
+    const andou: number[] = [], x = ia(traduz), r = await traduzirLinhas(x, linhas, 'inglês', sinal, (f) => andou.push(f));
+    expect([x.pedidos.length, r.faltou, r.linhas.length, certas(r)]).toEqual([7, 0, 100, true]);
     expect(andou.at(-1)).toBe(1);
+    expect([...andou].sort((a, b) => a - b)).toEqual(andou);
   });
-  it('o que não voltou fica como foi dito, e é contado', async () => {
-    const r = await traduzirLinhas(ia(() => '1| one\n2|\n99| fora\n3| "three"'), linhas.slice(0, 4), 'inglês', sinal);
-    expect([r.linhas.map((l) => l.texto), r.faltou]).toEqual([['one', 'linha de número 2 do vídeo', 'three', 'linha de número 4 do vídeo'], 2]);
-    await expect(traduzirLinhas(ia(() => 'Claro! Aqui está.'), linhas.slice(0, 4), 'inglês', sinal)).rejects.toThrow('sem tradução');
+  it('a IA que junta duas falas e renumera não empurra as outras', async () => {
+    // Foi o que o modelo de 4B fez no PC: da segunda fala em diante, tudo saía adiantado.
+    const junta = (texto: string): string => { const l = lidas(texto).map(([, t]) => emIngles(t)); return l.length > 3 ? [`${l[0]} ${l[1]}`, ...l.slice(2)].map((t, k) => `${k + 1}| ${t}`).join('\n') : traduz(texto); };
+    const r = await traduzirLinhas(ia(junta), linhas.slice(0, 30), 'inglês', sinal);
+    expect([r.faltou, certas(r)]).toEqual([0, true]);
+  });
+  it('nem a que junta duas e divide outra, com a conta certa no fim', async () => {
+    const troca = (texto: string): string => { const l = lidas(texto).map(([, t]) => emIngles(t)); return l.length > 3 ? [`${l[0]} ${l[1]}`, ...l.slice(2), 'and so on'].map((t, k) => `${k + 1}| ${t}`).join('\n') : traduz(texto); };
+    const r = await traduzirLinhas(ia(troca), linhas.slice(0, 20), 'inglês', sinal);
+    expect([r.faltou, certas(r)]).toEqual([0, true]);
+  });
+  it('uma frase que passa por várias linhas é traduzida inteira e volta para as mesmas linhas', async () => {
+    const l = [{ de: 0, ate: 2, texto: 'Hoje eu vou mostrar como' }, { de: 2.1, ate: 4, texto: 'instalar o Docker no Windows.' }, { de: 6, ate: 7, texto: 'Vamos lá!' }];
+    const x = ia(() => '1| Today I will show you how to install Docker on Windows.\n2| Here we go!'), r = await traduzirLinhas(x, l, 'inglês', sinal);
+    expect(x.pedidos).toEqual(['<legenda>\n1| Hoje eu vou mostrar como instalar o Docker no Windows.\n2| Vamos lá!\n</legenda>']);
+    expect(r.linhas).toEqual([{ de: 0, ate: 2, texto: 'Today I will show you how' }, { de: 2.1, ate: 4, texto: 'to install Docker on Windows.' }, { de: 6, ate: 7, texto: 'Here we go!' }]);
+    // Sem palavras para tantas linhas, a primeira fica na tela até o fim.
+    expect((await traduzirLinhas(ia(() => '1| Hi!'), [{ de: 0, ate: 1, texto: 'Olá para' }, { de: 1.1, ate: 3, texto: 'todo mundo' }], 'inglês', sinal)).linhas).toEqual([{ de: 0, ate: 3, texto: 'Hi!' }]);
+    expect((await traduzirLinhas(ia(() => '1| 今日は方法を紹介します'), l.slice(0, 2), 'japonês', sinal)).linhas.map((y) => y.texto).join('')).toBe('今日は方法を紹介します');
+  });
+  it('o que não saiu fica como foi dito, e é contado', async () => {
+    const r = await traduzirLinhas(ia((t) => (/\| linha de número 2 /.test(t) ? '1| one\n2|\n99| fora' : traduz(t))), linhas.slice(0, 4), 'inglês', sinal);
+    expect([r.linhas.map((l) => l.texto), r.faltou]).toEqual([['line number 1.', 'linha de número 2 do vídeo.', 'line number 3.', 'line number 4.'], 1]);
+    // Devolver a mesma frase também não é traduzir.
+    await expect(traduzirLinhas(ia((t) => lidas(t).map(([n, x]) => `${n}| ${x}`).join('\n')), linhas.slice(0, 4), 'inglês', sinal)).rejects.toThrow('sem tradução');
+    await expect(traduzirLinhas(ia(() => 'Claro! Aqui está.\nVamos?'), linhas.slice(0, 4), 'inglês', sinal)).rejects.toThrow('sem tradução');
     await expect(traduzirLinhas(ia(() => { throw new Error('caiu'); }), linhas.slice(0, 4), 'inglês', sinal)).rejects.toThrow('caiu');
+  });
+  it('com uma IA que não serve, desiste logo', async () => {
+    const x = ia(() => 'não sei\nfazer isso');
+    await expect(traduzirLinhas(x, linhas, 'inglês', sinal)).rejects.toThrow('sem tradução');
+    expect(x.pedidos.length).toBeLessThan(20);
   });
   it('as línguas são lidas do jeito que se fala', () => {
     expect(lerIdiomas('inglês e espanhol')).toEqual({ codigos: ['en', 'es'], estranhos: [] });
@@ -89,6 +115,12 @@ describe('os textos para publicar', () => {
     expect(andou.at(-1)).toBe(1);
     expect(descricaoInteira(t)).toBe('Aprenda Docker. Baixe em agora.\n\nSem enrolação.\n\n0:00 Abertura\n2:25 Instalar\n4:55 Rodar\n\n#docker #devops #linux');
     expect(textoDosTextos('live.mp4', t)).toContain('PRIMEIRO COMENTÁRIO\nQual foi o seu primeiro container?\n');
+  });
+  it('a IA que para em dois capítulos ganha mais uma chance', async () => {
+    const dois = '{"resumo":"r","capitulos":[{"linha":1,"titulo":"A"},{"linha":30,"titulo":"B"}]}', tres = dois.replace(']}', ',{"linha":60,"titulo":"C"}]}');
+    const tentar = (segunda: string) => escreverTextos(ia((t, s) => (s.includes('capítulos, como') ? (t.includes('pelo menos 3') ? segunda : dois) : textos)), frases, 600, 60_000, sinal);
+    expect((await tentar(tres)).capitulos.map((c) => c.titulo)).toEqual(['A', 'B', 'C']);
+    expect((await tentar('não sei')).capitulos).toEqual([]);
   });
   it('um vídeo comprido vai em partes, e os textos saem do resumo delas', async () => {
     const x = ia((t, s, vez) => { if (vez === 2) throw new Error('caiu'); return s.includes('capítulos, como') ? `{"resumo":"resumo da parte ${vez}","capitulos":[{"linha":${/^(\d+) \[/m.exec(t)![1]},"titulo":"Parte ${'abcdefgh'[vez - 1]}"}]}` : textos; });
