@@ -162,7 +162,7 @@ import { nomeDaVoz } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
 import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
-import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, VOZES, type PacoteId } from '../nucleo/vozes';
+import { pacoteDaVoz, PACOTES, VOZ_LEVE_PADRAO, vozLeveParecida, VOZES, type PacoteId } from '../nucleo/vozes';
 import { pcDeVerdade, VozEstudio } from './voz/estudio';
 import { VigiaDeJogo, VozPronta } from './voz/pronta';
 import { comNomeFalado, MotorDeVoz } from './voz/motor';
@@ -1200,7 +1200,7 @@ export class Aplicativo {
           if (google || config.voz.falar === 'embutido') {
             const n = Math.trunc(Number(voz) || config.voz.vozEmbutida);
             if (n > 10 && await this.falarEstudio(texto, n, res, cab)) return;
-            const som = await this.motor.falar(texto, (n >= 1 && n <= 10 ? n : VOZ_LEVE_PADRAO) - 1, config.voz.velocidade);
+            const som = await this.motor.falar(texto, (n >= 1 && n <= 10 ? n : vozLeveParecida(n)) - 1, config.voz.velocidade);
             res.writeHead(200, { ...cab, 'content-type': 'audio/wav', 'cache-control': 'no-store' });
             return void res.end(som);
           }

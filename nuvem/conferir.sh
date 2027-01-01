@@ -27,6 +27,8 @@ saida=$(curl -fsSL http://127.0.0.1:8899/nuvem/instalar.sh | $SUDO "${LEVA[@]}" 
 codigo=$(sed -n 's/.*Código: *\([A-Z0-9-]*\).*/\1/p' <<<"$saida" | head -n 1)
 tem 'instalou com um comando e mostrou o código' "$saida" "Código:  ${codigo:-?}"
 
+# O https gera o próprio certificado na primeira vez, e o instalador não espera por um que nenhuma autoridade assina.
+for _ in {1..30}; do [[ $(status https://localhost/ || true) == 000 ]] || break; sleep 1; done
 igual 'quem não entrou não chega no Menoli' "$(status https://localhost/api/estado)" 401
 tem 'a entrada pede a senha' "$(pede https://localhost/)" 'type="password"'
 igual 'código errado não cria senha' "$(status -H 'origin: https://localhost' -H 'content-type: application/json' -d "{\"codigo\":\"AAAA-BBBB-CCCC\",\"senha\":\"$SENHA\",\"nome\":\"CI\"}" https://localhost/porta/criar)" 401

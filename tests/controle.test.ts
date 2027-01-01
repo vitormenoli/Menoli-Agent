@@ -11,11 +11,11 @@ vi.mock('../src/voz/audio', () => ({
 
 /** Navegador de mentira: a fala só termina quando o teste manda, e o reconhecedor repete o que o teste diz. */
 let acabarDeFalar: () => void = () => undefined;
-let ouvir: (t: string) => void = () => undefined;
+let ouvir: (t: string, final?: boolean) => void = () => undefined;
 class Reconhecedor {
   onresult: ((e: unknown) => void) | null = null;
   onend = null;
-  start(): void { ouvir = (t) => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] }); }
+  start(): void { ouvir = (t, isFinal = true) => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal })] }); }
   abort(): void { /* nada */ }
 }
 Object.assign(globalThis, {
@@ -82,7 +82,8 @@ describe('uma pergunta com opções na tela', () => {
   it('depois de ele ler as opções, a resposta não precisa do nome', async () => {
     await abre();
     acabarDeFalar();
-    await respiro();
+    // Ninguém responde antes de ele calar. Um som assim cedo é a voz dele na caixa.
+    await new Promise((ok) => setTimeout(ok, 350));
     ouvir('verde');
     await vi.waitFor(() => expect(pedidos).toEqual(['verde']));
     expect(cancelou).toBe(0);
@@ -383,6 +384,58 @@ describe('ditado', () => {
     ditar(false); await respiro();
     expect(useEstado.getState().atento).toBe(false);
     sempre(true); await respiro();
+  });
+});
+
+describe('a própria voz dele, que volta pela caixa de som', () => {
+  type Interno = { daEscuta(m: DaEscuta): void; fecharJanela(): void };
+  const eu = () => controle as unknown as Interno;
+  const passa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  const comecou = () => eu().daEscuta({ tipo: 'comecou' });
+  const fala = (texto: string, volume = 0.1) => eu().daEscuta({ tipo: 'fala', texto, volume, ms: 1 });
+  const voz = (v: Record<string, unknown>) => useEstado.setState((s) => ({ servidor: 'dormindo', retrato: { ...s.retrato!, config: juntarConfig(s.retrato!.config, { voz: v }) } }));
+  const falando = async (texto: string) => { entregar({ tipo: 'resposta', id: crypto.randomUUID(), texto } as DoServidor); await respiro(); expect(useEstado.getState().falando).toBe(true); };
+  beforeEach(() => { eu().fecharJanela(); voz({ semNome: true }); });
+  afterEach(() => { eu().fecharJanela(); voz({ semNome: false }); });
+
+  it('a última frase que chega depois de ele calar não vira um pedido', async () => {
+    await falando('Achei três arquivos que usam o endereço antigo. Quer que eu troque os três agora?');
+    comecou();
+    acabarDeFalar(); await respiro();
+    fala('Quer que eu troque os três agora?');
+    await passa(900);
+    expect(pedidos).toEqual([]);
+    comecou(); fala('pode trocar');
+    await vi.waitFor(() => expect(pedidos).toEqual(['pode trocar']));
+  });
+  it('quem responde com as mesmas palavras depois que ele calou é ouvido', async () => {
+    await falando('Quer que eu abra o arquivo do roteiro?');
+    acabarDeFalar(); await passa(350);
+    comecou(); fala('abre o arquivo do roteiro');
+    await vi.waitFor(() => expect(pedidos).toEqual(['abre o arquivo do roteiro']));
+  });
+  it('quem começou a falar por cima do fim e disse outra coisa também é ouvido', async () => {
+    await falando('Posso apagar a pasta de testes?');
+    comecou();
+    acabarDeFalar(); await respiro();
+    fala('deixa ela aí e cria outra com data');
+    await vi.waitFor(() => expect(pedidos).toEqual(['deixa ela aí e cria outra com data']));
+  });
+  it('dizer o próprio nome no fim não faz ele se chamar', async () => {
+    await falando('Pode me chamar quando quiser. Eu sou o Menoli.');
+    comecou();
+    acabarDeFalar(); await respiro();
+    fala('Eu sou o Menoli.');
+    await passa(900);
+    expect(pedidos).toEqual([]);
+  });
+  it('no reconhecimento do navegador, o resultado que começou com ele falando também não conta', async () => {
+    await falando('Troquei os arquivos e rodei os testes de novo.');
+    ouvir('rodei os', false);
+    acabarDeFalar(); await respiro();
+    ouvir('rodei os testes de novo');
+    await passa(900);
+    expect(pedidos).toEqual([]);
   });
 });
 
