@@ -91,7 +91,16 @@ export class MidiaDoPc implements OlhosDeArquivo {
   async filmar(pacote: Uint8Array, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
     return this.filme(Buffer.from(pacote.buffer, pacote.byteOffset, pacote.byteLength), 'application/octet-stream', { filmar: true }, sinal, andou);
   }
+  /** A narração com uma música atrás, no mesmo som cru que entrou. É a página que sabe abrir MP3. Nulo quando não há janela aberta. */
+  async misturar(pacote: Uint8Array, bytes: number, sinal: AbortSignal): Promise<Buffer | null> {
+    const r = await this.emUmaJanela(Buffer.from(pacote.buffer, pacote.byteOffset, pacote.byteLength), 'application/octet-stream', { misturar: true }, sinal, () => undefined, (p) => p?.length === bytes);
+    return r?.pronta ?? null;
+  }
   private async filme(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
+    const r = await this.emUmaJanela(cru, tipo, como, sinal, andou, (p, v) => p?.toString('latin1', 4, 8) === 'ftyp' && v.imagens[0] !== undefined);
+    return r && { pronta: r.pronta, mini: r.visto.imagens[0]!.dados };
+  }
+  private async emUmaJanela(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true } | { misturar: true }, sinal: AbortSignal, andou: ((feito: number) => void) | undefined, inteiro: (pronta: Buffer | undefined, visto: Visto) => boolean): Promise<{ pronta: Buffer; visto: Visto } | null> {
     if (!this.o.temTela()) return null;
     // Uma janela pode não ter o codificador, ou estar travada: a próxima tenta.
     const foram = new Set<object>();
@@ -99,8 +108,8 @@ export class MidiaDoPc implements OlhosDeArquivo {
       const antes = foram.size;
       try {
         const { pronta, visto } = await this.pelaPagina({ arquivo: daMemoria(cru), tamanho: cru.length, tipo }, { especie: 'video', ...como }, sinal, foram, andou);
-        if (pronta?.toString('latin1', 4, 8) !== 'ftyp' || !visto.imagens[0]) throw new ErroFerramenta('O vídeo não chegou inteiro. Tente de novo.');
-        return { pronta, mini: visto.imagens[0].dados };
+        if (!inteiro(pronta, visto)) throw new ErroFerramenta(`O ${'misturar' in como ? 'som' : 'vídeo'} não chegou inteiro. Tente de novo.`);
+        return { pronta: pronta!, visto };
       } catch (e) {
         if (sinal.aborted || foram.size === antes) throw erro ?? e;
         erro = e;
@@ -119,7 +128,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; filmar?: true; regua?: true }, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: { arquivo: Fonte; tamanho: number; tipo: string }, pedido: { especie: 'imagem' | 'video'; inicio?: number; fim?: number; editar?: Edicao; emMp4?: true; filmar?: true; misturar?: true; regua?: true }, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;
@@ -128,7 +137,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
       const visto = await new Promise<Visto>((ok, falha) => {
         const vivo = () => { clearTimeout(relogio); relogio = setTimeout(() => falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.')), this.silencioMs); };
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}) });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}) });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));

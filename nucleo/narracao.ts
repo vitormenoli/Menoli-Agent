@@ -180,11 +180,14 @@ const DO_ARQUIVO = '(?:(?:o|a|do|da|desse|deste|esse|este|meu|minha|de|um) )*(?:
 const COM_VOZ = / com (?:a |as )?(?:voz(?:es)? (?:d[aeo]s? )?)?(.{2,80})$/;
 const COM_FUNDO = / (?:com|usando) (?:(?:as?|minhas?) )*((?:\d{1,2} )?ultimas?(?: \d{1,2})?(?: (?:imagens|imagem|fotos?))?)(?: (?:de fundo|no fundo|que (?:voce|vc) (?:criou|fez)))*(?= |$)/;
 const COM_CENAS = / (?:com (?:(\d{1,2}) )?(?:imagens|cenas) (?:novas|criadas|desenhadas)(?: por voce)?|e (?:cri[ae]|desenh[ae]|ger[ae]) (?:(?:as|umas) |(\d{1,2}) )?(?:imagens|cenas)|(?:criando|desenhando|gerando) (?:(?:as|umas) |(\d{1,2}) )?(?:imagens|cenas))(?: (?:pra|para) (?:ele|o video|cada parte))?(?= |$)/;
+const COM_TRILHA = / (?:e |com |usando )+(?:(?:a|o|uma|minha|meu|essa) )*((?:ultima (?:musica|trilha)(?: que (?:voce|vc) (?:criou|fez|gerou|compos))?)|(?:(?:musica|trilha)(?: sonora)?(?: de fundo| chamada)?:? )?((?:(?! com | usando |vozes? )[^,;]){1,80}?\.(?:mp3|wav|m4a|aac|ogg|opus|flac)))(?: (?:de fundo|no fundo|ao fundo|atras))?(?:,? ((?:(?:bem|mais|um pouco|muito) )*(?:baix\w*|alt[ao])))?(?: (?:de fundo|no fundo|ao fundo|atras))?(?= |$)/;
 const EM_VIDEO = / (?:em|num|como|para|pra) (?:um )?video(?: (em pe|vertical|deitado|horizontal|quadrado|(?:para|pra|pro|no formato d[eo]|de) (?:o |os )?(?:youtube )?(?:shorts?|reels?|tik ?tok|stories|youtube|celular|feed)))?$/;
 /** "Narra o roteiro.docx em áudio", "transforma o artigo.pdf em áudio com a voz da mulher calma", "narra o conto.txt em vídeo em pé com as últimas 4 imagens". Um assunto, ou pedir um podcast, é com a IA. */
-export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: { tipo: 'narracao'; arquivo: string; vozes?: string; video?: Forma; fundo?: string } } | null {
+export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: { tipo: 'narracao'; arquivo: string; vozes?: string; video?: Forma; fundo?: string; trilha?: string } } | null {
   let cru = limparPontas(texto.normalize('NFC')), n = normalizar(cru);
   if (cru.length !== n.length || n.length > 300 || /\b(?:resum\w+|traduz\w*|podcast|conversa|depois|e me)\b/.test(n)) return null;
+  const musica = COM_TRILHA.exec(n), daMusica = musica && (musica[2] ? cru.slice(musica.index + musica[0].indexOf(musica[2]), musica.index + musica[0].indexOf(musica[2]) + musica[2].length) : 'última');
+  if (musica) { const ate = musica.index + musica[0].length; cru = cru.slice(0, musica.index) + cru.slice(ate); n = n.slice(0, musica.index) + n.slice(ate); }
   const novas = COM_CENAS.exec(n), imagens = novas ?? COM_FUNDO.exec(n);
   if (imagens) { const ate = imagens.index + imagens[0].length; cru = cru.slice(0, imagens.index) + cru.slice(ate); n = n.slice(0, imagens.index) + n.slice(ate); }
   const voz = COM_VOZ.exec(n), fim = voz ? voz.index : n.length, video = EM_VIDEO.exec(n.slice(0, fim)), base = n.slice(0, video ? video.index : fim);
@@ -196,5 +199,5 @@ export function interpretarNarracao(texto: string): { acao: 'criar_som'; args: {
   // "Passa o roteiro.txt" sozinho não diz que é para virar som. "Transforma o slides.pdf em vídeo" pode ser outra coisa.
   if (/^(?:transforma|transforme|converte|converta|passa|passe|coloca|bota|grav[ae])/.test(m[0]) && !/\baudio|narrac|locuc|mp3|wav/.test(base.replace(arquivo[1]!, ''))) return null;
   const de = m[0].length;
-  return { acao: 'criar_som', args: { tipo: 'narracao', arquivo: cru.slice(de, de + arquivo[1]!.length), ...(voz ? { vozes: cru.slice(fim + voz[0].length - voz[1]!.length) } : {}), ...(video ? { video: formaDita(video[1] ?? '') ?? 'em_pe' } : {}), ...(novas ? { fundo: ['criar', novas[1] ?? novas[2] ?? novas[3]].filter(Boolean).join(' ') } : imagens ? { fundo: imagens[1]! } : {}) } };
+  return { acao: 'criar_som', args: { tipo: 'narracao', arquivo: cru.slice(de, de + arquivo[1]!.length), ...(voz ? { vozes: cru.slice(fim + voz[0].length - voz[1]!.length) } : {}), ...(video ? { video: formaDita(video[1] ?? '') ?? 'em_pe' } : {}), ...(novas ? { fundo: ['criar', novas[1] ?? novas[2] ?? novas[3]].filter(Boolean).join(' ') } : imagens ? { fundo: imagens[1]! } : {}), ...(daMusica ? { trilha: musica[3] ? `${daMusica}, ${musica[3]}` : daMusica } : {}) } };
 }

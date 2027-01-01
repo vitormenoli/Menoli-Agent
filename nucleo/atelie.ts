@@ -4,6 +4,7 @@ import { HF, hf, type Forma, type ModeloDeImagemId, type ModeloDoEstudio, type M
 import { MODELOS_DE_SOM, acharModeloDeSom, modeloDeSom, type ModeloDeSom } from './atelieSom';
 import { acharModeloDeVideo, argumentosDoVideo, duracaoDe, MODELOS_DE_VIDEO, modeloDeVideo, type ModeloDeVideo } from './atelieVideo';
 import { normalizar } from './texto';
+import type { Volume } from './trilha';
 
 export * from './atelieBase';
 export * from './atelieSom';
@@ -155,6 +156,8 @@ export interface PedidoDoEstudio {
   filme?: true;
   /** As imagens de fundo desse vídeo, na ordem. Vazio: um fundo que se mexe com a voz. */
   fundos?: Array<{ caminho: string } | { colada: string }>;
+  /** A música que toca baixinho atrás da narração. */
+  trilha?: { caminho: string; nome: string; volume: Volume };
   /** No lugar dos fundos: desenhar uma imagem nova para cada parte do texto. */
   cenas?: { modelo: ModeloDoEstudioId; /** Vazio: as que o texto pedir. */ quantas?: number; /** O estilo e as pessoas, do jeito que a pessoa disse. */ estilo: string };
   /** A imagem de partida, quando o pedido tem uma. */
@@ -166,7 +169,7 @@ export interface PedidoDoEstudio {
 const CRIANCA = /\b(?:crianc\w*|menin[oa]s?|bebes?|menor(?:es)? de idade|adolescentes?|garotinh[oa]s?|novinh[oa]s?|infantil|estudante d[eo] (?:colegio|fundamental)|child(?:ren)?|kids?|minors?|underage|teen(?:s|ager?s?)?|toddlers?|bab(?:y|ies)|little (?:girl|boy)s?|school ?(?:girl|boy)s?|lolis?|shotas?|lolicon|shotacon|1[0-7] (?:anos|years? old|yo)|[1-9] (?:anos|years? old|yo))\b/;
 const SEXO = /\b(?:nu[as]?|pelad[oa]s?|sem roupa|semi ?nu[as]?|sexo|sexual\w*|sexy|sensual\w*|erotic\w*|porn\w*|lingerie|seminu[as]?|nudez|nudes?|naked|topless|undress\w*|hentai|nsfw|explicit|provocative|seductive|fetich\w*|fetish\w*)\b/;
 /** O que a tela do Estúdio manda. `de`: uma imagem da galeria. `colada`: uma que a pessoa escolheu. */
-export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; filme?: true; /** Da galeria, pelo endereço, ou do computador. */ fundos?: Array<string | Imagem>; /** No lugar dos fundos, imagens novas. */ cenas?: { quantas?: number; estilo: string }; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
+export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; filme?: true; /** Da galeria, pelo endereço, ou do computador. */ fundos?: Array<string | Imagem>; /** No lugar dos fundos, imagens novas. */ cenas?: { quantas?: number; estilo: string }; /** Uma música da lista, pelo endereço. */ trilha?: { de: string; volume: Volume }; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
 
 /** A foto de partida é de alguém de verdade, e não dá para saber se a pessoa deixou. */
 const DESPIR = /\b(?:nu[as]?|pelad[oa]s?|sem (?:a )?roupas?|tir(?:a|e|ar|ando) (?:a|o|as|os|toda a) (?:roupas?|blusa|vestido|sutia|calcinha|biquini|cueca)|desp(?:e|ir|indo|ida)|(?:de|em|in|with|wearing) lingerie|sexy|sensual\w*|erotic\w*|seductiv\w*|(?:tak(?:e|es|ing)|pull(?:s|ing)?|slip(?:s|ping)?|strip(?:s|ping)?) off (?:(?:her|his|their|the|all|of) )*(?:clothes|clothing|top|dress|bra|bikini|panties|underwear|shirt)|stripping|striptease|strips? (?:naked|nude|down)|sexo|sexual\w*|porn\w*|nudez|nudity|naked|topless|undress\w*|hentai|nsfw|nudes?(?! (?:lip\w*|col(?:or|our)\w*|tone\w*|shade\w*|heels?|makeup))|(?:remove|without|no) (?:(?:her|his|their|the|any) )?(?:clothes|clothing))\b/;
@@ -286,6 +289,8 @@ export interface TrabalhoDoEstudio {
   segundos?: number;
   /** É uma narração que sai em vídeo. */
   filme?: true;
+  /** O nome da música que toca atrás. */
+  trilha?: string;
   /** Quantas imagens novas este vídeo ganhou. */
   cenas?: number;
   /** Quanto o pedido inteiro costuma levar, em segundos, quando ele tem mais de uma etapa. */
@@ -312,8 +317,14 @@ export interface EstadoDoEstudio {
   trabalhos: TrabalhoDoEstudio[];
   /** Quanto cada modelo levou por imagem, ou por segundo de vídeo ou de som, na última vez. */
   tempos: Partial<Record<QuemFaz, number>>;
+  /** O que a próxima vez leva a mais, em segundos, porque o modelo ainda vai ser lido do disco. */
+  aMais: Partial<Record<QuemFaz, number>>;
+  /** Os que só trabalharam logo depois de sair do disco: o tempo deles não serve para multiplicar. */
+  soFrios: QuemFaz[];
   /** As vozes que já dá para usar em uma narração. */
   vozes?: ReadonlyArray<{ id: number; nome: string }>;
+  /** As músicas da pessoa, da mais nova para a mais antiga, para tocar atrás de uma narração. */
+  musicas?: ReadonlyArray<{ id: string; nome: string }>;
   /** O que já foi criado e continua na pasta, do mais novo para o mais antigo. */
   galeria: Criacao[];
 }

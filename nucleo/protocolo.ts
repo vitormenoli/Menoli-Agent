@@ -464,7 +464,7 @@ export type DoServidor =
   | { tipo: 'acoes'; pedido: PedidoDeAcoes; pagina: PaginaDeAcoes }
   | { tipo: 'mostrar_acoes'; busca: string }
   /** Vai para uma janela só, que abre o arquivo e devolve o que viu. */
-  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** É o vídeo cru do Estúdio: a página devolve ele em MP4. */ emMp4?: true; /** É uma narração com as imagens dela: a página desenha e devolve um MP4. */ filmar?: true; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
+  | { tipo: 'abrir_midia'; id: string; especie: 'imagem' | 'video'; bytes: number; inicio?: number; fim?: number; /** Com isto, a página devolve a imagem pronta em vez de só olhar. */ editar?: Edicao; /** É o vídeo cru do Estúdio: a página devolve ele em MP4. */ emMp4?: true; /** É uma narração com as imagens dela: a página desenha e devolve um MP4. */ filmar?: true; /** É uma narração e uma música: a página devolve as duas juntas. */ misturar?: true; /** A imagem que a IA recebe vem com linhas numeradas por cima. */ regua?: true }
   | { tipo: 'soltar_midia'; id: string }
   | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }

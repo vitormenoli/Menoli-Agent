@@ -36,7 +36,7 @@
 | "cria uma imagem de um farol na chuva", "troca o fundo dessa foto" | Cria ou muda com um modelo que roda na sua máquina: veja [Estúdio](#estúdio) |
 | "cria um vídeo de um barco na chuva", "dá movimento a essa foto" | Cria um vídeo de até 5 segundos, também na sua máquina: veja [Estúdio](#estúdio) |
 | "cria uma música de forró", "cria um efeito sonoro de porta rangendo" | Cria e salva em WAV, também na sua máquina: veja [Estúdio](#estúdio) |
-| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, e desenha as cenas se você quiser: veja [Narração e podcast](#narração-e-podcast) |
+| "narra o roteiro.docx em áudio", "faz um podcast com duas vozes sobre esse PDF", "narra o conto.txt em vídeo em pé com as últimas 4 imagens", "faz um vídeo contando a história do saci", "narra o conto.txt com a chuva.mp3 de fundo" | Grava com as vozes dele, em áudio ou em vídeo com as palavras na tela, desenha as cenas e põe música atrás se você quiser: veja [Narração e podcast](#narração-e-podcast) |
 | "borra o e-mail nesse print", "põe uma seta no botão", "corta a imagem em quadrado" | Salva uma cópia editada: veja [Editar imagens](#editar-imagens) |
 | "assiste o vídeo aula.mp4 e resume", "do que fala esse vídeo do YouTube?" | Assiste e responde, com o tempo de cada parte |
 | "vai chover amanhã em Curitiba?", "previsão do tempo de Lisboa para o fim de semana" | Diz o tempo: veja [Tempo e cotação](#tempo-e-cotação) |
@@ -1150,6 +1150,12 @@ Um roteiro, uma história, um PDF ou uma conversa vira um arquivo de áudio com 
   - Quem decide as cenas é a IA que você usa na conversa, então o texto vai para ela. Com IA no seu computador, não sai daqui.
   - As imagens ficam em Imagens, na pasta Menoli. Se uma não agradar, mude só ela no Estúdio e monte de novo escolhendo as imagens, sem desenhar tudo outra vez.
   - Se um jogo ou uma gravação abrir no meio, ele espera entre uma cena e outra.
+  - A primeira cena demora mais, porque o modelo ainda está saindo do disco. Ele já conta isso no tempo que diz.
+- **Música de fundo:** "narra o conto.txt com a chuva.mp3 de fundo, baixinha", "faz um vídeo contando a história do saci com a última música", ou escolha **Música de fundo** na tela. Serve para o áudio e para o vídeo.
+  - Pode ser uma música feita no Estúdio ou um arquivo seu: MP3, WAV, M4A, OGG, OPUS, FLAC ou AAC, até 80 MB. Ele procura em Músicas, Downloads e Área de Trabalho. Na conversa, valem as pastas que você liberou; na tela, a lista mostra as três.
+  - Ela baixa sozinha quando alguém fala, sobe nas pausas, repete sem emenda se for curta e some no fim. Diga "baixinha" ou "mais alta", ou mude em **Volume dela**.
+  - Quem mistura é a janela do Menoli, então ela precisa estar aberta. Se a música não abrir, a narração sai sem ela e ele diz o motivo.
+  - Vai publicar? Use música que você pode usar. As do Estúdio dependem da licença do modelo, que aparece na biblioteca.
 - **Tamanho:** até 40 mil letras por vez, perto de 45 minutos. De um texto maior, ele grava o começo e avisa.
 - **Placa de vídeo ocupada:** se já estiver antes de começar, ele usa uma voz leve e diz. Se um jogo ou uma gravação abrir no meio, ele espera e continua com a mesma voz. Só com vozes leves, não espera nada.
 

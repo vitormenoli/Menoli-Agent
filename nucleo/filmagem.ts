@@ -18,8 +18,8 @@ const CABE: Readonly<Record<Forma, { letras: number; linhas: number }>> = { em_p
 export interface Palavra { de: number; ate: number; quem: number; texto: string }
 /** O que fica na tela de uma vez. */
 export interface Bloco { de: number; ate: number; quem: number; linhas: Palavra[][] }
-/** O que a janela precisa saber para desenhar. `som` e `fundos`: quantos bytes de cada um vêm depois. */
-export interface Cena { forma: Forma; taxa: number; dura: number; pessoas: string[]; blocos: Bloco[]; /** Quando cada imagem entra. */ trocas: number[]; som: number; fundos: number[] }
+/** O que a janela precisa saber para desenhar. O som e as imagens vêm depois, no mesmo pacote. */
+export interface Cena { forma: Forma; taxa: number; dura: number; pessoas: string[]; blocos: Bloco[]; /** Quando cada imagem entra. */ trocas: number[] }
 
 const PASSO_S = 0.02;
 /** Silêncio menor do que isto é só uma consoante. */
@@ -109,7 +109,7 @@ export function blocosDe(palavras: readonly Palavra[], forma: Forma, dura: numbe
     return r;
   });
   // O texto não pisca: fica até o próximo entrar, e some quando a pausa é grande.
-  blocos.forEach((x, i) => { const proximo = blocos[i + 1]?.de ?? dura; x.ate = proximo - x.ate < 0.7 ? proximo : x.ate + 0.35; });
+  blocos.forEach((x, i) => { const proximo = blocos[i + 1]?.de ?? dura; x.ate = proximo - x.ate < 1.2 ? proximo : x.ate + 0.35; });
   return blocos;
 }
 
@@ -167,24 +167,29 @@ export function reamostrar(pcm: Int16Array, de: number, para: number): Int16Arra
   return r;
 }
 
-/** Tudo o que a janela precisa em um arquivo só: o tamanho da ficha, a ficha, o som e as imagens. */
-export function empacotar(cena: Omit<Cena, 'som' | 'fundos'>, pcm: Int16Array, fundos: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
-  const som = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), ficha = new TextEncoder().encode(JSON.stringify({ ...cena, som: som.length, fundos: fundos.map((f) => f.length) } satisfies Cena));
-  const r = new Uint8Array(4 + ficha.length + som.length + fundos.reduce((n, f) => n + f.length, 0));
-  new DataView(r.buffer).setUint32(0, ficha.length, true);
+/** Tudo o que a janela precisa em um arquivo só: o tamanho da ficha, a ficha e as partes, uma atrás da outra. */
+export function emPacote(ficha: object, partes: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const escrita = new TextEncoder().encode(JSON.stringify({ ...ficha, partes: partes.map((p) => p.length) }));
+  const r = new Uint8Array(4 + escrita.length + partes.reduce((n, p) => n + p.length, 0));
+  new DataView(r.buffer).setUint32(0, escrita.length, true);
   let onde = 4;
-  for (const x of [ficha, som, ...fundos]) { r.set(x, onde); onde += x.length; }
+  for (const x of [escrita, ...partes]) { r.set(x, onde); onde += x.length; }
   return r;
 }
-export function desempacotar(b: Uint8Array): { cena: Cena; pcm: Int16Array; fundos: Uint8Array[] } | null {
+/** Nulo quando não chegou inteiro. */
+export function doPacote<T>(b: Uint8Array): { ficha: T; partes: Uint8Array[] } | null {
   if (b.length < 4) return null;
   const n = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(0, true);
   if (4 + n > b.length) return null;
-  const cena = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as Cena;
+  const { partes: tamanhos, ...ficha } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as { partes: number[] };
   let onde = 4 + n;
-  const pegar = (quantos: number): Uint8Array => b.slice(onde, onde += quantos);
-  const som = pegar(cena.som), fundos = cena.fundos.map(pegar);
-  return onde === b.length ? { cena, pcm: new Int16Array(som.buffer, 0, som.length >> 1), fundos } : null;
+  const partes = tamanhos.map((quantos) => b.slice(onde, onde += quantos));
+  return onde === b.length ? { ficha: ficha as T, partes } : null;
+}
+export const empacotar = (cena: Cena, pcm: Int16Array, fundos: readonly Uint8Array[]): Uint8Array<ArrayBuffer> => emPacote(cena, [new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), ...fundos]);
+export function desempacotar(b: Uint8Array): { cena: Cena; pcm: Int16Array; fundos: Uint8Array[] } | null {
+  const r = doPacote<Cena>(b), [som, ...fundos] = r?.partes ?? [];
+  return r && som ? { cena: r.ficha, pcm: new Int16Array(som.buffer, 0, som.length >> 1), fundos } : null;
 }
 
 /** Os pontos por segundo que dá para gastar sem passar do tamanho que cabe. */

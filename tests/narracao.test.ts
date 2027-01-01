@@ -166,7 +166,7 @@ describe('a ferramenta', () => {
     const pedir = vi.fn((p: PedidoDoEstudio) => ({ t: { id: 't', fazer: p.fazer, titulo: p.titulo, modelo: p.modelo, estado: 'pronto', agora: '', feito: 1, inicio: '', vezes: 1, segundos: 64, imagens: [{ id: 'i', nome: 'Narração 1.wav', tipo: 'som' }] } as TrabalhoDoEstudio, caminhos: ['/m/Narração 1.wav'], esperar: async () => true }));
     const ler = vi.fn(async () => ({ titulo: 'roteiro.docx', texto: 'Oi, gente.\n\nTchau.' })), lixeira = vi.fn(async () => undefined);
     const f = ferramentaDeSom({
-      existe: false, nuvem: true, medir: async () => ({ placa: '', placaMb: 0, ramMb: 8000, processador: '' }), instalados: () => [], preferido: () => ({ imagem: '', video: '', musica: '', efeito: '' }), usar: async () => undefined, partida: async () => ({ caminho: '' }), pedir, quantoLeva: () => 2, foto: async () => null, lixeira,
+      existe: false, nuvem: true, medir: async () => ({ placa: '', placaMb: 0, ramMb: 8000, processador: '' }), instalados: () => [], preferido: () => ({ imagem: '', video: '', musica: '', efeito: '' }), usar: async () => undefined, partida: async () => ({ caminho: '' }), pedir, quantoLeva: (_id, vezes = 1) => 2 * vezes, foto: async () => null, lixeira,
       mostrar: () => undefined, pararTudo: () => 0, semIa: () => false, narrar: { prontas: () => prontas, deSempre: () => 20, ler }, ...x,
     });
     return { f, pedir, ler, lixeira, rodar: (a: Args) => f.executar({ tipo: 'narracao', ...a }, { pedido: 'narra aí', sinal: new AbortController().signal } as Contexto) };
