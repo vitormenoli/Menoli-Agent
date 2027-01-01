@@ -108,7 +108,7 @@ export class Navegador {
     this.s.setPermissionRequestHandler((_w, p, responder) => responder(pode(p)));
     this.s.setPermissionCheckHandler((_w, p) => pode(p));
     this.s.setDevicePermissionHandler(() => false);
-    this.s.setUserAgent(this.s.getUserAgent().replace(/ Electron\/\S+/, ''), 'pt-BR,pt;q=0.9,en;q=0.7');
+    this.s.setUserAgent(this.s.getUserAgent().replace(/ Electron\/\S+/, ''), 'pt-BR,pt,en');
     this.s.webRequest.onBeforeRequest((d, responder) => {
       const aba = this.abas.find((a) => a.w.id === d.webContentsId);
       const principal = d.resourceType === 'mainFrame';

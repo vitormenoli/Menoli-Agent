@@ -147,7 +147,9 @@ import { Cofre } from './cofre';
 import { MidiaDoPc } from './midia';
 import { ferramentasDeImagens, ImagensDaConversa } from './ferramentas/imagens';
 import { Estudio, type PartesDoEstudio } from './ligarEstudio';
-import { htmlDe, lerPagina, type Baixado } from '../nucleo/pagina';
+import { produtosDe } from '../nucleo/comparar';
+import { linksDoHtml } from '../nucleo/links';
+import { htmlDe, lerPagina, montadaDepois, type Baixado } from '../nucleo/pagina';
 import { baixar } from './rede';
 import { CopiasDoProjeto } from './copiaDoProjeto';
 import { Copias, MAX_COPIA } from './copias';
@@ -190,6 +192,7 @@ import { gravarSeguro } from './arquivoSeguro';
 import { LimitesDoPc, type LigacoesDosLimites } from './limites';
 import { GuardadoDosMiniapps, miniappDoArquivo, miniappsNaCopia, miniappsNoDisco, PedidosDosMiniapps } from './miniapps';
 import { ferramentasDeMiniapps } from '../nucleo/ferramentas/miniapps';
+import { PaginasDoAplicativo } from './paginasEscondidas';
 import { Previas } from './previa';
 import { ProvaDePaginas } from './provaDaPagina';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
@@ -287,6 +290,8 @@ export interface Opcoes {
   maozinha?: (m: unknown) => void;
   /** Fala com a janela do navegador do Menoli. Fora do aplicativo, não existe. */
   navegador?: (m: unknown) => void;
+  /** Abre uma página escondida, com JavaScript e sem nada da pessoa. Só no aplicativo de janela. */
+  paginas?: (m: unknown) => void;
   /** Fala com a janela escondida que grava a tela. Fora do aplicativo para Windows, não existe. */
   gravador?: (m: unknown) => void;
   /** Põe um print na área de transferência. Só o aplicativo faz. */
@@ -501,6 +506,7 @@ export class Aplicativo {
     internet: (id, sim) => this.mudarMiniapp(id, ({ internet: _i, ...m }) => ({ ...m, ...(sim ? { internet: true as const } : {}) })),
   });
   private readonly provas = new ProvaDePaginas({ previas: this.previas, emitir: (m) => this.emitir(m), temTela: () => [...this.clientes].some((c) => c.readyState === c.OPEN) });
+  private readonly escondidas: PaginasDoAplicativo | null;
   private readonly maozinha: MaozinhaDoPc;
   private readonly navegador: NavegadorDoPc;
   private readonly gravador: GravadorDaTela;
@@ -610,7 +616,16 @@ export class Aplicativo {
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Controlar com a mão', texto, falar: false, tom }),
     });
     this.vigia = new Vigia(new OlheiroDoPc({ lugares, acesso: () => deposito.ler().config }), (a) => this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }));
-    const lerLoja = async (url: string, sinal: AbortSignal) => { const f = this.registro.obter('vigiar_pagina'), nunca = f && julgar(deposito.ler().regras, { f, args: {} }, new Date()).find((r) => r.tipo === 'nunca'); if (nunca) throw new ErroFerramenta(recusa(nunca, false)); const b = await (o.baixarPagina ?? baixar)(url, sinal, { entrar }), p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); };
+    this.escondidas = o.paginas ? new PaginasDoAplicativo({ mandar: o.paginas, proibidos: () => sitesProibidos(deposito.ler().regras, new Date()) }) : null;
+    const abrirEscondida = async (url: string, sinal: AbortSignal): Promise<Baixado> => { entrar(url); const b = await this.escondidas!.abrir(url, sinal); entrar(b.endereco); return b; };
+    const lerLoja = async (url: string, sinal: AbortSignal) => { const f = this.registro.obter('vigiar_pagina'), nunca = f && julgar(deposito.ler().regras, { f, args: {} }, new Date()).find((r) => r.tipo === 'nunca'); if (nunca) throw new ErroFerramenta(recusa(nunca, false));
+      const ler = (b: Baixado): Leitura => { const p = lerPagina(b, 60_000); return lerParaVigiar(htmlDe(b), p.titulo, p.texto); };
+      const b = await (o.baixarPagina ?? baixar)(url, sinal, { entrar }), l = ler(b);
+      if (!this.escondidas || (l.preco && !montadaDepois(b, lerPagina(b)))) return l;
+      // Muita loja só põe o preço na página depois, com JavaScript.
+      const inteira = await abrirEscondida(url, sinal).then(ler, () => null);
+      return inteira && (inteira.preco || !l.preco) && inteira.texto.length >= l.texto.length / 2 ? inteira : l;
+    };
     this.lerLoja = lerLoja;
     this.paginas = new PaginasVigiadas({
       armazem: armazemDePaginas(join(o.pastaDados, 'paginas.json')), ligada: () => deposito.ler().config.internet, avisar: (a) => { this.emitir({ tipo: 'aviso', titulo: a.titulo, texto: a.texto, falar: true, tom: a.certo ? 'ok' : 'info' }); this.agendarRetrato(); },
@@ -667,7 +682,7 @@ export class Aplicativo {
         return janela !== undefined;
       },
     });
-    this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null) });
+    this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null), ...(this.escondidas ? { pagina: async (url, sinal) => htmlDe(await abrirEscondida(url, sinal)) } : {}) });
     const vista = new ListaVista();
     const miniapps = miniappsNoDisco({ deposito, lugares, previas: this.previas, guardado: this.guardado, provar: (html, sinal) => this.provas.provar(html, sinal), lixeira: paraLixeira, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) });
     this.copias = new Copias({
@@ -805,7 +820,15 @@ export class Aplicativo {
       ...ferramentasDeConsulta({ ligada: () => deposito.ler().config.internet, pegar: (url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDaInternet({
         ligada: () => deposito.ler().config.internet, comIa: () => deposito.ler().config.cerebro !== 'comandos' && this.semCensura.estado === 'desligado',
-        buscar: (termo, sinal) => this.busca.buscar(termo, sinal), ler: async (url, sinal, max) => lerPagina(await baixar(url, sinal, { entrar }), max),
+        buscar: (termo, sinal) => this.busca.buscar(termo, sinal),
+        ler: async (url, sinal, max) => {
+          const b = await baixar(url, sinal, { entrar }), p = lerPagina(b, max);
+          return this.escondidas && montadaDepois(b, p) ? abrirEscondida(url, sinal).then((x) => lerPagina(x, max), () => p) : p;
+        },
+        links: async (url, sinal) => {
+          const b = await baixar(url, sinal, { entrar }), l = linksDoHtml(htmlDe(b), b.endereco);
+          return this.escondidas && produtosDe(l).length < 2 ? abrirEscondida(url, sinal).then((x) => linksDoHtml(htmlDe(x), x.endereco), () => l) : l;
+        },
         abrirPesquisa: (termo) => this.pc.abrirEndereco(`https://www.google.com/search?q=${encodeURIComponent(termo)}`),
       }),
     ];
@@ -1556,6 +1579,7 @@ export class Aplicativo {
   daWebcam(m: unknown): void { this.webcam.receber(m); }
   daMaozinha(m: unknown): void { this.maozinha.receber(m); }
   doNavegador(m: unknown): void { this.navegador.receber(m); }
+  daPagina(m: unknown): void { this.escondidas?.receber(m); }
   doGravador(m: unknown): void { this.gravador.receber(m); }
   private semMao(): string { return this.o.camera ? '' : 'Controlar com a mão funciona no aplicativo para Windows.'; }
 

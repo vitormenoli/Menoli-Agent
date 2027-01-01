@@ -702,13 +702,14 @@ Quem procura, nesta ordem:
 
 1. **A sua chave** do Tavily ou do Brave Search, se você colou uma em Configurações > Permissões. Veja no site de cada um o preço e o limite grátis.
 2. **O Claude Code**, quando ele é o cérebro em uso. Não precisa de chave e gasta um pouco do limite do seu plano. Leva uns 10 segundos.
-3. **A Wikipédia**, sem chave nem conta. Não tem notícias nem preços, e ele avisa que procurou só lá.
+3. **O DuckDuckGo**, sem chave nem conta, no aplicativo para Windows, Mac e Linux. Ele abre a página do buscador escondida, sem login e sem cookie, e lê os resultados.
+4. **A Wikipédia**, no celular e na nuvem, ou quando os outros falham. Não tem notícias nem preços, e ele avisa que procurou só lá.
 
-As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se a sua chave ou o Claude Code falhar, ele tenta a Wikipédia e conta o motivo.
+As palavras pesquisadas vão para esse serviço, e a tela diz qual é. Se um falhar, ele tenta o seguinte. Quando o DuckDuckGo pede para provar que é uma pessoa, ele não tenta passar: fica 15 minutos com a Wikipédia e conta o motivo.
 
 "Desliga a internet" e "pode usar a internet" mudam isso falando; a chave também fica em Permissões. Desligar não mexe na internet do computador.
 
-Ele lê páginas comuns e PDFs com texto. Não lê o que pede login, PDF que é só imagem nem página que só aparece com scripts. Para essas, peça "no seu navegador": veja [Navegador do Menoli](#navegador-do-menoli).
+Ele lê páginas comuns e PDFs com texto. No aplicativo de janela, lê também a página que só aparece com JavaScript: abre ela escondida, sem nada seu, e fecha em seguida. Não lê o que pede login, PDF que é só imagem nem site que recusa leitura automática. Para essas, peça "no seu navegador": veja [Navegador do Menoli](#navegador-do-menoli).
 
 ### Pesquisa a fundo
 
@@ -723,7 +724,7 @@ Cada fato sai com o número da fonte, como [2]. Clique no número para abrir a p
 
 Para guardar, peça junto: "e salva em PDF", "em Word" ou "em markdown". O arquivo vai para Documentos, e os números continuam sendo links.
 
-Leva de um a cinco minutos e gasta de 7 a 12 respostas da sua IA. Funciona com IA local. O resultado depende de quem procura: com a Wikipédia, sem chave, ele não acha preço nem notícia, e o relatório avisa. A IA pode anotar errado, então confira na fonte o que for importante. O quadrado no campo de escrever, ou "para", cancela.
+Leva de um a cinco minutos e gasta de 7 a 12 respostas da sua IA. Funciona com IA local. O resultado depende de quem procura: só com a Wikipédia, ele não acha preço nem notícia, e o relatório avisa. A IA pode anotar errado, então confira na fonte o que for importante. O quadrado no campo de escrever, ou "para", cancela.
 
 ### Tempo e cotação
 
@@ -914,6 +915,7 @@ Ele conta as tarefas que você marcou como feitas, os compromissos que passaram,
 
 - **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
 - **A tabela sai mesmo com uma IA pequena.** Se ela pesquisar e esquecer de comparar, o aplicativo monta a tabela com as páginas de produto que a pesquisa achou.
+- **Sem chave de buscador também funciona,** no aplicativo de janela. Se a pesquisa só trouxer listas, como a busca de uma loja, ele abre até três e tira de lá os produtos do que você pediu, sem capa, cabo e suporte.
 - **Avisar quando baixar** põe a opção [de olho](#de-olho-em-uma-página).
 - **Menor preço** só aparece entre as que ele conseguiu ler e que têm estoque. Frete e cupom não entram na conta.
 
@@ -1044,6 +1046,7 @@ No aplicativo para Windows, Mac e Linux, ele tem um navegador só dele. Diga o q
 - **Parar.** O botão **Parar** da janela, Esc dentro dela, fechar a janela ou dizer "para".
 - **Pergunta sempre** antes de comprar, dar permissão e mexer com uma conta, e antes de abrir um endereço que nem você nem a página mostraram. Apagar, enviar e publicar também perguntam, com as mesmas regras de [Usar a tela por você](#usar-a-tela-por-você). Se você disser não e a IA insistir na mesma coisa, ele encerra o trabalho em vez de repetir o cartão.
 - **Nunca** escreve senha, cartão ou código, não resolve captcha, não baixa arquivo e não lê página de banco, de pagamento ou de cofre de senhas.
+- **Certificado digital** do computador, como o e-CPF, nunca é mandado para um site.
 - O texto e a foto da página vão para a IA que você estiver usando.
 - Para desligar, diga "não usa mais o seu navegador" ou use **Configurações**, na aba **Tela**.
 

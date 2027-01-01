@@ -16,6 +16,7 @@ import { CameraDaMao } from './mao';
 import { Mini } from './mini';
 import { MinhaJanela } from './minhaJanela';
 import { Navegador } from './navegador';
+import { PaginasEscondidas } from './paginaEscondida';
 import { JanelaDaNuvem } from './nuvem';
 import { Registro } from './registro';
 import { comoAtualiza, ehAtualizacao, instalador, type EsteAplicativo } from './atualizar';
@@ -41,6 +42,7 @@ let webcam: FotoDaWebcam | null = null;
 let maozinha: Maozinha | null = null;
 let gravador: Gravador | null = null;
 let navegador: Navegador | null = null;
+let escondidas: PaginasEscondidas | null = null;
 let nuvem: JanelaDaNuvem | null = null;
 let bandeja: Tray | null = null;
 let origem = '';
@@ -75,10 +77,12 @@ else {
     e.preventDefault();
     void encerrar();
   });
+  // O Electron mandaria o primeiro certificado digital do sistema para o site que pedisse, e o e-CPF leva o nome e o CPF da pessoa.
+  app.on('select-client-certificate', (e, _c, _url, _lista, responder) => { e.preventDefault(); responder(); });
   // Nenhuma página ganha poder de abrir janelas, trocar de endereço ou embutir outra página.
   app.on('web-contents-created', (_e, c) => {
     // As páginas do navegador do Menoli têm as regras delas, em navegador.ts. Nenhuma tem ponte com o aplicativo.
-    if (navegador?.ehPagina(c)) return;
+    if (navegador?.ehPagina(c) || escondidas?.ehPagina(c.session)) return;
     if (nuvem?.ehPagina(c)) return nuvem.guardar(c);
     c.setWindowOpenHandler(({ url }) => {
       if (/^https:\/\//.test(url)) void shell.openExternal(url);
@@ -172,6 +176,7 @@ async function iniciar(): Promise<void> {
   servidor?.postMessage({ tipo: 'webcam', m: { sempre: 'pronto' } });
   maozinha = new Maozinha({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'maozinha', m }), aoMudar: (sim) => { mini?.trabalhar(sim); webcam?.liberarATela('mao', sim); montarMenu(); } });
   gravador = new Gravador({ raiz, origem, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'gravador', m }), aoMudar: mostrarEscuta });
+  escondidas = new PaginasEscondidas({ origem, versao: app.getVersion(), responder: (n, r) => servidor?.postMessage({ tipo: 'pagina', m: { n, r } }) });
   navegador = new Navegador({ raiz, origem, arquivo: join(app.getPath('userData'), 'navegador.json'), grande: () => janela, porCima, anotar: (l) => registro.anotar(l), aoServidor: (m) => servidor?.postMessage({ tipo: 'navegador', m }), aoMudar: montarMenu });
   nuvem = new JanelaDaNuvem({ raiz, origem, anotar: (l) => registro.anotar(l), aoMudar: montarMenu });
   ipcMain.on('nuvem-contar', (e, v: unknown) => { if (daPrincipal(e)) nuvem?.contar(v); });
@@ -211,6 +216,7 @@ function ligarServidor(): Promise<string> {
       else if (m.tipo === 'maozinha') maozinha?.receber(m.m);
       else if (m.tipo === 'gravador') gravador?.receber(m.m);
       else if (m.tipo === 'navegador') navegador?.receber(m.m);
+      else if (m.tipo === 'pagina') escondidas?.receber(m.m);
       else if (m.tipo === 'minha-janela') void minha.mexer(m.m).catch(() => 'falhou').then((r) => p.postMessage({ tipo: 'mexi-na-janela', n: m.n, m: r }));
       else if (m.tipo === 'teclas') valerTeclas(m.m as ConfigTeclas);
       else if (m.tipo === 'teclas-livres') p.postMessage({ tipo: 'teclas-livres', n: m.n, sim: livres(String(m.m)) });
@@ -250,6 +256,7 @@ function ligarServidor(): Promise<string> {
       webcam?.fechar();
       maozinha?.fechar();
       navegador?.fechar();
+      escondidas?.fechar();
       void gravador?.fechar();
       if (codigo !== 0 && !saindo) registro.anotar(`[queda] O servidor saiu com o código ${codigo}.`);
       if (!pronto) falha(new Error('O assistente não conseguiu iniciar.'));

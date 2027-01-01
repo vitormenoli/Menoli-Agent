@@ -2,9 +2,9 @@ import { videoDoYoutube } from './midia';
 import { limparPontas, normalizar } from './texto';
 
 /** Quem faz a pesquisa. As chaves são da pessoa; o Claude Code usa o login que ela já tem. */
-export type Buscador = 'tavily' | 'brave' | 'claude-code' | 'wikipedia';
+export type Buscador = 'tavily' | 'brave' | 'claude-code' | 'duckduckgo' | 'wikipedia';
 export const BUSCADORES_COM_CHAVE = ['tavily', 'brave'] as const;
-export const NOMES_BUSCADORES: Record<Buscador, string> = { tavily: 'Tavily', brave: 'Brave Search', 'claude-code': 'Claude Code', wikipedia: 'Wikipédia' };
+export const NOMES_BUSCADORES: Record<Buscador, string> = { tavily: 'Tavily', brave: 'Brave Search', 'claude-code': 'Claude Code', duckduckgo: 'DuckDuckGo', wikipedia: 'Wikipédia' };
 export const ONDE_PEGAR_CHAVE: Record<(typeof BUSCADORES_COM_CHAVE)[number], string> = { tavily: 'https://app.tavily.com/home', brave: 'https://api-dashboard.search.brave.com/app/keys' };
 
 export interface Fonte { titulo: string; endereco: string }

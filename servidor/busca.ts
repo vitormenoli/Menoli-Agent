@@ -1,5 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { enderecoDoDuck, lerDuck, PEDIU_PROVA } from '../nucleo/duckduckgo';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type EstadoBusca } from '../nucleo/internet';
 import { buscarNaWikipedia, buscarNoBrave, buscarNoTavily } from '../nucleo/pesquisa';
@@ -79,27 +81,70 @@ export interface OpcoesDaBusca {
   chave(quem: 'tavily' | 'brave'): string | undefined;
   /** O Claude Code instalado, só quando ele é o cérebro em uso. */
   claude(): string | null;
+  /** O HTML de uma página aberta no navegador do aplicativo. Fora dele não existe. */
+  pagina?(url: string, sinal: AbortSignal): Promise<string>;
 }
 
-/** Escolhe quem procura: a chave da pessoa, o agente em uso ou a Wikipédia. Se um falha, a Wikipédia assume. */
+/** Entre uma pesquisa e outra no DuckDuckGo, como faz uma pessoa. */
+const INTERVALO_MS = 1200;
+/** Se ele pediu para a pessoa provar que é gente, insistir só piora. */
+const DESCANSO_MS = 15 * 60_000;
+const LEMBRAR_MS = 10 * 60_000;
+
+/** O buscador que não pede chave. Uma pesquisa por vez, e a mesma não sai de novo por uns minutos. */
+export class DuckDuckGo {
+  private fila: Promise<unknown> = Promise.resolve();
+  private ultima = 0;
+  private descansa = 0;
+  private readonly feitas = new Map<string, { ate: number; achados: Achado[] }>();
+
+  constructor(private readonly pagina: NonNullable<OpcoesDaBusca['pagina']>, private readonly o: { agora?: () => number; intervaloMs?: number } = {}) {}
+
+  private agora(): number { return (this.o.agora ?? Date.now)(); }
+  buscar(termo: string, sinal: AbortSignal): Promise<Achado[]> {
+    const vez = this.fila.then(() => this.uma(termo, sinal));
+    this.fila = vez.catch(() => undefined);
+    return vez;
+  }
+  private async uma(termo: string, sinal: AbortSignal): Promise<Achado[]> {
+    sinal.throwIfAborted();
+    const chave = termo.trim().toLowerCase(), feita = this.feitas.get(chave);
+    if (feita && feita.ate > this.agora()) return feita.achados;
+    if (this.descansa > this.agora()) throw new ErroFerramenta(PEDIU_PROVA);
+    const falta = this.ultima + (this.o.intervaloMs ?? INTERVALO_MS) - this.agora();
+    if (falta > 0) await esperar(falta, undefined, { signal: sinal });
+    try {
+      const achados = lerDuck(await this.pagina(enderecoDoDuck(termo), sinal));
+      if (this.feitas.size > 100) this.feitas.clear();
+      this.feitas.set(chave, { ate: this.agora() + LEMBRAR_MS, achados });
+      return achados;
+    } catch (e) {
+      if (e instanceof ErroFerramenta && e.message === PEDIU_PROVA) this.descansa = this.agora() + DESCANSO_MS;
+      throw e;
+    } finally { this.ultima = this.agora(); }
+  }
+}
+
+/** Escolhe quem procura: a chave da pessoa, o agente em uso, o DuckDuckGo ou a Wikipédia. Se um falha, o seguinte assume. */
 export class Busca {
-  constructor(private readonly o: OpcoesDaBusca) {}
+  private readonly duck: DuckDuckGo | null;
+  constructor(private readonly o: OpcoesDaBusca) { this.duck = o.pagina ? new DuckDuckGo((url, sinal) => o.pagina!(url, sinal)) : null; }
 
   estado(): EstadoBusca {
     const chaves = (['tavily', 'brave'] as const).filter((x) => this.o.chave(x));
-    return { chaves, quem: chaves[0] ?? (this.o.claude() ? 'claude-code' : 'wikipedia') };
+    return { chaves, quem: chaves[0] ?? (this.o.claude() ? 'claude-code' : this.duck ? 'duckduckgo' : 'wikipedia') };
   }
 
   async buscar(termo: string, sinal: AbortSignal): Promise<{ quem: Buscador; achados: Achado[]; falhou?: string }> {
-    const { quem } = this.estado();
+    const escolhido = this.estado().quem, faltam = [...new Set<Buscador>([escolhido, ...(this.duck ? ['duckduckgo' as const] : [])])].filter((q) => q !== 'wikipedia');
     let falhou = '';
-    if (quem !== 'wikipedia') {
+    for (const quem of faltam) {
       try {
-        const achados = quem === 'claude-code' ? await buscarNoClaude(this.o.claude()!, termo, sinal) : await (quem === 'tavily' ? buscarNoTavily : buscarNoBrave)(termo, this.o.chave(quem)!, sinal);
-        return { quem, achados };
+        const achados = quem === 'claude-code' ? await buscarNoClaude(this.o.claude()!, termo, sinal) : quem === 'duckduckgo' ? await this.duck!.buscar(termo, sinal) : await (quem === 'tavily' ? buscarNoTavily : buscarNoBrave)(termo, this.o.chave(quem as 'tavily' | 'brave')!, sinal);
+        return { quem, achados, ...(falhou ? { falhou } : {}) };
       } catch (e) {
         if (sinal.aborted) throw new ErroFerramenta('Cancelado.');
-        falhou = `${NOMES_BUSCADORES[quem]} ${e instanceof ErroFerramenta ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'demorou demais' : 'não respondeu'}.`;
+        falhou = `${falhou ? `${falhou} ` : ''}${NOMES_BUSCADORES[quem]} ${e instanceof ErroFerramenta ? e.message : e instanceof Error && e.name === 'TimeoutError' ? 'demorou demais' : 'não respondeu'}.`;
       }
     }
     try { return { quem: 'wikipedia', achados: await buscarNaWikipedia(termo, sinal), ...(falhou ? { falhou } : {}) }; } catch {

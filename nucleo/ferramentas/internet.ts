@@ -1,7 +1,7 @@
 import { pesquisarAFundo } from '../aFundo';
-import { escreverOpcoes, MIN_OPCOES, produtosDe, querComparar } from '../comparar';
+import { doQueProcura, escreverOpcoes, listasDeLoja, lojaDe, MIN_OPCOES, produtosDe, querComparar } from '../comparar';
 import { esquema } from '../esquema';
-import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Pagina } from '../internet';
+import { enderecosNoTexto, mesmoEndereco, NOMES_BUSCADORES, type Achado, type Buscador, type Fonte, type Pagina } from '../internet';
 import { videoDoYoutube } from '../midia';
 import { provedorPorId } from '../provedores/catalogo';
 import type { Uso } from '../provedores/tipos';
@@ -16,6 +16,8 @@ export interface Rede {
   buscar(termo: string, sinal: AbortSignal): Promise<{ quem: Buscador; achados: Achado[]; /** Por que não foi o buscador escolhido. */ falhou?: string }>;
   /** `max` é quanto do texto trazer, quando não basta o que cabe em uma resposta. */
   ler(url: string, sinal: AbortSignal, max?: number): Promise<Pagina>;
+  /** Os links de uma página. Sem isto, fico só com o que a pesquisa trouxe. */
+  links?(url: string, sinal: AbortSignal): Promise<Fonte[]>;
   abrirPesquisa(termo: string): Promise<void> | void;
 }
 
@@ -28,11 +30,17 @@ const linha = (t: string, max: number) => t.replace(/\s+/g, ' ').trim().slice(0,
 /** Um modelo pequeno fica pesquisando de novo no lugar de montar a comparação. */
 const COMPARE = 'A pessoa quer comparar para comprar. Com duas ou mais páginas de produto abaixo, chame comparar_compra agora: ela lê o preço em cada loja e mostra a tabela, e você não precisa abrir as lojas. O que a pessoa não disse, como o orçamento, pergunte depois da tabela. Só pesquise de novo se abaixo não houver dois produtos.';
 
+/** Dito do jeito que a pessoa pode ouvir: modelo pequeno repete a nota na resposta. */
+const SO_WIKIPEDIA = 'Procurei só na Wikipédia, que não tem notícias nem preços. Posso abrir essa pesquisa no seu navegador, é só pedir.';
+const SEM_LOJAS = 'A pessoa quer comparar para comprar, e a Wikipédia não tem loja nem preço. Não pesquise de novo e não invente preço. Conte isso a ela em uma ou duas frases, com o que fazer: abrir a pesquisa no navegador dela, ou colar uma chave grátis do Tavily em Configurações, na aba Permissões, para eu pesquisar na internet toda.';
+/** Com menos produtos que isto, olho dentro das listas das lojas. */
+const POUCOS = 4, LISTAS = 3, DE_CADA = 4, MAX_ACHADOS = 12;
+
 /** Depois de tantas pesquisas para comparar, com produtos na mão, pesquisar mais é dar voltas. */
 const PESQUISAS_PARA_COMPARAR = { local: 2, nuvem: 6 };
 
 export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
-  let compra: { de: string; vezes: number; achados: Array<{ titulo: string; endereco: string }> } = { de: '', vezes: 0, achados: [] };
+  let compra: { de: string; vezes: number; achados: Fonte[]; /** As listas de loja em que eu já olhei. */ olhadas: string[] } = { de: '', vezes: 0, achados: [], olhadas: [] };
   /** Endereços que a IA pode abrir sozinha nesta conversa: vieram da pesquisa ou já foram abertos. */
   let conversa = -1;
   let conhecidos = new Set<string>();
@@ -58,7 +66,7 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
         const comparando = ctx.origem === 'ia' && querComparar(ctx.pedido);
         if (comparando) {
           const de = `${ctx.conversa}|${ctx.pedido}`, produtos = compra.de === de ? produtosDe(compra.achados) : [];
-          if (compra.de !== de) compra = { de, vezes: 0, achados: [] };
+          if (compra.de !== de) compra = { de, vezes: 0, achados: [], olhadas: [] };
           const local = provedorPorId(ctx.deposito.ler().config.cerebro)?.grupo === 'local';
           const limite = PESQUISAS_PARA_COMPARAR[local ? 'local' : 'nuvem'];
           if (++compra.vezes > limite * 3) throw new ErroFerramenta('Você já pesquisou demais para esta comparação. Responda agora com o que achou, e diga o que faltou.');
@@ -66,7 +74,19 @@ export function ferramentasDaInternet(rede: Rede): Ferramenta[] {
         }
         const r = await rede.buscar(termo, ctx.sinal);
         const achados = r.achados.filter((x) => enderecoSeguro(x.endereco)).slice(0, 8).map((x) => ({ titulo: linha(x.titulo, 160) || x.endereco, endereco: enderecoSeguro(x.endereco)!.href, resumo: linha(x.resumo, 600) }));
-        const nota = r.quem === 'wikipedia' ? `${r.falhou ? `${r.falhou} ` : ''}Procurei só na Wikipédia. Diga isso à pessoa e ofereça abrir a pesquisa no navegador, com a ferramenta pesquisar.` : '';
+        const nota = r.quem === 'wikipedia' ? `${r.falhou ? `${r.falhou} ` : ''}${SO_WIKIPEDIA}` : '';
+        if (comparando && r.quem === 'wikipedia') return { texto: nota, notaDoApp: SEM_LOJAS, resumo: 'Sem lojas nesta pesquisa' };
+        if (comparando && rede.links && produtosDe([...compra.achados, ...achados]).length < POUCOS) {
+          const listas = listasDeLoja(achados).filter((l) => !compra.olhadas.includes(l)).slice(0, LISTAS);
+          compra.olhadas.push(...listas);
+          if (listas.length) ctx.contar?.(`Olhando os produtos em ${listas.map(lojaDe).join(', ')}`);
+          const cada = await Promise.all(listas.map((l) => rede.links!(l, AbortSignal.any([ctx.sinal, AbortSignal.timeout(25_000)])).catch(() => [])));
+          if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
+          const ja = new Set(achados.map((x) => mesmoEndereco(x.endereco)));
+          const deles = cada.flatMap((l) => doQueProcura(termo, produtosDe(l.filter((x) => enderecoSeguro(x.endereco)))).slice(0, DE_CADA)).filter((o) => !ja.has(mesmoEndereco(o.url)));
+          achados.unshift(...deles.map((o) => ({ titulo: o.nome, endereco: o.url, resumo: `Produto à venda em ${lojaDe(o.url)}` })));
+          achados.length = Math.min(achados.length, MAX_ACHADOS);
+        }
         if (!achados.length) return { texto: `Não achei nada sobre ${termo}. ${nota}`.trim(), resumo: `Nada sobre ${termo}` };
         conhecer(ctx.conversa, achados.map((x) => x.endereco));
         if (comparando) compra.achados.push(...achados);
