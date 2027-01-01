@@ -83,7 +83,7 @@ function agendaDos(dias: readonly { dia: number; min: number }[]): Agenda {
 }
 
 function nomeDaRotina(texto: string, comando: boolean, hora: string, rotinas: readonly Rotina[]): string {
-  const limpo = semGentileza(texto, true).replace(/["“”;]/g, ''), curto = limpo.length > 40 ? limpo.slice(0, 40).replace(/\s+\S*$/, '') : limpo;
+  const limpo = semGentileza(texto, true).replace(/["“”;]/g, ''), curto = limpo.length > 40 ? limpo.slice(0, 40).replace(/\s+\S*$/, '').replace(/(?:\s+(?:[aeo]|[dn]?[aeo]s?|os|as|um|uma|com|para|pra|por|em|que))+$/i, '') : limpo;
   // O nome de uma rotina não pode ser igual a um comando, porque aí dizer o nome rodaria o comando.
   const base = comando ? `Pedido das ${Number(hora.slice(0, 2))}h${hora.endsWith('00') ? '' : hora.slice(3)}` : curto.charAt(0).toUpperCase() + curto.slice(1);
   const tem = new Set(rotinas.map((r) => normalizar(r.nome)));

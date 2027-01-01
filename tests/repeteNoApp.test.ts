@@ -24,7 +24,7 @@ beforeAll(async () => {
   for (const d of [1, 2, 3]) { falar(TEXTO, d, 9); falar('apaga os arquivos da pasta de testes', d, 15); }
   await antes.assentar();
   const deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
-  deposito.mudar((d) => { d.config.cerebro = 'lmstudio'; });
+  deposito.mudar((d) => { d.config.cerebro = 'lmstudio'; d.config.primeiraVez = false; });
   app = new Aplicativo({ deposito, cofre: new Cofre(join(pasta, 'chaves')), token: 't', versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], jogoAberto: () => jogando, olharRepeteMs: 50 });
   const porta = await app.iniciar(0);
   ws = new WebSocket(`ws://127.0.0.1:${porta}/ws`, { origin: `http://127.0.0.1:${porta}` });
@@ -44,7 +44,7 @@ it('com um jogo aberto espera; depois sugere só o que é seguro, e o clique cri
   mandar({ tipo: 'repetido', codigo: 'outro', criar: true });
   mandar({ tipo: 'repetido', codigo: retrato.repetido!.codigo, criar: true });
   await vi.waitFor(() => expect(retrato.rotinas).toHaveLength(1), { timeout: 5000 });
-  expect(retrato.rotinas![0]).toMatchObject({ passos: [TEXTO], ligada: true });
+  expect(retrato.rotinas![0]).toMatchObject({ nome: 'Me mostra as notícias de tecnologia', passos: [TEXTO], ligada: true });
   expect(retrato.repetido).toBeUndefined();
   await vi.waitFor(() => expect(avisos).toContain('Rotina criada'));
 });

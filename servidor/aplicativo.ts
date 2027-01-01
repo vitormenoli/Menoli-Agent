@@ -776,7 +776,7 @@ export class Aplicativo {
     this.paineis = new CuidarDosPaineis({ ...daEquipe, comIa: () => deposito.ler().config.cerebro !== 'comandos', livre: () => this.desocupado() });
     this.repete = new CuidarDoQueRepete({
       deposito, conversas: this.conversas, mudou: () => this.agendarRetrato(), livre: () => this.desocupado(),
-      podeMostrar: () => this.clientes.size > 0 && !this.assistente.semCensura && !this.assistente.temporaria && this.desocupadoDeGravar(),
+      podeMostrar: () => this.clientes.size > 0 && !deposito.ler().config.primeiraVez && !this.assistente.semCensura && !this.assistente.temporaria && this.desocupadoDeGravar(),
       serve: (t) => { const p = this.assistente.comando(t); return p ? (serveComando(p, (n) => this.registro.obter(n)) ? 'comando' : null) : deposito.ler().config.cerebro !== 'comandos' && serveSemComando(t) ? 'ia' : null; },
     });
     this.lista = new CuidarDaLista({ ...daEquipe, comIa: () => deposito.ler().config.cerebro !== 'comandos', livre: () => this.desocupado(), longe: () => estaFora(deposito.ler().presenca, new Date(), LONGE_MS) });
