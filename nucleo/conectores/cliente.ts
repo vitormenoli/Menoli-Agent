@@ -1,6 +1,7 @@
 import type { EsquemaDeFora } from '../esquema';
 import { limparEsquema, semControle } from './esquema';
 import type { ComandoPronto } from './prontos';
+import { nomeParaCitar, semNomeRepetido, type RecursoDoConector } from './recursos';
 
 /**
  * A conversa com um servidor MCP, sem saber se do outro lado há um programa ou um site.
@@ -223,6 +224,18 @@ export class ClienteMcp {
       });
     }
     return lista;
+  }
+
+  /** O que dá para citar com @: só o que já tem um endereço pronto. */
+  async paraCitar(sinal: AbortSignal): Promise<RecursoDoConector[]> {
+    const lista = new Map<string, RecursoDoConector>();
+    if (obj(this.capacidades.resources)) await this.folhear('resources/list', 'resources', sinal, (cru) => {
+      const uri = obj(cru) ? texto(cru.uri) : '';
+      // Um endereço comprido demais não caberia no pedido, e um com letra invisível enganaria quem lê.
+      if (obj(cru) && uri && uri.length <= 500 && semControle(uri, 600) === uri && !lista.has(uri)) lista.set(uri, { uri, nome: nomeParaCitar(semControle(texto(cru.title) || texto(cru.name), 100)) || nomeParaCitar(uri), descricao: semControle(texto(cru.description), 160) });
+      return lista.size < MAX_RECURSOS;
+    });
+    return semNomeRepetido([...lista.values()]);
   }
 
   async usar(a: Pick<AcaoDoConector, 'nome' | 'repetir' | 'recurso'>, args: Obj, sinal: AbortSignal): Promise<RespostaDaAcao> {

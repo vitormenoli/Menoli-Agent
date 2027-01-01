@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { extname, join, parse, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { MAX_ANEXO, MAX_ANEXOS } from '../nucleo/anexos';
+import type { RecursoAchado } from '../nucleo/conectores/recursos';
 import type { ResumoDeConversa } from '../nucleo/conversas';
 import { contarComparacao } from '../nucleo/comparar';
 import { emLinhas } from '../nucleo/etapas';
@@ -22,7 +23,7 @@ import { pedidoDeUso } from '../nucleo/usoDaConversa';
 import { pedidoDePlano } from '../nucleo/plano';
 import type { PedidoConfirmacao } from '../nucleo/protocolo';
 import { rodarNaMao } from '../servidor/comandoNaMao';
-import { caminhoDito, completar } from './completar';
+import { caminhoDito, completar, completarDoConector } from './completar';
 import { Teclado } from './teclado';
 
 /**
@@ -114,6 +115,7 @@ async function main(): Promise<void> {
   let saiu = '';
   let acabou: ((erro: boolean) => void) | null = null;
   let listou: (() => void) | null = null;
+  let chegaram: ((r: RecursoAchado[]) => void) | null = null;
   let cartao = '';
   let escolhendo = false;
   let etapas: string[] = [];
@@ -212,6 +214,7 @@ async function main(): Promise<void> {
       case 'trocou_ia': linha(semComandos(m.texto)); return listou?.();
       case 'mostrou': linha(semComandos(m.texto)); return listou?.();
       case 'inteira': inteira = m; return listou?.();
+      case 'citaveis': chegaram?.(m.recursos); return;
       case 'imagem': if (m.porque) { teclado?.tirarImagem(m.n); linha(semComandos(m.porque)); } return;
       case 'mudou': mudou = m; return;
       case 'diferencas':
@@ -291,6 +294,13 @@ async function main(): Promise<void> {
     mandar({ tipo: 'falar', id: atual, texto: comArquivos(texto, (n) => { const c = caminhoDito(n, process.cwd()); return existsSync(c) ? c : null; }), ...(anexos.length ? { anexos: anexos.splice(0) } : {}), ...(imagens.length ? { imagens: imagens.splice(0) } : {}) });
   });
   const verImagem = (n: number, caminho?: string): void => mandar({ tipo: 'ver_imagem', n, ...(caminho ? { caminho } : {}) });
+  /** Um servidor mais antigo não conhece esta pergunta: depois de um tempo, o Tab desiste. */
+  const citaveis = (busca: string): Promise<RecursoAchado[]> => new Promise((ok) => {
+    const acabar = (r: RecursoAchado[]): void => { clearTimeout(prazo); chegaram = null; ok(r); };
+    const prazo = setTimeout(() => acabar([]), 5000);
+    chegaram = acabar;
+    mandar({ tipo: 'citaveis', busca });
+  });
   const listar = (m: DoTerminal): Promise<void> => new Promise((ok) => { listou = () => { listou = null; ok(); }; mandar(m); });
   /** O número só vale logo depois da lista. */
   const escolher = async (): Promise<void> => {
@@ -408,7 +418,12 @@ async function main(): Promise<void> {
         return true;
       },
       fechar: () => sair(130), imagem: (n) => verImagem(n),
-      completar: (l) => completar(l, process.cwd(), barrasDosConectores, (nomes) => linha(fraco(`${nomes.slice(0, 12).map(semComandos).join('\n')}${nomes.length > 12 ? `\ne mais ${nomes.length - 12}` : ''}`))),
+      completar: async (l) => {
+        let mostrou = false;
+        const mostrar = (nomes: string[]): void => { mostrou = true; linha(fraco(`${nomes.slice(0, 12).map(semComandos).join('\n')}${nomes.length > 12 ? `\ne mais ${nomes.length - 12}` : ''}`)); };
+        const daqui = completar(l, process.cwd(), barrasDosConectores, mostrar);
+        return daqui[0].length || mostrou ? daqui : completarDoConector(l, citaveis, mostrar);
+      },
     });
   }
 

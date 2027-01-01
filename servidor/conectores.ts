@@ -9,6 +9,7 @@ import { camposCom, comandoDaExtensao, conferirValores, ligacaoDaExtensao, type 
 import { montarFerramenta } from '../nucleo/conectores/ferramenta';
 import { CanalHttp, responderAo, resposta } from '../nucleo/conectores/http';
 import { acharPronto, oQueFalta, prontosDe, type ComandoPronto, type ProntoDoConector } from '../nucleo/conectores/prontos';
+import { acharCitado, lerCitados, procurarCitaveis, type RecursoAchado, type RecursoDoConector } from '../nucleo/conectores/recursos';
 import { ErroDeLigacao, idDoConector, lerConectores, lerLigacao, MAX_CONECTORES, resumir, type Conector, type ConectorNovo, type Ligacao } from '../nucleo/conectores/ligacao';
 import type { Deposito } from '../nucleo/deposito';
 import { ErroFerramenta, type Registro, type Resultado } from '../nucleo/ferramentas/registro';
@@ -29,6 +30,10 @@ const PRAZO_DA_ACAO = 10 * 60_000;
 const PARADO_MS = 30 * 60_000;
 const MAX_LINHA = 32 * 1024 * 1024;
 const MAX_TEXTO = 200_000;
+/** Por quanto tempo vale a lista do que dá para citar com @. */
+const CITAVEIS_MS = 60_000;
+const PRAZO_DOS_CITAVEIS = 20_000;
+const ESPERA_DO_QUE_FALHOU = 15_000;
 /** Para a pessoa achar a senha, confirmar no celular e voltar. */
 const PRAZO_DO_LOGIN = 15 * 60_000;
 
@@ -680,7 +685,7 @@ export class Conectores {
       if (canal instanceof CanalPrograma) canal.abrir();
       await cliente.ligar(sinal, this.lembrados[id]?.epoca);
       let mudou = false;
-      const reler = () => { void lerTudo(cliente, AbortSignal.timeout(PRAZO_DO_ENDERECO)).then((a) => { if (this.vivos.get(id)?.cliente === cliente) { this.anotar(id, cliente.epoca, a); this.o.mudou(); } }, () => undefined); };
+      const reler = () => { this.citaveis.delete(id); void lerTudo(cliente, AbortSignal.timeout(PRAZO_DO_ENDERECO)).then((a) => { if (this.vivos.get(id)?.cliente === cliente) { this.anotar(id, cliente.epoca, a); this.o.mudou(); } }, () => undefined); };
       cliente.aoMudar = () => { if (this.vivos.get(id)?.cliente === cliente) reler(); else mudou = true; };
       const tudo = await lerTudo(cliente, sinal);
       if (!vale()) throw new ErroDoConector('cancelado', 'Cancelado.');
@@ -715,6 +720,51 @@ export class Conectores {
       const { p, valores, faltam } = x;
       return { p, ...(faltam.length ? { falta: oQueFalta(p, faltam) } : {}), abrir: (sinal) => this.falarCom(p.conector.id, sinal, async (vivo, junto) => (await vivo.cliente.pronto(p.nome, valores, junto)).slice(0, MAX_TEXTO)) };
     } };
+  }
+
+  // -------------------------------------------------------------- citar com @
+
+  /** O que cada conector tem para citar. Fica só na memória e por pouco tempo: uma página nova precisa aparecer. */
+  private readonly citaveis = new Map<string, { quando: number; lista: Promise<RecursoDoConector[]> }>();
+  private paraCitar(id: string, deNovo = false): Promise<RecursoDoConector[]> {
+    const tem = this.citaveis.get(id);
+    if (tem && !deNovo && Date.now() - tem.quando < CITAVEIS_MS) return tem.lista;
+    const lista = this.falarCom(id, AbortSignal.timeout(PRAZO_DOS_CITAVEIS), (vivo, junto) => vivo.cliente.paraCitar(junto), () => []);
+    const novo = { quando: Date.now(), lista };
+    this.citaveis.set(id, novo);
+    // Quem falhou não fica guardado como vazio, mas também não é chamado de novo a cada letra.
+    lista.catch(() => { if (this.citaveis.get(id) === novo) novo.quando = Date.now() - CITAVEIS_MS + ESPERA_DO_QUE_FALHOU; });
+    return lista;
+  }
+  /** O nome da ação de ler, quando a pessoa não bloqueou. Nulo quando ele não tem nada para ler. */
+  private leitura(id: string): 'livre' | 'bloqueada' | null {
+    const i = this.lembrados[id]?.acoes.findIndex((a) => a.recurso === 'ler') ?? -1;
+    const f = i < 0 ? undefined : this.o.registro.obter(this.nomes.get(id)?.[i] ?? '');
+    return f ? (this.o.registro.nivelDe(f, this.o.deposito.ler().config) === 'bloqueada' ? 'bloqueada' : 'livre') : null;
+  }
+
+  /** Para o menu do @. Com uma letra só, quem está fechado não abre: seria abrir um programa por nada. */
+  async procurarCitaveis(busca: string, sinal: AbortSignal): Promise<RecursoAchado[]> {
+    const serve = this.lista().filter((c) => c.ligado && this.leitura(c.id) === 'livre' && !['erro', 'entrar'].includes(this.estados.get(c.id)?.situacao ?? '') && (this.vivos.has(c.id) || this.citaveis.has(c.id) || busca.trim().length > 1));
+    const listas = await Promise.all(serve.map((c) => comSinal(this.paraCitar(c.id), sinal).then((l) => l.map((r) => ({ ...r, conector: { id: c.id, nome: c.nome } })), () => [])));
+    return procurarCitaveis(listas.flat(), busca);
+  }
+
+  /** "resume @[Notas: Lista de compras]": a pessoa escolheu, então não pergunta de novo. */
+  citados(): { achar(texto: string): Array<{ conector: string; nome: string; ler(sinal: AbortSignal): Promise<{ texto: string; imagens: Imagem[] }> }> } {
+    return { achar: (texto) => lerCitados(texto, this.lista()).map(({ conector: c, nome }) => ({ conector: c.nome, nome, ler: (sinal) => this.lerCitado(c, nome, sinal) })) };
+  }
+  private async lerCitado(c: Conector, nome: string, sinal: AbortSignal): Promise<{ texto: string; imagens: Imagem[] }> {
+    if (!c.ligado) throw new ErroFerramenta(`O conector ${c.nome} está desligado. Ligue em Configurações, na aba Conectores, e mande de novo.`);
+    const pode = this.leitura(c.id);
+    if (pode === 'bloqueada') throw new ErroFerramenta(`Você bloqueou a leitura no conector ${c.nome}. Mude em Configurações, na aba Permissões, e mande de novo.`);
+    if (!pode) throw new ErroFerramenta(`O conector ${c.nome} não tem nada para eu ler.`);
+    const r = acharCitado(await comSinal(this.paraCitar(c.id), sinal), nome) ?? acharCitado(await comSinal(this.paraCitar(c.id, true), sinal), nome);
+    if (!r) throw new ErroFerramenta(`Não achei "${nome}" no conector ${c.nome}. Digite @ e o começo do nome para escolher de novo.`);
+    const x = await this.falarCom(c.id, sinal, (vivo, junto) => vivo.cliente.usar({ nome: 'ler_recurso', recurso: 'ler' }, { uri: r.uri }, junto));
+    const imagens = (await Promise.all(x.imagens.map((i) => this.o.imagem(Buffer.from(i.dados, 'base64')).catch(() => null)))).filter((i) => i !== null);
+    const inteiro = x.texto.length <= MAX_TEXTO;
+    return { imagens, texto: x.texto ? (inteiro ? x.texto : `${x.texto.slice(0, MAX_TEXTO)}\n\n[O resto ficou de fora: era grande demais.]`) : imagens.length ? '[É uma imagem, que vai junto.]' : '[Está vazio.]' };
   }
 
   private usar(id: string, a: AcaoDoConector, args: Record<string, unknown>, sinal: AbortSignal): Promise<Resultado> {
@@ -760,6 +810,7 @@ export class Conectores {
   }
 
   private soltar(id: string): void {
+    this.citaveis.delete(id);
     this.vez.delete(id);
     this.ligando.delete(id);
     const v = this.vivos.get(id);

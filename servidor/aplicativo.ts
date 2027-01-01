@@ -355,6 +355,8 @@ const ESPERA_GOOGLE_MS = 8000;
 const GOOGLE_PARADO_MS = 5 * 60_000;
 /** A notificação chama a pessoa de volta: dois minutos era pouco para quem está em outro programa. */
 const ESPERA_O_SIM = 10 * 60_000;
+/** Quanto o Tab do terminal espera os conectores. */
+const PRAZO_DO_TAB = 4000;
 const MAX_PERDIDOS = 20;
 const INTERPRETANDO = 'O intérprete está ligado. Encerre ele e peça de novo.';
 const UMA_HORA = 3_600_000;
@@ -880,7 +882,7 @@ export class Aplicativo {
     const nuvem = o.nuvem ? { nuvem: { navegador: o.navegador !== undefined } } : {};
     const daJanela = (x: Required<Pick<Dependencias, 'emitir' | 'conversas' | 'noFundo'>>): Dependencias => ({
       ...x, ...nuvem, deposito, registro: this.registro, naPasta, cercas: this.cercas, projetos: { guia: (p: string) => this.guiaDaPasta(p), mudou: () => this.agendarRetrato(), mesmoNome },
-      mexeuEm: (rastro, pedido) => { if (!x.noFundo()) void this.mostrarPaginas(rastro, pedido); }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto,
+      mexeuEm: (rastro, pedido) => { if (!x.noFundo()) void this.mostrarPaginas(rastro, pedido); }, prontos: this.conectores.prontos(), citados: this.conectores.citados(), comandosDoProjeto: this.comandosDoProjeto,
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(), prazoConfirmacaoMs: ESPERA_O_SIM,
       semNinguem: () => this.aoVivo !== null || ![...this.clientes].some((s) => s.readyState === s.OPEN),
       aprendendo: () => this.aprendiz.estado().etapa,
@@ -942,6 +944,7 @@ export class Aplicativo {
       ia: () => { const c = deposito.ler().config; return { cerebro: c.cerebro, modelo: c.provedores[c.cerebro]?.modelo ?? '' }; },
       ias: () => this.cerebros().filter((x) => x.pronto && provedorPorId(x.id)).map(({ id, nome }) => ({ id, nome })),
       modelos: (id) => this.modelosDe(id),
+      citaveis: (busca) => this.conectores.procurarCitaveis(busca, AbortSignal.timeout(PRAZO_DO_TAB)),
       comandos: async (pastas) => {
         await Promise.all(pastas.map((p) => this.comandosDoProjeto.carregar(p)));
         return pastas.flatMap((p) => this.comandosDoProjeto.lista(p)).map((x) => ({ barra: x.barra, faz: `Deste projeto: ${x.descricao}`, falta: x.pede !== '' }));
@@ -970,7 +973,7 @@ export class Aplicativo {
       },
       impede: () => (this.semCensura.estado === 'desligado' ? null : 'O modo sem censura está ligado, e ele só funciona na janela do Menoli.'),
       assistente: (falar, pasta, conversas, ia) => this.contando('terminal', falar, (emitir) => new Assistente({
-        deposito: new DepositoComOutraIa(deposito, ia), registro: this.registro, emitir, naPasta, cercas: this.cercas, terminal: { pasta }, prontos: this.conectores.prontos(), comandosDoProjeto: this.comandosDoProjeto, conversas, projetos: { guia: (p: string) => this.guiaDaPasta(p), mesmoNome }, nomesPrivados: nomesDestePc(),
+        deposito: new DepositoComOutraIa(deposito, ia), registro: this.registro, emitir, naPasta, cercas: this.cercas, terminal: { pasta }, prontos: this.conectores.prontos(), citados: this.conectores.citados(), comandosDoProjeto: this.comandosDoProjeto, conversas, projetos: { guia: (p: string) => this.guiaDaPasta(p), mesmoNome }, nomesPrivados: nomesDestePc(),
         nomeProvedor: (id) => provedorPorId(id)?.nome ?? id, cerebros: () => this.cerebros(), prazoConfirmacaoMs: ESPERA_O_SIM,
         provedor: async (id) => this.criar(id, ia()),
       })),
@@ -1877,7 +1880,14 @@ export class Aplicativo {
         // Sem projeto e sem nada digitado, mostrar o disco inteiro não ajuda: ficam só os agentes.
         const onde = projeto ? [projeto] : m.busca ? this.lugares.raizes(deposito.ler().config) : [];
         const itens = onde.length ? await procurarNomes(m.busca, onde, this.lugares, busca.signal).catch(() => []) : [];
-        if (!busca.signal.aborted) responder({ tipo: 'nomes', busca: m.busca, itens });
+        if (busca.signal.aborted) return;
+        // O que já estava na memória vem junto. Um conector que precisa abrir não segura os arquivos.
+        const dosConectores = this.conectores.procurarCitaveis(m.busca, AbortSignal.any([busca.signal, AbortSignal.timeout(20_000)]));
+        const logo = await Promise.race([dosConectores, new Promise<null>((ok) => { setTimeout(() => ok(null), 60); })]);
+        if (busca.signal.aborted) return;
+        responder({ tipo: 'nomes', busca: m.busca, itens, ...(logo?.length ? { recursos: logo } : {}) });
+        const depois = logo ? [] : await dosConectores;
+        if (depois.length && !busca.signal.aborted) responder({ tipo: 'nomes', busca: m.busca, itens, recursos: depois });
         return;
       }
       case 'previa': {

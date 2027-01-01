@@ -3,6 +3,7 @@ import { lerRespostaDada } from '../nucleo/perguntas';
 import type { Agentes } from '../nucleo/agentes';
 import { conferirAnexos, MAX_ESCRITO, MAX_IMAGENS } from '../nucleo/anexos';
 import type { Assistente } from '../nucleo/assistente';
+import type { RecursoAchado } from '../nucleo/conectores/recursos';
 import { emTexto, nomeDeArquivo, type Conversas, type ConversaGuardada } from '../nucleo/conversas';
 import { semConversa } from '../nucleo/erro';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
@@ -42,6 +43,8 @@ export interface PartesDosTerminais {
     criar(pasta: string): Promise<string>;
   };
   agentes(): Agentes;
+  /** O que os conectores têm para citar com @. */
+  citaveis(busca: string): Promise<RecursoAchado[]>;
   /** Olha de novo os comandos que estas pastas trazem. */
   comandos(pastas: string[]): Promise<NonNullable<Extract<ParaTerminal, { tipo: 'pronto' }>['barras']>>;
   quem(ia: QualIa | undefined): Pick<Extract<ParaTerminal, { tipo: 'pronto' }>, 'nome' | 'ia' | 'barras'>;
@@ -136,6 +139,10 @@ export class Terminais {
         return impede ? mandar({ tipo: 'rapida', id: m.id, texto: impede, fim: true, erro: true }) : a.perguntaRapida(m.id, m.texto, mandar);
       }
       if (m.tipo === 'parar_rapida') return a.pararRapida();
+      if (m.tipo === 'citaveis') {
+        const busca = typeof m.busca === 'string' ? m.busca.slice(0, 120) : '';
+        return mandar({ tipo: 'citaveis', busca, recursos: this.p.impede() ? [] : await this.p.citaveis(busca).catch(() => []) });
+      }
       if (m.tipo === 'juntar') { if (typeof m.vez === 'number' && typeof m.texto === 'string') mandar({ tipo: 'juntar_fim', vez: m.vez, deu: a.juntar(m.texto), texto: m.texto }); return; }
       if (m.tipo === 'falar') {
         if (typeof m.id !== 'string' || m.id.length > 64) return;

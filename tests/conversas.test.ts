@@ -30,6 +30,7 @@ describe('título', () => {
   it('pula o cumprimento e o que não diz nada', () => {
     expect(tituloDe([voce('oi, tudo bem?'), voce('me ajuda a escrever o roteiro de sábado')])).toBe('Me ajuda a escrever o roteiro de sábado');
     expect(tituloDe([voce('Olá! Qual a capital da Austrália?')])).toBe('Qual a capital da Austrália?');
+    expect(tituloDe([voce('resume a @[Notas: Ata de terça] para mim')])).toBe('Resume a Ata de terça para mim');
     expect(tituloDe([voce('oi')])).toBe('Oi');
     expect(tituloDe([voce('olaria perto de casa que vende tijolo')])).toBe('Olaria perto de casa que vende tijolo');
   });

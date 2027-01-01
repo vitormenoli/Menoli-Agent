@@ -1,6 +1,7 @@
 import { AJUDANTE_DA_LISTA } from './adiantar';
 import type { TrabalhoDeAgente } from './agentes';
 import type { EstadoDoTrabalho } from './atelie';
+import { semMarcas } from './conectores/recursos';
 import type { Etapa } from './etapas';
 import { ehDeObjetivo } from './objetivos';
 import { AJUDANTE_DOS_PAINEIS } from './paineis';
@@ -57,7 +58,7 @@ const MAX_TITULO = 140;
 const DEMOROU_MS = 20_000;
 const CONFERINDO = /^conferindo\b/i;
 
-const titulo = (t: string): string => { const l = t.replace(/\s+/g, ' ').trim(); return l.length > MAX_TITULO ? `${l.slice(0, MAX_TITULO - 1)}…` : l || 'Pedido sem texto'; };
+const titulo = (t: string): string => { const l = semMarcas(t).replace(/\s+/g, ' ').trim(); return l.length > MAX_TITULO ? `${l.slice(0, MAX_TITULO - 1)}…` : l || 'Pedido sem texto'; };
 
 /** Quem está falando com o quadro agora: uma conversa da janela, do terminal ou do celular. */
 export interface DeOnde {

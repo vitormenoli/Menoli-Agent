@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { pedacosDoPedido } from '../../nucleo/conectores/recursos';
 import type { ResumoDeConversa } from '../../nucleo/conversas';
 import type { Fonte } from '../../nucleo/internet';
 import type { Foto } from '../../nucleo/midia';
@@ -117,7 +118,7 @@ const Uma = memo(function Uma({ f, nome, fontes, fotos, opinioes, etapas, pagina
     <article className={f.de}>
       <b>{f.de === 'voce' ? 'Você' : nome}</b>
       <Etapas lista={etapas} andando={andando} />
-      {f.texto && (f.de === 'voce' ? <p>{f.texto}</p> : <Texto texto={f.texto} />)}
+      {f.texto && (f.de === 'voce' ? <p>{pedacosDoPedido(f.texto).map((p, i) => (typeof p === 'string' ? p : <b key={i} className="citado" title={`Do conector ${p.conector}`}>{p.nome}</b>))}</p> : <Texto texto={f.texto} />)}
       <Opinioes lista={opinioes} /><Comparado id={f.id} /><Fechado id={f.id} /><Paginas lista={paginas} /><Entregas lista={entregas} /><Fotos lista={fotos} /><Fontes lista={fontes} texto={f.texto} />
       {f.colados?.map((c, i) => <small key={i}>{c}</small>)}
       {f.faltou && <small>Aqui tinha {f.faltou}. Só o texto da conversa fica guardado.</small>}
