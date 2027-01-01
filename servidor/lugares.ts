@@ -148,9 +148,9 @@ export class Lugares {
     return (await Promise.all(acesso.pastasBusca.map((p) => realpath(p).catch(() => null)))).filter((p) => p !== null);
   }
 
-  /** As pastas Menoli, em Imagens e Vídeos, onde ele guarda prints, vídeos e imagens prontas: sempre valem, para abrir e editar o que ele acabou de salvar. Se alguém trocou uma delas por um atalho para outro lugar, não vale. */
+  /** As pastas Menoli, em Imagens, Vídeos e Músicas, onde ele guarda prints, vídeos, imagens prontas e sons: sempre valem, para abrir e editar o que ele acabou de salvar. Se alguém trocou uma delas por um atalho para outro lugar, não vale. */
   private async minhas(): Promise<string[]> {
-    return (await Promise.all((await this.deCostume()).filter((l) => l.nome === 'Imagens' || l.nome === 'Vídeos').map(async ({ caminho }) => {
+    return (await Promise.all((await this.deCostume()).filter((l) => ['Imagens', 'Vídeos', 'Músicas'].includes(l.nome)).map(async ({ caminho }) => {
       const real = await realpath(caminho).then((r) => join(r, 'Menoli'), () => null);
       return real !== null && await realpath(real).catch(() => null) === real ? [join(caminho, 'Menoli'), real] : [];
     }))).flat();

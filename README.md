@@ -67,4 +67,4 @@ O primeiro abre com recarga automática. O segundo confere tipos, testes e as du
 
 ## Licença
 
-[MIT](LICENSE). Feito por [Vitor Menoli](https://www.youtube.com/@vitor.menoli). Veja também as [licenças de terceiros](THIRD_PARTY.md). Projeto independente, sem ligação com as empresas de IA citadas.
+[MIT](LICENSE). Feito por [Vitor Menoli](https://www.youtube.com/@vitor.menoli). Veja também as [licenças de terceiros](THIRD_PARTY.md). Um dos modelos de música do Estúdio é da [ACE Music](https://acemusic.ai). Projeto independente, sem ligação com as empresas de IA citadas.

@@ -45,6 +45,13 @@ describe('baixar os modelos de voz', () => {
     expect(i.estado()).toMatchObject({ instaladas: false, erro: expect.stringMatching(/não usei/) });
     expect(readdirSync(pasta)).toEqual([]);
   });
+  it('o total do download não encolhe quando um arquivo fica pronto', async () => {
+    const vistos: Array<[number, number]> = [];
+    const i: InstaladorDeVozes = new InstaladorDeVozes(() => pasta, () => { const e = i.estado(); if (e.etapa !== 'parado') vistos.push([e.feito, e.total]); }, ['a.onnx', 'b.onnx', 'c.onnx'].flatMap((f) => um({ precisa: [f] })));
+    expect(await i.instalar()).toBe(true);
+    expect(vistos.length).toBeGreaterThan(3);
+    for (const [feito, total] of vistos) { expect(total).toBe(conteudo.length * 3); expect(feito).toBeLessThanOrEqual(total); }
+  });
   it('continua de onde parou quando a internet cai no meio', async () => {
     const pedidos: string[] = [];
     http.removeAllListeners('request');

@@ -12,7 +12,7 @@ import { ALCANCE_DA_MAO, MAO, VOLTA_DAS_CAMERAS } from './mao';
 import { CANTOS, LIMITES } from './limites';
 import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import { PENSARES } from './pensar';
-import { modeloDeImagem, modeloDeVideo } from './atelie';
+import { modeloDeImagem, modeloDeSom, modeloDeVideo, type ModeloDeSom } from './atelie';
 import { enderecoGuardado } from './hospedar';
 import { juntarTeclas, TECLAS } from './teclas';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
@@ -46,7 +46,7 @@ export function configPadrao(): Config {
     diario: false,
     celular: { ligado: false, avisos: true, arquivos: false },
     elo: { ligado: false, tela: false },
-    atelie: { pasta: '', modelo: '', video: '' },
+    atelie: { pasta: '', modelo: '', video: '', musica: '', efeito: '' },
     escritorio: { endereco: ENDERECO_DO_ESCRITORIO, avisar: false },
     reuniao: { mic: true, pc: true },
     legenda: { ...LEGENDA },
@@ -113,6 +113,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
   const cel = objeto(m.celular);
   const elo = objeto(m.elo);
   const atelie = objeto(m.atelie);
+  const deSom = (faz: ModeloDeSom['faz']): string => (atelie[faz] === '' || modeloDeSom(String(atelie[faz]))?.faz === faz ? String(atelie[faz]) : atual.atelie[faz]);
   const leg = objeto(m.legenda);
   const mao = objeto(m.mao);
   const gr = objeto(m.gravador);
@@ -192,7 +193,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     diario: sim(m.diario, atual.diario),
     celular: { ligado: sim(cel.ligado, atual.celular.ligado), avisos: sim(cel.avisos, atual.celular.avisos), arquivos: sim(cel.arquivos, atual.celular.arquivos) },
     elo: { ligado: sim(elo.ligado, atual.elo.ligado), tela: sim(elo.tela, atual.elo.tela) },
-    atelie: { pasta: typeof atelie.pasta === 'string' && (atelie.pasta === '' || CAMINHO_LOCAL.test(atelie.pasta)) ? texto(atelie.pasta, 300, '') : atual.atelie.pasta, modelo: atelie.modelo === '' || modeloDeImagem(String(atelie.modelo)) ? String(atelie.modelo) : atual.atelie.modelo, video: atelie.video === '' || modeloDeVideo(String(atelie.video)) ? String(atelie.video) : atual.atelie.video },
+    atelie: { pasta: typeof atelie.pasta === 'string' && (atelie.pasta === '' || CAMINHO_LOCAL.test(atelie.pasta)) ? texto(atelie.pasta, 300, '') : atual.atelie.pasta, modelo: atelie.modelo === '' || modeloDeImagem(String(atelie.modelo)) ? String(atelie.modelo) : atual.atelie.modelo, video: atelie.video === '' || modeloDeVideo(String(atelie.video)) ? String(atelie.video) : atual.atelie.video, musica: deSom('musica'), efeito: deSom('efeito') },
     escritorio: { endereco: enderecoDoEscritorio(objeto(m.escritorio).endereco) ?? atual.escritorio.endereco, avisar: sim(objeto(m.escritorio).avisar, atual.escritorio.avisar) },
     reuniao: { mic: sim(objeto(m.reuniao).mic, atual.reuniao.mic), pc: sim(objeto(m.reuniao).pc, atual.reuniao.pc) },
     legenda: {

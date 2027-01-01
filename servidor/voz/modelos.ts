@@ -115,6 +115,8 @@ export class InstaladorDeVozes {
   private andamento: Pick<EstadoVozes, 'etapa' | 'feito'> = { etapa: 'parado', feito: 0 };
   private erro = '';
   private avisado = 0;
+  /** O tamanho do download que está correndo. Não encolhe quando um arquivo fica pronto. */
+  private desta = 0;
 
   constructor(
     private readonly pasta: () => string, private readonly aoMudar: () => void, private readonly modelos: readonly Modelo[] = MODELOS,
@@ -130,7 +132,7 @@ export class InstaladorDeVozes {
     const faltam = this.modelos.length ? this.todos.filter((m) => !instalado(base, m)) : [];
     return {
       ...this.andamento, pasta: base, instaladas: this.modelos.length > 0 && !faltam.length,
-      total: faltam.length ? faltam.reduce((s, m) => s + m.bytes, 0) : this.modelos.reduce((s, m) => s + m.bytes, 0),
+      total: this.desta || (faltam.length ? faltam.reduce((s, m) => s + m.bytes, 0) : this.modelos.reduce((s, m) => s + m.bytes, 0)),
       parcial: faltam.reduce((s, m) => s + tamanhoDe(parteDe(base, m)), 0), ...(this.erro ? { erro: this.erro } : {}),
     };
   }
@@ -174,6 +176,7 @@ export class InstaladorDeVozes {
     const corte = new AbortController();
     this.corte = corte;
     const faltam = this.todos.filter((m) => !instalado(base, m));
+    this.desta = faltam.reduce((s, m) => s + m.bytes, 0);
     let feito = 0;
     try {
       mkdirSync(base, { recursive: true });
@@ -185,6 +188,7 @@ export class InstaladorDeVozes {
     } finally {
       InstaladorDeVozes.ocupado.delete(base);
       this.corte = null;
+      this.desta = 0;
       this.andamento = { etapa: 'parado', feito: 0 };
       this.aoMudar();
     }

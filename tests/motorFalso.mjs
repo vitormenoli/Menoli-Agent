@@ -13,6 +13,21 @@ function png(l, a, cor) {
   const cab = Buffer.alloc(13); cab.writeUInt32BE(l); cab.writeUInt32BE(a, 4); cab[8] = 8; cab[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco('IHDR', cab), bloco('IDAT', deflateSync(linhas)), bloco('IEND', Buffer.alloc(0))]);
 }
+// Música e efeito: o outro programa, que recebe tudo em um arquivo e entrega um WAV.
+if (args.includes('--config-file')) {
+  const p = JSON.parse(readFileSync(de('--config-file'), 'utf8')), opcao = (n) => p['request-option'].find((x) => x.startsWith(`${n}=`))?.slice(n.length + 1);
+  if (process.env.MOTOR_ANOTA) writeFileSync(process.env.MOTOR_ANOTA, JSON.stringify({ args, pasta: process.cwd(), pedido: p }));
+  process.stdout.write('runtime.load.phase=open\n');
+  if (process.env.MOTOR_FALHA) { process.stderr.write(`[E] ${process.env.MOTOR_FALHA}\n`); process.exit(1); }
+  await espera(PASSO_MS * 2);
+  process.stdout.write('ace_step.planner.total_ms=12\nstable_audio.rf_dit.step_ms=3\n');
+  await espera(PASSO_MS * Number(process.env.MOTOR_PASSOS ?? 8));
+  const taxa = 8000, n = taxa * Number(opcao('duration_sec')), wav = Buffer.alloc(44 + n * 2), nota = [262, 330, 392, 523];
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(taxa, 24); wav.writeUInt32LE(taxa * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  if (!process.env.MOTOR_MUDO) for (let i = 0; i < n; i++) wav.writeInt16LE(Math.round(6000 * Math.sin((2 * Math.PI * nota[Math.floor(i / taxa * 2) % 4] * i) / taxa) * (1 - (i / taxa * 2) % 1)), 44 + i * 2);
+  writeFileSync(p.out, wav);
+  process.exit(0);
+}
 if (process.env.MOTOR_ANOTA) writeFileSync(process.env.MOTOR_ANOTA, JSON.stringify({ args, pasta: process.cwd(), texto: args.includes('--prompt-file') ? readFileSync(de('--prompt-file'), 'utf8') : '' }));
 const l = Math.round(Number(de('-W') || 1024) / 4), a = Math.round(Number(de('-H') || 1024) / 4);
 const semente = Number(de('-s') || 7), quantas = Number(de('-b') || 1), passos = args.includes('--steps') ? Number(de('--steps')) : 4;
