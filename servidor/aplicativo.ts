@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { lerRespostaDada } from '../nucleo/perguntas';
 import { Assistente, type Dependencias } from '../nucleo/assistente';
 import { ErroDeLigacao } from '../nucleo/conectores/ligacao';
 import { prontosDe } from '../nucleo/conectores/prontos';
@@ -51,6 +52,7 @@ import { modoDeAgora, quadroDaMemoria, quadroDeEstado, quadroDePermissoes, quadr
 import { ferramentasDosConectores } from '../nucleo/ferramentas/conectores';
 import { ferramentasDosAgentes, mexerNosAgentes } from '../nucleo/ferramentas/agentes';
 import { ferramentaDeEtapas } from '../nucleo/ferramentas/etapas';
+import { ferramentaDePerguntas } from '../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../nucleo/ferramentas/habilidades';
 import { paraTela } from '../nucleo/habilidades';
 import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
@@ -570,7 +572,7 @@ export class Aplicativo {
       }), ...ferramentasDeMemoria({ existe: (c) => lugares.existe(c), mostrar: (l) => vista.guardar(l) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ...ferramentasDoPc(this.pc), ...ferramentasDoMedico(new MedicoDoPc(), this.pc), ...ferramentasDeJanelas(janelas, o.minhaJanela), ...ferramentasDeVigia(this.vigia),
       ...ferramentasDosProjetos({ ...this.projetos, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }),
       ...ferramentasDosAgentes({ deposito, agentes: () => this.equipe, pasta: this.pastaDoAgente, copiar: (pasta, nome) => this.copiasDoProjeto.criar(pasta, nome), cerebros: () => this.cerebros(), mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'equipe' }) }),
-      ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
+      ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
         reuniao: this.reuniao.reuniao, criar: mexer.find((f) => f.nome === 'criar_arquivo')!, ...arquivosDeReuniao(lugares, () => deposito.ler().config),
@@ -1444,7 +1446,7 @@ export class Aplicativo {
         if (m.texto.trimStart().startsWith('/')) await Promise.all(this.assistente.pastasDosComandos.map((p) => this.comandosDoProjeto.carregar(p)));
         return this.assistente.falar(m.id, m.texto, m.solto === true, anexos, imagens);
       }
-      case 'confirmar': if (texto(m.id)) { this.palco.confirmar(m.id, m.aceita === true, m.sempre === true); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); } return;
+      case 'confirmar': if (texto(m.id)) { this.palco.confirmar(m.id, m.aceita === true, m.sempre === true, lerRespostaDada(m)); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); } return;
       case 'cancelar': return this.assistente.cancelar();
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();

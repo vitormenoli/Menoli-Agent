@@ -1,5 +1,6 @@
 import type { Ferramenta } from './ferramentas/registro';
 import { MARCAR_ETAPAS } from './etapas';
+import { PERGUNTAR } from './perguntas';
 import type { DescricaoFerramenta } from './provedores/tipos';
 import { normalizar } from './texto';
 
@@ -86,6 +87,8 @@ export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): s
   const n = normalizar(texto);
   return PELO_TIPO.find(([r, quem]) => /^(?:criar|copiar)_/.test(quem) && abertas.includes(quem) && r.test(n))?.[1];
 };
+/** "Me pergunta antes", "me dá três opções" e "faz um quiz". */
+const QUER_ESCOLHER = /\bme (?:pergunt[ae]|perguntar|d[ae]r?|mostr[ae]|entrevist[ae])\b.{0,40}\b(?:antes|opcoes|alternativas|escolher|perguntas)\b|\b(?:faz|faca|fazer)(?: me)? (?:uma?s? )?(?:\w+ )?perguntas?\b|\bme (?:pergunt[ae]|entrevist[ae])\b|\bquiz\b|\bpra eu escolher\b|\bpara eu escolher\b/;
 /** Comando do sistema que se pede sem falar em terminal. */
 const DO_SISTEMA = /\bcomo administrador\b|\b(?:reinicia|reiniciar|para|parar|inicia|iniciar) o servico\b/;
 /** Pergunta que a IA responde sozinha, como "o que é uma quilha?" ou "conta uma piada". */
@@ -218,7 +221,7 @@ export function escolherFerramentas(todas: Ferramenta[], p: { texto: string; ant
   const segue = MUDAR_ALGO.test(pedido) && TEM_ARQUIVO.test(normalizar(p.antes ?? '')) ? ['editar_arquivo ler_arquivo'] : [];
   const cita = [p.citadas ?? '', ...segue, ...PELO_TIPO.flatMap(([r, quem]) => (r.test(pedido) ? [quem] : [])), ...(EH_CODIGO.some((r) => r.test(pedido)) ? CODIGO : DO_SISTEMA.test(pedido) ? ['rodar_comando'] : []), ...(DE_AGENTE.test(pedido) ? ['criar_agente'] : []),
     // Em modelo local, mudar a lista no meio da conversa faz ele reler tudo.
-    ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS] : [])].join(' ');
+    ...(EH_CODIGO.some((r) => r.test(pedido)) || pedido.length > COMPRIDO || (!p.local && VARIAS_PARTES.test(pedido)) ? [MARCAR_ETAPAS, ...(p.local ? [] : [PERGUNTAR])] : []), ...(QUER_ESCOLHER.test(pedido) ? [PERGUNTAR] : [])].join(' ');
   const citadas = [...(cita.trim() ? todas.filter((f) => new RegExp(`\\b${f.nome}\\b`).test(cita)) : []), ...doConectorCitado(pedido, todas, nota, p.local ? 5 : 8)];
   const separar = (vai: Set<Ferramenta>) => ({ abertas: [...vai], guardadas: todas.filter((f) => !vai.has(f)) });
   const pelosNomes = (nomes: readonly string[]) => nomes.flatMap((n) => porNome.get(n) ?? []);

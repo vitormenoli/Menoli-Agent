@@ -1,3 +1,4 @@
+import type { RespostaDada } from './perguntas';
 import type { Assistente, Dependencias } from './assistente';
 import { tituloDe, type Conversas } from './conversas';
 import type { Ferramenta } from './ferramentas/registro';
@@ -182,10 +183,10 @@ export class Palco {
   pararTodas(): void { for (const c of this.fundo) c.assistente.cancelar(); }
   tirarTodas(): void { for (const c of [...this.fundo]) this.tirar(c.id); }
 
-  confirmar(id: string, aceita: boolean, sempre = false): void {
+  confirmar(id: string, aceita: boolean, sempre = false, resposta?: RespostaDada): void {
     for (const c of [this.frente, ...this.fundo]) {
-      if (!aceita && c.cartao?.id === id) c.negou = true;
-      c.assistente.confirmar(id, aceita, sempre);
+      if (!aceita && c.cartao?.id === id && !c.cartao.escolha) c.negou = true;
+      c.assistente.confirmar(id, aceita, sempre, resposta);
     }
   }
 

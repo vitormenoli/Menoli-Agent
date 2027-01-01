@@ -1,3 +1,4 @@
+import { lerRespostaDada } from '../../nucleo/perguntas';
 import { conferirImagens } from '../../nucleo/anexos';
 import { Assistente } from '../../nucleo/assistente';
 import { GRAVADOR_PARADO } from '../../nucleo/captura';
@@ -14,6 +15,7 @@ import { ferramentasDeCopia } from '../../nucleo/ferramentas/copias';
 import { ferramentasDoDia } from '../../nucleo/ferramentas/dia';
 import { ferramentasDeForma } from '../../nucleo/ferramentas/formas';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
+import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
 import { ferramentasDeConsulta } from '../../nucleo/ferramentas/consultas';
 import { ferramentasDaInternet } from '../../nucleo/ferramentas/internet';
@@ -136,7 +138,7 @@ export class AplicativoDoCelular {
     });
     this.registro = new Registro([
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
-      ferramentaDeEtapas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
+      ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
       ...ferramentasDeVersao(this.versoes, (url) => this.aparelho.abrirEndereco(url)),
@@ -309,7 +311,7 @@ export class AplicativoDoCelular {
     const avisar = (titulo: string, t: string, tom: 'info' | 'ok' | 'erro') => this.emitir({ tipo: 'aviso', titulo, texto: t, falar: false, tom });
     switch (m.tipo) {
       case 'falar': return this.falar(m);
-      case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita); return;
+      case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita, false, lerRespostaDada(m)); return;
       case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
       case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa(m.temporaria === true);
       case 'projeto':

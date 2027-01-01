@@ -48,7 +48,7 @@ export class Telegram {
 
   /** Sem formatação e sem prévia de link: a prévia faria o Telegram visitar um endereço que a IA escreveu. */
   mandar(chat: number, texto: string, sinal: AbortSignal, botoes?: BotaoDoTelegram[]): Promise<{ message_id: number }> {
-    return this.pedir('sendMessage', { chat_id: chat, text: texto, link_preview_options: { is_disabled: true }, ...(botoes ? { reply_markup: { inline_keyboard: [botoes] } } : {}) }, sinal);
+    return this.pedir('sendMessage', { chat_id: chat, text: texto, link_preview_options: { is_disabled: true }, ...(botoes ? { reply_markup: { inline_keyboard: botoes.length > 2 ? botoes.map((b) => [b]) : [botoes] } } : {}) }, sinal);
   }
 
   /** Troca o texto e tira os botões. */

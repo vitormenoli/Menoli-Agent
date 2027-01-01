@@ -71,6 +71,46 @@ describe('conversa inteira, da resposta falada até o próximo pedido', () => {
   });
 });
 
+describe('uma pergunta com opções na tela', () => {
+  const abre = async () => {
+    entregar({ tipo: 'confirmacao', pedido: { id: 'p1', titulo: 'Qual cor', detalhe: '', escolha: { opcoes: [{ nome: 'Azul' }, { nome: 'Verde' }, { nome: 'Roxo' }] } } } as DoServidor);
+    await respiro();
+  };
+  let cancelou = 0;
+  beforeEach(() => { cancelou = 0; definirEnvio((m: DoCliente) => { if (m.tipo === 'falar') pedidos.push(m.texto); if (m.tipo === 'cancelar') cancelou++; }); });
+  afterEach(async () => { entregar({ tipo: 'confirmacao_fim', id: 'p1' } as DoServidor); acabarDeFalar(); await respiro(); });
+  it('depois de ele ler as opções, a resposta não precisa do nome', async () => {
+    await abre();
+    acabarDeFalar();
+    await respiro();
+    ouvir('verde');
+    await vi.waitFor(() => expect(pedidos).toEqual(['verde']));
+    expect(cancelou).toBe(0);
+  });
+  it('falar por cima dele responde, sem parar o pedido, e "para" ainda para', async () => {
+    await abre();
+    expect(useEstado.getState().falando).toBe(true);
+    ouvir('Menoli, a segunda');
+    await vi.waitFor(() => expect(pedidos).toEqual(['a segunda']));
+    expect(cancelou).toBe(0);
+    await abre();
+    ouvir('Menoli, para');
+    await respiro();
+    expect(cancelou).toBe(1);
+  });
+  it('com a escuta já fechada, só o que é uma das opções conta', async () => {
+    await abre();
+    acabarDeFalar();
+    await respiro();
+    (controle as unknown as { fecharJanela(): void }).fecharJanela();
+    ouvir('você viu o jogo ontem');
+    await respiro();
+    expect(pedidos).toEqual([]);
+    ouvir('a terceira');
+    await vi.waitFor(() => expect(pedidos).toEqual(['a terceira']));
+  });
+});
+
 it('duas trocas seguidas de microfone: a tentativa velha não derruba a nova', async () => {
   let falharVelha: (e: Error) => void = () => undefined;
   const fechou = vi.fn();

@@ -8,6 +8,7 @@ import { tempoDaMarca } from '../../nucleo/gravacao';
 import { partes, temForma } from '../../nucleo/marcas';
 import { daBolinha } from '../../nucleo/limites';
 import { Voltar } from './Voltar';
+import { Escolha } from './Escolha';
 import { DiferencaNaTela, JanelaDeMudancas, VerMudancas } from './Mudancas';
 import { acao, aprovarPlano, configurar, conversaNova, dizer, enviar, estadoVisual, mudarPlano, recado, useEstado, type Enviado, type Janela } from '../estado';
 import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
@@ -443,6 +444,7 @@ function Confirmacao() {
   const desde = useRef(0);
   useEffect(() => { desde.current = Date.now(); nao.current?.focus(); }, [p?.id]);
   if (!p) return null;
+  if (p.escolha) return <Escolha key={p.id} p={p} quantos={quantos} />;
   // Um cartão pode entrar no lugar do outro bem na hora do clique: o sim só vale depois de dar tempo de ler.
   const responder = (aceita: boolean, sempre = false) => { if (!aceita || Date.now() - desde.current > 700) enviar({ tipo: 'confirmar', id: p.id, aceita, ...(sempre ? { sempre: true as const } : {}) }); };
   return (

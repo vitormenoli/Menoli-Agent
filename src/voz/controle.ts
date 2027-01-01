@@ -10,7 +10,8 @@ import { ehEco, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { esperarMais, juntarFala } from '../../nucleo/turno';
 import { podeAoVivo } from '../../nucleo/aoVivo';
-import { configurar, dizer, enviar, recado, useEstado, type Enviado } from '../estado';
+import { configurar, dizer, enviar, perguntaAberta, recado, useEstado, type Enviado } from '../estado';
+import { lerEscolha, perguntaFalada } from '../../nucleo/perguntas';
 import { pararFila } from '../fila';
 import { aoReceber } from '../ligacao';
 import { ordemFalada } from '../../nucleo/reuniao';
@@ -184,7 +185,7 @@ export class ControleDeVoz {
   /** Atalho do teclado: ouve o próximo pedido sem precisar do nome, e nunca desliga o microfone. */
   falarAgora(): void {
     if (this.aoVivo) return;
-    if (this.falante.falando) this.interromper();
+    if (this.falante.falando) this.cortarFala();
     if (this.ligado) this.abrirJanela();
     else void this.comecar(true);
   }
@@ -204,6 +205,9 @@ export class ControleDeVoz {
     this.falante.calar();
     enviar({ tipo: 'cancelar' });
   }
+
+  /** A pessoa falou por cima dele. Com uma pergunta aberta ela está respondendo, e o pedido não pode parar. */
+  private cortarFala(): void { if (perguntaAberta()) this.falante.calar(); else this.interromper(); }
 
   /** O pedido de agora continua, mas a voz para: a pessoa já vai falar de outra coisa. */
   paraOFundo(): void { this.falante.calar(); enviar({ tipo: 'fundo', fazer: 'levar' }); }
@@ -542,7 +546,7 @@ export class ControleDeVoz {
     const { resto: pedido } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
     // "Deixa isso em segundo plano" cala a voz sem parar o pedido.
     if (pedeSegundoPlano(pedido)) { this.falante.calar(); useEstado.setState({ ouviu: '' }); return this.montar(pedido, true, false, continua, true); }
-    this.interromper();
+    if (d === 'parar') this.interromper(); else this.cortarFala();
     useEstado.setState({ ouviu: '' });
     if (d === 'parar') { this.pararLeitura(); this.fecharJanela(); }
     else if (d === 'esperar') this.abrirJanela();
@@ -578,7 +582,7 @@ export class ControleDeVoz {
       // O microfone também pega a voz dele: só o nome ou um "para" claro interrompem.
       if (ehEco(limpo, this.falante.dito)) return;
       if (!chamou && !pedeSilencio(limpo)) return;
-      if (final && pedeSegundoPlano(resto)) this.falante.calar(); else this.interromper();
+      if (final && pedeSegundoPlano(resto)) this.falante.calar(); else if (pedeSilencio(limpo)) this.interromper(); else this.cortarFala();
       if (!final) { this.abrirJanela(); return; }
     }
     // Gravando ou lendo o roteiro, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
@@ -586,6 +590,9 @@ export class ControleDeVoz {
     // Sem o nome, só "marca aí" é com ele.
     const marca = this.gravando && lerMarca(limpo) !== null;
     const solto = !chamou && !aberta && !marca;
+    // Com uma pergunta na tela, "a segunda" é com ele, mesmo depois de a janela de escuta fechar.
+    const pergunta = solto && final && !noVideo ? perguntaAberta() : null;
+    if (pergunta && lerEscolha(limpo, pergunta)?.escolhidas.length) { this.mostrarOuvido(limpo); this.pedir(limpo); return; }
     if (solto && (noVideo || !this.cfg()?.semNome)) {
       if (final) this.mostrarOuvido(limpo);
       return;
@@ -764,6 +771,12 @@ export class ControleDeVoz {
     else if (m.tipo === 'previas') this.previas = m.vozes;
     // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
     else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }
+    else if (m.tipo === 'confirmacao' && m.pedido.escolha && !m.pedido.conversa) {
+      if (this.aoVivo) return;
+      this.falante.falar(perguntaFalada(m.pedido.titulo, m.pedido.escolha.opcoes));
+      // Com a voz desligada, ninguém avisa que ele terminou de falar.
+      if (!this.falante.falando && this.ligado) this.abrirJanela(true);
+    }
     else if (m.tipo === 'confirmacao' && !this.aoVivo) this.falante.falar(m.pedido.agente ? `O agente ${m.pedido.agente} precisa da sua permissão. Confirme na tela.` : m.pedido.conversa ? `Na conversa ${m.pedido.conversa}, posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.` : `Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
   }
 }

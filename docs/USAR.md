@@ -327,6 +327,17 @@ Quando o pedido tem várias partes, como criar um site ou arrumar um projeto, a 
 
 É a IA que escreve e risca a lista. Um modelo pequeno pode marcar algo que não terminou: o que ele fez de verdade está em **O que eu fiz**.
 
+### Perguntas com opções
+
+Às vezes uma escolha sua muda o que ele vai fazer, como o estilo de uma página ou o que entra na primeira versão. Nesses casos ele para no meio do pedido e mostra a pergunta com até 6 opções. Depois da resposta, continua de onde estava.
+
+- **Clique** em uma opção. Quando dá para marcar mais de uma, marque e clique em **Responder**.
+- **Fale** "a segunda", "verde" ou "verde, mas com a borda preta". Com a pergunta na tela, não precisa dizer o nome dele.
+- **Escreva** do seu jeito, no campo embaixo das opções.
+- **Decide você**, ou Esc: ele segue pelo que for mais fácil de desfazer e conta qual escolheu. Sem resposta em 10 minutos, é isso que acontece.
+
+Para ele perguntar antes de começar, peça: "me faz umas perguntas antes de montar o site". São no máximo 4 por pedido. Não é um pedido de permissão: o que precisa de autorização continua com o cartão de sempre. No terminal, escreva o número. No Telegram, toque no botão ou responda escrevendo. Agentes e rotinas não perguntam.
+
 ### Só o plano, antes de fazer
 
 Para ver o que ele pretende antes de deixar mexer, escreva `/planejar` e o pedido, ou diga "só planeja a faxina da pasta Downloads" ou "faz um plano para o site novo, sem mexer em nada". Nesse pedido ele pode ler e pesquisar, mas o aplicativo recusa qualquer mudança, mesmo com **Permitir tudo** ou **Acesso total** ligado. A resposta é o plano, com o botão **Pode fazer**. Também dá para responder falando: "pode fazer".
