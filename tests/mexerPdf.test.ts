@@ -93,7 +93,7 @@ describe('no disco', () => {
     const f = ferramentaDePdf({ midia: { editar }, lugares: new Lugares(casa, [], false), lixeira: async (c) => { lixo.push(c); for (const x of c) rmSync(x, { recursive: true }); } });
     return f.executar(args, { deposito, sinal, origem: 'comando', pedido: '', conversa: 1, agora: () => new Date(), coladas: () => ({ imagens: coladas, agora: true }), contar: (t: string) => contados.push(t) } as unknown as Contexto);
   };
-  beforeEach(() => { casa = realpathSync(mkdtempSync(join(tmpdir(), 'pdf-'))); docs = join(casa, 'Documents'); for (const p of ['Documents', 'Downloads', 'Pictures', 'Desktop']) mkdirSync(join(casa, p)); lixo.length = contados.length = 0; coladas = []; editar.mockClear(); });
+  beforeEach(() => { casa = realpathSync.native(mkdtempSync(join(tmpdir(), 'pdf-'))); docs = join(casa, 'Documents'); for (const p of ['Documents', 'Downloads', 'Pictures', 'Desktop']) mkdirSync(join(casa, p)); lixo.length = contados.length = 0; coladas = []; editar.mockClear(); });
   afterEach(() => rmSync(casa, { recursive: true, force: true }));
 
   it('separa só as páginas pedidas, sem levar as outras escondidas, e não mexe no original', async () => {
