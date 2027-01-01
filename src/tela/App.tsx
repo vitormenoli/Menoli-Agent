@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { enterManda, lerColagem, MAX_ESCRITO } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
+import { pedeSegundoPlano } from '../../nucleo/palco';
 import { comecoParecido, ordemDeFala } from '../../nucleo/texto';
 import type { Desenho } from '../../nucleo/tipos';
 import { tempoDaMarca } from '../../nucleo/gravacao';
@@ -23,7 +24,7 @@ import { PrimeiraVez } from './PrimeiraVez';
 import { ACEITA, Anexos, Arquivos, useArquivos } from './Anexos';
 import { pegarToken } from '../ligacao';
 import { JanelaDeConversas, Temporaria } from './Conversas';
-import { Fila, MenuDoCampo, useMenuDoCampo } from './Atalhos';
+import { Fila, MenuDoCampo, NoFundo, useMenuDoCampo } from './Atalhos';
 import { Etapas, Fontes, Fotos, Medidor, Opinioes, Recados, Veu } from './Pecas';
 import { NoProjeto } from './Projetos';
 import { Espera } from './Socorro';
@@ -294,6 +295,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     const s = useEstado.getState();
     if (!trabalhando(s) || s.leitura) { pedir(escrito, junto, vistos); return true; }
     if (!junto.length && !vistos.length && ordemDeFala(escrito) === 'parar') { voz.interromper(); return true; }
+    if (!junto.length && !vistos.length && pedeSegundoPlano(escrito)) { voz.paraOFundo(); return true; }
     if (porNaFila(escrito, junto, vistos)) return true;
     setAviso(`Já tem ${MAX_NA_FILA} pedidos na fila. Tire um ou espere eu terminar.`);
     return false;
@@ -349,6 +351,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     return () => { removeEventListener('dragover', passar); removeEventListener('dragleave', sair); removeEventListener('drop', soltar); };
   }, []);
   const ocupado = estado === 'pensando' || estado === 'trabalhando' || estado === 'falando';
+  const podeIrAtras = useEstado((s) => s.servidor !== 'dormindo' && !s.aoVivo && s.retrato?.fundo !== undefined && !s.retrato.temporaria && s.retrato.semCensura.estado === 'desligado');
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const digitando = e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
@@ -370,6 +373,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {aviso && <p className="aviso-voz" role="alert">{aviso}<button aria-label="Fechar aviso" onClick={() => setAviso('')}><Icone n="fechar" /></button></p>}
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
       {arquivos.lista.length > 0 && <Arquivos lista={arquivos.lista} aoTirar={arquivos.tirar} />}
+      <NoFundo />
       <Fila aoTirar={(x) => tirarDaFila(x.id)}
         aoEditar={(x) => { tirarDaFila(x.id); setAnexos([...anexos, ...x.anexos]); const novo = [texto.trim(), x.texto].filter(Boolean).join('\n\n'); trocar(novo, novo.length); }}
         aoMandar={(x) => { tirarDaFila(x.id); useEstado.setState({ filaParada: '' }); pedir(x.texto, x.anexos, x.vistos); }} />
@@ -383,6 +387,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
           onKeyDown={(e) => { if (menu.tecla(e)) return; if (enterManda(e.nativeEvent, CELULAR.matches)) { e.preventDefault(); mandar(); } }} aria-label={`Mensagem para ${nome}`} placeholder={escutando ? 'Pode falar…' : mutado ? 'Microfone mutado. Escreva aqui' : sempre ? (semNome ? 'É só falar ou escrever' : `Diga "${nome}" ou escreva`) : `Peça algo para ${nome}`} />
         <button type="button" className="clipe" aria-label="Mandar imagem ou vídeo" title="Mandar imagem, vídeo, áudio ou texto. Também dá para colar ou arrastar" onClick={() => seletor.current?.click()}><Icone n="clipe" /></button>
         {podeDitar && <button type="button" className="clipe" aria-label="Ditar em outro programa" title="Ditar: eu escrevo o que você falar no programa que estiver na frente" onClick={() => acao('ajustar', { opcao: 'ditado', valor: 'ligar' })}><Icone n="ditar" /></button>}
+        {podeIrAtras && <button type="button" className="clipe" aria-label="Continuar em segundo plano" title="Continuar em segundo plano: eu termino este pedido e você já pode pedir outra coisa" onClick={() => voz.paraOFundo()}><Icone n="atras" /></button>}
         {ocupado && podeMandar && estado !== 'falando' && <button className="enviar" aria-label="Pôr na fila" title="Mando quando terminar este"><Icone n="enviar" /></button>}
         {ocupado
           ? <button type="button" className="enviar" aria-label="Interromper" title="Interromper (Esc)" onClick={() => voz.interromper()}><Icone n="parar" /></button>
@@ -405,6 +410,7 @@ function Confirmacao() {
     <Veu aoSair={() => responder(false)}>
       <section className={`confirmar${p.diferenca ? ' larga' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d">
         <h2 id="conf-t">{p.titulo}?</h2>
+        {p.conversa && <p className="onde">Na conversa em segundo plano "{p.conversa}"</p>}
         {p.onde && <p className="onde">No seu PC, {p.onde}</p>}
         {p.motivo && <p className="motivo">{p.motivo}</p>}
         {p.diferenca ? <div id="conf-d" className="conf-dif"><p className="onde">{p.diferenca.caminho}</p><DiferencaNaTela d={p.diferenca} /></div> : <pre id="conf-d">{p.detalhe}</pre>}
@@ -414,7 +420,7 @@ function Confirmacao() {
           <button ref={nao} onClick={() => responder(false)}>Não</button>
           <button className="principal" onClick={() => responder(true)}>{p.botao ?? 'Autorizar uma vez'}</button>
         </footer>
-        {!p.agente && <i className="prazo" key={p.id} style={{ animationDuration: `${p.prazo ?? 120}s` }} />}
+        {!p.agente && !p.conversa && <i className="prazo" key={p.id} style={{ animationDuration: `${p.prazo ?? 120}s` }} />}
       </section>
     </Veu>
   );

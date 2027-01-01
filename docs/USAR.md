@@ -910,6 +910,16 @@ Você também pode parar quando quiser, com o botão ou dizendo "para". Enquanto
 
 **Cuidado.** As permissões continuam valendo, então um cartão sem resposta segura o trabalho. Se você vai sair, veja antes o **Modo autônomo** em Configurações, na aba Permissões. Cada volta também gasta do limite ou do crédito da sua IA, mais do que um pedido comum.
 
+### Mais de uma conversa ao mesmo tempo
+
+Um pedido demorado não prende você. Enquanto ele trabalha, clique em **Continuar em segundo plano**, ao lado do botão de parar, ou diga "deixa isso em segundo plano". A tela fica livre e você já pode pedir outra coisa. Abrir outra conversa ou clicar em **Conversa nova** no meio de um pedido faz o mesmo: o de antes continua.
+
+Cada uma aparece em uma linha em cima do campo de escrever, com o que está fazendo. **Abrir** volta para ela, mesmo no meio da resposta. **Parar** interrompe só aquela. Quando uma termina, ele avisa, também com a janela escondida.
+
+Até 3 trabalham atrás ao mesmo tempo, e cada uma gasta do limite ou do crédito da sua IA. Com uma IA local, elas dividem a placa de vídeo e ficam mais lentas.
+
+Em segundo plano valem as mesmas permissões. O cartão diz de qual conversa é e espera 10 minutos pelo seu sim. Mexer no mouse, gravar a tela, trocar de conversa e mudar configurações só com ela aberta. Não vão para segundo plano: conversa temporária, modo sem censura e conversa ao vivo do Google. Se você fechar o Menoli, as que estavam no meio param.
+
 ### Pensar mais ou responder mais rápido
 
 Para um pedido difícil, comece com "pensa com calma" ou termine com "pensa bem antes de responder". No teclado, `/pensar` e o pedido. Vale só para aquele pedido: a IA raciocina mais, confere as contas e compara caminhos.

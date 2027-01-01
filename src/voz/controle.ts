@@ -5,6 +5,7 @@ import { gravando, lerMarca } from '../../nucleo/gravacao';
 import type { DoServidor } from '../../nucleo/protocolo';
 import type { DaEscuta } from '../../nucleo/protocolo';
 import { decidirInterrupcao, ehSoBarulho } from '../../nucleo/interrupcao';
+import { pedeSegundoPlano } from '../../nucleo/palco';
 import { ehEco, ordemDeFala, pedeSilencio, separarAtivacao } from '../../nucleo/texto';
 import type { ConfigVoz } from '../../nucleo/tipos';
 import { esperarMais, juntarFala } from '../../nucleo/turno';
@@ -34,6 +35,8 @@ export const reconhecedor = (): ConstrutorReconhecimento | undefined => window.S
 export class ControleDeVoz {
   readonly falante: Falante;
   private donoDaVoz = false;
+  /** O pedido de uma conversa que voltou para a tela no meio da resposta. */
+  private pelaMetade = '';
   private ligado = false;
   private escutaLigada = '';
   private desligar: (() => void) | null = null;
@@ -201,6 +204,9 @@ export class ControleDeVoz {
     this.falante.calar();
     enviar({ tipo: 'cancelar' });
   }
+
+  /** O pedido de agora continua, mas a voz para: a pessoa já vai falar de outra coisa. */
+  paraOFundo(): void { this.falante.calar(); enviar({ tipo: 'fundo', fazer: 'levar' }); }
 
   /** Tudo que a pessoa pede passa por aqui. Ordem de leitura e texto colado se resolvem na tela, sem IA. */
   pedir(texto: string, solto = false, anexos: string[] = [], vistos: Enviado[] = []): boolean {
@@ -533,6 +539,9 @@ export class ControleDeVoz {
     if (d === 'ignorar') { if (final) { this.mostrarOuvido(limpo); this.continuarFala(); } return; }
     if (!final) { this.segurarFala(); clearTimeout(this.relogioPausa); this.relogioPausa = window.setTimeout(() => this.falante.retomar(), 3000); return; }
     clearTimeout(this.relogioPausa);
+    const { resto: pedido } = separarAtivacao(limpo, this.nome, this.cfg()?.grafias);
+    // "Deixa isso em segundo plano" cala a voz sem parar o pedido.
+    if (pedeSegundoPlano(pedido)) { this.falante.calar(); useEstado.setState({ ouviu: '' }); return this.montar(pedido, true, false, continua, true); }
     this.interromper();
     useEstado.setState({ ouviu: '' });
     if (d === 'parar') { this.pararLeitura(); this.fecharJanela(); }
@@ -569,7 +578,7 @@ export class ControleDeVoz {
       // O microfone também pega a voz dele: só o nome ou um "para" claro interrompem.
       if (ehEco(limpo, this.falante.dito)) return;
       if (!chamou && !pedeSilencio(limpo)) return;
-      this.interromper();
+      if (final && pedeSegundoPlano(resto)) this.falante.calar(); else this.interromper();
       if (!final) { this.abrirJanela(); return; }
     }
     // Gravando ou lendo o roteiro, a janela que abre sozinha depois de uma resposta não vale: a pessoa está falando com o vídeo.
@@ -737,7 +746,11 @@ export class ControleDeVoz {
       if (m.tipo === 'resposta') { this.comTrechos.delete(m.id); this.comecarNova(); }
       return;
     }
+    if (m.tipo === 'conversa_limpa' && m.fundo) { this.falante.calar(); this.comTrechos.clear(); return; }
+    // Aberta no meio da resposta: começar a ler na metade não dá para entender. Ele fala tudo no fim.
+    if (m.tipo === 'conversa_aberta') { this.pelaMetade = m.andando && !m.andando.pronta && m.andando.texto ? m.andando.id : ''; return; }
     if (m.tipo === 'trecho') {
+      if (m.id === this.pelaMetade) return;
       if (!this.comTrechos.has(m.id)) { if (!this.noLugar) this.falante.calar(); this.comTrechos.add(m.id); }
       this.falante.adicionar(m.texto);
     } else if (m.tipo === 'resposta') {
@@ -751,6 +764,6 @@ export class ControleDeVoz {
     else if (m.tipo === 'previas') this.previas = m.vozes;
     // Falar por cima da conversa ao vivo confundiria os dois lados. O cartão aparece na tela do mesmo jeito.
     else if (m.tipo === 'aviso' && m.falar) { if (this.aoVivo) this.avisos.push(m.texto); else this.falante.falar(m.texto); }
-    else if (m.tipo === 'confirmacao' && !this.aoVivo) this.falante.falar(m.pedido.agente ? `O agente ${m.pedido.agente} precisa da sua permissão. Confirme na tela.` : `Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
+    else if (m.tipo === 'confirmacao' && !this.aoVivo) this.falante.falar(m.pedido.agente ? `O agente ${m.pedido.agente} precisa da sua permissão. Confirme na tela.` : m.pedido.conversa ? `Na conversa ${m.pedido.conversa}, posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.` : `Posso ${m.pedido.titulo.toLowerCase()}? Confirme na tela.`);
   }
 }

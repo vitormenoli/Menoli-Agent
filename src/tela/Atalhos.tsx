@@ -96,7 +96,34 @@ export function MenuDoCampo({ m }: { m: ReturnType<typeof useMenuDoCampo> }) {
   );
 }
 
-const PARADA = { '': 'Na fila', interrompido: 'Fila parada, porque você me interrompeu', erro: 'Fila parada, porque o último pedido deu erro' } as const;
+const PARADA = { '': 'Na fila', interrompido: 'Fila parada, porque você me interrompeu', erro: 'Fila parada, porque o último pedido deu erro', outra: 'Fila parada, porque você mudou de conversa' } as const;
+
+const COMO_ESTA = { esperando: 'Esperando o seu sim', pronta: 'Terminei', erro: 'Parou com um erro', parada: 'Parada' } as const;
+
+/** As conversas que continuam trabalhando enquanto a pessoa usa esta. */
+export function NoFundo() {
+  const lista = useEstado((s) => s.retrato?.fundo);
+  if (!lista?.length) return null;
+  return (
+    <section className="fila fundo" aria-label="Conversas em segundo plano">
+      <ul>
+        {lista.map((c) => {
+          const andando = c.estado === 'rodando' || c.estado === 'esperando';
+          return (
+            <li key={c.id} className={c.estado}>
+              <i aria-hidden="true" />
+              <span title={c.titulo}>{c.titulo}<small role="status">{c.estado === 'rodando' ? c.andamento : COMO_ESTA[c.estado]}</small></span>
+              <button title={andando ? 'Volta para esta conversa, no meio do pedido' : 'Volta para esta conversa'} onClick={() => enviar({ tipo: 'fundo', fazer: 'abrir', id: c.id })}>Abrir</button>
+              {andando
+                ? <button title="Para o que ela está fazendo" onClick={() => enviar({ tipo: 'fundo', fazer: 'parar', id: c.id })}>Parar</button>
+                : <button className="tirar" aria-label={`Tirar daqui: ${c.titulo}`} title="Tirar daqui. A conversa continua no histórico" onClick={() => enviar({ tipo: 'fundo', fazer: 'tirar', id: c.id })}><Icone n="fechar" /></button>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 export function Fila({ aoEditar, aoMandar, aoTirar }: { aoEditar(x: NaFila): void; aoMandar(x: NaFila): void; aoTirar(x: NaFila): void }) {
   const fila = useEstado((s) => s.fila);

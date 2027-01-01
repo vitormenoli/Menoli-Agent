@@ -24,7 +24,7 @@ export function grupoDe(c: Pick<ResumoDeConversa, 'fixa' | 'mudadaEm'>, agora: D
   return dias <= 0 ? 'Hoje' : dias === 1 ? 'Ontem' : dias < 7 ? 'Últimos 7 dias' : dias < 30 ? 'Últimos 30 dias' : 'Mais antigas';
 }
 
-function Item({ c, aberta, aoAbrir }: { c: ResumoDeConversa; aberta: boolean; aoAbrir: () => void }) {
+function Item({ c, aberta, atras, aoAbrir }: { c: ResumoDeConversa; aberta: boolean; /** Trabalhando em segundo plano. */ atras: boolean; aoAbrir: () => void }) {
   const [nome, setNome] = useState<string | null>(null);
   const salvar = () => { if (nome?.trim() && nome.trim() !== c.titulo) enviar({ tipo: 'conversa', fazer: 'renomear', id: c.id, titulo: nome }); setNome(null); };
   if (nome !== null) return (
@@ -33,7 +33,7 @@ function Item({ c, aberta, aoAbrir }: { c: ResumoDeConversa; aberta: boolean; ao
   );
   return (
     <li className={aberta ? 'aberta' : ''}>
-      <button className="abrir" aria-current={aberta} onClick={aoAbrir}><b>{c.titulo}</b>{c.trecho && <small>{c.trecho}</small>}</button>
+      <button className="abrir" aria-current={aberta} onClick={aoAbrir}><b>{c.titulo}</b>{atras && <small className="atras">Trabalhando em segundo plano</small>}{c.trecho && <small>{c.trecho}</small>}</button>
       <span className="mexer">
         <button aria-label={`${c.fixa ? 'Soltar' : 'Fixar no topo'}: ${c.titulo}`} title={c.fixa ? 'Soltar' : 'Fixar no topo'} aria-pressed={c.fixa === true} onClick={() => enviar({ tipo: 'conversa', fazer: c.fixa ? 'soltar' : 'fixar', id: c.id })}><Icone n="fixar" /></button>
         <button aria-label={`Mudar o nome: ${c.titulo}`} title="Mudar o nome" onClick={() => setNome(c.titulo)}><Icone n="lapis" /></button>
@@ -49,6 +49,9 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
   const so = projeto?.id ?? '';
   const lista = useEstado((s) => s.conversas);
   const mudaram = useEstado((s) => s.conversasMudaram);
+  const fundo = useEstado((s) => s.retrato?.fundo);
+  /** As que ainda estão na primeira resposta, e por isso não entraram no histórico. */
+  const soAtras = fundo?.filter((c) => !c.conversa && !c.fim) ?? [];
   const pedida = useEstado((s) => s.buscaDeConversas);
   const guarda = useEstado((s) => s.retrato?.config.guardarConversas !== false);
   const semCensura = useEstado((s) => s.retrato?.semCensura.estado !== 'desligado');
@@ -71,7 +74,8 @@ function Anteriores({ aoAbrir, aoEditar, visto, aoVer }: { aoAbrir: () => void; 
       {total > 0 && <input type="search" aria-label="Procurar nas conversas" placeholder="Procurar" value={busca} maxLength={200} onChange={(e) => setBusca(e.target.value)} />}
       <div className="lista">
         {!termo && <ProjetosNaLista visto={projeto} aoVer={aoVer} aoEditar={aoEditar} />}
-        {grupos.map(([g, l]) => <section key={g}>{g && <h3>{g}</h3>}<ul>{l.map((c) => <Item key={c.id} c={c} aberta={c.id === lista!.atual} aoAbrir={() => { if (c.id !== lista!.atual) enviar({ tipo: 'conversa', fazer: 'abrir', id: c.id }); aoAbrir(); }} />)}</ul></section>)}
+        {!termo && !so && soAtras.length > 0 && <section><h3>Em segundo plano</h3><ul>{soAtras.map((c) => <li key={c.id}><button className="abrir" onClick={() => { enviar({ tipo: 'fundo', fazer: 'abrir', id: c.id }); aoAbrir(); }}><b>{c.titulo}</b><small className="atras">{c.estado === 'esperando' ? 'Esperando o seu sim' : 'Trabalhando'}</small></button></li>)}</ul></section>}
+        {grupos.map(([g, l]) => <section key={g}>{g && <h3>{g}</h3>}<ul>{l.map((c) => <Item key={c.id} c={c} aberta={c.id === lista!.atual} atras={fundo?.some((f) => f.conversa === c.id && (f.estado === 'rodando' || f.estado === 'esperando')) === true} aoAbrir={() => { if (c.id !== lista!.atual) enviar({ tipo: 'conversa', fazer: 'abrir', id: c.id }); aoAbrir(); }} />)}</ul></section>)}
         {lista?.busca === termo && termo && !lista.itens.length && <p className="nada">Nenhuma conversa com isso.</p>}
         {lista && lista.projeto === so && so && !termo && !lista.itens.length && <p className="nada">Nenhuma conversa neste projeto ainda.</p>}
         {lista && !total && !so && <p className="nada">{guarda ? 'As conversas ficam guardadas aqui, para você voltar quando quiser.' : 'O histórico está desligado. Para ligar, abra Configurações, na aba Memória.'}</p>}

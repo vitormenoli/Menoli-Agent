@@ -2,6 +2,7 @@ import type { VersaoNova } from './versao';
 import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
+import type { ConversaDeFundo } from './palco';
 import type { GuiaDaPasta, Projeto } from './projetos';
 import type { FalaGuardada, ResumoDeConversa } from './conversas';
 import type { EstadoGravador } from './captura';
@@ -122,6 +123,8 @@ export interface Retrato {
   /** A conversa da janela é temporária. */
   temporaria?: true;
   equipe: { agentes: Agente[]; trabalhos: TrabalhoDeAgente[] };
+  /** As conversas que continuam trabalhando atrás desta. */
+  fundo?: ConversaDeFundo[];
   /** O comando `menoli` no terminal da pessoa. */
   comandoMenoli: { existe: boolean; ligado: boolean };
   /** Os comandos que ele deixou rodando no terminal. */
@@ -177,7 +180,7 @@ export interface ExtensaoNova {
   atual?: { versao: string; valores: Valores; guardados: string[] };
 }
 
-export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string; /** Em quantos segundos ele desiste de esperar. */ prazo?: number }
+export interface PedidoConfirmacao { id: string; titulo: string; detalhe: string; /** O que muda no arquivo, para quem consegue mostrar linha por linha. */ diferenca?: Diferenca; motivo?: string; botao?: string; /** Um segundo sim, que vale também para as próximas. */ sempre?: { botao: string; dica: string }; /** Em que aparelho vai acontecer, quando não é neste. */ onde?: string; /** Quem pede é um agente, em segundo plano. */ agente?: string; /** Quem pede é uma conversa que está em segundo plano. */ conversa?: string; /** Em quantos segundos ele desiste de esperar. */ prazo?: number }
 
 /** O que a escuta embutida conta para a tela, pela conexão só do microfone. */
 export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'descartada' } | { tipo: 'fala'; texto: string; volume: number; ms: number; /** Voz de outra pessoa: o texto vem vazio. */ outra?: true; /** A pessoa ainda está falando: vem mais. */ continua?: true };
@@ -227,6 +230,8 @@ export type DoCliente =
   | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
+  /** Conversas que continuam atrás. `levar` é a da tela, e as outras dizem qual. */
+  | { tipo: 'fundo'; fazer: 'levar' | 'abrir' | 'parar' | 'tirar'; id?: string }
   | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }
   /** O histórico. Sem busca, vêm as mais novas. */
   | { tipo: 'conversas'; busca: string; projeto?: string }
@@ -332,9 +337,9 @@ export type DoServidor =
   | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */
-  | { tipo: 'conversa_limpa' }
+  | { tipo: 'conversa_limpa'; /** A que estava na tela continua em segundo plano. */ fundo?: true }
   /** `inicio`: a página acabou de abrir, e só mostra se ainda não tiver nada. */
-  | { tipo: 'conversa_aberta'; titulo: string; falas: FalaGuardada[]; inicio?: true }
+  | { tipo: 'conversa_aberta'; titulo: string; falas: FalaGuardada[]; inicio?: true; /** Um pedido no meio, ou a resposta que não entrou na conversa, como um erro. */ andando?: { id: string; voce: string; texto: string; pronta?: true; erro?: true } }
   | { tipo: 'guia_da_pasta'; pasta: string; existe: boolean; guia: GuiaDaPasta | null; /** O comando que costuma conferir um projeto como este. */ sugestao: string }
   | { tipo: 'conversas'; busca: string; /** Só as deste projeto. */ projeto: string; itens: ResumoDeConversa[]; total: number; /** A que está aberta agora. */ atual: string }
   /** Algo mudou no histórico: quem está com ele aberto pergunta de novo. */

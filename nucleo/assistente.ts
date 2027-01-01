@@ -16,6 +16,7 @@ import type { ProntoDoConector } from './conectores/prontos';
 import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
 import { acabouOTempo, CONFERE, emFrase, lerVeredito, MAX_PARADAS, MAX_VOLTAS, MODO_META, novaMeta, pedidoDeMeta, perguntaDaMeta, quantoTempo, relatoDoTrabalho, seguirNaMeta, type Meta, type Veredito } from './meta';
+import { ESTA_NO_FUNDO, soNaFrente } from './palco';
 import { MODO_PLANO, pedidoDePlano, SO_PLANEJE } from './plano';
 import type { Deposito } from './deposito';
 import { escolherFerramentas, ferramentaDoPedido, PEGAR, pedidas, pegarFerramentas } from './escolha';
@@ -70,6 +71,8 @@ export interface Dependencias {
   aparelho?: { sistema: SistemaDoAparelho; ajuda: string; comando(texto: string, agora: Date): Pedido | null };
   /** Esta conversa é de um agente, em segundo plano: tudo que chega vai para a IA. */
   agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean };
+  /** A pessoa está em outra conversa, e esta continua trabalhando atrás. */
+  noFundo?(): boolean;
   /** Esta conversa é pelo comando `menoli`, em um terminal: a pasta em que ele está. */
   terminal?: { pasta(): string };
   deposito: Deposito;
@@ -135,7 +138,7 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
-interface Turno { id: string; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** A ferramenta que está rodando agora. */ fazendo?: Ferramenta; /** Só para quando a meta estiver cumprida. */ meta?: Meta; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 const SEM_MEMORIA = 'Esta conversa é temporária: você não lê nem guarda nada na memória. Se a pessoa perguntar algo sobre ela que não está nesta conversa, diga isso em uma frase e pare. Não procure em arquivos, na tela nem na internet.';
 const PENSOU_DEMAIS = '(Aviso do app, que a pessoa não vê: você pensou até acabar o espaço, e nada saiu. Faça agora o próximo passo do pedido, com a ferramenta certa, ou responda.)';
@@ -149,6 +152,8 @@ const foraDoModo = (f: Ferramenta): boolean => Boolean(f.sai) || ['memoria', 'ag
 const MESMA_CASA: Record<string, string> = { 'claude-code': 'anthropic', anthropic: 'claude-code', codex: 'openai', openai: 'codex' };
 /** Modelo local grande demora para carregar na primeira vez. */
 const PRAZO_OPINIAO_MS = 120_000;
+/** Quem está em outra conversa demora mais para ver o cartão. */
+const ESPERA_NO_FUNDO_MS = 10 * 60_000;
 
 function somarUso(total: Uso, mais: Uso | undefined): void {
   if (!mais) return;
@@ -228,6 +233,10 @@ export class Assistente {
   /** Conteúdo de fora já entrou nesta conversa. */
   get leuDeFora(): boolean { return this.temExterno; }
   get ocupado(): boolean { return this.turno !== null; }
+  /** O pedido que está andando, como a pessoa disse. */
+  get pedidoDeAgora(): { id: string; voce: string } | null { return this.turno && { id: this.turno.id, voce: this.turno.pedido }; }
+  /** Dá para a pessoa ir para outra conversa sem parar esta? Não no meio de algo que usa a tela, nem quando ela não pode ser guardada. */
+  get podeIrAoFundo(): boolean { return this.turno !== null && !this.turno.controle.signal.aborted && !this.semCensura && !this.temporaria && !(this.turno.fazendo && soNaFrente(this.turno.fazendo)); }
   /** Tem um cartão na tela esperando o clique. */
   get esperandoResposta(): boolean { return this.esperando.size > 0; }
 
@@ -1163,6 +1172,7 @@ export class Assistente {
   private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
     if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
+    if (this.d.noFundo?.() && soNaFrente(f)) return { texto: ESTA_NO_FUNDO, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
     const semEste = f.semEste?.(cru);
     if (semEste) return { texto: semEste, erro: true };
@@ -1251,12 +1261,13 @@ export class Assistente {
       if (!aceita) {
         turno.negadas.push(cartao);
         this.registrar(f, { texto: 'Você não autorizou' }, turno.origem, 'negada', turno.separado, turno.id);
-        return { texto: turno.origem === 'ia' ? 'A pessoa não autorizou essa ação. Não tente de novo.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
+        return { texto: turno.origem === 'ia' ? 'A pessoa não deu o sim no cartão desta ação: disse não, ou o cartão venceu. Nada está bloqueado, e não falta liberar pasta nem permissão. Não tente de novo nem por outro caminho. Diga em uma frase que não fez porque ela não confirmou.' : 'Tudo bem, não fiz.', erro: turno.origem === 'ia' };
       }
     }
 
     if (!f.quieta) this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: f.nome, titulo: f.titulo });
     this.d.emitir({ tipo: 'estado', estado: 'trabalhando' });
+    turno.fazendo = f;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: turno.controle.signal, origem: turno.origem, pedido: turno.pedido, conversa: this.conversa, rodar: (x) => this.passosDaRotina(turno, x), habilidade: (h) => this.usarHabilidade(h), ...(this.d.conversas && !turno.separado ? { trocarConversa: async (c: string | null, temporaria = false) => { turno.trocou = true; if (c === null) { this.esquecerConversa(temporaria); this.d.emitir({ tipo: 'conversa_limpa' }); return null; } return this.retomar(c); }, conversas: this.d.conversas } : {}), ...(this.d.projetos && !turno.separado ? { projeto: this.emProjeto, trocarProjeto: (id: string | null) => { turno.trocou = true; this.irParaProjeto(id ?? ''); this.d.emitir({ tipo: 'conversa_limpa' }); } } : {}), ...(this.d.remoto ? { deLonge: true as const } : {}), ...(total ? { total: true as const } : {}), ...(externo ? { externo: true as const } : {}), ...(turno.pasta ? { pasta: turno.pasta } : {}), opinar: (p) => this.opinar(turno, p),
         ...(config.cerebro === 'comandos' || turno.separado ? {} : { pensar: (p) => this.pensarCom(turno, p) }),
@@ -1297,6 +1308,7 @@ export class Assistente {
       if (!turno.controle.signal.aborted) this.registrar(f, { texto }, turno.origem, 'erro', turno.separado, turno.id);
       return { texto, erro: true };
     } finally {
+      delete turno.fazendo;
       if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     }
   }
@@ -1543,7 +1555,7 @@ export class Assistente {
       const aoCancelar = () => fim(false);
       // Uma rotina não fica esperando: a pessoa pode nem estar no PC, e as próximas ficariam na fila.
       const espera = turno.rotina ? Math.min(this.d.prazoConfirmacaoMs ?? 120_000, 120_000) : this.d.prazoConfirmacaoMs ?? 120_000;
-      const relogio = setTimeout(() => fim(false), espera);
+      const relogio = setTimeout(() => fim(false), this.d.noFundo?.() ? Math.max(espera, ESPERA_NO_FUNDO_MS) : espera);
       turno.controle.signal.addEventListener('abort', aoCancelar);
       this.esperando.set(id, fim);
       this.d.emitir({ tipo: 'confirmacao', pedido: { id, ...pedido, prazo: espera / 1000 } });

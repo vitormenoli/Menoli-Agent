@@ -121,9 +121,11 @@ describe('com IA', () => {
   });
   it('sem resposta, a confirmação vence como não', async () => {
     usar('ollama');
-    provedores.ollama = (_p, n) => (n === 1 ? chamar('perigosa') : dizer('fim'));
+    provedores.ollama = (p, n) => (n === 1 ? chamar('perigosa') : dizer(JSON.stringify(p.mensagens.at(-1))));
     await assistente.falar('1', 'vai lá');
     expect(apagarTudo).not.toHaveBeenCalled();
+    // Sem isto, a IA inventa que falta liberar a pasta.
+    expect(resposta().texto).toContain('não deu o sim no cartão');
   });
   it('conteúdo externo passa a exigir confirmação, até a próxima conversa', async () => {
     usar('ollama');
