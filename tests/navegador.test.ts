@@ -186,6 +186,14 @@ describe('o navegador trabalhando com a IA', () => {
     await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['abrir', { o_que: 'outraloja.com.br' }]), usa(['abrir', { o_que: 'https://x.com/?q=segredo' }]), usa(['abrir', { o_que: 'http://192.168.0.1/' }]), pronto());
     expect(perguntas().map((p) => p.detalhe)).toEqual(['https://x.com/?q=segredo', 'http://192.168.0.1/']);
   });
+  it('o caminho do projeto só abre direto se for o que a pessoa escreveu', async () => {
+    respostas = [false];
+    await pedir('no seu navegador, entra em localhost:8123/Entrar e me diz o que tem', usa(['abrir', { o_que: 'localhost:8123/Entrar' }]), pronto());
+    expect(perguntas()).toEqual([]);
+    expect(maos()).toEqual(['ir http://localhost:8123/Entrar']);
+    await pedir('no seu navegador, entra em localhost:3000 e me diz o que tem', usa(['abrir', { o_que: 'localhost:3000/apagar' }]), pronto());
+    expect(perguntas().map((p) => p.detalhe)).toEqual(['http://localhost:3000/apagar']);
+  });
   it('sem endereço, pesquisa; o projeto da pessoa abre direto', async () => {
     await pedir('no seu navegador, olha o localhost:3000 e pesquisa teclado', usa(['abrir', { o_que: 'localhost:3000' }]), usa(['abrir', { o_que: 'teclado mecânico', outra_aba: true }]), pronto());
     expect(maos()).toEqual(['ir http://localhost:3000/', 'ir https://duckduckgo.com/?q=teclado%20mec%C3%A2nico']);

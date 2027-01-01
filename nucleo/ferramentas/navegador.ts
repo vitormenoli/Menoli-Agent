@@ -38,8 +38,8 @@ const CASA = (url: string): string => { try { return new URL(url).host.replace(/
 /** Só o site, sem nada depois: quase não cabe dado de ninguém em um endereço assim. */
 const soACasa = (url: string): boolean => { const u = new URL(url); return u.pathname === '/' && !u.search && !u.hash && !u.port && u.hostname.replace(/^www\./, '').split('.').length <= 3 && u.hostname.length < 40; };
 
-/** "Entra em localhost:3000": o endereço de um projeto dela, com a porta que ela disse. */
-const falouDaCasa = (url: string, pedido: string): boolean => { const u = new URL(url); return daCasaDaPessoa(u.hostname) && u.pathname === '/' && !u.search && normalizar(pedido).split(/[\s,;"'()]+/).some((p) => p.replace(/^https?:\/\//, '').replace(/[/.!?]+$/, '') === u.host); };
+/** "Entra em localhost:3000/painel": o endereço de um projeto dela, com a porta e o caminho que ela disse. */
+const falouDaCasa = (url: string, pedido: string): boolean => { const u = new URL(url); return daCasaDaPessoa(u.hostname) && !u.search && normalizar(pedido).split(/[\s,;"'()]+/).some((p) => p.replace(/^https?:\/\//, '').replace(/[/.!?]+$/, '') === normalizar(`${u.host}${u.pathname}`).replace(/\/+$/, '')); };
 
 export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
   const conferir = (c?: Readonly<Config>): void => {

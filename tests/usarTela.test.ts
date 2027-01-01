@@ -169,7 +169,7 @@ describe('o que ele nunca faz e o que ele pergunta', () => {
   it('dois nãos seguidos do mesmo tipo também encerram; um sim no meio começa de novo', async () => {
     tela.alvos = [alvo('Excluir', 10), alvo('Excluir', 200), alvo('Excluir', 400), alvo('Excluir', 600)]; respostas = [false, true, false, false];
     const apaga = (n: number) => usa(['clicar', { alvo: n, o_que: 'excluir' }]);
-    await pedir('limpa essa lista pra mim na tela', apaga(1), apaga(2), apaga(3), apaga(4));
+    await pedir('clica nos itens antigos dessa lista na tela', apaga(1), apaga(2), apaga(3), apaga(4));
     expect(perguntas()).toHaveLength(4);
     expect(tela.feito.filter((f) => f.startsWith('um'))).toEqual(['um Excluir']);
     expect(vista()).toContain('Parei aqui');
