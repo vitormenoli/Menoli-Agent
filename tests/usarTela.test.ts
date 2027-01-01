@@ -204,6 +204,19 @@ describe('o que ele nunca faz e o que ele pergunta', () => {
     await pedir('clica no botão da tela pra mim agora', usa(['clicar', { x: 500, y: 500, o_que: 'aceitar' }]), pronto());
     expect(tela.feito.filter((f) => f.startsWith('um 5'))).toEqual([]);
   });
+  it('chave e senha que a pessoa não escreveu: pergunta antes, e escreve depois do sim', async () => {
+    tela.alvos = [alvo('Comentário', 200, { tipo: 'campo' })]; respostas = [false];
+    const escreve = () => usa(['escrever', { alvo: 1, texto: 'senha: flor123' }]);
+    await pedir('comenta nessa tela', escreve(), pronto());
+    expect(perguntas()[0]).toMatchObject({ titulo: 'Escrever algo sigiloso', motivo: expect.stringContaining('uma senha') });
+    expect(tela.feito.filter((f) => f.startsWith('escrever'))).toEqual([]);
+    respostas = [true];
+    await pedir('comenta nessa tela', escreve(), escreve(), pronto());
+    expect(perguntas()).toHaveLength(2);
+    expect(tela.feito.filter((f) => f.startsWith('escrever')).join('')).toContain('senha');
+    await pedir('comenta senha: flor123 nessa tela', escreve(), pronto());
+    expect(perguntas()).toHaveLength(2);
+  });
   it('Enter em um campo depois de escrever conta como enviar, mas na pesquisa não', async () => {
     tela.alvos = [alvo('Mensagem para Ana', 10, { tipo: 'campo' }), alvo('Pesquisar', 200, { tipo: 'campo' })]; respostas = [false];
     await pedir('digita na tela', usa(['escrever', { alvo: 1, texto: 'oi', enter: true }]), pronto());

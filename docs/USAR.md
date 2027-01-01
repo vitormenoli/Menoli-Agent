@@ -978,8 +978,19 @@ Vem desligado. Com ele ligado, eu faço o pedido inteiro sem parar para pedir au
 - **Desligar:** clique em **Permitir tudo**, no alto da tela, ou diga "desliga o permitir tudo".
 - **O que muda:** mexo em qualquer pasta sua, mando para a Lixeira, fecho programas, abro qualquer tipo de arquivo, olho a tela, baixo vozes, uso plugins e mando serviço para os agentes, tudo sem cartão. O que eu leio e vejo vai para a IA que você escolheu.
 - **Só dois cuidados ficam, e só depois que eu leio algo de fora**, como um site ou um arquivo: abrir um arquivo que roda sozinho ou conversa com a internet, e abrir um endereço que não veio de você nem da pesquisa. Um site mal-intencionado poderia pedir isso para a IA no seu lugar.
+- **E um cuidado que vale sempre:** se o que vai sair do PC parece ter cartão, CPF, chave ou senha que você não escreveu no pedido, pergunto.
 - **O que eu não faço em modo nenhum:** ler senhas e chaves, mexer nas pastas do sistema, substituir um arquivo e apagar de vez.
 - Use com um backup em dia. A IA pode entender errado, e aqui ninguém confere antes.
+
+### Ele confere o que sai do PC
+
+Antes de mandar algo para um conector, um site, outra IA, o celular ou uma pesquisa, eu procuro no texto número de cartão, CPF, chave de acesso e senha. Se achar algo que você não escreveu naquele pedido, aparece um cartão dizendo o que é, como "um número de cartão (final 4242)", e só vai com o seu sim.
+
+- Vale até com o "Permitir tudo". Com o "Acesso total" eu não pergunto, mas mostro um aviso do que foi.
+- Se foi você que escreveu, como em "manda meu CPF 000.000.000-00 para a contadora", não pergunto de novo.
+- A conferência é feita aqui no PC, sem IA. Ela acha o que tem formato conhecido: uma senha solta no meio de uma frase, sem a palavra "senha" perto, pode passar.
+- Ela não olha o que está dentro de um arquivo ou de uma foto, nem o que você conversa com a IA que escolheu.
+- Comandos do terminal ficam de fora, porque o cartão deles já mostra tudo que vai rodar.
 
 ### Acesso total
 
