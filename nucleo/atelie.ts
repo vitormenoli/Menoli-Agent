@@ -172,11 +172,13 @@ export function recusaDoEstudio(fazer: PedidoDoEstudio['fazer'], ...textos: stri
 /** Com isto os dois modelos antigos erram menos. Os novos não usam. */
 const EVITAR = 'lowres, blurry, bad anatomy, bad hands, extra fingers, deformed, watermark, signature, text, jpeg artifacts';
 
+/** Sem isto, a descrição inteira vai escondida dentro do arquivo, e quem recebe a imagem consegue ler. */
+const SEM_DADOS = '--disable-image-metadata';
 export interface LugaresDoPedido { modelo(nome: string): string; /** O texto vai por arquivo: assim não aparece na lista de processos nem quebra com aspas. */ descricao: string; saida: string; previa: string }
 /** O que o programa recebe. `placa`: usa a placa de vídeo. */
 export function argumentosDoEstudio(p: PedidoDoEstudio, o: LugaresDoPedido, placa: boolean, semente: number): string[] {
   const onde = (m: ModeloDoEstudio, papel: Papel): string[] => m.arquivos.filter((a) => a.papel === papel).map((a) => o.modelo(a.nome));
-  if (p.fazer === 'aumentar') return ['-M', 'upscale', '--upscale-model', onde(AUMENTAR, 'aumentar')[0]!, '-i', p.origem!, '-o', o.saida];
+  if (p.fazer === 'aumentar') return ['-M', 'upscale', '--upscale-model', onde(AUMENTAR, 'aumentar')[0]!, '-i', p.origem!, '-o', o.saida, SEM_DADOS];
   const m = modeloDeImagem(p.modelo)!;
   const { largura, altura } = medidas(m, p.forma);
   const par = (nome: string, papel: Papel): string[] => onde(m, papel).flatMap((c) => [nome, c]);
@@ -184,7 +186,7 @@ export function argumentosDoEstudio(p: PedidoDoEstudio, o: LugaresDoPedido, plac
     '-M', 'img_gen', ...par('-m', 'inteiro'), ...par('--diffusion-model', 'difusao'), ...par('--llm', 'texto'), ...(p.fazer === 'mudar' ? par('--llm_vision', 'visao') : []), ...par('--vae', 'vae'),
     '--prompt-file', o.descricao, ...(m.cfg > 1 ? ['-n', EVITAR] : []), ...(p.fazer === 'mudar' ? ['-r', p.origem!] : []),
     '-W', String(largura), '-H', String(altura), '--steps', String(m.passos), '--cfg-scale', m.cfg.toFixed(1), '--sampling-method', m.cfg > 1 ? 'euler_a' : 'euler', ...(m.extras ?? []),
-    '-s', String(semente), '-b', String(p.quantas), '--preview', 'proj', '--preview-path', o.previa, '-o', o.saida,
+    '-s', String(semente), '-b', String(p.quantas), '--preview', 'proj', '--preview-path', o.previa, '-o', o.saida, SEM_DADOS,
     // Guarda na memória comum o que não está em uso e deixa 1 GB da placa livre para o resto do computador.
     ...(placa ? ['--offload-to-cpu', '--max-vram', '-1'] : []),
   ];

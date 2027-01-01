@@ -74,7 +74,7 @@ describe('a conversa com o programa', () => {
   it('a descrição vai por arquivo, nunca na linha de comando', () => {
     const a = argumentosDoEstudio(pedido({ descricao: 'segredo da pessoa' }), ONDE, true, 42);
     expect(a.join(' ')).not.toContain('segredo');
-    expect(a).toEqual(['-M', 'img_gen', '--diffusion-model', 'm/flux-2-klein-4b-Q8_0.gguf', '--llm', 'm/Qwen3-4B-Q4_K_M.gguf', '--vae', 'm/flux2-vae.safetensors', '--prompt-file', 'd.txt', '-W', '1024', '-H', '1024', '--steps', '4', '--cfg-scale', '1.0', '--sampling-method', 'euler', '-s', '42', '-b', '1', '--preview', 'proj', '--preview-path', 'p.png', '-o', 's.png', '--offload-to-cpu', '--max-vram', '-1']);
+    expect(a).toEqual(['-M', 'img_gen', '--diffusion-model', 'm/flux-2-klein-4b-Q8_0.gguf', '--llm', 'm/Qwen3-4B-Q4_K_M.gguf', '--vae', 'm/flux2-vae.safetensors', '--prompt-file', 'd.txt', '-W', '1024', '-H', '1024', '--steps', '4', '--cfg-scale', '1.0', '--sampling-method', 'euler', '-s', '42', '-b', '1', '--preview', 'proj', '--preview-path', 'p.png', '-o', 's.png', '--disable-image-metadata', '--offload-to-cpu', '--max-vram', '-1']);
   });
   it('sem placa não pede placa, e os modelos antigos recebem o que evitar', () => {
     const a = argumentosDoEstudio(pedido({ modelo: 'sd15', forma: 'em_pe' }), ONDE, false, 1);
@@ -87,7 +87,7 @@ describe('a conversa com o programa', () => {
     expect(muda).toEqual(expect.arrayContaining(['-r', 'o.png', '--llm_vision', '--sigmas']));
     expect(cria).not.toContain('-r');
     expect(cria).not.toContain('--llm_vision');
-    expect(argumentosDoEstudio(pedido({ fazer: 'aumentar', modelo: 'aumentar', origem: 'o.png' }), ONDE, true, 1)).toEqual(['-M', 'upscale', '--upscale-model', 'm/RealESRGAN_x4plus.pth', '-i', 'o.png', '-o', 's.png']);
+    expect(argumentosDoEstudio(pedido({ fazer: 'aumentar', modelo: 'aumentar', origem: 'o.png' }), ONDE, true, 1)).toEqual(['-M', 'upscale', '--upscale-model', 'm/RealESRGAN_x4plus.pth', '-i', 'o.png', '-o', 's.png', '--disable-image-metadata']);
   });
   it('toda medida é múltipla de 64, como os modelos pedem', () => { for (const m of MODELOS_DE_IMAGEM) for (const f of ['quadrada', 'deitada', 'em_pe'] as const) { const { largura, altura } = medidas(m, f); expect([largura % 64, altura % 64]).toEqual([0, 0]); } });
 
