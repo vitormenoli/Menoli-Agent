@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { conferirImagens } from '../nucleo/anexos';
-import { duracaoDe, ehFeminino, FAZERES, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, medidasDoVideo, modeloDeImagem, modeloDeSom, modeloDeVideo, modeloDoEstudio, ONDE_FICA, oQueE, oQueSai, temPartida, tipoDo, tipoDoModelo, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
+import { duracaoDe, ehFeminino, escolherModelo, FAZERES, formaDaFoto, FORMAS_DE_IMAGEM, MAX_DE_UMA_VEZ, MAX_DESCRICAO, MAX_LETRA, medidasDoVideo, modeloDeImagem, modeloDeSom, modeloDeVideo, modeloDoEstudio, ONDE_FICA, oQueE, oQueSai, temPartida, tipoDo, tipoDoModelo, type ModeloDoEstudioId, type PedidoDoEstudio, type TrabalhoDoEstudio } from '../nucleo/atelie';
 import { caprichar } from '../nucleo/caprichar';
+import { escreverCenas, MAX_ESTILO } from '../nucleo/cenas';
 import { ferramentasDoEstudio, type Atelie, type Partida } from '../nucleo/ferramentas/atelie';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
@@ -64,7 +65,8 @@ export class Estudio {
 
   constructor(private readonly o: PartesDoEstudio) {
     this.trabalho = new EstudioDoPc({
-      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), sozinho: (t, c) => void this.contarSozinho(t, c),
+      pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), sozinho: (t, c, cenas) => void this.contarSozinho(t, c, cenas),
+      escreverCenas: async (partes, p, sinal) => { const ia = o.ia(); if (!ia) throw new Error('sem IA'); return escreverCenas(ia, partes, { forma: p.forma, estilo: p.cenas!.estilo, soIngles: modeloDeImagem(p.cenas!.modelo)?.soIngles === true }, sinal); },
       pc: o.pc, nuvem: o.nuvem, tempos: join(o.pastaDados, 'estudio-tempos.json'), ...o.placa, ...(o.narrar ? { narrar: o.narrar } : {}), ...o.motor,
     });
     const e = this.trabalho;
@@ -152,14 +154,14 @@ export class Estudio {
   }
 
   /** Ninguém estava esperando: o que ficou pronto chega sozinho na conversa, sem falar por cima de nada. */
-  private async contarSozinho(t: TrabalhoDoEstudio, caminhos: string[]): Promise<void> {
+  private async contarSozinho(t: TrabalhoDoEstudio, caminhos: string[], cenas: string[]): Promise<void> {
     if (t.estado === 'erro') return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: t.agora, falar: false, tom: 'erro' });
-    this.o.lembrar(t, caminhos);
-    const um = caminhos.length === 1, fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(oQueSai(t))} ficou ${ehFeminino(oQueSai(t)) ? 'pronta' : 'pronto'}`;
-    const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(oQueSai(t))]}.${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
+    this.o.lembrar(t, [...caminhos, ...cenas]);
+    const um = caminhos.length === 1, n = cenas.length, desenhei = n ? ` ${n === 1 ? 'A cena que eu desenhei também ficou' : `As ${n} cenas que eu desenhei também ficaram`} em Imagens.` : '', fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(oQueSai(t))} ficou ${ehFeminino(oQueSai(t)) ? 'pronta' : 'pronto'}`;
+    const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(oQueSai(t))]}.${desenhei}${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
     if (t.daTela) return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: false, tom: 'ok' });
     const fotos = (await Promise.all(caminhos.map((c) => this.foto(c).catch(() => null)))).filter((f) => f !== null);
-    this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${um ? ficou : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}${fim && `\n\n${t.agora}`}`, fala: ' ' });
+    this.o.emitir({ tipo: 'resposta', id: t.id, texto: `${um ? ficou : `As ${caminhos.length} imagens ficaram prontas`}: ${t.titulo}${desenhei || fim ? `\n\n${`${desenhei}${fim}`.trim()}` : ''}`, fala: ' ' });
     if (fotos.length) this.o.emitir({ tipo: 'fotos', id: t.id, fotos });
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: true, tom: 'ok' });
   }
@@ -201,6 +203,13 @@ export class Estudio {
     });
   }
 
+  private cenasDaTela(cru: unknown): NonNullable<PedidoDoEstudio['cenas']> {
+    const c = Object(cru) as Record<string, unknown>, quantas = Math.trunc(Number(c.quantas)) || 0, m = escolherModelo('', this.o.config().atelie.modelo, this.trabalho.instalados(), false);
+    if (!this.o.ia()) throw new ErroFerramenta('Para desenhar as cenas eu preciso de uma IA ligada, em Configurações.');
+    if (!m) throw new ErroFerramenta('Falta baixar um modelo de imagem para eu desenhar as cenas.');
+    return { modelo: m.id, estilo: typeof c.estilo === 'string' ? c.estilo.trim().slice(0, MAX_ESTILO) : '', ...(quantas > 0 ? { quantas } : {}) };
+  }
+
   private async criarDaTela(cru: unknown): Promise<void> {
     const p = Object(cru) as Record<string, unknown>;
     const fazer = FAZERES.find((x) => x === p.fazer);
@@ -208,7 +217,7 @@ export class Estudio {
       const { texto } = caberNaNarracao(typeof p.descricao === 'string' ? p.descricao.trim() : '');
       if (!texto) throw new ErroFerramenta('Escreva ou cole o que eu vou narrar.');
       const vozes = Array.isArray(p.vozes) ? p.vozes.slice(0, MAX_PESSOAS).map((v) => (typeof v === 'number' ? v : null)) : [];
-      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, vozes, ...(p.filme === true ? { filme: true as const, fundos: this.fundosDaTela(p.fundos) } : {}) });
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'vozes', titulo: texto.slice(0, 120), descricao: texto, forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, vozes, ...(p.filme === true ? { filme: true as const, ...(p.cenas ? { cenas: this.cenasDaTela(p.cenas) } : { fundos: this.fundosDaTela(p.fundos) }) } : {}) });
       return;
     }
     const modelo = modeloDoEstudio(String(p.modelo));

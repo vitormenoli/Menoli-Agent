@@ -7,7 +7,7 @@ const TAXA = 24_000;
 const pronto = (dura: number, trechos: Array<[number, number, string, number?]>, som: Array<[number, number]> = trechos.map(([a, b]) => [a, b])): Pronto => {
   const pcm = new Int16Array(dura * TAXA);
   for (const [a, b] of som) for (let i = Math.round(a * TAXA); i < b * TAXA; i++) pcm[i] = 6000 * Math.sin((i * 2 * Math.PI * 200) / TAXA);
-  return { taxa: TAXA, pcm, tempos: trechos.map(([de, ate, texto, quem = 0]) => ({ de, ate, texto, quem })) };
+  return { taxa: TAXA, pcm, tempos: trechos.map(([de, ate, texto, quem = 0], trecho) => ({ de, ate, texto, quem, trecho })) };
 };
 const emOrdem = (p: readonly Palavra[]): boolean => p.every((x, i) => x.ate >= x.de && (!i || x.de >= p[i - 1]!.de));
 const linhas = (b: ReturnType<typeof blocosDe>): string[] => b.map((x) => x.linhas.map((l) => l.map((p) => p.texto).join(' ')).join(' / '));

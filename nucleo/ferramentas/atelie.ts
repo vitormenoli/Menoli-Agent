@@ -20,7 +20,7 @@ export interface Atelie {
   usar(id: ModeloDoEstudioId): Promise<void>;
   /** A imagem que a pessoa quer mudar ou animar. Vazio: a colada agora ou a última que ele salvou. `para`: o modelo de vídeo que vai partir dela. */
   partida(qual: string, ctx: Contexto, para?: ModeloDoEstudioId): Promise<Partida>;
-  pedir(p: PedidoDoEstudio, colada?: string): { t: Readonly<TrabalhoDoEstudio>; esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[] };
+  pedir(p: PedidoDoEstudio, colada?: string): { t: Readonly<TrabalhoDoEstudio>; esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[]; /** As imagens desenhadas para uma história, na ordem. */ cenas?: readonly string[] };
   quantoLeva(id: QuemFaz): number | undefined;
   /** As vozes do aplicativo, e como tirar o texto de um arquivo sem ele passar pela IA. */
   narrar?: { prontas(): VozEmbutida[]; deSempre(): number; ler(a: Args, ctx: Contexto): Promise<{ titulo: string; texto: string }> };
@@ -97,7 +97,7 @@ export function ferramentasDoEstudio(f: Atelie): Ferramenta[] {
     nome: 'estudio', titulo: 'Estúdio', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',
     descricao: 'Cria uma imagem, arte, logo ou ilustração do zero, muda uma que já existe (troca o fundo ou o estilo, põe ou tira algo) e aumenta a resolução. Cria um vídeo curto do zero ou dá movimento a uma foto. Cortar, borrar e escrever em cima: editar_imagem. Música e efeito: criar_som. Só se pedirem.',
     parametros: esquema({
-      fazer: { type: 'string', description: '"animar": vídeo a partir de uma foto; "abrir": mostra a tela; "modelos": a lista; "usar_modelo": troca o de sempre; "parar": o que está criando', enum: ['criar', 'mudar', 'aumentar', 'video', 'animar', 'parar', 'abrir', 'modelos', 'usar_modelo'] },
+      fazer: { type: 'string', description: '"video": clipe sem narração; "animar": vídeo a partir de uma foto; "abrir": mostra a tela; "modelos": a lista; "usar_modelo": troca o de sempre; "parar": o que está criando', enum: ['criar', 'mudar', 'aumentar', 'video', 'animar', 'parar', 'abrir', 'modelos', 'usar_modelo'] },
       descricao: { type: 'string', description: 'O que o modelo lê: em inglês, com assunto, cenário, luz, estilo e enquadramento. Texto que aparece escrito vai entre aspas, no idioma da pessoa. Em "mudar", só o que muda. Em vídeo, também a ação e a câmera; em "animar", só isso', maxLength: MAX_DESCRICAO },
       imagem: { type: 'string', description: 'A de partida. Vazio: a colada agora ou a última salva', maxLength: 1000 },
       forma: { type: 'string', description: 'Padrão: quadrada', enum: FORMAS_DE_IMAGEM.map((x) => x.id) },

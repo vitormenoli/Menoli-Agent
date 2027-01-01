@@ -10,9 +10,10 @@ import {
   type Criacao, type EstadoDoEstudio, type EstadoDoTrabalho, type Maquina, type ModeloDoEstudioId, type PedidoDoEstudio, type QuemFaz, type TipoDeCriacao, type TrabalhoDoEstudio,
 } from '../nucleo/atelie';
 import { nomeDaCaptura } from '../nucleo/captura';
+import { duraUns, partesDe, partir, quantasCenas, trocasDosCortes } from '../nucleo/cenas';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { blocosDe, empacotar, MAX_FILME_S, MAX_FUNDOS, palavrasDe, trocasDe } from '../nucleo/filmagem';
-import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto } from '../nucleo/narracao';
+import { escolherVozes, legendaDa, lerRoteiro, montar, usaPlaca, type Dito, type Pronto, type Trecho } from '../nucleo/narracao';
 import { vozLeveParecida, type VozEmbutida } from '../nucleo/vozes';
 import { pedaco } from './midia';
 import { salvarSemSubstituir } from './print';
@@ -105,7 +106,7 @@ export interface OpcoesDoEstudio {
   /** Um arquivo novo no disco. `mini`: um quadro do vídeo. */
   salvou(caminho: string, mini?: string): void;
   /** Ficou pronto, ou parou com erro, sem ninguém esperando a resposta. */
-  sozinho(t: TrabalhoDoEstudio, caminhos: string[]): void;
+  sozinho(t: TrabalhoDoEstudio, caminhos: string[], cenas: string[]): void;
   pc: OlhosDoPc;
   /** Abre espaço na placa quando falta. */
   liberar?(precisaMb: number): Promise<void>;
@@ -117,6 +118,8 @@ export interface OpcoesDoEstudio {
   abrir?: AbrirPrograma;
   /** As vozes do aplicativo, para narrar. */
   narrar?: Vozes;
+  /** A IA em uso escreve o que aparece em cada parte da história. */
+  escreverCenas?(partes: string[], p: PedidoDoEstudio, sinal: AbortSignal): Promise<string[]>;
   /** De quanto em quanto tempo olha se a placa ficou livre, no meio de uma narração. */
   esperaDaPlaca?: number;
   modelos?: (m: { arquivos: ReadonlyArray<{ nome: string; url: string; bytes: number; sha256: string }> }) => Modelo[];
@@ -132,12 +135,15 @@ export interface Vozes {
   podeUsar(voz: number): Promise<boolean>;
   dizer(texto: string, voz: number, sinal: AbortSignal): Promise<{ taxa: number; pcm: Int16Array }>;
 }
-const ESPERA_A_PLACA = 'Esperando a placa de vídeo ficar livre';
+const ESPERA_A_PLACA = 'Esperando a placa de vídeo ficar livre', ESPERA_O_PC = 'Esperando a gravação, o editor ou o jogo fechar, para não travar';
 export const SEM_VOZES = 'Para narrar eu uso as minhas vozes, e elas ainda não foram baixadas. Baixe em Configurações, na aba Voz.';
 
 /** Um pedido que já está na fila. */
-export interface TrabalhoPedido { t: Readonly<TrabalhoDoEstudio>; /** Verdadeiro quando acabou a tempo, com ou sem sucesso. */ esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[] }
-interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; corte: AbortController; forcar?: true; caminhos: string[]; previa?: string }
+export interface TrabalhoPedido { t: Readonly<TrabalhoDoEstudio>; /** Verdadeiro quando acabou a tempo, com ou sem sucesso. */ esperar(sinal: AbortSignal, ms: number): Promise<boolean>; caminhos: readonly string[]; /** As imagens desenhadas para uma história, na ordem. */ cenas: readonly string[] }
+interface Vivo { t: TrabalhoDoEstudio; p: PedidoDoEstudio; /** A descrição ainda está sendo escrita. */ descrever?: Promise<string>; colada?: Buffer; esperam: number; fim: Promise<void>; acabou(): void; filho?: ChildProcess; corte: AbortController; forcar?: true; caminhos: string[]; cenas: string[]; /** A etapa de agora, dentro do pedido inteiro. */ fase?: Fase; previa?: string }
+interface Fase { de: number; ate: number; nome?: string }
+/** As imagens de uma história, e em que trecho cada uma entra. */
+interface Desenhos { fundos: Array<{ caminho: string }>; cortes: number[]; falta: string; voz: Fase; filme: Fase }
 const VIVOS: ReadonlySet<EstadoDoTrabalho> = new Set(['fila', 'esperando', 'rodando']);
 
 /** Cria imagens, vídeos e sons com um modelo que roda nesta máquina, um pedido de cada vez. */
@@ -257,20 +263,25 @@ export class EstudioDoPc {
     if (recusa) throw new ErroFerramenta(recusa);
     if (p.modelo === 'vozes') { if (!this.o.narrar?.prontas().length) throw new ErroFerramenta(SEM_VOZES); }
     else if (!this.instaladores[p.modelo].estado().instaladas) throw new ErroFerramenta(`O ${modeloDoEstudio(p.modelo)!.nome} ainda não foi baixado.`);
+    if (p.cenas) {
+      if (!this.existe || !this.instaladores[p.cenas.modelo].estado().instaladas) throw new ErroFerramenta('Para desenhar as cenas eu preciso de um modelo de imagem, e ele ainda não foi baixado.');
+      const dura = duraUns(lerRoteiro(p.descricao).trechos);
+      if (dura > MAX_FILME_S) throw new ErroFerramenta(`O vídeo vai até ${MAX_FILME_S / 60} minutos, e esse texto dá uns ${Math.round(dura / 60)}. Mande um pedaço de cada vez.`);
+    }
     if (this.vivos.filter((v) => VIVOS.has(v.t.estado)).length >= MAX_NA_FILA) throw new ErroFerramenta('A fila do Estúdio está cheia. Espere algum pedido terminar.');
     const som = modeloDeSom(p.modelo);
     if (som) p = { ...p, segundos: segundosDoSom(som, p.segundos) };
     let acabou = (): void => undefined;
     const fim = new Promise<void>((ok) => { acabou = ok; });
     const t: TrabalhoDoEstudio = { id: randomUUID(), fazer: p.fazer, titulo: p.titulo.replace(/\s+/g, ' ').trim().slice(0, 300), modelo: p.modelo, estado: 'fila', agora: descrever ? 'Caprichando na descrição' : 'Na fila', feito: 0, inicio: this.agora().toISOString(), imagens: [], vezes: narra ? Math.max(1, Math.round(p.descricao.length / 100)) : som ? (som.fixo ? 1 : p.segundos!) : fazVideo(p.fazer) ? p.segundos ?? 3 : p.quantas, ...(p.daTela ? { daTela: true as const } : {}), ...(p.filme ? { filme: true as const } : {}) };
-    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], corte: new AbortController(), ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
+    const v: Vivo = { t, p, esperam: 0, fim, acabou, caminhos: [], cenas: [], corte: new AbortController(), ...(colada ? { colada } : {}), ...(descrever ? { descrever: descrever() } : {}) };
     v.descrever?.catch(() => undefined);
     const velhos = this.vivos.filter((x) => !VIVOS.has(x.t.estado)).slice(-MAX_GUARDADOS);
     this.vivos = [...this.vivos.filter((x) => VIVOS.has(x.t.estado) || velhos.includes(x)), v];
     this.o.mudou();
     void this.andar();
     return {
-      t, caminhos: v.caminhos,
+      t, caminhos: v.caminhos, cenas: v.cenas,
       esperar: async (sinal, ms) => {
         v.esperam++;
         t.naConversa = true;
@@ -308,7 +319,7 @@ export class EstudioDoPc {
     Object.assign(v.t, { estado, agora, fim: this.agora().toISOString(), ...(estado === 'pronto' ? { feito: 1 } : {}) });
     if (v.t.previa) this.enderecos.delete(v.t.previa);
     delete v.t.previa;
-    if (!v.esperam && estado !== 'parado' && !this.fechado) this.o.sozinho(v.t, v.caminhos);
+    if (!v.esperam && estado !== 'parado' && !this.fechado) this.o.sozinho(v.t, v.caminhos, v.cenas);
     v.acabou();
     this.o.mudou();
   }
@@ -320,10 +331,10 @@ export class EstudioDoPc {
       for (;;) {
         const v = this.vivos.find((x) => x.t.estado === 'esperando' && x.forcar) ?? this.vivos.find((x) => VIVOS.has(x.t.estado));
         if (!v || this.fechado) return;
-        if (!this.o.nuvem && !v.forcar && !(v.p.modelo === 'vozes' && !this.vozesDe(v).some(usaPlaca)) && await olharPrograma(this.o.pc)) {
+        if (!this.o.nuvem && !v.forcar && !(v.p.modelo === 'vozes' && !v.p.cenas && !this.vozesDe(v).some(usaPlaca)) && await olharPrograma(this.o.pc)) {
           if (!VIVOS.has(v.t.estado)) continue;
           v.t.estado = 'esperando';
-          v.t.agora = 'Esperando a gravação, o editor ou o jogo fechar, para não travar';
+          v.t.agora = ESPERA_O_PC;
           this.o.mudou();
           clearTimeout(this.relogio);
           this.relogio = setTimeout(() => void this.andar(), OLHAR_DE_NOVO_MS);
@@ -390,8 +401,11 @@ export class EstudioDoPc {
     const n = this.o.narrar!, { trechos } = lerRoteiro(v.p.descricao), vozes = this.vozesDe(v), total = trechos.reduce((s, t) => s + t.texto.length, 0);
     if (!vozes.length) throw new ErroFerramenta(SEM_VOZES);
     if (!total) throw new ErroFerramenta('Não achei nada para dizer nesse texto.');
-    Object.assign(v.t, { estado: 'rodando', agora: 'Preparando a voz' });
-    this.o.mudou();
+    const desenhos = v.p.cenas ? await this.desenhar(v, trechos) : null;
+    if (!VIVOS.has(v.t.estado)) return;
+    if (desenhos) v.fase = desenhos.voz;
+    v.t.estado = 'rodando';
+    this.andou(v, 'Preparando a voz', 0);
     // Trocar de voz no meio ficaria no áudio. Então quem não couber na placa troca antes de começar.
     let trocou = '';
     for (const [i, voz] of vozes.entries()) if (usaPlaca(voz) && !await n.podeUsar(voz.id)) {
@@ -417,14 +431,14 @@ export class EstudioDoPc {
       const { taxa, pcm } = dito;
       ditos.push({ ...t, taxa, pcm });
       feito += t.texto.length;
-      Object.assign(v.t, { agora: 'Gravando a narração', feito: Math.min(0.99, feito / total) });
-      this.o.mudou();
+      this.andou(v, 'Gravando a narração', Math.min(0.99, feito / total));
     }
     const pronta = montar(ditos);
     if (!pronta.tempos.length) throw new ErroFerramenta('O áudio saiu mudo. Tente de novo ou escolha outra voz.');
-    const medida = Math.max(0.01, (Date.now() - comeco) / 1000 / v.t.vezes), filme = v.p.filme ? await this.emFilme(v, pronta) : null;
+    const medida = Math.max(0.01, (Date.now() - comeco) / 1000 / v.t.vezes), filme = v.p.filme ? await this.emFilme(v, pronta, trechos, desenhos) : null;
     if (!VIVOS.has(v.t.estado)) return;
     if (v.p.filme && !filme?.pronta) { delete v.t.filme; trocou = [filme?.falta ?? '', trocou].filter(Boolean).join(' '); }
+    if (desenhos?.falta) trocou = [trocou, desenhos.falta].filter(Boolean).join(' ');
     const pasta = await this.o.saida(filme?.pronta ? 'video' : 'som'), quando = this.agora(), tipo = filme?.pronta ? 'mp4' : 'wav';
     const caminho = await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Narração', quando, tipo, vez), filme?.pronta ?? emWav(pronta.pcm.buffer as ArrayBuffer, pronta.taxa));
     await writeFile(`${caminho.slice(0, -4)}.srt`, legendaDa(pronta), { flag: 'wx' }).catch(() => undefined);
@@ -437,16 +451,17 @@ export class EstudioDoPc {
   }
 
   /** As palavras na tela, na hora em que são ditas. Se não der, o áudio continua valendo: gravar de novo levaria minutos. */
-  private async emFilme(v: Vivo, pronta: Pronto): Promise<{ pronta?: Buffer; mini?: string; falta?: string }> {
-    const dura = pronta.pcm.length / pronta.taxa, { forma, fundos = [] } = v.p;
+  private async emFilme(v: Vivo, pronta: Pronto, trechos: readonly Trecho[], desenhos: Desenhos | null): Promise<{ pronta?: Buffer; mini?: string; falta?: string }> {
+    const dura = pronta.pcm.length / pronta.taxa, { forma } = v.p, fundos = desenhos?.fundos ?? v.p.fundos?.slice(0, MAX_FUNDOS) ?? [];
     if (dura > MAX_FILME_S) return { falta: `Ficou só o áudio: o vídeo vai até ${MAX_FILME_S / 60} minutos.` };
-    Object.assign(v.t, { agora: 'Montando o vídeo', feito: 0 });
-    this.o.mudou();
+    if (desenhos) v.fase = desenhos.filme;
+    this.andou(v, 'Montando o vídeo', 0);
     try {
-      const imagens = await Promise.all(fundos.slice(0, MAX_FUNDOS).map((f) => ('caminho' in f ? readFile(f.caminho) : Buffer.from(f.colada, 'base64'))));
+      const imagens = await Promise.all(fundos.map((f) => ('caminho' in f ? readFile(f.caminho) : Buffer.from(f.colada, 'base64'))));
       const blocos = blocosDe(palavrasDe(pronta), forma, dura), { pessoas } = lerRoteiro(v.p.descricao);
-      const pacote = empacotar({ forma, taxa: pronta.taxa, dura, pessoas, blocos, trocas: trocasDe(blocos, imagens.length, dura) }, pronta.pcm, imagens);
-      const r = await this.o.filmar?.(pacote, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') { v.t.feito = Math.min(0.99, feito); this.o.mudou(); } });
+      const cortes = desenhos?.cortes ?? (imagens.length <= trechos.length ? partir(trechos, imagens.length) : null);
+      const pacote = empacotar({ forma, taxa: pronta.taxa, dura, pessoas, blocos, trocas: cortes ? trocasDosCortes(cortes, pronta) : trocasDe(blocos, imagens.length, dura) }, pronta.pcm, imagens);
+      const r = await this.o.filmar?.(pacote, v.corte.signal, (feito) => { if (v.t.estado === 'rodando') this.andou(v, 'Montando o vídeo', Math.min(0.99, feito)); });
       return r ?? { falta: 'Ficou só o áudio: para montar o vídeo eu preciso da janela do Menoli aberta. Abra e peça de novo.' };
     } catch (e) {
       if (v.corte.signal.aborted) return {};
@@ -454,22 +469,97 @@ export class EstudioDoPc {
       return { falta: `Ficou só o áudio. ${e instanceof ErroFerramenta ? e.message : 'Não consegui montar o vídeo.'}` };
     }
   }
+  /** Uma imagem nova para cada parte da história. A primeira tem que sair; daí em diante, no lugar da que falhar fica a anterior. */
+  private async desenhar(v: Vivo, trechos: readonly Trecho[]): Promise<Desenhos | null> {
+    const { modelo, quantas } = v.p.cenas!, m = modeloDeImagem(modelo)!, cortes = partir(trechos, quantasCenas(trechos, quantas)), vivo = (): boolean => VIVOS.has(v.t.estado);
+    const imagens = (this.tempos[modelo] ?? 90) * cortes.length, voz = (this.tempos.vozes ?? 0.6) * v.t.vezes, tudo = imagens + voz + duraUns(trechos) / 2, a = imagens / tudo, b = (imagens + voz) / tudo;
+    Object.assign(v.t, { estado: 'rodando', agora: 'Escrevendo as cenas', cenas: cortes.length, ...(this.tempos[modelo] ? { leva: Math.round(tudo) } : {}) });
+    this.o.mudou();
+    await this.medir();
+    const cenas = await this.o.escreverCenas?.(partesDe(trechos, cortes), v.p, v.corte.signal).catch((e: unknown) => { if (!v.corte.signal.aborted) console.error('[historia, cenas]', e instanceof Error ? e.name : 'erro'); return undefined; });
+    if (!vivo()) return null;
+    if (!cenas) throw new ErroFerramenta('A IA não respondeu na hora de escrever as cenas. Tente de novo, ou escolha você as imagens.');
+    // A mesma semente ajuda o traço e as cores a continuarem parecidos de uma imagem para a outra.
+    const semente = randomInt(1, 2 ** 31), certos: number[] = [], faltam: number[] = [];
+    for (const [i, descricao] of cenas.entries()) {
+      if (!await this.passarAVez(v)) return null;
+      v.fase = { de: (a * i) / cenas.length, ate: (a * (i + 1)) / cenas.length, nome: `Desenhando a cena ${i + 1} de ${cenas.length}` };
+      this.andou(v, '', 0);
+      try {
+        const caminho = await this.umaCena(v, m.id, m.placaMb, descricao, semente);
+        if (!caminho) return null;
+        v.cenas.push(caminho);
+        certos.push(cortes[i]!);
+      } catch (e) {
+        if (!vivo()) return null;
+        if (!v.cenas.length) throw e;
+        console.error('[historia, cena]', e instanceof ErroFerramenta ? e.message : (e as NodeJS.ErrnoException).code ?? 'erro');
+        faltam.push(i + 1);
+      }
+    }
+    v.t.cenas = v.cenas.length;
+    return {
+      fundos: v.cenas.map((caminho) => ({ caminho })), cortes: certos, voz: { de: a, ate: b }, filme: { de: b, ate: 1 },
+      falta: !faltam.length ? '' : faltam.length === 1 ? `A cena ${faltam[0]} não saiu, e a anterior ficou no lugar dela.` : `As cenas ${faltam.join(', ').replace(/, (\d+)$/, ' e $1')} não saíram, e as anteriores ficaram no lugar delas.`,
+    };
+  }
+  /** Vazio quando a pessoa parou no meio. */
+  private async umaCena(v: Vivo, modelo: ModeloDoEstudioId, placaMb: number, descricao: string, semente: number): Promise<string> {
+    const recusa = recusaDoEstudio('criar', descricao);
+    if (recusa) throw new ErroFerramenta(recusa);
+    const placa = this.maquina.placaMb > 0, obra = join(this.o.pasta(), `obra-${v.t.id}`), p: PedidoDoEstudio = { fazer: 'criar', modelo, titulo: '', descricao, forma: v.p.forma, quantas: 1 };
+    if (placa) await this.o.liberar?.(placaMb).catch(() => undefined);
+    try {
+      await mkdir(obra, { recursive: true });
+      await writeFile(join(obra, 'descricao.txt'), descricao);
+      const comeco = Date.now();
+      await this.rodar(v, argumentosDoEstudio(p, { modelo: (nome) => `../modelos/${nome}`, descricao: 'descricao.txt', previa: 'previa.png', saida: 'pronta.png' }, placa, semente), obra, join(obra, 'previa.png'), p);
+      if (!VIVOS.has(v.t.estado)) return '';
+      this.tempos = { ...this.tempos, [modelo]: Math.max(1, Math.round((Date.now() - comeco) / 1000)) };
+      const caminho = (await this.levar(obra))[0]!;
+      this.o.salvou(caminho);
+      await this.olharGaleria();
+      return caminho;
+    } finally {
+      if (v.t.previa) this.enderecos.delete(v.t.previa);
+      delete v.t.previa;
+      this.o.devolver?.();
+      await rm(obra, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined);
+    }
+  }
+  /** Entre uma cena e outra, o jogo ou a gravação que abriu passa na frente. Falso quando a pessoa parou. */
+  private async passarAVez(v: Vivo): Promise<boolean> {
+    while (!this.o.nuvem && !v.forcar && VIVOS.has(v.t.estado) && await olharPrograma(this.o.pc)) {
+      if (!VIVOS.has(v.t.estado)) return false;
+      if (v.t.estado !== 'esperando') { Object.assign(v.t, { estado: 'esperando', agora: ESPERA_O_PC }); this.o.mudou(); }
+      for (let i = 0; i < 20 && VIVOS.has(v.t.estado) && !v.forcar; i++) await new Promise((ok) => setTimeout(ok, (this.o.esperaDaPlaca ?? 4000) / 5));
+    }
+    if (v.t.estado === 'esperando') v.t.estado = 'rodando';
+    return VIVOS.has(v.t.estado);
+  }
+  /** Dentro de um pedido com várias etapas, o andamento é o do pedido inteiro. */
+  private andou(v: Vivo, agora: string, feito: number): void {
+    const f = v.fase;
+    Object.assign(v.t, f ? { agora: f.nome ?? agora, feito: f.de + (f.ate - f.de) * Math.min(1, feito) } : { agora, feito });
+    this.o.mudou();
+  }
+
   /** As últimas imagens que ele criou, da mais antiga para a mais nova. */
   async ultimasImagens(quantas: number): Promise<string[]> {
     await this.olharGaleria();
     return this.galeria.filter((g) => !g.tipo).slice(0, quantas).reverse().flatMap((g) => this.caminhoDe(g.id) ?? []);
   }
 
-  private rodar(v: Vivo, args: string[], obra: string, previa: string): Promise<void> {
-    const motor = this.motorDe(v.p.modelo as ModeloDoEstudioId)!;
+  private rodar(v: Vivo, args: string[], obra: string, previa: string, p = v.p): Promise<void> {
+    const motor = this.motorDe(p.modelo as ModeloDoEstudioId)!;
     const programa = join(this.o.pasta(), motor.pasta, motor.precisa[0]!);
     const filho = (this.o.abrir ?? ((p, a, pasta) => spawn(p, a, { cwd: pasta, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })))(programa, args, obra);
     v.filho = filho;
     // Abaixo do normal: o resto do computador continua solto enquanto ele desenha.
     if (filho.pid) try { setPriority(filho.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* fica como está */ }
-    const video = modeloDeVideo(v.p.modelo);
-    const som = modeloDeSom(v.p.modelo) ? new LeitorDoSom() : null;
-    const leitor = video ? new LeitorDeAndamento(video.passos, video.barras, 'video') : new LeitorDeAndamento(modeloDeImagem(v.p.modelo)?.passos ?? 0, v.p.quantas, v.p.fazer === 'aumentar' ? 'aumento' : 'imagem');
+    const video = modeloDeVideo(p.modelo);
+    const som = modeloDeSom(p.modelo) ? new LeitorDoSom() : null;
+    const leitor = video ? new LeitorDeAndamento(video.passos, video.barras, 'video') : new LeitorDeAndamento(modeloDeImagem(p.modelo)?.passos ?? 0, p.quantas, p.fazer === 'aumentar' ? 'aumento' : 'imagem');
     let fim = '', olhando = false;
     const olharPrevia = async (): Promise<void> => {
       if (olhando) return;
@@ -487,15 +577,13 @@ export class EstudioDoPc {
       fim = (fim + texto).slice(-6000);
       if (som) { if (som.ler(texto) && v.t.estado === 'rodando') { v.t.agora = som.etapa; this.o.mudou(); } return; }
       if (!leitor.ler(texto) || v.t.estado !== 'rodando') return;
-      v.t.feito = leitor.agora.feito;
-      v.t.agora = leitor.agora.etapa;
-      this.o.mudou();
+      this.andou(v, leitor.agora.etapa, leitor.agora.feito);
       void olharPrevia();
     };
     filho.stdout?.on('data', ouvir);
     filho.stderr?.on('data', ouvir);
     // Este programa não diz quanto falta. Dá para estimar pelo tempo da última vez.
-    const costuma = som ? (this.tempos[v.p.modelo] ?? 0) * v.t.vezes : 0, comecou = Date.now();
+    const costuma = som ? (this.tempos[p.modelo] ?? 0) * v.t.vezes : 0, comecou = Date.now();
     const relogio = costuma > 2 ? setInterval(() => { if (v.t.estado !== 'rodando') return; v.t.feito = Math.min(0.95, (Date.now() - comecou) / 1000 / costuma); this.o.mudou(); }, 1000) : undefined;
     return new Promise<void>((ok, falha) => {
       filho.once('error', (e) => { console.error('[estudio]', (e as NodeJS.ErrnoException).code ?? e.name); falha(new ErroFerramenta('O programa do Estúdio não abriu. Apague o modelo e baixe de novo.')); });
@@ -510,14 +598,13 @@ export class EstudioDoPc {
   private previas: { id: string; dados: Buffer } | null = null;
 
   /** Leva as prontas para a pasta de imagens da pessoa, sem nunca substituir nada. */
-  private async guardar(v: Vivo, obra: string): Promise<string> {
+  private async guardar(v: Vivo, obra: string): Promise<string> { for (const caminho of await this.levar(obra)) this.pronto(v, caminho); return ''; }
+  private async levar(obra: string): Promise<string[]> {
     const prontas = (await readdir(obra)).filter((n) => /^pronta.*\.png$/.test(n)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
     if (!prontas.length) throw new ErroFerramenta('O programa terminou sem entregar a imagem. Tente de novo.');
-    const pasta = await this.o.saida('imagem'), quando = this.agora();
-    for (const n of prontas) {
-      this.pronto(v, await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Imagem', quando, 'png', vez), await readFile(join(obra, n))));
-    }
-    return '';
+    const pasta = await this.o.saida('imagem'), quando = this.agora(), caminhos: string[] = [];
+    for (const n of prontas) caminhos.push(await salvarSemSubstituir(pasta, (vez) => nomeDaCaptura('Imagem', quando, 'png', vez), await readFile(join(obra, n))));
+    return caminhos;
   }
   /** Fica em WAV, sem perda nenhuma: todo editor de vídeo e todo tocador abrem. */
   private async guardarSom(v: Vivo, obra: string): Promise<string> {
@@ -571,7 +658,7 @@ export class EstudioDoPc {
 
   /** Apaga o modelo, se ele não estiver trabalhando. */
   remover(id: ModeloDoEstudioId): boolean {
-    if (this.vivos.some((v) => VIVOS.has(v.t.estado) && v.p.modelo === id)) return false;
+    if (this.vivos.some((v) => VIVOS.has(v.t.estado) && (v.p.modelo === id || v.p.cenas?.modelo === id))) return false;
     this.instaladores[id].remover();
     return true;
   }

@@ -132,7 +132,7 @@ describe('o som', () => {
   });
   it('a legenda segue o áudio, em blocos curtos', () => {
     const longa = 'Esta frase é comprida de propósito, para precisar de mais de um bloco, porque ninguém lê três linhas de uma vez na tela do celular.';
-    const srt = legendaDa({ taxa: 1, pcm: new Int16Array(0), tempos: [{ de: 0, ate: 1.5, quem: 0, texto: 'Oi, gente.' }, { de: 3661.25, ate: 3669, quem: 0, texto: longa }] });
+    const srt = legendaDa({ taxa: 1, pcm: new Int16Array(0), tempos: [{ de: 0, ate: 1.5, quem: 0, texto: 'Oi, gente.', trecho: 0 }, { de: 3661.25, ate: 3669, quem: 0, texto: longa, trecho: 1 }] });
     expect(srt).toMatch(/^1\n00:00:00,000 --> 00:00:01,500\nOi, gente\.\n\n2\n01:01:01,250 --> /);
     expect(srt).toMatch(/--> 01:01:09,000\n/);
     const linhas = srt.split('\n').filter((l) => l && !/^\d+$|-->/.test(l));
