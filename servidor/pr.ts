@@ -152,9 +152,9 @@ export class Pr {
     const onde = `${this.destino.full_name}, ${this.deOutro ? `o projeto original, que é de outra conta e é ${quem}` : quem}`;
     if (this.aberto) return [`O pull request #${this.aberto.number} já está aberto: ${this.aberto.title}`, `Vão só os commits novos da branch ${this.branch}, para ${onde}.`, lista, ...this.avisos, 'O título e a descrição que estão lá não mudam.'].join('\n\n');
     return [
-      this.p.titulo, ...(this.p.corpo ? [this.p.corpo] : []),
-      `Da branch ${this.branch}${this.nova ? ', que eu crio agora,' : ''} para a ${this.base}, em ${onde}.`, lista, ...this.avisos,
-      `${this.p.rascunho ? 'Abre como rascunho. ' : ''}Eu envio a branch e abro o pull request. Juntar com a ${this.base} continua com você.`,
+      `Da branch ${this.branch}${this.nova ? ', que eu crio agora,' : ''} para a ${this.base}, em ${onde}.${this.p.rascunho ? ' Abre como rascunho.' : ''}`, lista, ...this.avisos,
+      // O texto pode ser comprido, e para onde vai não pode ficar escondido embaixo dele.
+      `Título: ${this.p.titulo}`, ...(this.p.corpo ? [this.p.corpo] : []),
     ].join('\n\n');
   }
 

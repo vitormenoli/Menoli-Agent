@@ -52,7 +52,8 @@ describe('abrir um pull request', () => {
   it('mostra tudo antes, e só depois envia a branch e abre', async () => {
     git('switch', '-qc', 'arruma-login'); const sha = commit('login.ts', 'dois\n', 'Arruma o botão'); por('rascunho.txt', 'x\n');
     const pr = await preparar();
-    for (const x of ['Arruma o login', 'O botão **Entrar**', 'Da branch arruma-login para a main, em ana/site, um repositório público: qualquer pessoa', '1 commit, 1 arquivo, +1 -1:', 'Arruma o botão', '1 arquivo ainda está sem commit e fica de fora.']) expect(pr.detalhe).toContain(x);
+    expect(pr.detalhe.startsWith('Da branch arruma-login para a main, em ana/site')).toBe(true);
+    for (const x of ['Título: Arruma o login', 'O botão **Entrar**', 'Da branch arruma-login para a main, em ana/site, um repositório público: qualquer pessoa', '1 commit, 1 arquivo, +1 -1:', 'Arruma o botão', '1 arquivo ainda está sem commit e fica de fora.']) expect(pr.detalhe).toContain(x);
     expect(g(la('ana/site'), 'branch', '--list', 'arruma-login')).toBe(''); expect(criou()).toBeUndefined();
     expect(await pr.abrir()).toEqual({ numero: 7, url: 'https://github.com/ana/site/pull/7', titulo: 'Arruma o login', novo: true });
     expect(g(la('ana/site'), 'rev-parse', 'arruma-login')).toBe(sha);
