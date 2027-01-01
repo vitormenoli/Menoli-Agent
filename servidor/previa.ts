@@ -4,6 +4,8 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, extname, join, sep } from 'node:path';
 import type { Previa } from '../nucleo/previa';
+import type { Miniapp } from '../nucleo/miniapps';
+import { espiaoDoMiniapp } from './miniapps';
 import { guardaSegredo } from './segredo';
 
 const MAX_ABERTAS = 30;
@@ -59,15 +61,17 @@ interface Guardada extends Previa { raiz: string; vigias: Map<string, FSWatcher>
 /** Páginas do disco, mostradas dentro do app em um quadro sem poder nenhum. */
 export class Previas {
   private readonly abertas = new Map<string, Guardada>();
+  /** A última que a janela mostrou: é a "essa página" de quem está olhando para ela. */
+  private vista = '';
 
-  constructor(private readonly mudou: (id: string) => void) {}
+  constructor(private readonly mudou: (id: string) => void, private readonly miniapps?: { de(caminho: string): Miniapp | undefined; guardado(id: string): Record<string, string>; internet(id: string, sim: boolean): void }) {}
 
   /** `caminho` já foi conferido. A mesma página continua com o mesmo endereço. */
   async abrir(caminho: string): Promise<Previa> {
     const real = await realpath(caminho);
     let p = [...this.abertas.values()].find((x) => x.caminho === real);
     if (!p) {
-      p = { id: randomBytes(24).toString('base64url'), nome: basename(real), caminho: real, raiz: dirname(real), internet: false, vigias: new Map() };
+      p = { id: randomBytes(24).toString('base64url'), nome: basename(real), caminho: real, raiz: dirname(real), internet: this.miniapps?.de(real)?.internet === true, vigias: new Map() };
       this.guardar(p);
     }
     return this.dados(p);
@@ -85,14 +89,20 @@ export class Previas {
     this.abertas.set(p.id, p);
     for (const velha of [...this.abertas.keys()].slice(0, -MAX_ABERTAS)) this.fechar(velha);
   }
+  get ultima(): Previa | null { return this.ver(this.vista); }
   ver(id: string): Previa | null { const p = this.abertas.get(id); return p ? this.dados(p) : null; }
-  private dados = ({ id, nome, caminho, internet, endereco }: Guardada): Previa => ({ id, nome, caminho, internet, ...(endereco ? { endereco } : {}) });
+  private dados = ({ id, nome, caminho, internet, endereco }: Guardada): Previa => {
+    const m = caminho ? this.miniapps?.de(caminho) : undefined;
+    return { id, nome, caminho, internet, ...(endereco ? { endereco } : {}), ...(m ? { miniapp: { id: m.id, nome: m.nome, icone: m.icone, ia: m.ia === true } } : {}) };
+  };
 
   /** Só com um clique da pessoa. */
   internet(id: string, sim: boolean): Previa | null {
     const p = this.abertas.get(id);
     if (!p?.raiz) return null;
     p.internet = sim;
+    const m = this.miniapps?.de(p.caminho);
+    if (m) this.miniapps!.internet(m.id, sim);
     return this.dados(p);
   }
 
@@ -115,7 +125,12 @@ export class Previas {
       // A página presa conta como outro site. Quem tem o endereço, que é um segredo sorteado, é só ela.
       'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
     };
-    if (m[2] === '~espiao.js') { res.writeHead(200, { ...cab, 'content-type': TIPOS['.js']! }); res.end(ESPIAO); return true; }
+    if (m[2] === '~espiao.js') {
+      const mini = this.miniapps?.de(p.caminho);
+      res.writeHead(200, { ...cab, 'content-type': TIPOS['.js']! });
+      res.end(mini ? espiaoDoMiniapp(this.miniapps!.guardado(mini.id)) + ESPIAO : ESPIAO);
+      return true;
+    }
     let pedido: string;
     try { pedido = decodeURIComponent(m[2]!); } catch { return false; }
     if (/[\u0000-\u001f\\:]/.test(pedido) || pedido.split('/').some((x) => x.startsWith('.'))) return false;
@@ -129,6 +144,7 @@ export class Previas {
     this.vigiar(p, dirname(real));
     if (ext === '.html' || ext === '.htm') {
       if (e.size > MAX_PAGINA) return false;
+      if (req.method !== 'HEAD') this.vista = p.id;
       const pagina = Buffer.from(comEspiao(await readFile(real, 'utf8'), `/previa/${p.id}/~espiao.js`));
       res.writeHead(200, { ...cab, 'content-type': tipo, 'content-length': pagina.length });
       res.end(req.method === 'HEAD' ? undefined : pagina);

@@ -41,6 +41,7 @@ import type { EstadoDono } from './dono';
 import type { Entrega } from './entregas';
 import type { Etapa } from './etapas';
 import type { Opiniao } from './opinioes';
+import type { Miniapp } from './miniapps';
 import type { Previa } from './previa';
 import type { Diferenca } from './diferenca';
 import type { EstadoSemCensura, ModeloSemCensura } from './semCensura';
@@ -160,6 +161,8 @@ export interface Retrato {
   sozinho?: (Sozinho & { espera?: Espera }) | undefined;
   /** Os painéis e os cadernos, só com o nome. O que tem dentro vem quando a tela pede. */
   paineis: PaineisNaTela;
+  /** Sem isto, este aparelho não mostra miniapps. */
+  miniapps?: Miniapp[];
   /** Em que pé está cada pedido, para a tela Acompanhar. */
   andamento?: EstadoDoAndamento;
   navegador?: ResumoDoNavegador;
@@ -244,6 +247,8 @@ export type DoCliente =
   /** O que tem um nome parecido, para o @ do campo. */
   | { tipo: 'procurar_nomes'; busca: string }
   | { tipo: 'previa'; fazer: 'internet' | 'sem_internet' | 'navegador' | 'pasta'; id: string }
+  /** `ia` e `sem_ia`: a pessoa deixou, ou tirou, as perguntas dele para a IA. `vez` volta na resposta. */
+  | { tipo: 'miniapp'; fazer: 'pasta' | 'ia' | 'sem_ia' | 'guardar' | 'perguntar' | 'avisar'; id: string; texto?: string; vez?: number }
   /** Aprender olhando. Só este clique começa: nenhuma ferramenta e nenhuma frase chegam aqui. */
   | { tipo: 'aprender'; fazer: 'comecar' | 'terminar' | 'descartar' }
   | { tipo: 'aprender'; fazer: 'corrigir'; passos: string[] }
@@ -382,8 +387,9 @@ export type DoServidor =
   | { tipo: 'previa'; id: string; previa: Previa; abrir: boolean }
   | { tipo: 'previa_mudou'; previa: string }
   | { tipo: 'previa_fim' }
+  | { tipo: 'miniapp_resposta'; id: string; vez: number; texto: string; erro?: true }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
   | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }

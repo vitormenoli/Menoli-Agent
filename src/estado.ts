@@ -60,8 +60,10 @@ interface Estado {
   /** A página que está ao lado da conversa. A versão muda quando o arquivo dela muda. */
   previa: Previa | null;
   versaoDaPrevia: number;
+  /** O que a IA disse para o miniapp aberto. */
+  respostaDoMiniapp: Extract<DoServidor, { tipo: 'miniapp_resposta' }> | null;
   /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
-  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'sozinho' | 'navegador';
+  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador';
   /** A tarefa da pessoa com o texto que ele adiantou aberto. */
   adiantoAberto: string;
   /** O painel ou o caderno aberto. Vazio: a lista. */
@@ -142,7 +144,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', falas: [], fontes: {}, fotos: {}, opinioes: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, respostaDoMiniapp: null, acompanhar: '', adiantoAberto: '', painelAberto: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -337,6 +339,7 @@ export function receber(m: DoServidor): void {
     });
     case 'previa_mudou': return mudar((s) => (s.previa?.id === m.previa ? { versaoDaPrevia: s.versaoDaPrevia + 1 } : {}));
     case 'previa_fim': return fecharPrevia();
+    case 'miniapp_resposta': return mudar({ respostaDoMiniapp: m });
     case 'acompanhar': return mudar({ acompanhar: m.ver, ...(m.painel !== undefined ? { painelAberto: m.painel } : {}), atelie: '', previa: null, janela: 'nenhuma' });
     case 'painel': return mudar({ painelVisto: { id: m.id, painel: m.painel } });
     case 'atelie': return mudar((s) => (s.retrato ? { retrato: { ...s.retrato, atelie: m.atelie } } : {}));

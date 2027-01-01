@@ -7,20 +7,19 @@ import type { DoServidor } from '../../nucleo/protocolo';
 import type { Acesso, Lugares } from '../lugares';
 import type { Previas } from '../previa';
 
-export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; criados: (busca: string) => string[]; emitir: (m: DoServidor) => void; /** As portas do próprio Menoli. */ minhas: () => number[]; nuvem?: boolean }): Ferramenta[] {
-  const { previas, lugares } = p;
+/** Acha uma página pelo caminho, pela pasta de trabalho ou pelo que ele já criou. */
+export function acharPaginas({ lugares, criados }: { lugares: Lugares; criados: (busca: string) => string[] }) {
   const aqui = async (c: string, acesso: Acesso): Promise<string | null> => {
     const { caminho, existe } = await lugares.conferir(c, acesso);
     if (!existe) return null;
     if (!(await stat(caminho)).isDirectory()) return caminho;
     return aqui(join(caminho, 'index.html'), acesso);
   };
-  /** Pelo caminho, pela pasta de trabalho ou pelo que ele já criou. */
-  const achar = async (pedido: string, acesso: Acesso, pasta: string | undefined): Promise<string> => {
+  return async (pedido: string, acesso: Acesso, pasta: string | undefined): Promise<string> => {
     const dela = pasta && !isAbsolute(pedido) ? await aqui(join(pasta, pedido || 'index.html'), acesso).catch(() => null) : null;
     if (dela) return dela;
     if (/[\\/]/.test(pedido)) { const c = await aqui(pedido, acesso); if (c) return c; }
-    for (const c of p.criados(pedido)) {
+    for (const c of criados(pedido)) {
       if (!daParaVer(c)) continue;
       const vale = await aqui(c, acesso).catch(() => null);
       if (vale) return vale;
@@ -29,6 +28,10 @@ export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; cri
     if (solto) return solto;
     throw new ErroFerramenta(pedido ? `Não achei a página "${pedido.slice(0, 80)}". Diga o caminho dela.` : 'Ainda não criei nenhuma página que continue no lugar. Diga qual arquivo HTML você quer ver.');
   };
+}
+
+export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; criados: (busca: string) => string[]; emitir: (m: DoServidor) => void; /** As portas do próprio Menoli. */ minhas: () => number[]; nuvem?: boolean }): Ferramenta[] {
+  const { previas } = p, achar = acharPaginas(p);
   return [
     {
       nome: 'mostrar_previa', titulo: 'Ver a página aqui', grupo: 'arquivos', nivel: 'livre', soLeitura: true,

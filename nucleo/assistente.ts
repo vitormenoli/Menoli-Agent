@@ -47,6 +47,7 @@ import { interpretarAdiantar } from './adiantar';
 import { emFolga, interpretarSozinho } from './sozinho';
 import { interpretarCaderno } from './cadernos';
 import { interpretarPainel } from './paineis';
+import { interpretarMiniapp } from './miniapps';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -320,6 +321,8 @@ export class Assistente {
       const { paineis, cadernos } = this.d.deposito.ler(), numeros = interpretarPainel(texto, paineis, cadernos, this.agora()) ?? interpretarCaderno(texto, cadernos);
       if (numeros) return [numeros];
     }
+    const miniapp = this.d.registro.obter('miniapp') ? interpretarMiniapp(texto, this.d.deposito.ler().miniapps) : null;
+    if (miniapp) return [miniapp];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
