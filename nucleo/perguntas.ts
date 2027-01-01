@@ -137,7 +137,7 @@ const ITEM = /^ {0,3}(?:\d{1,2}[.)]|[a-f]\)|[-*•])\s+(\S.*)$/i;
 const ESCOLHER = /\b(?:qual|quais|prefere|preferem|escolh\w+|por onde|(?:o que|como) (?:voce )?(?:quer|prefere|gostaria))\b/;
 
 /** "Me diz qual desses se encaixa, e eu monto." também é uma. */
-const PEDE_ESCOLHA = /\b(?:me )?(?:diz|diga|fala|fale|conta|conte|responde|responda)(?: pra mim| para mim| so)? qua(?:l|is)\b|\bescolh[ae] (?:um|uma|o|a|qual|entre)\b/;
+const PEDE_ESCOLHA = /\b(?:me )?(?:diz|diga|fala|fale|conta|conte|responde|responda)(?: pra mim| para mim| so)? (?:qua(?:l|is)|o que (?:serve|combina|voce prefere))\b|\bescolh[ae] (?:um|uma|o|a|qual|entre)\b/;
 
 /** A IA deste PC não tem a ferramenta de perguntar: ela escreve a lista e termina perguntando. Nulo quando a lista é só parte do texto. */
 export function paraEscolher(texto: string): ParaEscolher | null {

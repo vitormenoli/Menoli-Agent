@@ -10,6 +10,7 @@ describe('a resposta termina em opções para escolher', () => {
     ['a) Pela página\nb) Pelo login\n\nPosso ir nos dois. Por onde eu começo?', ['Pela página', 'Pelo login']],
     ['1. Básico — sai em um dia\n   com uma página só\n2. Completo — sai na sexta\n\n**Qual você prefere?**', ['Básico', 'Completo']],
     ['Por exemplo:\n1. Uma página só\n2. Uma loja, com preço\n\nMe diz qual desses se encaixa, ou descreve com suas palavras, e eu monto.', ['Uma página só', 'Uma loja, com preço']],
+    ['1. Uma página\n2. Uma loja\n\nMe conta o que serve pra você e eu monto.', ['Uma página', 'Uma loja']],
     ['1. Azul\n2. Verde\n3. Outra\n\nQual você prefere?', ['Azul', 'Verde']],
   ])('sim: %s', (texto, nomes) => expect(paraEscolher(texto)).toEqual({ nomes }));
   it('"quais" deixa marcar mais de uma', () => expect(paraEscolher('* Testes\n* `README.md`\n\nQuais partes você quer?')).toEqual({ nomes: ['Testes', 'README.md'], varias: true }));
