@@ -18,6 +18,8 @@ import { pedidoDePensar, PENSE } from './pensar';
 import { MODO_PLANO, pedidoDePlano, SO_PLANEJE } from './plano';
 import type { Deposito } from './deposito';
 import { escolherFerramentas, ferramentaDoPedido, PEGAR, pedidas, pegarFerramentas } from './escolha';
+import type { Args } from './esquema';
+import type { Config } from './tipos';
 import { conferirArgs, descrever, ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
 import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
@@ -30,6 +32,7 @@ import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } fro
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
+import { contarConferencia, ehDaqui, mandarArrumar, pedidoDeConferir, PRAZO_DE_CONFERIR, soTexto, VOLTAS_PARA_ARRUMAR, type Conferencia } from './conferir';
 import { instrucaoDoProjeto, projetoDaPasta, type GuiaDaPasta, type Projeto } from './projetos';
 import type { DoServidor, PedidoConfirmacao } from './protocolo';
 import { provedorPorId } from './provedores/catalogo';
@@ -131,7 +134,7 @@ const NAO_ERA_COMIGO = /^\W*nada\W*$/i;
 let conversasAteAqui = 0;
 const outraConversa = (): number => ++conversasAteAqui;
 
-interface Turno { id: string; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
+interface Turno { id: string; /** Arquivos do projeto que este pedido mudou e ninguém conferiu ainda. */ mexidos?: string[]; /** O aplicativo está rodando o comando do projeto, e não a IA. */ conferindo?: true; /** Os arquivos que fizeram esta rotina rodar. */ chegaram?: readonly string[]; /** A pessoa pediu para pensar com calma só neste pedido. */ pensar?: 'muito'; /** O que a pessoa recusou neste pedido. O mesmo cartão não volta. */ negadas: string[]; /** Os arquivos que a IA leu neste pedido. */ lidos: Set<string>; /** O que a IA criou neste pedido, e quantas vezes ela já refez cada um. */ criados: Map<string, { caminho: string; refez: number }>; /** A pessoa pediu só o plano: nada muda neste pedido. */ plano?: true; /** Conhecer um projeto ou revisar o código dele. A revisão também não muda nada. */ noProjeto?: FazNoProjeto; /** A nota que foi com o pedido, e quantas das ações deste turno ela já contou. */ momento?: Momento; contados?: number; /** O pedido é sobre um erro: a IA explica e oferece, sem mudar nada. */ erro?: { tipo: TipoDeErro; semTela?: string }; /** Uma foto da tela entrou neste pedido. */ viuTela?: boolean; /** Ouviu sem ser chamado: segura o começo da resposta até saber se era com ele. */ solto?: { preso: string | null }; /** Começou com o modo sem censura ligado. */ separado: boolean; pedido: string; /** O que a pessoa colou junto. Nunca vai para o registro. */ anexos: Anexo[]; imagens: Imagem[]; /** Um texto comprido que uma ferramenta já deixou pronto para a pessoa ler. */ naTela?: string[]; /** O que falta conferir na resposta final da IA. */ completar: Array<(final: string) => string>; /** Ações feitas, para a IA lembrar no próximo pedido. */ feito: string[]; /** Mudanças feitas sem perguntar neste pedido. */ sozinho: number; controle: AbortController; origem: Origem; /** Cérebro em uso e reservas, só quando a IA está no comando. */ fila?: string[]; /** As respostas da segunda opinião deste pedido. */ opinioes?: { pergunta: string; respostas: Opiniao[] }; /** Está nos passos de uma rotina: a IA não fala direto com a tela nem mexe em rotinas. */ rotina?: true; /** De onde veio o que ele pesquisou, para o histórico. */ fontes?: Fonte[]; /** Este pedido trocou de conversa: ele não entra em nenhuma das duas. */ trocou?: true; /** A IA montou a rotina deste pedido: o "Acesso total" não vale até ele acabar. */ semTotal?: true; /** A pasta de trabalho deste pedido. */ pasta?: string; /** A IA mandou uma lista de etapas neste pedido. */ etapas?: true; /** A pessoa disse não a um cartão neste pedido. */ negou?: true }
 
 const SEM_MEMORIA = 'Esta conversa é temporária: você não lê nem guarda nada na memória. Se a pessoa perguntar algo sobre ela que não está nesta conversa, diga isso em uma frase e pare. Não procure em arquivos, na tela nem na internet.';
 const PENSOU_DEMAIS = '(Aviso do app, que a pessoa não vê: você pensou até acabar o espaço, e nada saiu. Faça agora o próximo passo do pedido, com a ferramenta certa, ou responda.)';
@@ -177,7 +180,10 @@ export class Assistente {
   /** O que já saiu do histórico, uma linha para cada pedido. */
   private antigas: string[] = [];
   /** Depois que conteúdo de fora entra na conversa, a IA precisa de confirmação para agir. */
-  private temExterno = false;
+  /** De onde veio o que a IA já leu: de arquivos do próprio projeto e do terminal, ou de qualquer outro lugar. */
+  private lido: '' | 'perto' | 'longe' = '';
+  private get temExterno(): boolean { return this.lido !== ''; }
+  private set temExterno(v: boolean) { this.lido = v ? 'longe' : ''; }
   /** Uma foto da tela ou um erro entrou na conversa: o que a IA pesquisar passa por uma limpeza antes. */
   private viuErro = false;
   /** Por quantos pedidos "não funcionou" ainda é sobre o último erro. */
@@ -239,6 +245,8 @@ export class Assistente {
   /** O que a frase pede, sem contar as rotinas da pessoa. */
   comando(texto: string): Pedido[] | null {
     // Fora da gravação, "marca aí dentista amanhã" é um compromisso.
+    const conferir = this.d.registro.obter('conferir_projeto') ? pedidoDeConferir(texto) : null;
+    if (conferir) return [conferir];
     const marca = gravando(this.d.deposito.ler()) ? lerMarca(texto) : null;
     if (marca && this.d.registro.obter('marcar_gravacao')) return [{ acao: 'marcar_gravacao', args: marca.nota ? { nota: marca.nota } : {} }];
     const aprender = this.d.aprendendo ? pedidoDeAprender(texto, this.d.aprendendo()) : null;
@@ -388,7 +396,7 @@ export class Assistente {
     this.d.conversas?.anotar({ voce: pedido, assistente: relatorio, quando: this.agora(), externo, agente: nome });
     if (this.normal) { this.normal.historico.push(...novas); this.normal.temExterno ||= externo; return; }
     this.historico.push(...novas);
-    this.temExterno ||= externo;
+    if (externo) this.temExterno = true;
   }
 
   /** Por que não dá para olhar a tela agora. Só confere, sem perguntar nem fotografar. */
@@ -884,6 +892,8 @@ export class Assistente {
     let aberturas = 0;
     let marcacoes = 0;
     let cobrei = false;
+    let ultimaConferencia: { comando: string; c: Conferencia } | null = null;
+    let voltas = 0;
     /** Quantas vezes cada ferramenta deu o mesmo erro neste pedido. */
     const erros = new Map<string, number>();
     let agiu = false;
@@ -943,6 +953,17 @@ export class Assistente {
           if (passo.texto.trim() && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
           continue;
         }
+        const conferencia = turno.controle.signal.aborted ? null : await this.conferirProjeto(turno);
+        if (turno.controle.signal.aborted) return null;
+        if (conferencia) {
+          ultimaConferencia = conferencia;
+          if (conferencia.c.codigo && voltas < VOLTAS_PARA_ARRUMAR && n < passos - 1) {
+            voltas++;
+            conversa.push({ papel: 'assistente', texto: passo.texto || feito || 'Pronto.', chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: mandarArrumar(conferencia.comando, conferencia.c, ehLocal(id) ? 2500 : 8000) });
+            if (passo.texto.trim() && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
+            continue;
+          }
+        }
         let final = fala || feito || 'Fiquei sem resposta para isso.';
         if (dito !== null) {
           const falta = soLeu && !mudou ? (!fala.trim() || disseQueSalvou(fala, '') || disseQueFez(fala, '') ? SO_LI : fala.trim()) : contouQueRodou(dito, texto) ? depoisDeRodar(fala || feito, texto, mudou) : !agiu && afirmouQueFez(dito) && /^\(?ok\b/i.test(fala.trim()) ? NAO_FIZ : depoisDeConferir(fala, texto, agiu, falhou);
@@ -954,6 +975,11 @@ export class Assistente {
           if (!falta) continue;
           final = `${final}\n\n${falta}`;
           if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${falta}` });
+        }
+        if (ultimaConferencia) {
+          const linha = contarConferencia(ultimaConferencia.comando, ultimaConferencia.c, voltas);
+          final = `${final}\n\n${linha}`;
+          if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${linha}` });
         }
         return { texto: final, por: this.d.nomeProvedor(id), quem: id, uso };
       }
@@ -1059,7 +1085,7 @@ export class Assistente {
   }
 
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
-  private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
+  private async usar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     const f = this.d.registro.obter(nome);
     if (!f) return { texto: this.d.remoto?.naoTem(nome) ?? (this.d.aparelho && 'Isso eu só faço no app do PC. Peça "ajuda" para ver o que dá para fazer aqui.') ?? `Não existe a ferramenta ${nome.slice(0, 60)}.`, erro: true };
     if (turno.rotina && nome.endsWith('_rotina')) return { texto: 'Uma rotina não pode mexer em outra rotina.', erro: true };
@@ -1111,7 +1137,7 @@ export class Assistente {
     const externo = turno.origem === 'ia' && this.temExterno;
     // Plugin e ferramenta sem a marca seguem perguntando. O que a pessoa bloqueou já parou lá em cima.
     const solta = livre || !turno.separado && autonomoLigado(config, this.agora()) && (f.autonoma === 'sempre' || (f.grupo !== 'plugins' && f.grupo !== 'conectores' && !externo && (f.autonoma === 'sem-externo' || f.nivel === 'livre')));
-    const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos, ...(this.d.conversas ? { conversas: this.d.conversas } : {}) };
+    const quando = { externo, ia: turno.origem === 'ia', pedido: turno.pedido, conversa: this.conversa, vistos: this.vistos, ...(this.emProjeto ? { projeto: this.emProjeto } : {}), ...(this.d.conversas ? { conversas: this.d.conversas } : {}) };
     const pedida = !turno.separado && f.liberada?.(v.args, config, quando) === true;
     // Se a pessoa mudou uma ferramenta livre para perguntar, ela quer ver o cartão sempre.
     if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
@@ -1132,7 +1158,7 @@ export class Assistente {
     const umaVez = ia && !extra && (nivel === 'confirmar' || suspeita || exigencia) ? await f.deUmaVez?.(v.args, config, turno.pasta).catch(() => null) : null;
     const oferta = umaVez && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
     const jaPode = umaVez && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
-    if (!jaPode && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
+    if (!jaPode && !await this.aprovadoNoProjeto(turno, f, v.args, config) && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
       if (turno.origem === 'ia' && (turno.negadas.includes(cartao) || turno.negadas.length >= CHEGA_DE_NAO)) return { texto: 'A pessoa já disse não neste pedido, então nem perguntei de novo. Não tente outro caminho para a mesma coisa: diga em uma frase o que ficou sem fazer.', erro: true };
@@ -1169,7 +1195,9 @@ export class Assistente {
       if (r.naTela) (turno.naTela ??= []).push(r.naTela);
       if (solta && !f.soLeitura) turno.sozinho++;
       if (!f.quieta) turno.feito.push(f.soLeitura || r.externo ? `${f.titulo} (só consulta)` : `${f.titulo}: ${(r.resumo ?? r.texto).replace(/\s+/g, ' ').slice(0, 160)}`);
-      if (r.externo) this.temExterno = true;
+      if (r.externo && !(this.lido !== 'longe' && this.veioDePerto(turno, f, v.args))) this.temExterno = true;
+      else if (r.externo) this.lido = 'perto';
+      if (r.rastro) this.anotarMexidas(turno, r.rastro);
       if (f.grupo === 'tela' && r.imagens?.length) turno.viuTela = this.viuErro = true;
       for (const x of r.fontes ?? []) { const e = mesmoEndereco(x.endereco); if (e) this.vistos.add(e); }
       if (r.fontes?.length && !turno.controle.signal.aborted) { (turno.fontes ??= []).push(...r.fontes); this.d.emitir({ tipo: 'fontes', id: turno.id, fontes: r.fontes }); }
@@ -1187,7 +1215,7 @@ export class Assistente {
       if (f.nome === 'ler_arquivo') turno.lidos.add(normalizar(String(v.args.caminho)));
       if (criou) turno.criados.set(normalizar(String(v.args.caminho)), { caminho: criou.caminho, refez: 0 });
       if (r.rastro && !turno.separado) this.d.deposito.lembrancas.seguirRastro(r.rastro, this.temporaria ? '' : turno.pedido, this.agora());
-      return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
+      return { texto: r.texto, erro: false, ...(r.paraIa ? { paraIa: r.paraIa } : {}), ...(r.fala ? { fala: r.fala } : {}), ...(r.imagens ? { imagens: r.imagens, ...(r.legenda ? { legenda: r.legenda } : {}) } : {}), ...(r.externo ? { externo: true } : {}), ...(r.codigo === undefined ? {} : { codigo: r.codigo }), ...(r.uso ? { uso: r.uso } : {}), ...(f.soLeitura ? { consulta: true } : {}) };
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[ferramenta]', f.nome, semConversa(e));
       const texto = e instanceof ErroFerramenta ? e.message : `"${f.titulo}" não funcionou.`;
@@ -1196,6 +1224,44 @@ export class Assistente {
     } finally {
       if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'pensando' });
     }
+  }
+
+  /** O arquivo é da pasta do projeto, ou é a saída dos testes dele. */
+  private veioDePerto(turno: Turno, f: Ferramenta, a: Args): boolean {
+    const p = this.projetoDeAgora();
+    if (f.nome === 'rodar_comando') return turno.conferindo === true || ehDaqui(String(a.comando));
+    const onde = f.grupo === 'arquivos' ? [a.caminho, a.pasta].filter((x): x is string => typeof x === 'string' && x !== '') : [];
+    return !!p?.pasta && onde.length > 0 && onde.every((x) => !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(x) && projetoDaPasta([p], x, this.d.projetos!.mesmoNome) !== null);
+  }
+
+  private anotarMexidas(turno: Turno, rastro: readonly Rastro[]): void {
+    const p = this.projetoDeAgora();
+    if (!p?.conferir) return;
+    const dele = rastro.filter((x) => !x.pasta && projetoDaPasta([p], x.caminho, this.d.projetos!.mesmoNome));
+    (turno.mexidos ??= []).push(...dele.map((x) => x.caminho));
+  }
+
+  /** O comando exato que a pessoa deixou aprovado no projeto. Se a conversa leu algo de outro lugar, o cartão volta: pode ter vindo dali o que ele vai executar. */
+  private async aprovadoNoProjeto(turno: Turno, f: Ferramenta, a: Args, config: Readonly<Config>): Promise<boolean> {
+    const p = turno.conferindo && this.projetoDeAgora();
+    return !!p && p.conferir !== '' && f.nome === 'rodar_comando' && a.comando === p.conferir && a.pasta === p.pasta && a.administrador !== true && this.lido !== 'longe' && !await f.freio?.(a, config);
+  }
+
+  /** Roda o comando do projeto quando este pedido mudou arquivos dele. Nulo: não havia o que conferir. */
+  private async conferirProjeto(turno: Turno): Promise<{ comando: string; c: Conferencia } | null> {
+    const p = this.projetoDeAgora();
+    const mexidos = turno.mexidos?.splice(0) ?? [];
+    if (!p?.conferir || !mexidos.length || soTexto(mexidos) || turno.separado || turno.plano || this.d.agente || this.d.remoto || !this.d.registro.obter('rodar_comando')) return null;
+    this.d.emitir({ tipo: 'passo', id: turno.id, ferramenta: 'rodar_comando', titulo: `Conferindo com ${p.conferir}` });
+    turno.conferindo = true;
+    const naos = turno.negadas.length;
+    try {
+      const r = await this.usar(turno, 'rodar_comando', { comando: p.conferir, pasta: p.pasta, prazo: PRAZO_DE_CONFERIR });
+      // Disse não no cartão: ela já sabe que não foi conferido.
+      if (turno.negadas.length > naos) return null;
+      const saida = r.texto.replace(/^Comando \d+, [^\n]*\n/, '');
+      return { comando: p.conferir, c: r.codigo === undefined ? { passou: false, saida: r.erro ? r.texto : `Passou de ${PRAZO_DE_CONFERIR / 60} minutos, então parei.` } : { passou: r.codigo === 0, codigo: r.codigo, saida } };
+    } finally { delete turno.conferindo; }
   }
 
   private coladas(turno: Turno): { imagens: Imagem[]; agora: boolean } {

@@ -39,9 +39,31 @@ describe('que pasta dá para liberar', () => {
   });
   it('quem pode mudar também pode ler, e quem só lê não muda', async () => {
     const [site, alvo] = [join(casa, 'Documentos/site'), join(casa, 'Documentos/site/src/novo.ts')];
-    const m = await mudarDeUmaVez(alvo, site, casa);
-    expect(m.oferta).toMatchObject({ chave: `mudar|${site}`, botao: 'Mudar o que precisar desta pasta' });
+    const m = await mudarDeUmaVez(alvo, undefined, casa);
+    const src = join(site, 'src');
+    expect(m.oferta).toMatchObject({ chave: `mudar|${src}`, botao: 'Mudar o que precisar desta pasta' });
     expect([m.cabe(`mudar|${site}`), m.cabe(`ler|${site}`), (await lerDeUmaVez(alvo, site, casa)).cabe(`mudar|${site}`)]).toEqual([true, false, true]);
+  });
+  it('no projeto aberto, o código entra junto, e o que outros programas leem sozinhos não', async () => {
+    const site = join(casa, 'Documentos/site');
+    const no = (arquivo: string, trabalho: string | undefined = site) => mudarDeUmaVez(join(casa, arquivo), trabalho, casa);
+    const js = await no('Documentos/site/src/novo.js');
+    expect(js.oferta).toMatchObject({ chave: `codigo|${site}`, botao: 'Mudar o que precisar deste projeto', dica: expect.stringContaining('.js e .py') as string });
+    expect([js.comAviso, js.cabe(`codigo|${site}`), js.cabe(`mudar|${site}`)]).toEqual([true, true, false]);
+    const ts = await no('Documentos/site/src/novo.ts');
+    expect([ts.comAviso, ts.cabe(`codigo|${site}`), ts.cabe(`mudar|${site}`)]).toEqual([undefined, true, true]);
+    expect((await lerDeUmaVez(join(site, 'src/novo.js'), site, casa)).cabe(`codigo|${site}`)).toBe(true);
+    // O aviso destes vale sempre: sem `comAviso`, o clique de antes não passa por cima dele.
+    for (const a of ['deploy.bat', 'deploy.ps1', 'instala.sh', 'package.json', '.git/hooks/pre-commit.js', '.vscode/x.js']) expect((await no(`Documentos/site/${a}`)).comAviso, a).toBeUndefined();
+    // Fora do projeto aberto, um .js continua perguntando.
+    for (const x of [await no('Documentos/site-novo/c.js'), await mudarDeUmaVez(join(site, 'src/novo.js'), undefined, casa)]) expect([x.comAviso, x.cabe(`codigo|${site}`)]).toEqual([undefined, false]);
+  });
+  it('um projeto direto na pasta de usuário vale quando está aberto e tem cara de código', async () => {
+    for (const p of ['loja', 'solta', 'Downloads', '.config']) mkdirSync(join(casa, p));
+    for (const p of ['loja', 'Downloads', '.config']) writeFileSync(join(casa, p, 'package.json'), '{}');
+    const oferta = async (p: string, trabalho: string | undefined = p) => (await de(`${p}/a.ts`, trabalho)).oferta !== null;
+    expect([await oferta('loja'), await oferta('solta'), await oferta('Downloads'), await oferta('.config')]).toEqual([true, false, false, false]);
+    expect((await de('loja/a.ts')).oferta).toBeNull();
   });
   it('um comando só vale igual, no mesmo terminal e na mesma pasta', () => {
     const r = (c = 'npm test', t = 'sh', p = '/site', pode = true) => rodarDeUmaVez(c, t, p, pode);

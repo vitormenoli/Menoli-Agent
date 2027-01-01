@@ -6,7 +6,7 @@ import { Campo, Chave } from './Pecas';
 
 /** Vazio no `id`: ainda não existe. */
 export type EmEdicao = ProjetoNovo & { id: string };
-const NOVO: EmEdicao = { id: '', nome: '', instrucoes: '', pasta: '', seguirGuia: false };
+const NOVO: EmEdicao = { id: '', nome: '', instrucoes: '', pasta: '', seguirGuia: false, conferir: '' };
 const nomeDaPasta = (p: string): string => p.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) || p;
 
 /** A parte de cima da lista de conversas: os projetos, ou o que está aberto. */
@@ -42,8 +42,8 @@ export function FichaDoProjeto({ projeto, aoFechar }: { projeto: EmEdicao; aoFec
   useEffect(() => { if (!pasta) return; const t = setTimeout(() => enviar({ tipo: 'projeto', fazer: 'olhar', pasta }), 400); return () => clearTimeout(t); }, [pasta]);
   const vista = pasta && olhada?.pasta === pasta ? olhada : null;
   const salvar = () => {
-    const { id, nome, instrucoes, seguirGuia } = p;
-    enviar({ tipo: 'projeto', fazer: 'salvar', ...(id ? { id } : {}), projeto: { nome, instrucoes, pasta, seguirGuia: seguirGuia && vista?.guia !== null } });
+    const { id, nome, instrucoes, seguirGuia, conferir } = p;
+    enviar({ tipo: 'projeto', fazer: 'salvar', ...(id ? { id } : {}), projeto: { nome, instrucoes, pasta, seguirGuia: seguirGuia && vista?.guia !== null, conferir: pasta ? conferir.trim() : '' } });
     aoFechar();
   };
   return (
@@ -53,8 +53,12 @@ export function FichaDoProjeto({ projeto, aoFechar }: { projeto: EmEdicao; aoFec
       <Campo nome="Nome"><input autoFocus={!p.id} value={p.nome} maxLength={60} onChange={(e) => mudar({ nome: e.target.value })} /></Campo>
       <Campo nome="Instruções" dica="O que eu preciso saber e como devo trabalhar nele. Pode deixar vazio."><textarea rows={7} value={p.instrucoes} maxLength={MAX_INSTRUCOES_DO_PROJETO} onChange={(e) => mudar({ instrucoes: e.target.value })} /></Campo>
       {!noCelular && <Campo nome="Pasta" dica={vista && !vista.existe ? 'Não achei esta pasta, ou ela é do sistema.' : `O caminho completo. ${tudoLiberado ? 'Trabalho nela quando você pede arquivos e comandos.' : 'Salvar libera os arquivos dela para mim.'}`}>
-        <input value={p.pasta} maxLength={1000} spellCheck={false} aria-invalid={vista?.existe === false} onChange={(e) => mudar({ pasta: e.target.value, seguirGuia: false })} />
+        <input value={p.pasta} maxLength={1000} spellCheck={false} aria-invalid={vista?.existe === false} onChange={(e) => mudar({ pasta: e.target.value, seguirGuia: false, conferir: '' })} />
       </Campo>}
+      {!noCelular && pasta !== '' && vista?.existe !== false && <Campo nome="Conferir depois de mexer" dica={p.conferir.trim() ? 'Quando eu mudar arquivos daqui, rodo este comando no fim, sem perguntar, e arrumo o que quebrar. Ele executa o que estiver na pasta, até o que acabei de escrever.' : 'O comando que testa o projeto. Vazio, eu não confiro.'}>
+        <input value={p.conferir} maxLength={300} spellCheck={false} autoCapitalize="off" placeholder={vista?.sugestao} onChange={(e) => mudar({ conferir: e.target.value })} />
+      </Campo>}
+      {vista?.sugestao && !p.conferir.trim() && <p className="sugestao"><button type="button" onClick={() => mudar({ conferir: vista.sugestao })}>Usar {vista.sugestao}</button></p>}
       {vista?.guia && <>
         <Chave nome={`Seguir o ${vista.guia.arquivo} da pasta`} dica="Ligue só se você confia em quem escreveu. Ele diz como trabalhar, e não libera nenhuma permissão." ligada={p.seguirGuia} aoMudar={(v) => mudar({ seguirGuia: v })} />
         <details><summary>Ver o que ele diz</summary><pre>{vista.guia.texto}</pre></details>
