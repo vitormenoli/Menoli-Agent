@@ -27,6 +27,11 @@ describe('as opções que a IA manda', () => {
     expect(nomes('Azul\nazul\nOutra\nOutra opção\nVocê decide\nVerde')).toEqual(['Azul', 'Verde']);
     expect(nomes('a1\na2\na3\na4\na5\na6\na7\na8')).toHaveLength(6);
   });
+  it('a pergunta repetida na primeira linha não vira opção', () => {
+    expect(nomes('Quando vai ser a festa?\nEste mês\nNo próximo mês')).toEqual(['Este mês', 'No próximo mês']);
+    expect(nomes('Com login?\nSem login?\nTanto faz?')).toHaveLength(3);
+    expect(nomes('Uma loja\nUm blog\nQualquer outra coisa que você imaginar')).toEqual(['Uma loja', 'Um blog']);
+  });
   it('um endereço não é partido nos dois-pontos', () => expect(nomes('https://a.com/x\nhttp://localhost:3000')).toEqual(['https://a.com/x', 'http://localhost:3000']));
   it('a pergunta vira título e fala', () => {
     expect(semInterrogacao('  Qual  cor ? ')).toBe('Qual cor');
@@ -101,6 +106,26 @@ describe('no meio de um pedido', () => {
     roda = () => ({ texto: 'Verde, como você pediu.', chamadas: [] });
     await a.falar('2', 'qual cor ficou?');
     expect(JSON.stringify(pedidos.at(-1)!.mensagens)).toContain('ela respondeu Verde');
+  });
+
+  const LISTA = 'Tenho duas ideias:\n1. Azul\n2. Verde\n\nQual você prefere?';
+  it('a resposta que termina em opções leva os botões, e a IA deste PC sabe disso', async () => {
+    roda = () => ({ texto: LISTA, chamadas: [] });
+    await criar().falar('1', 'faz um site');
+    expect(resposta()).toMatchObject({ texto: LISTA, escolher: { nomes: ['Azul', 'Verde'] } });
+    expect(pedidos[0]!.sistema).toContain('no fim "Qual você prefere?"');
+    deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro: 'openai' }); });
+    await criar().falar('2', 'faz um site');
+    expect(pedidos.at(-1)!.sistema).not.toContain('Qual você prefere?');
+  });
+  it('se já perguntou com o cartão neste pedido, a resposta não leva botões', async () => {
+    roda = (n) => (n === 1 ? perguntar() : { texto: LISTA, chamadas: [] });
+    const a = criar();
+    const fim = a.falar('1', 'faz um site');
+    a.confirmar((await cartao()).id, true, false, { marcadas: [1] });
+    await fim;
+    expect(resposta()).toMatchObject({ texto: LISTA });
+    expect(resposta()).not.toHaveProperty('escolher');
   });
 
   it('falando ou escrevendo, a frase é a resposta e não um pedido novo', async () => {

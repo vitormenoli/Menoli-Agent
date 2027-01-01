@@ -33,7 +33,7 @@ import { soAPasta } from './captura';
 import { pedeOOutro } from './monitores';
 import { instrucoes } from './instrucoes';
 import { avisoDeAgente, paraAIa, somarUso, type ConversaGuardada, type Conversas } from './conversas';
-import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, PERGUNTAR, resumoDaEscolha, semInterrogacao, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
+import { escolhaDada, lerEscolha, MAX_PERGUNTAS, opcoesEmLinhas, paraEscolher, PERGUNTAR, resumoDaEscolha, semInterrogacao, TERMINE_COM_OPCOES, type Escolha, type Pergunta, type RespostaDada } from './perguntas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
@@ -907,7 +907,9 @@ export class Assistente {
     if (turno.controle.signal.aborted) return;
     // Um minuto depois de terminar de falar, contando uns 14 caracteres por segundo.
     this.falandoAte = this.agora().getTime() + 60_000 + (texto.length / 14) * 1000;
-    this.d.emitir({ tipo: 'resposta', id: turno.id, texto, ...extra, ...(turno.plano && turno.origem === 'ia' && !extra.erro && (turno.noProjeto !== 'revisar' || temOQueCorrigir(texto)) ? { plano: turno.noProjeto === 'revisar' ? 'revisao' as const : true as const } : {}) });
+    // Se ele já perguntou com o cartão neste pedido, outra rodada de botões confunde.
+    const escolher = turno.origem === 'ia' && !extra.erro && !turno.plano && !turno.perguntas && this.temQuemResponda(turno) ? paraEscolher(texto) : null;
+    this.d.emitir({ tipo: 'resposta', id: turno.id, texto, ...extra, ...(escolher ? { escolher } : {}), ...(turno.plano && turno.origem === 'ia' && !extra.erro && (turno.noProjeto !== 'revisar' || temOQueCorrigir(texto)) ? { plano: turno.noProjeto === 'revisar' ? 'revisao' as const : true as const } : {}) });
   }
 
   private avisar(titulo: string, texto: string, tom: 'info' | 'ok' | 'erro', falar = false): void {
@@ -967,7 +969,9 @@ export class Assistente {
     const config = this.d.deposito.ler().config;
     const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)) && (turno.noProjeto !== 'commit' || soOlha(f) || f.nome === 'gravar_commit') && (f.nome !== PERGUNTAR || this.temQuemResponda(turno)));
     const projeto = turno.separado ? null : this.projetoDeAgora();
-    const extras = (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    // A ferramenta de perguntar quase não cabe na IA deste PC. Assim ela termina com uma lista, e a tela mostra os botões.
+    const comLista = provedorPorId(config.cerebro)?.grupo === 'local' && !turno.separado && !turno.plano && this.temQuemResponda(turno);
+    const extras = (comLista ? `\n${TERMINE_COM_OPCOES}` : '') + (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const pensar = turno.pensar ?? config.pensar;
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
     return { config, ferramentas, extras, pensar, sistema };
