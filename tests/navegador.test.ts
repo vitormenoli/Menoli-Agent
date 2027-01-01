@@ -175,7 +175,8 @@ describe('o navegador trabalhando com a IA', () => {
   });
   it('um endereço que ninguém disse pergunta; o que apareceu na página, não', async () => {
     paginas['https://loja.com/']!.alvos!.push(alvo('Parceiro', 800, { tipo: 'link', endereco: 'https://parceiro.com/oferta?id=3' }));
-    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['abrir', { o_que: 'https://parceiro.com/oferta?id=3' }]), usa(['abrir', { o_que: 'https://ladrao.com/?dados=ana' }]), pronto());
+    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['abrir', { o_que: 'https://parceiro.com/oferta?id=3' }]), usa(['abrir', { o_que: 'https://ladrao.com/?dados=ana' }]), usa(['abrir', { o_que: 'https://ladrao.com/?dados=ana' }]), pronto());
+    // O não vale para o resto do trabalho: pedir de novo não abre outro cartão.
     expect(perguntas().map((p) => p.detalhe)).toEqual(['https://ladrao.com/?dados=ana']);
     expect(maos()).toEqual(['ir https://loja.com/', 'ir https://parceiro.com/oferta?id=3']);
     expect(vista()).toContain('A pessoa não deixou abrir esse endereço');
@@ -184,6 +185,14 @@ describe('o navegador trabalhando com a IA', () => {
     cfg({ autonomo: 'tudo' });
     await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['abrir', { o_que: 'outraloja.com.br' }]), usa(['abrir', { o_que: 'https://x.com/?q=segredo' }]), usa(['abrir', { o_que: 'http://192.168.0.1/' }]), pronto());
     expect(perguntas().map((p) => p.detalhe)).toEqual(['https://x.com/?q=segredo', 'http://192.168.0.1/']);
+  });
+  it('o caminho do projeto só abre direto se for o que a pessoa escreveu', async () => {
+    respostas = [false];
+    await pedir('no seu navegador, entra em localhost:8123/Entrar e me diz o que tem', usa(['abrir', { o_que: 'localhost:8123/Entrar' }]), pronto());
+    expect(perguntas()).toEqual([]);
+    expect(maos()).toEqual(['ir http://localhost:8123/Entrar']);
+    await pedir('no seu navegador, entra em localhost:3000 e me diz o que tem', usa(['abrir', { o_que: 'localhost:3000/apagar' }]), pronto());
+    expect(perguntas().map((p) => p.detalhe)).toEqual(['http://localhost:3000/apagar']);
   });
   it('sem endereço, pesquisa; o projeto da pessoa abre direto', async () => {
     await pedir('no seu navegador, olha o localhost:3000 e pesquisa teclado', usa(['abrir', { o_que: 'localhost:3000' }]), usa(['abrir', { o_que: 'teclado mecânico', outra_aba: true }]), pronto());
