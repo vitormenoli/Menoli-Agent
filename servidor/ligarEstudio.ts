@@ -8,9 +8,11 @@ import { ferramentasDoEstudio, type Atelie, type Partida } from '../nucleo/ferra
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../nucleo/ferramentas/registro';
 import { ferramentaDeSom } from '../nucleo/ferramentas/som';
 import { contarCortes, ferramentaDeCortes, quantosCortes } from '../nucleo/ferramentas/cortes';
+import { ferramentaDeConversao } from '../nucleo/ferramentas/conversao';
 import { contarFala, ferramentaDeFala, ficouPronto, tituloDaFala } from '../nucleo/ferramentas/fala';
 import { acharPeloAssunto, escreverTextos, IDIOMAS, lerFazer, MAX_IDIOMAS, traduzirLinhas, type PedidoDeFala } from '../nucleo/falado';
 import { escreverNotas } from '../nucleo/notas';
+import { ALTURAS, contarConvertido, lerTamanho, montarConversao, tituloDaConversao, ErroDeConversao, type PedidoDeConversao } from '../nucleo/conversao';
 import { acharMomentos, frasesDe, lerHora, lerQuadro, CORTES_DE_COSTUME, MAX_CORTES, MAX_TRECHO_S, type PedidoDeCortes } from '../nucleo/cortes';
 import { pedacoPara } from '../nucleo/reuniao';
 import { ehSom, VIDEOS, type Foto } from '../nucleo/midia';
@@ -39,7 +41,7 @@ export interface PartesDoEstudio {
   saida: OpcoesDoEstudio['saida'];
   pc: OpcoesDoEstudio['pc'];
   nuvem: boolean;
-  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar' | 'misturar' | 'escutar' | 'recortar'>;
+  midia: Pick<MidiaDoPc, 'achar' | 'editar' | 'emMp4' | 'filmar' | 'misturar' | 'escutar' | 'recortar' | 'converter'>;
   videos: VideosDoPc;
   /** A escuta do PC já foi baixada. */
   temEscuta(): boolean;
@@ -90,7 +92,7 @@ export class Estudio {
     const comIa = <T>(fazer: (ia: Provedor, max: number) => Promise<T>): Promise<T> | null => { const ia = o.ia(); return ia && fazer(ia, pedacoPara(o.iaDeFora())); };
     this.trabalho = new EstudioDoPc({
       pasta: () => o.config().atelie.pasta || join(o.pastaDados, 'estudio'), saida: o.saida, mudou: () => this.mostrar(), salvou: (c, mini) => this.salvou(c, mini), descartar: (c) => o.lixeira([c]), emMp4: (avi, sinal) => o.midia.emMp4(avi, sinal), filmar: (p, sinal, andou) => o.midia.filmar(p, sinal, andou), misturar: (p, bytes, sinal) => o.midia.misturar(p, bytes, sinal), musicas: () => o.musicas.listar(DA_PESSOA), sozinho: (t, c, cenas) => void this.contarSozinho(t, c, cenas),
-      escutar: escutas.ouvir, ouvidos: () => escutas.quantas(), recortar: (c, r, sinal, andou) => o.midia.recortar(c, r, sinal, andou), temEscuta: () => o.temEscuta(), videos: () => o.videos.listar(DA_PESSOA),
+      escutar: escutas.ouvir, ouvidos: () => escutas.quantas(), recortar: (c, r, sinal, andou) => o.midia.recortar(c, r, sinal, andou), converter: (c, p, destino, sinal, andou) => o.midia.converter(c, p, destino, sinal, andou), temEscuta: () => o.temEscuta(), videos: () => o.videos.listar(DA_PESSOA),
       acharMomentos: async (frases, quantos, assunto, sinal, andou) => comIa((ia, max) => acharMomentos(ia, frases, { quantos, assunto, max }, sinal, andou)),
       daFala: {
         notas: (frases, sinal, andou) => comIa((ia, max) => escreverNotas(ia, frases, max, sinal, andou)),
@@ -108,7 +110,7 @@ export class Estudio {
       mostrar: (ver) => { void e.olhar(); o.emitir({ tipo: 'abrir_atelie', ver }); }, pararTudo: () => e.pararTudo(), semIa: () => o.ia() === null,
     };
     const dosVideos = { temEscuta: () => o.temEscuta(), achar: async (dito: string, som = false) => { const caminho = await o.videos.achar(dito, o.config(), som); return { caminho, nome: basename(caminho) }; } };
-    this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para), ferramentaDeCortes(para, dosVideos), ferramentaDeFala(para, {
+    this.ferramentas = [...ferramentasDoEstudio(para), ferramentaDeSom(para), ferramentaDeCortes(para, dosVideos), ferramentaDeConversao(para, dosVideos), ferramentaDeFala(para, {
       ...dosVideos, frases: async (c) => { const g = await escutas.guardada(c); return g && frasesDe(g.palavras); },
       async *todas() { for await (const g of escutas.todas()) if (await o.videos.pode(g.caminho, o.config())) yield { nome: basename(g.caminho), frases: frasesDe(g.palavras) }; },
       peloAssunto: async (frases, procura, sinal) => comIa((ia, max) => acharPeloAssunto(ia, frases, procura, max, sinal)),
@@ -188,8 +190,8 @@ export class Estudio {
 
   private async foto(caminho: string): Promise<Foto | null> {
     const mini = this.minis.get(caminho);
-    if (mini) return { nome: basename(caminho), mini, abrir: true, video: true };
-    if (/\.wav$/i.test(caminho)) return { nome: basename(caminho), mini: '', abrir: true, som: this.trabalho.enderecoDe(caminho) };
+    if (mini) return { nome: basename(caminho), mini, abrir: true, ...(/\.gif$/i.test(caminho) ? {} : { video: true as const }) };
+    if (ehSom(caminho)) return { nome: basename(caminho), mini: '', abrir: true, som: this.trabalho.enderecoDe(caminho) };
     if (!/\.(?:png|jpe?g|webp)$/i.test(caminho)) return null;
     const { visto } = await this.o.midia.editar(caminho, { mudancas: [], formato: 'jpg' }, AbortSignal.timeout(15_000));
     const pequena = visto.imagens[1] ?? visto.imagens[0];
@@ -202,6 +204,7 @@ export class Estudio {
     this.o.lembrar(t, [...caminhos, ...cenas]);
     if (t.cortes?.length) return this.contarOsCortes(t, caminhos);
     if (t.fala) return this.contarAFala(t);
+    if (t.convertido) return this.contarAConversao(t, caminhos);
     const um = caminhos.length === 1, n = cenas.length, desenhei = n ? ` ${n === 1 ? 'A cena que eu desenhei também ficou' : `As ${n} cenas que eu desenhei também ficaram`} em Imagens.` : '', fim = t.agora ? ` ${t.agora}` : '', ficou = `${oQueE(oQueSai(t))} ficou ${ehFeminino(oQueSai(t)) ? 'pronta' : 'pronto'}`;
     const pronta = um ? `${ficou}. Está na pasta Menoli, dentro de ${ONDE_FICA[tipoDo(oQueSai(t))]}.${desenhei}${fim}` : 'As imagens ficaram prontas. Estão na pasta Menoli, dentro de Imagens.';
     if (t.daTela) return this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: pronta, falar: false, tom: 'ok' });
@@ -236,6 +239,13 @@ export class Estudio {
     const fala = t.fala!, pronto = ficouPronto(fala);
     if (!t.daTela) this.o.emitir({ tipo: 'resposta', id: t.id, texto: [pronto, contarFala(fala), t.agora].filter(Boolean).join('\n\n'), fala: ' ' });
     this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: `${pronto}.${t.agora ? ` ${t.agora}` : ''}`, falar: !t.daTela, tom: 'ok' });
+  }
+
+  private async contarAConversao(t: TrabalhoDoEstudio, caminhos: string[]): Promise<void> {
+    const texto = contarConvertido(t.convertido!), fotos = t.daTela ? [] : (await Promise.all(caminhos.map((c) => this.foto(c).catch(() => null)))).filter((f) => f !== null);
+    if (!t.daTela) this.o.emitir({ tipo: 'resposta', id: t.id, texto, fala: ' ' });
+    if (fotos.length) this.o.emitir({ tipo: 'fotos', id: t.id, fotos });
+    this.o.emitir({ tipo: 'aviso', titulo: 'Estúdio', texto: `${t.convertido!.nome} ficou pronto.`, falar: !t.daTela, tom: 'ok' });
   }
 
   /** Uma janela que passa vídeo para MP4 acabou de abrir. */
@@ -300,6 +310,13 @@ export class Estudio {
     if (fazer === 'achar' && !procura) throw new ErroFerramenta('Escreva o que eu procuro na fala.');
     return { fazer, caminho, nome: basename(caminho), idiomas, ...(fazer === 'achar' ? { procura } : {}) };
   }
+  private conversaoDaTela(cru: unknown): PedidoDeConversao {
+    const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de, true), nome = basename(caminho), escrito = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 20) : '');
+    const t = c.trecho ? Object(c.trecho) as Record<string, unknown> : null, [de, ate] = [escrito(t?.de), escrito(t?.ate)].map((x) => (x ? lerHora(x) : undefined)), tamanho = escrito(c.tamanho), ateMb = lerTamanho(tamanho);
+    if (de === null || ate === null) throw new ErroFerramenta('Escreva o começo e o fim do trecho, como 3:20 e 4:10.');
+    if (tamanho && tamanho !== 'menor' && !ateMb) throw new ErroFerramenta('Escreva o tamanho em MB, como 20.');
+    try { return { caminho, nome, ...montarConversao(nome, { para: escrito(c.para), ateMb, menor: tamanho === 'menor', altura: ALTURAS.find((a) => a === c.altura) ?? null, semSom: c.semSom === true, ...(de !== undefined ? { de } : {}), ...(ate !== undefined ? { ate } : {}) }) }; } catch (e) { throw e instanceof ErroDeConversao ? new ErroFerramenta(e.message) : e; }
+  }
   private cortesDaTela(cru: unknown): PedidoDeCortes {
     const c = Object(cru) as Record<string, unknown>, caminho = this.videoDaTela(c.de), escrito = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
     const t = c.trecho ? Object(c.trecho) as Record<string, unknown> : null, de = t && lerHora(escrito(t.de, 20)), ate = t && lerHora(escrito(t.ate, 20)), titulo = escrito(c.titulo, 100), assunto = escrito(c.assunto, 500);
@@ -323,6 +340,11 @@ export class Estudio {
     if (fazer === 'cortes') {
       const cortes = this.cortesDaTela(p.cortes);
       this.trabalho.pedir({ daTela: true, fazer, modelo: 'escuta', titulo: `${cortes.quantos === 1 ? 'Corte' : `${cortes.quantos} cortes`} de ${basename(cortes.caminho)}`, descricao: '', forma: FORMAS_DE_IMAGEM.find((f) => f.id === p.forma)?.id ?? 'em_pe', quantas: 1, cortes });
+      return;
+    }
+    if (fazer === 'converter') {
+      const conversao = this.conversaoDaTela(p.conversao);
+      this.trabalho.pedir({ daTela: true, fazer, modelo: 'conversor', titulo: tituloDaConversao(conversao), descricao: '', forma: 'deitada', quantas: 1, conversao });
       return;
     }
     if (fazer === 'fala') {

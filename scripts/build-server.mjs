@@ -28,3 +28,5 @@ await build({
 // O leitor da mão vai dentro da página, e a licença dele pede para ir junto.
 mkdirSync('dist/licencas', { recursive: true });
 for (const f of ['LICENSE', 'NOTICE']) copyFileSync(`node_modules/@mediapipe/tasks-vision/${f}`, `dist/licencas/mediapipe-${f}.txt`);
+// Quem faz o MP3 e o GIF também vai dentro da página.
+for (const [de, para] of [['@mediabunny/mp3-encoder/LICENSE', 'mp3-encoder-LICENSE'], ['@mediabunny/mp3-encoder/licenses/lame/COPYING', 'lame-COPYING'], ['@mediabunny/mp3-encoder/licenses/lame/LICENSE', 'lame-LICENSE'], ['gifenc/LICENSE.md', 'gifenc-LICENSE']]) copyFileSync(`node_modules/${de}`, `dist/licencas/${para}.txt`);

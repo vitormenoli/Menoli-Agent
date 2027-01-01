@@ -1,4 +1,5 @@
 import { extname } from 'node:path';
+import { jaDiminuido } from '../nucleo/conversao';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { ehSom, VIDEOS } from '../nucleo/midia';
 import { acharMidia } from './acharMidia';
@@ -29,7 +30,7 @@ export class VideosDoPc {
 
   /** `som`: também serve um arquivo que só tem som. */
   async achar(dito: string, acesso: Acesso, som = false): Promise<string> {
-    const caminho = await acharMidia(this.lugares, dito, acesso, { serve: (nome) => naoEhCorte(nome) && naoEhNosso(nome), som });
+    const caminho = await acharMidia(this.lugares, dito, acesso, { serve: (nome) => naoEhCorte(nome) && naoEhNosso(nome) && !jaDiminuido(nome), som });
     if (!som && !ehVideo(caminho)) throw new ErroFerramenta('Esse arquivo só tem som, e isto eu faço com um vídeo.');
     return caminho;
   }

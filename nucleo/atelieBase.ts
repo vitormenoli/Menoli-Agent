@@ -5,7 +5,7 @@ export type ModeloDeSomId = 'sfx3' | 'moss2' | 'musica3p' | 'musica3m' | 'aceste
 /** O último aumenta uma imagem pronta. Não cria nada, então fica fora da lista dos que criam. */
 export type ModeloDoEstudioId = ModeloDeImagemId | ModeloDeVideoId | ModeloDeSomId | 'aumentar';
 /** Nem tudo tem modelo próprio: quem narra são as vozes do aplicativo, e os cortes de um vídeo começam pela escuta dele. */
-export type QuemFaz = ModeloDoEstudioId | 'vozes' | 'escuta';
+export type QuemFaz = ModeloDoEstudioId | 'vozes' | 'escuta' | 'conversor';
 
 /** O que dá para fazer com o que sai dele, pela licença. */
 export type UsoDaLicenca = 'livre' | 'limite' | 'pessoal';

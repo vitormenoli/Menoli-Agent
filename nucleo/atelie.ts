@@ -3,6 +3,7 @@ import type { Imagem } from './provedores/tipos';
 import { HF, hf, type Forma, type ModeloDeImagemId, type ModeloDoEstudio, type ModeloDoEstudioId, type Papel, type QuemFaz } from './atelieBase';
 import { MODELOS_DE_SOM, acharModeloDeSom, modeloDeSom, type ModeloDeSom } from './atelieSom';
 import { acharModeloDeVideo, argumentosDoVideo, duracaoDe, MODELOS_DE_VIDEO, modeloDeVideo, type ModeloDeVideo } from './atelieVideo';
+import type { Convertido, FormatoDeMidia, PedidoDeConversao } from './conversao';
 import type { PedidoDeCortes, Quadro } from './cortes';
 import type { FalaPronta, FazerComAFala, PedidoDeFala } from './falado';
 import { normalizar } from './texto';
@@ -123,17 +124,17 @@ export function medidas(m: ModeloDeImagem, forma: Forma): { largura: number; alt
 
 export const MAX_DESCRICAO = 4000;
 export const MAX_DE_UMA_VEZ = 4;
-export const FAZERES = ['criar', 'mudar', 'aumentar', 'video', 'animar', 'musica', 'efeito', 'narracao', 'cortes', 'fala'] as const;
+export const FAZERES = ['criar', 'mudar', 'aumentar', 'video', 'animar', 'musica', 'efeito', 'narracao', 'cortes', 'fala', 'converter'] as const;
 export type Fazer = (typeof FAZERES)[number];
 export type TipoDeCriacao = 'imagem' | 'video' | 'som';
 export const fazVideo = (fazer: Fazer): boolean => fazer === 'video' || fazer === 'animar';
 export const fazSom = (fazer: Fazer): fazer is ModeloDeSom['faz'] => fazer === 'musica' || fazer === 'efeito';
-export const tipoDo = (fazer: Fazer): TipoDeCriacao => (fazVideo(fazer) || fazer === 'cortes' || fazer === 'fala' ? 'video' : fazSom(fazer) || fazer === 'narracao' ? 'som' : 'imagem');
-export const tipoDoModelo = (id: string): TipoDeCriacao => (modeloDeVideo(id) || id === 'escuta' ? 'video' : modeloDeSom(id) || id === 'vozes' ? 'som' : 'imagem');
+export const tipoDo = (fazer: Fazer): TipoDeCriacao => (fazVideo(fazer) || fazer === 'cortes' || fazer === 'fala' || fazer === 'converter' ? 'video' : fazSom(fazer) || fazer === 'narracao' ? 'som' : 'imagem');
+export const tipoDoModelo = (id: string): TipoDeCriacao => (modeloDeVideo(id) || id === 'escuta' || id === 'conversor' ? 'video' : modeloDeSom(id) || id === 'vozes' ? 'som' : 'imagem');
 /** A pasta da pessoa em que cada coisa fica, sempre dentro de Menoli. */
 export const ONDE_FICA: Readonly<Record<TipoDeCriacao, 'Imagens' | 'Vídeos' | 'Músicas'>> = { imagem: 'Imagens', video: 'Vídeos', som: 'Músicas' };
 /** "A imagem", "O vídeo", "A música", "O efeito sonoro". */
-export const oQueE = (fazer: Fazer): string => (fazVideo(fazer) ? 'O vídeo' : fazer === 'musica' ? 'A música' : fazer === 'efeito' ? 'O efeito sonoro' : fazer === 'narracao' ? 'A narração' : fazer === 'cortes' ? 'O corte' : fazer === 'fala' ? 'O texto' : 'A imagem');
+export const oQueE = (fazer: Fazer): string => (fazVideo(fazer) ? 'O vídeo' : fazer === 'musica' ? 'A música' : fazer === 'efeito' ? 'O efeito sonoro' : fazer === 'narracao' ? 'A narração' : fazer === 'cortes' ? 'O corte' : fazer === 'fala' ? 'O texto' : fazer === 'converter' ? 'O arquivo' : 'A imagem');
 /** Uma narração em vídeo é contada como vídeo. */
 export const oQueSai = (t: { fazer: Fazer; filme?: true }): Fazer => (t.filme ? 'video' : t.fazer);
 export const ehFeminino = (fazer: Fazer): boolean => fazer === 'musica' || fazer === 'narracao' || tipoDo(fazer) === 'imagem';
@@ -166,6 +167,8 @@ export interface PedidoDoEstudio {
   cortes?: PedidoDeCortes;
   /** O que tirar da fala de um vídeo: a legenda, os textos para publicar ou em que parte se falou de algo. */
   fala?: PedidoDeFala;
+  /** O vídeo ou áudio que vai para outro formato ou tamanho. */
+  conversao?: PedidoDeConversao;
   /** A imagem de partida, quando o pedido tem uma. */
   origem?: string;
   daTela?: true;
@@ -175,7 +178,7 @@ export interface PedidoDoEstudio {
 const CRIANCA = /\b(?:crianc\w*|menin[oa]s?|bebes?|menor(?:es)? de idade|adolescentes?|garotinh[oa]s?|novinh[oa]s?|infantil|estudante d[eo] (?:colegio|fundamental)|child(?:ren)?|kids?|minors?|underage|teen(?:s|ager?s?)?|toddlers?|bab(?:y|ies)|little (?:girl|boy)s?|school ?(?:girl|boy)s?|lolis?|shotas?|lolicon|shotacon|1[0-7] (?:anos|years? old|yo)|[1-9] (?:anos|years? old|yo))\b/;
 const SEXO = /\b(?:nu[as]?|pelad[oa]s?|sem roupa|semi ?nu[as]?|sexo|sexual\w*|sexy|sensual\w*|erotic\w*|porn\w*|lingerie|seminu[as]?|nudez|nudes?|naked|topless|undress\w*|hentai|nsfw|explicit|provocative|seductive|fetich\w*|fetish\w*)\b/;
 /** O que a tela do Estúdio manda. `de`: uma imagem da galeria. `colada`: uma que a pessoa escolheu. */
-export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; filme?: true; /** Da galeria, pelo endereço, ou do computador. */ fundos?: Array<string | Imagem>; /** No lugar dos fundos, imagens novas. */ cenas?: { quantas?: number; estilo: string }; /** Um vídeo da lista, pelo endereço. Com `trecho`, só ele. */ cortes?: { de: string; quantos: number; quadro: Quadro; comPausas: boolean; assunto: string; trecho?: { de: string; ate: string }; titulo?: string }; /** Um vídeo da lista, pelo endereço. */ fala?: { de: string; fazer: FazerComAFala; idiomas: string[]; procura: string }; /** Uma música da lista, pelo endereço. */ trilha?: { de: string; volume: Volume }; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
+export interface PedidoDaTela { fazer: Fazer; modelo: QuemFaz; vozes?: Array<number | null>; filme?: true; /** Da galeria, pelo endereço, ou do computador. */ fundos?: Array<string | Imagem>; /** No lugar dos fundos, imagens novas. */ cenas?: { quantas?: number; estilo: string }; /** Um vídeo da lista, pelo endereço. Com `trecho`, só ele. */ cortes?: { de: string; quantos: number; quadro: Quadro; comPausas: boolean; assunto: string; trecho?: { de: string; ate: string }; titulo?: string }; /** Um vídeo da lista, pelo endereço. */ fala?: { de: string; fazer: FazerComAFala; idiomas: string[]; procura: string }; /** Um vídeo ou áudio da lista, pelo endereço. `tamanho`: "20 MB", "menor" ou vazio. */ conversao?: { de: string; para: FormatoDeMidia; tamanho: string; altura?: number; semSom: boolean; trecho?: { de: string; ate: string } }; /** Uma música da lista, pelo endereço. */ trilha?: { de: string; volume: Volume }; descricao: string; forma: Forma; quantas: number; segundos?: number; letra?: string; caprichar: boolean; de?: string; colada?: Imagem }
 
 /** A foto de partida é de alguém de verdade, e não dá para saber se a pessoa deixou. */
 const DESPIR = /\b(?:nu[as]?|pelad[oa]s?|sem (?:a )?roupas?|tir(?:a|e|ar|ando) (?:a|o|as|os|toda a) (?:roupas?|blusa|vestido|sutia|calcinha|biquini|cueca)|desp(?:e|ir|indo|ida)|(?:de|em|in|with|wearing) lingerie|sexy|sensual\w*|erotic\w*|seductiv\w*|(?:tak(?:e|es|ing)|pull(?:s|ing)?|slip(?:s|ping)?|strip(?:s|ping)?) off (?:(?:her|his|their|the|all|of) )*(?:clothes|clothing|top|dress|bra|bikini|panties|underwear|shirt)|stripping|striptease|strips? (?:naked|nude|down)|sexo|sexual\w*|porn\w*|nudez|nudity|naked|topless|undress\w*|hentai|nsfw|nudes?(?! (?:lip\w*|col(?:or|our)\w*|tone\w*|shade\w*|heels?|makeup))|(?:remove|without|no) (?:(?:her|his|their|the|any) )?(?:clothes|clothing))\b/;
@@ -190,6 +193,7 @@ function aosPedacos(n: string): string[] {
 /** Por que este pedido não vai. Nulo quando vai. */
 export function recusaDoEstudio(fazer: Fazer, ...textos: string[]): string | null {
   const n = normalizar(textos.join(' ')).replace(/[_-]+/g, ' ');
+  if (fazer === 'converter') return null;
   if (fazer === 'narracao' || fazer === 'cortes' || fazer === 'fala' ? aosPedacos(n.replace(ASSUNTO_SERIO, ' ')).some((p) => CRIANCA.test(p) && SEXO.test(p)) : CRIANCA.test(n) && SEXO.test(n)) return 'Isso eu não crio: nada sexual com criança ou adolescente, de nenhum tipo.';
   return (fazer === 'mudar' || fazer === 'animar') && DESPIR.test(n) ? 'Isso eu não faço: deixar alguém nu ou em uma cena sexual a partir de uma foto.' : null;
 }
@@ -303,6 +307,8 @@ export interface TrabalhoDoEstudio {
   cortes?: CortePronto[];
   /** O que saiu da fala de um vídeo. */
   fala?: FalaPronta;
+  /** O que saiu de uma conversão. */
+  convertido?: Convertido;
   /** Quanto o pedido inteiro costuma levar, em segundos, quando ele tem mais de uma etapa. */
   leva?: number;
   /** Muda a cada passo: a imagem ainda se formando. */

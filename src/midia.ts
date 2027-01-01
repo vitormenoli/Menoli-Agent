@@ -6,6 +6,7 @@ import { aoReceber } from './ligacao';
 import type { DoFilme } from './filme';
 import type { DaFilmagem } from './filmar';
 import type { DaMistura } from './misturar';
+import type { DaConversao, PedidoDeConverter } from './converter';
 import type { DaEscuta, PedidoDeEscuta } from './escutar';
 import type { DoRecorte, PedidoDeRecorte } from './recortar';
 import type { DaOficina } from './oficina';
@@ -145,6 +146,8 @@ const naMistura = (arquivo: Blob, sinal: AbortSignal, andou: (feito: number) => 
 const naEscuta = (p: PedidoDeEscuta, sinal: AbortSignal, andou: (feito: number) => void): Promise<{ duracao: number; largura: number; altura: number; semSom: string }> => la<DaEscuta>(new Worker(new URL('./escutar.ts', import.meta.url), { type: 'module' }), p, sinal, andou) as Promise<{ duracao: number; largura: number; altura: number; semSom: string }>;
 const noRecorte = (p: PedidoDeRecorte, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<DoFilme>> => la<DoRecorte>(new Worker(new URL('./recortar.ts', import.meta.url), { type: 'module' }), p, sinal, andou) as Promise<Feita<DoFilme>>;
 
+const noConversor = (p: PedidoDeConverter, sinal: AbortSignal, andou: (feito: number) => void): Promise<Feita<Exclude<DaConversao, { feito: number }>>> => la<DaConversao>(new Worker(new URL('./converter.ts', import.meta.url), { type: 'module' }), p, sinal, andou) as Promise<Feita<Exclude<DaConversao, { feito: number }>>>;
+
 /** O servidor pede para esta janela abrir um arquivo do PC, por um endereço que só vale agora. */
 export function atenderPedidos(token: string): void {
   const abertos = new Map<string, AbortController>();
@@ -168,6 +171,10 @@ export function atenderPedidos(token: string): void {
       }
       const inteiro = new URL(onde, location.origin).href;
       if (m.escutar) return { ...await naEscuta({ onde: inteiro, som: new URL(`/api/som/${m.id}`, location.origin).href, token, inicio: m.inicio ?? 0, fim: m.fim ?? 0, soMedir: m.escutar === 'medir' }, corte.signal, andou), imagens: [], de: 0, ate: 0, falas: [] };
+      if (m.converter) {
+        const { mini, ...p } = await noConversor({ onde: inteiro, para: new URL(`/api/pedaco/${m.id}`, location.origin).href, token, bytes: m.bytes, conversao: m.converter }, corte.signal, andou);
+        return { ...p, imagens: mini ? [mini] : [], de: 0, ate: p.duracao, falas: [], semSom: '' };
+      }
       if (m.emMp4 || m.filmar || m.recortar) {
         const { pronta, mini, ...p } = await (m.recortar ? noRecorte({ onde: inteiro, recorte: m.recortar }, corte.signal, andou) : m.filmar ? naFilmagem(await baixar(), corte.signal, andou) : noFilme(await baixar(), corte.signal));
         await devolver(pronta, 'O vídeo ficou grande demais.');

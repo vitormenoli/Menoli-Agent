@@ -18,11 +18,11 @@ export function origemCerta(req: IncomingMessage, porta: number, extra?: string)
   return o === `http://127.0.0.1:${porta}` || o === `http://localhost:${porta}` || (extra !== undefined && o === extra);
 }
 
-/** `camera` é só para a página que lê a mão: ela pode pedir a câmera e rodar o modelo, mas não fala com nenhum outro endereço. */
-export function cabecalhos(porta: number, camera = false): Record<string, string> {
+/** `camera` é só para a página que lê a mão: ela pode pedir a câmera e rodar o modelo, mas não fala com nenhum outro endereço. `conversor` é só para o código que converte vídeo e áudio, que roda fora da página: o MP3 é feito por um programa em WebAssembly. */
+export function cabecalhos(porta: number, camera = false, conversor = false): Record<string, string> {
   return {
     'content-security-policy': [
-      "default-src 'self'", `script-src 'self'${camera ? " 'wasm-unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:",
+      "default-src 'self'", `script-src 'self'${camera || conversor ? " 'wasm-unsafe-eval'" : ''}`, ...(conversor ? ["worker-src 'self' blob:"] : []), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:",
       "font-src 'self' data:", camera ? "connect-src 'self'" : `connect-src 'self' ws://127.0.0.1:${porta} ws://localhost:${porta}`,
       // Só a prévia usa quadro: uma página da pessoa, presa (servidor/previa.ts), ou um servidor que ela roda neste PC.
       camera ? "frame-src 'none'" : 'frame-src http://127.0.0.1:* http://localhost:*',

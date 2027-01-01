@@ -30,7 +30,7 @@ const SEMPRE = ['pesquisar_na_web', 'ler_pagina', 'lembrar_fato', 'buscar_memori
 
 /** Quem precisa de quem para dar conta do pedido. */
 const JUNTO: Array<[RegExp, string[]]> = [
-  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|fazer_cortes|fala_do_video|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
+  [/^(?:mover|copiar|renomear|apagar|organizar|editar|ler|abrir)_arquivos?$|^(?:ver_imagem|assistir_video|cortar_silencios|fazer_cortes|fala_do_video|converter_midia|ler_em_voz_alta)$/, ['buscar_arquivos', 'listar_pasta']],
   // Quem acha um arquivo quase sempre precisa abrir. E ler em voz alta, sozinha na lista, engana quem só quer saber o que está escrito.
   [/^(?:editar_arquivo|buscar_arquivos|achar_por_assunto|ler_em_voz_alta)$/, ['ler_arquivo']],
   [/^rodar_comando$/, ['ver_saida', 'parar_comando']],
@@ -98,6 +98,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
   [/\btranscr\w+|[\w)-]\.(?:mp3|m4a|aac|ogg|opus)\b|\b(?:audios?|podcast|mensage\w+ de voz)\b.*\b(?:zap|whats\w*|mandou|recebi|gravei|baixei|resum\w*)|\bresum\w*\b.*\b(?:audio|podcast|gravacao)\b/, 'fala_do_video'],
+  [/\b(?:convert\w+|comprim\w+|diminu\w+|reduz\w*|compact\w+|encolh\w+|extrai\w*|transform\w+|pass[ae]r?|export\w+|faz|faca|vira\w*)\b.*\b(?:mp4|mp3|m4a|wav|ogg|gif)\b|\b(?:comprim\w+|diminu\w+|reduz\w*|compact\w+|encolh\w+)\b.*\b(?:videos?|audios?|gravac\w+|mkv|mov|webm)\b|\b(?:videos?|audios?|gravac\w+|mp4|mov|mkv|webm)\b.*\b(?:mais leve|menor|cai?b(?:e|er|a)|\d+ ?(?:mb|megas?)|sem (?:o )?(?:som|audio)|\d{3,4}p)\b/, 'converter_midia'],
 ];
 /** A ferramenta que faz o que foi pedido, quando a frase deixa claro. As que só leem não contam. */
 export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): string | undefined => {

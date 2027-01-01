@@ -63,6 +63,10 @@ Alguns deles leem a descrição com outro modelo: o [Qwen3](https://huggingface.
 
 Quem passa o vídeo para MP4 é a [Mediabunny](https://github.com/Vanilagy/mediabunny), licença MPL-2.0, que vem junto sem mudanças. As licenças OpenRAIL proíbem, entre outras coisas, explorar menores, enganar ou prejudicar pessoas, assediar e se passar por alguém. A da ACE Music proíbe imitar a voz de um cantor sem consentimento. Leia a licença do modelo antes de usar em trabalho.
 
+## Conversão de vídeo e áudio
+
+Quem lê e monta os arquivos é a Mediabunny. O MP3 é feito pelo [@mediabunny/mp3-encoder](https://github.com/Vanilagy/mediabunny/tree/main/packages/mp3-encoder), licença MPL-2.0, que traz o [LAME](https://lame.sourceforge.io/) 3.100, licença LGPL, compilado para WebAssembly. O GIF é feito pelo [gifenc](https://github.com/mattdesl/gifenc), de Matt DesLauriers, licença MIT. Os três vêm junto sem mudanças, só no aplicativo de PC e no servidor, com o texto das licenças na pasta `dist/licencas`.
+
 ## Modelo da mão
 
 O controle com a mão usa o [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), do Google, licença Apache-2.0. São 8 MB, baixados só quando você clica, e ele roda neste PC.

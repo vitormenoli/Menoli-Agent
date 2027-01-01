@@ -7,6 +7,7 @@ import type { OlhosDeArquivo } from '../nucleo/ferramentas/midia';
 import { tipoDaImagem, type Edicao } from '../nucleo/edicao';
 import { conferirVisto, IMAGENS, SEM_ESCUTA, SONS, VIDEOS, type Trecho, type Visto } from '../nucleo/midia';
 import { vozesInstaladas } from './voz/modelos';
+import type { Conversao } from '../nucleo/conversao';
 import type { Recorte } from '../nucleo/cortes';
 import type { Ouvida } from '../nucleo/ouvidas';
 import type { DoServidor } from '../nucleo/protocolo';
@@ -26,7 +27,9 @@ const TIPOS: Record<string, string> = {
 
 /** Um arquivo aberto do PC ou uma imagem que só existe na conversa. */
 type Fonte = Pick<FileHandle, 'read' | 'close'>;
-interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[] }
+interface Bilhete { arquivo: Fonte; tamanho: number; tipo: string; /** A página devolve um arquivo, e não só o que viu. */ devolve?: true; pronta?: Buffer; ok(v: Visto): void; falha(e: Error): void; vivo(): void; andou?(feito: number): void; /** O que a escuta já entendeu deste arquivo. */ ouvidas?: Ouvida[]; destino?: Destino }
+/** Para onde vai um arquivo novo que a página manda em pedaços. `teto`: passou disto, alguma coisa está errada. */
+export interface Destino { arquivo: Pick<FileHandle, 'write' | 'truncate'>; teto: number; /** Até onde já chegou. */ ate?: number; /** O tamanho final, quando a página disse que acabou. */ inteiro?: number }
 /** O que a página precisa saber para abrir um arquivo. */
 type Abertura = Omit<Extract<DoServidor, { tipo: 'abrir_midia' }>, 'tipo' | 'id' | 'bytes'>;
 /** O que foi dito em um vídeo, e o tamanho dele. */
@@ -75,7 +78,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     if (guardaSegredo(r.caminho)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não abro.');
     const fim = extname(r.caminho).toLowerCase();
     if (!(especie === 'imagem' ? IMAGENS : [...VIDEOS, ...SONS]).includes(fim)) {
-      throw new ErroFerramenta(especie === 'imagem' ? `Esse tipo de imagem eu não abro. Eu vejo ${IMAGENS.join(', ')}.` : `Esse formato eu não abro. Converta para MP4 e me peça de novo.`);
+      throw new ErroFerramenta(especie === 'imagem' ? `Esse tipo de imagem eu não abro. Eu vejo ${IMAGENS.join(', ')}.` : 'Esse formato eu não abro. Eu vejo MP4, M4V, MOV, MKV e WEBM.');
     }
     return r.caminho;
   }
@@ -116,20 +119,25 @@ export class MidiaDoPc implements OlhosDeArquivo {
     const r = await this.emUmaJanela(() => this.abrir(caminho), { recortar }, sinal, andou, EH_MP4);
     return r && { pronta: r.pronta!, mini: r.visto.imagens[0]!.dados };
   }
+  /** Um vídeo ou som do disco em outro formato ou tamanho, do tamanho que for: entra e sai em pedaços. O original só é lido. Nulo quando não há janela aberta. */
+  async converter(caminho: string, converter: Conversao, destino: Destino, sinal: AbortSignal, andou: (feito: number) => void): Promise<Visto | null> {
+    const deNovo = async (): Promise<Aberto> => { await destino.arquivo.truncate(0); destino.ate = 0; delete destino.inteiro; return this.abrir(caminho); };
+    return (await this.emUmaJanela(deNovo, { converter }, sinal, andou, () => destino.inteiro !== undefined, undefined, destino))?.visto ?? null;
+  }
   private async filme(cru: Buffer, tipo: string, como: { emMp4: true } | { filmar: true }, sinal: AbortSignal, andou?: (feito: number) => void): Promise<{ pronta: Buffer; mini: string } | null> {
     const r = await this.emUmaJanela(daqui(cru, tipo), como, sinal, andou, EH_MP4);
     return r && { pronta: r.pronta!, mini: r.visto.imagens[0]!.dados };
   }
   /** `abrir` roda de novo a cada janela: a que não conseguiu fecha o arquivo. */
-  private async emUmaJanela(abrir: () => Promise<Aberto>, como: Omit<Abertura, 'especie'>, sinal: AbortSignal, andou: ((feito: number) => void) | undefined, inteiro: (pronta: Buffer | undefined, visto: Visto) => boolean, ouvidas?: Ouvida[]): Promise<{ pronta: Buffer | undefined; visto: Visto } | null> {
+  private async emUmaJanela(abrir: () => Promise<Aberto>, como: Omit<Abertura, 'especie'>, sinal: AbortSignal, andou: ((feito: number) => void) | undefined, inteiro: (pronta: Buffer | undefined, visto: Visto) => boolean, ouvidas?: Ouvida[], destino?: Destino): Promise<{ pronta: Buffer | undefined; visto: Visto } | null> {
     if (!this.o.temTela()) return null;
     // Uma janela pode não ter o codificador, ou estar travada: a próxima tenta.
     const foram = new Set<object>();
     for (let erro: unknown; ;) {
       const antes = foram.size;
       try {
-        const { pronta, visto } = await this.pelaPagina(await abrir(), { especie: 'video', ...como }, sinal, foram, andou, ouvidas);
-        if (!inteiro(pronta, visto)) throw new ErroFerramenta(`O ${'misturar' in como ? 'som' : 'vídeo'} não chegou inteiro. Tente de novo.`);
+        const { pronta, visto } = await this.pelaPagina(await abrir(), { especie: 'video', ...como }, sinal, foram, andou, ouvidas, destino);
+        if (!inteiro(pronta, visto)) throw new ErroFerramenta(`O ${'misturar' in como ? 'som' : 'converter' in como ? 'arquivo novo' : 'vídeo'} não chegou inteiro. Tente de novo.`);
         return { pronta, visto };
       } catch (e) {
         if (sinal.aborted || foram.size === antes) throw erro ?? e;
@@ -149,7 +157,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
     return { arquivo, tamanho: s.size, tipo: TIPOS[extname(caminho).toLowerCase()] ?? 'application/octet-stream' };
   }
 
-  private async pelaPagina(f: Aberto, pedido: Abertura, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void, ouvidas?: Ouvida[]): Promise<{ visto: Visto; pronta?: Buffer }> {
+  private async pelaPagina(f: Aberto, pedido: Abertura, sinal: AbortSignal, foram?: Set<object>, andou?: (feito: number) => void, ouvidas?: Ouvida[], destino?: Destino): Promise<{ visto: Visto; pronta?: Buffer }> {
     const id = randomBytes(24).toString('base64url');
     let relogio: NodeJS.Timeout | undefined;
     let bilhete: Bilhete | undefined;
@@ -158,7 +166,7 @@ export class MidiaDoPc implements OlhosDeArquivo {
       const visto = await new Promise<Visto>((ok, falha) => {
         const vivo = () => { clearTimeout(relogio); relogio = setTimeout(() => falha(new ErroFerramenta('A janela parou de responder enquanto abria o arquivo.')), this.silencioMs); };
         sinal.addEventListener('abort', () => falha(new ErroFerramenta('Cancelado.')), { once: true });
-        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}) });
+        this.bilhetes.set(id, bilhete = { ...f, ...(pedido.editar || pedido.emMp4 || pedido.filmar || pedido.misturar || pedido.recortar ? { devolve: true as const } : {}), ok, falha, vivo, ...(andou ? { andou } : {}), ...(ouvidas ? { ouvidas } : {}), ...(destino ? { destino } : {}) });
         vivo();
         const pediu = this.o.pedirATela({ tipo: 'abrir_midia', id, bytes: f.tamanho, ...pedido }, foram);
         if (!pediu) falha(new ErroFerramenta(pedido.editar ? 'Preciso da janela aberta para editar imagens.' : 'Preciso da janela aberta para ver esse arquivo.'));
@@ -185,6 +193,25 @@ export class MidiaDoPc implements OlhosDeArquivo {
     if (!b?.devolve) return false;
     b.vivo();
     b.pronta = pronta;
+    return true;
+  }
+
+  /** Um pedaço do arquivo novo, no lugar dele. Falso quando ninguém mais espera. */
+  async guardarPedaco(id: string, onde: number, dados: Buffer): Promise<boolean> {
+    const b = this.bilhetes.get(id), d = b?.destino;
+    if (!b || !d || d.inteiro !== undefined || !Number.isSafeInteger(onde) || onde < 0) return false;
+    b.vivo();
+    if (onde + dados.length > d.teto) throw new ErroFerramenta('O arquivo novo passou do tamanho esperado.');
+    for (let foi = 0; foi < dados.length;) foi += (await d.arquivo.write(dados, foi, dados.length - foi, onde + foi).catch((e: unknown) => { throw (e as NodeJS.ErrnoException).code === 'ENOSPC' ? new ErroFerramenta('O disco está cheio.') : e; })).bytesWritten;
+    d.ate = Math.max(d.ate ?? 0, onde + dados.length);
+    b.vivo();
+    return true;
+  }
+  /** A página mandou tudo. O tamanho que ela diz tem que bater com o que chegou. */
+  fecharPedacos(id: string, tamanho: number): boolean {
+    const d = this.bilhetes.get(id)?.destino;
+    if (!d || !tamanho || d.ate !== tamanho) return false;
+    d.inteiro = tamanho;
     return true;
   }
 

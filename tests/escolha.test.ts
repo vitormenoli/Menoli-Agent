@@ -140,6 +140,8 @@ const PEDIDOS: string[][] = [
   ['em que parte da live eu falei de docker', 'fala_do_video'],
   ['transcreve esse áudio que o cliente mandou', 'fala_do_video'],
   ['resume a gravação da aula de ontem e separa o que eu preciso fazer', 'fala_do_video'],
+  ['converte esse vídeo que eu gravei pra mp4', 'converter_midia'],
+  ['preciso que o vídeo da aula caiba no discord', 'converter_midia'],
   ['faz um vídeo contando a história do saci', 'criar_som'],
   ['faz uma seta vermelha apontando para o botão na imagem', 'editar_imagem'],
   ['recorta só o rosto dessa foto', 'editar_imagem'],
