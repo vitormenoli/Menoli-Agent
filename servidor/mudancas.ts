@@ -85,6 +85,14 @@ export class Mudancas {
     } finally { await f.close(); }
   }
 
+  /** O que dá para pôr em um commit, e o que a pessoa já preparou com o git add, no projeto inteiro. */
+  async agora(): Promise<{ mudados: Mudado[]; preparados: string[] }> {
+    return { mudados: await this.lista((await this.trecho('agora')).entre), preparados: await this.preparados() };
+  }
+  private async preparados(): Promise<string[]> {
+    return (await this.chamar(['diff', '--cached', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '--diff-filter=ACDMRT', '-z'])).split('\0').filter(Boolean);
+  }
+
   async ver(qual: QualMudanca, so?: string, outra?: string): Promise<{ texto: string; quantos: number }> {
     const { entre, titulo } = await this.trecho(qual, outra);
     const tudo = await this.lista(entre);
@@ -94,6 +102,9 @@ export class Mudancas {
     if (!tudo.length) return { quantos: 0, texto: `${titulo}: nada mudou nessa pasta.` };
     if (!mudados.length) return { quantos: 0, texto: alvo ? `${titulo}: "${alvo}" não mudou. Mudaram: ${tudo.filter((x) => !escondidos.includes(x)).slice(0, 40).map((x) => x.nome).join(', ')}.` : `${titulo}: só mudaram arquivos que parecem guardar senha ou chave, e eu não abro.` };
 
+    const soAgora = qual === 'agora' && !outra && !alvo;
+    const preparados = soAgora ? await this.preparados() : [];
+    const antigas = soAgora && await this.existe('HEAD') ? (await this.chamar(['log', '-8', '--no-show-signature', '--format=%s'])).trim().split('\n').map((l) => `- ${l.slice(0, 120)}`).join('\n') : '';
     const mostrar = (n: string) => n.replace(CONTROLE, '?');
     const linha = (x: Mudado) => `${x.novo ? 'novo' : x.mais === null ? 'não é texto' : `+${x.mais} -${x.menos}`}  ${x.antes ? `${mostrar(x.antes)} => ` : ''}${mostrar(x.nome)}`;
     const partes: string[] = [];
@@ -113,9 +124,11 @@ export class Mudancas {
     return { quantos: mudados.length, texto: [
       `${titulo}, em ${this.pasta}:`,
       mudados.slice(0, MAX_ARQUIVOS).map(linha).join('\n') + (mudados.length > MAX_ARQUIVOS ? `\ne mais ${mudados.length - MAX_ARQUIVOS}` : ''),
+      ...(preparados.length ? [`Já preparados para o commit: ${preparados.slice(0, 60).map(mostrar).join(', ')}${preparados.length > 60 ? ` e mais ${preparados.length - 60}` : ''}.`] : []),
       ...partes,
       ...(fora.length ? [alvo ? 'Só o começo coube. Para o resto, use ler_arquivo.' : `Não coube tudo. Peça ver_mudancas com arquivo para ver cada um: ${fora.slice(0, 60).join(', ')}${fora.length > 60 ? ` e mais ${fora.length - 60}` : ''}.`] : []),
       ...(escondidos.length ? [`Também ${escondidos.length === 1 ? 'mudou 1 arquivo que parece' : `mudaram ${escondidos.length} arquivos que parecem`} guardar senha ou chave: ${escondidos.slice(0, 10).map((x) => mostrar(x.nome)).join(', ')}. O conteúdo não aparece aqui.`] : []),
+      ...(antigas ? [`Os últimos commits, só para ver o jeito de escrever a mensagem:\n${antigas}`] : []),
     ].join('\n\n') };
   }
 }

@@ -15,7 +15,7 @@ import { limparErroParaPesquisa, pedidoDeErro, roteiroDoErro, type TipoDeErro } 
 import type { Rastro } from './lembrancas';
 import { comparar, juntarMudancas, type Diferenca, type MudouTexto } from './diferenca';
 import type { ProntoDoConector } from './conectores/prontos';
-import { falaDoPedido, modoIniciar, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
+import { falaDoPedido, modoIniciar, MODO_COMMIT, MODO_REVISAR, pedidoNoProjeto, semPasta, temOQueCorrigir, type FazNoProjeto } from './noProjeto';
 import { pedidoDePensar, PENSE } from './pensar';
 import { contarUso, pedidoDeUso } from './usoDaConversa';
 import { acabouOTempo, CONFERE, emFrase, lerVeredito, MAX_PARADAS, MAX_VOLTAS, MODO_META, novaMeta, pedidoDeMeta, perguntaDaMeta, quantoTempo, relatoDoTrabalho, seguirNaMeta, type Meta, type Veredito } from './meta';
@@ -905,9 +905,9 @@ export class Assistente {
   /** Conversa com a IA até ela terminar. Nulo quando o pedido foi cancelado no meio. */
   private async pensar(turno: Turno, texto: string): Promise<{ texto: string; por?: string; quem?: string; uso?: Uso; calado?: true } | null> {
     const config = this.d.deposito.ler().config;
-    const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)));
+    const ferramentas = this.d.registro.paraIa(config).filter((f) => (!turno.separado || !foraDoModo(f)) && (!this.temporaria || !DA_MEMORIA.has(f.nome)) && !(turno.rotina && f.nome.endsWith('_rotina')) && (!turno.plano || soOlha(f)) && (turno.noProjeto !== 'commit' || soOlha(f) || f.nome === 'gravar_commit'));
     const projeto = turno.separado ? null : this.projetoDeAgora();
-    const extras = (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
+    const extras = (this.temporaria ? `\n${SEM_MEMORIA}` : '') + (projeto ? `\n${instrucaoDoProjeto(projeto, await this.guiaDe(projeto))}` : '') + (this.habilidade ? `\n${guiaParaIa(this.habilidade)}` : '') + (turno.meta ? `\n${MODO_META}\nA meta: ${turno.meta.texto}` : '') + (this.d.remoto ? `\n${this.d.remoto.instrucao()}` : '') + (this.d.agente ? `\n${this.d.agente.instrucao()}` : '') + (this.d.terminal ? `\n${instrucaoDoTerminal(turno.pasta ?? '')}` : '') + (turno.solto ? `\n${SOLTO}` : '') + (turno.noProjeto === 'revisar' ? `\n${MODO_REVISAR}` : turno.noProjeto === 'commit' ? `\n${MODO_COMMIT}` : turno.plano ? `\n${MODO_PLANO}` : turno.noProjeto ? `\n${modoIniciar(!projeto || projeto.seguirGuia)}` : '') + (turno.erro ? `\n${roteiroDoErro(turno.erro.tipo, { internet: config.internet, ...(turno.erro.semTela ? { semTela: turno.erro.semTela } : {}) })}` : '');
     const pensar = turno.pensar ?? config.pensar;
     const sistema = instrucoes(this.d.deposito.ler(), this.agora(), turno.separado, this.d.aparelho?.sistema) + extras + (pensar === 'muito' ? `\n${PENSE}` : '');
     const { lembrancas } = this.d.deposito;
@@ -1581,6 +1581,7 @@ export class Assistente {
   /** Em um pedido sobre erro, a IA explica e oferece. A pessoa responde, e aí valem as permissões de sempre. */
   private travaDoErro(turno: Turno, f: Ferramenta, args: Record<string, unknown>): string | null {
     if (turno.noProjeto === 'revisar' && !soOlha(f)) return `Neste pedido você só revisa. Conte o problema, e a pessoa decide se corrige.`;
+    if (turno.noProjeto === 'commit' && !soOlha(f) && f.nome !== 'gravar_commit') return 'Neste pedido você só grava o commit, com gravar_commit.';
     if (turno.plano && !soOlha(f)) return `Ponha "${f.titulo}" como um passo do plano. ${SO_PLANEJE}`;
     if (turno.erro) {
       if (['ver_tela', 'acompanhar_tela'].includes(f.nome) && turno.erro.tipo !== 'tela') return 'A pessoa não pediu para olhar a tela agora. Continue pelo que já está na conversa e, se precisar ver, pergunte se pode olhar.';
