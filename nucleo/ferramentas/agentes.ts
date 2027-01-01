@@ -56,6 +56,9 @@ export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Ag
     return { novo: lido.agente, velho };
   };
   const agente = { type: 'string' as const, description: 'Nome do agente', maxLength: 60 };
+  const mexeEmArquivos = (x: Agente): boolean => x.grupos.some((g) => g === 'arquivos' || g === 'terminal');
+  /** Uma IA pequena esquece de dizer `copia`, e a pessoa pediu para a pasta dela ficar como está. */
+  const querCopia = (a: Args, x: Agente, pedido: string): boolean => d.copiar !== undefined && (a.copia === true || (mexeEmArquivos(x) && pediuCopia(pedido)));
   return [
     {
       nome: 'criar_agente', titulo: 'Criar um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', semExterno: true,
@@ -89,17 +92,16 @@ export function ferramentasDosAgentes(d: { deposito: Deposito; agentes: () => Ag
       descricao: 'Manda um trabalho para um agente que a pessoa criou. O app avisa no fim. Não é o Claude Code nem o escritório.',
       parametros: esquema({ agente, pedido: { type: 'string', description: 'O trabalho, completo: ele não vê esta conversa', maxLength: 8000 }, pasta: { type: 'string', description: 'Só se a pessoa disser outra pasta', maxLength: 500 }, ...(d.copiar ? { copia: { type: 'boolean' as const, description: 'Ele trabalha em uma cópia do projeto, em outra branch do Git. Use com mais de um no mesmo projeto' } } : {}) }, ['agente', 'pedido']),
       liberada: (a, _c, { pedido }) => falouDoAgente(acharAgente(todos(), String(a.agente)), pedido),
-      detalhe: async (a) => { const x = achar(a.agente); return `${x.nome}: ${x.faz}\nPasta: ${a.pasta ? await d.pasta(String(a.pasta)) : x.pasta || 'nenhuma'}${a.copia === true ? ', em uma cópia separada, com outra branch' : ''}\n\n${String(a.pedido)}`; },
+      detalhe: async (a, _c, quando) => { const x = achar(a.agente); return `${x.nome}: ${x.faz}\nPasta: ${a.pasta ? await d.pasta(String(a.pasta)) : x.pasta || 'nenhuma'}${querCopia(a, x, quando?.pedido ?? '') ? ', em uma cópia separada, com outra branch' : ''}\n\n${String(a.pedido)}`; },
       executar: async (a, ctx) => {
         const x = achar(a.agente);
         // Sem isso ele tentaria de tudo por vários minutos, sem nunca conseguir abrir o arquivo.
-        if (!x.grupos.some((g) => g === 'arquivos' || g === 'terminal') && DE_ARQUIVO.test(normalizar(`${a.pedido} ${ctx.pedido}`))) throw new ErroFerramenta(`O agente ${x.nome} não pode mexer em arquivos. Na janela Agentes, edite o ${x.nome} e marque "${GRUPOS_DO_AGENTE.arquivos}".`);
+        if (!mexeEmArquivos(x) && DE_ARQUIVO.test(normalizar(`${a.pedido} ${ctx.pedido}`))) throw new ErroFerramenta(`O agente ${x.nome} não pode mexer em arquivos. Na janela Agentes, edite o ${x.nome} e marque "${GRUPOS_DO_AGENTE.arquivos}".`);
         const pasta = a.pasta ? await d.pasta(String(a.pasta)) : ctx.pasta ?? '';
         d.agentes().conferir(x.id);
         let copia: CopiaDoProjeto | undefined;
-        if (a.copia !== true && d.copiar && x.grupos.some((g) => g === 'arquivos' || g === 'terminal') && pediuCopia(ctx.pedido)) throw new ErroFerramenta('Não mandei: a pessoa pediu uma cópia separada. Chame de novo com copia: true. Se a cópia não der certo, pare e conte isso a ela, sem mandar o agente para a pasta dela.');
-        if (a.copia === true && d.copiar) {
-          if (!x.grupos.some((g) => g === 'arquivos' || g === 'terminal')) throw new ErroFerramenta(`O agente ${x.nome} não mexe em arquivos, então não precisa de cópia.`);
+        if (d.copiar && querCopia(a, x, ctx.pedido)) {
+          if (!mexeEmArquivos(x)) throw new ErroFerramenta(`O agente ${x.nome} não mexe em arquivos, então não precisa de cópia.`);
           if (!pasta && !x.pasta) throw new ErroFerramenta('Diga a pasta do projeto, para eu fazer a cópia.');
           copia = await d.copiar(pasta || await d.pasta(x.pasta), x.nome);
         }

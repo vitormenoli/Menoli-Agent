@@ -1,8 +1,10 @@
 import { realpath, stat } from 'node:fs/promises';
 import { parse, resolve } from 'node:path';
+import { falouDoAgente, type Agente } from '../../nucleo/agentes';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { esconderChaves } from '../../nucleo/provedores/compativel';
+import { normalizar } from '../../nucleo/texto';
 import { novoId, type AgenteId, type ModoAgente, type Servico } from '../../nucleo/tipos';
 import { iniciar } from '../processos';
 import { acharAgente, conversarComAgente, NOMES_AGENTES, travarOpenCode } from '../provedores/agentes';
@@ -65,7 +67,14 @@ export class Servicos {
   cancelarTodos(): void { for (const c of this.controles.values()) c.abort(); }
 }
 
-export function ferramentasDeServico(servicos: Servicos): Ferramenta[] {
+/** "Manda o Beto arrumar": o Beto é um agente que ela criou, e não o Claude Code. Uma IA pequena troca os dois. */
+function conferirQuem(agentes: readonly Agente[], pedido: string): void {
+  if (/\b(?:claude|open ?code)\b/.test(normalizar(pedido))) return;
+  const x = agentes.find((a) => falouDoAgente(a, pedido));
+  if (x) throw new ErroFerramenta(`Não mandei: a pessoa falou do agente ${x.nome}, que é dela, e não do Claude Code nem do OpenCode. Use chamar_agente com agente "${x.nome}".`);
+}
+
+export function ferramentasDeServico(servicos: Servicos, agentes: () => readonly Agente[]): Ferramenta[] {
   return [{
     nome: 'mandar_servico', titulo: 'Mandar serviço para um agente', grupo: 'agentes', nivel: 'confirmar', nivelMinimo: 'confirmar', autonoma: 'sem-externo',
     descricao: 'Entrega uma tarefa de programação ao Claude Code ou ao OpenCode, que trabalha em segundo plano em uma pasta escolhida pela pessoa.',
@@ -74,11 +83,13 @@ export function ferramentasDeServico(servicos: Servicos): Ferramenta[] {
       agente: { type: 'string', description: 'Qual agente; sem isto usa o padrão', enum: ['claude-code', 'opencode'] },
       pasta: { type: 'string', description: 'Só se a pessoa disser qual: uma das pastas de trabalho dela', maxLength: 500 },
     }, ['pedido']),
-    detalhe: (a, c) => {
+    detalhe: (a, c, quando) => {
+      conferirQuem(agentes(), quando?.pedido ?? '');
       const t = c.trabalhador;
       return `${NOMES_AGENTES[(a.agente as AgenteId) ?? t.agente]} em ${String(a.pasta ?? t.pastas[0] ?? '(nenhuma pasta escolhida)')}\nModo: ${MODOS[t.modo]}\n\n${String(a.pedido)}`;
     },
-    executar: async (a, { deposito }) => {
+    executar: async (a, { deposito, pedido }) => {
+      conferirQuem(agentes(), pedido);
       const t = deposito.ler().config.trabalhador;
       if (!t.pastas.length) throw new ErroFerramenta('Escolha antes, nas configurações, a pasta onde o agente vai trabalhar.');
       const pasta = a.pasta ? t.pastas.find((p) => resolve(p).toLowerCase() === resolve(String(a.pasta)).toLowerCase()) : t.pastas[0];
