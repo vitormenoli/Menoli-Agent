@@ -406,7 +406,7 @@ Ele cria, edita, copia, move, renomeia, organiza e lista arquivos. Em **Configur
 Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 
 - **Criar:** "faz uma planilha com esses gastos e o total", "transforma o rascunho.md em Word", "monta 6 slides sobre buracos negros", "gera um PDF da proposta". A planilha sai com contas que continuam funcionando quando você muda um número, e a apresentação aceita anotações do apresentador.
-- **Ler:** "o que diz o contrato.docx?", "soma a coluna de valor do gastos.xlsx", "resume esse PDF". Ou arraste o arquivo para a conversa: Word, Excel, PowerPoint e PDF de até 40 MB viram anexo.
+- **Ler:** "o que diz o contrato.docx?", "soma a coluna de valor do gastos.xlsx", "resume esse PDF". Ou arraste o arquivo para a conversa: Word, Excel, PowerPoint e PDF de até 40 MB viram anexo. Em um formulário PDF, ele lê também o que foi preenchido e o que está marcado.
 - **Mudar:** "acrescenta o gás na planilha", "troca o nome do cliente na proposta.docx", "muda o prazo para 45 dias". Ele muda só aquele pedaço e mantém o resto do arquivo como estava. Linha nova entra antes do total, e o total passa a contar com ela. A versão anterior fica guardada, e "desfaz" volta.
 - PDF não se edita: ele faz outro. Para juntar, separar, diminuir ou passar para Word e Excel, veja [Mexer em PDF](#mexer-em-pdf).
 - **O que está desenhado em um PDF** ele também vê: "o que mostra o gráfico da página 3 do relatorio.pdf?", "o contrato.pdf está assinado?". Ele abre a página como ela é, com gráfico, carimbo e figura.

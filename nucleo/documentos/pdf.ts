@@ -122,6 +122,8 @@ export function textoDePdf(b: Uint8Array, prazoMs = PRAZO, descomprimir: Inflar 
     // Escondido ou que nunca aparece: a pessoa também não vê.
     if (rect.length !== 4 || !rect.every(Number.isFinite) || (Number(/\/F\s+(\d+)/.exec(a)?.[1] ?? 0) & 34) !== 0) return [];
     const [x1, y1, x2, y2] = rect as [number, number, number, number], onde = { x: Math.min(x1, x2), baixo: Math.min(y1, y2), cima: Math.max(y1, y2) };
+    // Campo de senha mostra só bolinhas na tela.
+    if (Number((/\/Ff\s+(\d+)/.exec(a) ?? /\/Ff\s+(\d+)/.exec(pai))?.[1] ?? 0) & 8192 && tipo === 'Tx') return [];
     if (tipo === 'Btn') { const estado = /\/AS\s*\/([^\s/<>[\]()]+)/.exec(a)?.[1]; return estado ? [{ ...onde, texto: estado === 'Off' ? '[ ]' : '[x]', marca: true }] : []; }
     const texto = (tipo ? valorDe(a, 'V') || valorDe(pai, 'V') : /\/Subtype\s*\/FreeText\b/.test(a) ? valorDe(a, 'Contents') : '').replace(/\s*[\r\n]+\s*/g, ' / ').trim();
     return texto ? [{ ...onde, texto, marca: false }] : [];
@@ -293,7 +295,8 @@ function textoDaPagina(t: string, fonte: (nome: string) => Fonte | null, passou:
       peca.lastIndex = s.fim;
     }
   }
-  return campos.length ? comCampos(saida, pedacos, campos, passou) : saida;
+  // Folha digitalizada e preenchida por cima: só os valores, sem os nomes dos campos, enganariam. Ela continua sendo foto, e a IA olha.
+  return campos.length && saida.trim() ? comCampos(saida, pedacos, campos, passou) : saida;
 }
 
 interface Campo { x: number; baixo: number; cima: number; texto: string; /** Uma caixinha de marcar. */ marca: boolean }

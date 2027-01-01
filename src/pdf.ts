@@ -48,9 +48,9 @@ export async function abrirPdf(onde: string, bytes: number, sinal: AbortSignal, 
             for (const { fontName: f } of cru) if (!fontes.has(f)) { const o = (p.commonObjs.has(f) ? p.commonObjs.get(f) : null) as { name?: string; bold?: boolean; black?: boolean; italic?: boolean } | null, nome = o?.name ?? ''; fontes.set(f, { n: o?.bold === true || o?.black === true || /bold|black|heavy|negrito/i.test(nome), i: o?.italic === true || /italic|oblique/i.test(nome) }); }
           }
           const letras: LetrasDoPdf[] = cru.map((x) => ({ t: x.str, m: Util.transform(v.transform, x.transform) as number[], l: x.width, ...fontes.get(x.fontName)! }));
-          for (const a of await p.getAnnotations()) letras.push(...preenchido(a as Campo, (x, y) => v.convertToViewportPoint(x, y) as number[]));
-          const folha = endireitar(letras, v.width, v.height);
-          if (!vazioNoMeio(folha)) return folha;
+          const escrito = (await p.getAnnotations()).flatMap((a) => preenchido(a as Campo, (x, y) => v.convertToViewportPoint(x, y) as number[])), folha = endireitar([...letras, ...escrito], v.width, v.height);
+          // O que foi preenchido por cima de uma foto não conta: sem os nomes dos campos, a folha ainda precisa ser olhada.
+          if (!vazioNoMeio(escrito.length ? endireitar(letras, v.width, v.height) : folha)) return folha;
           const { fotos, riscos } = desenhado(await p.getOperatorList()), [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = p.view;
           parar.throwIfAborted();
           return fotos > Math.abs((x2 - x1) * (y2 - y1)) * 0.12 || riscos > 60 ? { ...folha, foto: true } : folha;
@@ -81,11 +81,11 @@ function desenhado({ fnArray, argsArray }: { fnArray: number[]; argsArray: unkno
   return { fotos, riscos };
 }
 
-interface Campo { subtype?: string; hidden?: boolean; fieldType?: string; fieldValue?: unknown; checkBox?: boolean; exportValue?: unknown; rect?: number[]; contentsObj?: { str?: string } }
+interface Campo { subtype?: string; hidden?: boolean; password?: boolean; fieldType?: string; fieldValue?: unknown; checkBox?: boolean; exportValue?: unknown; radioButton?: boolean; buttonValue?: unknown; rect?: number[]; contentsObj?: { str?: string } }
 /** O que a pessoa digitou em um formulário ou escreveu por cima da página não faz parte do texto dela. */
 function preenchido(a: Campo, naFolha: (x: number, y: number) => number[]): LetrasDoPdf[] {
-  if (a.hidden || !a.rect) return [];
-  const v = a.fieldValue, dito = a.subtype === 'FreeText' ? a.contentsObj?.str : a.fieldType === 'Tx' || a.fieldType === 'Ch' ? (Array.isArray(v) ? v.join(', ') : v) : a.checkBox ? (v !== undefined && v !== null && v !== 'Off' && v === a.exportValue ? '☑' : '☐') : '';
+  if (a.hidden || a.password || !a.rect) return [];
+  const v = a.fieldValue, dito = a.subtype === 'FreeText' ? a.contentsObj?.str : a.fieldType === 'Tx' || a.fieldType === 'Ch' ? (Array.isArray(v) ? v.join(', ') : v) : a.checkBox || a.radioButton ? (v !== undefined && v !== null && v !== 'Off' && v === (a.radioButton ? a.buttonValue : a.exportValue) ? '☑' : '☐') : '';
   if (typeof dito !== 'string' || !dito.trim()) return [];
   const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = [...naFolha(a.rect[0]!, a.rect[1]!), ...naFolha(a.rect[2]!, a.rect[3]!)], x = Math.min(x1, x2), cima = Math.min(y1, y2), altura = Math.abs(y2 - y1), linhas = dito.split(/\r\n?|\n/), a1 = Math.max(4, Math.min(11, (altura / linhas.length) * 0.7));
   return linhas.map((t, k) => ({ t, m: [a1, 0, 0, -a1, x + 2, cima + (altura / linhas.length) * (k + 0.5) + a1 * 0.35], l: Math.min(Math.abs(x2 - x1), t.length * a1 * 0.5) }));
