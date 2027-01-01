@@ -40,6 +40,8 @@ export class LegendaDoPc {
 
   constructor(private readonly f: Fontes) { this.legenda = new Legenda({ mudou: () => f.mudou(), escreveu: (t) => f.escreveu(t) }); }
 
+  get ligada(): boolean { return this.legenda.ligada; }
+
   /** Só chega aqui pelo clique em Começar. */
   comecar(fonte: FonteDaLegenda, traduzir: boolean, para: string): void {
     if (this.legenda.estado().etapa !== 'pedido') throw new ErroFerramenta('Peça a legenda de novo.');

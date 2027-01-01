@@ -26,6 +26,7 @@ import { interpretarConversao } from './conversao';
 import { interpretarPdf } from './mexerPdf';
 import { interpretarFala } from './falado';
 import { interpretarJogo } from './jogo';
+import { interpretarInterprete } from './interprete';
 import { interpretarLegenda } from './legenda';
 import { interpretarGasto } from './gastoComIa';
 import { interpretarLimites } from './limites';
@@ -326,7 +327,7 @@ export function interpretar(entrada: string, agora: Date, recente = false): Pedi
 
   const reuniao = interpretarReuniao(texto);
   if (reuniao) return reuniao;
-  const legenda = interpretarLegenda(texto);
+  const legenda = interpretarInterprete(texto) ?? interpretarLegenda(texto);
   if (legenda) return legenda;
   const mao = interpretarMao(texto);
   if (mao) return mao;

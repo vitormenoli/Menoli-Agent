@@ -1,13 +1,25 @@
 import type { FonteDaLegenda } from '../../nucleo/legenda';
+import type { Retrato } from '../../nucleo/protocolo';
 import { enviar, recado, useEstado } from '../estado';
 import { abrirMicrofone, gravarFluxo } from './audio';
 import { abrirSomDoPc, em16Bits } from './somDoPc';
 
+/** Quem usa o som: a legenda ou o intérprete. */
+export interface DonoDoSom {
+  rota: '/legenda' | '/interprete';
+  cancelou: string;
+  ligado(r: Retrato): boolean;
+  /** Agora vai silêncio no lugar do som, para fechar a frase que estava no meio. */
+  calar(qual: FonteDaLegenda): boolean;
+  /** O som do PC parou de chegar. */
+  acabou(): void;
+}
+
 /**
- * O som da legenda. A tela em que a pessoa clicou em Começar abre uma fonte só, o PC ou o microfone, e manda para a
- * escuta deste PC. Nada aqui é gravado.
+ * A tela em que a pessoa clicou em Começar abre uma fonte só, o PC ou o microfone, e manda para a escuta deste PC. Nada
+ * aqui é gravado.
  */
-export class SomDaLegenda {
+export class SomAoVivo {
   private fonte: { fechar(): void } | null = null;
   private linha: WebSocket | null = null;
   private ctx: AudioContext | null = null;
@@ -15,10 +27,10 @@ export class SomDaLegenda {
   private usando = false;
   private limite = 0;
 
-  constructor(private readonly token: string) {
+  constructor(private readonly token: string, private readonly dono: DonoDoSom) {
     useEstado.subscribe((s, antes) => {
       if (!this.usando || (s.retrato === antes.retrato && s.ligado === antes.ligado)) return;
-      const ligada = s.retrato?.legenda.etapa === 'ligada';
+      const ligada = s.retrato !== null && dono.ligado(s.retrato);
       if (ligada && !this.linha && this.limite) this.ligar();
       else if (!ligada && !this.limite) this.fechar();
       if (this.usando && s.ligado === 'caiu') this.fechar();
@@ -34,7 +46,7 @@ export class SomDaLegenda {
     const v = useEstado.getState().retrato!.config.voz;
     try {
       const fonte = qual === 'pc' ? await this.doPc(ctx) : await abrirMicrofone(v.microfone, v.microfoneNome, (b) => this.mandar(b), ctx);
-      if (!this.usando || this.ctx !== ctx) { fonte.fechar(); return 'A legenda foi cancelada.'; }
+      if (!this.usando || this.ctx !== ctx) { fonte.fechar(); return this.dono.cancelou; }
       this.fonte = fonte;
     } catch (e) {
       if (this.ctx === ctx) this.fechar();
@@ -63,8 +75,7 @@ export class SomDaLegenda {
     const fluxo = await abrirSomDoPc();
     fluxo.getAudioTracks()[0]!.addEventListener('ended', () => {
       if (!this.usando) return;
-      recado('Legenda', 'O som do PC parou de chegar, então desliguei a legenda. Peça de novo.', 'erro');
-      enviar({ tipo: 'legenda', fazer: 'parar' });
+      this.dono.acabou();
       this.fechar();
     });
     return gravarFluxo(fluxo, ctx, (b) => this.mandar(b)).catch((e: unknown) => { fluxo.getTracks().forEach((t) => t.stop()); throw e; });
@@ -75,22 +86,28 @@ export class SomDaLegenda {
     if (!l || l.readyState !== l.OPEN || l.bufferedAmount > 320_000) return;
     const s = useEstado.getState();
     if (this.qual === 'mic' && s.retrato?.config.voz.mutado) return;
-    // A própria voz dele sai no som do PC. No lugar dela vai silêncio, para fechar a frase que estava no meio.
-    l.send(em16Bits(this.qual === 'pc' && s.falando ? new Float32Array(bloco.length) : bloco));
+    l.send(em16Bits(this.dono.calar(this.qual) ? new Float32Array(bloco.length) : bloco));
   }
 
   private ligar(): void {
     clearTimeout(this.limite);
     this.limite = 0;
-    const l = this.linha = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/legenda`);
+    const l = this.linha = new WebSocket(`${location.origin.replace(/^http/, 'ws')}${this.dono.rota}`);
     l.onopen = () => l.send(JSON.stringify({ tipo: 'entrar', token: this.token }));
-    // Quando a conexão cai, o servidor desliga a legenda e avisa.
+    // Quando a conexão cai, o servidor desliga e avisa.
     l.onclose = () => { if (this.linha === l) { this.linha = null; this.fechar(); } };
   }
 }
 
-let som: SomDaLegenda | null = null;
-export const prepararLegenda = (token: string): void => { som = new SomDaLegenda(token); };
+let som: SomAoVivo | null = null;
+export const prepararLegenda = (token: string): void => {
+  som = new SomAoVivo(token, {
+    rota: '/legenda', cancelou: 'A legenda foi cancelada.', ligado: (r) => r.legenda.etapa === 'ligada',
+    // A própria voz dele sai no som do PC.
+    calar: (qual) => qual === 'pc' && useEstado.getState().falando,
+    acabou: () => { recado('Legenda', 'O som do PC parou de chegar, então desliguei a legenda. Peça de novo.', 'erro'); enviar({ tipo: 'legenda', fazer: 'parar' }); },
+  });
+};
 
 /** Só sai de um clique da pessoa. `para` é a IA que a tela mostrou, quando ela pediu a tradução. */
 export async function comecarLegenda(fonte: FonteDaLegenda, traduzir: boolean, para: string): Promise<string> {

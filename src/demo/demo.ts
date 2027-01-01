@@ -67,6 +67,7 @@ import { paraTela } from '../../nucleo/habilidades';
 import { ferramentasDeAprender } from '../../nucleo/ferramentas/aprender';
 import { Aprendiz } from '../../nucleo/aprender';
 import { ferramentasDeLegenda } from '../../nucleo/ferramentas/legenda';
+import { Interprete } from '../../nucleo/interprete';
 import { Legenda } from '../../nucleo/legenda';
 import { ferramentasDaMao } from '../../nucleo/ferramentas/mao';
 import { ferramentasDeLimites } from '../../nucleo/ferramentas/limites';
@@ -373,6 +374,28 @@ export function ligarDemo(): void {
     ['First, pick a piece of wood that is completely dry.', 'Primeiro, escolha uma madeira que esteja bem seca.'], ["If it's still wet, the neck will bend in a few weeks.", 'Se ela ainda estiver úmida, o braço entorta em poucas semanas.'],
   ];
   const legenda = new Legenda({ mudou: () => mandar(), escreveu: (t) => entregar({ tipo: 'legenda', ...t }) });
+  // Uma conversa de mentira na recepção de um hotel, para mostrar o intérprete.
+  const recepcao: Array<[string, string, string]> = [
+    ['PT', 'Oi, boa tarde! Vocês têm um quarto para hoje?', 'Hi, good afternoon! Do you have a room for tonight?'], ['EN', 'Yes, we do. It is ninety dollars with breakfast.', 'Temos sim. São noventa dólares com café da manhã.'],
+    ['PT', 'Fechado. Dá para entrar agora?', 'Deal. Can I check in now?'], ['EN', 'Sure. I just need your passport, please.', 'Claro. Só preciso do seu passaporte, por favor.'],
+  ];
+  const interprete = new Interprete({
+    mudou: () => mandar(), escreveu: (c) => entregar({ tipo: 'interprete', ...c }),
+    traduzir: async (pedido) => { await new Promise((ok) => setTimeout(ok, 700)); const f = recepcao.find(([, dito]) => pedido.includes(`<TRECHO>${dito}<`)); return f ? `${f[0]}\n${f[2]}` : 'PT\nNa demonstração eu só sei esta conversa.'; },
+  });
+  let dita = 0;
+  setInterval(() => {
+    if (!interprete.ligado) { dita = 0; return; }
+    if (interprete.estado().pausado) return;
+    let n = dita++ - 4;
+    for (const [, dito] of recepcao) {
+      const ps = dito.split(' ');
+      if (n < 0) return;
+      if (n < ps.length - 1) return interprete.chegou({ falas: [], parcial: ps.slice(0, n + 1).join(' '), falando: true });
+      if (n < ps.length + 8) return interprete.chegou({ falas: n === ps.length - 1 ? [dito] : [], parcial: '', falando: false });
+      n -= ps.length + 8;
+    }
+  }, 300);
   const mao = new Mao(() => undefined);
   let palavra = 0;
   setInterval(() => {
@@ -404,7 +427,7 @@ export function ligarDemo(): void {
   const registro: Registro = new Registro([
     ...ferramentasDeLimites({ lista: () => limitesDeExemplo, olhar: async () => undefined, cerebro: () => 'claude-code', prontas: () => [{ id: 'claude-code', nome: 'Claude Code (exemplo)' }, { id: 'codex', nome: 'ChatGPT (exemplo)' }], gasto: () => ({ resumo: conta.resumo(), config: deposito.ler().config.gasto }), verPrecos: async () => undefined }),
     ...ferramentasDaMao({ mao, semPoder: () => 'Controlar com a mão funciona no aplicativo para Windows, com uma webcam.', parar: () => mao.parar() }),
-    ...ferramentasDeLegenda({ legenda, semPoder: () => (reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : ''), parar: () => legenda.parar() }),
+    ...ferramentasDeLegenda({ legenda, semPoder: () => (reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : ''), parar: () => legenda.parar(), interprete, semInterprete: () => '', pararInterprete: () => interprete.parar() }),
     ...ferramentasDeReuniao({
       reuniao, semPoder: () => '', terminar: terminarReuniao, pausar: () => { reuniao.pausar(); }, continuar: () => { reuniao.continuar(); }, salvou: () => reuniao.descartar(),
       criar: {
@@ -555,7 +578,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const { foco: emFoco, ...d } = structuredClone(deposito.ler());
     return {
-      ...focoParaTela(emFoco), versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos, ...paineis.trabalhos, ...lista.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, baralhos: mesa.resumos(), objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: lista.fazendo, fila: lista.naFila }, sozinho: comEspera(d.sozinho, esperaDe(d.sozinho, [], { id: '', nome: '' }, new Date())), ...foraParaTela(d.presenca), paineis: paineisNaTela(d), gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, gasto: conta.resumo(), teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      ...focoParaTela(emFoco), versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos, ...paineis.trabalhos, ...lista.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, baralhos: mesa.resumos(), objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: lista.fazendo, fila: lista.naFila }, sozinho: comEspera(d.sozinho, esperaDe(d.sozinho, [], { id: '', nome: '' }, new Date())), ...foraParaTela(d.presenca), paineis: paineisNaTela(d), gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), interprete: interprete.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, gasto: conta.resumo(), teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       regras: regrasNaTela({ deposito, ferramentas: () => registro.todas() }),
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
@@ -597,6 +620,10 @@ export function ligarDemo(): void {
         if (m.fazer === 'comecar') return void aprendiz.comecar();
         if (m.fazer === 'terminar') return aprendiz.estado().etapa === 'olhando' ? aprendiz.terminar() : undefined;
         return m.fazer === 'corrigir' ? aprendiz.corrigir(m.passos) : aprendiz.descartar();
+      case 'interprete':
+        if (m.fazer === 'comecar') interprete.comecar('en', m.comVoz); else if (m.fazer === 'pausar') interprete.pausar(m.sim); else if (m.fazer === 'voz') interprete.voz(m.sim);
+        else if (m.fazer === 'trocar') interprete.trocarLado(m.id); else if (m.fazer === 'tentar') interprete.tentar(m.id); else interprete.parar();
+        return;
       case 'legenda':
         if (m.fazer === 'comecar') legenda.comecar(m.fonte, m.traduzir); else if (m.fazer === 'traduzir') legenda.traduzir(m.sim); else legenda.parar();
         return;

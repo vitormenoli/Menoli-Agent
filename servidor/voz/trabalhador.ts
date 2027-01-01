@@ -16,7 +16,7 @@ interface Sherpa {
   OfflineTts: new (c: unknown) => { numSpeakers: number; generate(p: unknown): Som };
 }
 
-const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
+const { papel, base, nome, pastaOuvir, pastaFalar } = workerData as { papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar' | 'interpretar'; base: string; nome: string; pastaOuvir: string; pastaFalar: string };
 const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa;
 const porta = parentPort!;
 const dizer = (m: DoTrabalhador, passar: ArrayBuffer[] = []) => porta.postMessage(m, passar);
@@ -104,11 +104,11 @@ if (papel === 'ouvir') {
       dizer({ tipo: 'espiada', texto: entender(comFolga(de, total - de)) });
     }
   });
-} else if (papel === 'transcrever' || papel === 'legendar') {
-  // Um arquivo não precisa de resposta na hora: sem a dica do nome, e com frases mais longas para o texto sair melhor. A legenda corta cedo.
-  const aoVivo = papel === 'legendar';
+} else if (papel === 'transcrever' || papel === 'legendar' || papel === 'interpretar') {
+  // Um arquivo não precisa de resposta na hora: sem a dica do nome, e com frases mais longas para o texto sair melhor. A legenda corta cedo, e o intérprete espera a pessoa terminar.
+  const aoVivo = papel !== 'transcrever';
   const p = (f: string) => join(base, pastaOuvir, f);
-  const vad = new sherpa.Vad({ sileroVad: { model: join(base, 'silero_vad.onnx'), threshold: 0.45, minSilenceDuration: aoVivo ? 0.3 : 0.4, minSpeechDuration: 0.2, windowSize: 512, maxSpeechDuration: aoVivo ? 5 : 25 }, sampleRate: 16_000, numThreads: 1, provider: 'cpu', debug: false }, 60);
+  const vad = new sherpa.Vad({ sileroVad: { model: join(base, 'silero_vad.onnx'), threshold: 0.45, minSilenceDuration: aoVivo ? 0.3 : 0.4, minSpeechDuration: 0.2, windowSize: 512, maxSpeechDuration: papel === 'legendar' ? 5 : papel === 'interpretar' ? 14 : 25 }, sampleRate: 16_000, numThreads: 1, provider: 'cpu', debug: false }, 60);
   const ouvido = new sherpa.OfflineRecognizer({
     featConfig: { sampleRate: 16_000, featureDim: 80 },
     modelConfig: { transducer: { encoder: p('encoder.int8.onnx'), decoder: p('decoder.int8.onnx'), joiner: p('joiner.int8.onnx') }, tokens: p('tokens.txt'), modelType: 'nemo_transducer', numThreads: LINHAS, provider: 'cpu', debug: false },
@@ -156,7 +156,7 @@ if (papel === 'ouvir') {
       }
       if (m.fim) { vad.flush(); colher(); }
       const parcial = m.espiar && comecouEm >= 0 && total - comecouEm >= 6400 ? entender(Math.max(fimDaUltima, total - guarda.length, comecouEm - 8000), total).texto : '';
-      dizer({ tipo: 'pedaco', id: m.id, falas, ...(parcial ? { parcial } : {}) });
+      dizer({ tipo: 'pedaco', id: m.id, falas, ...(parcial ? { parcial } : {}), ...(vad.isDetected() ? { falando: true as const } : {}) });
     } catch (e) { dizer({ tipo: 'erro', id: m.id, texto: e instanceof Error ? e.message.slice(0, 200) : 'A escuta falhou.' }); }
   });
 } else {
@@ -168,7 +168,7 @@ if (papel === 'ouvir') {
     if (m.tipo === 'sair') process.exit(0);
     if (m.tipo !== 'falar') return;
     try {
-      const a = boca.generate({ text: m.texto, enableExternalBuffer: false, generationConfig: { sid: Math.min(m.voz, boca.numSpeakers - 1), speed: m.velocidade, numSteps: 5, extra: { lang: 'pt' } } });
+      const a = boca.generate({ text: m.texto, enableExternalBuffer: false, generationConfig: { sid: Math.min(m.voz, boca.numSpeakers - 1), speed: m.velocidade, numSteps: 5, extra: { lang: m.lingua ?? 'pt' } } });
       const pcm = new Int16Array(a.samples.length);
       for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, a.samples[i]!)) * 0x7fff;
       dizer({ tipo: 'som', id: m.id, pcm: pcm.buffer, taxa: a.sampleRate }, [pcm.buffer]);

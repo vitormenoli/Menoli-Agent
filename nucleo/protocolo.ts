@@ -35,6 +35,7 @@ import type { HabilidadesNaTela } from './habilidades';
 import type { EstadoCelular } from './celular';
 import type { EstadoDoMeuPc, EstadoElo } from './elo';
 import type { EstadoJogo } from './jogo';
+import type { CodigoDeLingua, EstadoDoInterprete, FalaTraduzida } from './interprete';
 import type { EstadoLegenda, FonteDaLegenda, TextoDaLegenda } from './legenda';
 import type { ResumoDoGasto } from './gastoComIa';
 import type { Limite } from './limites';
@@ -124,6 +125,7 @@ export interface Retrato {
   aprender: EstadoAprender;
   reuniao: EstadoReuniao;
   legenda: EstadoLegenda;
+  interprete: EstadoDoInterprete;
   /** `tem`: só o aplicativo para Windows sabe abrir a câmera e levar janelas. O modelo que enxerga a mão é baixado uma vez. */
   mao: EstadoMao & { tem: boolean; modelo: EstadoVozes };
   /** O último número de cada limite de uso que uma IA informou. */
@@ -291,6 +293,11 @@ export type DoCliente =
   | { tipo: 'legenda'; fazer: 'comecar'; fonte: FonteDaLegenda; traduzir: boolean; para: string }
   | { tipo: 'legenda'; fazer: 'traduzir'; sim: boolean; para: string }
   | { tipo: 'legenda'; fazer: 'parar' }
+  /** Traduzir em voz alta a conversa de duas pessoas. Só este clique abre o microfone. `para`: a IA que a tela mostrou. */
+  | { tipo: 'interprete'; fazer: 'comecar'; lingua: CodigoDeLingua; comVoz: boolean; para: string }
+  | { tipo: 'interprete'; fazer: 'pausar' | 'voz'; sim: boolean }
+  | { tipo: 'interprete'; fazer: 'trocar' | 'tentar'; id: number }
+  | { tipo: 'interprete'; fazer: 'parar' }
   /** Controlar com a mão. Só `comecar` abre a câmera, e ele só sai do clique no cartão. */
   | { tipo: 'mao'; fazer: 'baixar' | 'cancelar' | 'remover' | 'comecar' | 'parar' }
   /** Conectores (MCP). Só estes cliques adicionam um: nenhuma ferramenta e nenhuma frase chegam aqui. */
@@ -465,6 +472,8 @@ export type DoServidor =
   | { tipo: 'texto_da_reuniao'; texto: string }
   /** As últimas frases, a cada mudança. Não ficam guardadas em lugar nenhum. */
   | ({ tipo: 'legenda' } & TextoDaLegenda)
+  /** A conversa do intérprete. Sem `falas`, elas não mudaram. */
+  | { tipo: 'interprete'; ouvindo: string; falando: boolean; traduzindo: boolean; falas?: FalaTraduzida[] }
   | { tipo: 'carregando_voz'; sim: boolean }
   | { tipo: 'modelos_sem_censura'; modelos: ModeloSemCensura[]; erro?: string }
   /** Mudou de conversa: a tela tira da vista a anterior. */

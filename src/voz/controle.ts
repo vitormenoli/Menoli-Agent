@@ -116,8 +116,8 @@ export class ControleDeVoz {
 
   constructor(private readonly token: string) {
     this.falante = new Falante({
-      // Gravando ou em reunião, ele responde só na tela. Ditando também, senão o microfone ouviria e escreveria a voz dele.
-      cfg: () => { const c = this.cfg(); return c && (this.gravando || this.ditando || this.reunindo) ? { ...c, falar: 'desligado' } : c; }, token,
+      // Gravando, em reunião ou no intérprete, ele responde só na tela. Ditando também, senão o microfone ouviria e escreveria a voz dele.
+      cfg: () => { const c = this.cfg(); return c && (this.gravando || this.ditando || this.reunindo || this.interpretando) ? { ...c, falar: 'desligado' } : c; }, token,
       aoMudar: (falando) => {
         useEstado.setState({ falando });
         this.ajustarDetector(falando);
@@ -136,6 +136,7 @@ export class ControleDeVoz {
     let gravava = false;
     let ditava = false;
     let reunia = false;
+    let interpretava = false;
     useEstado.subscribe((s) => {
       const v = this.cfg() ?? undefined;
       if (this.aoVivo && ((v && !podeAoVivo(v)) || s.teleprompter)) this.encerrarAoVivo();
@@ -150,6 +151,12 @@ export class ControleDeVoz {
           // Os outros jeitos de ouvir podem mandar o som para fora. Na reunião, só vale a escuta deste PC.
           if (this.escutaLigada && this.escutaLigada !== 'embutido') this.parar();
         } else if (v?.sempreOuvindo && !v.mutado && v.ouvir !== 'desligado' && !this.ligado) void this.comecar(false);
+      }
+      if (this.interpretando !== interpretava) {
+        interpretava = this.interpretando;
+        // A conversa das duas pessoas não é com ele: o intérprete ouve sozinho, e a escuta volta no fim.
+        if (interpretava) { this.encerrarAoVivo(); this.pausarLeitura(); this.falante.calar(); this.fecharJanela(); this.parar(); }
+        else if (v?.sempreOuvindo && !v.mutado && v.ouvir !== 'desligado') void this.comecar(false);
       }
       if (this.ditando !== ditava) {
         ditava = this.ditando;
@@ -186,6 +193,7 @@ export class ControleDeVoz {
   private get gravando(): boolean { return gravando({ gravacao: useEstado.getState().retrato?.gravacao ?? undefined }); }
   private get ditando(): boolean { return useEstado.getState().retrato?.ditado?.ligado === true; }
   private get reunindo(): boolean { return ['anotando', 'pausada', 'fechando'].includes(useEstado.getState().retrato?.reuniao?.etapa ?? ''); }
+  private get interpretando(): boolean { return useEstado.getState().retrato?.interprete?.etapa === 'ligado'; }
   private get nome(): string { return useEstado.getState().retrato?.config.nome ?? 'Menoli'; }
 
   /** Fecha o microfone na hora, sem esperar o servidor guardar a escolha. */
@@ -275,6 +283,7 @@ export class ControleDeVoz {
     if (this.ditando) { useEstado.setState({ avisoVoz: 'Estou mudo enquanto você dita. Pare o ditado e peça de novo.' }); return; }
     if (this.gravando) { useEstado.setState({ avisoVoz: 'Estou mudo no modo gravação. Peça para ler quando terminar de gravar.' }); return; }
     if (this.reunindo) { useEstado.setState({ avisoVoz: 'Estou mudo enquanto anoto a reunião. Peça para ler quando ela terminar.' }); return; }
+    if (this.interpretando) { useEstado.setState({ avisoVoz: 'O intérprete está ligado. Peça para ler quando ele terminar.' }); return; }
     this.encerrarAoVivo();
     this.pararLeitura();
     this.foraAceita = '';
@@ -295,7 +304,7 @@ export class ControleDeVoz {
 
   /** `clicou`: só um clique aceita mandar o texto para uma voz de fora. */
   continuarLeitura(clicou = false): void {
-    if (!this.leitura || this.lendo || this.gravando || this.ditando || this.reunindo) return;
+    if (!this.leitura || this.lendo || this.gravando || this.ditando || this.reunindo || this.interpretando) return;
     if (clicou) this.foraAceita = this.vozDeFora;
     if (!this.precisaDeClique()) { this.lendo = true; this.falante.ler(this.leitura); }
     this.mostrarLeitura();
@@ -352,7 +361,7 @@ export class ControleDeVoz {
     if (c.mutado) { useEstado.setState({ avisoVoz: MUTADO }); return; }
     if (!this.donoDaVoz) { useEstado.setState({ avisoVoz: 'A voz já está em uso em outra aba.' }); return; }
     if (this.reunindo && c.ouvir !== 'embutido') { useEstado.setState({ avisoVoz: 'Durante a reunião, use os botões da faixa. As ordens por voz só funcionam com a escuta deste PC.' }); return; }
-    if (this.ligado) return;
+    if (this.ligado || this.interpretando) return;
     this.ligado = true;
     const vez = ++this.vez;
     this.escutaLigada = c.ouvir;

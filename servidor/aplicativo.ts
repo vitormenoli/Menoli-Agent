@@ -68,6 +68,8 @@ import { arquivosDeReuniao, ReuniaoDoPc } from './reuniao';
 import { ferramentasDeLegenda } from '../nucleo/ferramentas/legenda';
 import { SISTEMA_DA_LEGENDA } from '../nucleo/legenda';
 import { LegendaDoPc } from './legenda';
+import { InterpreteDoPc } from './interprete';
+import { ehLingua } from '../nucleo/interprete';
 import { ferramentasDaCamera } from '../nucleo/ferramentas/camera';
 import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
 import { MaoDoPc } from './mao';
@@ -207,7 +209,7 @@ import { Terminais, type PartesDosTerminais } from './linhaDeComando';
 import { conferirAnexos, conferirImagens, MAX_ANEXO, MAX_ANEXOS, MAX_ESCRITO, MAX_IMAGEM, MAX_IMAGENS } from '../nucleo/anexos';
 import { IMAGENS, MAX_FOLHAS } from '../nucleo/midia';
 import { semConversa } from '../nucleo/erro';
-import { nomeDaVoz } from '../nucleo/ajustes';
+import { nomeDaVoz, VELOCIDADE } from '../nucleo/ajustes';
 import { SEM_CENSURA, soDestePc, vozQueSai, type EstadoSemCensura } from '../nucleo/semCensura';
 import { OllamaSemCensura } from './semCensura';
 import { separarAtivacao } from '../nucleo/texto';
@@ -349,6 +351,7 @@ const GOOGLE_PARADO_MS = 5 * 60_000;
 /** A notificação chama a pessoa de volta: dois minutos era pouco para quem está em outro programa. */
 const ESPERA_O_SIM = 10 * 60_000;
 const MAX_PERDIDOS = 20;
+const INTERPRETANDO = 'O intérprete está ligado. Encerre ele e peça de novo.';
 const UMA_HORA = 3_600_000;
 /** A tela abriu a ligação e não disse nada a tempo. Em um PC lento é só isso, então ela tenta de novo: só um token errado (4401) é definitivo. */
 const DEMOROU = 4408;
@@ -497,7 +500,9 @@ export class Aplicativo {
   private readonly ditado: Ditado;
   private readonly reuniao: ReuniaoDoPc;
   private readonly legenda: LegendaDoPc;
-  private somDaLegenda: WebSocket | null = null;
+  private readonly interprete: InterpreteDoPc;
+  /** De onde vem o som da legenda e do intérprete: a tela em que a pessoa clicou. */
+  private readonly sons: { legenda: WebSocket | null; interprete: WebSocket | null } = { legenda: null, interprete: null };
   private readonly mao: MaoDoPc;
   private readonly webcam: WebcamDoPc;
   /** Só na nuvem. */
@@ -607,11 +612,16 @@ export class Aplicativo {
       // Poucos avisos ele conta em voz alta. Mais do que isso, ficam só na tela.
       acabou: (avisos) => { if (avisos.length) this.emitir({ tipo: 'aviso', titulo: 'Durante a reunião', texto: avisos.join('\n'), falar: avisos.length < 3, tom: 'info' }); },
     });
+    const iaLocal = (para: string): boolean => { try { return !this.iaDoClique(para, 'traduzir').nuvem; } catch { return false; } };
+    const traduzir = async (sistema: string, pedido: string, para: string, sinal: AbortSignal): Promise<string> => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto;
+    this.interprete = new InterpreteDoPc({
+      escutar: () => this.motor.interpretar(), mutado: () => deposito.ler().config.voz.mutado, quemSou: () => { const c = deposito.ler().config; return { nome: c.nome, grafias: c.voz.grafias }; },
+      mudou: () => this.agendarRetrato(), escreveu: (c) => this.emitir({ tipo: 'interprete', ...c }), aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Intérprete', texto, falar: false, tom }), local: iaLocal, traduzir,
+    });
     this.legenda = new LegendaDoPc({
       escutar: () => this.motor.legendar(), mutado: () => deposito.ler().config.voz.mutado, mudou: () => this.agendarRetrato(), escreveu: (t) => this.emitir({ tipo: 'legenda', ...t }),
       aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Legenda', texto, falar: false, tom }),
-      local: (para) => { try { return !this.iaDoClique(para, 'traduzir').nuvem; } catch { return false; } },
-      traduzir: async (pedido, para, sinal) => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema: SISTEMA_DA_LEGENDA, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto,
+      local: iaLocal, traduzir: (pedido, para, sinal) => traduzir(SISTEMA_DA_LEGENDA, pedido, para, sinal),
     });
     this.modeloMao = new InstaladorDeVozes(() => join(o.pastaDados, 'modelos'), () => this.agendarRetrato(), [MODELO_MAO]);
     this.mao = new MaoDoPc({
@@ -799,7 +809,7 @@ export class Aplicativo {
         gasto: () => ({ resumo: this.conta.resumo(), config: deposito.ler().config.gasto }), verPrecos: () => this.conta.verPrecos(),
       }),
       ...ferramentasDaMao({ mao: this.mao.mao, semPoder: () => this.semMao(), parar: () => this.mao.parar() }),
-      ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar() }),
+      ...ferramentasDeLegenda({ legenda: this.legenda.legenda, semPoder: () => this.semLegenda(), parar: () => this.legenda.parar(), interprete: this.interprete.interprete, semInterprete: () => this.semInterprete(), pararInterprete: () => this.interprete.parar() }),
       ...ferramentasDeArquivos((c) => this.pc.abrirArquivo(c), lugares, vista, (m) => this.emitir(m), (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca), olhosDePdf(this.midia)), ...mexer,
       ...(o.nuvem ? [ferramentaDeEntregar({ lugares, criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) })] : []),
       ...ferramentasDeMiniapps(miniapps),
@@ -986,10 +996,10 @@ export class Aplicativo {
     this.http.on('upgrade', (req, socket, head) => {
       // Quem derruba a conexão no meio da recusa não pode derrubar o servidor junto.
       socket.on('error', () => socket.destroy());
-      const certo = ['/ws', '/terminal', '/voz', '/ao-vivo', '/reuniao', '/legenda'].includes(req.url ?? '') && this.origemOk(req);
+      const certo = ['/ws', '/terminal', '/voz', '/ao-vivo', '/reuniao', '/legenda', '/interprete'].includes(req.url ?? '') && this.origemOk(req);
       if (!certo) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       if (req.url === '/voz') return this.microfone.handleUpgrade(req, socket, head, (s) => this.escutar(s));
-      if (req.url === '/legenda') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirLegenda(s));
+      if (req.url === '/legenda' || req.url === '/interprete') { const quem = req.url === '/legenda' ? 'legenda' : 'interprete'; return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirSom(s, quem)); }
       if (req.url === '/reuniao') return this.microfone.handleUpgrade(req, socket, head, (s) => this.ouvirReuniao(s));
       if (req.url === '/ao-vivo') return this.microfone.handleUpgrade(req, socket, head, (s) => this.conversarAoVivo(s));
       this.ws.handleUpgrade(req, socket, head, (s) => (req.url === '/terminal' ? this.terminais.conectar(s) : this.conectar(s)));
@@ -1045,7 +1055,7 @@ export class Aplicativo {
       setInterval(() => { if (!emFolga(this.o.deposito.ler().sozinho, new Date())) void this.repete.olhar(); }, this.o.olharRepeteMs ?? 60_000),
       setInterval(() => void this.aprendiz.tique(), 1500),
       setInterval(() => void this.gatilhos.tique(), 2000),
-      setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.mao.tique(); }, 1000),
+      setInterval(() => { this.reuniao.tique(); this.legenda.tique(); this.interprete.tique(); this.mao.tique(); }, 1000),
       setInterval(() => void this.olharEscritorio(), this.o.olharEscritorioMs ?? 5000),
       setInterval(() => this.olharJogo(), 4000),
       setInterval(() => { if (alguem()) this.foco.tique(); }, 1000),
@@ -1097,6 +1107,7 @@ export class Aplicativo {
       ditado: (sim) => {
         if (!sim) return this.ditado.desligar() ? 'Ditado desligado.' : 'O ditado já está desligado.';
         if (this.reuniao.reuniao.ligada) throw new ErroFerramenta('Estou anotando uma reunião. Termine ela antes de ditar.');
+        if (this.interprete.ligada) throw new ErroFerramenta(INTERPRETANDO);
         const texto = this.ditado.ligar();
         // Os dois juntos mandariam para o Google o que era só para escrever.
         this.aoVivo?.encerrar();
@@ -1334,6 +1345,7 @@ export class Aplicativo {
     this.vigiaDoFoco.fechar();
     this.resumindo?.abort();
     this.legenda.parar();
+    this.interprete.parar();
     this.previas.fecharTodas();
     this.pedidosDosMiniapps.parar();
     this.guardado.terminar();
@@ -1447,8 +1459,15 @@ export class Aplicativo {
         if (caminho === '/api/vozes') return json(200, { vozes: await listarVozes(config, this.o.cofre) });
         if (caminho === '/api/vozes-google') return json(200, { modelos: await this.modelosDeVoz() });
         if (caminho === '/api/falar') {
-          const { texto: escrito, voz } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown };
+          const { texto: escrito, voz, lingua } = JSON.parse((await corpo(req, 64_000)).toString('utf8')) as { texto?: unknown; voz?: unknown; lingua?: unknown };
           if (typeof escrito !== 'string' || !escrito.trim() || escrito.length > 4000) throw new PedidoRuim(400, 'Texto inválido.');
+          if (lingua === 'pt' || ehLingua(lingua)) {
+            // O intérprete fala sempre com a voz leve deste PC: ela sabe as línguas, começa logo e o texto não sai daqui.
+            const n = config.voz.vozEmbutida, { velocidade } = config.voz, nossa = lingua === 'pt';
+            const som = await this.motor.falar(nossa ? comoSeFala(escrito) : escrito, (n >= 1 && n <= 10 ? n : vozLeveParecida(n)) - 1, nossa ? velocidade : Math.min(velocidade, VELOCIDADE.normal), nossa ? undefined : lingua);
+            res.writeHead(200, { ...cab, 'content-type': 'audio/wav', 'cache-control': 'no-store' });
+            return void res.end(som);
+          }
           const texto = comoSeFala(escrito);
           // Um número é prévia de uma voz embutida: essa nunca vai para o Google.
           const google = config.voz.falar === 'google';
@@ -1571,7 +1590,8 @@ export class Aplicativo {
     if (!this.vozes.estado().instaladas) return 'Para anotar a reunião eu uso a escuta que roda neste PC, e ela ainda não foi baixada. Veja em Configurações, na aba Voz.';
     if (this.ditado.ligado) return 'O ditado está ligado. Diga "para o ditado" e peça de novo.';
     if (this.aoVivo) return 'A conversa ao vivo está aberta. Termine ela e peça de novo.';
-    if (this.legenda.legenda.ligada) return 'A legenda está ligada. Diga "desliga a legenda" e peça de novo.';
+    if (this.legenda.ligada) return 'A legenda está ligada. Diga "desliga a legenda" e peça de novo.';
+    if (this.interprete.ligada) return INTERPRETANDO;
     if (gravando(this.o.deposito.ler())) return 'O modo gravação está ligado. Diga "terminei de gravar" e peça de novo.';
     if (voz.mutado && !this.o.deposito.ler().config.reuniao.pc) return 'O microfone está no mudo e o som do PC está desligado nas opções da reunião. Ligue um dos dois.';
     return '';
@@ -1595,32 +1615,45 @@ export class Aplicativo {
   /** Por que não dá para ligar a legenda agora. Vazio quando dá. */
   private semLegenda(): string {
     if (!this.vozes.estado().instaladas) return 'A legenda usa a escuta que roda neste PC, e ela ainda não foi baixada. Veja em Configurações, na aba Voz.';
-    return this.reuniao.reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : '';
+    return this.reuniao.reuniao.ligada ? 'Estou anotando uma reunião. Termine ela e peça de novo.' : this.interprete.ligada ? INTERPRETANDO : '';
+  }
+
+  /** Por que não dá para interpretar uma conversa agora. Vazio quando dá. */
+  private semInterprete(): string {
+    if (this.o.nuvem) return 'Na nuvem eu não uso o microfone. O intérprete funciona no aplicativo do computador.';
+    if (!this.vozes.estado().instaladas) return 'O intérprete usa a escuta e a voz que rodam neste PC, e elas ainda não foram baixadas. Veja em Configurações, na aba Voz.';
+    if (!this.iaDaVez()) return 'Para traduzir eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.';
+    if (this.reuniao.reuniao.ligada) return 'Estou anotando uma reunião. Termine ela e peça de novo.';
+    if (this.ditado.ligado) return 'O ditado está ligado. Diga "para o ditado" e peça de novo.';
+    if (this.legenda.ligada) return 'A legenda está ligada. Diga "desliga a legenda" e peça de novo.';
+    if (gravando(this.o.deposito.ler())) return 'O modo gravação está ligado. Diga "terminei de gravar" e peça de novo.';
+    return '';
   }
 
   /** Uma conexão só, da tela em que a pessoa clicou: primeiro o token, depois só som. */
-  private ouvirLegenda(s: WebSocket): void {
+  private ouvirSom(s: WebSocket, quem: 'legenda' | 'interprete'): void {
+    const q = this[quem];
     const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
-      if (this.somDaLegenda !== s) return;
-      this.somDaLegenda = null;
+      if (this.sons[quem] !== s) return;
+      this.sons[quem] = null;
       // Se ela já desligou e a pessoa pediu de novo, o cartão novo fica.
-      if (this.legenda.legenda.ligada) this.legenda.parar('A tela que ouvia o som fechou, então desliguei a legenda.');
+      if (q.ligada) q.parar(`A tela que ouvia o som fechou, então ${quem === 'legenda' ? 'desliguei a legenda' : 'encerrei o intérprete'}.`);
     });
     s.on('message', (cru, binario) => {
-      if (this.somDaLegenda === s) {
+      if (this.sons[quem] === s) {
         const b = cru as Buffer;
-        if (binario && b.length > 0 && b.length % 2 === 0) this.legenda.som(Buffer.from(b));
+        if (binario && b.length > 0 && b.length % 2 === 0) q.som(Buffer.from(b));
         return;
       }
       let m: { tipo?: unknown; token?: unknown } = {};
       try { m = Object(JSON.parse(binario ? '' : cru.toString())) as typeof m; } catch { /* recusa abaixo */ }
       if (m.tipo !== 'entrar' || !tokenCerto(this.o.token, m.token)) return s.close(4401, 'token errado');
-      if (!this.legenda.legenda.ligada || this.somDaLegenda) return s.close(4403, 'desligada');
+      if (!q.ligada || this.sons[quem]) return s.close(4403, 'desligada');
       clearTimeout(prazo);
-      this.somDaLegenda = s;
+      this.sons[quem] = s;
     });
   }
 
@@ -1871,8 +1904,8 @@ export class Aplicativo {
             if (nao) { this.legenda.parar(); throw new ErroFerramenta(nao); }
             if (m.traduzir === true) this.iaDoClique(String(m.para), 'traduzir');
             // A conexão da legenda anterior pode demorar a fechar, e só cabe uma.
-            const velha = this.somDaLegenda;
-            this.somDaLegenda = null;
+            const velha = this.sons.legenda;
+            this.sons.legenda = null;
             velha?.close();
             this.legenda.comecar(m.fonte === 'mic' ? 'mic' : 'pc', m.traduzir === true, String(m.para));
             this.emitir({ tipo: 'retrato', retrato: this.retrato() });
@@ -1883,6 +1916,31 @@ export class Aplicativo {
         } catch (e) {
           if (!(e instanceof ErroFerramenta)) throw e;
           responder({ tipo: 'aviso', titulo: 'Legenda', texto: e.message, falar: false, tom: 'erro' });
+        }
+        return;
+      case 'interprete':
+        try {
+          if (m.fazer === 'comecar') {
+            const nao = this.semInterprete();
+            if (nao) { this.interprete.parar(); throw new ErroFerramenta(nao); }
+            if (!ehLingua(m.lingua)) throw new ErroFerramenta('Escolha a língua da outra pessoa.');
+            const { lingua } = m;
+            this.iaDoClique(String(m.para), 'traduzir');
+            this.aoVivo?.encerrar();
+            const velha = this.sons.interprete;
+            this.sons.interprete = null;
+            velha?.close();
+            this.interprete.comecar(lingua, m.comVoz === true, String(m.para));
+            this.o.deposito.mudar((d) => { d.config.legenda.outra = lingua; });
+            this.emitir({ tipo: 'retrato', retrato: this.retrato() });
+          } else if (m.fazer === 'pausar') this.interprete.interprete.pausar(m.sim === true);
+          else if (m.fazer === 'voz') this.interprete.interprete.voz(m.sim === true);
+          else if (m.fazer === 'trocar') this.interprete.interprete.trocarLado(Number(m.id));
+          else if (m.fazer === 'tentar') this.interprete.interprete.tentar(Number(m.id));
+          else if (m.fazer === 'parar') this.interprete.parar();
+        } catch (e) {
+          if (!(e instanceof ErroFerramenta)) throw e;
+          responder({ tipo: 'aviso', titulo: 'Intérprete', texto: e.message, falar: false, tom: 'erro' });
         }
         return;
       case 'reuniao':
@@ -2220,7 +2278,7 @@ export class Aplicativo {
     const d = this.o.deposito.ler();
     return {
       versao: this.o.versao, ...(this.versoes.estado() ? { versaoNova: this.atualizador.com(this.versoes.estado()!) } : {}), ...(this.atualizou ? { atualizou: this.atualizou } : {}), demonstracao: false, ...(this.o.nuvem ? { nuvem: true as const } : {}), config: d.config, desenhos: d.desenhos,
-      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, pessoas: d.pessoas, baralhos: this.mesa.resumos(), regras: regrasNaTela(this.partesDasRegras), vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), limites: this.limites.lista(), gasto: this.conta.resumo(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
+      tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, pessoas: d.pessoas, baralhos: this.mesa.resumos(), regras: regrasNaTela(this.partesDasRegras), vigiadas: paginasNaTela(this.paginas.lista), habilidades: paraTela(d.habilidades, this.assistente.emUso), aprender: this.aprendiz.estado(), reuniao: this.reuniao.reuniao.estado(), legenda: this.legenda.legenda.estado(), interprete: this.interprete.interprete.estado(), limites: this.limites.lista(), gasto: this.conta.resumo(), teclas: this.teclas, mao: { ...this.mao.mao.estado(), tem: this.o.camera !== undefined, modelo: this.modeloMao.estado() }, memoria: resumirMemoria(this.o.deposito.lembrancas.todas()), copias: this.copias.lista, gravacao: d.gravacao ?? null, corte: this.silencios.corte, ditado: this.ditado.estado(), jogo: { ...this.jogo.estado(), percebe: Boolean(this.o.jogoAberto) || process.platform === 'win32' }, diario: this.diario.resumo(), copiados: { existe: this.vigiaDeCopia.existe, itens: this.copiados.resumo() },
       historico: true as const, ...focoParaTela(d.foco),
       atividades: d.atividades.slice(0, 60), servicos: this.servicos.lista, projetos: d.projetos, projeto: this.assistente.emProjeto, comandosDoProjeto: this.assistente.pastasDosComandos.flatMap((p) => this.comandosDoProjeto.lista(p)), ...(this.assistente.temporaria ? { temporaria: true as const } : {}), andamento: this.andamento.estado(), navegador: this.navegador.resumo, fundo: this.palco.lista(), equipe: { agentes: d.agentes, trabalhos: [...this.equipe.trabalhos, ...this.objetivos.trabalhos, ...this.ronda.trabalhos, ...this.paineis.trabalhos, ...this.lista.trabalhos] }, miniapps: d.miniapps, paineis: paineisNaTela(d), ronda: { ...d.ronda, andando: this.ronda.andando }, adiantar: { ligado: d.adiantar.ligado, fazendo: this.lista.fazendo, fila: this.lista.naFila }, sozinho: comEspera(d.sozinho, this.espera()), ...foraParaTela(d.presenca), ...(this.repete.atual ? { repetido: this.repete.atual } : {}), objetivos: { lista: objetivosParaTela(d.objetivos), andando: this.objetivos.andando, avanca: true }, comandoMenoli: { existe: this.o.comando?.existe ?? false, ligado: this.o.comando?.ligado ?? false, ...(this.faltaNoTerminal() ? { falta: this.faltaNoTerminal() } : {}) }, administrador: { existe: this.administrador.existe, aberto: this.administrador.aberto }, comandos: this.terminal.abertos().map(({ numero, comando, pasta, inicio, administrador, depois }) => ({ numero, comando: esconderChaves(comando).slice(0, 200), pasta, inicio, ...(administrador ? { administrador } : {}), ...(depois ? { depois } : {}) })),
       provedores: CATALOGO.map((p) => ({
