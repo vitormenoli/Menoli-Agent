@@ -208,6 +208,15 @@ describe('a conversa pelo terminal', () => {
     deposito.mudar((d) => { d.config = antes; });
   }, 30_000);
 
+  it('oferece os comandos que a pasta traz', async () => {
+    mkdirSync(join(trabalho, '.claude', 'commands'), { recursive: true });
+    writeFileSync(join(trabalho, '.claude', 'commands', 'publicar.md'), '---\ndescription: Publica o site\n---\nPublique em $1.');
+    const c = await entrar();
+    expect(c.chegou.find((m) => m.tipo === 'pronto')).toMatchObject({ barras: [{ barra: 'publicar', faz: 'Deste projeto: Publica o site', falta: true }] });
+    c.ws.close();
+    rmSync(join(trabalho, '.claude'), { recursive: true });
+  }, 30_000);
+
   it('continua a última conversa da pasta, e /projeto faz ela seguir o AGENTS.md', async () => {
     writeFileSync(join(trabalho, 'AGENTS.md'), 'Fale sempre dos testes antes.');
     const falou = async (c: Awaited<ReturnType<typeof entrar>>, id: string, texto: string) => { c.mandar({ tipo: 'falar', id, texto }); await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === id)).toBe(true)); };

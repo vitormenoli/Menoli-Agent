@@ -314,7 +314,7 @@ async function main(): Promise<void> {
       }
       if (/^\/desfazer$/i.test(l)) { await pedir('desfaz tudo'); continue; }
       if (/^\/pesquisar?$/i.test(l)) { linha('Escreva o assunto junto, como em: /pesquisar baterias de sódio'); continue; }
-      if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
+      if (/^\/(?:ajuda|help)$/i.test(l)) { linha(AJUDA); if (barras.length) linha(`\nDos seus conectores e desta pasta:\n${barras.map((b) => `  /${semComandos(b.barra)}${b.falta ? ' …' : ''}  ${fraco(semComandos(b.faz).slice(0, 90))}`).join('\n')}`); continue; }
       if (/^\/\S*$/.test(l) && pedidoDePlano(l) === null && pedidoNoProjeto(l) === null && pedidoDePensar(l) === null && pedidoDeMeta(l) === null && pedidoDeUso(l) === null && !barras.some((b) => `/${b.barra}` === l.toLowerCase())) { linha(`Não conheço ${semComandos(l)}. Use /ajuda.`); continue; }
       if (aberto.anexos.length) anexos.push(...aberto.anexos.flatMap((t) => Array.from({ length: Math.ceil(t.length / MAX_ANEXO) }, (_, i) => t.slice(i * MAX_ANEXO, (i + 1) * MAX_ANEXO))).slice(0, MAX_ANEXOS));
       while (anexos.length > MAX_ANEXOS) anexos.shift();

@@ -29,24 +29,30 @@ export const umaLinha = (t: string, max: number): string => limparInvisiveis(t).
 
 export type Lida = { ok: true; nome: string; descricao: string; texto: string } | { ok: false; porque: string };
 
-/** Lê um arquivo de habilidade: o cabeçalho com nome e descrição, e o texto. É o mesmo formato do SKILL.md. */
-export function lerHabilidade(cru: string): Lida {
-  const t = limparInvisiveis(cru.replace(/^\ufeff/, '')).trim();
+/** O cabeçalho entre três traços, e o texto depois dele. Nulo quando não tem cabeçalho. */
+export function lerCabecalho(t: string): { de(...nomes: string[]): string; texto: string } | null {
   const partes = /^---[ \t]*\n([\s\S]{0,4000}?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(t);
-  if (!partes) return { ok: false, porque: 'Este arquivo não tem o cabeçalho de uma habilidade: três traços, nome, descrição e três traços.' };
+  if (!partes) return null;
   const campos = new Map<string, string>();
   let atual = '';
   for (const linha of partes[1]!.split('\n')) {
     const novo = /^([a-zA-ZÀ-ú_-]{2,30}):[ \t]*(.*)$/.exec(linha);
     if (novo) { atual = normalizar(novo[1]!); campos.set(atual, /^[>|][+-]?$/.test(novo[2]!) ? '' : novo[2]!); } else if (atual && /^\s+\S/.test(linha)) campos.set(atual, `${campos.get(atual)} ${linha.trim()}`);
   }
-  const de = (...nomes: string[]) => nomes.map((n) => campos.get(n)?.trim().replace(/^(['"])(.*)\1$/, '$2')).find(Boolean) ?? '';
+  return { de: (...nomes) => nomes.map((n) => campos.get(n)?.trim().replace(/^(['"])(.*)\1$/, '$2')).find(Boolean) ?? '', texto: partes[2]! };
+}
+
+/** Lê um arquivo de habilidade: o cabeçalho com nome e descrição, e o texto. É o mesmo formato do SKILL.md. */
+export function lerHabilidade(cru: string): Lida {
+  const lido = lerCabecalho(limparInvisiveis(cru.replace(/^\ufeff/, '')).trim());
+  if (!lido) return { ok: false, porque: 'Este arquivo não tem o cabeçalho de uma habilidade: três traços, nome, descrição e três traços.' };
+  const { de } = lido;
   let nome = umaLinha(de('nome', 'name'), 60);
   // "revisor-de-codigo" vira "Revisor de codigo".
   if (/^[a-z0-9]+(?:[-_][a-z0-9]+)+$/.test(nome)) nome = nome.replace(/[-_]/g, ' ');
   nome = nome.charAt(0).toUpperCase() + nome.slice(1);
   const descricao = umaLinha(de('descricao', 'description'), MAX_DESCRICAO);
-  const texto = partes[2]!.replace(/\n{3,}/g, '\n\n').trim();
+  const texto = lido.texto.replace(/\n{3,}/g, '\n\n').trim();
   if (normalizar(nome).length < 2) return { ok: false, porque: 'Falta o nome da habilidade no cabeçalho.' };
   if (!descricao) return { ok: false, porque: 'Falta a descrição no cabeçalho: é por ela que eu sei quando usar.' };
   if (texto.length < 20) return { ok: false, porque: 'O texto da habilidade está vazio.' };

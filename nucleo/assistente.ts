@@ -2,6 +2,7 @@ import { AVISA_ANTES, falarQuando, proximaVez } from './datas';
 import { interpretarAgentes, type TrabalhoDeAgente } from './agentes';
 import { acessoTotal, autonomoLigado, tudoLiberado } from './autonomo';
 import { mesmoEndereco, type Fonte } from './internet';
+import type { ComandoDoProjeto } from './comandosDoProjeto';
 import { guiaParaIa, type Habilidade } from './habilidades';
 import { MESMA_CASA } from './ajustes';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, type Anexo } from './anexos';
@@ -83,6 +84,8 @@ export interface Dependencias {
   conversas?: Conversas;
   /** Os comandos que os conectores trazem escritos. `abrir` pede o texto na hora, já com o que a pessoa preencheu. */
   prontos?: { achar(texto: string): { p: ProntoDoConector; falta?: string; abrir(sinal: AbortSignal): Promise<string> } | null };
+  /** Os comandos que a pasta do projeto traz. `abrir` lê o texto na hora, e volta nulo quando o arquivo sumiu. */
+  comandosDoProjeto?: { achar(texto: string, pastas: readonly string[]): { comando: ComandoDoProjeto; resto: string; abrir(): Promise<string | null> } | null };
   /** Os projetos da pessoa. `guia` lê o arquivo de instruções da pasta, quando ela deixou. */
   projetos?: { guia(pasta: string): Promise<GuiaDaPasta | null>; mudou?(): void; /** No Windows e no Mac, maiúscula e minúscula são o mesmo nome. */ mesmoNome?(a: string, b: string): boolean };
   /** Monta o provedor na hora, para sempre usar o modelo e a chave atuais. */
@@ -321,8 +324,9 @@ export class Assistente {
     const meta = plano === null && !noProjeto && !solto && !this.semCensura ? pedidoDeMeta(resto) : null;
     const comCalma = meta ? null : pedidoDePensar(plano ?? resto);
     const pronto = resto.startsWith('/') && plano === null && !noProjeto && !meta && comCalma === null ? this.d.prontos?.achar(resto) ?? null : null;
-    const texto = pronto ? `Faz o que pede o comando "${pronto.p.titulo}", do conector ${pronto.p.conector.nome}.` : noProjeto ? falaDoPedido(noProjeto) : meta?.meta ?? comCalma ?? plano ?? resto;
-    const trouxe = colados.length + imagens.length > 0 || pronto !== null;
+    const daPasta = resto.startsWith('/') && plano === null && !noProjeto && !meta && comCalma === null && !pronto ? this.d.comandosDoProjeto?.achar(resto, this.pastasDosComandos) ?? null : null;
+    const texto = pronto ? `Faz o que pede o comando "${pronto.p.titulo}", do conector ${pronto.p.conector.nome}.` : daPasta ? `Faz o que pede o comando /${daPasta.comando.barra} deste projeto${daPasta.resto ? `: ${daPasta.resto}` : '.'}` : noProjeto ? falaDoPedido(noProjeto) : meta?.meta ?? comCalma ?? plano ?? resto;
+    const trouxe = colados.length + imagens.length > 0 || pronto !== null || daPasta !== null;
     if (!texto && !chamou && !trouxe && plano === null && comCalma === null && !meta) return;
     const turno = this.comecar(id, 'comando', texto);
     turno.anexos = colados.map((t) => ({ id: novoId(), texto: t }));
@@ -353,6 +357,14 @@ export class Assistente {
         turno.anexos.unshift({ id: novoId(), texto: await pronto.abrir(turno.controle.signal), pronto: pronto.p.conector.nome });
         if (turno.controle.signal.aborted) return;
       }
+      if (daPasta) {
+        if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
+        if (turno.separado) return this.responder(turno, 'No modo sem censura eu não mexo em projetos. Desligue e peça de novo.');
+        const escrito = await daPasta.abrir();
+        if (turno.controle.signal.aborted) return;
+        if (escrito === null) return this.responder(turno, `Não achei mais o arquivo do comando /${daPasta.comando.barra} na pasta do projeto.`, { erro: true });
+        turno.anexos.unshift({ id: novoId(), texto: escrito, doProjeto: daPasta.comando.barra });
+      }
       if (noProjeto) {
         if (!this.d.registro.obter('ver_mudancas')) return this.responder(turno, 'Isso eu faço na janela do computador, em uma pasta de projeto.');
         if (!temIa) return this.responder(turno, 'Para isso eu preciso de uma IA. Escolha em Configurações, na aba Cérebro.');
@@ -363,7 +375,7 @@ export class Assistente {
       }
       const porComando = plano === null && !noProjeto && !meta && texto.length <= 8000 && !(trouxe && temIa);
       let pedidos = porComando && texto ? this.porRegras(texto) : null;
-      const erro = turno.separado || turno.plano || turno.meta || pronto ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
+      const erro = turno.separado || turno.plano || turno.meta || pronto || daPasta ? null : pedidoDeErro(texto, { aberto: this.erroAberto > 0, trouxe });
       this.erroAberto = Math.max(0, this.erroAberto - 1);
       // "Pesquisa esse erro" não é uma pesquisa pelas palavras "esse erro".
       if (erro && (!pedidos || pedidos.every((p) => p.acao.startsWith('pesquisar')))) {
@@ -585,6 +597,9 @@ export class Assistente {
   /** O arquivo de instruções fica igual a conversa inteira: relido a cada pedido, a IA teria que reler tudo. */
   private guia: { de: string; texto: Promise<GuiaDaPasta | null> } | null = null;
   get emProjeto(): string { return this.projetoDeAgora()?.id ?? ''; }
+
+  /** Onde procurar os comandos do projeto: a pasta do terminal vem antes da do projeto em que ela está. */
+  get pastasDosComandos(): string[] { return [...new Set([this.d.terminal?.pasta(), this.projetoDeAgora()?.pasta])].filter((p): p is string => Boolean(p)); }
 
   private projetoDeAgora(): Projeto | null {
     if (!this.d.projetos) return null;
