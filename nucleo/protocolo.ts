@@ -46,6 +46,7 @@ import type { EstadoTela } from './ferramentas/tela';
 import type { EstadoBusca, Fonte } from './internet';
 import type { PacoteId } from './vozes';
 import type { EstadoDoEstudio, ModeloDoEstudioId, PedidoDaTela } from './atelie';
+import type { EstadoDaLive } from './live';
 import type { EstadoDitado } from './ditado';
 import type { EstadoDono } from './dono';
 import type { Entrega } from './entregas';
@@ -208,6 +209,8 @@ export interface Retrato {
   estudio: EstadoEstudio;
   /** Criar imagens nesta máquina. Não existe no aplicativo do celular. */
   atelie?: EstadoDoEstudio;
+  /** O chat de uma live do YouTube. Não existe no aplicativo do celular. */
+  live?: EstadoDaLive;
   semCensura: EstadoSemCensura;
   dono: EstadoDono;
   tela: EstadoTela;
@@ -418,6 +421,7 @@ export type DoServidor =
   | { tipo: 'retrato'; retrato: Retrato }
   | { tipo: 'vozes'; vozes: EstadoVozes; estudio: EstadoEstudio }
   | { tipo: 'atelie'; atelie: EstadoDoEstudio }
+  | { tipo: 'live'; live: EstadoDaLive }
   | { tipo: 'abrir_atelie'; ver: 'criar' | 'modelos' }
   | { tipo: 'pc'; pc: EstadoPc }
   | { tipo: 'estado'; estado: EstadoNucleo }
@@ -436,7 +440,7 @@ export type DoServidor =
   | { tipo: 'previa_fim' }
   | { tipo: 'miniapp_resposta'; id: string; vez: number; texto: string; erro?: true }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'navegador'; /** Qual painel, ou baralho. Vazio: a lista. */ painel?: string; /** O período, quando é um caderno. */ quando?: string }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'live' | 'navegador'; /** Qual painel, ou baralho. Vazio: a lista. */ painel?: string; /** O período, quando é um caderno. */ quando?: string }
   | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }

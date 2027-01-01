@@ -70,7 +70,7 @@ interface Estado {
   /** O que a IA disse para o miniapp aberto. */
   respostaDoMiniapp: Extract<DoServidor, { tipo: 'miniapp_resposta' }> | null;
   /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
-  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'navegador';
+  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'live' | 'navegador';
   /** O baralho aberto no Estudar. Vazio: a lista. */
   baralhoAberto: string;
   /** O cartão que está na mesa. */
@@ -386,6 +386,7 @@ export function receber(m: DoServidor): void {
     case 'baralho': return mudar({ baralhoVisto: { id: m.id, cartoes: m.cartoes } });
     case 'painel': return mudar({ painelVisto: { id: m.id, painel: m.painel } });
     case 'atelie': return mudar((s) => (s.retrato ? { retrato: { ...s.retrato, atelie: m.atelie } } : {}));
+    case 'live': return mudar((s) => (s.retrato ? { retrato: { ...s.retrato, live: m.live } } : {}));
     case 'abrir_atelie': return mudar({ atelie: m.ver, acompanhar: '', previa: null, janela: 'nenhuma' });
     case 'navegador_ao_vivo': return mudar({ navegadorAoVivo: m.estado });
     case 'navegador_quadro': return chegouQuadro(m.dados);

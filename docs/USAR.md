@@ -52,6 +52,7 @@
 | "fecha o Bloco de Notas" | Sempre pergunta, e fecha como o X da janela |
 | "começa o ditado", "escreve o que eu falar" | Escreve a sua fala no programa que estiver na frente: veja [Ditado](#ditado) |
 | "seja meu intérprete de inglês", "traduz minha conversa com um alemão" | Ouve os dois e diz a tradução em voz alta para cada um: veja [Intérprete](#intérprete) |
+| "lê o chat da live", "próxima pergunta" | Separa as perguntas do chat da sua live do YouTube e lê em voz alta: veja [Chat da live](#chat-da-live) |
 | "me avisa quando o render terminar" | Fala quando o render, o download ou o programa acabar |
 | "próxima aba", "abre uma nova aba" | Troca ou abre aba no navegador |
 | "procura o arquivo contrato" | Busca pelo nome, só onde você liberou |
@@ -203,6 +204,28 @@ Enquanto dura, os avisos dele esperam, e no fim ele conta o que chegou. Lembrete
 Cada foco de 5 minutos ou mais entra sozinho no caderno **Foco**, em [Painéis e cadernos](#painéis-e-cadernos). Pergunte "quanto eu foquei essa semana?", ou veja no [fechamento do dia](#fechar-o-dia-e-a-semana).
 
 Chamar de volta só funciona no Windows. Para isso ele lê o nome do programa e o título da janela da frente a cada 10 segundos, só durante um foco em que você pediu para ficar longe de algo. Nada disso é guardado nem vai para a IA.
+
+### Chat da live
+
+Para quem faz live no YouTube e não dá conta de olhar o chat. Ele lê as mensagens, separa o que é pergunta, junta as repetidas e fala em voz alta quando você pede. Não escreve nada no chat.
+
+- **Entrar:** "entra na live https://youtu.be/…" ou "lê o chat da live", e cole o link na aba que abre. A live precisa ser pública e já estar no ar.
+- **Ler:** "próxima pergunta", "lê a pergunta 3", "quais as perguntas do chat?". Super Chat vem primeiro, depois a que mais gente fez.
+- **Ele responde por você:** "responde essa" ou "responde a pergunta 3". Aqui a pergunta vai para a IA em uso, sem nenhuma ferramenta: ela não mexe no seu PC nem conhece os seus arquivos.
+- **Você respondeu:** "já respondi" tira da lista. "Pula essa pergunta" também.
+- **O resto:** "resume o chat" conta o que o pessoal está dizendo, "quem mandou super chat?" mostra os apoios e "sai da live" encerra.
+
+**Precisa de uma chave gratuita do YouTube, uma vez só:**
+
+1. Abra a [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) no Google Cloud, crie um projeto se ele pedir e clique em **Ativar**.
+2. Em [Credenciais](https://console.cloud.google.com/apis/credentials), clique em **Criar credenciais** e em **Chave de API**.
+3. Cole na aba **Live** ou em Configurações > **Permissões**. Se já estiver ao vivo, tire a tela do ar antes: a chave é só sua.
+
+A chave do Gemini não serve, a não ser que o projeto dela também tenha a YouTube Data API ativada. O limite grátis do Google dá para umas seis horas de live por dia. Para caber, ele olha o chat a cada 8 segundos no começo e mais devagar depois, então a pergunta demora um pouco para aparecer.
+
+Palavrão pesado e ofensa não são lidos, e telefone, e-mail, link e o que parece senha saem do texto. Mensagem que a moderação apaga some daqui também. É um filtro simples e deixa passar coisa: olhe a lista antes de mandar ler se isso for um problema.
+
+O chat fica só na memória e some quando você sai ou fecha o aplicativo. O que ele fala em voz alta entra no histórico da conversa, como qualquer resposta. Só funciona com o YouTube.
 
 ### Teleprompter
 

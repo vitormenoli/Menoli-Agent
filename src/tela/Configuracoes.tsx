@@ -37,6 +37,7 @@ import { Servidor } from './Servidor';
 import { AtalhosDoTeclado } from './Teclas';
 import { EsteCelular, VozDoCelular } from './EsteCelular';
 import { MeuPcAba } from './MeuPc';
+import { ChaveDoYoutube } from './Live';
 import { useVozes } from './vozes';
 
 const Controle = createContext<ControleDeVoz | null>(null);
@@ -574,7 +575,7 @@ function ChaveDeBusca({ quem, tem }: { quem: (typeof BUSCADORES_COM_CHAVE)[numbe
 }
 
 function Internet() {
-  const { config, busca, demonstracao, aparelho } = useEstado((s) => s.retrato)!;
+  const { config, busca, demonstracao, aparelho, live } = useEstado((s) => s.retrato)!;
   return (
     <>
       <Chave nome="Usar a internet" dica='Pesquisar na web e ler páginas para te responder. Também dá para falar: "desliga a internet" ou "pode usar a internet".' ligada={config.internet} aoMudar={(internet) => configurar({ internet })} />
@@ -585,6 +586,7 @@ function Internet() {
           {BUSCADORES_COM_CHAVE.map((q) => <ChaveDeBusca key={q} quem={q} tem={busca.chaves.includes(q)} />)}
         </>
       )}
+      {live && !demonstracao && <Campo nome="Chave do YouTube, para ler o chat das suas lives (opcional)" dica={<button type="button" className="link" onClick={() => useEstado.setState({ janela: 'nenhuma', acompanhar: 'live', atelie: '', previa: null })}>{live.chave ? 'Abrir o chat da live' : 'Como pegar a chave, de graça'}</button>}><ChaveDoYoutube tem={live.chave} /></Campo>}
     </>
   );
 }
