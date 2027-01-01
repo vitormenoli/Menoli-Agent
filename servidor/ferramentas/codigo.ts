@@ -165,7 +165,8 @@ export function ferramentasDeCodigo(lugares: Lugares): Ferramenta[] {
       }, ['mensagem']),
       detalhe: async (a, c) => (await Commit.preparar(await pastaDe(a, c), String(a.mensagem), String(a.arquivos ?? ''), AbortSignal.timeout(30_000))).detalhe,
       botao: () => 'Gravar o commit',
-      exigeSempre: () => 'Confira a mensagem e os arquivos.',
+      // Tem volta e não sai do computador: com "Permitir tudo", vai direto.
+      exige: () => 'Confira a mensagem e os arquivos.',
       executar: async (a, { deposito, sinal }) => {
         const c = await Commit.preparar(await pastaDe(a, deposito.ler().config), String(a.mensagem), String(a.arquivos ?? ''), sinal);
         const { numero, desfazer } = await c.gravar();

@@ -117,7 +117,7 @@ describe('na conversa', () => {
     expect(f).toMatchObject({ nivel: 'confirmar', nivelMinimo: 'confirmar', naPasta: true });
     expect(f.soLeitura).toBeUndefined();
     const config = deposito.ler().config;
-    expect(f.exigeSempre!({}, config, {} as never)).toBeTruthy();
+    expect(f.exige!({}, config, {} as never)).toBeTruthy();
     por('conta.ts', 'dois\n');
     const args = { pasta: p, mensagem: 'Muda a conta', arquivos: 'conta.ts' };
     expect(await f.detalhe!(args, config)).toContain('Muda a conta\n\nNa branch main');
