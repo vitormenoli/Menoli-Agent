@@ -1,7 +1,8 @@
-import { acharCaderno, anotar, daMeta, diaQuePassou, doTrecho, ehTeto, emPlanilha, falarCaderno, falarValor, grupoDe, mudarCaderno, mudou, nomeDoCaderno, procurarCaderno, somar, trechoDito, ultimaDe, valorDito, type Anotacao, type Caderno } from '../cadernos';
+import { acharCaderno, anotar, ehDinheiro, ensinarLugar, mesDito, daMeta, diaQuePassou, doTrecho, ehTeto, emPlanilha, falarCaderno, falarValor, grupoDe, mudarCaderno, mudou, nomeDoCaderno, procurarCaderno, somar, trechoDito, ultimaDe, valorDito, type Anotacao, type Caderno } from '../cadernos';
 import { MESES } from '../datas';
 import type { Deposito } from '../deposito';
 import { esquema } from '../esquema';
+import { contarExtrato, juntarExtrato, tirarExtrato, ultimoExtrato, type Extrato } from '../extrato';
 import { umaLinha } from '../habilidades';
 import type { PaginaNaTela } from './paginasVigiadas';
 import { acharBloco, acharPainel, contarPainel, dadoCerto, daIa, DE_CONSULTA, falarBloco, lerBlocos, MAX_BLOCOS, MAX_LINHAS_DO_DADO, MAX_PAINEIS, modeloPeloNome, montarPainel, numeroDe, tituloDe, type Bloco, type Dado, type Painel } from '../paineis';
@@ -9,13 +10,17 @@ import { normalizar } from '../texto';
 import { novoId } from '../tipos';
 import { ErroFerramenta, type Contexto, type Ferramenta, type Resultado } from './registro';
 
-const COM_CADERNO = ['ver', 'tirar', 'meta', 'renomear', 'apagar', 'planilha'] as const;
+const COM_CADERNO = ['ver', 'importar', 'categoria', 'tirar', 'meta', 'renomear', 'apagar', 'planilha'] as const;
 const COM_PAINEL = ['ver', 'criar', 'por', 'tirar', 'subir', 'descer', 'atualizar', 'renomear', 'apagar'] as const;
 
 export interface PartesDosPaineis {
   deposito: Deposito;
   /** Abre na tela: um painel, um caderno ("caderno:id") ou a lista. */
-  mostrar(id: string): void;
+  mostrar(id: string, quando?: string): void;
+  /** Lê o extrato do banco: o arquivo dito, o de um banco ou, sem nada, o último baixado. Sem isto, este aparelho não lê. */
+  extrato?(dito: string, agora: Date): Promise<{ nome: string; extrato: Extrato }>;
+  /** Conta o que aconteceu a quem clicou, porque um clique não tem resposta na conversa. */
+  avisar?(titulo: string, texto: string): void;
   /** Busca de novo o que vem de fora. Sem isto, este aparelho não busca. */
   atualizar?(blocos: readonly Bloco[]): number;
   /** O que ele vigia na internet. */
@@ -37,6 +42,24 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
     const v = valorDito(q.replace(/^r\$ ?/, '').replace(/ (?:reais|real)$/, '')), achadas = c.anotacoes.filter((a) => a.id === dito || (v !== null && a.valor === v) || (v === null && normalizar(a.oQue).includes(q)));
     if (!achadas.length) throw new ErroFerramenta(`Não achei "${dito}" em ${c.nome}.`);
     return achadas.at(-1)!;
+  };
+  const importar = async (dito: string, ctx: Contexto): Promise<Resultado> => {
+    if (!d.extrato) throw new ErroFerramenta('O extrato do banco eu não leio neste aparelho.');
+    const agora = ctx.agora(), { nome, extrato } = await d.extrato(dito, agora), antes = cadernos().map((c) => c.id), r = juntarExtrato(cadernos(), extrato, agora);
+    const contado = contarExtrato(r.juntou, umaLinha(nome, 60)), mudou = r.juntou.gastos.quantos + r.juntou.ganhos.quantos > 0;
+    if (mudou) deposito.mudar((x) => { x.cadernos = r.cadernos; });
+    const veio = r.cadernos.map((c) => ({ c, l: c.anotacoes.filter((a) => a.de === r.de) })).sort((a, b) => b.l.length - a.l.length)[0]!;
+    // Um extrato quase nunca é do mês de agora: abre no mês em que ele tem mais coisa.
+    const meses = new Map<string, number>();
+    for (const a of veio.l) meses.set(a.dia.slice(0, 7), (meses.get(a.dia.slice(0, 7)) ?? 0) + 1);
+    const mes = [...meses].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (mudou && !ctx.deLonge) d.mostrar(`caderno:${veio.c.id}`, mes ? mesDito(mes, agora) : '');
+    if (ctx.origem === 'painel') d.avisar?.('Extrato do banco', contado.texto);
+    return {
+      texto: contado.texto, fala: contado.fala, resumo: `${nome}: ${r.juntou.gastos.quantos + r.juntou.ganhos.quantos} lançamentos`,
+      ...(ctx.origem === 'ia' ? { paraIa: `${contado.texto}\n\nOs nomes do extrato ficam só no aparelho da pessoa, e você não os recebe. Para dar categoria a um lugar, ela escolhe na tela ou diz o nome, e você chama fazer: categoria.` } : {}),
+      ...(mudou ? { desfazer: () => { const nasceram = r.cadernos.filter((c) => !antes.includes(c.id)).map((c) => c.id); deposito.mudar((x) => { x.cadernos = tirarExtrato(x.cadernos, r.de, r.tirou, nasceram); }); return 'Tirei tudo o que veio desse extrato.'; } } : {}),
+    };
   };
   // Blocos que a IA preenche rodam sozinhos depois: quem escolhe é a pessoa, e não uma página que a IA leu.
   const novos = (a: Record<string, unknown>): Bloco[] => {
@@ -88,15 +111,16 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
       descricao: 'O que a pessoa anotou em números: total, por categoria, limite do mês.',
       parametros: esquema({
         caderno: { type: 'string', description: 'Nome. Vazio em ver: todos', maxLength: 40 },
-        fazer: { type: 'string', description: 'meta: o limite do mês', enum: [...COM_CADERNO] },
-        texto: { type: 'string', description: 'ver: só esta categoria; tirar: qual; meta: o valor; renomear: o nome', maxLength: 80 },
+        fazer: { type: 'string', description: 'importar: o extrato do banco ou a fatura; meta: o limite do mês', enum: [...COM_CADERNO] },
+        texto: { type: 'string', description: 'ver: só esta categoria; importar: o arquivo ou o banco, e vazio pega o último baixado; categoria: "iFood = Comida"; tirar: qual, ou "extrato"; meta: o valor; renomear: o nome', maxLength: 1000 },
         quando: { type: 'string', description: '"semana", "mês passado", "ano". Vazio: este mês', maxLength: 40 },
       }, ['fazer']),
       exigeSempre: (a) => { if (a.fazer !== 'apagar') return null; const c = procurarCaderno(cadernos(), String(a.caderno ?? '')); return c ? `Apaga o caderno ${c.nome} e ${c.anotacoes.length === 1 ? 'a anotação dele' : `as ${c.anotacoes.length} anotações dele`}.` : null; },
-      detalhe: (a) => (a.fazer === 'apagar' ? `Apagar o caderno ${String(a.caderno)}` : a.fazer === 'meta' ? `${String(a.caderno)}: ${String(a.texto)} por mês` : String(a.caderno ?? '')),
+      detalhe: (a) => (a.fazer === 'apagar' ? `Apagar o caderno ${String(a.caderno)}` : a.fazer === 'meta' ? `${String(a.caderno)}: ${String(a.texto)} por mês` : a.fazer === 'importar' ? `Extrato do banco${a.texto ? `: ${umaLinha(String(a.texto), 120)}` : ''}` : String(a.caderno ?? '')),
       botao: (a) => (a.fazer === 'apagar' ? 'Apagar' : 'Pode fazer'),
-      executar: (a, ctx): Resultado => {
+      executar: (a, ctx): Resultado | Promise<Resultado> => {
         const agora = ctx.agora(), texto = umaLinha(String(a.texto ?? ''), 80), fazer = a.fazer as (typeof COM_CADERNO)[number];
+        if (fazer === 'importar') return importar(String(a.texto ?? '').trim(), ctx);
         if (fazer === 'ver' && !a.caderno) {
           mostrar('', ctx);
           const t = trechoDito(String(a.quando ?? ''), agora) ?? trechoDito('', agora)!;
@@ -111,7 +135,22 @@ export function ferramentasDePaineis(d: PartesDosPaineis): Ferramenta[] {
             const r = falarCaderno(c, t, texto);
             return { texto: r.texto, ...(r.detalhe ? { paraIa: `${r.texto}\n${r.detalhe}` } : {}) };
           }
+          case 'categoria': {
+            const [, lugar = '', grupo = ''] = /^(.+?)\s*(?:=|->)\s*(.+)$/.exec(umaLinha(String(a.texto ?? ''), 130)) ?? [];
+            if (normalizar(lugar).trim().length < 2 || normalizar(grupo).trim().length < 2) throw new ErroFerramenta('Diga o lugar e a categoria, como "iFood = Comida".');
+            if (!ehDinheiro(c)) throw new ErroFerramenta('Categoria só serve em caderno de dinheiro.');
+            const r = ensinarLugar(c, lugar.slice(0, 80), umaLinha(grupo, 30)), certo = r.caderno.lugares?.at(-1)?.grupo ?? 'Outros';
+            mudarCaderno(deposito, c.id, () => r.caderno);
+            return { texto: r.quantas ? `${lugar.charAt(0).toUpperCase()}${lugar.slice(1)} agora conta em ${certo}${r.quantas > 1 ? `, nas ${r.quantas} anotações` : ''}. Vou lembrar nas próximas.` : `Ainda não há "${lugar}" em ${c.nome}. Quando vier, conta em ${certo}.`, desfazer: () => { mudarCaderno(deposito, c.id, (y) => { const { lugares: _l, ...resto } = y; return { ...resto, ...(c.lugares ? { lugares: c.lugares } : {}), anotacoes: y.anotacoes.map((z) => { const antes = c.anotacoes.find((w) => w.id === z.id); return antes && antes.oQue === z.oQue ? antes : z; }) }; }); return `${lugar} voltou como estava.`; } };
+          }
           case 'tirar': {
+            if (/^(?:o |a )?(?:ultim[oa] )?(?:extrato|fatura)$/.test(normalizar(texto))) {
+              const de = ultimoExtrato(cadernos()), antes = cadernos(), n = antes.reduce((s, y) => s + y.anotacoes.filter((z) => z.de === de).length, 0);
+              if (!n) throw new ErroFerramenta('Nenhum extrato foi trazido ainda.');
+              const sairam = antes.map((y) => ({ id: y.id, l: y.anotacoes.filter((z) => z.de === de) }));
+              deposito.mudar((z) => { z.cadernos = tirarExtrato(z.cadernos, de); });
+              return { texto: `Tirei ${n === 1 ? 'a anotação que veio' : `as ${n} anotações que vieram`} do último extrato.`, desfazer: () => { deposito.mudar((z) => { z.cadernos = z.cadernos.map((y) => { const l = sairam.find((w) => w.id === y.id)?.l ?? []; return l.length ? { ...y, anotacoes: [...y.anotacoes, ...l].sort((p, q) => p.dia.localeCompare(q.dia)) } : y; }); }); return 'O extrato voltou.'; } };
+            }
             const x = umaAnotacao(c, texto);
             mudarCaderno(deposito, c.id, (y) => ({ ...y, anotacoes: y.anotacoes.filter((z) => z.id !== x.id) }));
             return { texto: `Tirei de ${c.nome}: ${falarValor(x.valor, c.unidade)}${x.oQue ? `, ${x.oQue}` : ''}, de ${x.dia.slice(8)}/${x.dia.slice(5, 7)}.`, desfazer: () => { mudarCaderno(deposito, c.id, (y) => ({ ...y, anotacoes: [...y.anotacoes, x].sort((p, q) => p.dia.localeCompare(q.dia)) })); return 'A anotação voltou.'; } };

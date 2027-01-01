@@ -96,6 +96,8 @@ import { chegou, estaFora, foraParaTela, novidades } from '../nucleo/fora';
 import { comEspera, emFolga, esperaDe, type Espera } from '../nucleo/sozinho';
 import { ferramentaDoSozinho } from '../nucleo/ferramentas/sozinho';
 import { ferramentasDePaineis } from '../nucleo/ferramentas/paineis';
+import { DA_JANELA, MAX_EXTRATO } from '../nucleo/extrato';
+import { LeitorDeExtrato } from './extrato';
 import { abrirPainel, paineisNaTela } from '../nucleo/paineis';
 import { AJUDANTE_DOS_PAINEIS, CuidarDosPaineis } from '../nucleo/cuidarDosPaineis';
 import { ferramentasDoNavegador } from '../nucleo/ferramentas/navegador';
@@ -475,6 +477,7 @@ export class Aplicativo {
   private resumindo: AbortController | null = null;
   private procurandoNomes: AbortController | null = null;
   private readonly lugares: Lugares;
+  private readonly extratos: LeitorDeExtrato;
   private readonly limites: LimitesDoPc;
   private limitesVistos = 0;
 
@@ -533,6 +536,7 @@ export class Aplicativo {
       ...o.limites,
     });
     const lugares = this.lugares = o.lugares ?? new Lugares();
+    this.extratos = new LeitorDeExtrato(lugares, () => deposito.ler().config);
     this.guardado = new GuardadoDosMiniapps(join(o.pastaDados, 'miniapps'));
     this.pedidosDosMiniapps = new PedidosDosMiniapps({
       deposito, guardado: this.guardado, emitir: (m) => this.emitir(m), provedor: () => this.criar(deposito.ler().config.cerebro),
@@ -701,7 +705,7 @@ export class Aplicativo {
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), pasta: (dita) => lugares.daRegra(dita), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
       ferramentaDoQueAconteceu({ deposito, fontes: () => this.retrato(), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'tarefas' }) }), ferramentaDeAdiantar({ deposito, lista: () => this.lista, mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'tarefas' }) }),
       ferramentaDoSozinho({ deposito, fontes: () => this.retrato(), espera: () => this.espera(), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'sozinho' }) }),
-      ...ferramentasDePaineis({ deposito, mostrar: (painel) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => this.paineis.atualizar(b), paginas: () => paginasNaTela(this.paginas.lista), salvar: (nome, conteudo) => this.emitir({ tipo: 'copia', nome, conteudo }) }),
+      ...ferramentasDePaineis({ deposito, mostrar: (painel, quando) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel, ...(quando ? { quando } : {}) }), extrato: (dito, agora) => this.extratos.ler(dito, agora), avisar: (titulo, texto) => this.emitir({ tipo: 'aviso', titulo, texto, falar: false, tom: 'ok' }), atualizar: (b) => this.paineis.atualizar(b), paginas: () => paginasNaTela(this.paginas.lista), salvar: (nome, conteudo) => this.emitir({ tipo: 'copia', nome, conteudo }) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...rotinas, ...ferramentasDeAprender({ aprendiz: this.aprendiz, salvar: rotinas.find((f) => f.nome === 'salvar_rotina')!, deposito, semOlhar: () => (process.platform === 'win32' || o.janelas ? '' : 'Aprender olhando ainda só funciona no Windows. Você pode criar a rotina falando, como "quando eu falar modo live, abre o OBS e o Discord".') }),
       ...ferramentasDeReuniao({
@@ -1894,6 +1898,7 @@ export class Aplicativo {
         if (r) responder(r);
         return this.agendarRetrato();
       }
+      case 'extrato': if (texto(m.nome) && texto(m.conteudo, MAX_EXTRATO * 1.4)) { this.extratos.naMao.receber(m.nome, m.conteudo); await this.assistente.acaoDoPainel('caderno', { caderno: 'Gastos', fazer: 'importar', texto: DA_JANELA }); } return;
       case 'acao': if (texto(m.nome)) await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': if (texto(m.id) && (m.caminho === undefined || texto(m.caminho, 4096))) responder({ tipo: 'aviso', titulo: 'Desfazer', texto: await this.quemFez(m.id).desfazer(m.id, m.caminho), falar: false, tom: 'info' }); return;
       case 'diferencas': if (texto(m.id)) responder({ tipo: 'diferencas', id: m.id, arquivos: this.quemFez(m.id).diferencas(m.id) }); return;

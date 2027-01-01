@@ -9,15 +9,16 @@ import { limparPontas, normalizar } from './texto';
 import { novoId } from './tipos';
 
 /** Um número que a pessoa anotou. `dia` é o dia dela, como "2027-01-31". */
-export interface Anotacao { id: string; dia: string; valor: number; oQue: string; grupo?: string }
+export interface Anotacao { id: string; dia: string; valor: number; oQue: string; grupo?: string; /** O extrato de onde ela veio. */ de?: string }
 /**
  * Números que a pessoa acompanha: gastos, peso, quilômetros. Em `soma`, o que importa é o total do período;
  * em `medida`, o último valor. `meta` é o limite ou o alvo do mês, ou o valor onde ela quer chegar em uma medida.
  */
-export interface Caderno { id: string; nome: string; unidade: string; conta: 'soma' | 'medida'; meta?: number; anotacoes: Anotacao[] }
+export interface Caderno { id: string; nome: string; unidade: string; conta: 'soma' | 'medida'; meta?: number; anotacoes: Anotacao[]; /** A categoria que a pessoa disse que um lugar tem. Vale para o que vier depois. */ lugares?: Array<{ nome: string; grupo: string }> }
 
 export const MAX_CADERNOS = 30;
 export const MAX_ANOTACOES = 5000;
+const MAX_LUGARES = 300;
 const MAIOR = 1e12;
 const ID = /^[\w-]{4,60}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const linha = (v: unknown, max: number): string => (typeof v === 'string' ? umaLinha(v, max) : '');
@@ -31,15 +32,17 @@ export function cadernosDoDisco(v: unknown): Caderno[] {
     saida.push({
       id: x.id, nome, unidade: linha(x.unidade, 12), conta: x.conta === 'medida' ? 'medida' : 'soma', ...(numero(x.meta) && x.meta > 0 ? { meta: x.meta } : {}),
       anotacoes: emOrdem((Array.isArray(x.anotacoes) ? x.anotacoes : []).flatMap((a): Anotacao[] => {
-        const grupo = linha(a?.grupo, 30);
-        return a && typeof a.id === 'string' && ID.test(a.id) && typeof a.dia === 'string' && DIA.test(a.dia) && numero(a.valor) ? [{ id: a.id, dia: a.dia, valor: a.valor, oQue: linha(a.oQue, 80), ...(grupo ? { grupo } : {}) }] : [];
+        const grupo = linha(a?.grupo, 30), de = typeof a?.de === 'string' && ID.test(a.de) ? a.de : '';
+        return a && typeof a.id === 'string' && ID.test(a.id) && typeof a.dia === 'string' && DIA.test(a.dia) && numero(a.valor) ? [{ id: a.id, dia: a.dia, valor: a.valor, oQue: linha(a.oQue, 80), ...(grupo ? { grupo } : {}), ...(de ? { de } : {}) }] : [];
       })).slice(-MAX_ANOTACOES),
+      ...comLugares((Array.isArray(x.lugares) ? x.lugares : []).flatMap((l) => { const [nome, grupo] = [linha(l?.nome, 80), linha(l?.grupo, 30)]; return nome && grupo ? [{ nome, grupo }] : []; })),
     });
   }
   return saida;
 }
+const comLugares = (l: NonNullable<Caderno['lugares']>): Pick<Caderno, 'lugares'> => (l.length ? { lugares: l.slice(-MAX_LUGARES) } : {});
 /** Da mais antiga para a mais nova. No mesmo dia, vale a ordem em que foram ditas. */
-const emOrdem = (l: readonly Anotacao[]): Anotacao[] => [...l].sort((a, b) => a.dia.localeCompare(b.dia));
+export const emOrdem = (l: readonly Anotacao[]): Anotacao[] => [...l].sort((a, b) => a.dia.localeCompare(b.dia));
 
 /** Os nomes que as pessoas dão para a mesma coisa. */
 const APELIDOS: Array<[RegExp, string]> = [
@@ -153,23 +156,42 @@ export function trechoDito(dito: string, agora: Date): Trecho | null {
   return um ? { de: um, ate: um, nome: n === 'ontem' ? 'ontem' : `em ${um.slice(8)}/${um.slice(5, 7)}`, tipo: 'dia' } : null;
 }
 
+/** "2026-12" do jeito que trechoDito entende. Vazio é o mês de agora. */
+export const mesDito = (mes: string, agora: Date): string => { const d = new Date(agora.getFullYear(), agora.getMonth() - 1, 1); return mes === diaLocal(agora).slice(0, 7) ? '' : mes === diaLocal(d).slice(0, 7) ? 'mês passado' : `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`; };
+
 export const SEM_GRUPO = 'Outros';
 /** O que dá para saber do grupo só pela palavra. O resto a IA diz, ou fica em Outros. */
 const GRUPOS: Array<[string, RegExp]> = [
-  ['Mercado', /\b(?:super)?mercado|\bfeira\b|acougue|hortifruti|\bpadaria|sacolao|atacad/], ['Comida', /almoco|\bjantar?\b|lanch|ifood|pizza|hamburg|restaurante|\bcafe\b|acai|sorvete|marmita|delivery|\bbar\b|cerveja/],
-  ['Transporte', /\buber\b|\b99\b|\btaxi|gasolina|combustivel|etanol|onibus|metro\b|\btrem\b|estacionamento|pedagio|\boficina|\bcarro\b|\bmoto\b|passage/], ['Casa', /\baluguel|condominio|\bluz\b|energia|\bagua\b|\bgas\b|internet|\bmovel|\bmoveis|faxina|\bcasa\b|\biptu\b/],
-  ['Saúde', /farmacia|remedio|medic[oa]|consulta|dentista|exame|plano de saude|academia|psicolog|terapia/], ['Lazer', /cinema|\bjogos?\b|\bsteam\b|\bshow\b|netflix|spotify|streaming|viagem|hotel|\bfesta|ingresso|presente/],
-  ['Estudo', /\bcursos?\b|\blivros?\b|faculdade|escola|mensalidade|material escolar/], ['Roupas', /\broupas?\b|\btenis\b|sapato|camis|calca|vestido|casaco/], ['Assinaturas', /assinatura|\bclaude\b|chatgpt|\bgithub\b|\bicloud\b|\bhospedagem\b|\bdominio\b|\bvps\b/],
+  ['Compras', /mercado ?livre|\bmeli\b|\bamazon\b(?! prime)|shopee|\bmagalu\b|magazine luiza|\bshein\b|aliexpress|americanas|casas bahia|\bkabum|\bpichau\b|terabyte|\bolx\b|leroy merlin|\bhavan\b|\btemu\b/],
+  ['Taxas e impostos', /\btarifa|\biof\b|\bjuros\b|\banuidade|\bipva\b|\bdarf\b|simples nacional|receita federal|\binss\b|licenciamento|\bmulta\b/],
+  ['Saque', /\bsaque\b/],
+  ['Mercado', /\b(?:super|hiper|mini)?mercado(?! ?pago)|\bfeira\b|acougue|hortifruti|\bpadaria|sacolao|atacad|carrefour|\bassai\b|pao de acucar|sams club|zaffari|muffato|mercearia|quitanda|panificadora/],
+  ['Comida', /almoco|\bjantar?\b|lanch|ifood|pizza|hamburg|restaurante|\bcafe\b|acai|sorvete|marmita|delivery|\bbar\b|cerveja|\brappi\b|mc ?donald|burger|\bsubway\b|\bhabib|churrasc|\besfih|\bsushi|cafeteria|confeitaria|\bdoceria|cacau show/],
+  ['Transporte', /\buber\b|\b99 ?(?:app|pop|taxi|moto)?\b|\btaxi|gasolina|combustivel|etanol|onibus|metro\b|\btrem\b|estacionamento|pedagio|\boficina|\bcarro\b|\bmoto\b|passage|\bcabify\b|\bposto\b|\bshell\b|ipiranga|petrobras|sem parar|\bveloe\b|estapar|\bbuser\b/],
+  ['Casa', /\baluguel|condominio|\bluz\b|energia|\bagua\b|\bgas\b|internet|\bmovel|\bmoveis|faxina|\bcasa\b|\benel\b|\bcopel\b|\bcemig\b|\bcpfl\b|\bsabesp\b|sanepar|comgas|equatorial|energisa|\bvivo\b|\bclaro\b|\btim\b|telefonica|\biptu\b/],
+  ['Saúde', /farmacia|remedio|medic[oa]|consulta|dentista|exame|plano de saude|academia|psicolog|terapia|drogaria|drogasil|droga ?raia|pague menos|\bpanvel\b|\bunimed\b|hapvida|laboratorio|hospital|\bclinica|odonto|smart ?fit|\bwellhub\b|gympass/],
+  ['Lazer', /cinema|\bjogos?\b|\bsteam\b|\bshow\b|netflix|spotify|streaming|viagem|hotel|\bfesta|ingresso|presente|playstation|\bxbox\b|nintendo|epic games|\bhbo\b|disney|prime video|amazon prime|airbnb|decolar|booking/],
+  ['Estudo', /\bcursos?\b|\blivros?\b|faculdade|escola|mensalidade|material escolar|\budemy\b|\balura\b|hotmart|\bkiwify\b|livraria|rocketseat|duolingo/],
+  ['Roupas', /\broupas?\b|\btenis\b|sapato|camis|calca|vestido|casaco|\brenner\b|riachuelo|\bzara\b|\bnike\b|adidas|centauro|netshoes/],
+  ['Assinaturas', /assinatura|\bclaude\b|chatgpt|\bgithub\b|\bicloud\b|\bhospedagem\b|\bdominio\b|\bvps\b|openai|anthropic|google one|google storage|\bapple\b|microsoft|\badobe\b|\bcanva\b|\bnotion\b|midjourney|elevenlabs|dropbox|hostinger|\bvercel\b|\bcontabo\b/],
 ];
-/** O grupo que a pessoa já usou para a mesma coisa vale mais do que o palpite. */
-export function grupoDe(c: Pick<Caderno, 'anotacoes' | 'unidade'> | undefined, oQue: string): string {
-  const q = normalizar(oQue).trim();
+/** "Loja X (2/3)" e "Loja X (estorno)" são o mesmo lugar. */
+export const soOLugar = (oQue: string): string => normalizar(oQue).replace(/ \([^()]*\)$/, '').trim();
+/** Os nomes de categoria que ele já conhece, para escolher com um clique. */
+export const CATEGORIAS: readonly string[] = GRUPOS.map(([nome]) => nome);
+/** O nome mais comprido que aparece no lugar: "ifood mercado" vale mais do que "ifood". */
+const ensinado = (l: Caderno['lugares'], q: string): string | undefined => l?.filter((x) => ` ${q} `.includes(` ${x.nome} `)).sort((a, b) => b.nome.length - a.nome.length)[0]?.grupo;
+/** O que a pessoa ensinou vale mais do que o palpite, e o grupo que ela já usou para a mesma coisa também. */
+export function grupoDe(c: Pick<Caderno, 'anotacoes' | 'unidade' | 'lugares'> | undefined, oQue: string): string {
+  const q = soOLugar(oQue);
   if (!q) return '';
-  const antes = c?.anotacoes.findLast((a) => a.grupo && normalizar(a.oQue) === q)?.grupo;
+  const antes = ensinado(c?.lugares, q) ?? c?.anotacoes.findLast((a) => a.grupo && soOLugar(a.oQue) === q)?.grupo;
   return antes ?? (c && c.unidade !== 'R$' ? '' : GRUPOS.find(([, r]) => r.test(q))?.[0] ?? '');
 }
 
 export const doTrecho = (c: Pick<Caderno, 'anotacoes'>, t: Pick<Trecho, 'de' | 'ate'>): Anotacao[] => c.anotacoes.filter((a) => a.dia >= t.de && a.dia <= t.ate);
+/** Só dinheiro tem categoria de lugar. */
+export const ehDinheiro = (c: Pick<Caderno, 'unidade' | 'conta'>): boolean => c.unidade === 'R$' && c.conta === 'soma';
 export const somar = (l: readonly Anotacao[]): number => Math.round(l.reduce((s, a) => s + a.valor, 0) * 100) / 100;
 /** Do maior para o menor. */
 export function porGrupo(l: readonly Anotacao[]): Array<{ nome: string; valor: number }> {
@@ -187,6 +209,15 @@ export function anotar(deposito: Deposito, nome: string, a: Omit<Anotacao, 'id'>
   const caderno = { ...c, anotacoes: emOrdem([...c.anotacoes, { id, ...a }]) };
   deposito.mudar((d) => { d.cadernos = tem ? d.cadernos.map((x) => (x.id === c.id ? caderno : x)) : [...d.cadernos, caderno]; });
   return { caderno, id, criou: !tem };
+}
+/** "iFood" é Comida: muda o que já está anotado e lembra para o que vier. Devolve quantas mudaram. */
+export function ensinarLugar(c: Caderno, lugar: string, grupo: string): { caderno: Caderno; quantas: number } {
+  const q = soOLugar(lugar), g = grupo[0]!.toUpperCase() + grupo.slice(1), certo = [...CATEGORIAS, ...c.anotacoes.flatMap((a) => a.grupo ?? [])].find((x) => normalizar(x) === normalizar(g)) ?? g;
+  const mesmo = c.anotacoes.some((a) => soOLugar(a.oQue) === q) ? (n: string): boolean => n === q : (n: string): boolean => ` ${n} `.includes(` ${q} `);
+  let quantas = 0;
+  const anotacoes = c.anotacoes.map((a) => { if (!a.oQue || !mesmo(soOLugar(a.oQue))) return a; quantas++; const { grupo: _antes, ...resto } = a; return normalizar(certo) === normalizar(SEM_GRUPO) ? resto : { ...resto, grupo: certo }; });
+  const { lugares = [], ...resto } = c, outros = lugares.filter((l) => l.nome !== q);
+  return { caderno: { ...resto, anotacoes, ...comLugares(normalizar(certo) === normalizar(SEM_GRUPO) ? outros : [...outros, { nome: q.slice(0, 80), grupo: certo }]) }, quantas };
 }
 export const mudarCaderno = (deposito: Deposito, id: string, fn: (c: Caderno) => Caderno): void => deposito.mudar((d) => { d.cadernos = d.cadernos.map((c) => (c.id === id ? fn(c) : c)); });
 
@@ -221,7 +252,8 @@ export function falarCaderno(c: Caderno, t: Trecho, so = ''): { texto: string; d
   const mais = grupos.length > 1 ? ` Mais em ${grupos.slice(0, 3).map((g) => `${g.nome} (${falarValor(g.valor, c.unidade)})`).join(', ')}.` : '';
   return { texto: `${c.nome}${sobre} ${t.nome}: ${falarValor(somar(l), c.unidade)}${teto}, em ${l.length === 1 ? 'uma anotação' : `${l.length} anotações`}.${mais}`, detalhe: linhas(l, c.unidade) };
 }
-const linhas = (l: readonly Anotacao[], unidade: string): string => l.slice(-60).reverse().map((a) => `- ${a.dia}: ${falarValor(a.valor, unidade)}${a.oQue ? `, ${a.oQue}` : ''}${a.grupo ? ` (${a.grupo})` : ''}`).join('\n');
+/** O que veio do extrato do banco tem nome de gente e de lugar: para a IA vão só o dia, o valor e a categoria. */
+const linhas = (l: readonly Anotacao[], unidade: string): string => l.slice(-60).reverse().map((a) => `- ${a.dia}: ${falarValor(a.valor, unidade)}${a.de ? ', do extrato' : a.oQue ? `, ${a.oQue}` : ''}${a.grupo ? ` (${a.grupo})` : ''}`).join('\n');
 
 /** Para abrir em uma planilha. Ponto e vírgula e vírgula decimal, como o Excel em português espera. */
 export function emPlanilha(c: Caderno): string {
@@ -252,6 +284,7 @@ export function interpretarCaderno(texto: string, lista: readonly Caderno[]): Pe
   if (antes) { quando = antes[1]!; cortar(antes[0].length); }
   const comDia = (): void => { const m = FIM_COM_DIA.exec(n); if (m && !quando) { quando = m[1]!; t = limparPontas(t.slice(0, m.index)); n = normalizar(t); } };
 
+  if (!quando) { const e = falaDeExtrato(n, lista); if (e) return e; }
   const mexeu = /^(?:eu )?(gastei|paguei|recebi|ganhei) /.exec(n);
   if (mexeu && !pergunta) {
     cortar(mexeu[0].length);
@@ -277,6 +310,19 @@ export function interpretarCaderno(texto: string, lista: readonly Caderno[]): Pe
     return null;
   }
   return perguntaDeCaderno(quando ? `${n} ${quando}` : n, lista);
+}
+
+/** "Importa o extrato do Nubank", "para onde foi meu dinheiro?", "coloca iFood na categoria Comida". */
+function falaDeExtrato(n: string, lista: readonly Caderno[]): Pedido | null {
+  const traz = /^(?:import[ae]r?|traz|trazer|traga|pux[ae]r?|carreg[ae]r?)(?: ai)? (?:(?:o|a|os|as|meus?|minhas?) )*(?:(?:ultim[oa]|nov[oa]) )?(?:extrato|fatura)(?: bancari[oa])?(?: d[oae] (banco|cartao(?: de credito)?|[a-z0-9 ]{2,20}?))?(?: (?:n[oa]s?|para (?:os? )?) ?(?:meus? )?(?:gastos|cadernos?|paine(?:l|is)))?$/.exec(n);
+  if (traz) return { acao: 'caderno', args: { caderno: 'Gastos', fazer: 'importar', ...(traz[1] && !/^(?:banco|cartao)/.test(traz[1]) ? { texto: traz[1] } : {}) } };
+  if (/^(?:tir[ae]|apag[ae]|remov[ae]) (?:o |a )?(?:ultim[oa] )?(?:extrato|fatura)(?: que (?:eu )?(?:trouxe|importei))?$/.test(n)) return lista.some((c) => c.anotacoes.some((a) => a.de)) ? { acao: 'caderno', args: { caderno: 'Gastos', fazer: 'tirar', texto: 'extrato' } } : null;
+  const gastos = procurarCaderno(lista, 'Gastos');
+  const onde = /^(?:me (?:mostr[ae]|diz|fala) )?(?:para |pra )?onde (?:(?:foi|vai|esta indo|ta indo) (?:parar )?(?:o )?(?:meu )?dinheiro|(?:eu )?(?:gastei|gasto) (?:mais|(?:o )?meu dinheiro))(?: (?:n?[eo]ss[ea]|n?est[ea]|n?[oa]|em|nos))? ?(.*)$/.exec(n)
+    ?? /^(?:(?:me )?(?:mostr[ae]|ver|ve) )?(?:os )?(?:meus )?gastos por categoria(?: (?:em|[dn][oae]|[dn]?es[st][ea])\b)? ?(.*)$/.exec(n);
+  if (onde && gastos) return { acao: 'caderno', args: { caderno: gastos.nome, fazer: 'ver', ...(onde[1] ? { quando: onde[1] } : {}) } };
+  const grupo = /^(?:(?:coloc[ae]|poe|bot[ae]|mud[ae]|pass[ae]) )?(.{2,60}?) (?:n[oa]|para|pra|e|entra em|conta como) (?:[ao] )?(?:da )?(?:categoria|grupo) (?:d[eoa] )?(.{2,30})$/.exec(n);
+  return grupo && gastos?.anotacoes.some((a) => normalizar(a.oQue).includes(grupo[1]!)) ? { acao: 'caderno', args: { caderno: gastos.nome, fazer: 'categoria', texto: `${grupo[1]!} = ${CATEGORIAS.find((c) => normalizar(c) === grupo[2]) ?? grupo[2]!}` } } : null;
 }
 
 function perguntaDeCaderno(n: string, lista: readonly Caderno[]): Pedido | null {

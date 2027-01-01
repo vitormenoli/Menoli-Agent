@@ -1,4 +1,4 @@
-import { daMeta, doTrecho, ehTeto, falarValor, mudou, nomeDoCaderno, porGrupo, procurarCaderno, SEM_GRUPO, somar, trechoDito, type Anotacao, type Caderno, type Trecho } from './cadernos';
+import { CATEGORIAS, daMeta, doTrecho, ehDinheiro, ehTeto, falarValor, mudou, nomeDoCaderno, porGrupo, procurarCaderno, SEM_GRUPO, somar, soOLugar, trechoDito, type Anotacao, type Caderno, type Trecho } from './cadernos';
 import { acharMoeda, lerValor } from './consultas';
 import { falarQuando, MESES } from './datas';
 import { ErroFerramenta } from './ferramentas/registro';
@@ -187,13 +187,15 @@ export function acharBloco(p: Painel, dito: string, agora: Date): Bloco {
 export interface Ponto { nome: string; cheio: string; valor: number; dito: string }
 export type Visto =
   | { forma: 'numero'; valor: string; legenda: string; /** Quanto do limite ou da meta já foi, de 0 em diante. */ parte?: number; /** Passar da meta é ruim. */ teto?: true; pontos?: Ponto[] }
-  | { forma: 'lista'; itens: Array<{ id: string; texto: string; detalhe?: string; valor?: string; /** Dá para tirar com um clique. */ tirar?: string; /** Uma tarefa por fazer. */ fazer?: true }>; mais?: number }
+  | { forma: 'lista'; itens: Array<{ id: string; texto: string; detalhe?: string; valor?: string; /** Dá para tirar com um clique. */ tirar?: string; /** Uma tarefa por fazer. */ fazer?: true; /** Dá para trocar a categoria deste lugar. */ lugar?: { nome: string; grupo: string }; /** Veio do extrato do banco: o nome não vai para a IA. */ doExtrato?: true }>; mais?: number }
+  /** Onde a pessoa gastou e ele não sabe a categoria. */
+  | { forma: 'lugares'; itens: Array<{ nome: string; detalhe: string; valor: string }>; mais?: number }
   | { forma: 'barras'; pontos: Ponto[] }
   | { forma: 'colunas' | 'linha'; pontos: Ponto[]; unidade: string }
   | { forma: 'texto'; texto: string }
   | { forma: 'vazio'; texto: string };
 export interface BlocoVisto { id: string; titulo: string; visto: Visto; /** Quando a consulta ou a IA trouxe isto. */ em?: string; erro?: string; /** Tem um botão para buscar de novo. */ busca?: true; /** De qual caderno saiu: o título abre ele. */ caderno?: string; /** "todo dia, às 8h" */ quando?: string; buscando?: true }
-export interface PainelVisto { id: string; nome: string; blocos: BlocoVisto[]; /** É um caderno aberto, e não um painel montado. */ caderno?: { id: string; nome: string; unidade: string; conta: Caderno['conta']; meta?: number; quando: string; total: number } }
+export interface PainelVisto { id: string; nome: string; blocos: BlocoVisto[]; /** É um caderno aberto, e não um painel montado. */ caderno?: { id: string; nome: string; unidade: string; conta: Caderno['conta']; meta?: number; quando: string; total: number; /** As categorias para escolher, em caderno de dinheiro. */ categorias?: string[] } }
 
 const COMO_ANOTAR: Record<string, string> = { Gastos: 'Diga "gastei 50 reais no mercado" e aparece aqui.', Ganhos: 'Diga "recebi 2 mil de salário" e aparece aqui.', Peso: 'Diga "meu peso é 72,5" e aparece aqui.' };
 const diaCurto = (dia: string): string => `${dia.slice(8)}/${dia.slice(5, 7)}`;
@@ -259,7 +261,15 @@ function vistoDoCaderno(c: Caderno | undefined, nome: string, mostra: Mostra, qu
     ...(meta ? { parte: meta.parte, ...(ehTeto(c) ? { teto: true as const } : {}) } : {}),
   };
 }
-const item = (a: Anotacao, c: Caderno) => ({ id: a.id, texto: a.oQue || a.grupo || porExtensoDia(a.dia), ...(a.oQue || a.grupo ? { detalhe: [diaCurto(a.dia), a.oQue && a.grupo].filter(Boolean).join(', ') } : {}), valor: falarValor(a.valor, c.unidade), tirar: c.id });
+const item = (a: Anotacao, c: Caderno) => ({ id: a.id, texto: a.oQue || a.grupo || porExtensoDia(a.dia), ...(a.oQue || a.grupo ? { detalhe: [diaCurto(a.dia), a.oQue && a.grupo].filter(Boolean).join(', ') } : {}), valor: falarValor(a.valor, c.unidade), tirar: c.id, ...(a.oQue && ehDinheiro(c) ? { lugar: { nome: a.oQue, grupo: a.grupo ?? '' } } : {}), ...(a.de ? { doExtrato: true as const } : {}) });
+const LUGARES_CABEM = 12;
+/** Os lugares sem categoria, do que mais pesou para o que menos pesou. Escolher uma vez arruma todos daquele nome. */
+function semCategoria(c: Caderno, t: Trecho): Extract<Visto, { forma: 'lugares' }> | null {
+  const m = new Map<string, { nome: string; vezes: number; total: number }>();
+  for (const a of doTrecho(c, t)) if (!a.grupo && a.oQue) { const q = soOLugar(a.oQue), x = m.get(q) ?? { nome: a.oQue.replace(/ \([^()]*\)$/, ''), vezes: 0, total: 0 }; m.set(q, { ...x, vezes: x.vezes + 1, total: x.total + a.valor }); }
+  const l = [...m.values()].sort((a, b) => b.total - a.total);
+  return l.length ? { forma: 'lugares', itens: l.slice(0, LUGARES_CABEM).map((x) => ({ nome: x.nome, detalhe: x.vezes === 1 ? 'uma vez' : `${x.vezes} vezes`, valor: falarValor(Math.round(x.total * 100) / 100, c.unidade) })), ...(l.length > LUGARES_CABEM ? { mais: l.length - LUGARES_CABEM } : {}) } : null;
+}
 /** Gráfico com barras demais não se lê: o fim da fila vira "Outros". */
 function emPoucas(g: ReadonlyArray<{ nome: string; valor: number }>, unidade: string): Ponto[] {
   const outros = g.filter((x) => x.nome === SEM_GRUPO), com = g.filter((x) => x.nome !== SEM_GRUPO), cabem = com.slice(0, 7), resto = [...com.slice(7), ...outros].reduce((s, x) => s + x.valor, 0), total = g.reduce((s, x) => s + x.valor, 0);
@@ -308,10 +318,11 @@ export function montarPainel(p: Painel, d: Readonly<Base>, agora: Date, buscando
 /** Um caderno aberto: o número, os grupos, o gráfico e todas as anotações do período. */
 export function montarCaderno(c: Caderno, quando: string, agora: Date): PainelVisto {
   const t = trechoDito(quando, agora) ?? trechoDito('', agora)!, certo = trechoDito(quando, agora) ? quando : '';
+  const lugares = ehDinheiro(c) && ehTeto(c) ? semCategoria(c, t) : null, usadas = new Set([...CATEGORIAS, ...c.anotacoes.flatMap((a) => a.grupo ?? [])]);
   const um = (id: string, titulo: string, mostra: Mostra): BlocoVisto => ({ id, titulo, visto: vistoDoCaderno(c, c.nome, mostra, certo, agora, 200) });
   return {
-    id: `caderno:${c.id}`, nome: c.nome, caderno: { id: c.id, nome: c.nome, unidade: c.unidade, conta: c.conta, ...(c.meta ? { meta: c.meta } : {}), quando: certo, total: c.anotacoes.length },
-    blocos: [um('total', maiuscula(t.nome), 'total'), ...(c.conta === 'soma' && porGrupo(doTrecho(c, t)).some((g) => g.nome !== SEM_GRUPO) ? [um('grupos', 'Por categoria', 'grupos')] : []), um('tempo', c.conta === 'medida' ? 'No tempo' : t.tipo === 'ano' || t.tipo === 'tudo' ? 'Por mês' : 'Por dia', 'tempo'), um('ultimos', 'Anotações', 'ultimos')],
+    id: `caderno:${c.id}`, nome: c.nome, caderno: { id: c.id, nome: c.nome, unidade: c.unidade, conta: c.conta, ...(c.meta ? { meta: c.meta } : {}), quando: certo, total: c.anotacoes.length, ...(ehDinheiro(c) ? { categorias: [...usadas].sort((a, b) => a.localeCompare(b, 'pt-BR')) } : {}) },
+    blocos: [um('total', maiuscula(t.nome), 'total'), ...(c.conta === 'soma' && porGrupo(doTrecho(c, t)).some((g) => g.nome !== SEM_GRUPO) ? [um('grupos', 'Por categoria', 'grupos')] : []), ...(lugares ? [{ id: 'lugares', titulo: 'Sem categoria', visto: lugares }] : []), um('tempo', c.conta === 'medida' ? 'No tempo' : t.tipo === 'ano' || t.tipo === 'tudo' ? 'Por mês' : 'Por dia', 'tempo'), um('ultimos', 'Anotações', 'ultimos')],
   };
 }
 
@@ -329,7 +340,8 @@ export function contarPainel(p: PainelVisto): string {
     const v = b.visto;
     switch (v.forma) {
       case 'numero': return `${v.valor}${v.legenda ? ` (${v.legenda})` : ''}`;
-      case 'lista': return v.itens.slice(0, 8).map((i) => `${i.texto}${i.valor ? `, ${i.valor}` : ''}${i.detalhe ? ` (${i.detalhe})` : ''}`).join('; ');
+      case 'lugares': return `${v.itens.length + (v.mais ?? 0)} sem categoria`;
+      case 'lista': return v.itens.slice(0, 8).map((i) => `${i.doExtrato ? 'Do extrato' : i.texto}${i.valor ? `, ${i.valor}` : ''}${i.detalhe ? ` (${i.detalhe})` : ''}`).join('; ');
       case 'barras': return v.pontos.map((x) => `${x.nome} ${x.dito}`).join('; ');
       case 'colunas': case 'linha': { const com = v.pontos.filter((x) => x.valor !== 0), maior = com.reduce<Ponto | undefined>((m, x) => (!m || x.valor > m.valor ? x : m), undefined); return maior ? `de ${com[0]!.cheio} a ${com.at(-1)!.cheio}, o maior foi ${maior.dito} em ${maior.cheio}` : 'nada ainda'; }
       default: return v.texto || b.erro || 'nada ainda';

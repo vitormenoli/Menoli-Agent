@@ -6,6 +6,7 @@ import { guardarNoServidor } from '../entregas';
 import { ErroMidia, prepararImagem } from '../imagem';
 import { assistir } from '../midia';
 import { Icone } from './Icones';
+import { trazerExtrato } from './MeusPaineis';
 import { Janela } from './Pecas';
 
 /** O que foi colado e ainda não foi mandado. */
@@ -32,7 +33,7 @@ export interface NaBarra { id: string; nome: string; especie: 'imagem' | 'video'
 
 /** O que a página não lê, o servidor guarda, e ele abre de lá. */
 const MAX_NO_SERVIDOR = 500 * 1024 ** 2;
-export const ACEITA = 'image/*,video/*,audio/*,.mkv,.txt,.md,.csv,.json,.log,.srt,.pdf,.docx,.xlsx,.pptx';
+export const ACEITA = 'image/*,video/*,audio/*,.mkv,.txt,.md,.csv,.json,.log,.srt,.pdf,.docx,.xlsx,.pptx,.ofx';
 const MAX_DOCUMENTO = 40_000_000;
 /** O nome que o navegador dá ao que foi copiado de uma tela. Não é um arquivo da pessoa. */
 const COLADA = /^(?:image\.png)?$/;
@@ -95,6 +96,8 @@ export function useArquivos(token: string, textosColados: number, aoTexto: (t: s
     let textos = textosColados + lista.filter((x) => x.especie !== 'imagem').length;
     aoErro('');
     for (const f of arquivos) {
+      // Um OFX só pode ser extrato de banco: vai para os cadernos, e não para a IA.
+      if (/\.(?:ofx|qfx)$/i.test(f.name)) { trazerExtrato(f); continue; }
       const vista = especieDe(f), especie = nuvem && (vista === 'texto' || !vista) ? 'outro' : vista;
       if (!especie) { aoErro(`"${f.name}" eu ainda não abro por aqui. Mande imagem, vídeo, áudio, texto, Word, Excel, PowerPoint ou PDF.`); continue; }
       if (especie === 'texto') {

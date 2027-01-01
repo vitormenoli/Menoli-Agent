@@ -21,6 +21,7 @@ import { objetivosParaTela } from '../../nucleo/objetivos';
 import { ferramentasDePessoas, mexerNasPessoas } from '../../nucleo/ferramentas/pessoas';
 import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
 import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
+import { DA_JANELA, ExtratoNaMao } from '../../nucleo/extrato';
 import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
 import { CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
@@ -117,6 +118,7 @@ export class AplicativoDoCelular {
   private readonly registro: Registro;
   readonly assistente: Assistente;
   private readonly paineis: CuidarDosPaineis;
+  private readonly extrato = new ExtratoNaMao();
   private readonly pc: MeuPc;
   private naFrente = true;
   private pendente = false;
@@ -154,7 +156,7 @@ export class AplicativoDoCelular {
       ...ferramentasDeObjetivos({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
       ...ferramentasDePessoas({ deposito, mostrar: (id) => this.emitir({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
-      ...ferramentasDePaineis({ deposito, mostrar: (painel) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => this.paineis.atualizar(b.filter((x) => x.fonte.de !== 'ia')) }),
+      ...ferramentasDePaineis({ deposito, mostrar: (painel, quando) => this.emitir({ tipo: 'acompanhar', ver: 'paineis', painel, ...(quando ? { quando } : {}) }), extrato: async (_dito, agora) => this.extrato.ler(agora), avisar: (titulo, texto) => this.emitir({ tipo: 'aviso', titulo, texto, falar: false, tom: 'ok' }), atualizar: (b) => this.paineis.atualizar(b.filter((x) => x.fonte.de !== 'ia')) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -360,6 +362,7 @@ export class AplicativoDoCelular {
         if (r) this.emitir(r);
         return this.mandar();
       }
+      case 'extrato': this.extrato.receber(m.nome, m.conteudo); await this.assistente.acaoDoPainel('caderno', { caderno: 'Gastos', fazer: 'importar', texto: DA_JANELA }); return;
       case 'acao': await this.assistente.acaoDoPainel(m.nome, m.args); return;
       case 'desfazer': return avisar('Desfazer', await this.assistente.desfazer(m.id, m.caminho), 'info');
       case 'diferencas': return this.emitir({ tipo: 'diferencas', id: m.id, arquivos: this.assistente.diferencas(m.id) });
