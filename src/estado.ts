@@ -60,7 +60,7 @@ interface Estado {
   previa: Previa | null;
   versaoDaPrevia: number;
   /** O que ele está fazendo, no mesmo lugar da página: uma coisa ou a outra. */
-  acompanhar: '' | 'tarefas' | 'objetivos' | 'navegador';
+  acompanhar: '' | 'tarefas' | 'objetivos' | 'ronda' | 'navegador';
   /** O Estúdio, no mesmo lugar. */
   atelie: '' | 'criar' | 'modelos';
   /** O navegador dele, com esta tela vendo. Nulo enquanto não chegou nada. */

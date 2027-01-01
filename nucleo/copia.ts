@@ -3,6 +3,7 @@ import { configPadrao, juntarConfig } from './config';
 import type { Deposito } from './deposito';
 import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
 import { objetivosDoDisco, type Objetivo } from './objetivos';
+import { rondaDoDisco, type Ronda } from './ronda';
 import { lerRotinas } from './rotinas';
 import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Tarefa } from './tipos';
 
@@ -19,6 +20,8 @@ export interface Copia {
   contagem: Contagem;
   ajustes: Record<string, unknown>;
   tarefas: Tarefa[]; lembretes: Lembrete[]; compromissos: Compromisso[]; notas: Nota[]; rotinas: Rotina[]; objetivos: Objetivo[]; desenhos: Desenho[];
+  /** Os horários e os assuntos. O que ela achou fica de fora. */
+  ronda?: Pick<Ronda, 'ligada' | 'horas' | 'dias' | 'olhar'>;
   memoria: string;
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
@@ -37,12 +40,14 @@ const contar = (memoria: readonly Lembranca[], d: Pick<Dados, 'tarefas' | 'lembr
   return { lembrancas: memoria.length - criados, criados, tarefas: d.tarefas.length, lembretes: d.lembretes.length, compromissos: d.compromissos.length, notas: d.notas.length, rotinas: d.rotinas.length, objetivos: d.objetivos.length, formas: d.desenhos.length };
 };
 
+const soOsGostosDa = ({ ligada, horas, dias, olhar }: Ronda): NonNullable<Copia['ronda']> => ({ ligada, horas, dias, olhar });
+
 export function montarCopia(deposito: Deposito, versao: string, agora: Date): Copia {
   const d = structuredClone(deposito.ler()) as Dados;
   const memoria = deposito.lembrancas.todas();
   return {
     menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d), ajustes: gostos(d.config),
-    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, desenhos: d.desenhos, memoria: escreverMemoria(memoria),
+    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), memoria: escreverMemoria(memoria),
   };
 }
 
@@ -75,6 +80,7 @@ export function lerCopia(texto: string): Copia {
     notas: lista<Nota>(j.notas, (x) => (id(x.id) && frase(x.texto, 4000) && data(x.criadaEm) ? { id: x.id, texto: x.texto, criadaEm: x.criadaEm } : null)),
     rotinas: lerRotinas(j.rotinas),
     objetivos: objetivosDoDisco(j.objetivos),
+    ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
   };
   const memoria = lerMemoria(typeof j.memoria === 'string' ? j.memoria : '').slice(0, MAX_ITENS);
@@ -113,6 +119,8 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     d.rotinas = lerRotinas(entrar(d.rotinas, rotinas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
     d.objetivos = objetivosDoDisco(entrar(d.objetivos, objetivos, (a, b) => a.titulo.toLowerCase() === b.titulo.toLowerCase()));
     d.desenhos = entrar(d.desenhos, c.desenhos);
+    // De um arquivo de fora ela volta desligada: os assuntos entram em um pedido que roda sozinho.
+    if (modo === 'trocar' && c.ronda) d.ronda = { ...d.ronda, ...c.ronda, ...(deFora ? { ligada: false } : {}) };
     if (modo === 'trocar') d.config = juntarConfig(juntarConfig(d.config, gostos(configPadrao())), c.ajustes);
   });
   if (modo === 'trocar') { deposito.lembrancas.substituir(memoria); novos += memoria.length; } else novos += deposito.lembrancas.juntar(memoria);

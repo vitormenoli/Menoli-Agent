@@ -49,6 +49,8 @@ O instalador reconhece o que já existe no servidor:
 - **Com Coolify:** usa o https do Coolify, sem mexer nos seus sites. Precisa de um domínio, ou ele usa um nome gratuito que aponta para o seu IP.
 - **Com Nginx, Apache ou Caddy:** abre só para dentro do servidor e mostra o trecho para colar na configuração deles.
 
+Para ele atender em um endereço só, como o da sua rede privada, coloque `MENOLI_OUVE=` com esse IP antes do `bash`: `| sudo MENOLI_OUVE=100.64.0.5 bash`.
+
 ## Na Contabo, e em qualquer VPS paga
 
 1. Ao contratar, escolha Ubuntu 24.04. O plano com 8 GB ou mais sobra para ele.

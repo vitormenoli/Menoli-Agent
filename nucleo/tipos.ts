@@ -9,6 +9,7 @@ import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
+import type { Ronda } from './ronda';
 import type { Projeto } from './projetos';
 import type { Rigor } from './dono';
 import type { ConfigCelular } from './celular';
@@ -275,6 +276,8 @@ export interface Dados {
   projetos: Projeto[];
   /** O que leva dias, e ele ajuda a fazer andar. */
   objetivos: Objetivo[];
+  /** A olhada geral que ele dá sozinho algumas vezes por dia. */
+  ronda: Ronda;
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

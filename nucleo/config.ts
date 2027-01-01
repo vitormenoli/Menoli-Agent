@@ -14,6 +14,7 @@ import { LETRA, RITMO, TELEPROMPTER } from './teleprompter';
 import { PENSARES } from './pensar';
 import { modeloDeImagem, modeloDeSom, modeloDeVideo, type ModeloDeSom } from './atelie';
 import { enderecoGuardado } from './hospedar';
+import { rondaPadrao } from './ronda';
 import { juntarTeclas, TECLAS } from './teclas';
 import type { Config, ConfigVoz, Dados, Nivel } from './tipos';
 
@@ -77,7 +78,7 @@ export function configPadrao(): Config {
 }
 
 export function dadosVazios(): Dados {
-  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], agentes: [], atividades: [] };
+  return { config: configPadrao(), desenhos: [], tarefas: [], lembretes: [], compromissos: [], notas: [], fatos: [], rotinas: [], habilidades: { ligadas: [], suas: [] }, projetos: [], objetivos: [], ronda: rondaPadrao(), agentes: [], atividades: [] };
 }
 
 const texto = (v: unknown, max: number, reserva: string): string =>

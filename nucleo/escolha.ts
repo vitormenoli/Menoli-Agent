@@ -20,7 +20,7 @@ const CABE_LOCAL = 6_000;
 const MAX_LOCAL = 14;
 /** Até onde a lista cresce ao longo da conversa. Passou disso, recomeça pelo pedido atual. */
 const CRESCE = 27_500;
-const CRESCE_LOCAL = 23_500;
+const CRESCE_LOCAL = 23_900;
 /** Quantas das que mais combinam entram de uma vez quando falta alguma no meio da conversa. */
 const FORTES = 12;
 /** Abaixo disto é só uma palavra em comum, como em "conta uma piada". */
@@ -71,6 +71,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
   [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\bcommit(?:a|ar|e)?\b/, 'gravar_commit'],
+  [/\b(?:avis\w+|saber|fica\w* de olho|vigi\w+|monitor\w+)\b.*\b(?:baixar|preco|promocao|estoque|site|pagina|link|disponivel)\b/, 'vigiar_pagina pesquisar_na_web'],
   [/\b(?:prs?|pull requests?)\b/, 'abrir_pr ver_pr'],
   [/\b(?:arquivos?|pastas?|projeto|downloads?)\b.*\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes?|baixei|baixados|mexi|editei)\b|\b(?:mud(?:ou|aram|ei|amos)|alter\w+|modific\w+|recentes|baixei|mexi|editei)\b.*\b(?:arquivos?|pastas?|projeto|downloads?)\b|\bbaixei\b/, 'arquivos_recentes'],
   [/\bcopi(?:a|ar|e)\b.*[\w)-]\.[a-z0-9]{2,4}\b|\bduplic\w+\b/, 'copiar_arquivo'],

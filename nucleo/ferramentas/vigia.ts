@@ -1,5 +1,6 @@
 import { esquema } from '../esquema';
 import { normalizar } from '../texto';
+import { falarPagina, type PaginasVigiadas } from './paginasVigiadas';
 import { ErroFerramenta, type Ferramenta } from './registro';
 
 export type TipoVigia = 'programa' | 'download' | 'arquivo';
@@ -72,11 +73,11 @@ export class Vigia {
 
 const OQUE: Record<TipoVigia, string> = { programa: 'fechar', download: 'terminar', arquivo: 'terminar' };
 
-export function ferramentasDeVigia(vigia: Vigia): Ferramenta[] {
+export function ferramentasDeVigia(vigia: Vigia, paginas?: PaginasVigiadas): Ferramenta[] {
   return [
     {
       nome: 'vigiar', titulo: 'Avisar quando terminar', grupo: 'pc', nivel: 'livre',
-      descricao: 'Avisa em voz alta quando algo que já está acontecendo no PC terminar, só quando a pessoa pedir. Tipo "programa": quando um programa aberto fechar (alvo: o nome). "download": quando os downloads do navegador terminarem (sem alvo). "arquivo": quando um render, exportação ou gravação parar de escrever o arquivo (alvo: o arquivo ou a pasta, se a pessoa disser). Um editor de vídeo não fecha quando o render acaba: para render, use "arquivo".',
+      descricao: 'Avisa quando algo que já está acontecendo no PC terminar, só se pedirem. "programa": quando fechar (alvo: o nome). "download": os downloads do navegador (sem alvo). "arquivo": render, exportação ou gravação (alvo: arquivo ou pasta, se disserem); o editor não fecha quando o render acaba.',
       parametros: esquema({
         tipo: { type: 'string', description: 'O que vigiar', enum: ['programa', 'download', 'arquivo'] },
         alvo: { type: 'string', description: 'O programa, o arquivo ou a pasta que a pessoa disse', maxLength: 500 },
@@ -94,19 +95,22 @@ export function ferramentasDeVigia(vigia: Vigia): Ferramenta[] {
     },
     {
       nome: 'ver_vigias', titulo: 'Ver o que estou vigiando', grupo: 'pc', nivel: 'livre', soLeitura: true,
-      descricao: 'Diz o que você está vigiando para avisar quando terminar.',
+      descricao: 'Diz o que você está vigiando, no PC e em páginas da internet.',
       parametros: esquema(),
-      executar: () => ({
-        texto: vigia.lista.length ? `Estou de olho em: ${vigia.lista.map((i) => i.v.nome).join(', ')}.` : 'Não estou de olho em nada agora.',
-        ...(vigia.lista.some((i) => i.v.descoberto) ? { externo: true } : {}),
-      }),
+      executar: () => {
+        const tudo = [...vigia.lista.map((i) => i.v.nome), ...(paginas?.lista ?? []).map(falarPagina)];
+        return {
+          texto: tudo.length ? `Estou de olho em: ${tudo.join('; ')}.` : 'Não estou de olho em nada agora.',
+          ...(paginas?.lista.length || vigia.lista.some((i) => i.v.descoberto) ? { externo: true } : {}),
+        };
+      },
     },
     {
       nome: 'parar_de_vigiar', titulo: 'Parar de vigiar', grupo: 'pc', nivel: 'livre',
       descricao: 'Para de vigiar algo, ou tudo se não disser o quê.',
       parametros: esquema({ alvo: { type: 'string', description: 'O que parar de vigiar. Sem isto, para tudo', maxLength: 200 } }),
       executar: (a) => {
-        const n = vigia.tirar(String(a.alvo ?? '')).length;
+        const alvo = String(a.alvo ?? ''), n = vigia.tirar(alvo).length + (paginas?.tirar(alvo).length ?? 0);
         return { texto: n ? `Pronto, parei de olhar${n > 1 ? ` ${n} coisas` : ''}.` : 'Não estava de olho nisso.' };
       },
     },

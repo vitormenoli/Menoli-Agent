@@ -41,6 +41,9 @@ import { CuidarDosObjetivos } from '../../nucleo/cuidarDosObjetivos';
 import { ferramentaDeAcompanhar } from '../../nucleo/ferramentas/acompanhar';
 import { ferramentasDeObjetivos } from '../../nucleo/ferramentas/objetivos';
 import { ehDeObjetivo, objetivosParaTela } from '../../nucleo/objetivos';
+import { CuidarDaRonda } from '../../nucleo/cuidarDaRonda';
+import { ferramentasDaRonda } from '../../nucleo/ferramentas/ronda';
+import { AJUDANTE_DA_RONDA } from '../../nucleo/ronda';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -179,6 +182,16 @@ export function ligarDemo(): void {
       ],
       diario: [{ quando: new Date(+agora - 2 * 86_400_000).toISOString(), por: 'menoli', texto: 'Comparei 9 cursos de edição. Os mais vendidos custam **de R$ 89 a R$ 249** e mostram a primeira aula de graça.' }, { quando: new Date(+agora - 86_400_000).toISOString(), por: 'pessoa', texto: 'Quero aulas curtas, de até 10 minutos' }],
     }];
+    d.ronda = {
+      ...d.ronda, ligada: true, olhar: ['E-mails esperando a minha resposta', 'Inscrição em eventos de edição'],
+      voltas: [
+        { id: 'volta-2', quando: new Date(+agora - 70 * 60_000).toISOString(), olhou: 'Agenda, tarefas, lembretes e objetivos. Também consultei: Gmail: procurar e-mails, Pesquisar na web.', achados: [
+          { id: 'achado-1', assunto: 'A gráfica espera sua resposta', texto: 'O orçamento dos 200 adesivos vale até as 18h de hoje: R$ 180, com entrega na quinta.', importa: 'agora', proposta: 'Escrever a resposta' },
+          { id: 'achado-2', assunto: 'Duas coisas no mesmo horário', texto: 'A aula de inglês de amanhã ficou às 9h30, junto com o dentista.', importa: 'hoje', proposta: 'Sugerir outro horário' },
+        ] },
+        { id: 'volta-1', quando: new Date(+agora - 6 * 3_600_000).toISOString(), olhou: 'Agenda, tarefas, lembretes e objetivos. Também consultei: Gmail: procurar e-mails.', achados: [] },
+      ],
+    };
     d.rotinas = [
       { id: 'r1', nome: 'modo live', passos: ['abre o OBS', 'abre o Discord', 'diz Tudo pronto, boa live!'], ligada: false, criadaEm: agora.toISOString() },
       { id: 'r2', nome: 'bom dia', passos: ['resumo do meu dia', 'como está o meu PC'], ligada: true, hora: '08:00', dias: [1, 2, 3, 4, 5], ultima: diaLocal(agora), criadaEm: agora.toISOString() },
@@ -379,6 +392,7 @@ export function ligarDemo(): void {
     }),
     ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(conversas, (busca) => entregar({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, pasta: async (p) => p, mostrar: () => entregar({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(cofre), ...ferramentasDeForma(),
     ...ferramentasDeObjetivos({ deposito, comIa: () => true, avancar: (id, novidade, externo) => objetivos.avancar(id, novidade, externo), parar: (id) => objetivos.parar(id), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'objetivos' }) }),
+    ...ferramentasDaRonda({ deposito, fazer: () => ronda.fazer(), parar: () => ronda.parar(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'ronda' }) }),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ferramentaDeAcompanhar({ tarefas: () => quadro(retrato()).filter((t) => t.id !== assistente.pedidoDeAgora?.id), mostrar: (ver) => entregar({ tipo: 'acompanhar', ver }), navegador: () => false }),
     ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => entregar({ tipo: 'mostrar', aba: 'habilidades' }) }),
@@ -428,6 +442,7 @@ export function ligarDemo(): void {
     terminou: (t, { entregue, ...extra }) => { if (!entregue) assistente.receberRelatorio(t, extra); },
   });
   const objetivos: CuidarDosObjetivos = new CuidarDosObjetivos({ deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado', comIa: () => true, livre: () => false });
+  const ronda: CuidarDaRonda = new CuidarDaRonda({ deposito, registro, emitir: entregar, mudou: () => mandar(), provedor: provedorDaDemo, nomeProvedor: () => 'Cérebro simulado', comIa: () => true, livre: () => false });
   const andamento = new Andamento({ mudou: () => mandar() });
   conversas.eventos.em('apagou', (id) => andamento.esquecer(id));
   const assistente: Assistente = new Assistente({ deposito, conversas, projetos: { guia: async () => GUIA_DA_DEMO, mudou: () => mandar() }, registro, aprendendo: () => aprendiz.estado().etapa, emReuniao: () => reuniao.ligada, trocouHabilidade: () => mandar(), emitir: (m) => { andamento.ouvir(m, { cena: 'demo', pedido: assistente.pedidoDeAgora, parou: assistente.parou, passageira: assistente.temporaria, conversa: conversas.aberta?.id, parar: () => assistente.cancelar() }); entregar(m); }, provedor: provedorDaDemo, nomeProvedor: (id) => (id === 'ollama' ? 'Cérebro simulado' : 'Outro cérebro simulado') });
@@ -470,7 +485,7 @@ export function ligarDemo(): void {
   const retrato = (): Retrato => {
     const d = structuredClone(deposito.ler());
     return {
-      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
+      versao: 'demo', demonstracao: true, elo, tela: { ate: 0, ia: '' }, andamento: andamento.estado(), comandos: [], projeto: assistente.emProjeto, ...(assistente.temporaria ? { temporaria: true as const } : {}), equipe: { agentes: d.agentes, trabalhos: [...equipe.trabalhos, ...objetivos.trabalhos, ...ronda.trabalhos] }, comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, busca: { quem: 'wikipedia', chaves: [] }, semCensura: { modelo: '', estado: 'desligado' }, dono: { modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, temPerfil: false, aprendendo: null, convidadoAte: 0 }, ...d, objetivos: { lista: objetivosParaTela(d.objetivos), andando: objetivos.andando, avanca: true }, ronda: { ...d.ronda, andando: ronda.andando }, gravacao: d.gravacao ?? null, aprender: aprendiz.estado(), reuniao: reuniao.estado(), legenda: legenda.estado(), limites: limitesDeExemplo, teclas: null, mao: { etapa: 'parado', tem: false, modelo: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 } }, corte: null, jogo: { ...jogo.estado(), percebe: false }, copiados: { existe: false, itens: [] }, diario: { existe: true, ...diario.resumo(Date.now()) }, habilidades: paraTela(d.habilidades, assistente.emUso), celular: { ...celular, ...(celular.dono && { situacao: deposito.ler().config.celular.ligado ? 'ligado' as const : 'desligado' as const }) }, memoria: structuredClone(resumirMemoria(deposito.lembrancas.todas())), copias: listar(), servicos: structuredClone(servicos), plugins: [], conectores: Object.fromEntries(d.config.conectores.map((c) => [c.id, { situacao: c.ligado ? 'pronto' as const : 'desligado' as const, acoes: [], campos: [] }])), pastaDados: 'só na memória desta aba', agentes: [], vozes: { instaladas: false, pasta: '', etapa: 'parado', feito: 0, total: 0, parcial: 0 }, estudio: {},
       provedores: CATALOGO.map((p) => ({ ...p, modelo: d.config.provedores[p.id]?.modelo ?? '', temChave: false, chaveDoAmbiente: false, instalado: true })),
       ferramentas: registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
     };
@@ -489,7 +504,7 @@ export function ligarDemo(): void {
     switch (m.tipo) {
       case 'falar': return void assistente.falar(m.id, m.texto, m.solto === true, m.anexos, conferirImagens(m.imagens) ?? []);
       case 'confirmar': equipe.confirmar(m.id, m.aceita, m.sempre); objetivos.confirmar(m.id, m.aceita); return assistente.confirmar(m.id, m.aceita, m.sempre, lerRespostaDada(m));
-      case 'agente': if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
+      case 'agente': if (m.fazer === 'parar' && m.id === AJUDANTE_DA_RONDA) { ronda.parar(); return mandar(); } if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'cancelar': return assistente.cancelar();
       case 'quadro': return mexerNoQuadro(andamento, m, () => quadro(retrato()));
       case 'nova_conversa': return assistente.novaConversa(m.temporaria === true);
