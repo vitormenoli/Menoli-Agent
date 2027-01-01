@@ -15,6 +15,9 @@ export type DoTerminal =
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   /** Ctrl+C ou Esc no meio de um pedido. */
   | { tipo: 'parar' }
+  /** Uma pergunta ao lado da conversa, que não para o pedido em andamento. */
+  | { tipo: 'rapida'; id: string; texto: string }
+  | { tipo: 'parar_rapida' }
   | { tipo: 'nova'; temporaria?: true }
   /** A pasta em que o terminal está vira um projeto. */
   | { tipo: 'projeto' }
@@ -51,7 +54,7 @@ export type ParaTerminal = DoServidor | { tipo: 'mostrou'; texto: string } | /**
 export type Uso = ({ fazer: 'conversa'; continuar?: true } | { fazer: 'pedido'; texto: string; entrada: boolean; continuar?: true } | { fazer: 'agentes' | 'conversas' | 'ajuda' | 'versao' } | { fazer: 'erro'; porque: string }) & { /** A IA ou o modelo só para esta vez. */ modelo?: string; /** Para outro programa ler: uma linha de JSON e mais nada. */ json?: true };
 
 /** O que o Tab completa depois da barra. */
-export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pr', 'pesquisar', 'imagem', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'diagnostico', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
+export const COMANDOS = ['nova', 'conversas', 'temporaria', 'planejar', 'pensar', 'meta', 'iniciar', 'revisar', 'commit', 'pr', 'pesquisar', 'rapida', 'imagem', 'mudancas', 'desfazer', 'voltar', 'modelo', 'uso', 'compactar', 'projeto', 'agentes', 'permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'diagnostico', 'copiar', 'salvar', 'ajuda', 'sair'] as const;
 
 export const AJUDA = `Uso:
   menoli                     abre uma conversa neste terminal
@@ -78,6 +81,7 @@ Enquanto eu trabalho, você já pode escrever o próximo pedido. Ctrl+C ou Esc p
 /commit escreve a mensagem e grava o que mudou, depois do seu sim. Aceita o que você quiser dizer junto: /commit só a página de contato.
 /pr envia a branch e abre o pull request no GitHub, depois do seu sim. Com um já aberto, envia os commits novos. "/pr como está" mostra os testes e os comentários.
 /pesquisar e um assunto leem várias páginas e escrevem um relatório com as fontes.
+/rapida e uma pergunta respondem ao lado, sem parar o que estou fazendo e sem entrar na conversa: /rapida o que é esse erro?
 /conversas mostra as desta pasta. "/conversas todas" e "/conversas nota fiscal" procuram em todas. Depois é só escrever o número.
 /temporaria começa uma conversa que não entra no histórico nem usa a memória.
 /mudancas mostra, linha por linha, o que o último pedido mudou nos arquivos. /desfazer volta tudo.

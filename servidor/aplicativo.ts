@@ -1515,6 +1515,10 @@ export class Aplicativo {
       }
       case 'confirmar': if (texto(m.id)) { this.palco.confirmar(m.id, m.aceita === true, m.sempre === true, lerRespostaDada(m)); this.equipe.confirmar(m.id, m.aceita === true, m.sempre === true); } return;
       case 'cancelar': return this.assistente.cancelar();
+      case 'rapida':
+        if (texto(m.id, 64) && texto(m.texto, MAX_ESCRITO)) void this.assistente.perguntaRapida(m.id, m.texto, responder);
+        return;
+      case 'parar_rapida': return this.assistente.pararRapida();
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();
       case 'abrir_captura': {

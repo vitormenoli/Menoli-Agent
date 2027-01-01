@@ -11,7 +11,7 @@ export interface ComandoDoProjeto { /** O que vem depois da barra. */ barra: str
 export const MAX_COMANDOS = 60;
 export const MAX_COMANDO = 24_000;
 /** As barras que o Menoli já usa, na janela ou no terminal. Um arquivo da pasta não toma o lugar delas. */
-const DO_MENOLI = new Set(['nova', 'temporaria', 'conversas', 'mudancas', 'desfazer', 'voltar', 'resumo', 'modelo', 'voz', 'memoria', 'habilidades', 'permissoes', 'agentes', 'conectores', 'pastas', 'projeto', 'projeto-sair', 'pesquisar', 'uso', 'compactar', 'teclado', 'ajuda', 'help', 'sair']);
+const DO_MENOLI = new Set(['nova', 'temporaria', 'conversas', 'mudancas', 'desfazer', 'voltar', 'resumo', 'modelo', 'voz', 'memoria', 'habilidades', 'permissoes', 'agentes', 'conectores', 'pastas', 'projeto', 'projeto-sair', 'pesquisar', 'rapida', 'uso', 'compactar', 'teclado', 'ajuda', 'help', 'sair']);
 const ocupada = (barra: string): boolean => DO_MENOLI.has(barra) || [pedidoDePlano, pedidoNoProjeto, pedidoDePensar, pedidoDeMeta].some((ler) => ler(`/${barra}`) !== null);
 
 /** "site/publicar" vira "site-publicar". Um nome que já é do Menoli ganha um final. */

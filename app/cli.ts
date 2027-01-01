@@ -13,6 +13,7 @@ import { AJUDA, buscaDeConversas, comArquivos, disseSim, emJson, lerArgumentos, 
 import type { IaPronta } from '../nucleo/qualIa';
 import { pedidoNoProjeto } from '../nucleo/noProjeto';
 import { pedidoDeMeta } from '../nucleo/meta';
+import { FALTOU_A_PERGUNTA, pedidoRapido, SEM_ANEXO } from '../nucleo/rapida';
 import { pedidoDePensar } from '../nucleo/pensar';
 import { pedidoDeUso } from '../nucleo/usoDaConversa';
 import { pedidoDePlano } from '../nucleo/plano';
@@ -122,6 +123,16 @@ async function main(): Promise<void> {
   /** O que começou sem a pessoa pedir agora: um comando acabou, e ficou algo combinado para depois dele. */
   let sozinho = '';
   let liberar: (() => void) | null = null;
+  /** As respostas rápidas que esperam a linha da outra resposta acabar. */
+  const rapidas: string[] = [];
+  let rapida: { id: string; pergunta: string; acabou(): void } | null = null;
+  const mostrarRapidas = (): void => { if (!saiu || saiu.endsWith('\n')) for (const t of rapidas.splice(0)) linha(t); };
+  const perguntarRapido = (pergunta: string): Promise<void> => new Promise((ok) => {
+    if (!pergunta) { rapidas.push(FALTOU_A_PERGUNTA); mostrarRapidas(); return ok(); }
+    rapida?.acabou();
+    rapida = { id: randomUUID(), pergunta, acabou: ok };
+    mandar({ tipo: 'rapida', id: rapida.id, texto: pergunta });
+  });
   const acabouSozinho = (): void => { sozinho = ''; liberar?.(); liberar = null; };
   s.on('error', () => { if (!pronto) desistir('O Menoli não está aberto. Abra o aplicativo e tente de novo.'); });
   s.on('close', () => desistir(pronto ? '\nO Menoli foi fechado.' : 'O Menoli não aceitou a conexão. Feche e abra o aplicativo.'));
@@ -168,6 +179,14 @@ async function main(): Promise<void> {
   s.on('message', (cru) => {
     const m = JSON.parse(String(cru)) as ParaTerminal;
     if ((m.tipo === 'trecho' || m.tipo === 'passo' || m.tipo === 'etapas' || m.tipo === 'resposta' || m.tipo === 'calado') && m.id !== atual) return;
+    if (m.tipo === 'rapida') {
+      if (!m.fim || m.id !== rapida?.id) return;
+      const { pergunta, acabou: fim } = rapida, cores = new PintorDeResposta((cor, t) => pinta(CORES[cor], t));
+      rapida = null;
+      rapidas.push(`\n${fraco(`Pergunta rápida: ${semComandos(pergunta).replace(/\s+/g, ' ').slice(0, 100)}`)}\n${cores.juntar(semComandos(m.texto).trim())}${cores.acabar()}\n${fraco('Fim da resposta rápida. Ela não entra na conversa.')}\n`);
+      mostrarRapidas();
+      return fim();
+    }
     // O que vai aparecer não pode passar na frente do pedaço que esperava a linha acabar.
     const resto = m.tipo === 'resposta' || m.tipo === 'calado' || m.tipo === 'rotina' ? pintor.acabar() : m.tipo === 'trecho' || m.tipo === 'estado' ? '' : pintor.soltar();
     if (resto) escrever(resto);
@@ -201,7 +220,7 @@ async function main(): Promise<void> {
         if (saiu && !saiu.endsWith('\n')) { linha(); saiu += '\n'; }
         return aviso(novas.map((l) => (l.startsWith('[>]') ? semComandos(l) : fraco(semComandos(l)))).join('\n'));
       }
-      case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(pintor.juntar(t)); } return;
+      case 'trecho': if (comPessoa) { const t = semComandos(m.texto); saiu += t; escrever(pintor.juntar(t)); mostrarRapidas(); } return;
       case 'confirmacao': return void perguntar(m.pedido);
       case 'confirmacao_fim': if (cartao === m.id) { cartao = ''; if (escolhendo) { escolhendo = false; linha(fraco('\nO tempo acabou, então eu decido.')); } else { negou = true; linha(fraco('\nO tempo acabou, então não fiz.')); } teclado?.largar(); } return;
       case 'rotina': {
@@ -225,6 +244,7 @@ async function main(): Promise<void> {
         else if (!saiu.trimEnd().endsWith(texto)) linha(`${saiu && !saiu.endsWith('\n') ? '\n' : ''}${pintor.juntar(texto)}${pintor.acabar()}`);
         else if (!saiu.endsWith('\n')) linha();
         saiu = '';
+        mostrarRapidas();
         if (mudou?.id === m.id && comPessoa) {
           const { arquivos } = mudou, resto = arquivos.length - 4;
           linha(fraco(`\nMudei ${arquivos.slice(0, 4).map((a) => nomeEConta(a, soONome(a.caminho))).join(', ')}${resto > 0 ? ` e mais ${resto}` : ''}. Para ver: /mudancas`));
@@ -322,8 +342,16 @@ async function main(): Promise<void> {
       saiu = '';
       mandar({ tipo: 'parar' });
       linha(fraco(`\nParei.${tirei ? ` Também tirei ${tirei > 1 ? `os ${tirei} pedidos` : 'o pedido'} da fila.` : ''}`));
+      mostrarRapidas();
       if (uso.fazer === 'pedido') return sair(130);
       return acabou(true);
+    }
+    if (rapida && (onde !== 'pedido' || !escrevia)) {
+      const r = rapida;
+      rapida = null;
+      mandar({ tipo: 'parar_rapida' });
+      linha(fraco('\nParei.'));
+      return r.acabou();
     }
     if (sozinho && (onde !== 'pedido' || !escrevia)) {
       cartao = '';
@@ -340,7 +368,14 @@ async function main(): Promise<void> {
   };
   if (comPessoa) {
     teclado = new Teclado({
-      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper, fechar: () => sair(130), imagem: (n) => verImagem(n),
+      entrada: process.stdin, saida: process.stdout, marcaDaFila: (fila) => fraco(`${fila.length ? `Na fila: ${semComandos(fila.at(-1)!).replace(/\s+/g, ' ').slice(0, 40)}${fila.length > 1 ? ` e mais ${fila.length - 1}` : ''} ` : ''}> `), interromper,
+      naHora: (l) => {
+        const { texto, anexos: juntos, imagens: fotos } = teclado!.abrirColados(l), pergunta = pedidoRapido(texto);
+        if (pergunta === null) return false;
+        if (juntos.length || fotos.length) { rapidas.push(SEM_ANEXO); mostrarRapidas(); } else void perguntarRapido(pergunta);
+        return true;
+      },
+      fechar: () => sair(130), imagem: (n) => verImagem(n),
       completar: (l) => completar(l, process.cwd(), barrasDosConectores, (nomes) => linha(fraco(`${nomes.slice(0, 12).map(semComandos).join('\n')}${nomes.length > 12 ? `\ne mais ${nomes.length - 12}` : ''}`))),
     });
   }
@@ -374,6 +409,8 @@ async function main(): Promise<void> {
         linha(fraco('Eu leio isso no seu próximo pedido.'));
         continue;
       }
+      const pergunta = pedidoRapido(l);
+      if (pergunta !== null) { if (aberto.anexos.length || aberto.imagens.length) linha(SEM_ANEXO); else await perguntarRapido(pergunta); continue; }
       if (/^\/voltar$/i.test(l)) { await voltar(); continue; }
       const qual = /^\/model[oe]?s?(?:\s+(.+))?$/i.exec(l);
       if (qual) { await (qual[1] ? listar({ tipo: 'modelo', dito: qual[1] }) : escolherIa()); continue; }
