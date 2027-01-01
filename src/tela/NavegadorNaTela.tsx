@@ -112,13 +112,13 @@ function Caixa({ c }: { c: NonNullable<NavegadorAoVivo['caixa']> }) {
 
 function Endereco({ e, livre }: { e: NavegadorAoVivo; livre: boolean }) {
   const [texto, setTexto] = useState<string | null>(null);
-  const p = partesDoEndereco(e.endereco);
+  const p = partesDoEndereco(e.endereco), mostra = p.site ? `${p.site}${p.depois}` : '';
   return (
     <form className="endereco-ao-vivo" onSubmit={(ev) => { ev.preventDefault(); if (texto?.trim()) mexer({ q: 'ir', para: texto.trim() }); setTexto(null); (document.activeElement as HTMLElement | null)?.blur(); }}>
       <button type="button" aria-label="Voltar" title="Voltar" disabled={!livre || !e.voltar} onClick={() => mexer({ q: 'voltar' })}><Icone n="esquerda" /></button>
       <button type="button" aria-label="Recarregar" title="Recarregar" disabled={!livre || !e.endereco} onClick={() => mexer({ q: 'recarregar' })}><Icone n="voltar" /></button>
-      <input value={texto ?? (p.site ? `${p.site}${p.depois}` : '')} readOnly={!livre} placeholder="Endereço ou pesquisa" aria-label="Endereço ou pesquisa" spellCheck={false} autoComplete="off"
-        onFocus={(ev) => { if (livre) { setTexto(e.endereco); requestAnimationFrame(() => ev.target.select()); } }} onChange={(ev) => setTexto(ev.target.value)} onBlur={() => setTexto(null)}
+      <input value={texto ?? mostra} readOnly={!livre} placeholder="Endereço ou pesquisa" aria-label="Endereço ou pesquisa" spellCheck={false} autoComplete="off"
+        onFocus={(ev) => { if (!livre) return; const c = ev.target; setTexto(mostra); c.select(); requestAnimationFrame(() => { if (c.value === mostra) c.select(); }); }} onChange={(ev) => setTexto(ev.target.value)} onBlur={() => setTexto(null)}
         onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Escape') { setTexto(null); ev.currentTarget.blur(); } }} />
     </form>
   );

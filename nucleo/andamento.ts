@@ -153,7 +153,7 @@ const DO_SERVICO: Record<Servico['estado'], EstadoDaTarefa> = { rodando: 'andame
 export function quadro(r: Pick<Retrato, 'equipe' | 'servicos' | 'comandos' | 'corte' | 'andamento' | 'navegador'>): Tarefa[] {
   const marcas = r.andamento?.marcas ?? {};
   const comEla = r.navegador?.usando === true && (r.navegador.assumido || r.navegador.vez !== '');
-  const tarefas: Tarefa[] = (r.andamento?.pedidos ?? []).map((p) => ({ ...p, tipo: 'pedido', ...(comEla && p.navegador ? { estado: 'esperando', agora: r.navegador!.assumido ? 'O navegador está com você' : r.navegador!.vez } : {}) }));
+  const tarefas: Tarefa[] = (r.andamento?.pedidos ?? []).map((p) => ({ ...p, titulo: `${p.titulo.charAt(0).toUpperCase()}${p.titulo.slice(1)}`, tipo: 'pedido', ...(comEla && p.navegador ? { estado: 'esperando', agora: r.navegador!.assumido ? 'O navegador está com você' : r.navegador!.vez } : {}) }));
   for (const t of r.equipe.trabalhos) {
     // O que ficou em uma cópia do projeto ainda precisa dos olhos da pessoa.
     const estado = t.estado === 'pronto' && t.onde && !marcas[t.id] ? 'analise' : DO_AGENTE[t.estado];

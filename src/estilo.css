@@ -182,7 +182,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .etapas .feita i::after { content: ''; position: absolute; left: 3.6px; top: .9px; width: 3.4px; height: 6.4px; border: solid var(--sobre); border-width: 0 1.7px 1.7px 0; transform: rotate(42deg); }
 .resposta .etapas ~ .passo { font-size: 14.5px; color: var(--suave); } .resposta:has(.etapas) { max-height: 52vh; }
 
-.comando { width: min(680px, 100%); display: grid; gap: 12px; }
+.comando { width: min(680px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .sugestoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .sugestoes button { border: 1px solid var(--linha); background: var(--chapa); border-radius: 9px; padding: 7px 13px; font-size: 14px; color: var(--suave); transition: color .2s, border-color .2s; }
 .sugestoes button:hover { color: var(--texto); border-color: var(--cor); }
@@ -458,7 +458,7 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
 .teclado-escondido { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; }
 .caixa-da-pagina { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: min(420px, calc(100% - 32px)); max-height: calc(100% - 48px); display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--linha2); border-radius: 12px; background: var(--chapa2); box-shadow: 0 12px 40px rgb(0 0 0 / .45); }
 .caixa-da-pagina p { white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; } .caixa-da-pagina ul { min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -8px; } .caixa-da-pagina li button { width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; } .caixa-da-pagina li button:hover { background: var(--linha); }
-.caixa-da-pagina footer { display: flex; justify-content: flex-end; gap: 8px; } .caixa-da-pagina footer button { padding: 6px 14px; border: 1px solid var(--linha2); border-radius: 8px; } .caixa-da-pagina input { height: 38px; padding: 0 12px; border: 1px solid var(--linha2); border-radius: 8px; background: var(--fundo); }
+.previa .caixa-da-pagina footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0; border: 0; } .caixa-da-pagina footer button { padding: 6px 14px; border: 1px solid var(--linha2); border-radius: 8px; } .caixa-da-pagina input { height: 38px; padding: 0 12px; border: 1px solid var(--linha2); border-radius: 8px; background: var(--fundo); }
 @media (min-width: 1081px) {
   .tela.com-previa { grid-template-columns: clamp(330px, 30vw, 460px) minmax(0, 1fr); } .com-previa .lado { display: none; } .com-previa .topo { grid-column: 1 / -1; }
   .com-previa .faixas { left: calc(22px + clamp(330px, 30vw, 460px) / 2); max-width: clamp(330px, 30vw, 460px); }
