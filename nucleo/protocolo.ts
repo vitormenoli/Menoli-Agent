@@ -233,6 +233,8 @@ export type DoCliente =
   | { tipo: 'conector'; fazer: 'trazer'; nomes: string[] }
   /** Chamaram o nome ou apertaram o microfone: a voz já pode ir carregando. */
   | { tipo: 'preparar_voz' }
+  /** O que está sendo escrito, para a IA deste PC já ir carregando. Não fica guardado nem vai para nenhuma IA. */
+  | { tipo: 'rascunho'; texto: string }
   /** Conversas que continuam atrás. `levar` é a da tela, e as outras dizem qual. */
   | { tipo: 'fundo'; fazer: 'levar' | 'abrir' | 'parar' | 'tirar'; id?: string }
   | { tipo: 'nova_conversa'; /** Não entra no histórico nem usa a memória. */ temporaria?: true }

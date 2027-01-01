@@ -161,6 +161,15 @@ describe('as ferramentas de verdade', () => {
   });
   afterAll(async () => { await app.fechar(); rmSync(pasta, { recursive: true, force: true }); });
 
+  it('pergunta de conhecimento geral não muda a lista, e pergunta sobre o PC ou o Menoli abre o que precisa', () => {
+    for (const local of [true, false]) {
+      const abertas = escolherFerramentas(todas, { texto: 'oi, tudo bem?', local }).abertas.map((f) => f.nome);
+      const novas = (texto: string) => escolherFerramentas(todas, { texto, antes: 'por que o céu é azul?', abertas, local }).abertas.map((f) => f.nome).filter((n) => !abertas.includes(n));
+      for (const t of ['me explica em duas frases o que é um barco a vela', 'por que o céu é azul?', 'quem foi Santos Dumont?', 'traduz "bom dia" para japonês', 'quantos planetas existem?', 'valeu, e qual a capital da França?', 'conta uma piada', 'quais são os benefícios de caminhar?']) expect(novas(t), t).toEqual([]);
+      for (const t of ['quais vozes existem?', 'qual monitor é o principal?', 'como funciona o teleprompter?', 'quanto falta para o alarme?', 'o que foi copiado?', 'quais estão abertos?', 'explica o erro', 'fala mais devagar', 'quanto tem de RAM livre?', 'quais faixas de preço estão no contrato?', 'resume a aula', 'quais habilidades tem?']) expect(novas(t), t).not.toEqual([]);
+    }
+  });
+
   it('arquivo citado pelo nome leva quem abre aquele tipo', () => {
     for (const [texto, precisa] of [
       ['qual é a multa por atraso no contrato.txt?', 'ler_arquivo'], ['soma quanto eu gastei com farinha no gastos.csv', 'ler_arquivo'], ['o que o Relatório Final.PDF diz do prazo?', 'ler_arquivo'],
