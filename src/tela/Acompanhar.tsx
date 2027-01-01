@@ -11,6 +11,7 @@ import { Miniapps } from './Miniapps';
 import { Objetivos } from './Objetivos';
 import { Ronda } from './Ronda';
 import { Estudar } from './Estudar';
+import { Live } from './Live';
 import { Etapas } from './Pecas';
 import { Fora } from './Fora';
 import { Sozinho } from './Sozinho';
@@ -18,7 +19,7 @@ import { SuaLista } from './SuaLista';
 import { Texto } from './Texto';
 
 const DE: Record<NonNullable<Tarefa['por']>, string> = { terminal: 'Pelo terminal', celular: 'Pelo celular', pc: 'Pelo celular' };
-const abrir = (ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver === 'estudar' ? { baralhoAberto: '', estudo: null } : {}), ...(ver ? { previa: null, atelie: '' } : {}) });
+const abrir = (ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'live' | 'navegador' | ''): void => useEstado.setState({ acompanhar: ver, ...(ver === 'estudar' ? { baralhoAberto: '', estudo: null } : {}), ...(ver ? { previa: null, atelie: '' } : {}) });
 
 /** "42 s", "3 min", "1 h 20 min". */
 function quanto(ms: number): string {
@@ -100,12 +101,14 @@ function Tarefas({ sozinho }: { sozinho: boolean }) {
 }
 
 /** O que ele está fazendo, ao lado da conversa: as tarefas, o que leva dias, ou o navegador dele ao vivo. */
-export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'navegador' }) {
+export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'estudar' | 'sozinho' | 'live' | 'navegador' }) {
   const navegador = useEstado((s) => s.retrato?.navegador);
   const ronda = useEstado((s) => s.retrato!.ronda);
   const temMiniapps = useEstado((s) => s.retrato!.miniapps !== undefined);
+  const live = useEstado((s) => s.retrato!.live);
+  const noAr = live?.live?.etapa === 'lendo', perguntas = live?.live?.perguntas.filter((q) => !q.feita).length ?? 0;
   const achou = ronda ? novos(ronda).length : 0;
-  const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) || (ver === 'miniapps' && !temMiniapps) || ver === 'sozinho' ? 'tarefas' : ver;
+  const qual = (ver === 'navegador' && !navegador?.existe) || (ver === 'ronda' && !ronda) || (ver === 'miniapps' && !temMiniapps) || (ver === 'live' && !live) || ver === 'sozinho' ? 'tarefas' : ver;
   const esperam = useEstado((s) => s.retrato!.objetivos.lista.some((o) => o.estado === 'andando' && comAPessoa(o).length > 0));
   const estudar = useEstado((s) => s.retrato!.baralhos.reduce((n, b) => n + b.hoje, 0));
   const abas = useRef<HTMLDivElement>(null);
@@ -121,11 +124,12 @@ export function Acompanhar({ ver }: { ver: 'tarefas' | 'objetivos' | 'ronda' | '
           <button role="tab" aria-selected={qual === 'paineis'} onClick={() => abrir('paineis')}>Painéis</button>
           {temMiniapps && <button role="tab" aria-selected={qual === 'miniapps'} onClick={() => abrir('miniapps')}>Miniapps</button>}
           <button role="tab" aria-selected={qual === 'estudar'} onClick={() => abrir('estudar')}>Estudar{estudar > 0 && <i className="espera" aria-label={`${estudar} para hoje`} />}</button>
+          {live && (live.live || qual === 'live') && <button role="tab" aria-selected={qual === 'live'} onClick={() => abrir('live')}>Live{noAr && <i aria-label={perguntas ? `lendo o chat, ${perguntas} em aberto` : 'lendo o chat'} />}</button>}
           {navegador?.existe && <button role="tab" aria-selected={qual === 'navegador'} onClick={() => abrir('navegador')}>Navegador{navegador.usando && <i aria-label="em uso" />}</button>}
         </div>
         <button aria-label="Fechar" title="Fechar" onClick={() => abrir('')}><Icone n="fechar" /></button>
       </header>
-      {qual === 'tarefas' ? <Tarefas sozinho={ver === 'sozinho'} /> : qual === 'objetivos' ? <Objetivos /> : qual === 'ronda' ? <Ronda /> : qual === 'paineis' ? <MeusPaineis /> : qual === 'miniapps' ? <Miniapps /> : qual === 'estudar' ? <Estudar /> : <NavegadorNaTela />}
+      {qual === 'tarefas' ? <Tarefas sozinho={ver === 'sozinho'} /> : qual === 'objetivos' ? <Objetivos /> : qual === 'ronda' ? <Ronda /> : qual === 'paineis' ? <MeusPaineis /> : qual === 'miniapps' ? <Miniapps /> : qual === 'estudar' ? <Estudar /> : qual === 'live' ? <Live /> : <NavegadorNaTela />}
     </section>
   );
 }

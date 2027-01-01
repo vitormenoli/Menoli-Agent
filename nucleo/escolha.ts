@@ -72,6 +72,8 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   // "Cria um aplicativo de pomodoro". Com nome de ferramenta de programar junto, é um projeto de código.
   [/\b(?:cri[ae]|criar|faz|faca|fazer|mont[ae]|montar|quero|preciso de|gera|inventa)\b(?!.*\b(?:react|next|vue|node|python|java|kotlin|swift|flutter|android|iphone|ios|projeto|repositorio|api|banco de dados|electron|tauri)\b).{0,20}\b(?:mini ?-?)?(?:app|aplicativo|aplicativozinho)s?\b/, 'criar_miniapp'],
   [/\bmini ?-?(?:app|aplicativo)s?\b/, 'miniapp'],
+  // "Cria um título para a live" não é com o chat.
+  [/\b(?:chat|pessoal|galera|publico|audiencia)\b.*\b(?:live|transmissao)\b|\b(?:live|transmissao)\b.*\b(?:chat|pessoal|galera|perguntas?|pergunt\w+|super ?chats?)\b|\b(?:perguntas?|super ?chats?)\b.*\bchat\b/, 'chat_da_live'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
   [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\bcommit(?:a|ar|e)?\b/, 'gravar_commit'],

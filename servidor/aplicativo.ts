@@ -69,6 +69,9 @@ import { ferramentasDeLegenda } from '../nucleo/ferramentas/legenda';
 import { SISTEMA_DA_LEGENDA } from '../nucleo/legenda';
 import { LegendaDoPc } from './legenda';
 import { InterpreteDoPc } from './interprete';
+import { ENDERECO_DO_YOUTUBE, LiveDoYoutube } from './live';
+import { ferramentaDaLive } from '../nucleo/ferramentas/live';
+import { PROVEDOR_YOUTUBE, type EstadoDaLive } from '../nucleo/live';
 import { ehLingua } from '../nucleo/interprete';
 import { ferramentasDaCamera } from '../nucleo/ferramentas/camera';
 import { ferramentasDaMao } from '../nucleo/ferramentas/mao';
@@ -271,6 +274,8 @@ export interface Opcoes {
   narrar?: Partial<NonNullable<PartesDoEstudio['narrar']>>;
   /** Só nos testes: quem responde sobre o limite, no lugar dos programas de verdade. */
   limites?: Partial<Pick<LigacoesDosLimites, 'programa' | 'claude' | 'codex'>>;
+  /** Só nos testes: quem responde no lugar do YouTube. */
+  youtube?: typeof fetch;
   /** Quem busca a lista de preços das IAs. */
   precos?: (url: string, sinal: AbortSignal) => Promise<Response>;
   /** Só os testes trocam: a pasta temporária deles fica em um lugar que o app não abre. */
@@ -501,6 +506,7 @@ export class Aplicativo {
   private readonly reuniao: ReuniaoDoPc;
   private readonly legenda: LegendaDoPc;
   private readonly interprete: InterpreteDoPc;
+  private readonly live: LiveDoYoutube;
   /** De onde vem o som da legenda e do intérprete: a tela em que a pessoa clicou. */
   private readonly sons: { legenda: WebSocket | null; interprete: WebSocket | null } = { legenda: null, interprete: null };
   private readonly mao: MaoDoPc;
@@ -614,6 +620,10 @@ export class Aplicativo {
     });
     const iaLocal = (para: string): boolean => { try { return !this.iaDoClique(para, 'traduzir').nuvem; } catch { return false; } };
     const traduzir = async (sistema: string, pedido: string, para: string, sinal: AbortSignal): Promise<string> => (await this.iaDoClique(para, 'traduzir').ia.passo({ sistema, mensagens: [{ papel: 'usuario', texto: pedido }], ferramentas: [], semPensar: true, sinal: AbortSignal.any([sinal, AbortSignal.timeout(30_000)]), aoTexto: () => undefined })).texto;
+    this.live = new LiveDoYoutube({
+      chave: () => this.chaveDoYoutube(), nomes: () => [deposito.ler().config.nome], mudou: () => this.emitir({ tipo: 'live', live: this.estadoDaLive() }),
+      aviso: (texto, tom, falar) => this.emitir({ tipo: 'aviso', titulo: 'Chat da live', texto, falar, tom }), ...(o.youtube ? { buscar: o.youtube } : {}),
+    });
     this.interprete = new InterpreteDoPc({
       escutar: () => this.motor.interpretar(), mutado: () => deposito.ler().config.voz.mutado, quemSou: () => { const c = deposito.ler().config; return { nome: c.nome, grafias: c.voz.grafias }; },
       mudou: () => this.agendarRetrato(), escreveu: (c) => this.emitir({ tipo: 'interprete', ...c }), aviso: (texto, tom) => this.emitir({ tipo: 'aviso', titulo: 'Intérprete', texto, falar: false, tom }), local: iaLocal, traduzir,
@@ -792,6 +802,11 @@ export class Aplicativo {
           return await this.atelie.fala(dito, ctx) ?? lerPeloNome({ arquivo: dito }, deposito.ler().config, ctx.sinal, 'cria cartões do');
         },
       }),
+      ferramentaDaLive({
+        chat: () => this.live.chat, titulo: () => this.live.assunto, entrar: (link, sinal) => this.live.entrar(link, sinal), sair: () => this.live.sair(), temChave: () => Boolean(this.chaveDoYoutube()),
+        ia: () => { const v = this.iaDaVez(); return v && { ia: v.ia, max: pedacoPara(v.nuvem) }; }, quem: () => ({ nome: deposito.ler().config.nome, dono: this.live.dono }),
+        mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'live' }), mudou: () => this.emitir({ tipo: 'live', live: this.estadoDaLive() }),
+      }),
       ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), pasta: (dita) => lugares.daRegra(dita), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
       ferramentaDoQueAconteceu({ deposito, fontes: () => this.retrato(), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'tarefas' }) }), ferramentaDeAdiantar({ deposito, lista: () => this.lista, mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'tarefas' }) }),
       ferramentaDoSozinho({ deposito, fontes: () => this.retrato(), espera: () => this.espera(), mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'sozinho' }) }),
@@ -868,7 +883,7 @@ export class Aplicativo {
       jogando: () => this.jogo.ligado, trocouHabilidade: () => this.agendarRetrato(), prazoConfirmacaoMs: ESPERA_O_SIM,
       semNinguem: () => this.aoVivo !== null || ![...this.clientes].some((s) => s.readyState === s.OPEN),
       aprendendo: () => this.aprendiz.estado().etapa,
-      emReuniao: () => this.reuniao.reuniao.ligada,
+      emReuniao: () => this.reuniao.reuniao.ligada, naLive: () => this.live.ligada,
       nomesPrivados: nomesDestePc(),
       pequeno: () => this.aparelhos.pequeno === true, acabouDeTirarPrint: () => impressora.acabouDeTirar(),
       nomeProvedor: (id) => (id === SEM_CENSURA ? `${this.semCensura.modelo}, só neste PC` : provedorPorId(id)?.nome ?? id),
@@ -1346,6 +1361,7 @@ export class Aplicativo {
     this.resumindo?.abort();
     this.legenda.parar();
     this.interprete.parar();
+    this.live.sair();
     this.previas.fecharTodas();
     this.pedidosDosMiniapps.parar();
     this.guardado.terminar();
@@ -2157,7 +2173,7 @@ export class Aplicativo {
         };
         return;
       case 'chave': {
-        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || (BUSCADORES_COM_CHAVE as readonly string[]).includes(m.provedor) || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
+        if (!texto(m.provedor) || !texto(m.chave, 1000) || !(m.provedor === 'voz' || m.provedor === PROVEDOR_YOUTUBE || (BUSCADORES_COM_CHAVE as readonly string[]).includes(m.provedor) || provedorPorId(m.provedor)?.chave !== 'nao' && provedorPorId(m.provedor))) return;
         try {
           await cofre.definir(m.provedor, m.chave.trim());
           if (m.provedor === PROVEDOR_VOZ_GOOGLE) this.soltarGoogle();
@@ -2274,6 +2290,9 @@ export class Aplicativo {
   private async guiaDaPasta(pasta: string): ReturnType<typeof lerGuiaDaPasta> { return await this.lugares.livreDeRegra(pasta) ? lerGuiaDaPasta(pasta) : null; }
   private get partesDasRegras(): PartesDasRegras { return { deposito: this.o.deposito, ferramentas: () => this.registro.todas(), pasta: (dita) => this.lugares.daRegra(dita) }; }
 
+  private chaveDoYoutube(): string | undefined { return this.o.cofre.obter(PROVEDOR_YOUTUBE, ENDERECO_DO_YOUTUBE); }
+  private estadoDaLive(): EstadoDaLive { return { chave: Boolean(this.chaveDoYoutube()), live: this.live.estado() }; }
+
   private retrato(): Retrato {
     const d = this.o.deposito.ler();
     return {
@@ -2291,7 +2310,7 @@ export class Aplicativo {
       pastaDados: this.o.pastaDados, agentes: this.agentes, vozes: this.vozes.estado(), estudio: this.estadoEstudio(), atelie: this.atelie.trabalho.estado(),
       semCensura: { modelo: this.semCensura.modelo, estado: this.semCensura.estado },
       tela: this.olhos.estado(), camera: this.webcam.estado(), gravador: { ...this.gravador.estado(), existe: this.gravador.existe },
-      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), celular: this.celular.estado(), elo: this.elo.estado(),
+      dono: { modelo: this.modeloDono.estado(), ...this.dono.estado() }, busca: this.busca.estado(), live: this.estadoDaLive(), celular: this.celular.estado(), elo: this.elo.estado(),
     };
   }
 

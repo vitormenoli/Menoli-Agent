@@ -46,6 +46,7 @@ import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } fro
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { interpretarRonda } from './ronda';
 import { interpretarEstudo } from './estudo';
+import { interpretarLive } from './live';
 import { interpretarPessoas, pessoasParaIa } from './pessoas';
 import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
 import { interpretarFora } from './fora';
@@ -88,6 +89,8 @@ export interface Dependencias {
   aprendendo?(): EtapaDeAprender;
   /** Está anotando uma reunião: as ordens curtas dela valem. */
   emReuniao?(): boolean;
+  /** O chat de uma live está aberto: "próxima pergunta" é com ele. */
+  naLive?(): boolean;
   /** Trocou a habilidade em uso: a faixa da tela muda junto. */
   trocouHabilidade?(): void;
   /** Esta conversa é de longe, pelo celular: tem menos ferramentas e explica por quê. */
@@ -322,6 +325,8 @@ export class Assistente {
     if (agente) return [agente];
     const objetivo = this.d.registro.obter('mudar_objetivo') ? interpretarObjetivos(texto) : null;
     if (objetivo) return [objetivo];
+    const live = this.d.registro.obter('chat_da_live') ? interpretarLive(texto, this.d.naLive?.() === true) : null;
+    if (live) return [live];
     const ronda = this.d.registro.obter('ronda') ? interpretarRonda(texto) : null;
     if (ronda) return [ronda];
     const pessoa = this.d.registro.obter('pessoa') ? interpretarPessoas(texto, this.d.deposito.ler().pessoas) : null;
