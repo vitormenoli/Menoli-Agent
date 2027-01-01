@@ -55,6 +55,7 @@ describe('o @', () => {
   it('um agente sozinho vira um pedido para ele, e um arquivo entra com o caminho inteiro', () => {
     expect(citados([{ id: '1', nome: 'Revisor' }], [], 'rev', true)[0]?.texto).toBe('Pede para o agente Revisor: ');
     expect(citados([{ id: '1', nome: 'Revisor' }], [], 'rev', false)[0]?.texto).toBe('o agente Revisor ');
+    expect(citados([], [{ caminho: 'C:\\site\\app.ts', pasta: false }, { caminho: 'C:\\site', pasta: true }], 'app#L10-40', false).map((x) => x.texto)).toEqual(['"C:\\site\\app.ts" (linhas 10 a 40) ', '"C:\\site" ']);
     expect(citados([], [{ caminho: 'C:\\Meus vídeos\\corte.mp4', pasta: false }, { caminho: '/home/eu/site/', pasta: true }], 'x', false)).toEqual([
       { id: 'C:\\Meus vídeos\\corte.mp4', nome: 'corte.mp4', dica: 'C:\\Meus vídeos', texto: '"C:\\Meus vídeos\\corte.mp4" ' },
       { id: '/home/eu/site/', nome: 'site', dica: 'Pasta em /home/eu', texto: '"/home/eu/site" ' },

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
-import { enterManda, lerColagem, MAX_ESCRITO } from '../../nucleo/anexos';
+import { citar, enterManda, lerColagem, MAX_ANEXOS, MAX_ESCRITO, trechoCitado } from '../../nucleo/anexos';
 import { Cena } from '../cena/Cena';
 import { pedeSegundoPlano } from '../../nucleo/palco';
 import { comecoParecido, ordemDeFala } from '../../nucleo/texto';
@@ -15,6 +15,7 @@ import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
+import { Citar } from './Citar';
 import { Configuracoes } from './Configuracoes';
 import { Paginas, PreviaAoLado } from './Previa';
 import { Icone } from './Icones';
@@ -282,7 +283,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   const seletor = useRef<HTMLInputElement>(null);
   const token = useMemo(() => (__DEMO__ ? 'demo' : pegarToken()), []);
   const arquivos = useArquivos(token, anexos.length, (t) => setAnexos((l) => [...l, t]), setAviso);
-  const podeMandar = texto.trim() !== '' || anexos.length > 0 || arquivos.prontos.length > 0;
+  const podeMandar = texto.trim() !== '' || anexos.some((a) => trechoCitado(a) === null) || arquivos.prontos.length > 0;
   // O campo cresce com o texto. O limite de altura fica no estilo.
   useLayoutEffect(() => { const c = campo.current!; c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; }, [texto]);
   const pedir = (escrito: string, junto: string[] = [], vistos: Enviado[] = []) => {
@@ -331,7 +332,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
   // "Lê o que eu colei" também vale falando, com o texto ainda no campo ou já mandado.
   useEffect(() => {
     const { colado } = useEstado.getState();
-    if (anexos.length) useEstado.setState({ colado: { texto: anexos.join('\n\n'), aqui: true } });
+    if (anexos.length) useEstado.setState({ colado: { texto: anexos.map((a) => trechoCitado(a) ?? a).join('\n\n'), aqui: true } });
     else if (colado?.aqui) useEstado.setState({ colado: { ...colado, aqui: false } });
   }, [anexos]);
   // "Corrigir" devolve o último pedido para cá.
@@ -343,6 +344,15 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
     // Depois que a janela da conversa fecha: enquanto ela está aberta, o campo não recebe o foco.
     setTimeout(() => campo.current?.focus());
   }, [rascunho]);
+  const citado = useEstado((s) => s.citado);
+  useEffect(() => {
+    if (!citado) return;
+    const novo = citar(citado);
+    if (anexos.length >= MAX_ANEXOS && !anexos.includes(novo)) setAviso(`Já tem ${MAX_ANEXOS} anexos, que é o limite. Tire um para responder a este trecho.`);
+    else if (!anexos.includes(novo)) setAnexos([...anexos, novo]);
+    useEstado.setState({ citado: '' });
+    setTimeout(() => campo.current?.focus());
+  }, [citado]);
   const colar = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     // O Word e o Excel copiam o texto e uma foto dele: quando tem texto, é o texto que vale.
     if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); return arquivos.receber(e.clipboardData.files); }
@@ -556,7 +566,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />
       <Reuniao escondida={reuniaoEscondida} esconder={esconderReuniao} />
-      <PedidoDeLegenda /><LegendaNaPagina /><PedidoDaMao />
+      <Citar /><PedidoDeLegenda /><LegendaNaPagina /><PedidoDaMao />
       <Confirmacao />
       <Recados />
     </>

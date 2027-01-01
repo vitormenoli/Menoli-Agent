@@ -354,6 +354,9 @@ describe('com o assistente', () => {
     const salvos: string[][] = [];
     await tela({ tipo: 'conversa', fazer: 'exportar', id }, salvos);
     expect(salvos).toEqual([['Uma conversa para apagar.md', expect.stringContaining('# Uma conversa para apagar')]]);
+    // O /salvar não diz qual: é a que está na tela.
+    await tela({ tipo: 'conversa', fazer: 'exportar', id: '' }, salvos);
+    expect(salvos[1]).toEqual(salvos[0]);
     await tela({ tipo: 'conversa', fazer: 'apagar', id });
     expect(saidas.at(-1)).toEqual({ tipo: 'conversa_limpa' });
     await tela({ tipo: 'conversas', busca: '' });

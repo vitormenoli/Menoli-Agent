@@ -230,6 +230,14 @@ describe('os arquivos citados no terminal', () => {
     expect(c('@"leia.txt"\n(@notas)')).toBe('"/p/leia.txt"\n("/p/notas")');
     for (const igual of ['manda para ana@leia.txt', '@nada aqui', 'oi @', '@ leia.txt', 'sem nada']) expect(c(igual)).toBe(igual);
   });
+  it('com as linhas no fim, o pedido diz quais são', () => {
+    const c = (x: string) => comArquivos(x, (n) => (['app.ts', 'dois nomes.ts', 'nota#2'].includes(n) ? `/p/${n}` : null));
+    expect(c('explica @app.ts#L10-40.')).toBe('explica "/p/app.ts" (linhas 10 a 40).');
+    expect(c('e @app.ts#7 e @dois nomes.ts#L9-L3')).toBe('e "/p/app.ts" (linha 7) e "/p/dois nomes.ts" (linhas 3 a 9)');
+    expect(c('@"dois nomes.ts"#L2-5 tá?')).toBe('"/p/dois nomes.ts" (linhas 2 a 5) tá?');
+    expect(c('lê @nota#2')).toBe('lê "/p/nota#2"');
+    for (const igual of ['@nada.ts#L1-2', '@app.ts#L0', '@app.ts#titulo']) expect(c(igual)).toBe(igual);
+  });
   it('o Tab completa comandos, pastas e nomes que estão mais fundo', () => {
     const mostrar = vi.fn();
     const c = (l: string) => completar(l, pasta, ['canal:resumo'], mostrar);

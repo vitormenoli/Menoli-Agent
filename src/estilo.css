@@ -200,6 +200,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .anexos .ver { flex: 1; min-width: 0; text-align: left; padding: 4px 0; } .anexos .ver b, .anexos .ver small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .anexos .ver b { font-weight: 500; font-size: 14px; } .anexos small, .conversa article small { color: var(--suave); font-size: 13px; }
 .anexos .link { flex-shrink: 0; font-size: 13.5px; } .anexos .tirar { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; }
 .conversa article small { display: block; }
+.citar { position: fixed; inset: auto; margin: 0; padding: 8px 14px; border: 1px solid var(--linha2); border-radius: 10px; background: var(--chapa2); color: var(--texto); font-size: 14px; box-shadow: 0 6px 20px rgb(0 0 0 / .35); } .citar:hover { border-color: var(--cor); color: var(--cor); }
 .texto-colado { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
 .arquivos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-height: 30vh; overflow-y: auto; }
 .arquivos li { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 300px; background: var(--chapa2); border: 1px solid var(--linha2); border-radius: 12px; padding: 5px; }

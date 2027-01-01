@@ -28,6 +28,12 @@ export async function mexerNasConversas(m: Pedido, d: { conversas: Conversas; as
       await assistente.continuarDe(String(m.id), m.semEle === true);
       return d.responder({ tipo: 'aviso', titulo: m.semEle ? 'Peça de outro jeito' : 'Continuando daqui', texto: inteira ? 'A conversa inteira continua no histórico.' : 'O que veio depois saiu desta conversa.', falar: false, tom: 'info' });
     }
+    if (m.fazer === 'exportar' && m.id === '') {
+      if (assistente.semCensura) throw new ErroFerramenta('A conversa do modo sem censura não fica guardada, então eu não salvo.');
+      const c = conversas.aberta;
+      if (!c?.falas.length) throw new ErroFerramenta('Esta conversa ainda está vazia.');
+      return await d.salvar(`${nomeDeArquivo(c.titulo)}.md`, emTexto(c, d.nome));
+    }
     if (!('id' in m) || !ehIdDeConversa(m.id)) return;
     if (m.fazer === 'abrir') {
       assistente.cancelar();
