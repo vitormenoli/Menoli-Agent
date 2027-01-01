@@ -171,9 +171,16 @@ describe('o pedido sem IA', () => {
     ['em que parte da live.mp4 eu falo de Docker?', { fazer: 'achar', arquivo: 'live.mp4', procura: 'Docker' }],
     ['em que minuto do último vídeo eu falei sobre o preço da VPS', { fazer: 'achar', arquivo: 'último vídeo', procura: 'preço da VPS' }],
     ['em qual vídeo eu falei de Docker?', { fazer: 'achar', procura: 'Docker' }],
+    ['transcreve o audio.ogg', { fazer: 'notas', arquivo: 'audio.ogg' }],
+    ['transcreve o último vídeo pra mim', { fazer: 'notas', arquivo: 'último vídeo' }],
+    ['faz as anotações da aula.m4a', { fazer: 'notas', arquivo: 'aula.m4a' }],
+    ['faz a transcrição do último áudio do zap', { fazer: 'notas', arquivo: 'último áudio do zap' }],
+    ['resume o áudio Reunião de sexta.mp3', { fazer: 'notas', arquivo: 'Reunião de sexta.mp3' }],
+    ['o que dizem na última mensagem de voz?', { fazer: 'notas', arquivo: 'última mensagem de voz' }],
+    ['faz a legenda do podcast.mp3', { fazer: 'legenda', arquivo: 'podcast.mp3' }],
   ])('%s', (dito, args) => {
     expect(interpretarFala(dito)).toEqual({ acao: 'fala_do_video', args });
     expect(interpretar(dito, new Date(2027, 0, 1, 12))).toEqual({ acao: 'fala_do_video', args });
   });
-  it.each(['faz a legenda da foto', 'prepara o almoço pra postar', 'faz uma legenda pro meu post do Instagram', 'em que parte do livro eu parei', 'prepara a apresentação para publicar', 'cria um título para o relatório', 'em que hora do dia eu falo melhor', 'faz a legenda do filme'])('não é isto: %s', (dito) => { expect(interpretarFala(dito)).toBeNull(); });
+  it.each(['faz a legenda da foto', 'prepara o almoço pra postar', 'faz uma legenda pro meu post do Instagram', 'em que parte do livro eu parei', 'prepara a apresentação para publicar', 'cria um título para o relatório', 'em que hora do dia eu falo melhor', 'faz a legenda do filme', 'transcreve a reunião', 'resume a reunião de ontem', 'resume o último vídeo do canal', 'transcreve esse vídeo', 'faz as notas da reunião', 'resume o contrato.pdf', 'o que tem no Downloads'])('não é isto: %s', (dito) => { expect(interpretarFala(dito)).toBeNull(); });
 });

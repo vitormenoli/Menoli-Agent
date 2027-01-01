@@ -11,6 +11,7 @@ import {
 } from '../nucleo/atelie';
 import { nomeDaCaptura } from '../nucleo/captura';
 import { escolherCortes, frasesDe, legendaDoCorte, montarRecorte, RespostaPerdida, type Corte, type Frase, type Momento, type PedidoDeCortes, type Recorte } from '../nucleo/cortes';
+import { lerDocumento } from '../nucleo/documentos/ler';
 import { duraUns, partesDe, partir, quantasCenas, trocasDosCortes } from '../nucleo/cenas';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { amostrasDaMistura, pacoteDaMistura, taxaDaMistura } from '../nucleo/trilha';
@@ -552,11 +553,12 @@ export class EstudioDoPc {
     const { palavras, dura } = ouviu;
     if (!palavras.length) throw new ErroFerramenta(`Não ouvi ninguém falando ${neste}.`);
     const frases = frasesDe(palavras), base = basename(p.caminho, extname(p.caminho)).slice(0, 120);
-    v.t.fala = { fazer: p.fazer, nome: p.nome, ...(som ? {} : { video: this.enderecar(p.caminho) }), pasta: som ? 'Músicas' : 'Vídeos', ...(p.procura ? { procura: p.procura } : {}), arquivos: [] };
+    const quando = p.fazer === 'notas' ? await stat(p.caminho).then((s) => Math.round(s.mtimeMs), () => Date.now()) : undefined;
+    v.t.fala = { fazer: p.fazer, nome: p.nome, ...(quando ? { quando } : {}), ...(som ? {} : { video: this.enderecar(p.caminho) }), pasta: som ? 'Músicas' : 'Vídeos', ...(p.procura ? { procura: p.procura } : {}), arquivos: [] };
     const salvar = async (fim: string, oQueVai: string | Uint8Array): Promise<void> => {
       const ponto = fim.lastIndexOf('.'), pasta = await this.o.saida(som ? 'som' : 'video'), texto = Buffer.from(oQueVai as string), jaTem = join(pasta, `${base}${fim}`);
       // Pedir só a tradução não precisa de outra cópia da mesma legenda.
-      const igual = await readFile(jaTem).then((t) => t.equals(texto), () => false);
+      const igual = await readFile(jaTem).then((t) => t.equals(texto) || (fim.endsWith('.docx') && lerDocumento(t, '.docx') === lerDocumento(texto, '.docx')), () => false);
       const caminho = igual ? jaTem : await salvarSemSubstituir(pasta, (vez) => `${base}${fim.slice(0, ponto)}${vez > 1 ? ` (${vez})` : ''}${fim.slice(ponto)}`, texto);
       v.caminhos.push(caminho);
       v.t.fala!.arquivos.push({ id: this.enderecar(caminho), nome: basename(caminho) });

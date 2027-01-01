@@ -97,6 +97,7 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:narr[ae]|narrar|narracao|locucao|locutor|podcast)\b/, 'criar_som'],
   [/[\w)-]\.(?:png|jpe?g|webp|gif|bmp|avif)\b/, 'ver_imagem'],
   [/[\w)-]\.(?:mp4|m4v|mov|mkv|webm|mp3|wav|m4a|aac|ogg|opus|flac)\b/, 'assistir_video'],
+  [/\btranscr\w+|[\w)-]\.(?:mp3|m4a|aac|ogg|opus)\b|\b(?:audios?|podcast|mensage\w+ de voz)\b.*\b(?:zap|whats\w*|mandou|recebi|gravei|baixei|resum\w*)|\bresum\w*\b.*\b(?:audio|podcast|gravacao)\b/, 'fala_do_video'],
 ];
 /** A ferramenta que faz o que foi pedido, quando a frase deixa claro. As que só leem não contam. */
 export const ferramentaDoPedido = (texto: string, abertas: readonly string[]): string | undefined => {

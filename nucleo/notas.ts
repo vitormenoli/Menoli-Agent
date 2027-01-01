@@ -87,7 +87,7 @@ export function paragrafos(frases: readonly Frase[]): Ponto[] {
 }
 
 /** O que alguém falou não pode virar título, link nem lista no documento. */
-const semMarcacao = (t: string): string => t.replace(/([\\`*_[\]<>#|~])/g, '\\$1');
+export const semMarcacao = (t: string): string => t.replace(/([\\`*_[\]<>#|~])/g, '\\$1');
 const lista = (itens: readonly string[]): string => itens.map((x) => `- ${x}`).join('\n');
 /** As notas prontas para mostrar, sem a transcrição. `marca`: o título de cada parte. */
 export function secoesDasNotas(n: Readonly<Notas>, marca: (titulo: string) => string): string[] {

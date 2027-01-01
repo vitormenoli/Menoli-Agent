@@ -7,6 +7,8 @@ import { frasesDe, type Frase } from '../nucleo/cortes';
 import type { PedidoDeFala, Textos } from '../nucleo/falado';
 import { contarFala, ferramentaDeFala, ficouPronto, tituloDaFala } from '../nucleo/ferramentas/fala';
 import type { Contexto } from '../nucleo/ferramentas/registro';
+import { lerDocumento } from '../nucleo/documentos/ler';
+import type { Notas } from '../nucleo/notas';
 import type { Ouvida } from '../nucleo/ouvidas';
 import { EstudioDoPc, type OpcoesDoEstudio } from '../servidor/atelie';
 import { Escutas } from '../servidor/escutas';
@@ -67,10 +69,32 @@ describe('a fala de um vídeo no Estúdio', () => {
     expect(sem.t.agora).toContain('Sem uma IA ligada eu não traduzo para inglês. Saiu só a legenda');
     expect(arquivos()).toEqual(['live de quinta.srt']);
     const caiu = async (): Promise<never> => { throw new Error('rede'); };
-    nova({ daFala: { textos: caiu, traduzir: caiu, procurar: caiu } });
+    nova({ daFala: { notas: caiu, textos: caiu, traduzir: caiu, procurar: caiu } });
     const w = await pronto({ idiomas: ['en'] });
-    expect(w.t).toMatchObject({ estado: 'pronto', agora: 'A tradução para inglês não saiu: a IA não respondeu. Saiu só a legenda: a IA não respondeu na hora de escrever os textos. Peça de novo, que o vídeo eu já ouvi.' });
+    expect(w.t).toMatchObject({ estado: 'pronto', agora: 'A tradução para inglês não saiu: a IA não respondeu. Saiu só a legenda: a IA não respondeu na hora de escrever os textos. Peça de novo, que eu já ouvi.' });
     expect((await pronto({ fazer: 'achar', procura: 'hospedagem' })).t).toMatchObject({ agora: 'Procurei só pela palavra: a IA não respondeu.', fala: { achadas: [] } });
+  });
+  it('as notas de um áudio saem em um documento, e o curto aparece inteiro', async () => {
+    const notas: Notas = { resumo: 'Hoje tem live.', pontos: [{ de: 12, texto: 'Instalar o Docker.' }], decisoes: [], tarefas: [{ texto: 'Responder', quem: 'eu', prazo: 'no fim' }], duvidas: [] }, foi: string[] = [];
+    nova({ saida: async (tipo) => { foi.push(tipo); const p = join(pasta, 'Vídeos'); mkdirSync(p, { recursive: true }); return p; }, daFala: { notas: async () => notas, textos: () => null, traduzir: () => null, procurar: () => null } });
+    writeFileSync(join(pasta, 'reunião.ogg'), 'x');
+    utimesSync(join(pasta, 'reunião.ogg'), 5000, 5000);
+    const w = await pronto({ fazer: 'notas', caminho: join(pasta, 'reunião.ogg'), nome: 'reunião.ogg' });
+    expect([w.t.estado, w.t.agora, arquivos(), foi]).toEqual(['pronto', '', ['reunião - notas.docx'], ['som']]);
+    expect(w.t.fala).toMatchObject({ notas, dito: DITO.join(' '), pasta: 'Músicas', quando: 5_000_000 });
+    expect(w.t.fala!.video).toBeUndefined();
+    const doc = lerDocumento(readFileSync(join(pasta, 'Vídeos', 'reunião - notas.docx')), '.docx');
+    for (const t of ['Hoje tem live.', 'Responder', 'O que foi dito', 'Vamos instalar o Docker.']) expect(doc).toContain(t);
+    expect(contarFala(w.t.fala!)).toContain('dentro de Músicas: reunião - notas.docx.');
+    expect(ficouPronto(w.t.fala!)).toBe('As notas de reunião.ogg ficaram prontas');
+    // O mesmo pedido de novo não enche a pasta.
+    await pronto({ fazer: 'notas', caminho: join(pasta, 'reunião.ogg'), nome: 'reunião.ogg' });
+    expect(arquivos()).toHaveLength(1);
+  });
+  it('sem IA as notas viram só a transcrição, e ele diz por quê', async () => {
+    nova({ daFala: { notas: () => null, textos: () => null, traduzir: () => null, procurar: () => null } });
+    const w = await pronto({ fazer: 'notas' });
+    expect([w.t.agora, arquivos(), ficouPronto(w.t.fala!)]).toEqual(['Saiu só a transcrição: o resumo, os pontos e as tarefas quem escreve é a IA, e nenhuma está ligada.', ['live de quinta - transcrição.docx'], 'A transcrição de live de quinta.mp4 ficou pronta']);
   });
   it('acha pela palavra antes de perguntar para a IA, e não cria arquivo', async () => {
     nova();
@@ -89,9 +113,9 @@ describe('a fala de um vídeo no Estúdio', () => {
   });
   it('sem a escuta nem entra na fila, e parar no meio guarda a legenda que já saiu', async () => {
     nova({ temEscuta: () => false });
-    await expect(pronto()).rejects.toThrow('preciso ouvir o vídeo');
+    await expect(pronto()).rejects.toThrow('preciso ouvir o arquivo');
     let id = '';
-    nova({ daFala: { textos: async (_f, _d, sinal) => { setTimeout(() => e.parar(id), 10); return new Promise((_ok, nao) => sinal.addEventListener('abort', () => nao(new DOMException('x', 'AbortError')))); }, traduzir: () => null, procurar: () => null } });
+    nova({ daFala: { notas: () => null, textos: async (_f, _d, sinal) => { setTimeout(() => e.parar(id), 10); return new Promise((_ok, nao) => sinal.addEventListener('abort', () => nao(new DOMException('x', 'AbortError')))); }, traduzir: () => null, procurar: () => null } });
     const fala: PedidoDeFala = { fazer: 'publicar', caminho: join(pasta, 'a.mp4'), nome: 'a.mp4', idiomas: [] }, w = e.pedir({ fazer: 'fala', modelo: 'escuta', titulo: 'x', descricao: '', forma: 'deitada', quantas: 1, fala });
     id = w.t.id;
     await w.esperar(semFim(), 9000);
@@ -164,7 +188,7 @@ describe('a ferramenta', () => {
     expect(await r.desfazer!()).toContain('Lixeira');
     expect(m.lixeira).toHaveBeenCalledWith(['/v/live.srt']);
     // Pela IA, os textos vão inteiros para a tela: ela não precisa repetir. Sem a IA, o próprio texto já é a resposta.
-    expect([r.naTela, r.paraIa!.includes('não repita nenhum')]).toEqual([r.texto, true]);
+    expect([r.naTela, r.paraIa!.includes('não repita')]).toEqual([r.texto, true]);
     const direto = await montar().rodar({}, 'comando');
     expect([direto.naTela, direto.texto]).toEqual([undefined, r.texto]);
   });
@@ -178,13 +202,13 @@ describe('a ferramenta', () => {
   });
   it('sem dizer o vídeo, procura em todos os que já ouviu', async () => {
     const todas = [{ nome: 'a.mp4', frases }, { nome: 'b.mp4', frases: frasesDe(falada(['O Docker outra vez.'])) }], m = montar(feito, { todas });
-    expect((await m.rodar({ arquivo: '', fazer: 'achar', procura: 'docker' })).texto).toBe('Falaram de "docker" nos vídeos que eu já ouvi, em 2 momentos:\n\n- **0:12** em a.mp4: "Vamos instalar o Docker."\n- **0:00** em b.mp4: "O Docker outra vez."');
-    expect((await m.rodar({ arquivo: '', fazer: 'achar', procura: 'bolo' })).texto).toBe('Não ouvi ninguém falar de "bolo" nos vídeos que eu já ouvi. Foram 2. Se está em outro, me diga o nome dele.');
-    await expect(montar().rodar({ arquivo: '', fazer: 'achar', procura: 'docker' })).rejects.toThrow('Ainda não ouvi nenhum vídeo');
+    expect((await m.rodar({ arquivo: '', fazer: 'achar', procura: 'docker' })).texto).toBe('Falaram de "docker" no que eu já ouvi, em 2 momentos:\n\n- **0:12** em a.mp4: "Vamos instalar o Docker."\n- **0:00** em b.mp4: "O Docker outra vez."');
+    expect((await m.rodar({ arquivo: '', fazer: 'achar', procura: 'bolo' })).texto).toBe('Não ouvi ninguém falar de "bolo" no que eu já ouvi. Foram 2 arquivos. Se está em outro, me diga o nome dele.');
+    await expect(montar().rodar({ arquivo: '', fazer: 'achar', procura: 'docker' })).rejects.toThrow('Ainda não ouvi nenhum vídeo nem áudio');
   });
   it('diz o que falta', async () => {
     expect((await montar(feito, { escuta: false }).rodar({})).texto).toContain('a escuta ainda não foi baixada');
-    await expect(montar().rodar({ arquivo: '' })).rejects.toThrow('De qual vídeo?');
+    await expect(montar().rodar({ arquivo: '' })).rejects.toThrow('De qual arquivo?');
     await expect(montar().rodar({ fazer: 'achar' })).rejects.toThrow('o que procurar');
     await expect(montar().rodar({ fazer: 'legenda', idiomas: 'klingon' })).rejects.toThrow('Não sei traduzir a legenda para "klingon"');
     await expect(montar(feito, { semIa: true }).rodar({ fazer: 'legenda', idiomas: 'inglês' })).rejects.toThrow('preciso de uma IA ligada');
@@ -193,7 +217,7 @@ describe('a ferramenta', () => {
   });
   it('o cartão e o aviso contam a mesma coisa', () => {
     const d = (a: Record<string, unknown>): string => montar().f.detalhe!({ arquivo: 'live.mp4', ...a } as never, {} as never, {} as never) as string;
-    expect([d({ fazer: 'publicar' }), d({ fazer: 'legenda', idiomas: 'inglês' }), d({ fazer: 'achar', procura: 'x' }), d({ fazer: 'achar', procura: 'x', arquivo: '' })]).toEqual(['Títulos, descrição, capítulos e legenda de live.mp4', 'Legenda de live.mp4\nLegenda também em inglês', 'Procurar "x" em live.mp4', 'Procurar "x" nos vídeos já ouvidos']);
+    expect([d({ fazer: 'publicar' }), d({ fazer: 'legenda', idiomas: 'inglês' }), d({ fazer: 'achar', procura: 'x' }), d({ fazer: 'achar', procura: 'x', arquivo: '' })]).toEqual(['Títulos, descrição, capítulos e legenda de live.mp4', 'Legenda de live.mp4\nLegenda também em inglês', 'Procurar "x" em live.mp4', 'Procurar "x" no que já foi ouvido']);
     expect([ficouPronto({ fazer: 'legenda', nome: 'a', arquivos: [{ id: '', nome: '' }] }), ficouPronto({ fazer: 'achar', nome: 'a', arquivos: [], achadas: [] })]).toEqual(['A legenda de a ficou pronta', 'Não achei isso em a']);
     expect(contarFala({ fazer: 'legenda', nome: 'a', arquivos: [{ id: '', nome: 'a.srt' }] })).toBe('Na pasta Menoli, dentro de Vídeos: a.srt.');
   });

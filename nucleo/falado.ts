@@ -24,7 +24,7 @@ export interface Capitulo { de: number; titulo: string }
 /** O que vai para a página do vídeo. */
 export interface Textos { titulos: string[]; descricao: string; capitulos: Capitulo[]; hashtags: string[]; marcadores: string[]; comentario: string }
 export interface Achada { de: number; texto: string; /** De que vídeo, quando a procura é em todos. */ onde?: string }
-export interface FalaPronta { fazer: FazerComAFala; nome: string; procura?: string; /** O vídeo, pelo endereço, para dar para cortar uma parte achada. */ video?: string; textos?: Textos; achadas?: Achada[]; notas?: Notas; /** O que foi dito, quando é curto o bastante para mostrar inteiro. */ dito?: string; /** Em que pasta ficou. */ pasta?: 'Vídeos' | 'Músicas'; arquivos: Array<{ id: string; nome: string }> }
+export interface FalaPronta { fazer: FazerComAFala; nome: string; procura?: string; /** O vídeo, pelo endereço, para dar para cortar uma parte achada. */ video?: string; textos?: Textos; achadas?: Achada[]; notas?: Notas; /** O que foi dito, quando é curto o bastante para mostrar inteiro. */ dito?: string; /** Em que pasta ficou. */ pasta?: 'Vídeos' | 'Músicas'; /** Quando a gravação acabou: "amanhã", dito nela, é contado daqui. */ quando?: number; arquivos: Array<{ id: string; nome: string }> }
 
 export const IDIOMAS: ReadonlyArray<readonly [codigo: string, nome: string]> = [['en', 'inglês'], ['es', 'espanhol'], ['fr', 'francês'], ['it', 'italiano'], ['de', 'alemão'], ['ja', 'japonês'], ['ko', 'coreano'], ['zh', 'chinês'], ['ru', 'russo'], ['ar', 'árabe'], ['hi', 'hindi'], ['pt', 'português']];
 export const MAX_IDIOMAS = 3;
@@ -306,13 +306,20 @@ export async function acharPeloAssunto(ia: Provedor, frases: readonly Frase[], p
 // ---------------------------------------------------------------- O que a pessoa pede sem IA
 
 export interface FalaDita { acao: 'fala_do_video'; args: { fazer: FazerComAFala; arquivo?: string; idiomas?: string; procura?: string } }
+const EH_SOM = /\.(?:mp3|wav|m4a|aac|ogg|opus|flac)$|^(?:o |a )?(?:meu |minha )?ultim[oa] (?:audio|podcast|gravacao|(?:mensagem|gravacao) de voz|audio do (?:whatsapp|zap|telegram))$/;
 const EH_VIDEO = /\.(?:mp4|m4v|mov|mkv|webm)$|^(?:o )?(?:meu )?ultimo video$|^(?:a |o |minha |meu |essa |esse )?(?:live|video|gravacao|aula|podcast)\b/;
-/** "Faz a legenda do aula.mp4 em inglês", "prepara a live.mkv pra publicar", "em que parte da live.mp4 eu falo de docker?". */
+const COM_NOME = /\.(?:mp4|m4v|mov|mkv|webm)$|^(?:o )?(?:meu )?ultimo video$/;
+/** "Transcreve o audio.ogg", "faz a legenda do aula.mp4 em inglês", "prepara a live.mkv pra publicar", "em que parte da live.mp4 eu falo de docker?". */
 export function interpretarFala(texto: string): FalaDita | null {
   const cru = semGentileza(limparPontas(texto.normalize('NFC')), true), n = normalizar(cru);
   if (cru.length !== n.length || n.length > 300) return null;
   const pedaco = (m: RegExpExecArray, k: number): string => { const t = m[k]!, i = m.index + m[0].indexOf(t); return cru.slice(i, i + t.length).trim(); };
-  const arquivo = (v: string): string | null => { const a = v.replace(/^(?:o|a) (?=\S+\.\w{2,4}$)/i, '').replace(/^(?:o )?v[ií]deo (?=.+\.\w{2,4}$)/i, ''); return EH_VIDEO.test(normalizar(a)) ? a.replace(/^o (?=[uú]ltimo)/i, '') : null; };
+  const arquivo = (v: string, tipo = EH_VIDEO): string | null => { const a = v.replace(/^(?:o|a) (?=\S+\.\w{2,4}$)/i, '').replace(/^(?:o |a )?(?:v[ií]deo|[aá]udio|grava[cç][aã]o) (?=.+\.\w{2,4}$)/i, ''); return tipo.test(normalizar(a)) || EH_SOM.test(normalizar(a)) ? a.replace(/^(?:o|a) (?=[uú]ltim[oa])/i, '') : null; };
+  // "Transcreve a reunião" é a que está acontecendo, e "resume o vídeo" pode ser o do YouTube que está na tela: sem o nome do arquivo ou "último", quem decide é a IA.
+  const notas = /^(?:transcreve|transcreva|transcrever|(?:faz|faca|quero|cria|gera) (?:a |uma )?transcricao d[oae]|(?:faz|faca|cria|gera|escreve|quero) (?:as |umas )?(?:notas|anotacoes) d[oae]) (.+?)(?: (?:pra|para) mim)?$/.exec(n);
+  if (notas) { const a = arquivo(pedaco(notas, 1), COM_NOME); return a ? { acao: 'fala_do_video', args: { fazer: 'notas', arquivo: a } } : null; }
+  const resume = /^(?:resume|resuma|resumir|(?:faz|faca|quero) (?:um |o )?resumo d[oae]|o que (?:fala|falam|dizem|diz|tem) n[oa]) (.+?)(?: (?:pra|para) mim)?$/.exec(n);
+  if (resume && EH_SOM.test(resume[1]!)) { const a = arquivo(pedaco(resume, 1)); return a ? { acao: 'fala_do_video', args: { fazer: 'notas', arquivo: a } } : null; }
   const legenda = /^(?:faz|faca|cria|crie|gera|gere|quero|escreve|monta) (?:a |uma |as )?legendas? (?:d[oae]|pr[oa]|para o|para a|para|no|na) (.+?)(?: (?:em|para|pra|pro) ((?:ingles|espanhol|frances|italiano|alemao|japones|coreano|chines|russo|arabe|hindi|portugues)(?:(?:,| e) ?(?:em )?(?:ingles|espanhol|frances|italiano|alemao|japones|coreano|chines|russo|arabe|hindi|portugues))*))?$/.exec(n);
   if (legenda) { const a = arquivo(pedaco(legenda, 1)); return a ? { acao: 'fala_do_video', args: { fazer: 'legenda', arquivo: a, ...(legenda[2] ? { idiomas: pedaco(legenda, 2) } : {}) } } : null; }
   const publicar = /^(?:prepara|prepare|arruma|deixa) (.+?) (?:pronto |pronta )?(?:para|pra|pro) (?:publicar|postar|o youtube|youtube|subir)(?: no youtube)?$/.exec(n) ?? /^(?:faz|faca|cria|crie|gera|gere|escreve|quero) (?:os |uns )?(?:capitulos|titulos|titulo e descricao|titulos e descricao|a descricao|capitulos e descricao)(?: e (?:os )?(?:capitulos|titulos|a descricao|descricao))? (?:d[oae]|pr[oa]|para o|para a|para) (.+)$/.exec(n);

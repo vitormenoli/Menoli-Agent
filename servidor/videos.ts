@@ -21,7 +21,7 @@ export class VideosDoPc {
     const videos = await passear(this.lugares, acesso, [['Vídeos', 3], ['Downloads', 2], ['Área de Trabalho', 1]], (nome) => ehVideo(nome) && naoEhCorte(nome));
     // O gravador do Windows guarda em Documentos. Em Músicas ficam as músicas, e ninguém quer a letra delas em uma lista de reuniões.
     const sons = await passear(this.lugares, acesso, [['Downloads', 2], ['Área de Trabalho', 1], ['Documentos', 2], ['Vídeos', 2]], (nome) => ehSom(nome) && naoEhNosso(nome));
-    return doMaisNovo([...videos, ...sons], NO_MENU);
+    return doMaisNovo([...await doMaisNovo(videos, NO_MENU), ...await doMaisNovo(sons, NO_MENU)], 2 * NO_MENU);
   }
 
   /** O que já foi ouvido continua valendo só para o que ele ainda pode abrir. */
