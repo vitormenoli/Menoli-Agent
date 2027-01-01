@@ -35,6 +35,7 @@ Em preparação: ainda não dá para baixar.
 - **Letra do seu tamanho.** `Ctrl` com `+` e `-`, ou "aumenta a letra da tela": a janela inteira cresce até 160%, e ele lembra.
 - **Atalhos do teclado.** `Ctrl+/` mostra a lista: conversa nova, procurar nas conversas, mandar para segundo plano, copiar a resposta. Com o campo vazio, a seta para cima traz o seu pedido anterior.
 - **Quanto a conversa já usou.** `/uso` conta o espaço que ela ocupa na IA e os tokens gastos, sem gastar nada. `/compactar` resume o começo para responder mais rápido.
+- **Confere a si mesmo.** "Confere se você está funcionando" ou `/diagnostico`: ele olha IA, voz, pastas, conectores, celular, backup e disco, e diz como arrumar cada coisa. Com IA local, avisa quando o modelo não coube na placa de vídeo.
 - **Tudo à vista no terminal.** `/permissoes`, `/conectores`, `/memoria`, `/ajustes` e `/estado` mostram como está sem gastar nada da IA. `/copiar` leva a última resposta e `/salvar` grava a conversa em um arquivo.
 - **`!comando` no terminal.** Dentro do `menoli`, `!npm test` roda na hora, sem passar pela IA, e ela lê o resultado no seu próximo pedido.
 - **Ver mudanças.** Depois de mexer em um arquivo de texto ou de código, a resposta mostra **Ver mudanças +8 −2**: linha por linha, em verde o que entrou e em vermelho o que saiu, com um botão para voltar só aquele arquivo. O pedido de permissão para editar já vem assim. No terminal, é `/mudancas`.

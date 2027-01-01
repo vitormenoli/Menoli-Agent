@@ -3,7 +3,7 @@ import { homedir, hostname, userInfo } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, statfs } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { lerRespostaDada } from '../nucleo/perguntas';
@@ -19,6 +19,7 @@ import { Copiados } from '../nucleo/copiados';
 import { ferramentasDeCopiados } from '../nucleo/ferramentas/copiados';
 import { ferramentasDeDiario } from '../nucleo/ferramentas/diario';
 import { ferramentasDeVersao } from '../nucleo/ferramentas/versao';
+import { ferramentasDeDiagnostico, laudo, pontos, type Ponto } from '../nucleo/ferramentas/diagnostico';
 import { ferramentaDeOpiniao } from '../nucleo/ferramentas/opinioes';
 import { contarVersao, maisNova, paginaDa, sistemaDo, Versoes, type JeitoDeAtualizar } from '../nucleo/versao';
 import { discoCheio } from '../nucleo/ferramentas/pc';
@@ -134,6 +135,8 @@ import { CAMINHO_DA_VOLTA } from '../nucleo/conectores/conta';
 import { Conectores, mexerNosConectores, paginaDaVolta } from './conectores';
 import { MAX_EXTENSAO } from './extensoes';
 import { Plugins } from './plugins';
+import { acharGh } from './github';
+import { acharNoPath } from './processos';
 import { acharAgente, NOMES_AGENTES, procurarCodexDoApp } from './provedores/agentes';
 import { criarProvedor } from './provedores/criar';
 import { textoDoAviso } from '../nucleo/limites';
@@ -266,6 +269,8 @@ const ESPERA_GOOGLE_MS = 8000;
 const GOOGLE_PARADO_MS = 5 * 60_000;
 /** A notificação chama a pessoa de volta: dois minutos era pouco para quem está em outro programa. */
 const ESPERA_O_SIM = 10 * 60_000;
+/** A tela abriu a ligação e não disse nada a tempo. Em um PC lento é só isso, então ela tenta de novo: só um token errado (4401) é definitivo. */
+const DEMOROU = 4408;
 const MAX_AUDIO = 12 * 1024 * 1024;
 /** Um minuto de som, com folga. */
 const MAX_PEDACO = 2 * 1024 * 1024;
@@ -602,7 +607,7 @@ export class Aplicativo {
         agentes: () => { this.verAgentes(); return this.agentes; },
         lugares: async () => ({ meus: [{ nome: 'Dados', caminho: o.pastaDados }, { nome: 'Plugins', caminho: join(o.pastaDados, 'plugins') }, { nome: 'Vozes', caminho: pastaVozes() }], doPc: await lugares.deCostume() }),
       }),
-      ...ferramentasDeVersao(this.versoes, (url) => this.pc.abrirEndereco(url), (v) => this.atualizador.baixar(v)),
+      ...ferramentasDeDiagnostico(() => this.conferirTudo()), ...ferramentasDeVersao(this.versoes, (url) => this.pc.abrirEndereco(url), (v) => this.atualizador.baixar(v)),
       ...ferramentasDosConectores({ ligar: (id, sim) => this.conectores.ligar(id, sim), estado: () => this.conectores.estado() }),
       ...ferramentasDoCriador(o.buscarLista ?? lerNaInternet),
       ...ferramentasDeConsulta({ ligada: () => deposito.ler().config.internet, pegar: (url, sinal) => pedirJson(fetch, url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -700,6 +705,7 @@ export class Aplicativo {
         if (qual === 'conectores') return quadroDosConectores(c, this.conectores.estado());
         if (qual === 'memoria') return quadroDaMemoria(c, { total: deposito.lembrancas.todas().filter((l) => !l.trocada).length, partes: deposito.lembrancas.resumo(), ...(t.busca ? { busca: t.busca, achadas: deposito.lembrancas.buscar(t.busca, 10) } : {}) });
         if (qual === 'ajustes') return quadroDosAjustes(c, ia);
+        if (qual === 'diagnostico') return this.conferirTudo(t.ia).then((l) => laudo(l).texto.replaceAll('**', ''));
         if (qual === 'estado') return quadroDeEstado({
           versao: o.versao, ...(this.versoes.estado() ? { nova: this.versoes.estado()!.versao } : {}), ia, daqui: t.ia !== undefined, pasta: t.pasta, projeto: t.pasta ? projetoDaPasta(deposito.ler().projetos, t.pasta, mesmoNome)?.nome ?? '' : '', temporaria: t.temporaria,
           modo: modoDeAgora(c, new Date()), comandos: this.terminal.abertos().length, agentes: this.equipe.trabalhos.filter((x) => x.estado === 'rodando').length, conectores: c.conectores.filter((x) => x.ligado).length,
@@ -767,6 +773,8 @@ export class Aplicativo {
   }
 
   async iniciar(porta: number): Promise<number> {
+    // Perguntar ao Windows onde ficam as pastas demora, e o primeiro pedido não precisa esperar por isso.
+    void this.lugares.preparar();
     void this.dono.abrir().then(() => this.ajustarDono());
     this.ajustarVoz();
     this.verAgentes();
@@ -1225,7 +1233,7 @@ export class Aplicativo {
   /** Conexão só do microfone: primeiro o token, depois o som em blocos de 16 bits. */
   private escutar(s: WebSocket): void {
     let escuta: ReturnType<MotorDeVoz['ouvir']> | null = null;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => { clearTimeout(prazo); escuta?.fechar(); if (escuta) this.ditado.desligar('O microfone fechou.'); });
     s.on('message', (cru, binario) => {
@@ -1299,7 +1307,7 @@ export class Aplicativo {
 
   /** Uma conexão só, da tela em que a pessoa clicou: primeiro o token, depois só som. */
   private ouvirLegenda(s: WebSocket): void {
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -1326,7 +1334,7 @@ export class Aplicativo {
   /** Um lado da conversa por conexão: primeiro o token e o lado, depois só som. */
   private ouvirReuniao(s: WebSocket): void {
     let canal: Canal | null = null;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -1381,7 +1389,7 @@ export class Aplicativo {
   /** Conversa por voz com o Google. A tela manda o token, a primeira frase e depois só som. */
   private conversarAoVivo(s: WebSocket): void {
     let conversa: ConversaAoVivo | null = null;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => { clearTimeout(prazo); conversa?.encerrar(); });
     s.on('message', (cru, binario) => {
@@ -1407,7 +1415,7 @@ export class Aplicativo {
 
   private conectar(s: WebSocket): void {
     let dentro = false;
-    const prazo = setTimeout(() => s.close(4401, 'sem token'), 5000);
+    const prazo = setTimeout(() => s.close(DEMOROU, 'demorou'), 5000);
     s.on('error', () => s.terminate());
     s.on('close', () => {
       clearTimeout(prazo);
@@ -1898,6 +1906,21 @@ export class Aplicativo {
 
   /** `ia`: a escolhida só para quem está pedindo. */
   private criar(id: string, ia?: QualIa) { return criarProvedor(id, configDoAgente(this.o.deposito.ler().config, ia), this.o.cofre, (l) => this.limites.anotar(l)); }
+  /** Olha tudo de que eu dependo, sem pedir nada à IA: só a lista de modelos dela, que não gasta. */
+  private async conferirTudo(ia?: QualIa): Promise<Ponto[]> {
+    const r = this.retrato(), config = configDoAgente(r.config, ia), sinal = AbortSignal.timeout(12_000);
+    const provedores = ia?.modelo ? r.provedores.map((p) => (p.id === ia.cerebro ? { ...p, modelo: ia.modelo } : p)) : r.provedores;
+    const daIa = provedores.find((p) => p.id === config.cerebro);
+    const perguntar = daIa !== undefined && daIa.grupo !== 'agente' && this.semCensura.estado === 'desligado' && !(daIa.chave === 'obrigatoria' && !daIa.temChave);
+    const p = perguntar ? this.criar(daIa.id, ia) : null;
+    const [modelos, naPlaca, sumidas, livre] = await Promise.all([
+      p ? p.listarModelos(sinal).catch((e: unknown) => ({ porque: e instanceof ErroProvedor ? e.message : 'Demorou demais para responder.', fora: !(e instanceof ErroProvedor) || e.codigo === 'rede' })) : null,
+      p?.naPlaca?.(sinal).catch(() => null) ?? null,
+      Promise.all(config.pastasBusca.map((x) => stat(x).then((s) => (s.isDirectory() ? [] : [x]), () => [x]))).then((l) => l.flat()),
+      statfs(this.o.pastaDados).then((s) => s.bavail * s.bsize, () => null),
+    ]);
+    return pontos({ ...r, config, provedores }, { ia: modelos, naPlaca, sumidas, livre, git: acharNoPath('git') !== null, github: acharGh() !== null }, new Date());
+  }
   private async modelosDe(id: string): Promise<string[]> { try { return await this.criar(id).listarModelos(AbortSignal.timeout(15_000)); } catch { return []; } }
 
   /** De cinco em cinco minutos, só com a bolinha à vista, e nunca no meio de um jogo, de uma gravação ou do modo sem censura, que promete não falar com ninguém de fora. */

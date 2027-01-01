@@ -9,6 +9,7 @@ export const CONTEXTO = 16_384;
 
 interface Fala { content?: string; thinking?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> }
 interface Trecho { message?: Fala; done?: boolean; done_reason?: string; prompt_eval_count?: number; eval_count?: number; error?: string }
+interface Aberto { name?: string; size?: number; size_vram?: number }
 type Pedir = (caminho: string, corpo: unknown, sinal: AbortSignal) => Promise<Response>;
 
 /** Um passo pela API do próprio Ollama. A que imita a OpenAI não aceita o tamanho do contexto. */
@@ -85,11 +86,22 @@ export class ProvedorOllama implements Provedor {
   async carregar(sinal: AbortSignal): Promise<boolean> {
     const { modelo } = this.o;
     if (!modelo) return false;
-    const r = await this.buscar(`${this.base()}/api/ps`, { redirect: 'error', signal: sinal, headers: this.cabecalhos() });
-    const prontos = r.ok ? ((await r.json()) as { models?: Array<{ name?: string }> }).models : undefined;
-    if (!Array.isArray(prontos) || prontos.some((m) => m.name === modelo || m.name === `${modelo}:latest`)) return false;
+    const prontos = await this.abertos(sinal);
+    if (!prontos || this.este(prontos)) return false;
     await (await this.pedir('/api/chat', { model: modelo, messages: [], stream: false, options: { num_ctx: CONTEXTO } }, sinal)).text();
     return true;
+  }
+
+  async naPlaca(sinal: AbortSignal): Promise<number | null> {
+    const m = this.este((await this.abertos(sinal)) ?? []);
+    return m?.size && typeof m.size_vram === 'number' ? Math.min(1, m.size_vram / m.size) : null;
+  }
+
+  private este(abertos: readonly Aberto[]): Aberto | undefined { return abertos.find((m) => m.name === this.o.modelo || m.name === `${this.o.modelo}:latest`); }
+  private async abertos(sinal: AbortSignal): Promise<Aberto[] | null> {
+    const r = await this.buscar(`${this.base()}/api/ps`, { redirect: 'error', signal: sinal, headers: this.cabecalhos() });
+    const lista = r.ok ? ((await r.json()) as { models?: Aberto[] }).models : undefined;
+    return Array.isArray(lista) ? lista : null;
   }
 
   /** Cada modelo diz o que aceita: ligar e desligar, ou níveis. Os que não raciocinam só aceitam desligado. https://docs.ollama.com/capabilities/thinking */

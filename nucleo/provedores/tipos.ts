@@ -51,6 +51,8 @@ export interface Provedor {
   adiantar?(pedido: PedidoPasso): Promise<void>;
   /** Põe o modelo na memória. Devolve se ele ainda não estava lá. */
   carregar?(sinal: AbortSignal): Promise<boolean>;
+  /** Quanto do modelo está na placa de vídeo, de 0 a 1. Nulo quando ele não está aberto. */
+  naPlaca?(sinal: AbortSignal): Promise<number | null>;
   listarModelos(sinal: AbortSignal): Promise<string[]>;
 }
 

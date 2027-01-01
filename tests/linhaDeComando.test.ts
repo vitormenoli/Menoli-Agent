@@ -13,6 +13,7 @@ import { rodarNaMao } from '../servidor/comandoNaMao';
 import { Aplicativo } from '../servidor/aplicativo';
 import { DepositoEmArquivo } from '../servidor/armazenamento';
 import { Cofre } from '../servidor/cofre';
+import { Lugares } from '../servidor/lugares';
 import { ComandoNoPc } from '../servidor/comandoNoPc';
 import { ComandoNoUnix, comoPorNoPath } from '../servidor/comandoNoUnix';
 import { PcDeVerdade } from '../servidor/ferramentas/computador';
@@ -95,7 +96,9 @@ describe('a conversa pelo terminal', () => {
     mkdirSync(join(pasta, 'web'));
     writeFileSync(join(pasta, 'web', 'index.html'), 'oi');
     deposito = new DepositoEmArquivo(join(pasta, 'dados.json'));
-    app = new Aplicativo({ jogoAberto: () => false, lerImagemCopiada: async () => print, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []) });
+    app = new Aplicativo({ jogoAberto: () => false, lerImagemCopiada: async () => print, areaDeCopia: { vigia: () => ({ existe: true, ligar() {}, fechar() {} }), copiar: async (t) => { copiado.push(t); } }, deposito, cofre: new Cofre(join(pasta, 'chaves')), token: TOKEN, versao: '0', pastaDados: pasta, pastaWeb: join(pasta, 'web'), pastasPlugins: [], pc: new PcFalso(async () => []),
+      // Um PowerShell frio na máquina de teste passa de 15 segundos, e não é disso que estes testes tratam.
+      lugares: new Lugares(undefined, undefined, false) });
     porta = await app.iniciar(0);
   });
   afterAll(async () => { ia?.close(); await app.fechar(); for (const p of [pasta, trabalho]) rmSync(p, { recursive: true, force: true }); });
@@ -293,7 +296,7 @@ describe('a conversa pelo terminal', () => {
     expect(copiado.at(-1)).toBe(resposta?.tipo === 'resposta' && resposta.texto);
     const inteira = await mostrou({ tipo: 'inteira' });
     expect(inteira).toMatchObject({ tipo: 'inteira', arquivo: expect.stringMatching(/plantas\.md$/) as string, texto: expect.stringContaining('cria uma tarefa molhar as plantas') as string });
-    for (const quadro of ['permissoes', 'conectores', 'memoria', 'ajustes', 'estado'] as const) expect(await mostrou({ tipo: 'mostrar', quadro })).toMatchObject({ tipo: 'mostrou', texto: expect.stringMatching(/\S{3}/) as string });
+    for (const quadro of ['permissoes', 'conectores', 'memoria', 'ajustes', 'estado', 'diagnostico'] as const) expect(await mostrou({ tipo: 'mostrar', quadro })).toMatchObject({ tipo: 'mostrou', texto: expect.stringMatching(/\S{3}/) as string });
     expect(await mostrou({ tipo: 'mostrar', quadro: 'estado' })).toMatchObject({ texto: expect.stringContaining(realpathSync.native(trabalho)) as string });
     c.ws.close();
   });
