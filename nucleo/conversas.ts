@@ -1,4 +1,5 @@
 import type { Uso } from './provedores/tipos';
+import { conferirComparacao, type Comparacao } from './comparar';
 import { conferirEntregas, type Entrega } from './entregas';
 import { conferirEtapas, type Etapa } from './etapas';
 import { Eventos } from './eventos';
@@ -10,7 +11,7 @@ import { ehIdDeProjeto } from './projetos';
 import { normalizar } from './texto';
 
 /** Uma fala como a tela mostra. O que a pessoa colou, as imagens e as miniaturas não ficam guardados: só a conta de quantos eram. */
-export interface FalaGuardada { /** Qual pedido é, só na fala da pessoa. A resposta é sempre a seguinte. */ id?: string; de: 'voce' | 'assistente'; texto: string; /** O que a IA lê no lugar do texto, quando a resposta foi uma ação com mais detalhe do que apareceu na tela. Não vai para a tela. */ paraIa?: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[]; /** Como a lista de etapas ficou no fim deste pedido. */ etapas?: Etapa[]; /** O que deu para baixar, quando ele roda em um servidor. */ entregas?: Entrega[]; /** Não foi a pessoa que falou: um agente com este nome terminou o que ela pediu. A resposta é o relatório dele. */ agente?: string }
+export interface FalaGuardada { /** Qual pedido é, só na fala da pessoa. A resposta é sempre a seguinte. */ id?: string; de: 'voce' | 'assistente'; texto: string; /** O que a IA lê no lugar do texto, quando a resposta foi uma ação com mais detalhe do que apareceu na tela. Não vai para a tela. */ paraIa?: string; quando: string; por?: string; colados?: number; imagens?: number; fontes?: Fonte[]; /** Como a lista de etapas ficou no fim deste pedido. */ etapas?: Etapa[]; /** O que deu para baixar, quando ele roda em um servidor. */ entregas?: Entrega[]; comparacao?: Comparacao; /** Não foi a pessoa que falou: um agente com este nome terminou o que ela pediu. A resposta é o relatório dele. */ agente?: string }
 
 export interface ConversaGuardada {
   id: string;
@@ -92,9 +93,9 @@ export function lerConversa(cru: string, id: string): ConversaGuardada | null {
   const falas = j.falas.slice(0, MAX_FALAS + 2).flatMap((f, i): FalaGuardada[] => {
     if (!f || (f.de !== 'voce' && f.de !== 'assistente') || typeof f.texto !== 'string') return [];
     const fontes = (Array.isArray(f.fontes) ? f.fontes : []).slice(0, 8).filter((x) => typeof x?.titulo === 'string' && /^https?:\/\//.test(String(x.endereco))).map((x) => ({ titulo: x.titulo.slice(0, 200), endereco: x.endereco.slice(0, 2000) }));
-    const etapas = f.de === 'assistente' ? conferirEtapas(f.etapas) : [], entregas = f.de === 'assistente' ? conferirEntregas(f.entregas) : [];
+    const etapas = f.de === 'assistente' ? conferirEtapas(f.etapas) : [], entregas = f.de === 'assistente' ? conferirEntregas(f.entregas) : [], comparacao = f.de === 'assistente' && f.comparacao ? conferirComparacao(f.comparacao) : null;
     // As conversas de antes não tinham o nome de cada pedido.
-    return [{ ...(f.de === 'voce' ? { id: frase(f.id, 64) || `n${i}` } : {}), de: f.de, texto: f.texto.slice(0, MAX_FALA), ...(f.de === 'assistente' && typeof f.paraIa === 'string' && f.paraIa ? { paraIa: f.paraIa.slice(0, MAX_FALA) } : {}), quando: data(f.quando), ...(f.de === 'voce' && frase(f.agente, 60) ? { agente: frase(f.agente, 60) } : {}), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}), ...(etapas.length ? { etapas } : {}), ...(entregas.length ? { entregas } : {}) }];
+    return [{ ...(f.de === 'voce' ? { id: frase(f.id, 64) || `n${i}` } : {}), de: f.de, texto: f.texto.slice(0, MAX_FALA), ...(f.de === 'assistente' && typeof f.paraIa === 'string' && f.paraIa ? { paraIa: f.paraIa.slice(0, MAX_FALA) } : {}), quando: data(f.quando), ...(f.de === 'voce' && frase(f.agente, 60) ? { agente: frase(f.agente, 60) } : {}), ...(frase(f.por, 80) ? { por: frase(f.por, 80) } : {}), ...(conta(f.colados) ? { colados: conta(f.colados) } : {}), ...(conta(f.imagens) ? { imagens: conta(f.imagens) } : {}), ...(fontes.length ? { fontes } : {}), ...(etapas.length ? { etapas } : {}), ...(entregas.length ? { entregas } : {}), ...(comparacao ? { comparacao } : {}) }];
   });
   if (!falas.length) return null;
   const mudadaEm = data(j.mudadaEm) || falas.at(-1)!.quando || new Date(0).toISOString();
@@ -128,7 +129,7 @@ function procurar(c: ConversaGuardada, palavras: string[]): { trecho: string; po
   return { trecho: `${onde > 0 ? '…' : ''}${pedaco}${onde + 140 < cru.length ? '…' : ''}`, pontos };
 }
 
-export interface Par { uso?: Uso; /** O mesmo nome que o pedido tem na tela. */ id?: string; voce: string; assistente: string; /** O que a IA lê, quando é diferente do que apareceu. */ paraIa?: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; entregas?: readonly Entrega[]; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
+export interface Par { uso?: Uso; /** O mesmo nome que o pedido tem na tela. */ id?: string; voce: string; assistente: string; /** O que a IA lê, quando é diferente do que apareceu. */ paraIa?: string; quando: Date; por?: string; colados?: number; imagens?: number; fontes?: readonly Fonte[]; etapas?: readonly Etapa[]; entregas?: readonly Entrega[]; comparacao?: Comparacao; externo?: boolean; /** O nome do agente, quando é um relatório. */ agente?: string; projeto?: string; pasta?: string }
 
 /** O que as conversas abertas ao mesmo tempo dividem: a lista e a vez de mexer no disco. */
 interface Comum { eventos: Eventos<{ mudou: null; apagou: string }>; resumos: Map<string, ResumoDeConversa> | null; lendo: Promise<Map<string, ResumoDeConversa>> | null; fila: Promise<unknown>; todas: Set<Conversas> }
@@ -175,7 +176,7 @@ export class Conversas {
     const c = this.atual!;
     c.falas.push(
       { id: p.id ?? crypto.randomUUID(), de: 'voce', texto: tirarChaves(p.voce).slice(0, MAX_FALA), quando, ...(p.agente ? { agente: p.agente } : {}), ...(p.colados ? { colados: p.colados } : {}), ...(p.imagens ? { imagens: p.imagens } : {}) },
-      { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), ...(p.paraIa && p.paraIa !== p.assistente ? { paraIa: tirarChaves(p.paraIa).slice(0, MAX_FALA) } : {}), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}), ...(p.etapas?.length ? { etapas: [...p.etapas] } : {}), ...(p.entregas?.length ? { entregas: [...p.entregas] } : {}) },
+      { de: 'assistente', texto: tirarChaves(p.assistente).slice(0, MAX_FALA), ...(p.paraIa && p.paraIa !== p.assistente ? { paraIa: tirarChaves(p.paraIa).slice(0, MAX_FALA) } : {}), quando, ...(p.por ? { por: p.por } : {}), ...(p.fontes?.length ? { fontes: p.fontes.slice(0, 8) } : {}), ...(p.etapas?.length ? { etapas: [...p.etapas] } : {}), ...(p.entregas?.length ? { entregas: [...p.entregas] } : {}), ...(p.comparacao ? { comparacao: p.comparacao } : {}) },
     );
     c.mudadaEm = quando;
     if (p.uso && p.uso.entrada + p.uso.saida > 0) somarUso(c.gasto ??= { entrada: 0, saida: 0 }, p.uso);

@@ -3,6 +3,7 @@ import { isAbsolute, join } from 'node:path';
 import { aplicarCopia, CopiaInvalida, falarContagem, lerCopia, montarCopia, type Copia, type ModoDeVolta } from '../nucleo/copia';
 import type { Deposito } from '../nucleo/deposito';
 import { quandoFoi, type CofreDeCopias, type ResumoCopia } from '../nucleo/ferramentas/copias';
+import type { MiniappNaCopia } from '../nucleo/miniapps';
 import { ErroFerramenta } from '../nucleo/ferramentas/registro';
 import { diaLocal } from '../nucleo/rotinas';
 
@@ -22,6 +23,8 @@ export class Copias implements CofreDeCopias {
   constructor(private readonly o: {
     pasta: string; deposito: Deposito; versao: string; mudou: () => void; agora?: () => Date;
     conferir: (caminho: string) => Promise<string>; mudarPasta: (caminho: string) => Promise<void>;
+    /** As páginas dos miniapps moram em arquivos, longe do depósito. */
+    miniapps?: { ler(): Promise<MiniappNaCopia[]>; por(l: MiniappNaCopia[], modo: ModoDeVolta): Promise<{ novos: number; faltaram: string[] }> };
   }) {}
 
   private agora(): Date { return this.o.agora?.() ?? new Date(); }
@@ -30,9 +33,11 @@ export class Copias implements CofreDeCopias {
 
   fazer(): ReturnType<CofreDeCopias['fazer']> { return this.naVez(() => this.criar('pedida')); }
 
+  private async montar(agora: Date): Promise<Copia> { return montarCopia(this.o.deposito, this.o.versao, agora, await this.o.miniapps?.ler()); }
+
   private async criar(tipo: ResumoCopia['tipo']): Promise<{ copia: ResumoCopia; onde: string; aviso?: string }> {
     const agora = this.agora();
-    const c = montarCopia(this.o.deposito, this.o.versao, agora);
+    const c = await this.montar(agora);
     const texto = JSON.stringify(c, null, 1);
     await mkdir(this.o.pasta, { recursive: true, mode: 0o700 });
     const d2 = (n: number) => String(n).padStart(2, '0');
@@ -105,11 +110,13 @@ export class Copias implements CofreDeCopias {
   private async aplicar(c: Copia, modo: ModoDeVolta, deFora: boolean): Promise<string> {
     // Sem a cópia de segurança, nada muda.
     await this.criar('antes');
-    const novos = aplicarCopia(this.o.deposito, c, modo, this.agora(), deFora);
+    const mini = this.o.miniapps && (c.miniapps || modo === 'trocar') ? await this.o.miniapps.por(c.miniapps ?? [], modo) : { novos: 0, faltaram: [] };
+    const novos = aplicarCopia(this.o.deposito, c, modo, this.agora(), deFora) + mini.novos;
+    const faltaram = mini.faltaram.length ? ` Não consegui trazer ${mini.faltaram.length === 1 ? 'o miniapp' : 'os miniapps'} ${mini.faltaram.join(', ')}: confira as pastas liberadas.` : '';
     const pausadas = deFora && c.rotinas.some((r) => r.hora || r.gatilho) ? ' As rotinas que rodam sozinhas voltaram pausadas.' : '';
     const parados = deFora && c.objetivos.some((o) => o.estado === 'andando') ? ' Os objetivos também.' : '';
     const como = modo === 'trocar' ? `Voltei para o backup de ${quandoFoi(c.criadoEm)}, com ${falarContagem(c.contagem)}.` : novos ? `Juntei ${novos === 1 ? '1 item' : `${novos} itens`} do backup de ${quandoFoi(c.criadoEm)}.` : `Já tenho tudo que está no backup de ${quandoFoi(c.criadoEm)}.`;
-    return `${como}${pausadas || (parados && ' Os objetivos voltaram pausados.')}${pausadas && parados} O que tinha antes ficou guardado na lista de backups.`;
+    return `${como}${pausadas || (parados && ' Os objetivos voltaram pausados.')}${pausadas && parados}${faltaram} O que tinha antes ficou guardado na lista de backups.`;
   }
 
   /** Um por dia, só se tiver algo para guardar. */
@@ -118,7 +125,7 @@ export class Copias implements CofreDeCopias {
     const hoje = diaLocal(this.agora());
     if (this.lista.some((c) => c.tipo === 'automatica' && c.nome.startsWith(`menoli-backup-${hoje}`))) return;
     await this.naVez(async () => {
-      if (falarContagem(montarCopia(this.o.deposito, this.o.versao, this.agora()).contagem) === falarContagem({ lembrancas: 0, criados: 0, tarefas: 0, lembretes: 0, compromissos: 0, notas: 0, rotinas: 0, objetivos: 0, pessoas: 0, cadernos: 0, paineis: 0, formas: 0 })) return;
+      if (falarContagem((await this.montar(this.agora())).contagem) === falarContagem({ lembrancas: 0, criados: 0, tarefas: 0, lembretes: 0, compromissos: 0, notas: 0, rotinas: 0, objetivos: 0, pessoas: 0, cadernos: 0, paineis: 0, miniapps: 0, formas: 0 })) return;
       const { aviso } = await this.criar('automatica');
       if (aviso) console.warn(`[backup] ${aviso}`);
     });

@@ -1,0 +1,104 @@
+import { enderecosNoTexto, mesmoEndereco } from './internet';
+import { falarPreco, lerValor, type Leitura, type Preco } from './paginasVigiadas';
+import { normalizar } from './texto';
+
+export const MIN_OPCOES = 2;
+export const MAX_OPCOES = 8;
+const MAX_PONTOS = 4;
+
+export interface OpcaoPedida { nome: string; url: string; /** O que a pesquisa disse. Ninguém leu na loja. */ dito?: Preco; bom: string[]; ruim: string[] }
+export interface OpcaoComparada extends OpcaoPedida {
+  /** O que eu li na página dela agora. */
+  preco?: Preco;
+  disponivel: boolean | null;
+  /** Por que não há preço lido. `outra`: a página não fala desse produto, ou é a mesma de outra opção. */
+  sem?: 'abrir' | 'preco' | 'outra';
+}
+export interface Comparacao { titulo: string; quando: string; opcoes: OpcaoComparada[]; /** O nome da que ele recomenda. */ escolha?: string }
+
+const linha = (v: unknown, max: number): string => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\s+/g, ' ').replace(/\*\*|`/g, '').trim().slice(0, max).trim() : '');
+const pontos = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/;|\n/) : []).map((x) => linha(x, 90).replace(/^[-+•]\s*/, '').replace(/\.$/, '')).filter(Boolean).slice(0, MAX_PONTOS);
+/** "R$ 1.299,90", "US$ 20", "199.9" */
+export function lerDito(v: unknown): Preco | undefined {
+  const t = linha(v, 40), m = /(R\$|US\$|€|£)?\s*(\d[\d.,]*)/i.exec(t), centavos = typeof v === 'number' ? Math.round(v * 100) : m ? lerValor(m[2]!) : null;
+  return centavos && centavos > 0 ? { centavos, moeda: ({ 'US$': 'USD', '€': 'EUR', '£': 'GBP' } as Record<string, string>)[m?.[1]?.toUpperCase() ?? ''] ?? 'BRL', certo: false } : undefined;
+}
+const pedida = (nome: string, url: string, dito: Preco | undefined, bom: string[], ruim: string[]): OpcaoPedida[] => (nome && mesmoEndereco(url) ? [{ nome, url, ...(dito ? { dito } : {}), bom, ruim }] : []);
+
+const ROTULOS: Array<[RegExp, 'preco' | 'bom' | 'ruim']> = [
+  [/^(?:preco|valor|custa)\s*[:=]\s*/, 'preco'],
+  [/^(?:(?:pontos? )?(?:bom|bons|boa|fortes?|positivos?|a favor)|vantage(?:m|ns)|pros?)\s*[:=]\s*/, 'bom'],
+  [/^(?:(?:pontos? )?(?:ruim|ruins|fracos?|negativos?|contras?)|desvantage(?:m|ns))\s*[:=]\s*/, 'ruim'],
+];
+function daLinha(l: string): OpcaoPedida[] {
+  const url = enderecosNoTexto(l)[0];
+  if (!url) return [];
+  let nome = '', dito: Preco | undefined, bom: string[] = [], ruim: string[] = [];
+  for (const cru of l.replace(url, '').split('|')) {
+    const t = cru.trim(), n = normalizar(t), r = ROTULOS.find(([re]) => re.test(n)), valor = r ? t.slice(r[0].exec(n)![0].length) : t;
+    if (!r) { if (!nome) nome = linha(t.replace(/^(?:[-*•]|\d{1,2}[.)])\s+/, '').replace(/[\s:,(–-]+$/, ''), 90); } else if (r[1] === 'preco') dito = lerDito(valor); else if (r[1] === 'bom') bom = pontos(valor); else ruim = pontos(valor);
+  }
+  return pedida(nome, url, dito, bom, ruim);
+}
+/** Uma opção por linha, "Nome | endereço | bom: a; b | ruim: c". Alguns modelos mandam uma lista em JSON, e ela também serve. */
+export function lerOpcoes(cru: string): OpcaoPedida[] {
+  let j: unknown;
+  try { j = JSON.parse(cru.trim().replace(/^```(?:json)?|```$/g, '')); } catch { /* são linhas */ }
+  const lista = Array.isArray(j) ? j.flatMap((x: unknown) => { const o = Object(x) as Record<string, unknown>; return pedida(linha(o.nome ?? o.produto ?? o.titulo, 90), linha(o.url ?? o.endereco ?? o.link, 2000), lerDito(o.preco), pontos(o.bom ?? o.pros), pontos(o.ruim ?? o.contras)); }) : cru.split('\n').flatMap(daLinha);
+  return lista.slice(0, MAX_OPCOES);
+}
+
+const palavras = (t: string): string[] => normalizar(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2 || /^\d+$/.test(p));
+/** A página precisa falar do produto: senão o preço dela seria de outra coisa. */
+export function falaDele(nome: string, l: Pick<Leitura, 'titulo' | 'texto'>): boolean {
+  const quer = [...new Set(palavras(nome))], tem = new Set(palavras(`${l.titulo} ${l.texto.slice(0, 20_000)}`));
+  return quer.length === 0 || quer.filter((p) => tem.has(p)).length >= Math.ceil(quer.length / 2);
+}
+
+/** Junta o que a IA escreveu com o que eu li na loja. O preço que vale é sempre o lido. */
+export function conferirOpcao(o: OpcaoPedida, l: Leitura | null, repetida: boolean): OpcaoComparada {
+  if (repetida) return { ...o, disponivel: null, sem: 'outra' };
+  if (!l) return { ...o, disponivel: null, sem: 'abrir' };
+  if (!falaDele(o.nome, l)) return { ...o, disponivel: null, sem: 'outra' };
+  return { ...o, disponivel: l.disponivel, ...(l.preco ? { preco: l.preco } : { sem: 'preco' as const }) };
+}
+/** Uma matéria com dez produtos não diz o preço de cada um. */
+export const repetidas = (l: readonly OpcaoPedida[]): boolean[] => l.map((o) => l.filter((x) => mesmoEndereco(x.url) === mesmoEndereco(o.url)).length > 1);
+
+/** A mais barata entre as que eu li, na mesma moeda e com estoque. Nulo com uma só, ou com empate. */
+export function maisBarata(opcoes: readonly OpcaoComparada[]): OpcaoComparada | null {
+  const lidas = opcoes.filter((o) => o.preco && o.disponivel !== false).sort((a, b) => a.preco!.centavos - b.preco!.centavos);
+  if (lidas.length < 2 || new Set(lidas.map((o) => o.preco!.moeda)).size > 1 || lidas[0]!.preco!.centavos === lidas[1]!.preco!.centavos) return null;
+  return lidas[0]!;
+}
+/** A IA às vezes escreve o porquê junto: "Fone X: a melhor bateria". Só vale se for uma das opções. */
+export function lerEscolha(cru: string, opcoes: readonly { nome: string }[]): string | undefined {
+  const n = normalizar(linha(cru, 300));
+  return [...opcoes].sort((a, b) => b.nome.length - a.nome.length).find((o) => n.startsWith(normalizar(o.nome)))?.nome;
+}
+
+export const lojaDe = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+/** O que aparece no lugar do preço. */
+export function precoDito(o: OpcaoComparada): { valor: string; nota: string } {
+  if (o.preco) return { valor: falarPreco(o.preco), nota: o.disponivel === false ? 'A loja diz que está sem estoque' : o.preco.certo ? 'Lido na loja agora' : 'Primeiro preço da página: confira' };
+  const porque = o.sem === 'abrir' ? 'não consegui abrir a loja' : o.sem === 'outra' ? 'a página não é só deste produto' : 'a loja não mostra o preço para mim';
+  return o.dito ? { valor: falarPreco(o.dito), nota: `Da pesquisa, sem conferir: ${porque}` } : { valor: 'Sem preço', nota: porque.charAt(0).toUpperCase() + porque.slice(1) };
+}
+export function contarComparacao(c: Comparacao): { texto: string; paraIa: string } {
+  const barata = maisBarata(c.opcoes), lidos = c.opcoes.filter((o) => o.preco).length;
+  const texto = `Comparei ${c.opcoes.length} opções${lidos === c.opcoes.length ? '' : lidos ? `, e li o preço de ${lidos} na loja` : ', mas não consegui ler o preço em nenhuma loja'}.${barata ? ` A mais barata agora é ${barata.nome}, por ${falarPreco(barata.preco!)}.` : ''}`;
+  const linhas = c.opcoes.map((o) => { const p = precoDito(o); return `- ${o.nome} (${lojaDe(o.url)}): ${p.valor}. ${p.nota}.`; });
+  return { texto, paraIa: `A comparação já está na tela da pessoa, com os pontos de cada opção, o endereço e o botão para avisar quando o preço baixar. Preços conferidos agora pelo aplicativo:\n${linhas.join('\n')}\nResponda em uma a três frases com a sua recomendação e o porquê, usando só estes preços. Não repita a lista. Diga o que não deu para conferir, se mudar a escolha. Você não compra nada.` };
+}
+
+/** O que veio do disco pode ter sido mexido. */
+export function conferirComparacao(v: unknown): Comparacao | null {
+  const c = Object(v) as Partial<Comparacao>, preco = (x: unknown): Preco | undefined => { const p = Object(x) as Partial<Preco>; return Number.isSafeInteger(p.centavos) && p.centavos! > 0 ? { centavos: p.centavos!, moeda: linha(p.moeda, 3) || 'BRL', certo: p.certo === true } : undefined; };
+  const opcoes = (Array.isArray(c.opcoes) ? c.opcoes : []).slice(0, MAX_OPCOES).flatMap((x): OpcaoComparada[] => {
+    const o = Object(x) as Partial<OpcaoComparada>, [base] = pedida(linha(o.nome, 90), linha(o.url, 2000), preco(o.dito), pontos(o.bom), pontos(o.ruim)), lido = preco(o.preco);
+    return base && /^https?:\/\//.test(base.url) ? [{ ...base, disponivel: typeof o.disponivel === 'boolean' ? o.disponivel : null, ...(lido ? { preco: lido } : { sem: o.sem === 'abrir' || o.sem === 'outra' ? o.sem : 'preco' as const }) }] : [];
+  });
+  if (opcoes.length < MIN_OPCOES) return null;
+  const escolha = linha(c.escolha, 90);
+  return { titulo: linha(c.titulo, 90), quando: typeof c.quando === 'string' && !Number.isNaN(Date.parse(c.quando)) ? c.quando : '', opcoes, ...(opcoes.some((o) => o.nome === escolha) ? { escolha } : {}) };
+}

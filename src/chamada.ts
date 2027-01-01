@@ -6,8 +6,14 @@ import { aoReceber } from './ligacao';
 /** O que foi dito nesta chamada. Fica só na memória, até o resumo. Som nenhum é guardado. */
 let falas: FalaDaChamada[] = [];
 let separado = false;
+/** A IA que está ouvindo esta conversa. Trocar de IA começa outra conversa, e o resumo também: o que foi dito a uma não vai para a outra. */
+let ia = '';
 let relogio = 0;
 const ler = useEstado.getState;
+function conferirIa(): void {
+  const agora = ler().retrato?.config.cerebro ?? ia;
+  if (agora !== ia) { ia = agora; falas = []; }
+}
 
 /** Por que não dá para começar agora, em uma linha. Vazio quando dá. */
 function porqueNao(): string {
@@ -33,6 +39,7 @@ export function comecarChamada(): boolean {
   const nao = porqueNao();
   if (nao) { useEstado.setState({ avisoVoz: nao }); return false; }
   falas = [];
+  ia = ler().retrato!.config.cerebro;
   separado = ler().retrato!.semCensura.estado !== 'desligado';
   useEstado.setState({ chamada: novaChamada(Date.now()), resumoDaChamada: null, avisoVoz: '' });
   clearInterval(relogio);
@@ -43,6 +50,7 @@ export function comecarChamada(): boolean {
 function olhar(): void {
   const { chamada: c, retrato } = ler();
   if (!c) return clearInterval(relogio);
+  conferirIa();
   separado ||= retrato?.semCensura.estado !== 'desligado';
   // Outro uso do microfone começou: a chamada dá a vez.
   if (porqueNao()) return encerrarChamada('outro');
@@ -55,6 +63,7 @@ export function encerrarChamada(porque: PorqueAcabou): void {
   const { chamada: c } = ler();
   if (!c) return;
   clearInterval(relogio);
+  conferirIa();
   const id = crypto.randomUUID(), ditas = falas, fim = Date.now(), resumir = valeResumir(ditas);
   falas = [];
   useEstado.setState({ chamada: null, resumoDaChamada: resumir ? { id, durou: fim - c.desde, porque, fim, resposta: null } : null });
@@ -85,7 +94,8 @@ export function ordemDaChamada(texto: string, dito: string, solto = false): bool
 /** Guarda a fala da pessoa para o resumo. Diz se tem uma chamada aberta. */
 export function anotarNaChamada(texto: string): boolean {
   if (!ler().chamada) return false;
+  conferirIa();
   falas.push({ de: 'voce', texto });
   return true;
 }
-aoReceber((m) => { if (m.tipo === 'resposta' && !m.erro && ler().chamada && m.texto.trim()) falas.push({ de: 'assistente', texto: m.texto }); });
+aoReceber((m) => { if (m.tipo === 'resposta' && !m.erro && ler().chamada && m.texto.trim()) { conferirIa(); falas.push({ de: 'assistente', texto: m.texto }); } });

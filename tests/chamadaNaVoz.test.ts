@@ -171,6 +171,19 @@ describe('o pedido de resumo', () => {
     entregar({ tipo: 'resumo_da_chamada', id: 'outro', resposta: { sem: 'ia', texto: '' } });
     expect(useEstado.getState().resumoDaChamada?.resposta).toBeNull();
   });
+  it('trocou de IA no meio: a nova só recebe o que foi dito depois', () => {
+    const trocar = (cerebro: string) => useEstado.setState((s) => ({ retrato: { ...s.retrato!, config: { ...s.retrato!.config, cerebro } } }) as never);
+    trocar('ollama');
+    comecarChamada();
+    controle.pedir('o meu salário é de sete mil reais por mês mais ou menos');
+    entregar({ tipo: 'resposta', id: 'r1', texto: 'Anotei o salário.' } as DoServidor);
+    trocar('claude-code');
+    for (const t of ['agora me ajuda com o roteiro do vídeo', 'ele precisa de um começo mais forte', 'e de um final que surpreenda quem assiste']) controle.pedir(t);
+    encerrarChamada('pessoa');
+    const pedido = enviados.find((m) => m.tipo === 'resumir_chamada');
+    expect(pedido).toMatchObject({ falas: [{ de: 'voce' }, { de: 'voce' }, { de: 'voce' }] });
+    expect(JSON.stringify(pedido)).not.toContain('salário');
+  });
   it('conta quando teve parte sem censura', () => {
     useEstado.setState((s) => ({ retrato: { ...s.retrato!, semCensura: { estado: 'ligado' } } as never }));
     comecarChamada();

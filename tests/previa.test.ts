@@ -119,6 +119,9 @@ describe('pedir para ver', () => {
     }
     criados = [join(pasta, 'site', 'dados.csv'), join(pasta, 'site', 'sumiu.html'), join(pasta, 'fora.html')];
     expect(await mostrar!.f.executar({}, contexto())).toMatchObject({ texto: 'Aqui está fora.html.' });
+    // Quem disse o nome do arquivo não recebe outro.
+    expect(await mostrar!.f.executar({ pagina: 'Fora.html' }, contexto())).toMatchObject({ texto: 'Aqui está fora.html.' });
+    await expect(mostrar!.f.executar({ pagina: 'frete.html' }, contexto())).rejects.toThrow('Não achei a página "frete.html"');
   });
 
   it('recusa o que não é página, o que não é deste PC e ele mesmo', async () => {

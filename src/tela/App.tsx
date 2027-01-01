@@ -52,6 +52,7 @@ import { BolinhaDosLimites } from './Limites';
 import { FaixaMao, PedidoDaMao } from './Mao';
 import { FaixaReuniao, Reuniao } from './Reuniao';
 import { FaixaChamada, ResumoDaChamada } from './Chamada';
+import { Comparado } from './Comparacao';
 import { comecarChamada, ordemDaChamada } from '../chamada';
 
 /** O que o aviso da câmera quer dizer agora. */
@@ -127,6 +128,7 @@ function Legenda() {
   const etapas = useEstado((s) => (resposta ? s.etapas[resposta.id] : undefined));
   const paginas = useEstado((s) => (resposta ? s.paginas[resposta.id] : undefined));
   const entregas = useEstado((s) => (resposta ? s.entregas[resposta.id] : undefined));
+  const comparou = useEstado((s) => resposta !== undefined && s.comparacoes[resposta.id] !== undefined);
   const comForma = useMemo(() => resposta !== undefined && /[#`|>*•\d_-]/.test(resposta.texto) && temForma(partes(resposta.texto)), [resposta?.texto]);
   const andando = resposta?.pronta === false && servidor !== 'dormindo';
   const { solta, aoRolar } = useSeguir(caixa, resposta?.texto, resposta?.id);
@@ -141,13 +143,14 @@ function Legenda() {
     <div className="legenda">
       {parcial ? <p className="ouvido">{parcial}…</p> : ouviu ? <p className="ouvido">Ouvi: {ouviu}{era && <button className="link" onClick={ensinar}>Eu chamei você</button>}</p> : pergunta && <p className="ouvido">{pergunta.texto || 'Texto colado'}</p>}
       {resposta ? (
-        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || etapas || paginas || entregas?.length ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
+        <div className={`resposta${resposta.erro ? ' com-erro' : ''}${resposta.texto.length > 260 || resposta.plano || comForma || opinioes || comparou || etapas || paginas || entregas?.length ? ' longa' : ''}`} ref={caixa} onScroll={aoRolar} role="status">
           <Fotos lista={fotos} />
           <Etapas lista={etapas} andando={andando} />
           <Texto texto={resposta.texto} />
           <Paginas lista={paginas} />
           <Entregas lista={entregas} />
           <Opinioes lista={opinioes} />
+          <Comparado id={resposta.id} />
           <Fontes lista={fontes} texto={resposta.texto} />
           {resposta.plano && resposta.pronta && servidor === 'dormindo' && <p className="do-plano"><button className="principal" onClick={() => aprovarPlano(resposta.plano)}>{resposta.plano === 'revisao' ? 'Corrigir' : 'Pode fazer'}</button>{resposta.plano === true && <button onClick={mudarPlano}>Mudar o plano</button>}</p>}
           {resposta.escolher && resposta.pronta && servidor === 'dormindo' && <Opcoes key={resposta.id} {...resposta.escolher} />}

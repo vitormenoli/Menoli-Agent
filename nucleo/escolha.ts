@@ -49,6 +49,7 @@ const JUNTO: Array<[RegExp, string[]]> = [
   [/^(?:criar|chamar|apagar|parar)_agente$/, ['ver_agentes']],
   [/^(?:criar|mudar)_objetivo$/, ['ver_objetivos']],
   [/^mudar_(?:pastas|agente|alcance)$/, ['ver_acessos']],
+  [/^(?:criar_)?miniapp$/, ['miniapp', 'editar_arquivo', 'ler_arquivo']],
 ];
 
 /** Quem mexe em código lê, procura, edita e roda no mesmo pedido, e quase nunca diz "editar arquivo". Então vai o conjunto. */
@@ -68,6 +69,9 @@ const PELO_TIPO: Array<[RegExp, string]> = [
   [/\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*|substitu\w+)\b.*(?:[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|json|css|js|ts)\b|\b(?:planilha|apresentacao|celula|slides?)\b|\b(?:d?ess[ae]|d?est[ae]|d[ao]|n?ess[ae]) (?:pagina|site)\b)/, 'editar_arquivo ler_arquivo'],
   // "Na proposta.docx, troca o nome": o arquivo vem antes.
   [/[\w)-]\.(?:docx?|xlsx?|pptx?|txt|md|csv|html?|json|css|js|ts)\b.*\b(?:muda\w*|mude|troca\w*|troque|coloca\w*|coloque|poe|bota|acrescenta\w*|adiciona\w*|atualiza\w*|corrig\w+|tira|remove\w*|substitu\w+)\b/, 'editar_arquivo ler_arquivo'],
+  // "Cria um aplicativo de pomodoro". Com nome de ferramenta de programar junto, é um projeto de código.
+  [/\b(?:cri[ae]|criar|faz|faca|fazer|mont[ae]|montar|quero|preciso de|gera|inventa)\b(?!.*\b(?:react|next|vue|node|python|java|kotlin|swift|flutter|android|iphone|ios|projeto|repositorio|api|banco de dados|electron|tauri)\b).{0,20}\b(?:mini ?-?)?(?:app|aplicativo|aplicativozinho)s?\b/, 'criar_miniapp'],
+  [/\bmini ?-?(?:app|aplicativo)s?\b/, 'miniapp'],
   [/\bpasta nova\b|\bnova pasta\b|\b(?:cri[ae]|criar|faz|faca|fazer) (?:uma |a |outra )?pasta\b/, 'criar_pasta'],
   [/\b(?:commits?|commitar|diff|branch|mensagem d[eo] commit)\b|\b(?:mudancas?|alteracoes|(?:o )?que (?:eu )?mud(?:ei|ou))\b.*\b(?:codigo|projeto|repositorio|git)\b/, 'ver_mudancas'],
   [/\bcommit(?:a|ar|e)?\b/, 'gravar_commit'],
@@ -115,6 +119,7 @@ const TROCAS: Array<[RegExp, string]> = [
   [/\b(?:adi[ae]r?|antecip\w+|remar\w+|empurr\w+|(?:uma|meia|\d+) horas? (?:antes|depois)|(?:mud[ae]r?|pass[ae]r?)\b.*\b(?:reuniao|compromisso|lembrete|consulta|horario|amanha|\d{1,2} ?h)\b)/, 'mudar horario compromisso'],
   [/\b(?:aniversari\w+|combin(?:ei|ou|ado|ados)|promet\w+|ficou de|irm[ao]|amig[ao]|conheco)\b/, 'pessoa ficha aniversario combinado'],
   [/\b(?:chov\w+|chuva|frio|calor|graus|temperatura|guarda[- ]chuva|casaco|praia)\b/, 'previsao tempo'],
+  [/\b(?:compar\w+|custo[- ]beneficio|vale a pena|mais barat\w+|qual (?:e )?(?:o |a )?melhor)\b/, 'comparar compra preco'],
   [/\b(?:dolar(?:es)?|euros?|libras?|bitcoins?|cambio|reais)\b/, 'cotacao moeda'],
   [/\b(?:musica|som|audio|baix\w+|alt\w+|mudo|muta\w*|calad\w+|quiet\w+)\b/, 'volume mutar microfone'],
   [/\b(?:fala|falar|falando|voz|sotaque)\b/, 'voz velocidade jeito'],
