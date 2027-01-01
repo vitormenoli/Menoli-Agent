@@ -91,8 +91,9 @@ export function lerHorarios(dito: string): Partial<Pick<Ronda, 'horas' | 'dias'>
 }
 
 /** O horário que já chegou hoje e ainda não foi tratado. Com o PC desligado na hora, ainda vale por um tempo. */
-export function vezDaRonda(r: Ronda, agora: Date): string | null {
-  if (!r.ligada || !r.dias.includes(agora.getDay())) return null;
+export const vezDaRonda = (r: Ronda, agora: Date): string | null => (r.ligada ? vezDe(r, agora) : null);
+export function vezDe(r: Pick<Ronda, 'horas' | 'dias' | 'ultima'>, agora: Date): string | null {
+  if (!r.dias.includes(agora.getDay())) return null;
   const dia = diaLocal(agora), chegou = r.horas.filter((h) => {
     const d = new Date(agora);
     d.setHours(Number(h.slice(0, 2)), Number(h.slice(3)), 0, 0);
