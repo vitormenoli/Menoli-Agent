@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { semOutroAlfabeto } from '../nucleo/ouvidas';
 import { gravarSeguro } from './arquivoSeguro';
 import type { Escutado, MidiaDoPc } from './midia';
 
@@ -34,7 +35,7 @@ export class Escutas {
     const inteiro = trecho.de === undefined && trecho.ate === undefined;
     const tem = trecho.soMedir ? null : await this.guardada(caminho);
     if (tem) return inteiro ? tem : { ...tem, palavras: tem.palavras.filter(([, de, ate]) => ate > (trecho.de ?? 0) && de < (trecho.ate || Infinity)) };
-    const antes = await stat(caminho).catch(() => null), r = await this.o.ouvir(caminho, trecho, sinal, andou);
+    const antes = await stat(caminho).catch(() => null), cru = await this.o.ouvir(caminho, trecho, sinal, andou), r = cru && { ...cru, palavras: semOutroAlfabeto(cru.palavras) };
     if (r && antes && inteiro && !trecho.soMedir && r.palavras.length && this.o.pode()) await this.guardar({ ...r, caminho, tamanho: antes.size, mudou: antes.mtimeMs });
     return r;
   };

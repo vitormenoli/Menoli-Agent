@@ -14,6 +14,10 @@ const SOBRE_ANTES = /\b(?:voce|vc|ja|que|quando|onde|quem)\b[^.!]*\b(?:fez|mudou
 const PEDE = /\b(?:guard[ae]|anot[ae]|lembr[ae]|memoriz[ae]|registr[ae]|salv[ae]|poe|bot[ae]|coloc[ae]|mud[ae]|troc[ae]|troque|vir[ae]|ajust[ae]|aument[ae]|diminui|diminua|abaix[ae]|baix[ae]|reduz|lig[ae]|ligue|deslig[ae]|desligue|ativ[ae]|desativ[ae]|abr[ae]|abre|fech[ae]|apag[ae]|apague|tir[ae]|remov[ae]|mov[ae]|marc[ae]|marque|agend[ae]|cancel[ae]|adicion[ae]|minimiz[ae]|maximiz[ae]|renomei[ae]|(?:mudar|trocar|guardar|anotar|abrir|fechar|ligar|desligar|colocar|aumentar|diminuir|abaixar|baixar|apagar|marcar|agendar|salvar)|da uma (?:maneirada|abaixada|aumentada|arrumada|baixada)|cri[ae] (?:uma? )?(?:nova? )?(?:tarefa|lembrete|pasta|arquivo|rotina|compromisso|nota)|quer(?:o|ia) (?:que )?(?:voce|te ver))\b/;
 /** "Cria um miniapp de cronômetro": só fica pronto com a ferramenta. */
 const PEDE_CRIAR = /\b(?:cri[ae]|faz|faca|mont[ae]|quero|preciso de|ger[ae]|inventa)\b(?: \w+){0,4} (?:mini ?apps?|aplicativo|app|cronometro|pomodoro|calculadora|placar|contador|joguinho|painel|caderno|baralho|cartoes|habilidade|agente|rotina|lembrete|tarefa|nota)\b/;
+/** Destes só existe o de verdade. Um aplicativo ou uma calculadora podem ser código, que a própria resposta entrega. */
+const SO_DO_APP = /\b(?:mini ?apps?|painel|caderno|baralho|habilidade|agente|rotina|lembrete|tarefa)\b/;
+/** "Criando o miniapp com três botões...", e a resposta acaba aí. */
+const DISSE_QUE_ESTA = /^(?:(?:ok|certo|claro|beleza|perfeito|show|entendi|combinado)\b[,.! ]*)?(?:(?:ja )?(?:estou|to|vou) )?(?:criando|criar|fazendo|fazer|montando|montar|gerando|gerar|preparando|preparar)\b/;
 /** "Já está na lista com o nome Cronômetro", sem ter criado nem olhado a lista. */
 const DISSE_QUE_TEM = /(?<!\bnao )\b(?:ja (?:esta|ta|ficou|existe|tem|foi (?:criad|feit|adicionad|salv)[oa])|(?:esta|ta|ficou|foi) (?:agora )?(?:(?:n?a|em) (?:sua )?(?:lista|tela)|nos? (?:seus )?miniapps?|pront[oa]|criad[oa]))\b/;
 /** "Roda o npm test de novo": sem rodar agora, o resultado que ele conta é o da vez passada. */
@@ -36,6 +40,7 @@ export function disseQueFez(resposta: string, pedido: string): boolean {
   // Os dois-pontos de "D:\\fotos" não são os de quem vai mostrar alguma coisa.
   const r = normalizar(resposta).trim().replace(RABICHO, '.').replace(/\b[a-z]:(?=[\\/])/g, '');
   const p = normalizar(pedido).trim();
+  if (r && p.length <= CURTA && PEDE_CRIAR.test(p) && !PERGUNTA.test(p) && DISSE_QUE_ESTA.test(r) && (SO_DO_APP.test(p) || (r.length <= CURTA && !r.includes('```'))) && !/\?\s*$/.test(r)) return true;
   if (!r || r.length > CURTA || r.includes('```') || SOBRE_ANTES.test(p)) return false;
   if (ACAO.test(r) || PRONTA.test(r) || JEITO.test(r) || (/^(?:pronto|prontinho)\b(?! (?:pr?a|quando))/.test(r) && !/[:"“?]|\baqui\b/.test(r))) return true;
   if (PEDE_RODAR.test(p) && RODOU.test(r) && !NAO_DISSE.test(r)) return true;

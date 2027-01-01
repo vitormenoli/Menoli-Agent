@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { palavrasDe } from '../nucleo/filmagem';
 import { legendaDa, type Pronto } from '../nucleo/narracao';
-import { horasDasPalavras, palavrasOuvidas, soltarMoeda, type Ouvida } from '../nucleo/ouvidas';
+import { horasDasPalavras, palavrasOuvidas, semOutroAlfabeto, soltarMoeda, type Ouvida } from '../nucleo/ouvidas';
 import { ouvirPalavras } from '../servidor/voz/palavras';
 import type { Transcricao } from '../servidor/voz/motor';
 
@@ -17,6 +17,12 @@ function gravada(texto: string, forca: string): Pronto {
   for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round(20_000 * f[Math.floor(i / (TAXA / 100))]! * Math.SQRT2 * Math.sin((i * 2 * Math.PI * 200) / TAXA));
   return { taxa: TAXA, pcm, tempos: [{ de: 0, ate: f.length / 100 - 0.25, quem: 0, texto, trecho: 0 }] };
 }
+
+it('um ruído que saiu em outro alfabeto some, e um vídeo em russo fica inteiro', () => {
+  const diz = (t: string) => t.split(' ').map((p, i): Ouvida => [p, i, i + 1]);
+  expect(semOutroAlfabeto(diz('a gente fecha o orçamento na sexta Ой, e manda para o cliente ver')).map(([p]) => p).join(' ')).toBe('a gente fecha o orçamento na sexta e manda para o cliente ver');
+  expect(semOutroAlfabeto(diz('Привет это мой channel'))).toHaveLength(4);
+});
 
 describe('o que a escuta ouviu', () => {
   it('solta a moeda da palavra de antes, e deixa R$ e US$ como estão', () => {

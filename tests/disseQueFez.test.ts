@@ -35,6 +35,14 @@ describe('a resposta diz que fez?', () => {
     ['O cronômetro já está na lista com um nome novo, "Cronômetro".', 'cria um miniapp de cronômetro', true], ['Ficou pronto: "Placar", no painel de miniapps.', 'faz um miniapp de placar de truco', true], ['Foi criado com o nome "Foco".', 'quero um aplicativo de pomodoro', true],
     ['Que tal um pomodoro? "Foco" é um nome bom.', 'cria um nome pro meu aplicativo', false], ['O cronômetro não está na lista.', 'cria um miniapp de cronômetro', false], ['Já existe um com esse nome. Quer que eu troque?', 'cria um miniapp de cronômetro', false], ['O Flutter está pronto para isso: "é estável".', 'qual linguagem para criar um aplicativo?', false],
   ] as const)('"%s" depois de "%s"', (t, p, disse) => { expect(disseQueFez(t, p)).toBe(disse); });
+  it('dizer que está criando, e parar aí, não é criar', () => {
+    const agua = 'cria um miniapp de contador de água que soma copos';
+    expect(disseQueFez('Criando o Miniapp Contador de Água com botões para contar copos (+1), voltar (-1) e zerar o contador.', agua)).toBe(true);
+    expect(disseQueFez(`Claro! Estou montando o seu contador: ${'um botão grande soma um copo. '.repeat(15)}`, agua)).toBe(true);
+    expect(disseQueFez('Vou criar. Quantos copos é a meta?', agua)).toBe(false);
+    expect(disseQueFez('Criando um aplicativo em Python:\n```python\nprint(1)\n```', 'faz um aplicativo em python que soma dois números')).toBe(false);
+    expect(disseQueFez('Criando rotinas, você ganha tempo.', 'por que criar uma rotina ajuda?')).toBe(false);
+  });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
   it('contar de novo o resultado da vez passada não é rodar', () => {
     expect(disseQueFez('`npm test` rodou de novo certo — código 0 e "tudo certo".', 'roda o npm test de novo')).toBe(true);

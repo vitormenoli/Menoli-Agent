@@ -124,7 +124,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     return {
       externo: true, imagens: r.imagens, resumo: nome, legenda: `${nome}: ${quais}, na ordem. ${AVISO_IMAGEM}`,
       texto: [`${nome} é digitalizado: só tem a foto das páginas. São ${r.total}, e ${quais} ${r.vistas.length === 1 ? 'vem' : 'vêm'} na próxima mensagem. O que não der para ler com certeza, diga que não deu, sem adivinhar.`,
-        ...(r.cegas.length ? [`Não consegui abrir ${asPaginas(r.cegas.map((p) => p - 1))}.`] : []), ...(ultima < r.total ? [`Para continuar, leia de novo com linha ${ultima + 1}: aqui, linha é a página.`] : [])].join('\n'),
+        ...(r.cegas.length ? [`Não consegui abrir ${asPaginas(r.cegas.map((p) => p - 1))}.`] : []), ...(ultima < r.total ? [`Para continuar, leia de novo com linha ${ultima + 1}: aqui, linha é a página.`] : de === 1 && !r.cegas.length ? ['O arquivo acaba aí: o que não estiver nessas páginas não está nele.'] : [])].join('\n'),
     };
   };
   /** O que ele mesmo criou, do mais novo para o mais antigo, se ainda estiver lá e em lugar liberado. */

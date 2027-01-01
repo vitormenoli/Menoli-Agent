@@ -1505,7 +1505,9 @@ export class Assistente {
         }
         const pedida = ferramentas.find((f) => f.nome === c.nome);
         if (pedida) abrir([pedida]);
-        const r = await this.usar(turno, c.nome, c.args);
+        let r = await this.usar(turno, c.nome, c.args);
+        // Um modelo pequeno manda a matéria de um blog no lugar da loja, e a tabela sai sem nenhum preço lido.
+        if (c.nome === 'comparar_compra' && !r.erro && !turno.controle.signal.aborted) r = await this.compararPorEla(turno, texto, ferramentas, true) ?? r;
         if (turno.controle.signal.aborted) return null;
         // Perguntar também não é agir.
         const fez = c.nome !== MARCAR_ETAPAS && c.nome !== PERGUNTAR;
@@ -1516,13 +1518,13 @@ export class Assistente {
         if (!r.erro && !r.externo && fez) feito = (r.fala ?? r.texto).trim().slice(0, 600);
         somarUso(uso, r.uso);
         if (r.imagens?.length) vistas.push({ imagens: r.imagens, legenda: r.legenda ?? AVISO_IMAGEM });
-        const texto = semNota(this.paraIa(r));
+        const lido = semNota(this.paraIa(r));
         // Descer a página dez vezes é repetir de propósito. Ler a mesma coisa, ou errar igual, não.
         if (r.erro || pedida?.soLeitura) repetiu(JSON.stringify([c.nome, c.args, r.texto])); else iguais = 0;
         const chave = `${c.nome}|${r.texto}`;
         const vezes = r.erro ? (erros.get(chave) ?? 0) + 1 : 0;
         if (vezes) erros.set(chave, vezes);
-        resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: vezes > 1 ? `${texto}\n${MESMO_ERRO}` : texto });
+        resultados.push({ id: c.id, nome: c.nome, erro: r.erro, texto: vezes > 1 ? `${lido}\n${MESMO_ERRO}` : lido });
       }
       conversa.push({ papel: 'ferramentas', resultados });
       for (const v of vistas) conversa.push({ papel: 'usuario', texto: v.legenda, imagens: v.imagens });
@@ -1625,13 +1627,19 @@ export class Assistente {
   }
 
   /** A comparação que a IA devia ter montado, com as páginas de produto que a pesquisa achou. Uma vez por pedido. */
-  private async compararPorEla(turno: Turno, pedido: string, podem: readonly Ferramenta[]): Promise<Awaited<ReturnType<Assistente['conferirEUsar']>> | null> {
-    if (turno.comparacao || turno.comparei || turno.plano || turno.solto || turno.negadas.length || !turno.fontes || !querComparar(pedido) || !podem.some((f) => f.nome === 'comparar_compra')) return null;
+  private async compararPorEla(turno: Turno, pedido: string, podem: readonly Ferramenta[], /** A tabela dela saiu sem nenhum preço lido. */ refazer = false): Promise<Awaited<ReturnType<Assistente['conferirEUsar']>> | null> {
+    const dela = turno.comparacao;
+    if ((refazer ? !dela || dela.opcoes.some((o) => o.preco) : dela) || turno.comparei || turno.plano || turno.solto || turno.negadas.length || !turno.fontes || !querComparar(pedido) || !podem.some((f) => f.nome === 'comparar_compra')) return null;
     const produtos = produtosDe(turno.fontes).slice(0, 6);
     if (produtos.length < MIN_OPCOES) return null;
     turno.comparei = true;
     const r = await this.usar(turno, 'comparar_compra', { titulo: tituloDaCompra(pedido), opcoes: escreverOpcoes(produtos) });
-    return r.erro ? null : r;
+    if (!refazer || !dela) return r.erro ? null : r;
+    if (r.erro || !turno.comparacao?.opcoes.some((o) => o.preco)) {
+      if (turno.comparacao !== dela && !turno.controle.signal.aborted) { turno.comparacao = dela; this.d.emitir({ tipo: 'comparacao', id: turno.id, comparacao: dela }); }
+      return null;
+    }
+    return { ...r, notaDoApp: 'As páginas que você mandou não mostravam o preço. No lugar delas eu comparei as páginas de produto que a pesquisa achou, e a tabela que a pessoa vê é esta. Conclua por ela.' };
   }
 
   private paraIa(r: { texto: string; paraIa?: string; notaDoApp?: string; externo?: boolean }): string {
