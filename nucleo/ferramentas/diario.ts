@@ -1,6 +1,7 @@
 import { gravando } from '../gravacao';
 import { DIAS_GUARDADOS, falarDia, horaCurta, intervalo, lerDia, nomeDaParte, PARTES, tempoCurto, tempoFalado, type Diario, type Parte, type Trecho } from '../diario';
 import { esquema } from '../esquema';
+import { avisoDaRonda } from './ronda';
 import { horaLocal, type Lembranca } from '../lembrancas';
 import { normalizar } from '../texto';
 import type { Dados } from '../tipos';
@@ -106,7 +107,7 @@ export function ferramentasDeDiario(o: { diario: Diario; existe: boolean; ligado
         const l = o.ligado() ? diario.onde(h.getTime(), true) : [];
         const p = l.length ? parou(l, h) : null;
         const alerta = await o.alerta().catch(() => '');
-        const monta = (meio: string) => [`${saudacao(h)}! ${data}`, hoje || 'Nada na agenda, nenhum lembrete e nenhuma tarefa.', meio, alerta].filter(Boolean).join('\n');
+        const monta = (meio: string) => [`${saudacao(h)}! ${data}`, hoje || 'Nada na agenda, nenhum lembrete e nenhuma tarefa.', meio, avisoDaRonda(deposito.ler().ronda), alerta].filter(Boolean).join('\n');
         const curto = p ? `Da última vez você parou ${p.quando}, usando ${p.soProgramas}.` : '';
         return { resumo: 'Bom dia', texto: monta(p && !gravando(deposito.ler()) ? `Da última vez você parou ${p.quando}, em ${p.tela[0]!}.` : curto), paraIa: monta(curto), fala: monta(curto) };
       },
