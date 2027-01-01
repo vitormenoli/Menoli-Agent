@@ -48,6 +48,7 @@ import { copiarTexto, Texto } from './Texto';
 import { LETRA_DO_APP } from '../../nucleo/ajustes';
 import { fazDaTecla, pedidoDeAntes } from '../../nucleo/teclado';
 import { Aprender, FaixaAprender } from './Aprender';
+import { PedidoDeInterprete, TelaDoInterprete } from './Interprete';
 import { FaixaLegenda, LegendaNaPagina, PedidoDeLegenda } from './Legenda';
 import { BolinhaDosLimites } from './Limites';
 import { FaixaMao, PedidoDaMao } from './Mao';
@@ -636,7 +637,7 @@ export function App({ voz }: { voz: ControleDeVoz }) {
       {retrato?.config.primeiraVez && <PrimeiraVez />}
       <Aprender escondida={passosEscondidos} esconder={esconderPassos} />
       <Reuniao escondida={reuniaoEscondida} esconder={esconderReuniao} />
-      <Citar /><PedidoDeLegenda /><LegendaNaPagina /><PedidoDaMao />
+      <Citar /><PedidoDeLegenda /><LegendaNaPagina /><PedidoDeInterprete /><TelaDoInterprete /><PedidoDaMao />
       <Confirmacao />
       <Recados />
     </>

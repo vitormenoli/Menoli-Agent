@@ -7,6 +7,7 @@ import type { Fechamento } from '../nucleo/fechamento';
 import type { Opiniao } from '../nucleo/opinioes';
 import { create } from 'zustand';
 import { nomeDoAnexo } from '../nucleo/anexos';
+import { CONVERSA_VAZIA, type ConversaInterpretada } from '../nucleo/interprete';
 import { LEGENDA_VAZIA, type TextoDaLegenda } from '../nucleo/legenda';
 import { oQueFaltou, type FalaGuardada, type ResumoDeConversa } from '../nucleo/conversas';
 import type { DoCliente, DoServidor, PedidoConfirmacao, Retrato } from '../nucleo/protocolo';
@@ -125,6 +126,9 @@ interface Estado {
   /** O texto inteiro da reunião, só com a tela de revisão aberta. */
   textoDaReuniao: string;
   textoDaLegenda: TextoDaLegenda;
+  interpretada: ConversaInterpretada;
+  /** O intérprete está falando a tradução em voz alta. */
+  interpreteFala: boolean;
   /** O texto de uma habilidade que a pessoa pediu para ver. */
   habilidade: { id: string; texto: string } | null;
   /** O histórico, com a busca que trouxe esta lista. Nulo enquanto ela não chegou. */
@@ -165,7 +169,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  juntando: 0, acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, baralhoAberto: '', estudo: null, baralhoVisto: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  juntando: 0, acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, baralhoAberto: '', estudo: null, baralhoVisto: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, interpretada: CONVERSA_VAZIA, interpreteFala: false, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -306,6 +310,7 @@ export function receber(m: DoServidor): void {
     case 'vozes': return mudar((s) => ({ retrato: s.retrato && { ...s.retrato, vozes: m.vozes, estudio: m.estudio } }));
     case 'pc': return mudar((s) => ({ pc: m.pc, historicoPc: [...s.historicoPc.slice(-39), m.pc] }));
     case 'estado': return mudar({ servidor: m.estado, ...(m.estado === 'dormindo' ? { passo: '' } : {}) });
+    case 'interprete': return mudar({ interpretada: { ouvindo: m.ouvindo, falando: m.falando, traduzindo: m.traduzindo, falas: m.falas ?? useEstado.getState().interpretada.falas } });
     case 'legenda': return mudar({ textoDaLegenda: { falas: m.falas, parcial: m.parcial, original: m.original } });
     case 'texto_da_reuniao': return mudar({ textoDaReuniao: m.texto });
     case 'carregando_voz': return mudar({ carregandoVoz: m.sim });

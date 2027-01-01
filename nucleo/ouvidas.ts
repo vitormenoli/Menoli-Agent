@@ -58,3 +58,6 @@ export function horasDasPalavras(textos: readonly string[], ouvidas: readonly Ou
   }
   return r;
 }
+
+/** A escuta cola a moeda na palavra de antes: "costs$90". R$ e US$ ficam como estão. */
+export const soltarMoeda = (texto: string): string => texto.replace(/(?<=\p{Ll})(?=[$€£]\d)/gu, ' ');

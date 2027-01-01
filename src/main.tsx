@@ -17,6 +17,7 @@ import { App } from './tela/App';
 import { Socorro } from './tela/Socorro';
 import { ComVoz } from './tela/Configuracoes';
 import { ControleDeVoz } from './voz/controle';
+import { prepararInterprete } from './voz/interprete';
 import { prepararLegenda } from './voz/legenda';
 import { continuarReuniao, prepararReuniao } from './voz/reuniao';
 
@@ -55,5 +56,5 @@ if (window.menoliApp) {
   });
 }
 if (__DEMO__) void import('./demo/demo').then((d) => d.ligarDemo());
-else { atenderPedidos(token); provarPaginas(); prepararReuniao(token); prepararLegenda(token); ligar(token); }
+else { atenderPedidos(token); provarPaginas(); prepararReuniao(token); prepararLegenda(token); prepararInterprete(token); ligar(token); }
 createRoot(document.getElementById('raiz')!).render(<Socorro><ComVoz value={voz}><App voz={voz} /></ComVoz></Socorro>);

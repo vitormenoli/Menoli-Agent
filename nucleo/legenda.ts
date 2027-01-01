@@ -1,5 +1,6 @@
 import { novoNumero, type Faixa } from './ajustes';
 import { ErroFerramenta } from './ferramentas/registro';
+import type { CodigoDeLingua } from './interprete';
 import { limparPontas, normalizar, semGentileza } from './texto';
 
 export type FonteDaLegenda = 'pc' | 'mic';
@@ -9,8 +10,10 @@ export interface ConfigLegenda {
   tamanho: number; lugar: 'baixo' | 'cima';
   /** 0 é o monitor principal. Passando do último, dá a volta. */
   monitor: number;
+  /** A língua da outra pessoa no intérprete, como foi da última vez. */
+  outra: CodigoDeLingua;
 }
-export const LEGENDA: ConfigLegenda = { fonte: 'pc', traduzir: false, tamanho: 1, lugar: 'baixo', monitor: 0 };
+export const LEGENDA: ConfigLegenda = { fonte: 'pc', traduzir: false, tamanho: 1, lugar: 'baixo', monitor: 0, outra: 'en' };
 export const LETRA_DA_LEGENDA: Faixa = { min: 0.6, max: 2, passo: 0.2, normal: 1 };
 /** Dá a volta certinho com qualquer número de monitores até 6. */
 export const VOLTA_DOS_MONITORES = 60;

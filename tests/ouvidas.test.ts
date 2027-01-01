@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { palavrasDe } from '../nucleo/filmagem';
 import { legendaDa, type Pronto } from '../nucleo/narracao';
-import { horasDasPalavras, palavrasOuvidas, type Ouvida } from '../nucleo/ouvidas';
+import { horasDasPalavras, palavrasOuvidas, soltarMoeda, type Ouvida } from '../nucleo/ouvidas';
 import { ouvirPalavras } from '../servidor/voz/palavras';
 import type { Transcricao } from '../servidor/voz/motor';
 
@@ -19,6 +19,10 @@ function gravada(texto: string, forca: string): Pronto {
 }
 
 describe('o que a escuta ouviu', () => {
+  it('solta a moeda da palavra de antes, e deixa R$ e US$ como estão', () => {
+    expect(soltarMoeda('The room costs$90 per night.')).toBe('The room costs $90 per night.');
+    for (const t of ['Custa R$90.', 'São US$ 90.', 'O preço em $ sobe', 'vale€']) expect(soltarMoeda(t)).toBe(t);
+  });
   it('junta os pedaços em palavras, com a pontuação na de antes', () => {
     expect(palavrasOuvidas({ tokens: [' O', 'i', ',', ' B', 'eto', '!', ' ', 'Tudo'], timestamps: [0, 0.08, 0.24, 0.48, 0.64, 0.9, 1.1, 1.2], durations: [0.08, 0.08, 0.08, 0.16, 0.16, 0.08, 0.08, 0.3] }, 10))
       .toEqual([['Oi,', 10, 10.16], ['Beto!', 10.48, 10.8], ['Tudo', 11.2, 11.5]].map(([t, a, b]) => [t, expect.closeTo(a as number, 5), expect.closeTo(b as number, 5)]));

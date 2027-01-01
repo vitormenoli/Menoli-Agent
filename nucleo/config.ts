@@ -7,6 +7,7 @@ import { VOZ_LEVE_PADRAO, VOZES } from './vozes';
 import { lerListaDeConectores } from './conectores/ligacao';
 import { CATALOGO, provedorPorId } from './provedores/catalogo';
 import { ENDERECO_DO_ESCRITORIO, enderecoDoEscritorio } from './escritorio';
+import { ehLingua } from './interprete';
 import { LEGENDA, LETRA_DA_LEGENDA, VOLTA_DOS_MONITORES } from './legenda';
 import { ALCANCE_DA_MAO, MAO, VOLTA_DAS_CAMERAS } from './mao';
 import { GASTO, gastoDoDisco } from './gastoComIa';
@@ -207,7 +208,7 @@ export function juntarConfig(atual: Config, mudanca: unknown): Config {
     legenda: {
       fonte: leg.fonte === 'pc' || leg.fonte === 'mic' ? leg.fonte : atual.legenda.fonte, traduzir: sim(leg.traduzir, atual.legenda.traduzir),
       tamanho: faixa(leg.tamanho, LETRA_DA_LEGENDA.min, LETRA_DA_LEGENDA.max, atual.legenda.tamanho), lugar: leg.lugar === 'baixo' || leg.lugar === 'cima' ? leg.lugar : atual.legenda.lugar,
-      monitor: Math.round(faixa(leg.monitor, 0, VOLTA_DOS_MONITORES - 1, atual.legenda.monitor)),
+      monitor: Math.round(faixa(leg.monitor, 0, VOLTA_DOS_MONITORES - 1, atual.legenda.monitor)), outra: ehLingua(leg.outra) ? leg.outra : atual.legenda.outra,
     },
     mao: { alcance: faixa(mao.alcance, ALCANCE_DA_MAO.min, ALCANCE_DA_MAO.max, atual.mao.alcance), camera: Math.round(faixa(mao.camera, 0, VOLTA_DAS_CAMERAS - 1, atual.mao.camera)) },
     limites: { mostrar: sim(objeto(m.limites).mostrar, atual.limites.mostrar), canto: um(objeto(m.limites).canto, CANTOS, atual.limites.canto) },

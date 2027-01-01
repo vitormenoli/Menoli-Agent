@@ -57,7 +57,8 @@ export class SomDaReuniao {
     for (const f of Object.values(this.fontes)) f.fechar();
     this.linhas = {};
     this.fontes = {};
-    void this.ctx?.close();
+    // O microfone já pode ter fechado este som ao sair.
+    void this.ctx?.close().catch(() => undefined);
     this.ctx = null;
   }
 

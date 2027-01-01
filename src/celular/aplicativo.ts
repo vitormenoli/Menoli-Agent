@@ -52,6 +52,7 @@ import { paraTela } from '../../nucleo/habilidades';
 import { BUSCADORES_COM_CHAVE, NOMES_BUSCADORES, type Achado, type Buscador } from '../../nucleo/internet';
 import { ModoJogo } from '../../nucleo/jogo';
 import { Aprendiz } from '../../nucleo/aprender';
+import { INTERPRETE_PARADO } from '../../nucleo/interprete';
 import { Legenda } from '../../nucleo/legenda';
 import { resumirMemoria } from '../../nucleo/lembrancas';
 import { ContaDasIas } from '../../nucleo/gastoComIa';
@@ -490,7 +491,7 @@ export class AplicativoDoCelular {
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },
       tela: { ate: 0, ia: '' }, camera: { etapa: 'desligada', motivo: '' }, gravador: { ...GRAVADOR_PARADO, existe: false }, ditado: SEM_DITADO, semCensura: { modelo: '', estado: 'desligado' }, celular: SEM_CELULAR, elo: SEM_ELO, meuPc: this.pc.estado(),
       dono: { modelo: semModelo, temPerfil: false, aprendendo: null, convidadoAte: 0 }, mao: { etapa: 'parado', tem: false, modelo: semModelo }, corte: null, copiados: { existe: false, itens: [] }, diario: SEM_DIARIO,
-      aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), jogo: { ...this.parados.jogo.estado(), percebe: false },
+      aprender: this.parados.aprender.estado(), reuniao: this.parados.reuniao.estado(), legenda: this.parados.legenda.estado(), interprete: INTERPRETE_PARADO, jogo: { ...this.parados.jogo.estado(), percebe: false },
       andamento: this.andamento.estado(), projeto: this.assistente.emProjeto, ...(this.assistente.temporaria ? { temporaria: true as const } : {}), servicos: [], comandos: [], comandoMenoli: { existe: false, ligado: false }, administrador: { existe: false, aberto: false }, plugins: [], conectores: {}, agentes: [], equipe: { agentes: [], trabalhos: [] }, objetivos: { lista: objetivosParaTela(d.objetivos), andando: [], avanca: false }, ronda: undefined, adiantar: undefined, sozinho: undefined, paineis: paineisNaTela(d), pastaDados: '', vozes: semModelo, estudio: {},
     };
   }

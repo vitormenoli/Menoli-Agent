@@ -6,8 +6,8 @@ import { ErroVoz } from './local';
 import { MODELOS, vozesInstaladas } from './modelos';
 
 export type FalaDoTrabalhador = Extract<DaEscuta, { tipo: 'fala' }> & { /** Medida da voz, só com o modelo de quem fala ligado. */ vetor?: Float32Array; segundos?: number };
-export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean; /** Quer também a frase que ainda está sendo dita. */ espiar?: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar'; vez: number } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number };
-export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'zerado'; vez: number } | { tipo: 'pedaco'; id: number; falas: Trecho[]; parcial?: string } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
+export type ParaTrabalhador = { tipo: 'quem'; modelo: string } | { tipo: 'sair' } | { tipo: 'pedaco'; id: number; pcm: ArrayBuffer; fim: boolean; /** Quer também a frase que ainda está sendo dita. */ espiar?: boolean } | { tipo: 'espiar' } | { tipo: 'som'; pcm: ArrayBuffer } | { tipo: 'zerar'; vez: number } | { tipo: 'falar'; id: number; texto: string; voz: number; velocidade: number; /** Sem ela, português. */ lingua?: string };
+export type DoTrabalhador = DaEscuta | FalaDoTrabalhador | { tipo: 'espiada'; texto: string } | { tipo: 'zerado'; vez: number } | { tipo: 'pedaco'; id: number; falas: Trecho[]; parcial?: string; /** Alguém ainda está falando. */ falando?: true } | { tipo: 'som'; id: number; pcm: ArrayBuffer; taxa: number } | { tipo: 'erro'; id: number; texto: string };
 
 /** Um arquivo sendo transcrito, em pedaços e em ordem. */
 export interface Transcricao { ouvir(pcm: ArrayBuffer, fim: boolean): Promise<Trecho[]>; fechar(): void }
@@ -63,18 +63,18 @@ export class MotorDeVoz {
 
   constructor(private readonly pasta: () => string, private readonly nome: () => string, private readonly arquivo: URL, private readonly aMaoMs: () => number = quantoAMao) {}
 
-  private criar(papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar'): Worker {
+  private criar(papel: 'ouvir' | 'falar' | 'transcrever' | 'legendar' | 'interpretar'): Worker {
     const base = this.pasta();
     if (!vozesInstaladas(base)) throw new ErroVoz(FALTAM);
     return new Worker(this.arquivo, { workerData: { papel, base, nome: this.nome(), pastaOuvir: MODELOS[0]!.pasta, pastaFalar: MODELOS[1]!.pasta } });
   }
 
-  falar(texto: string, voz: number, velocidade: number): Promise<Buffer> {
+  falar(texto: string, voz: number, velocidade: number, lingua?: string): Promise<Buffer> {
     this.prepararFala();
     const id = ++this.n;
     return new Promise((ok, falha) => {
       this.pedidos.set(id, { ok, falha });
-      this.boca!.postMessage({ tipo: 'falar', id, texto: comNomeFalado(texto), voz, velocidade } satisfies ParaTrabalhador);
+      this.boca!.postMessage({ tipo: 'falar', id, texto: comNomeFalado(texto), voz, velocidade, ...(lingua ? { lingua } : {}) } satisfies ParaTrabalhador);
     });
   }
 
@@ -111,9 +111,15 @@ export class MotorDeVoz {
     return { ouvir: async (pcm, espiar) => { const x = await t.ouvir(pcm, false, espiar); return { falas: x.falas.map((f) => f.texto), parcial: x.parcial }; }, fechar: t.fechar };
   }
 
-  private porPedacos(papel: 'transcrever' | 'legendar'): { ouvir(pcm: ArrayBuffer, fim: boolean, espiar?: boolean): Promise<{ falas: Trecho[]; parcial: string }>; fechar(): void } {
+  /** Para o intérprete: a frase inteira de cada pessoa, e se alguém ainda está falando. */
+  interpretar(): { ouvir(pcm: ArrayBuffer, espiar: boolean): Promise<{ falas: string[]; parcial: string; falando: boolean }>; fechar(): void } {
+    const t = this.porPedacos('interpretar');
+    return { ouvir: async (pcm, espiar) => { const x = await t.ouvir(pcm, false, espiar); return { ...x, falas: x.falas.map((f) => f.texto) }; }, fechar: t.fechar };
+  }
+
+  private porPedacos(papel: 'transcrever' | 'legendar' | 'interpretar'): { ouvir(pcm: ArrayBuffer, fim: boolean, espiar?: boolean): Promise<{ falas: Trecho[]; parcial: string; falando: boolean }>; fechar(): void } {
     const w = this.criar(papel);
-    const pedidos = new Map<number, { ok: (x: { falas: Trecho[]; parcial: string }) => void; falha: (e: Error) => void }>();
+    const pedidos = new Map<number, { ok: (x: { falas: Trecho[]; parcial: string; falando: boolean }) => void; falha: (e: Error) => void }>();
     let n = 0;
     let vivo = true;
     const caiu = () => {
@@ -125,7 +131,7 @@ export class MotorDeVoz {
       if (m.tipo !== 'pedaco' && m.tipo !== 'erro') return;
       const p = pedidos.get(m.id);
       pedidos.delete(m.id);
-      if (m.tipo === 'pedaco') p?.ok({ falas: m.falas, parcial: m.parcial ?? '' }); else p?.falha(new ErroVoz(m.texto));
+      if (m.tipo === 'pedaco') p?.ok({ falas: m.falas, parcial: m.parcial ?? '', falando: m.falando === true }); else p?.falha(new ErroVoz(m.texto));
     });
     w.on('error', (e) => { console.error(`[${papel}]`, e.message); caiu(); });
     w.on('exit', caiu);

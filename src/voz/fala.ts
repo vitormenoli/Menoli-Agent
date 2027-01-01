@@ -470,8 +470,8 @@ export class Som {
 }
 
 /** O tom muda aqui na página. A velocidade também, quando a voz não sabe fazer isso sozinha. */
-export async function pedirFala(token: string, texto: string, c: ConfigVoz | null, sinal?: AbortSignal, voz?: string): Promise<Som> {
-  const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto, ...(voz ? { voz } : {}) }), ...(sinal ? { signal: sinal } : {}) });
+export async function pedirFala(token: string, texto: string, c: ConfigVoz | null, sinal?: AbortSignal, voz?: string, lingua?: string): Promise<Som> {
+  const r = await fetch('/api/falar', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ texto, ...(voz ? { voz } : {}), ...(lingua ? { lingua } : {}) }), ...(sinal ? { signal: sinal } : {}) });
   if (!r.ok) {
     const j = (await r.json().catch(() => ({}))) as { erro?: string; reserva?: string };
     throw new (j.reserva === 'navegador' ? SemVozNoServidor : Error)(j.erro ?? 'O servidor de voz falhou.');
