@@ -44,6 +44,7 @@ import { ehDeObjetivo, objetivosParaTela } from '../../nucleo/objetivos';
 import { CuidarDaRonda } from '../../nucleo/cuidarDaRonda';
 import { ferramentasDaRonda } from '../../nucleo/ferramentas/ronda';
 import { ferramentasDePaineis } from '../../nucleo/ferramentas/paineis';
+import { DA_JANELA, ExtratoNaMao } from '../../nucleo/extrato';
 import { abrirPainel, paineisNaTela } from '../../nucleo/paineis';
 import { AJUDANTE_DOS_PAINEIS, CuidarDosPaineis } from '../../nucleo/cuidarDosPaineis';
 import { AJUDANTE_DA_RONDA } from '../../nucleo/ronda';
@@ -182,6 +183,7 @@ export function ligarDemo(): void {
   const agora = new Date();
   const em = (h: number, m = 0, dias = 0) => new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + dias, h, m).toISOString();
   const deposito = new Deposito();
+  const naMao = new ExtratoNaMao();
   deposito.mudar((d) => {
     d.config = juntarConfig(d.config, { cerebro: 'ollama', opiniao: 'gemini', primeiraVez: false, voz: { falar: 'desligado' }, trabalhador: { pastas: ['~/projetos/site'] } });
     d.tarefas = ['Gravar o vídeo da semana', 'Revisar o roteiro', 'Responder os comentários', 'Escolher um tripé de até R$ 200'].map((texto, i) => ({ id: `t${i}`, texto, feita: i === 1, criadaEm: agora.toISOString() }));
@@ -430,7 +432,7 @@ export function ligarDemo(): void {
     ...ferramentasDaRonda({ deposito, fazer: () => ronda.fazer(), parar: () => ronda.parar(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'ronda' }) }),
     ferramentaDoQueAconteceu({ deposito, fontes: () => retrato(), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'tarefas' }) }), ferramentaDeAdiantar({ deposito, lista: () => lista, mostrar: () => entregar({ tipo: 'acompanhar', ver: 'tarefas' }) }),
     ferramentaDoSozinho({ deposito, fontes: () => retrato(), espera: () => esperaDe(deposito.ler().sozinho, [], { id: '', nome: '' }, new Date()), mostrar: () => entregar({ tipo: 'acompanhar', ver: 'sozinho' }) }),
-    ...ferramentasDePaineis({ deposito, mostrar: (painel) => entregar({ tipo: 'acompanhar', ver: 'paineis', painel }), atualizar: (b) => paineis.atualizar(b), salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) }),
+    ...ferramentasDePaineis({ deposito, mostrar: (painel, quando) => entregar({ tipo: 'acompanhar', ver: 'paineis', painel, ...(quando ? { quando } : {}) }), extrato: async (_dito, agora) => naMao.ler(agora), avisar: (titulo, texto) => entregar({ tipo: 'aviso', titulo, texto, falar: false, tom: 'ok' }), atualizar: (b) => paineis.atualizar(b), salvar: (nome, conteudo) => entregar({ tipo: 'copia', nome, conteudo }) }),
     ...ferramentasDosAgentes({ deposito, agentes: () => equipe, pasta: async (p) => p, cerebros: () => [], mostrar: () => entregar({ tipo: 'mostrar', aba: 'equipe' }) }),
     ferramentaDeAcompanhar({ tarefas: () => quadro(retrato()).filter((t) => t.id !== assistente.pedidoDeAgora?.id), mostrar: (ver) => entregar({ tipo: 'acompanhar', ver }), navegador: () => false }),
     ...ferramentasDePessoas({ deposito, mostrar: (id) => entregar({ tipo: 'mostrar_pessoas', ...(id ? { id } : {}) }) }),
@@ -582,6 +584,7 @@ export function ligarDemo(): void {
         else if (m.fazer === 'salvar') { if (await assistente.acaoDoPainel('salvar_reuniao', { nome: m.nome })) entregar({ tipo: 'aviso', titulo: 'Reunião salva', texto: 'De mentira, porque isto é a demonstração. Tente "o que ficou decidido na reunião?".', falar: false, tom: 'ok' }); }
         else if (m.fazer === 'tarefas') for (const i of m.quais) { const t = reuniao.estado().resumo?.tarefas[i]; if (t) { const d = destinoDaTarefa(t, reuniao.comeco, new Date()); await assistente.acaoDoPainel(d.acao, d.args); } }
       })().catch((e: unknown) => entregar({ tipo: 'aviso', titulo: 'Reunião', texto: e instanceof Error ? e.message : 'Não deu certo.', falar: false, tom: 'erro' }));
+      case 'extrato': naMao.receber(m.nome, m.conteudo); return void assistente.acaoDoPainel('caderno', { caderno: 'Gastos', fazer: 'importar', texto: DA_JANELA });
       case 'acao': return void assistente.acaoDoPainel(m.nome, m.args);
       case 'diferencas': return entregar({ tipo: 'diferencas', id: m.id, arquivos: (equipe.quemDesfaz(m.id) ?? assistente).diferencas(m.id) });
       case 'desfazer': return void (equipe.quemDesfaz(m.id) ?? assistente).desfazer(m.id, m.caminho).then((texto) => entregar({ tipo: 'aviso', titulo: 'Desfazer', texto, falar: false, tom: 'info' }));

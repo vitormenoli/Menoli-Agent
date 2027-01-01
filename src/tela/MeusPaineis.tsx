@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { valorDito } from '../../nucleo/cadernos';
 import { MODELOS, type BlocoVisto, type PainelVisto, type Ponto, type Visto } from '../../nucleo/paineis';
-import { dizer, enviar, useEstado } from '../estado';
+import { MAX_EXTRATO } from '../../nucleo/extrato';
+import { dizer, enviar, recado, useEstado } from '../estado';
 import { Texto } from './Texto';
 
 const agir = (nome: 'painel' | 'caderno' | 'anotar_valor' | 'concluir_tarefa', args: Record<string, string | number>): void => enviar({ tipo: 'acao', nome, args });
@@ -54,7 +55,36 @@ function Barras({ pontos }: { pontos: readonly Ponto[] }) {
   return <ul className="barras-do-painel">{pontos.map((p, i) => <li key={i} title={`${p.cheio}: ${p.dito}`}><span>{p.nome}</span><b>{p.dito}</b><i><em style={{ width: `${Math.max(0.6, (Math.max(0, p.valor) / maior) * 100)}%` }} /></i></li>)}</ul>;
 }
 
-function Mostra({ v, titulo }: { v: Visto; titulo: string }) {
+/** Lê o arquivo aqui e manda direto para os cadernos: ele não passa pela conversa nem pela IA. */
+export function trazerExtrato(f: File | undefined): void {
+  if (!f) return;
+  if (f.size > MAX_EXTRATO) return recado('Extrato do banco', 'Esse arquivo é grande demais para um extrato. Baixe um período menor.', 'erro');
+  const l = new FileReader();
+  l.onload = () => enviar({ tipo: 'extrato', nome: f.name, conteudo: String(l.result).replace(/^[^,]*,/, '') });
+  l.onerror = () => recado('Extrato do banco', 'Não consegui abrir esse arquivo.', 'erro');
+  l.readAsDataURL(f);
+}
+function TrazerExtrato({ children }: { children: string }) {
+  const arquivo = useRef<HTMLInputElement>(null);
+  return <><input ref={arquivo} type="file" accept=".ofx,.qfx,.csv,.txt,.xlsx" hidden onChange={(e) => { trazerExtrato(e.target.files?.[0]); e.target.value = ''; }} /><button type="button" onClick={() => arquivo.current?.click()}>{children}</button></>;
+}
+
+const OUTRA = '+';
+/** A categoria de um lugar. Trocar uma vez vale para todas as anotações dele e para as próximas. */
+function Categoria({ caderno, lugar, grupo, categorias }: { caderno: string; lugar: string; grupo: string; categorias: readonly string[] }) {
+  const [nova, setNova] = useState<string | null>(null);
+  const por = (g: string): void => { if (g.trim().length > 1) agir('caderno', { caderno, fazer: 'categoria', texto: `${lugar.replace(/=/g, ' ')} = ${g.trim()}` }); setNova(null); };
+  if (nova !== null) return <form className="categoria-nova" onSubmit={(e) => { e.preventDefault(); por(nova); }}><input autoFocus value={nova} maxLength={30} aria-label={`Categoria nova para ${lugar}`} placeholder="Nome da categoria" onChange={(e) => setNova(e.target.value)} onBlur={() => por(nova)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNova(null); } }} /></form>;
+  return (
+    <select className={grupo ? '' : 'falta'} value={grupo} aria-label={`Categoria de ${lugar}`} onChange={(e) => (e.target.value === OUTRA ? setNova('') : por(e.target.value))}>
+      {!grupo && <option value="" disabled>Escolher</option>}
+      {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+      <option value={OUTRA}>Outra…</option>
+    </select>
+  );
+}
+
+function Mostra({ v, titulo, caderno, categorias }: { v: Visto; titulo: string; caderno?: string | undefined; categorias?: readonly string[] | undefined }) {
   switch (v.forma) {
     case 'numero': return (
       <>
@@ -69,13 +99,22 @@ function Mostra({ v, titulo }: { v: Visto; titulo: string }) {
         {v.itens.map((i) => (
           <li key={i.id}>
             {i.fazer && <input type="checkbox" checked={false} aria-label={`Concluir: ${i.texto}`} onChange={() => agir('concluir_tarefa', { texto: i.texto })} />}
-            <span>{i.texto}{i.detalhe && <small>{i.detalhe}</small>}</span>
+            <span>{i.texto}{i.lugar && categorias && caderno ? <small>{i.detalhe?.split(',')[0]}, <Categoria caderno={caderno} lugar={i.lugar.nome} grupo={i.lugar.grupo} categorias={categorias} /></small> : i.detalhe && <small>{i.detalhe}</small>}</span>
             {i.valor && <b>{i.valor}</b>}
             {i.tirar && <button aria-label={`Tirar: ${i.texto}, ${i.valor ?? ''}`} title="Tirar" onClick={() => agir('caderno', { caderno: i.tirar!, fazer: 'tirar', texto: i.id })}>×</button>}
           </li>
         ))}
         {v.mais && <li className="mais-do-painel">e mais {v.mais}</li>}
       </ul>
+    );
+    case 'lugares': return (
+      <>
+        <p className="legenda-do-painel">Escolha uma vez e eu lembro nas próximas.</p>
+        <ul className="lista-do-painel">
+          {v.itens.map((i) => <li key={i.nome}><span>{i.nome}<small>{i.detalhe}</small></span><b>{i.valor}</b>{caderno && categorias && <Categoria caderno={caderno} lugar={i.nome} grupo="" categorias={categorias} />}</li>)}
+          {v.mais && <li className="mais-do-painel">e mais {v.mais}</li>}
+        </ul>
+      </>
     );
     case 'barras': return <Barras pontos={v.pontos} />;
     case 'colunas': case 'linha': return <NoTempo pontos={v.pontos} tipo={v.forma} titulo={titulo} />;
@@ -84,7 +123,7 @@ function Mostra({ v, titulo }: { v: Visto; titulo: string }) {
   }
 }
 
-function Bloco({ b, painel, arrumando, primeiro, ultimo }: { b: BlocoVisto; painel: string; arrumando: boolean; primeiro: boolean; ultimo: boolean }) {
+function Bloco({ b, painel, arrumando, primeiro, ultimo, caderno }: { b: BlocoVisto; painel: string; arrumando: boolean; primeiro: boolean; ultimo: boolean; caderno?: PainelVisto['caderno'] }) {
   const mexer = (fazer: string) => () => agir('painel', { painel, fazer, texto: b.id });
   const pe = b.em ? `Buscado ${quandoVeio(b.em)}.${b.quando ? ` ${b.quando[0]!.toUpperCase()}${b.quando.slice(1)}.` : ''}` : '';
   return (
@@ -93,7 +132,7 @@ function Bloco({ b, painel, arrumando, primeiro, ultimo }: { b: BlocoVisto; pain
         {b.caderno ? <h4><button title="Abrir o caderno" onClick={() => abrir(`caderno:${b.caderno}`)}>{b.titulo}</button></h4> : <h4>{b.titulo}</h4>}
         {arrumando && <span className="mexe-no-bloco"><button disabled={primeiro} aria-label={`Subir ${b.titulo}`} title="Subir" onClick={mexer('subir')}>↑</button><button disabled={ultimo} aria-label={`Descer ${b.titulo}`} title="Descer" onClick={mexer('descer')}>↓</button><button aria-label={`Tirar ${b.titulo}`} title="Tirar" onClick={mexer('tirar')}>×</button></span>}
       </header>
-      <Mostra v={b.visto} titulo={b.titulo} />
+      <Mostra v={b.visto} titulo={b.titulo} caderno={caderno?.id} categorias={caderno?.categorias} />
       {b.erro && !b.buscando && <p className="erro-do-painel">{b.erro}</p>}
       {(pe || b.busca) && <footer>{b.buscando ? <span role="status">Buscando…</span> : <><span>{pe}</span>{b.busca && <button className="link" onClick={mexer('atualizar')}>{b.em ? 'Buscar de novo' : 'Buscar agora'}</button>}</>}</footer>}
     </section>
@@ -114,6 +153,7 @@ function Novo() {
   return (
     <div className="novo-painel">
       {!lista.length && <p className="abre-painel">Um painel junta em uma tela o que você quer ver sempre. Os números saem do que você me conta: “gastei 50 no mercado”, “meu peso é 72,5”.</p>}
+      <div className="traz-extrato"><p>Tem o extrato do banco ou a fatura do cartão em OFX, CSV ou Excel? Eu separo por categoria. O arquivo não vai para a IA.</p><TrazerExtrato>Trazer extrato</TrazerExtrato></div>
       {modelos.length > 0 && <ul className="modelos-de-painel">{modelos.map((m) => <li key={m.nome}><button onClick={() => agir('painel', { painel: m.nome, fazer: 'criar' })}><b>{m.nome}</b><small>{m.diz}</small></button></li>)}</ul>}
       <form onSubmit={(e) => { e.preventDefault(); if (linhas.trim()) agir('painel', { painel: nome.trim() || 'Meu painel', fazer: 'criar', texto: linhas.trim() }); }}>
         <h3>Montar o seu</h3>
@@ -169,9 +209,9 @@ function Aberto({ p, quando, aoQuando }: { p: PainelVisto; quando: string; aoQua
   const por = (texto: string): void => { if (texto.trim()) agir('painel', { painel: p.id, fazer: 'por', texto: texto.trim() }); setBloco(''); };
   return (
     <>
-      {c && <p className="periodos-do-caderno" role="group" aria-label="Período">{PERIODOS.map(([q, nome]) => <button key={q} aria-pressed={quando === q} onClick={() => aoQuando(q)}>{nome}</button>)}</p>}
+      {c && <p className="periodos-do-caderno" role="group" aria-label="Período">{[...PERIODOS, ...(PERIODOS.some(([q]) => q === quando) ? [] : [[quando, quando.charAt(0).toUpperCase() + quando.slice(1).replace('marco', 'março')] as const])].map(([q, nome]) => <button key={q} aria-pressed={quando === q} onClick={() => aoQuando(q)}>{nome}</button>)}</p>}
       {c ? <Anotar fixo={c} /> : temNo && <Anotar primeiro={temNo} />}
-      {p.blocos.length ? <div className="blocos-do-painel">{p.blocos.map((b, i) => <Bloco key={b.id} b={b} painel={p.id} arrumando={arrumando} primeiro={i === 0} ultimo={i === p.blocos.length - 1} />)}</div> : <p className="vazio-do-painel">Este painel está vazio. Ponha o primeiro bloco aqui embaixo.</p>}
+      {p.blocos.length ? <div className="blocos-do-painel">{p.blocos.map((b, i) => <Bloco key={b.id} b={b} painel={p.id} arrumando={arrumando} primeiro={i === 0} ultimo={i === p.blocos.length - 1} {...(c ? { caderno: c } : {})} />)}</div> : <p className="vazio-do-painel">Este painel está vazio. Ponha o primeiro bloco aqui embaixo.</p>}
       {(arrumando || (!c && !p.blocos.length)) && (
         <form className="por-no-painel" onSubmit={(e) => { e.preventDefault(); por(bloco); }}>
           <p className="junto"><input value={bloco} maxLength={300} aria-label="Bloco novo" placeholder="O que mais mostrar" onChange={(e) => setBloco(e.target.value)} /><button disabled={!bloco.trim()}>Pôr</button></p>
@@ -183,6 +223,7 @@ function Aberto({ p, quando, aoQuando }: { p: PainelVisto; quando: string; aoQua
           <>
             <Mudar rotulo={c.nome === 'Gastos' ? 'Limite por mês' : 'Meta'} valor={c.meta ? String(c.meta).replace('.', ',') : ''} aoSalvar={(v) => agir('caderno', { caderno: c.id, fazer: 'meta', texto: v })}>{c.meta ? (c.nome === 'Gastos' ? 'Mudar o limite' : 'Mudar a meta') : c.nome === 'Gastos' ? 'Pôr um limite' : 'Pôr uma meta'}</Mudar>
             {c.meta && <button onClick={() => agir('caderno', { caderno: c.id, fazer: 'meta', texto: 'nenhuma' })}>{c.nome === 'Gastos' ? 'Tirar o limite' : 'Tirar a meta'}</button>}
+            {c.categorias && <TrazerExtrato>Trazer extrato do banco</TrazerExtrato>}
             <button onClick={() => agir('caderno', { caderno: c.id, fazer: 'planilha' })}>Baixar planilha</button>
             <Mudar rotulo="Nome do caderno" valor={c.nome} aoSalvar={(v) => agir('caderno', { caderno: c.id, fazer: 'renomear', texto: v })}>Renomear</Mudar>
             <Apagar oQue={c.total === 1 ? 'Apagar a anotação e o caderno' : `Apagar as ${c.total} anotações`} aoApagar={() => { agir('caderno', { caderno: c.id, fazer: 'apagar' }); abrir(''); }} />
@@ -207,7 +248,9 @@ export function MeusPaineis() {
   const id = existe ? pedido : lista[0]?.id ?? (cadernos[0] ? `caderno:${cadernos[0].id}` : NOVO);
   const medida = cadernos.some((c) => `caderno:${c.id}` === id && c.conta === 'medida');
   const [periodo, setPeriodo] = useState<{ id: string; quando: string }>({ id: '', quando: '' });
-  const quando = periodo.id === id ? periodo.quando : medida ? 'tudo' : '';
+  const quando = periodo.id === id ? periodo.quando : medida ? 'tudo' : '', pedidoQuando = useEstado((s) => s.painelQuando);
+  // Quem trouxe um extrato de dezembro não quer ver janeiro vazio.
+  useEffect(() => { if (pedidoQuando) { setPeriodo({ id: pedido, quando: pedidoQuando }); useEstado.setState({ painelQuando: '' }); } }, [pedidoQuando, pedido]);
   // O retrato muda quando qualquer coisa muda. Pede de novo no máximo a cada 400 ms, e sempre depois da última mudança.
   const ultimo = useRef({ chave: '', em: 0 });
   useEffect(() => {

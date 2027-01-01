@@ -182,6 +182,15 @@ export function lerExcel(b: Uint8Array, abrir: Inflar = inflar): string {
   }).join('\n\n');
 }
 
+/** As células como aparecem na tela, de todas as abas, sem linhas vazias. */
+export function linhasDoExcel(b: Uint8Array, abrir: Inflar = inflar): string[][] {
+  const l = lerPlanilha(b, abrir), conta = comContas(l);
+  return l.abas.flatMap((a) => Array.from({ length: a.ultimaLinha }, (_, r) => Array.from({ length: Math.min(MAX_COLUNAS, a.ultimaColuna + 1) }, (_x, k) => {
+    const c = a.celulas.get(`${letraDaColuna(k)}${r + 1}`);
+    return c ? mostrar(c.formula ? conta(a.nome, c.coluna, c.linha) ?? c.valor : c.valor, l.formatos[c.estilo] ?? '') : '';
+  }))).filter((x) => x.some(Boolean));
+}
+
 /** Para falar em voz alta, para o teleprompter e para procurar: o texto, sem as marcas. */
 export function semMarkdown(md: string): string {
   return partes(md).map((p) => {

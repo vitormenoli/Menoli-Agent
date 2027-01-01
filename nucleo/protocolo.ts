@@ -324,6 +324,8 @@ export type DoCliente =
   /** Abre uma cópia da conversa até aquele pedido. `semEle`: o pedido volta para o campo, para a pessoa mudar. */
   | { tipo: 'conversa'; fazer: 'continuar_de'; id: string; semEle?: true }
   | { tipo: 'acao'; nome: string; args: Record<string, unknown> }
+  /** O arquivo do extrato do banco, em base64, que a pessoa escolheu na janela. */
+  | { tipo: 'extrato'; nome: string; conteudo: string }
   /** Com `caminho`, só o que aquele pedido mudou naquele arquivo. */
   | { tipo: 'desfazer'; id: string; caminho?: string }
   /** O que um pedido, ou uma ação, mudou nos textos. */
@@ -407,7 +409,7 @@ export type DoServidor =
   | { tipo: 'previa_fim' }
   | { tipo: 'miniapp_resposta'; id: string; vez: number; texto: string; erro?: true }
   /** Abre a tela Acompanhar. */
-  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string }
+  | { tipo: 'acompanhar'; ver: 'tarefas' | 'objetivos' | 'ronda' | 'paineis' | 'miniapps' | 'sozinho' | 'navegador'; /** Qual painel. Vazio: a lista. */ painel?: string; /** O período, quando é um caderno. */ quando?: string }
   | { tipo: 'painel'; id: string; painel: PainelVisto | null }
   /** Só para a tela que está vendo o navegador dele. */
   | { tipo: 'navegador_ao_vivo'; estado: NavegadorAoVivo }

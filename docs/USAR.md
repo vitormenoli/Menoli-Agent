@@ -456,6 +456,17 @@ Precisa de uma IA ligada, e cada tarefa gasta um pouco do seu uso. Confira preç
 - **Errou?** "Desfaz", "apaga o último gasto", ou o **x** ao lado da anotação.
 - **Leve embora.** O botão **Baixar planilha** salva tudo em um arquivo que abre no Excel.
 
+**Extrato do banco.** Em vez de anotar um por um, baixe o extrato da conta ou a fatura do cartão no aplicativo do seu banco, em OFX, CSV, TXT ou Excel, e diga "importa o extrato do Nubank" ou "importa o último extrato". Ele procura em Downloads, Área de Trabalho e Documentos. Ou clique em **Trazer extrato do banco**, no caderno Gastos.
+
+- **Cada compra ganha uma categoria**, pelo nome da loja. A que ele não conhece fica em **Sem categoria**: escolha uma vez e ele lembra nas próximas. Falando: "coloca padaria do zé na categoria comida".
+- **Não conta duas vezes.** Pode trazer o mesmo arquivo de novo, ou outro com dias que se repetem. O gasto que você já tinha anotado à mão, com o mesmo valor e até 3 dias de diferença, também não entra de novo.
+- **Dinheiro que só mudou de lugar**, como aplicação e resgate, fica de fora. O pagamento da fatura entra como um gasto só, até você trazer a fatura: se o valor bater, ele troca por cada compra.
+- **Arrependeu?** "Tira o extrato que eu trouxe", ou **Desfazer** logo depois.
+- **Pergunte.** "Para onde foi meu dinheiro em dezembro?"
+- **O que a IA vê.** Quem lê o arquivo é o aplicativo, sem IA. Para a IA vão só os valores, as datas e as categorias: o nome da loja e o de quem você pagou ficam no aparelho. Número de conta, CPF e CNPJ nem são guardados. Se você anexar a planilha na conversa, aí ela vai inteira para a IA, como qualquer anexo.
+
+Cada banco escreve o extrato de um jeito, e os testes usaram arquivos feitos à mão, no formato de cada tipo. Confira o total da primeira vez. Extrato em PDF ainda não.
+
 **Painéis** são telas que você monta com o que quer ver sempre, na aba **Painéis** da tela de [Acompanhar](#acompanhar). Comece por um pronto: "cria um painel do meu dinheiro", "do meu dia" ou "da minha saúde". Ou diga o que vai nele: "cria um painel Casa com agenda, dólar e gastos por categoria".
 
 | Escreva | O que aparece |
