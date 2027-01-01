@@ -191,6 +191,7 @@ import { LimitesDoPc, type LigacoesDosLimites } from './limites';
 import { GuardadoDosMiniapps, miniappDoArquivo, miniappsNaCopia, miniappsNoDisco, PedidosDosMiniapps } from './miniapps';
 import { ferramentasDeMiniapps } from '../nucleo/ferramentas/miniapps';
 import { Previas } from './previa';
+import { ProvaDePaginas } from './provaDaPagina';
 import { cabecalhos, hostCerto, origemCerta, tokenCerto } from './seguranca';
 import { InstaladorDeVozes, instaladoresDeEstudio, MODELO_DONO, MODELO_MAO, vozesInstaladas } from './voz/modelos';
 import { VozDoDono } from './voz/dono';
@@ -499,6 +500,7 @@ export class Aplicativo {
     de: (caminho) => miniappDoArquivo(this.o.deposito.ler().miniapps, caminho), guardado: (id) => this.guardado.ler(id),
     internet: (id, sim) => this.mudarMiniapp(id, ({ internet: _i, ...m }) => ({ ...m, ...(sim ? { internet: true as const } : {}) })),
   });
+  private readonly provas = new ProvaDePaginas({ previas: this.previas, emitir: (m) => this.emitir(m), temTela: () => [...this.clientes].some((c) => c.readyState === c.OPEN) });
   private readonly maozinha: MaozinhaDoPc;
   private readonly navegador: NavegadorDoPc;
   private readonly gravador: GravadorDaTela;
@@ -667,7 +669,7 @@ export class Aplicativo {
     });
     this.busca = new Busca({ chave: (quem) => cofre.obter(quem, ''), claude: () => (deposito.ler().config.cerebro === 'claude-code' ? acharAgente('claude-code') : null) });
     const vista = new ListaVista();
-    const miniapps = miniappsNoDisco({ deposito, lugares, previas: this.previas, guardado: this.guardado, lixeira: paraLixeira, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) });
+    const miniapps = miniappsNoDisco({ deposito, lugares, previas: this.previas, guardado: this.guardado, provar: (html, sinal) => this.provas.provar(html, sinal), lixeira: paraLixeira, emitir: (m) => this.emitir(m), criados: (busca) => deposito.lembrancas.criados(busca).flatMap(caminhosDaLembranca) });
     this.copias = new Copias({
       pasta: join(o.pastaDados, 'copias'), deposito, versao: o.versao, mudou: () => this.agendarRetrato(),
       conferir: (c) => lugares.paraLiberar(c, false), mudarPasta: (pasta) => this.configurar({ copias: { pasta } }),
@@ -1802,6 +1804,7 @@ export class Aplicativo {
         const alvo = p.endereco ?? (m.fazer === 'pasta' ? dirname(p.caminho) : p.caminho);
         return (p.endereco ? this.pc.abrirEndereco(p.endereco) : this.pc.abrirArquivo(alvo)).catch(() => responder({ tipo: 'aviso', titulo: 'Prévia', texto: 'O sistema não deixou abrir.', falar: false, tom: 'erro' }));
       }
+      case 'prova_da_pagina': return this.provas.receber(m.id, m.defeitos);
       case 'miniapp': {
         const app = texto(m.id, 60) ? this.o.deposito.ler().miniapps.find((x) => x.id === m.id) : undefined;
         if (!app) return;

@@ -6,6 +6,7 @@ import { contarAparelhos } from './aparelhos';
 import { ligar, pegarToken } from './ligacao';
 import { acao, enviar, useEstado } from './estado';
 import { atenderPedidos } from './midia';
+import { provarPaginas } from './provar';
 import { giro } from './cena/giro';
 import { contarParaLegenda } from './resumoLegenda';
 import { ligarBarra } from './resumoBarra';
@@ -54,5 +55,5 @@ if (window.menoliApp) {
   });
 }
 if (__DEMO__) void import('./demo/demo').then((d) => d.ligarDemo());
-else { atenderPedidos(token); prepararReuniao(token); prepararLegenda(token); ligar(token); }
+else { atenderPedidos(token); provarPaginas(); prepararReuniao(token); prepararLegenda(token); ligar(token); }
 createRoot(document.getElementById('raiz')!).render(<Socorro><ComVoz value={voz}><App voz={voz} /></ComVoz></Socorro>);

@@ -11,6 +11,8 @@ export interface PartesDosMiniapps {
   escrever(nome: string, html: string): Promise<Pick<Resultado, 'rastro' | 'mudou' | 'desfazer'> & { arquivo: string }>;
   /** O que com certeza não funciona na página, sem rodar. */
   defeitos?(html: string): string[];
+  /** Abre a página escondida, clica no botão que começa e conta o que não andou. Vazio quando não dá para testar. */
+  provar?(html: string, sinal: AbortSignal): Promise<string[]>;
   /** Uma página que já existe: pelo caminho, pelo nome, a última criada, ou "aberta". */
   achar(pagina: string, pasta: string | undefined): Promise<{ arquivo: string; titulo: string }>;
   existe(arquivo: string): Promise<boolean>;
@@ -61,7 +63,13 @@ export function ferramentasDeMiniapps(p: PartesDosMiniapps): Ferramenta[] {
         if (lista().length >= MAX_MINIAPPS) throw new ErroFerramenta(`Você já tem ${MAX_MINIAPPS} miniapps. Tire um que não usa mais.`);
         const html = String(a.html ?? '').trim(), dito = nomeDoMiniapp(a.nome);
         if (html && !/<[a-z!]/i.test(html)) throw new ErroFerramenta('O html precisa ser a página, com as marcas dela.');
-        const defeitos = html ? p.defeitos?.(html) ?? [] : [], deste = `${ctx.conversa} ${ctx.pedido}`;
+        const deste = `${ctx.conversa} ${ctx.pedido}`;
+        let defeitos = html ? p.defeitos?.(html) ?? [] : [];
+        if (html && !defeitos.length && ctx.origem === 'ia' && p.provar) {
+          ctx.contar?.('Testando a página antes de mostrar');
+          defeitos = await p.provar(html, ctx.sinal);
+          if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
+        }
         if (defeitos.length && ctx.origem === 'ia') {
           devolvida = { pedido: deste, vezes: devolvida.pedido === deste ? devolvida.vezes + 1 : 1 };
           if (devolvida.vezes <= MAX_DEVOLVIDAS) throw new ErroFerramenta(`Não criei, porque a página não funciona assim:\n${defeitos.map((x) => `- ${x}`).join('\n')}\nCorrija e mande criar_miniapp de novo, com a página inteira.`);

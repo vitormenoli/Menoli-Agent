@@ -22,5 +22,12 @@ export function lerRecado(texto: string): string | null {
   return limpo.length <= 600 && !/\?\s*$/.test(limpo) && CORRIGE.test(normalizar(limpo)) ? limpo : null;
 }
 
+/** "Na verdade, faz em inglês": a resposta que já saiu não vale mais. "E coloca o telefone também" só completa. */
+const REFAZ = /^(?:(?:ah|opa|ei|ops|perai|pera ai|espera ai|nao),? )*(?:na verdade|corrigindo|correcao|quer dizer|melhor|em vez d\w+|ao inves d\w+|mas (?:faz|faca|usa|use|sem|em|nao|so|tem que))\b/;
+export const refaz = (recado: string): boolean => REFAZ.test(normalizar(recado.trim()));
+
+/** Respondeu só "troquei", e a pessoa ficaria com o texto velho. */
+export const INTEIRA = '(Aviso do app, que a pessoa não vê: a resposta de antes saiu da tela, e ela só vê a última. Escreva a resposta inteira de novo, já com a mudança, sem comentar. Se a última já é a resposta inteira, repita ela.)';
+
 /** Como a IA lê. */
 export const contarRecados = (recados: readonly string[]): string => `(Enquanto você trabalhava, a pessoa escreveu o que vem abaixo. Vale para este mesmo pedido, e passa na frente do que ela disse antes. Siga daqui: não recomece o que já ficou pronto, a não ser que isto mude.)\n\n${recados.join('\n\n')}`;

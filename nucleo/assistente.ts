@@ -8,7 +8,7 @@ import { MESMA_CASA } from './ajustes';
 import { abrirAnexos, AVISO_IMAGEM, MAX_ESCRITO, saiuDaqui, type Anexo } from './anexos';
 import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarChamada, resumirChamada, type FalaDaChamada, type RespostaDaChamada } from './chamada';
-import { contarRecados, lerRecado, MAX_RECADO, MAX_RECADOS } from './recados';
+import { contarRecados, INTEIRA, lerRecado, MAX_RECADO, MAX_RECADOS, refaz } from './recados';
 import { interpretarReuniao, pedacoPara } from './reuniao';
 import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
@@ -1319,6 +1319,8 @@ export class Assistente {
     let feito = '';
     /** O que ela disse antes da conferência. Já foi para a tela e para a voz. */
     let dito: string | null = null;
+    /** O texto que ela mandou refazer. Já não vale, e a resposta nova precisa vir inteira. */
+    let velha = '';
     /** A última ação com a resposta dela, e quantas vezes seguidas veio igual. */
     let ultima = '';
     let iguais = 0;
@@ -1362,6 +1364,7 @@ export class Assistente {
         if (dito !== null) [fala, dito] = [dito, null];
         // Falou sem chamar, mas quem acrescenta alguma coisa está falando com ele.
         if (turno.solto && NAO_ERA_COMIGO.test(fala)) fala = '';
+        if (fala && !agiu && novos.some(refaz)) [velha, fala] = [fala, ''];
         conversa.push({ papel: 'assistente', texto: passo.texto || feito || 'Certo.', chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) });
         if (passo.texto.trim()) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
       }
@@ -1393,6 +1396,13 @@ export class Assistente {
           continue;
         }
         if (turno.solto && n === 0 && NAO_ERA_COMIGO.test(fala)) return { texto: '', calado: true };
+        if (velha && !agiu && n < passos - 1 && passo.texto.length < velha.length / 2) {
+          conversa.push({ papel: 'assistente', texto: passo.texto || 'Certo.', chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: INTEIRA });
+          if (passo.texto.trim()) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
+          velha = fala = '';
+          continue;
+        }
+        velha = '';
         // "Mandei para o Beto", sem chamar o Beto: a pessoa ficaria esperando um relatório que não vem.
         const promessa = dito === null && !turno.solto && !turno.erro && !turno.plano && !turno.negadas.length && n < passos - 1 && !this.d.agente && abertas.some((f) => f.nome === 'chamar_agente') ? agenteSoPrometido(fala, texto, this.d.deposito.ler().agentes.map((a) => a.nome), chamados) : '';
         if (promessa) {

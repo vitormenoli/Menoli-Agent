@@ -31,6 +31,10 @@ describe('a resposta diz que fez?', () => {
     ['Fica na pasta Imagens.', 'onde o Windows guarda as capturas?'], ['Rende mais, mas cansa.', 'o que você acha de trabalhar de madrugada?'], ['Foi na Etiópia, segundo a lenda.', 'quem inventou o café?'], ['O polvo tem três corações.', 'me conta uma curiosidade'],
     ['Que tal Bolota?', 'cria um nome pro meu gato'],
   ])('não: %s', (t, p) => { expect(disseQueFez(t, p)).toBe(false); });
+  it.each([
+    ['O cronômetro já está na lista com um nome novo, "Cronômetro".', 'cria um miniapp de cronômetro', true], ['Ficou pronto: "Placar", no painel de miniapps.', 'faz um miniapp de placar de truco', true], ['Foi criado com o nome "Foco".', 'quero um aplicativo de pomodoro', true],
+    ['Que tal um pomodoro? "Foco" é um nome bom.', 'cria um nome pro meu aplicativo', false], ['O cronômetro não está na lista.', 'cria um miniapp de cronômetro', false], ['Já existe um com esse nome. Quer que eu troque?', 'cria um miniapp de cronômetro', false], ['O Flutter está pronto para isso: "é estável".', 'qual linguagem para criar um aplicativo?', false],
+  ] as const)('"%s" depois de "%s"', (t, p, disse) => { expect(disseQueFez(t, p)).toBe(disse); });
   it.each(['você mudou a cor?', 'o que você fez?', 'já salvou o arquivo?', 'que cor você está?', 'quando você abriu o Chrome?'])('contar o que já aconteceu não é dizer que fez agora: %s', (p) => { expect(disseQueFez('Sim, mudei a cor para verde.', p)).toBe(false); });
   it('contar de novo o resultado da vez passada não é rodar', () => {
     expect(disseQueFez('`npm test` rodou de novo certo — código 0 e "tudo certo".', 'roda o npm test de novo')).toBe(true);

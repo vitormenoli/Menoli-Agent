@@ -105,6 +105,12 @@ describe('a escolha dos cortes', () => {
     expect(curto!.ate - curto!.de).toBeGreaterThanOrEqual(15);
     expect(curto!.de).toBeCloseTo(frases[10]!.de - 0.15);
   });
+  it('não termina em "Três.", que é o começo da próxima ideia', () => {
+    const l = frasesDe(fala([...Array.from({ length: 6 }, () => comPalavras(10)), 'E o número três.', ...Array.from({ length: 6 }, () => comPalavras(10))]));
+    expect(l[6]!.texto).toMatch(/três/i);
+    expect(escolherCortes([momento(1, 6, 90)], l, 1, 200)[0]!.ate).toBeLessThan(l[6]!.de);
+    expect(escolherCortes([momento(1, 7, 90)], l, 1, 200)[0]!.ate).toBeGreaterThan(l[6]!.ate);
+  });
   it('não entra na palavra da frase vizinha', () => {
     const [c] = escolherCortes([momento(5, 10, 90)], frases, 1, dura);
     expect(c!.de).toBeGreaterThanOrEqual(frases[4]!.ate);
