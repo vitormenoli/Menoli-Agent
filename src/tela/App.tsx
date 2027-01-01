@@ -14,7 +14,7 @@ import { FALTOU_A_PERGUNTA, pedidoRapido, SEM_ANEXO } from '../../nucleo/rapida'
 import { QuadroDaRapida } from './Rapida';
 import { DiferencaNaTela, JanelaDeMudancas, VerMudancas } from './Mudancas';
 import { acao, aprovarPlano, configurar, conversaNova, dizer, enviar, estadoVisual, mudarPlano, perguntarRapido, recado, useEstado, type Enviado, type Janela } from '../estado';
-import { cuidarDaFila, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
+import { cuidarDaFila, juntar, MAX_NA_FILA, porNaFila, tirarDaFila, trabalhando } from '../fila';
 import type { ControleDeVoz } from '../voz/controle';
 import { BotaoAutonomo } from './Autonomo';
 import { FaixaHabilidade } from './Habilidades';
@@ -484,7 +484,7 @@ function Comando({ voz }: { voz: ControleDeVoz }) {
       {anexos.length > 0 && <Anexos lista={anexos} escrito={texto.length} aoTirar={tirar} aoVirarTexto={virarTexto} />}
       {arquivos.lista.length > 0 && <Arquivos lista={arquivos.lista} aoTirar={arquivos.tirar} />}
       <NoFundo />
-      <Fila aoTirar={(x) => tirarDaFila(x.id)}
+      <Fila aoTirar={(x) => tirarDaFila(x.id)} aoJuntar={juntar}
         aoEditar={(x) => { tirarDaFila(x.id); setAnexos([...anexos, ...x.anexos]); const novo = [texto.trim(), x.texto].filter(Boolean).join('\n\n'); trocar(novo, novo.length); }}
         aoMandar={(x) => { tirarDaFila(x.id); useEstado.setState({ filaParada: '' }); pedir(x.texto, x.anexos, x.vistos); }} />
       {soltando && <div className="soltar"><b>Solte aqui</b><span>Imagem, vídeo, áudio ou texto</span></div>}

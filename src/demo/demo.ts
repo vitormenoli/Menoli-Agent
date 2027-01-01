@@ -563,6 +563,7 @@ export function ligarDemo(): void {
       case 'pessoa': { const r = mexerNasPessoas(deposito, m, new Date()); if (r) entregar(r); return mandar(); }
       case 'regra': return void mexerNasRegras({ deposito, ferramentas: () => registro.todas() }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
       case 'agente': if (m.fazer === 'parar' && m.id === AJUDANTE_DA_RONDA) { ronda.parar(); return mandar(); } if (m.fazer === 'parar' && m.id === AJUDANTE_DOS_PAINEIS) { paineis.parar(); return; } if (m.fazer === 'parar' && m.id === AJUDANTE_DA_LISTA) { lista.parar(); return; } if (m.fazer === 'parar' && ehDeObjetivo(m.id)) { objetivos.parar(m.id); return mandar(); } return void mexerNosAgentes({ deposito, agentes: equipe, pasta: async (p) => p }, m, new Date()).then((r) => { if (r) entregar(r); mandar(); });
+      case 'juntar': return entregar({ tipo: 'juntar_fim', vez: m.vez, deu: assistente.juntar(m.texto), texto: m.texto });
       case 'cancelar': return assistente.cancelar();
       case 'painel': { const d = deposito.ler(), p = d.paineis.find((x) => x.id === m.id); if (p) paineis.abriu(p); return entregar({ tipo: 'painel', id: m.id, painel: abrirPainel(d, m.id, m.quando ?? '', new Date(), paineis.buscando) }); }
       case 'presente': { const h = new Date(); if (m.vi || estaFora(deposito.ler().presenca, h, 50_000)) deposito.mudar((d) => { const nova = chegou(d.presenca, h); d.presenca = m.vi && nova.desde ? { ...nova, visto: true } : nova; }); return; }

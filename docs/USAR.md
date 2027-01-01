@@ -586,6 +586,8 @@ Quando a conversa enche, ele resume o começo sozinho. Para fazer isso antes e r
 
 Se você escrever enquanto ele trabalha, o pedido novo entra na fila e vai sozinho quando o atual terminar. Dá para editar, tirar ou **Mandar agora**, que interrompe o que ele está fazendo. Se você apertar Esc ou se o pedido der erro, a fila para e espera você decidir. Falar por cima dele continua interrompendo na hora.
 
+**Lembrou de mais alguma coisa?** Ele muda o que está fazendo, sem parar e sem recomeçar. Comece com "aliás", "na verdade", "também", "mas sem…", "não esquece de…" ou "em vez de…": "aliás, são 3 pessoas", "mas sem o logo". Vale escrevendo, falando com o nome dele e pelo Telegram. Para qualquer outro texto, ponha `+` na frente ou clique em **Juntar a este**, na fila. O que você juntou aparece no seu pedido. Se ele já estiver terminando, o texto fica na fila e vira o próximo. Uma pergunta, como "também funciona no celular?", espera a vez.
+
 ### Pergunta rápida
 
 `/rapida` e a pergunta na mesma linha: `/rapida o que é esse erro?`. Serve para tirar uma dúvida enquanto ele trabalha em outra coisa. Ele responde em um quadro ao lado, com o que já está na conversa, e o pedido em andamento continua. Feche com Esc.
@@ -795,7 +797,7 @@ A pasta em que você está vira a pasta de trabalho: "este projeto" é ela, os c
 
 **No teclado.** `@` e o nome citam um arquivo ou uma pasta daqui, como em `resume @notas/reunião.md`, e o nome pode ter espaço. Com `@app.ts#L10-40`, o pedido é sobre essas linhas. O Tab completa o nome, mesmo de um arquivo que está mais fundo, e também os comandos com `/`. As setas para cima e para baixo trazem os pedidos antigos. Ctrl+J pula linha, e no Windows Shift+Enter também. **Ctrl+V** ou **Alt+V** colam a imagem que está copiada, como um print: ela aparece como `[Imagem 1]` e vai junto com o pedido. Para a de um arquivo, `/imagem foto.png`. Cabem até 8 por pedido, e a IA precisa entender imagens. No Terminal do Windows, use Alt+V. Um texto colado com várias linhas aparece como `[Colado 1: 12 linhas]` e vai inteiro quando você apertar Enter.
 
-Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
+Enquanto ele trabalha, dá para escrever o próximo pedido: ele fica na fila e começa na vez dele. Com `+` na frente, entra no que ele está fazendo, como em `+ sem foto`, e "aliás, sem foto" também ([como funciona](#pedidos-na-fila)). Ctrl+C ou Esc param o pedido em andamento, sem fechar a conversa. Ctrl+C duas vezes sai.
 
 **Projeto da pasta.** Escreva `/projeto` na conversa para fazer da pasta um [projeto](#projetos). Se ela tiver um `AGENTS.md` ou um `CLAUDE.md`, ele passa a seguir as instruções do arquivo. Depois disso, `menoli` em qualquer pasta de dentro já abre no projeto.
 

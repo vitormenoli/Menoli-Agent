@@ -247,6 +247,8 @@ export type DaEscuta = { tipo: 'pronto' } | { tipo: 'comecou' } | { tipo: 'desca
 
 export type DoCliente =
   | { tipo: 'entrar'; token: string; /** Esta janela sabe passar vídeo para MP4. */ mp4?: boolean }
+  /** Entra no pedido em andamento, sem parar. `vez`: qual é, na fila de quem mandou. */
+  | { tipo: 'juntar'; vez: number; texto: string }
   | { tipo: 'falar'; id: string; texto: string; /** Ninguém chamou o nome: pode ser conversa com outra pessoa. */ solto?: true; /** Textos grandes que a pessoa colou. */ anexos?: string[]; /** JPEG em base64, já do tamanho certo. */ imagens?: string[] }
   | ({ tipo: 'confirmar'; id: string; aceita: boolean; sempre?: true } & RespostaDada)
   | { tipo: 'cancelar' }
@@ -435,6 +437,10 @@ export type DoServidor =
   | { tipo: 'rotina'; id: string; nome: string; texto?: string }
   /** O que ele ouviu não era com ele, então não responde nada. */
   | { tipo: 'calado'; id: string }
+  /** A pessoa acrescentou isto ao pedido em andamento. */
+  | { tipo: 'juntou'; id: string; texto: string }
+  /** Só para quem pediu para juntar. Sem `deu`, o pedido continua esperando a vez. */
+  | { tipo: 'juntar_fim'; vez: number; deu: boolean; texto: string }
   /** O relatório de um agente, que entra na conversa. */
   | { tipo: 'relatorio'; id: string; nome: string; texto: string; erro?: boolean; uso?: Uso }
   | { tipo: 'confirmacao'; pedido: PedidoConfirmacao }

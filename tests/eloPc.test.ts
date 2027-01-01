@@ -106,6 +106,9 @@ describe('o celular mandando no PC, pela rede', { timeout: 30_000 }, () => {
   it('a pergunta aparece no celular, mesmo com "Permitir tudo" no PC, e só vale a resposta dele', async () => {
     await conectar();
     const id = crypto.randomUUID();
+    // Sem nada andando, não há a que juntar.
+    cel.mandar({ tipo: 'juntar', vez: 7, texto: 'em azul' });
+    expect(await ate(() => noCelular.find((m) => m.tipo === 'juntar_fim'))).toEqual({ tipo: 'juntar_fim', vez: 7, deu: false, texto: 'em azul' });
     cel.mandar({ tipo: 'falar', id, texto: 'fecha o discord' });
     const cartao = await ate(() => noCelular.find((m) => m.tipo === 'confirmacao')) as Extract<DoServidor, { tipo: 'confirmacao' }>;
     expect(noPc.some((m) => m.tipo === 'confirmacao')).toBe(false);

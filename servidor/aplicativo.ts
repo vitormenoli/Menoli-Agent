@@ -62,6 +62,7 @@ import { paraTela } from '../nucleo/habilidades';
 import { ferramentasDeAprender } from '../nucleo/ferramentas/aprender';
 import { Aprendiz, type JanelaVista } from '../nucleo/aprender';
 import { ferramentasDeReuniao } from '../nucleo/ferramentas/reuniao';
+import { MAX_RECADO } from '../nucleo/recados';
 import { destinoDaTarefa, ordemFalada, pedacoPara, resumirReuniao, type Canal } from '../nucleo/reuniao';
 import { arquivosDeReuniao, ReuniaoDoPc } from './reuniao';
 import { ferramentasDeLegenda } from '../nucleo/ferramentas/legenda';
@@ -1752,6 +1753,7 @@ export class Aplicativo {
         return;
       }
       case 'parar_rapida': return this.assistente.pararRapida();
+      case 'juntar': if (typeof m.vez === 'number' && texto(m.texto, MAX_RECADO)) responder({ tipo: 'juntar_fim', vez: m.vez, deu: this.assistente.juntar(m.texto), texto: m.texto }); return;
       case 'parar_de_ver': this.olhos.parar(); return;
       case 'parar_de_gravar': return void this.gravador.pararPeloAviso();
       case 'abrir_captura': {

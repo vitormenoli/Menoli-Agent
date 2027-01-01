@@ -356,6 +356,7 @@ export class AplicativoDoCelular {
     const avisar = (titulo: string, t: string, tom: 'info' | 'ok' | 'erro') => this.emitir({ tipo: 'aviso', titulo, texto: t, falar: false, tom });
     switch (m.tipo) {
       case 'falar': return this.falar(m);
+      case 'juntar': if (this.pc.conversando) return this.pc.mandar(m); return this.emitir({ tipo: 'juntar_fim', vez: m.vez, deu: this.assistente.juntar(m.texto), texto: m.texto });
       case 'confirmar': if (this.pc.ehDoPc(m.id)) this.pc.mandar(m); else this.assistente.confirmar(m.id, m.aceita, false, lerRespostaDada(m)); return;
       case 'cancelar': if (this.pc.estado().situacao === 'ligado') this.pc.mandar(m); return this.assistente.cancelar();
       case 'nova_conversa': if (this.pc.conversando) this.pc.mandar(m); return this.assistente.novaConversa(m.temporaria === true);

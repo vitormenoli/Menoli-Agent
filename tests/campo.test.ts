@@ -7,8 +7,9 @@ import { atalhosDaBarra, citados, digitando, filtrar } from '../nucleo/atalhos';
 import { SEM_HABILIDADES } from '../nucleo/habilidades';
 import { procurarNomes } from '../servidor/ferramentas/arquivos';
 import { Lugares } from '../servidor/lugares';
-import { cuidarDaFila, MAX_NA_FILA, pararFila, porNaFila, tirarDaFila, type NaFila } from '../src/fila';
-import { useEstado } from '../src/estado';
+import { cuidarDaFila, juntar, MAX_NA_FILA, pararFila, porNaFila, tirarDaFila, type NaFila } from '../src/fila';
+import { definirEnvio, dizer, receber, useEstado } from '../src/estado';
+import type { DoCliente } from '../nucleo/protocolo';
 
 const tudo = { aparelho: undefined, projetos: [{ id: 'p1', nome: 'Loja nova', pasta: 'D:\\loja' }, { id: 'p2', nome: 'Canal', pasta: 'D:\\canal' }], projeto: 'p2', rotinas: [{ id: 'r', nome: 'Começar a live', passos: [] }], habilidades: { ...SEM_HABILIDADES(), ligadas: ['s1'], suas: [{ id: 's1', nome: 'Revisor de roteiro', descricao: 'Revisa' }, { id: 's2', nome: 'Desligada', descricao: 'x' }], usando: '' } } as unknown as Parameters<typeof atalhosDaBarra>[0];
 
@@ -120,6 +121,43 @@ describe('a fila', () => {
     expect(useEstado.getState().filaParada).toBe('erro');
     tirarDaFila(useEstado.getState().fila[0]!.id);
     expect(useEstado.getState()).toMatchObject({ fila: [], filaParada: '' });
+  });
+  describe('juntar ao pedido em andamento', () => {
+    let foi: DoCliente[];
+    beforeEach(() => { foi = []; definirEnvio((m) => { foi.push(m); }); });
+    afterEach(() => definirEnvio(() => undefined));
+    const fila = () => useEstado.getState().fila;
+
+    it('"aliás" vai na hora, e só sai da fila quando entra mesmo', () => {
+      dizer('faz um cartaz');
+      const { id } = foi[0] as Extract<DoCliente, { tipo: 'falar' }>;
+      porNaFila('aliás, em azul', [], []);
+      const vez = fila()[0]!.id;
+      expect(foi[1]).toEqual({ tipo: 'juntar', vez, texto: 'aliás, em azul' });
+      expect(fila()).toHaveLength(1);
+      receber({ tipo: 'juntou', id, texto: 'aliás, em azul' });
+      receber({ tipo: 'juntar_fim', vez, deu: true, texto: 'aliás, em azul' });
+      expect(fila()).toEqual([]);
+      expect(useEstado.getState().falas.find((f) => f.id === `${id}v`)!.texto).toBe('faz um cartaz\n\naliás, em azul');
+      terminou();
+      expect(mandados).toEqual([]);
+    });
+    it('se não entrou, vai na vez dele, e só quem clicou fica sabendo', () => {
+      porNaFila('aliás, em azul', [], []);
+      receber({ tipo: 'juntar_fim', vez: fila()[0]!.id, deu: false, texto: '' });
+      const antes = useEstado.getState().recados.length;
+      juntar(fila()[0]!);
+      expect(useEstado.getState().juntando).toBe(fila()[0]!.id);
+      receber({ tipo: 'juntar_fim', vez: fila()[0]!.id, deu: false, texto: '' });
+      expect(useEstado.getState().juntando).toBe(0);
+      expect(useEstado.getState().recados.length).toBe(antes + 1);
+      terminou();
+      expect(mandados).toEqual(['aliás, em azul']);
+    });
+    it('outro pedido, um com anexo ou um depois de outros só espera', () => {
+      porNaFila('aliás, usa isto', ['texto colado'], []); porNaFila('abre o YouTube', [], []); porNaFila('aliás, em azul', [], []);
+      expect(foi).toEqual([]);
+    });
   });
   it('tem limite', () => {
     for (let i = 0; i < MAX_NA_FILA; i++) expect(porNaFila(`${i}`, [], [])).toBe(true);

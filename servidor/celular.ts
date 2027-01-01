@@ -12,6 +12,7 @@ import type { Fonte } from '../nucleo/internet';
 import type { DoServidor } from '../nucleo/protocolo';
 import type { Imagem } from '../nucleo/provedores/tipos';
 import { novoId, type Dados } from '../nucleo/tipos';
+import { lerRecado } from '../nucleo/recados';
 import type { Cofre } from './cofre';
 import { ErroTelegram, Telegram, type DeQuem, type MensagemDoTelegram, type Novidade } from './telegram';
 
@@ -271,6 +272,9 @@ export class Celular {
       void this.atender(m, sinal, () => !sinal.aborted && this.conversa.esperandoEscolha).catch((e: unknown) => { if (!sinal.aborted) console.error('[celular]', semConversa(e)); });
       return;
     }
+    // "Aliás, em inglês também" é sobre o pedido de agora. O que foi encaminhado é de outra pessoa.
+    const recado = this.naFila === 1 && !m.forward_origin && !m.photo && m.text ? lerRecado(m.text) : null;
+    if (recado && this.conversa.juntar(recado)) return;
     // Com um cartão esperando o toque, uma mensagem nova quer dizer que ela desistiu dele.
     if (this.conversa.esperandoResposta) this.conversa.cancelar();
     const vez = this.vez;
@@ -365,6 +369,7 @@ export class Celular {
         this.fontes.clear();
         return this.mandar(`${m.texto}${fontes.length ? `\n\nFontes:\n${fontes.map((f) => `${f.titulo}\n${f.endereco}`).join('\n')}` : ''}`);
       }
+      case 'juntou': this.mandar('Certo. Levo isso em conta no que estou fazendo.'); return;
       case 'aviso': if (m.tom === 'erro') this.mandar(`${m.titulo}: ${m.texto}`); return;
       case 'confirmacao': {
         const { id, titulo, detalhe, motivo, botao, escolha } = m.pedido;

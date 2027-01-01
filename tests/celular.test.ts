@@ -386,6 +386,32 @@ describe('pelo servidor, com um Telegram simulado', { timeout: 30_000 }, () => {
     } finally { ia.closeAllConnections(); await new Promise((ok) => ia.close(ok)); }
   });
 
+  it('"aliás" no meio do trabalho entra no mesmo pedido', async () => {
+    const pedidos: any[] = [];
+    let soltar = (): void => undefined;
+    const ia = createServer((req, res) => {
+      let c = '';
+      req.on('data', (b) => { c += b; }).on('end', () => {
+        const n = pedidos.push(JSON.parse(c));
+        const fim = (): void => { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: n === 1 ? 'Notas.' : 'Em inglês: notes.' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`); };
+        if (n === 1) soltar = fim; else fim();
+      });
+    });
+    await new Promise<void>((ok) => ia.listen(0, '127.0.0.1', ok));
+    try {
+      mandar({ tipo: 'configurar', config: { cerebro: 'personalizado', provedores: { personalizado: { modelo: 'teste', url: `http://127.0.0.1:${(ia.address() as AddressInfo).port}/v1` } } } } as DoCliente);
+      await conectar();
+      tg.diz('como se diz notas em espanhol');
+      await ate(() => pedidos.length === 1);
+      tg.diz('aliás, em inglês também');
+      await ate(() => tg.textos().some((t) => t.startsWith('Certo. Levo isso em conta')));
+      expect(pedidos).toHaveLength(1);
+      soltar();
+      await ate(() => tg.textos().some((t) => t.includes('Em inglês: notes.')));
+      expect(JSON.stringify(pedidos[1].messages.at(-1))).toContain('aliás, em inglês também');
+    } finally { ia.closeAllConnections(); await new Promise((ok) => ia.close(ok)); }
+  });
+
   it('mensagem velha não vira ação, encaminhada não vira ordem, e o que não entende ele diz', async () => {
     await conectar();
     tg.mandadas.length = 0;

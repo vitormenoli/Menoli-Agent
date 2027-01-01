@@ -140,6 +140,8 @@ interface Estado {
   /** O que a pessoa escreveu enquanto ele trabalhava. Parada, espera ela decidir. */
   fila: NaFila[];
   filaParada: '' | 'interrompido' | 'erro' | 'outra';
+  /** O pedido da fila que a pessoa mandou juntar ao que está em andamento. */
+  juntando: number;
   /** O que o @ achou no PC, com a busca que trouxe. */
   nomes: { busca: string; itens: Achado[] } | null;
   /** O que volta para o campo de escrever, quando a pessoa corrige um pedido. */
@@ -156,7 +158,7 @@ interface Estado {
 
 export const useEstado = create<Estado>(() => ({
   ligado: 'conectando', retrato: null, pc: null, historicoPc: [], servidor: 'dormindo', falando: false, escutando: false, parcial: '', atento: false, ouviu: '', microfone: '', erroAte: 0,
-  acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
+  juntando: 0, acoes: null, buscaDeAcoes: '', citado: '', rapida: null, achados: null, guiaDaPasta: null, regraEntendida: null, regraParaVer: '', pessoaParaVer: null, respostaDoMiniapp: null, falas: [], fontes: {}, fotos: {}, opinioes: {}, comparacoes: {}, fechamentos: {}, etapas: {}, entregas: {}, paginas: {}, previa: null, versaoDaPrevia: 0, acompanhar: '', adiantoAberto: '', painelAberto: '', painelQuando: '', painelVisto: null, atelie: '', navegadorAoVivo: null, passo: '', vendoMudancas: '', mudancas: null, confirmacao: null, esperando: [], recados: [], modelos: {}, testes: {}, gasto: 0, janela: 'nenhuma', procurar: false, achar: 0, aba: 'cerebro', avisoVoz: '', leitura: null, teleprompter: null, colado: null, microfoneMudo: '', textoDaReuniao: '', textoDaLegenda: LEGENDA_VAZIA, carregandoVoz: false, aoVivo: null, chamada: null, resumoDaChamada: null, lembrancas: null, habilidade: null, conversas: null, conversasMudaram: 0, buscaDeConversas: null, rascunho: null, fila: [], filaParada: '', nomes: null, semCensura: null,
 }));
 
 const { setState: mudar, getState: ler } = useEstado;
@@ -326,6 +328,15 @@ export function receber(m: DoServidor): void {
       return window.menoliApp?.mini?.(m.pedido);
     case 'iniciar_sozinho': return window.menoliApp?.iniciarSozinho(m.ligar);
     case 'passo': return mudar({ passo: m.titulo });
+    case 'juntou':
+      // Pedir de novo leva junto o que foi acrescentado.
+      if (ultimo?.id === m.id) ultimo = { ...ultimo, texto: [ultimo.texto, m.texto].filter(Boolean).join('\n\n') };
+      return mudar((s) => ({ passo: 'Anotei o que você acrescentou', falas: s.falas.map((f) => (f.id === `${m.id}v` ? { ...f, texto: [f.texto, m.texto].filter(Boolean).join('\n\n') } : f)) }));
+    case 'juntar_fim': {
+      // Só quem clicou precisa saber que não deu: o que foi sozinho continua na fila, como sempre.
+      if (!m.deu && ler().juntando === m.vez && ler().fila.some((x) => x.id === m.vez)) recado('Ficou na fila', 'Este pedido não aceita mais nada agora. Mando quando ele terminar.', 'info');
+      return mudar((s) => ({ juntando: s.juntando === m.vez ? 0 : s.juntando, ...(m.deu ? { fila: s.fila.filter((x) => x.id !== m.vez) } : {}) }));
+    }
     // O relógio ou o botão chamou uma rotina: ela entra na conversa como se a pessoa tivesse pedido.
     case 'rotina': return mudar((s) => ({ falas: [...s.falas.slice(-MAX_NA_TELA), { id: `${m.id}v`, de: 'voce', texto: m.texto ?? `Rotina: ${m.nome}`, pronta: true }], parcial: '', passo: '' }));
     case 'fontes': return mudar((s) => {

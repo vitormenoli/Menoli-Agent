@@ -1,4 +1,5 @@
-import { useEstado, type Enviado } from './estado';
+import { lerRecado } from '../nucleo/recados';
+import { enviar, useEstado, type Enviado } from './estado';
 
 /** Um pedido escrito enquanto ele ainda trabalhava no anterior. */
 export interface NaFila { id: number; texto: string; anexos: string[]; vistos: Enviado[] }
@@ -13,7 +14,16 @@ export const trabalhando = (s: Pick<Tela, 'servidor' | 'confirmacao'>): boolean 
 export function porNaFila(texto: string, anexos: string[], vistos: Enviado[]): boolean {
   if (ler().fila.length >= MAX_NA_FILA) return false;
   mudar((s) => ({ fila: [...s.fila, { id: ++contador, texto: texto.trim(), anexos, vistos }], filaParada: '' }));
+  // "Aliás, faz em azul" é sobre o que ele está fazendo agora. Se não der para juntar, continua na fila.
+  const recado = anexos.length || vistos.length || ler().fila.length > 1 ? null : lerRecado(texto);
+  if (recado) enviar({ tipo: 'juntar', vez: contador, texto: recado });
   return true;
+}
+
+/** Entra no pedido em andamento, sem parar. Só sai da fila quando o programa disser que entrou. */
+export function juntar(x: NaFila): void {
+  mudar({ juntando: x.id });
+  enviar({ tipo: 'juntar', vez: x.id, texto: lerRecado(x.texto) ?? x.texto });
 }
 
 export function tirarDaFila(id: number): NaFila | undefined {

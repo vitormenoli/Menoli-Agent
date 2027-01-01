@@ -4,6 +4,7 @@ import { lerRespostaDada } from '../nucleo/perguntas';
 import type { Assistente } from '../nucleo/assistente';
 import { conferirImagens } from '../nucleo/anexos';
 import { compromisso, deTexto, ErroDoElo, iguais, MAX_CELULARES, MAX_CORPO, numeroBonito, numeroDosDois, Par, paraTexto, PAREAR_VALE_MS, podePeloElo, PORTA_DO_ELO, provaDoCelular, provaDoPc, segredoDosDois, SEM_ELO, sorteio, Tubo, VERSAO_DO_ELO, type Bytes, type ConfigElo, type EstadoElo } from '../nucleo/elo';
+import { MAX_RECADO } from '../nucleo/recados';
 import { semConversa } from '../nucleo/erro';
 import { Registro, type Ferramenta } from '../nucleo/ferramentas/registro';
 import type { Args } from '../nucleo/esquema';
@@ -21,7 +22,7 @@ const ESPERA_MS = 10 * 60_000;
 const MAX_ESPERANDO = 80;
 const MAX_ERROS_POR_MINUTO = 20;
 /** O resto é da tela do PC: retrato com os ajustes, vozes, arquivos de backup. */
-const PARA_O_CELULAR = new Set<DoServidor['tipo']>(['estado', 'trecho', 'fontes', 'fotos', 'opinioes', 'etapas', 'passo', 'resposta', 'calado', 'confirmacao', 'confirmacao_fim', 'aviso', 'conversa_limpa']);
+const PARA_O_CELULAR = new Set<DoServidor['tipo']>(['estado', 'trecho', 'fontes', 'fotos', 'opinioes', 'etapas', 'passo', 'resposta', 'calado', 'juntou', 'confirmacao', 'confirmacao_fim', 'aviso', 'conversa_limpa']);
 
 interface Guardado { id: string; nome: string; segredo: string }
 interface Visita { id: string; tubo: Tubo; entrada: Promise<unknown>; saida: ServerResponse | null; fila: Promise<unknown>; pulso: NodeJS.Timeout | null; fim: NodeJS.Timeout | null }
@@ -311,6 +312,7 @@ export class Elo {
         void assistente.falar(m.id, m.texto, false, anexos, conferirImagens(m.imagens) ?? []).catch((e: unknown) => console.error('[elo]', semConversa(e)));
         return;
       }
+      case 'juntar': if (typeof m.vez === 'number' && curto(m.texto, MAX_RECADO)) this.mandar(conversa, { tipo: 'juntar_fim', vez: m.vez, deu: assistente.juntar(m.texto), texto: m.texto }); return;
       case 'confirmar': if (curto(m.id)) assistente.confirmar(m.id, m.aceita === true, false, lerRespostaDada(m)); return;
       case 'cancelar': assistente.cancelar(); return;
       case 'nova_conversa': assistente.novaConversa(m.temporaria === true); return;
