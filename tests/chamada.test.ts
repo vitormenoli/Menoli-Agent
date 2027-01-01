@@ -72,7 +72,7 @@ describe('no servidor', () => {
   const montar = (cerebro: string, resposta = '{"frase":"Papo sobre o título.","decisoes":[],"tarefas":[],"duvidas":[]}') => {
     const deposito = new Deposito(), saidas: DoServidor[] = [], usadas: string[] = [], pedidos: PedidoPasso[] = [];
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro, reserva: ['ollama'] }); });
-    const ia = (id: string) => ({ passo: async (p: PedidoPasso) => { usadas.push(id); pedidos.push(p); if (resposta === 'cai') throw new ErroProvedor('Sem conexão.', 'rede'); return { texto: resposta, chamadas: [] }; } });
+    const ia = (id: string) => ({ passo: async (p: PedidoPasso) => { usadas.push(id); pedidos.push(p); if (resposta === 'cai') throw new ErroProvedor('rede', 'Sem conexão.'); return { texto: resposta, chamadas: [] }; } });
     const assistente = new Assistente({ deposito, registro: new Registro([]), emitir: (m: DoServidor) => saidas.push(m), nomeProvedor: (id: string) => id, provedor: ia, semCensura: () => ia('so-local') } as never);
     return { assistente, saidas, usadas, pedidos, deposito };
   };
