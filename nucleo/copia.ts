@@ -3,6 +3,7 @@ import { configPadrao, juntarConfig } from './config';
 import type { Deposito } from './deposito';
 import { escreverMemoria, lerMemoria, type Lembranca } from './lembrancas';
 import { objetivosDoDisco, type Objetivo } from './objetivos';
+import { MAX_REGRAS, regrasDoDisco, type Regra } from './regras';
 import { rondaDoDisco, type Ronda } from './ronda';
 import { lerRotinas } from './rotinas';
 import type { Compromisso, Config, Dados, Desenho, Lembrete, Nota, Rotina, Tarefa } from './tipos';
@@ -22,6 +23,8 @@ export interface Copia {
   tarefas: Tarefa[]; lembretes: Lembrete[]; compromissos: Compromisso[]; notas: Nota[]; rotinas: Rotina[]; objetivos: Objetivo[]; desenhos: Desenho[];
   /** Os horários e os assuntos. O que ela achou fica de fora. */
   ronda?: Pick<Ronda, 'ligada' | 'horas' | 'dias' | 'olhar'>;
+  /** As regras da pessoa. Uma que solta a pergunta volta desligada quando o arquivo é de fora. */
+  regras?: Regra[];
   memoria: string;
 }
 export type ModoDeVolta = 'juntar' | 'trocar';
@@ -47,7 +50,7 @@ export function montarCopia(deposito: Deposito, versao: string, agora: Date): Co
   const memoria = deposito.lembrancas.todas();
   return {
     menoli: 'backup', formato: 1, versao, criadoEm: agora.toISOString(), contagem: contar(memoria, d), ajustes: gostos(d.config),
-    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), memoria: escreverMemoria(memoria),
+    tarefas: d.tarefas, lembretes: d.lembretes, compromissos: d.compromissos, notas: d.notas, rotinas: d.rotinas, objetivos: d.objetivos, desenhos: d.desenhos, ronda: soOsGostosDa(d.ronda), ...(d.regras.length ? { regras: d.regras } : {}), memoria: escreverMemoria(memoria),
   };
 }
 
@@ -81,6 +84,7 @@ export function lerCopia(texto: string): Copia {
     rotinas: lerRotinas(j.rotinas),
     objetivos: objetivosDoDisco(j.objetivos),
     ...(j.ronda ? { ronda: soOsGostosDa(rondaDoDisco(j.ronda)) } : {}),
+    ...(j.regras ? { regras: regrasDoDisco(j.regras) } : {}),
     desenhos: lista<Desenho>(j.desenhos, (x) => (typeof x.id === 'string' && /^[a-z0-9-]{1,40}$/.test(x.id) && frase(x.nome, 80) && frase(x.pecas, 20_000) ? { id: x.id, nome: x.nome, pecas: x.pecas } : null)),
   };
   const memoria = lerMemoria(typeof j.memoria === 'string' ? j.memoria : '').slice(0, MAX_ITENS);
@@ -119,6 +123,12 @@ export function aplicarCopia(deposito: Deposito, c: Copia, modo: ModoDeVolta, ag
     d.rotinas = lerRotinas(entrar(d.rotinas, rotinas, (a, b) => a.nome.toLowerCase() === b.nome.toLowerCase()));
     d.objetivos = objetivosDoDisco(entrar(d.objetivos, objetivos, (a, b) => a.titulo.toLowerCase() === b.titulo.toLowerCase()));
     d.desenhos = entrar(d.desenhos, c.desenhos);
+    // Uma restrição da pessoa nunca some por causa de um backup, nem trocando tudo: as de agora ficam, e as do arquivo entram.
+    for (const r of c.regras ?? []) {
+      if (d.regras.length >= MAX_REGRAS || d.regras.some((x) => x.id === r.id || (x.tipo === r.tipo && JSON.stringify(x.alvo) === JSON.stringify(r.alvo)))) continue;
+      d.regras.push(deFora && r.tipo === 'pode' ? { ...r, ligada: false } : r);
+      novos++;
+    }
     // De um arquivo de fora ela volta desligada: os assuntos entram em um pedido que roda sozinho.
     if (modo === 'trocar' && c.ronda) d.ronda = { ...d.ronda, ...c.ronda, ...(deFora ? { ligada: false } : {}) };
     if (modo === 'trocar') d.config = juntarConfig(juntarConfig(d.config, gostos(configPadrao())), c.ajustes);

@@ -74,6 +74,25 @@ beforeEach(() => {
 /** A IA da conversa chama a ferramenta, a mão trabalha com `dentro`, e a conversa fecha. */
 const pedir = async (texto: string, ...dentro: typeof passos) => { passos = [usa(['usar_tela', { objetivo: texto }]), ...dentro, dizer('fim')]; await a.falar('1', `me ajuda aqui, ${texto}`); };
 
+describe('as regras da pessoa no mouse e no teclado', () => {
+  const regra = (tipo: 'nunca' | 'pergunte', alvo: object) => deposito.mudar((d) => { d.regras = [{ id: 'r', frase: 'minha regra', tipo, alvo, ligada: true, vezes: 0, criadaEm: '2027-01-01T00:00:00.000Z' }]; });
+  it('nunca mandar: o botão Enviar não é clicado, nem com tudo liberado', async () => {
+    cfg({ autonomo: 'total' }); regra('nunca', { assunto: 'mandar' }); tela.alvos = [alvo('Enviar', 10)];
+    await pedir('clica em Enviar na tela', usa(['clicar', { alvo: 1, o_que: 'enviar' }]), pronto());
+    expect(tela.feito).not.toContain('um Enviar'); expect(perguntas()).toEqual([]);
+  });
+  it('perguntar antes: o cartão aparece mesmo com tudo liberado', async () => {
+    cfg({ autonomo: 'total' }); regra('pergunte', { assunto: 'mandar' }); tela.alvos = [alvo('Enviar', 10)]; respostas = [true];
+    await pedir('clica em Enviar na tela', usa(['clicar', { alvo: 1, o_que: 'enviar' }]), pronto());
+    expect(perguntas()).toMatchObject([{ motivo: expect.stringContaining('minha regra') }]); expect(tela.feito).toContain('um Enviar');
+  });
+  it('nunca usar a tela: a mão nem começa', async () => {
+    cfg({ autonomo: 'total' }); regra('nunca', { assunto: 'tela' });
+    await pedir('clica em Enviar na tela', pronto());
+    expect(tela.feito).toEqual([]); expect(desenho).toEqual([]);
+  });
+});
+
 describe('a mão trabalhando com a IA', () => {
   it('vê a foto e a lista, clica pelo número e termina', async () => {
     tela.alvos = [alvo('Início', 10), alvo('Carrinho', 200)];

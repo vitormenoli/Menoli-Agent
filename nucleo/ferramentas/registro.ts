@@ -10,12 +10,17 @@ import type { Escolha, Pergunta } from '../perguntas';
 import type { Diferenca, MudouTexto } from '../diferenca';
 import { conferirDeFora } from '../conectores/esquema';
 import { validar, type Args, type Esquema, type EsquemaDeFora } from '../esquema';
+import type { Cuidado } from '../cuidado';
 import type { Habilidade } from '../habilidades';
 import type { Fonte } from '../internet';
 import type { Rastro } from '../lembrancas';
 import type { Foto } from '../midia';
 import { limparPontas, normalizar } from '../texto';
 import type { Config, Nivel, Origem, Rotina } from '../tipos';
+
+export interface PedidoDeRegra { cuidado?: Cuidado; sites?: string[]; janela?: string }
+/** `nao`: para tudo e diz por quê. `pergunte`: mostra o cartão, mesmo com tudo liberado. */
+export interface RegraNoMeio { fazer: 'nao' | 'pergunte'; texto: string }
 
 export interface Contexto {
   deposito: Deposito;
@@ -64,6 +69,8 @@ export interface Contexto {
   coladas?(): { imagens: Imagem[]; agora: boolean };
   /** Entrega nesta conversa o relatório de um agente que ela chamou. Falso quando a pessoa já foi para outra. `longe`: a conversa não está na janela. */
   relatar?(t: Readonly<TrabalhoDeAgente>, extra: { externo: boolean; uso?: Uso }): 'aqui' | 'longe' | false;
+  /** A regra da pessoa para um clique ou um endereço no meio do trabalho. Nulo quando nenhuma fala disso. */
+  regra?(p: PedidoDeRegra): RegraNoMeio | null;
   /** Roda os passos de uma rotina neste mesmo pedido. */
   rodar?(r: Rotina): Promise<Resultado>;
   /** Quem recebe um comando que ficou rodando, quando ele acabar. Sem isto, ninguém volta para continuar: agente, modo sem censura ou vezes demais seguidas. */
@@ -149,7 +156,7 @@ export interface Ferramenta {
   /** Uma ação de conector: a IA vê este esquema, que tem listas e objetos. Para executar, tudo chega como um JSON em `dados`. */
   deFora?: EsquemaDeFora;
   /** De qual conector ela veio, e o nome que a pessoa deu a ele. */
-  conector?: { id: string; nome: string };
+  conector?: { id: string; nome: string; /** O que dá para saber da ação: só consulta, apaga ou mexe com dinheiro. */ le?: true; apaga?: true; paga?: true };
   nivel: Nivel;
   /** Piso de segurança: a pessoa pode deixar mais rígido que isto, nunca mais solto. */
   nivelMinimo?: 'confirmar';

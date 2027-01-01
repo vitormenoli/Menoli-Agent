@@ -28,7 +28,7 @@ import type { Deposito } from './deposito';
 import { escolherFerramentas, ferramentaDoPedido, PEGAR, pedidas, pegarFerramentas } from './escolha';
 import type { Args } from './esquema';
 import type { Config } from './tipos';
-import { type AoAcabar, conferirArgs, descrever, ErroFerramenta, type Ferramenta, type Registro, type Resultado } from './ferramentas/registro';
+import { type AoAcabar, conferirArgs, descrever, ErroFerramenta, type Ferramenta, type PedidoDeRegra, type Registro, type RegraNoMeio, type Resultado } from './ferramentas/registro';
 import { contextoDaOpiniao, lerNomes, MAX_OPINIAO, montarComparacao, porNomes, SISTEMA_DA_COMPARACAO, sistemaDaOpiniao, type Opiniao } from './opinioes';
 import { gravando, GRAVACAO_ESQUECIDA_MS, lerMarca } from './gravacao';
 import { querVoltar } from './mini';
@@ -41,6 +41,7 @@ import { somarEntregas, type Entrega } from './entregas';
 import { cobrar, emLinhas, MARCAR_ETAPAS, MAX_ETAPAS, porFazer, type Etapa } from './etapas';
 import { falaDeObjetivo, interpretarObjetivos, objetivosParaIa } from './objetivos';
 import { interpretarRonda } from './ronda';
+import { dentroDaPasta, interpretarRegra, julgar, pastasComRegra, podePular, recusa, regrasParaIa, sitesDe, type Ato, type CercasDasRegras, type Regra } from './regras';
 import { comNotas, escreverNota, horaPorExtenso, novoMomento, semNota, type Momento } from './momento';
 import { interpretarForma } from './formas';
 import { interpretarVarios, type Pedido } from './intencoes';
@@ -86,6 +87,8 @@ export interface Dependencias {
   agente?: { nome(): string; instrucao(): string; passos(): number; memoria(): boolean; /** Trabalhando em uma cópia do projeto, acerta os caminhos antes de conferir. Devolve por que não pode. */ naCopia?(f: Ferramenta, args: Args): string | null };
   /** Roda `f` com esta pasta como a de trabalho, para um caminho sem pasta ser dela. */
   naPasta?<T>(pasta: string, f: () => Promise<T>): Promise<T>;
+  /** O disco, para as regras de pasta. */
+  cercas?: CercasDasRegras;
   /** A pessoa está em outra conversa, e esta continua trabalhando atrás. */
   noFundo?(): boolean;
   /** A janela está fechada, ou a pessoa está em uma conversa ao vivo: nada começa sozinho agora. */
@@ -302,6 +305,8 @@ export class Assistente {
     if (objetivo) return [objetivo];
     const ronda = this.d.registro.obter('ronda') ? interpretarRonda(texto) : null;
     if (ronda) return [ronda];
+    const regra = this.d.registro.obter('regras') ? interpretarRegra(texto, { ferramentas: this.d.registro.todas() }) : null;
+    if (regra) return [regra];
     const pedido = this.d.registro.porFrase(texto) ?? interpretarForma(texto, this.d.deposito.ler().desenhos) ?? this.d.aparelho?.comando(texto, this.agora());
     if (pedido) return [pedido];
     const varios = interpretarVarios(this.d.nuvem ? texto.replace(/\b(como (?:est[aá]|t[aá]|anda|vai)(?: o)?|(?:estado|status|sa[uú]de) do) servidor\b/i, '$1 computador') : texto, this.agora(), this.agora().getTime() < this.falandoAte);
@@ -322,7 +327,7 @@ export class Assistente {
     const ouvindo = () => { if (this.turno === turno) this.d.emitir({ tipo: 'estado', estado: 'ouvindo' }); };
     ouvindo();
     return {
-      sistema: `${instrucoes(deposito.ler(), this.agora())}\n${escreverNota(novoMomento(this.agora(), this.temporaria ? [] : deposito.lembrancas.resumo(), [], []), this.temporaria ? new Set() : deposito.lembrancas.linhas())}\n${AO_VIVO}`,
+      sistema: `${instrucoes(deposito.ler(), this.agora())}\n${escreverNota(novoMomento(this.agora(), [...this.regrasDeAgora(), ...(this.temporaria ? [] : deposito.lembrancas.resumo())], [], []), this.temporaria ? new Set() : deposito.lembrancas.linhas())}\n${AO_VIVO}`,
       // A foto só chega às IAs da conversa escrita: por aqui ela seria tirada à toa.
       ferramentas: registro.paraIa(deposito.ler().config).filter((f) => f.grupo !== 'tela' && f.grupo !== 'conectores' && !f.soImagem && f.nome !== PERGUNTAR).map(descrever),
       sinal: turno.controle.signal,
@@ -516,12 +521,70 @@ export class Assistente {
     return linhas.length ? [{ nome: 'Objetivos em andamento', linhas }] : [];
   }
 
+  /** Só conta: quem confere é o código, antes de cada ação. Sabendo delas, a IA nem propõe o que não pode. */
+  private regrasDeAgora(): ParteDaMemoria[] {
+    const linhas = regrasParaIa(this.d.deposito.ler().regras);
+    return linhas.length ? [{ nome: 'Regras que a pessoa deu (o app confere cada ação)', linhas }] : [];
+  }
+
+  /** A foto que vai junto do pedido não passa por uma ferramenta. Se há regra para ela, não vai. */
+  private regraDaFoto(nome: 'ver_tela' | 'ver_camera'): Regra | undefined {
+    const grupo = 'tela' as const;
+    return julgar(this.d.deposito.ler().regras, { f: this.d.registro.obter(nome) ?? { nome, grupo, soLeitura: true }, args: {} }, this.agora()).find((r) => r.tipo !== 'pode');
+  }
+
+  /** Conta que a regra valeu: a pessoa vê quantas vezes em Configurações. */
+  private valeu(...regras: readonly Regra[]): void {
+    const ids = new Set(regras.map((r) => r.id));
+    if (ids.size) this.d.deposito.mudar((d) => { for (const r of d.regras) if (ids.has(r.id)) { r.vezes++; r.ultimaEm = this.agora().toISOString(); } });
+  }
+
+  /** As regras que valem para esta ação, a mais rígida na frente. */
+  private async regrasDe(f: Ferramenta, args: Args, trabalho = ''): Promise<{ valem: Regra[]; ato: Ato }> {
+    const { regras } = this.d.deposito.ler();
+    const ato: Ato = { f, args, sites: sitesDe(f.nome, args) };
+    if (!regras.length || f.nome === 'regras') return { valem: [], ato };
+    const pastas = pastasComRegra(regras);
+    if (pastas.length) ato.pastas = await this.d.cercas?.tocadas(f.nome, args, pastas, trabalho) ?? [];
+    return { valem: julgar(regras, ato, this.agora()), ato };
+  }
+
+  /** Um clique ou um endereço no meio de usar_tela e usar_navegador. */
+  private regraNoMeio(f: Ferramenta, p: PedidoDeRegra, ia: boolean, passe: ReadonlySet<string>): RegraNoMeio | null {
+    // O cartão que abriu este trabalho já perguntou pelo site. Um clique que manda ou paga pergunta de novo.
+    const r = julgar(this.d.deposito.ler().regras, { f, args: {}, ...p }, this.agora()).find((x) => p.cuidado !== undefined || !passe.has(x.id));
+    if (!r || r.tipo === 'pode') return null;
+    this.valeu(r);
+    return r.tipo === 'nunca' ? { fazer: 'nao', texto: recusa(r, ia) } : { fazer: 'pergunte', texto: `Você pediu para eu perguntar: "${r.frase}".` };
+  }
+
+  /** Cada caminho que a ação abrir passa pelas regras de pasta, mesmo que ela só descubra o caminho no meio. */
+  private comCerca<T>(turno: Turno, nome: string, passe: Set<string>, usar: () => Promise<T>): Promise<T> {
+    const f = this.d.registro.obter(nome);
+    const dePasta = (): Regra[] => this.d.deposito.ler().regras.filter((r) => r.ligada && r.alvo.pasta);
+    if (!this.d.cercas || !f || !dePasta().length) return usar();
+    const valem = (caminho: string): Regra[] => { const l = dePasta(); return julgar(l, { f, args: {}, pastas: pastasComRegra(l).filter((p) => dentroDaPasta(p, caminho)) }, this.agora()).filter((r) => r.tipo !== 'pode' && !passe.has(r.id)); };
+    return this.d.cercas.vigiar({
+      escondido: (caminho) => valem(caminho).length > 0,
+      passar: async (caminho) => {
+        for (const r of valem(caminho)) {
+          this.valeu(r);
+          if (r.tipo === 'nunca') throw new ErroFerramenta(recusa(r, turno.origem === 'ia'));
+          if (!await this.pedirConfirmacao(turno, { titulo: f.titulo, detalhe: caminho, motivo: `Você pediu para eu perguntar: "${r.frase}".` })) throw new ErroFerramenta('Você não deixou abrir esse lugar. Não tente outro caminho.');
+          passe.add(r.id);
+        }
+      },
+    }, usar);
+  }
+
   /** Por que não dá para olhar a tela agora. Só confere, sem perguntar nem fotografar. */
   private async semTela(): Promise<string | null> {
     const f = this.d.registro.obter('ver_tela');
     if (!f) return this.d.remoto ? 'Daqui do celular eu não vejo a tela do PC.' : null;
     const { config } = this.d.deposito.ler();
     if (this.d.registro.nivelDe(f, config) === 'bloqueada') return `"${f.titulo}" está bloqueada nas configurações.`;
+    const regra = this.regraDaFoto('ver_tela');
+    if (regra?.tipo === 'nunca') return recusa(regra, false);
     try { await f.detalhe?.({}, config); return null; } catch (e) {
       if (e instanceof ErroFerramenta) return e.message;
       throw e;
@@ -575,6 +638,11 @@ export class Assistente {
     const v = conferirArgs(f, args);
     if (!v.ok) { this.avisar(f.titulo, v.erro, 'erro'); return false; }
     if (nome === 'rodar_rotina') { await this.rodarRotina(String(v.args.nome)); return true; }
+    // As listas dela, ela muda com o próprio clique. O que mexe fora daqui segue a regra até no botão.
+    if (!['dia', 'memoria', 'ajustes'].includes(f.grupo)) {
+      const { valem: [nunca] } = await this.regrasDe(f, v.args);
+      if (nunca?.tipo === 'nunca') { this.valeu(nunca); this.avisar(f.titulo, recusa(nunca, false), 'erro'); return false; }
+    }
     const separado = this.semCensura;
     try {
       const r = await f.executar(v.args, { deposito: this.d.deposito, agora: this.agora, sinal: new AbortController().signal, origem: 'painel', pedido: '', conversa: this.conversa });
@@ -1098,7 +1166,7 @@ export class Assistente {
     if (turno.controle.signal.aborted) return null;
     const { lembrancas } = this.d.deposito;
     // Sem as ações na nota, a IA só vê a própria fala no turno seguinte e pode achar que não fez nada.
-    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? [] : [...lembrancas.resumo(texto), ...this.objetivosDeAgora()], [...this.jaFeito, ...turno.feito], this.historico);
+    turno.momento = novoMomento(this.agora(), turno.separado || this.temporaria || this.d.agente?.memoria() === false ? this.regrasDeAgora() : [...this.regrasDeAgora(), ...lembrancas.resumo(texto), ...this.objetivosDeAgora()], [...this.jaFeito, ...turno.feito], this.historico);
     if (this.retomada) turno.momento.retomada = horaPorExtenso(new Date(this.retomada));
     const aberta = porFazer(this.etapas).length ? emLinhas(this.etapas) : '';
     if (aberta && !this.historico.some((m) => m.papel === 'usuario' && m.momento?.etapas === aberta)) turno.momento.etapas = aberta;
@@ -1119,7 +1187,7 @@ export class Assistente {
     const atual = conversa.at(-1) as Extract<Mensagem, { papel: 'usuario' }>;
     // Só um pedido de verdade leva foto: rotina e fala que talvez nem fosse com ele, não.
     const levaFoto = !turno.separado && !turno.rotina && !turno.solto && !turno.depois;
-    const daCamera = levaFoto && this.d.cameraAgora ? await this.d.cameraAgora(turno.pedido, turno.controle.signal).catch((e: unknown) => ({ nao: e instanceof ErroFerramenta ? e.message : 'A foto falhou.' })) : null;
+    const daCamera = levaFoto && this.d.cameraAgora && !this.regraDaFoto('ver_camera') ? await this.d.cameraAgora(turno.pedido, turno.controle.signal).catch((e: unknown) => ({ nao: e instanceof ErroFerramenta ? e.message : 'A foto falhou.' })) : null;
     if (turno.controle.signal.aborted) return null;
     if (daCamera && 'nao' in daCamera) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a câmera da pessoa e não deu: ${daCamera.nao})`;
     else if (daCamera) {
@@ -1129,7 +1197,7 @@ export class Assistente {
       fila.length = 1;
     }
     // "O que é isso aqui na minha mão?" é da câmera: a tela só vai junto se a pessoa falar dela.
-    if (levaFoto && this.d.telaAgora && (!daCamera || /\b(?:telas?|monitor)\b/.test(normalizar(turno.pedido)))) {
+    if (levaFoto && this.d.telaAgora && !this.regraDaFoto('ver_tela') && (!daCamera || /\b(?:telas?|monitor)\b/.test(normalizar(turno.pedido)))) {
       const veio = await this.d.telaAgora(turno.pedido).catch((e: unknown) => { this.avisar('Não vi a tela', e instanceof ErroFerramenta ? e.message : 'A foto falhou.', 'info'); return null; });
       if (turno.controle.signal.aborted) return null;
       if (veio && 'nao' in veio) atual.texto = `${atual.texto}\n\n(O app tentou te mostrar a tela da pessoa e não deu: ${veio.nao})`;
@@ -1430,12 +1498,13 @@ export class Assistente {
 
   /** Um caminho sem pasta é o da pasta de trabalho do pedido, do cartão até a ação. */
   private usar(turno: Turno, nome: string, cru: unknown): ReturnType<Assistente['conferirEUsar']> {
-    const usar = (): ReturnType<Assistente['conferirEUsar']> => this.conferirEUsar(turno, nome, cru);
+    const passe = new Set<string>();
+    const usar = (): ReturnType<Assistente['conferirEUsar']> => this.comCerca(turno, nome, passe, () => this.conferirEUsar(turno, nome, cru, passe));
     return turno.pasta && this.d.naPasta ? this.d.naPasta(turno.pasta, usar) : usar();
   }
 
   /** Único caminho para uma ferramenta rodar a pedido de voz ou da IA: valida, confere a permissão e registra. */
-  private async conferirEUsar(turno: Turno, nome: string, cru: unknown): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
+  private async conferirEUsar(turno: Turno, nome: string, cru: unknown, /** As regras de perguntar que o cartão desta ação já cobre. */ passe: Set<string>): Promise<{ texto: string; erro: boolean; paraIa?: string; fala?: string; externo?: boolean; codigo?: number; consulta?: boolean; imagens?: Imagem[]; legenda?: string; uso?: Uso }> {
     // Sem o histórico em disco, como no celular e na demonstração, ele conta o que criou.
     if (nome === 'ver_acoes' && !this.d.registro.obter(nome)) { nome = 'ver_criados'; cru = {}; }
     const f = this.d.registro.obter(nome);
@@ -1480,6 +1549,16 @@ export class Assistente {
       this.registrar(f, { texto: 'Bloqueada nas configurações' }, turno.origem, 'negada', turno.separado, turno.id);
       return { texto: `"${f.titulo}" está bloqueada nas configurações.`, erro: true };
     }
+    const { valem, ato } = await this.regrasDe(f, v.args, turno.pasta);
+    if (valem[0]?.tipo === 'nunca') {
+      this.valeu(valem[0]);
+      this.registrar(f, { texto: `Parou na sua regra: "${valem[0].frase}"` }, turno.origem, 'negada', turno.separado, turno.id);
+      return { texto: recusa(valem[0], turno.origem === 'ia'), erro: true };
+    }
+    const porRegra = valem.filter((r) => r.tipo === 'pergunte');
+    for (const r of porRegra) passe.add(r.id);
+    // Só a pergunta comum, e só onde a pessoa não pediu o cartão nas permissões. O que apaga, paga, instala ou tem piso continua perguntando.
+    const pula = valem[0]?.tipo === 'pode' && nivel === 'confirmar' && !f.nivelMinimo && !turno.separado && config.niveis[f.nome] !== 'confirmar' && podePular(ato) ? valem[0] : null;
     const tudo = tudoLiberado(config);
     const total = acessoTotal(config) && !turno.separado && !turno.semTotal;
     if (f.semExterno && turno.origem === 'ia' && this.temExterno && !tudo) {
@@ -1496,6 +1575,8 @@ export class Assistente {
     const pedida = !turno.separado && f.liberada?.(v.args, config, quando) === true;
     // Se a pessoa mudou uma ferramenta livre para perguntar, ela quer ver o cartão sempre.
     if (nivel === 'confirmar' && (solta || (pedida && f.nivel === 'confirmar'))) nivel = 'livre';
+    if (pula && nivel === 'confirmar') { nivel = 'livre'; this.valeu(pula); }
+    if (porRegra.length) { nivel = 'confirmar'; this.valeu(...porRegra); }
     const suspeita = externo && !f.soLeitura && !solta && !pedida;
     const muita = solta && !livre && !f.soLeitura && turno.sozinho > 0 && turno.sozinho % FOLEGO === 0;
     // O terminal já mostra o comando inteiro em todo cartão.
@@ -1506,6 +1587,7 @@ export class Assistente {
     try {
       exigencia = total ? (await f.freio?.(v.args, config)) ?? null : (await f.exigeSempre?.(v.args, config, quando)) ?? (livre ? null : await f.exige?.(v.args, config, quando)) ?? (muita ? `Já fiz ${turno.sozinho} mudanças neste pedido sem perguntar. Posso continuar?` : null);
       if (sigilo && !total) exigencia = `Isto manda para fora do PC algo que parece ser ${sigilo}. Você não escreveu isso neste pedido, então confira antes.${exigencia ? ` ${exigencia}` : ''}`;
+      if (porRegra[0]) exigencia = `Você pediu para eu perguntar: "${porRegra[0].frase}".${exigencia ? ` ${exigencia}` : ''}`;
       if (nivel === 'confirmar' || suspeita || exigencia || extra) detalhe = extra?.detalhe ?? (await f.detalhe?.(v.args, config, quando)) ?? Object.values(v.args).join(' · ');
     } catch (e) {
       if (!(e instanceof ErroFerramenta)) console.error('[detalhe]', f.nome, semConversa(e));
@@ -1513,10 +1595,10 @@ export class Assistente {
     }
     // De longe não há tela para ler o que está sendo liberado, e no modo sem censura tudo pergunta.
     const ia = turno.origem === 'ia' && !turno.separado && !this.d.remoto ? turno.fila?.[0] : undefined;
-    const umaVez = ia && !extra && (nivel === 'confirmar' || suspeita || exigencia) ? await f.deUmaVez?.(v.args, config, turno.pasta).catch(() => null) : null;
+    const umaVez = ia && !extra && !porRegra.length && (nivel === 'confirmar' || suspeita || exigencia) ? await f.deUmaVez?.(v.args, config, turno.pasta).catch(() => null) : null;
     const oferta = umaVez && !sigilo && (!exigencia || umaVez.comAviso) ? umaVez.oferta : null;
     const jaPode = umaVez && !sigilo && (!exigencia || umaVez.comAviso) && this.liberadas.some((x) => x.ia === ia && x.conversa === this.conversa && umaVez.cabe(x.chave));
-    if (!jaPode && !await this.aprovadoNoProjeto(turno, f, v.args, config) && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
+    if (!jaPode && (porRegra.length || !await this.aprovadoNoProjeto(turno, f, v.args, config)) && (nivel === 'confirmar' || suspeita || exigencia || extra)) {
       if (turno.controle.signal.aborted) return { texto: 'Cancelado.', erro: true };
       const cartao = `${f.nome}|${JSON.stringify(v.args)}`;
       if (turno.origem === 'ia' && (turno.negadas.includes(cartao) || turno.negadas.length >= CHEGA_DE_NAO)) return { texto: 'A pessoa já disse não neste pedido, então nem perguntei de novo. Não tente outro caminho para a mesma coisa: diga em uma frase o que ficou sem fazer.', erro: true };
@@ -1551,6 +1633,7 @@ export class Assistente {
         interromper: (texto) => { if (this.turno === turno) this.interromper(texto); },
         ...(turno.origem === 'ia' && this.temQuemResponda(turno) ? { escolher: (p: Pergunta) => this.perguntarComOpcoes(turno, p) } : {}),
         coladas: () => this.coladas(turno),
+        regra: (p) => this.regraNoMeio(f, p, turno.origem === 'ia', passe),
         // O que está na tela veio de fora, então vale a trava de quem já leu algo de fora.
         chamar: (n, args) => { this.temExterno = true; return this.usar({ ...turno, origem: 'ia' }, n, args); },
         ...(this.d.agente || turno.separado || turno.rotina || this.seguidas >= MAX_SEGUIDAS ? {} : { aoAcabar: (c) => (conversa === this.conversa && !this.saiu && !this.d.noFundo?.() ? this.comandoAcabou(c, { pedido: turno.pedido, perto: this.veioDePerto(turno, f, v.args) }) : false) }),

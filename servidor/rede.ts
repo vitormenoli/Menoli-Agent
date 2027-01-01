@@ -36,7 +36,7 @@ export function ipPublico(ip: string): boolean {
 const FECHADO = 'Esse endereço fica neste PC ou em uma rede particular, então eu não abro.';
 
 /** Trocados nos testes, para falar com um servidor daqui. */
-export interface OpcoesDeRede { publico?: (ip: string) => boolean; resolver?: typeof resolverNome; porta?: (p: string) => boolean; prazoMs?: number }
+export interface OpcoesDeRede { publico?: (ip: string) => boolean; resolver?: typeof resolverNome; porta?: (p: string) => boolean; prazoMs?: number; /** Lança quando não pode entrar neste site. Vale para cada desvio. */ entrar?: (endereco: string) => void }
 
 /** Um GET sem cookie e sem nada da pessoa. O IP é conferido ao resolver o nome e de novo na conexão feita, em cada desvio. */
 export async function baixar(url: string, sinal: AbortSignal, o: OpcoesDeRede = {}): Promise<Baixado> {
@@ -70,6 +70,7 @@ export async function baixar(url: string, sinal: AbortSignal, o: OpcoesDeRede = 
       if (!portaOk(u.port)) throw new ErroFerramenta('Eu só abro páginas nas portas comuns da internet.');
       if (/(?:^|\.)(?:localhost|local|internal|lan|home|intranet)\.?$/i.test(u.hostname) || (isIP(u.hostname.replace(/^\[|\]$/g, '')) && !publico(u.hostname))) throw new ErroFerramenta(FECHADO);
       u.hash = '';
+      o.entrar?.(u.href);
       const r = await pedir(u);
       r.on('error', () => undefined);
       const status = r.statusCode ?? 0;

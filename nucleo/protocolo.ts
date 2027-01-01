@@ -6,6 +6,7 @@ import type { Achado } from './atalhos';
 import type { EstadoDasTeclas } from './teclas';
 import type { Agente, TrabalhoDeAgente } from './agentes';
 import type { Objetivo } from './objetivos';
+import type { Regra, TipoDeRegra } from './regras';
 import type { Ronda } from './ronda';
 import type { ConversaDeFundo } from './palco';
 import type { EstadoDoAndamento } from './andamento';
@@ -82,6 +83,8 @@ export interface EsteCelular {
   mao: 'ligada' | 'desligada' | 'nao_existe' | 'antigo';
 }
 
+export interface RegraNaTela extends Pick<Regra, 'id' | 'frase' | 'tipo' | 'ligada' | 'vezes'> { /** O que o código entendeu. */ diz: string }
+
 export interface Retrato {
   versao: string;
   /** Saiu uma versão nova dele, e a pessoa ainda não dispensou o aviso. */
@@ -125,6 +128,8 @@ export interface Retrato {
   /** Corte de silêncios que está rodando agora. `feito` vai de 0 a 1. */
   corte: { nome: string; feito: number } | null;
   rotinas: Rotina[];
+  /** As regras da pessoa, com o que o código entendeu de cada uma. */
+  regras: RegraNaTela[];
   /** As páginas da internet que ele olha de tempos em tempos. Só onde o servidor faz isso. */
   vigiadas?: PaginaNaTela[];
   habilidades: HabilidadesNaTela;
@@ -326,6 +331,8 @@ export type DoCliente =
   | { tipo: 'projeto'; fazer: 'apagar' | 'entrar' | 'levar'; id: string }
   | { tipo: 'projeto'; fazer: 'sair' }
   | { tipo: 'projeto'; fazer: 'olhar'; pasta: string }
+  | { tipo: 'regra'; fazer: 'entender' | 'salvar'; frase: string }
+  | { tipo: 'regra'; fazer: 'ligar' | 'desligar' | 'apagar'; id: string }
   | { tipo: 'agente'; fazer: 'salvar'; id?: string; agente: unknown }
   | { tipo: 'agente'; fazer: 'apagar' | 'parar'; id: string }
   | { tipo: 'agente'; fazer: 'mandar'; id: string; pedido: string }
@@ -412,6 +419,10 @@ export type DoServidor =
   | { tipo: 'habilidade'; id: string; texto: string }
   | { tipo: 'lembrancas'; busca: string; itens: Lembranca[] }
   | { tipo: 'copia'; nome: string; conteudo: string }
+  /** O que o código entendeu de uma frase, antes de salvar. Sem `diz`, não deu para virar regra. */
+  | { tipo: 'regra_entendida'; frase: string; diz: string; regra?: TipoDeRegra; /** Por que a pasta não serve, por exemplo. */ motivo?: string }
+  /** Abre "Suas regras" com esta frase no campo. */
+  | { tipo: 'mostrar_regras'; frase: string }
   | { tipo: 'mostrar'; aba: 'voz' | 'memoria' | 'celular' | 'habilidades' | 'equipe' | 'onde' }
   | { tipo: 'iniciar_sozinho'; ligar: boolean }
   | { tipo: 'mini'; pedido: PedidoDaMini }

@@ -167,6 +167,7 @@ export interface PartesDosAgentes {
   nomeProvedor(id: string): string;
   nomesPrivados?: readonly string[];
   naPasta?: Dependencias['naPasta'];
+  cercas?: Dependencias['cercas'];
   agora?: () => Date;
   /** Leva o cartão de permissão até a tela. */
   emitir(m: DoServidor): void;
@@ -294,7 +295,7 @@ export class Agentes {
       deposito, registro: new RegistroDoAgente(this.p.registro, () => agente()?.grupos ?? [], { extras: this.p.extras?.(id) ?? [], troca: this.p.troca && ((f) => this.p.troca!(f)) }),
       agente: { nome: () => agente()?.nome ?? '', instrucao: () => { const a = agente(); return a ? instrucaoDoAgente(a, c.pasta, c.copia) : ''; }, passos: () => (acessoTotal(deposito.ler().config) ? PASSOS_TOTAL : PASSOS), memoria: () => agente()?.grupos.includes('memoria') === true, naCopia: (f, args) => (c.copia ? ficarNaCopia(f, args, c.copia) : null) },
       provedor: (p) => this.p.provedor(p, deposito.ler().config), nomeProvedor: (p) => this.p.nomeProvedor(p),
-      ...(this.p.nomesPrivados ? { nomesPrivados: this.p.nomesPrivados } : {}), ...(this.p.naPasta ? { naPasta: this.p.naPasta } : {}), ...(this.p.agora ? { agora: this.p.agora } : {}),
+      ...(this.p.nomesPrivados ? { nomesPrivados: this.p.nomesPrivados } : {}), ...(this.p.naPasta ? { naPasta: this.p.naPasta } : {}), ...(this.p.cercas ? { cercas: this.p.cercas } : {}), ...(this.p.agora ? { agora: this.p.agora } : {}),
       prazoConfirmacaoMs: PRAZO_DO_CARTAO_MS, emitir: (m) => this.ouvir(c, m),
     }) };
     this.conversas.set(id, c);

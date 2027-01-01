@@ -4,11 +4,12 @@ import { SITES } from '../intencoes';
 import { enderecosNoTexto, mesmoEndereco } from '../internet';
 import { ErroDaMao, type MexedorDoNavegador } from '../maozinha';
 import { daCasaDaPessoa, enderecoEscrito, pesquisaNoSite } from '../navegador';
+import { dominio } from '../regras';
 import { normalizar } from '../texto';
 import type { Config } from '../tipos';
 import { Operador, pediuMaozinha, type Mostrador, type Trabalho } from '../usarTela';
 import { ENDERECO_ADIVINHADO, ENDERECO_ESTRANHO, soOSite } from './pc';
-import { ErroFerramenta, type Ferramenta } from './registro';
+import { ErroFerramenta, type Ferramenta, type RegraNoMeio } from './registro';
 import { semOlhos } from './tela';
 
 export interface FontesDoNavegador {
@@ -76,6 +77,9 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
       /** O que já apareceu como link neste trabalho: abrir é o mesmo que clicar. */
       const vistos = new Set<string>();
       const negados = new Set<string>();
+      /** Os sites que a pessoa deixou abrir agora, por uma regra de perguntar. */
+      const deixados = new Set<string>();
+      const doSite = (e: string): RegraNoMeio | null => { const s = dominio(e); return s && !deixados.has(s) ? ctx.regra?.({ sites: [s] }) ?? null : null; };
       let casa = '', leu = ctx.externo === true;
       const olheiro: MexedorDoNavegador = {
         ...mexedor,
@@ -90,7 +94,15 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
       const abrir = async (oQue: string, outraAba = false): Promise<{ texto: string; erro: boolean }> => {
         const nome = normalizar(oQue).trim();
         const url = Object.hasOwn(SITES, nome) ? SITES[nome]! : enderecoEscrito(oQue);
+        const daPesquisa = url ? null : doSite(pesquisaNoSite(oQue));
+        if (daPesquisa) return { texto: daPesquisa.texto, erro: true };
         if (!url) { await mexedor.ir(pesquisaNoSite(oQue), outraAba); return { texto: 'Pesquisado.', erro: false }; }
+        const regra = doSite(url);
+        if (regra?.fazer === 'nao') return { texto: regra.texto, erro: true };
+        if (regra) {
+          if (negados.has(url) || !await perguntar({ titulo: 'Abrir este endereço', detalhe: url, motivo: regra.texto, botao: 'Abrir' })) { negados.add(url); return { texto: 'A pessoa não deixou abrir esse endereço. Não tente ele de novo.', erro: true }; }
+          deixados.add(dominio(url));
+        }
         const alvo = mesmoEndereco(url);
         const dito = Object.values(SITES).includes(url) || (alvo !== null && (vistos.has(alvo) || enderecosNoTexto(ctx.pedido).some((e) => mesmoEndereco(e) === alvo))) || soOSite(url, ctx.pedido) || falouDaCasa(url, ctx.pedido) || (casa !== '' && CASA(url) === casa);
         const direto = dito || ctx.total === true || (tudo && !daCasaDaPessoa(new URL(url).hostname) && (!leu || soACasa(url)));
@@ -110,7 +122,7 @@ export function ferramentasDoNavegador(f: FontesDoNavegador): Ferramenta[] {
           if (r.erro) throw new ErroFerramenta(r.texto.replace('A pessoa não deixou abrir esse endereço. Não tente ele de novo.', 'Tudo bem, não abri.'));
         }
         const fim = await new Operador({
-          objetivo, pedido: ctx.pedido, nome: config.nome, tudo, total: ctx.total === true, mexedor: semOlhos(config) ? { ...olheiro, olhar: (m) => olheiro.olhar(m, false) } : olheiro, navegador: olheiro, mostrar, sinal: ctx.sinal, naoPode: (j) => f.naoPode(j),
+          objetivo, pedido: ctx.pedido, nome: config.nome, tudo, total: ctx.total === true, mexedor: semOlhos(config) ? { ...olheiro, olhar: (m) => olheiro.olhar(m, false) } : olheiro, navegador: olheiro, mostrar, sinal: ctx.sinal, naoPode: (j) => f.naoPode(j) ?? (j[0]?.programa.includes('.') ? doSite(j[0].programa)?.texto ?? null : null), ...(ctx.regra ? { regra: ctx.regra } : {}),
           ...(ctx.pensar ? { pensar: ctx.pensar } : {}), perguntar, abrir, contar: (t) => ctx.contar?.(t), dormir: (ms) => f.dormir(ms, ctx.sinal), agora: () => ctx.agora().getTime(),
         }).trabalhar();
         return { texto: fim.conseguiu ? fim.texto : `Não terminei. ${fim.texto}`, externo: true, uso: fim.uso, resumo: `${objetivo.slice(0, 90)} (${fim.acoes} ${fim.acoes === 1 ? 'ação' : 'ações'})` };

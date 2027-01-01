@@ -18,6 +18,7 @@ import { Andamento, mexerNoQuadro, quadro } from '../../nucleo/andamento';
 import { ferramentaDeAcompanhar } from '../../nucleo/ferramentas/acompanhar';
 import { ferramentasDeObjetivos } from '../../nucleo/ferramentas/objetivos';
 import { objetivosParaTela } from '../../nucleo/objetivos';
+import { ferramentasDasRegras, mexerNasRegras, regrasNaTela } from '../../nucleo/ferramentas/regras';
 import { ferramentaDeEtapas } from '../../nucleo/ferramentas/etapas';
 import { ferramentaDePerguntas } from '../../nucleo/ferramentas/perguntas';
 import { ferramentasDeHabilidades, mexerNasHabilidades } from '../../nucleo/ferramentas/habilidades';
@@ -146,6 +147,7 @@ export class AplicativoDoCelular {
       ...ferramentasDoDia(), ...ferramentasDeMemoria(), ...ferramentasDeConversas(this.conversas, (busca) => this.emitir({ tipo: 'mostrar_conversas', busca })), ...ferramentasDosProjetos({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar_conversas', busca: '' }) }), ...ferramentasDeCopia(this.copias), ...ferramentasDeForma(), ferramentaDeOpiniao,
       ferramentaDeAcompanhar({ tarefas: () => this.tarefas().filter((t) => t.id !== this.assistente.pedidoDeAgora?.id), mostrar: (ver) => this.emitir({ tipo: 'acompanhar', ver }), navegador: () => false }),
       ...ferramentasDeObjetivos({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', mostrar: () => this.emitir({ tipo: 'acompanhar', ver: 'objetivos' }) }),
+      ...ferramentasDasRegras({ deposito, ferramentas: () => this.registro.todas(), mostrar: (frase = '') => this.emitir({ tipo: 'mostrar_regras', frase }) }),
       ferramentaDeEtapas(), ferramentaDePerguntas(), ...ferramentasDeHabilidades({ deposito, mostrar: () => this.emitir({ tipo: 'mostrar', aba: 'habilidades' }) }),
       ...ferramentasDeRotinas({ deposito, comIa: () => this.cfg.cerebro !== 'comandos', comando: (t) => this.assistente.comando(t) }),
       ...ferramentasDeConsulta({ ligada: () => this.cfg.internet, pegar: (url, sinal) => pedirJson(this.buscar(), url, sinal, { headers: { 'user-agent': QUEM_PEDE } }) }),
@@ -331,6 +333,7 @@ export class AplicativoDoCelular {
       case 'projeto':
         if (m.fazer === 'entrar' || m.fazer === 'levar') this.pc.conversar(false);
         return mexerNosProjetos({ deposito, assistente: this.assistente, responder: (r) => this.emitir(r), emitir: (r) => this.emitir(r) }, m, new Date());
+      case 'regra': { const r = await mexerNasRegras({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }, m, new Date()); if (r) this.emitir(r); return this.mandar(); }
       case 'conversas': case 'conversa':
         // As conversas guardadas são as daqui: abrir uma delas é voltar a falar com o celular.
         if (m.tipo === 'conversa' && m.fazer === 'abrir') this.pc.conversar(false);
@@ -441,7 +444,7 @@ export class AplicativoDoCelular {
     const semModelo = { instaladas: false, pasta: '', etapa: 'parado' as const, feito: 0, total: 0, parcial: 0 };
     const chaves = this.buscadores();
     return {
-      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
+      versao: app, ...(this.versoes.estado() ? { versaoNova: this.versoes.estado()! } : {}), demonstracao: false, aparelho, ...d, regras: regrasNaTela({ deposito: this.l.deposito, ferramentas: () => this.registro.todas() }), atividades: d.atividades.slice(0, 60), gravacao: null, copias: this.copias.lista,
       memoria: structuredClone(resumirMemoria(this.l.deposito.lembrancas.todas())), habilidades: paraTela(d.habilidades, this.assistente.emUso), limites: this.limites.lista(), teclas: null, provedores: this.provedores(),
       ferramentas: this.registro.todas().map((f) => ({ nome: f.nome, titulo: f.titulo, descricao: f.descricao, grupo: f.grupo, nivel: this.registro.nivelDe(f, d.config), piso: f.nivelMinimo ?? 'livre' })),
       busca: { quem: chaves[0] ?? 'wikipedia', chaves },

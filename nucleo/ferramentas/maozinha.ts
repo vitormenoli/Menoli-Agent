@@ -70,7 +70,7 @@ export function ferramentasDaMaozinha(f: FontesDaMaozinha): Ferramenta[] {
       const fim = await new Operador({
         objetivo, pedido: ctx.pedido, nome: config.nome, tudo: tudoLiberado(config), total: ctx.total === true, mexedor: f.mexedor(), mostrar: f.mostrar(ctx.interromper), ...(f.celular ? { celular: true as const } : {}), sinal: ctx.sinal, naoPode: (janelas) => f.naoPode(janelas),
         ...(ctx.pensar && !semOlhos(config) ? { pensar: ctx.pensar } : {}),
-        perguntar: (p) => ctx.perguntar!(p), abrir: (o) => abrir(o, ctx.chamar!), contar: (t) => ctx.contar?.(t),
+        perguntar: (p) => ctx.perguntar!(p), ...(ctx.regra ? { regra: ctx.regra } : {}), abrir: (o) => abrir(o, ctx.chamar!), contar: (t) => ctx.contar?.(t),
         dormir: (ms) => f.dormir(ms, ctx.sinal), agora: () => ctx.agora().getTime(),
       }).trabalhar();
       return { texto: fim.conseguiu ? fim.texto : `Não terminei. ${fim.texto}`, externo: true, uso: fim.uso, resumo: `${objetivo.slice(0, 90)} (${fim.acoes} ${fim.acoes === 1 ? 'ação' : 'ações'})` };

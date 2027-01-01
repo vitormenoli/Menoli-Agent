@@ -16,6 +16,8 @@ interface Fontes {
   parar(texto: string): void;
   lembrar(): void;
   cor(): string;
+  /** Os sites em que a IA não entra, por uma regra da pessoa. */
+  proibidos?(): string[];
   /** O resumo mudou: todas as telas precisam saber. */
   mudou?(): void;
   prazoMs?: number;
@@ -195,7 +197,7 @@ export class NavegadorDoPc implements FontesDoNavegador {
         this.trabalhando = true;
         this.mexeram = false;
         this.o.mudou?.();
-        try { await this.pedir('comecar', { nome: this.o.cfg().nome, cor: this.o.cor() }); } catch {
+        try { await this.pedir('comecar', { nome: this.o.cfg().nome, cor: this.o.cor(), proibidos: this.o.proibidos?.() ?? [] }); } catch {
           this.trabalhando = false;
           throw new ErroFerramenta('Não consegui abrir o meu navegador, então não mexi em nada.');
         }

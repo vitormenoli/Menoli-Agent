@@ -182,6 +182,23 @@ describe('a conversa pelo terminal', () => {
     c.ws.close(); outro.ws.close();
   }, 30_000);
 
+  it('uma regra "nunca" vale no terminal, e soltar uma não dá por aqui', async () => {
+    const c = await entrar();
+    c.mandar({ tipo: 'falar', id: 'r1', texto: 'nunca rode comandos no terminal' });
+    await esperar(() => expect(c.chegou.some((m) => m.tipo === 'resposta' && m.id === 'r1')).toBe(true));
+    expect(deposito.ler().regras).toMatchObject([{ tipo: 'nunca', ligada: true }]);
+    const cartoes = c.chegou.filter((m) => m.tipo === 'confirmacao').length;
+    c.mandar({ tipo: 'falar', id: 'r2', texto: 'roda o comando echo oi' });
+    await esperar(() => { const r = c.chegou.find((m) => m.tipo === 'resposta' && m.id === 'r2'); expect(r?.tipo === 'resposta' && r.texto).toContain('nunca rode comandos no terminal'); });
+    expect(c.chegou.filter((m) => m.tipo === 'confirmacao')).toHaveLength(cartoes);
+    c.mandar({ tipo: 'regra', fazer: 'apagar', id: deposito.ler().regras[0]!.id } as never);
+    c.mandar({ tipo: 'agentes' });
+    await new Promise((ok) => setTimeout(ok, 200));
+    expect(deposito.ler().regras).toHaveLength(1);
+    deposito.mudar((d) => { d.regras = []; });
+    c.ws.close();
+  }, 30_000);
+
   it('conta quais arquivos o pedido mudou, e mostra linha por linha quando a pessoa pede', async () => {
     const arquivo = join(realpathSync.native(trabalho), 'conta.ts');
     writeFileSync(arquivo, 'um\ndois\n');

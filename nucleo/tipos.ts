@@ -9,6 +9,7 @@ import type { ConfigMao } from './mao';
 import type { ConfigTeleprompter } from './teleprompter';
 import type { Jeito } from './personalidades';
 import type { Objetivo } from './objetivos';
+import type { Regra } from './regras';
 import type { Ronda } from './ronda';
 import type { Projeto } from './projetos';
 import type { Rigor } from './dono';
@@ -278,6 +279,8 @@ export interface Dados {
   objetivos: Objetivo[];
   /** A olhada geral que ele dá sozinho algumas vezes por dia. */
   ronda: Ronda;
+  /** O que a pessoa disse uma vez e vale para sempre. O código confere antes de cada ação. */
+  regras: Regra[];
   atividades: Atividade[];
   /** Dia da última sugestão de um vídeo do criador. */
   criadorCitadoEm?: string;

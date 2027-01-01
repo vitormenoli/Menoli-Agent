@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { LUVA } from '../nucleo/desenhoDaMao';
 import type { Clique, PaginaVista, Recusa, Vista } from '../nucleo/maozinha';
 import { barrado, lerMexida, NAVEGADOR_FECHADO, paraOnde, PORTA_DO_CELULAR, type EstadoDoNavegador, type NavegadorAoVivo } from '../nucleo/navegador';
+import { noSite } from '../nucleo/regras';
 import { porDentro, type PontoDeDentro, type VistaDeDentro } from '../nucleo/porDentro';
 import { Espelho } from './espelho';
 import { JANELINHAS } from './janelinhas';
@@ -73,6 +74,8 @@ export class Navegador {
   private ativa = 0;
   private serie = 0;
   private usando: string | null = null;
+  /** Os sites que uma regra da pessoa fechou para a IA. A própria pessoa entra onde quiser. */
+  private proibidos: string[] = [];
   private cor = '#77dd77';
   /** A janela grande está na frente, com uma pergunta. */
   private cedeu = false;
@@ -120,7 +123,10 @@ export class Navegador {
       }
       const nao = barrado(d.url, de, this.portas);
       if (nao && principal && aba) aba.erro = nao === 'porta' ? 'Esse endereço é do próprio Menoli, e nenhuma página abre ele.' : 'Esse site tentou abrir um endereço de dentro da sua rede, e eu não deixei.';
-      responder({ cancel: nao !== null });
+      // Um desvio ou um clique também não leva a IA a um site que a pessoa fechou.
+      const fechado = principal && aba && this.usando && nao === null && this.proibidos.some((s) => noSite(s, d.url));
+      if (fechado) aba.erro = 'Uma regra sua não me deixa entrar nesse site.';
+      responder({ cancel: nao !== null || Boolean(fechado) });
     });
     this.s.on('will-download', (e, item, w) => {
       if (!this.porCausaDela()) return;
@@ -156,7 +162,7 @@ export class Navegador {
       case 'mostrar': await this.abrir(true); return null;
       case 'fechar': this.fechar(); return null;
       case 'limpar': this.fechar(); await this.s.clearStorageData(); await this.s.clearCache(); await this.s.clearAuthCache(); return null;
-      case 'comecar': return this.comecar(String(p.nome).slice(0, 40), String(p.cor ?? ''));
+      case 'comecar': return this.comecar(String(p.nome).slice(0, 40), String(p.cor ?? ''), Array.isArray(p.proibidos) ? p.proibidos.map(String) : []);
       case 'fim': return this.acabar();
       case 'mao': return this.mao(p);
       case 'pergunta': this.revezar(p.sim === true); return null;
@@ -197,7 +203,8 @@ export class Navegador {
     return { id: this.idDe(a), pid: a.id * 100_000 + a.pagina, programa, titulo: (this.vazia(a) ? 'Nova aba' : a.w.getTitle() || 'Sem título').slice(0, 300), protegida: false, eu: false, area: { x: 0, y: 0, l: b.width, a: b.height } };
   }
 
-  private async comecar(nome: string, cor: string): Promise<null> {
+  private async comecar(nome: string, cor: string, proibidos: string[]): Promise<null> {
+    this.proibidos = proibidos;
     if (/^#[0-9a-f]{6}$/i.test(cor)) this.cor = cor;
     this.usando = nome || 'Menoli';
     try {

@@ -143,6 +143,28 @@ beforeEach(() => {
 const pedir = async (texto: string, ...dentro: typeof passos) => { passos = dentro; await a.falar('1', texto); await new Promise((ok) => setTimeout(ok, 5)); };
 const LOJA = 'no seu navegador, entra em loja.com e vê as ofertas';
 
+describe('as regras da pessoa no navegador dele', () => {
+  const regra = (tipo: 'nunca' | 'pergunte', alvo: object, frase = 'minha regra') => deposito.mudar((d) => { d.regras.push({ id: frase, frase, tipo, alvo, ligada: true, vezes: 0, criadaEm: '2027-01-01T00:00:00.000Z' }); });
+  it('não entra no site fechado, nem com tudo liberado', async () => {
+    cfg({ autonomo: 'total' }); regra('nunca', { site: 'loja.com' }, 'nunca entre no site loja.com');
+    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), pronto('não deu', false));
+    expect(maos()).toEqual([]); expect(perguntas()).toEqual([]); expect(deposito.ler().regras[0]!.vezes).toBeGreaterThan(0);
+  });
+  it('com pergunte, um cartão abre o site; o não fecha', async () => {
+    for (const sim of [true, false]) {
+      deposito.mudar((d) => { d.regras = []; }); cfg({ autonomo: 'total' }); regra('pergunte', { site: 'loja.com' }); feito = []; saidas = []; respostas = [sim];
+      await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), pronto());
+      expect(perguntas()).toHaveLength(1); expect(maos()).toEqual(sim ? ['ir https://loja.com/'] : []);
+    }
+  });
+  it('para quando um clique leva ao site fechado', async () => {
+    regra('nunca', { site: 'outra.com' }); paginas['https://outra.com/'] = { titulo: 'Outra', alvos: [alvo('Botão', 10)] };
+    aoClicar = () => { abas = ['https://outra.com/']; };
+    await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['clicar', { alvo: 3, o_que: 'ver o carrinho' }]), usa(['clicar', { alvo: 1, o_que: 'seguir' }]), pronto());
+    expect(maos()).not.toContain('clicar Botão');
+  });
+});
+
 describe('o navegador trabalhando com a IA', () => {
   it('entra no site que a pessoa disse, mexe, e a resposta vem com o que ela pediu', async () => {
     await pedir(LOJA, usa(['abrir', { o_que: 'loja.com' }]), usa(['escrever', { alvo: 1, texto: 'teclado', enter: true }], ['escolher', { alvo: 2, opcao: 'Azul' }], ['clicar', { alvo: 3, o_que: 'ver o carrinho' }]), pronto('O teclado azul custa R$ 89.'));
