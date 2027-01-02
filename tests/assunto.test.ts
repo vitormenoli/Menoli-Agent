@@ -107,6 +107,8 @@ describe('PDF feito para travar', () => {
     ['objetos sem fim', () => Buffer.from('1 0 obj '.repeat(900_000))],
     ['mapa de letras sem fim', () => Buffer.concat([Buffer.from('1 0 obj<</Type/Page/Resources<</Font<</F1 2 0 R>>>>/Contents 4 0 R>>endobj 2 0 obj<</Type/Font/ToUnicode 3 0 R>>endobj '), fluxo(3, '', 'beginbfchar '.repeat(200_000) + 'beginbfrange ' + '<0000> <ffff> <0041> '.repeat(150_000) + 'endbfrange'), fluxo(4, '', '/F1 1 Tf <0001> Tj')])],
     ['espaços sem fim', () => Buffer.from(`1 0 obj<</Type/Page/Contents 2 0 R>>endobj 2 0 obj<</Filter${' '.repeat(190_000)}>>stream x endstream endobj`)],
+    ['formulário com campos demais', () => Buffer.concat([Buffer.from(`1 0 obj<</Type/Page/Contents 2 0 R/Annots[${'3 0 R '.repeat(5000)}]>>endobj 3 0 obj<</FT/Tx/Rect[1 1 9 9]/V(x)>>endobj `), fluxo(2, '', 'BT /F 10 Tf ' + '0 -2 Td (a) Tj '.repeat(200_000))])],
+    ['campo enorme, citado muitas vezes', () => Buffer.from(`1 0 obj<</Type/Page/Annots[${'3 0 R '.repeat(5000)}]>>endobj 3 0 obj<</FT/Tx/Rect${' '.repeat(190_000)}[1 1 9 9]/V(x)>>endobj`)],
     ['texto sem fim', () => Buffer.concat([Buffer.from('1 0 obj<</Type/Page/Contents 2 0 R>>endobj '), fluxo(2, '', '1 Td '.repeat(1_500_000))])],
   ];
   it.each(casos)('%s', (_, criar) => { const b = criar(); const t0 = Date.now(); textoDePdf(b); expect(Date.now() - t0).toBeLessThan(2000); });

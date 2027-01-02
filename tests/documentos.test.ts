@@ -1,7 +1,8 @@
 import { deflateRawSync, deflateSync, inflateRawSync } from 'node:zlib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { fazContas } from '../nucleo/documentos/contas';
-import { ErroDeDocumento } from '../nucleo/documentos/erro';
+import { ErroDeDocumento, PdfSoDeFotos } from '../nucleo/documentos/erro';
 import { fazerExcel, lerCelula, lerFormula } from '../nucleo/documentos/excel';
 import { inflar } from '../nucleo/documentos/inflar';
 import { lerDocumento, semMarkdown } from '../nucleo/documentos/ler';
@@ -153,6 +154,30 @@ describe('PowerPoint', () => {
     bemFormado(r.dados);
     expect(r.texto).toMatch(/Básico[\s\S]+Fim/);
     expect(peca(r.dados, '[Content_Types].xml')).toContain('/ppt/slides/slide4.xml');
+  });
+});
+
+describe('formulário em PDF', () => {
+  it.each([true, false])('o que foi preenchido entra na linha e na coluna dele (objetos juntos: %s)', async (useObjectStreams) => {
+    const d = await PDFDocument.create(), p = d.addPage([595, 842]), f = d.getForm();
+    for (const [t, x, y] of [['Férias', 60, 780], ['Nome:', 60, 740], ['Matrícula:', 330, 740], ['Setor:', 60, 710], ['Motivo:', 60, 680], ['Abono', 80, 620], ['Adiantar', 80, 600], ['Turno:', 60, 570], ['manhã', 140, 570], ['noite', 240, 570]] as const) p.drawText(t, { x, y, size: 11 });
+    const campo = (nome: string, valor: string, x: number, y: number, height = 18) => { const c = f.createTextField(nome); if (height > 18) c.enableMultiline(); c.setText(valor); c.addToPage(p, { x, y: y - 5, width: 150, height }); return c; }, caixa = (nome: string, y: number) => { const c = f.createCheckBox(nome); c.addToPage(p, { x: 60, y, width: 12, height: 12 }); return c; };
+    campo('a', 'Conceição (interina)', 110, 740); campo('b', '00123', 400, 740); campo('m', 'Viagem\nem família', 110, 660, 40); campo('vazio', '', 400, 700); campo('longe', 'Visto do chefe', 300, 400);
+    campo('pin', '4321', 60, 340).enablePassword(); campo('oculto', 'segredo', 60, 300).acroField.getWidgets()[0]!.setFlags(2);
+    const s = f.createDropdown('s'), r = f.createRadioGroup('r'); s.addOptions(['Produção', 'Vendas']); s.select('Produção'); s.addToPage(p, { x: 110, y: 705, width: 200, height: 18 });
+    caixa('sim', 618).check(); caixa('nao', 598);
+    for (const [o, x] of [['manha', 120], ['noite', 220]] as const) r.addOptionToPage(o, p, { x, y: 568, width: 12, height: 12 }); r.select('noite');
+    f.createButton('ok').addToPage('Enviar', p, { x: 60, y: 200, width: 80, height: 20 });
+    expect(lerDocumento(await d.save({ useObjectStreams }), '.pdf')).toBe('Férias\nNome:\tConceição (interina)\tMatrícula: 00123\nSetor: Produção\nMotivo: Viagem / em família\n[x] Abono\n[ ] Adiantar\nTurno:\t[ ] manhã\t[x] noite\nVisto do chefe');
+  });
+});
+
+describe('formulário digitalizado', () => {
+  it('a folha que é só foto continua sendo foto, mesmo preenchida por cima: o valor sem o nome do campo enganaria', async () => {
+    const d = await PDFDocument.create(), p = d.addPage([595, 842]), c = d.getForm().createTextField('a');
+    p.drawRectangle({ x: 20, y: 20, width: 500, height: 700 }); c.setText('Maria'); c.addToPage(p, { x: 60, y: 600, width: 150, height: 18 });
+    const b = await d.save();
+    expect(() => lerDocumento(b, '.pdf')).toThrow(PdfSoDeFotos);
   });
 });
 

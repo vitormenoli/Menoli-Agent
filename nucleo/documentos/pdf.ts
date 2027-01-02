@@ -115,6 +115,20 @@ export function textoDePdf(b: Uint8Array, prazoMs = PRAZO, descomprimir: Inflar 
     return !m ? '' : m[1] ? objetos.get(Number(m[1]))?.texto ?? '' : de.slice(m.index + m[0].length);
   };
 
+  /** O que a pessoa digitou em um formulário, ou escreveu por cima, fica fora do texto da página. */
+  const preenchidos = (pagina: string): Campo[] => [...lista('Annots', pagina).split(']')[0]!.matchAll(/(\d{1,9})\s+\d{1,5}\s+R/g)].slice(0, MAX_CAMPOS).flatMap((m): Campo[] => {
+    if (passou()) return [];
+    const a = objetos.get(Number(m[1]))?.texto ?? '', pai = seguir(a, 'Parent'), rect = (/\/Rect\s*\[([^\]]{1,200})\]/.exec(a)?.[1] ?? '').trim().split(/\s+/).map(Number), tipo = (/\/FT\s*\/(\w+)/.exec(a) ?? /\/FT\s*\/(\w+)/.exec(pai))?.[1];
+    // Escondido ou que nunca aparece: a pessoa também não vê.
+    if (rect.length !== 4 || !rect.every(Number.isFinite) || (Number(/\/F\s+(\d+)/.exec(a)?.[1] ?? 0) & 34) !== 0) return [];
+    const [x1, y1, x2, y2] = rect as [number, number, number, number], onde = { x: Math.min(x1, x2), baixo: Math.min(y1, y2), cima: Math.max(y1, y2) };
+    // Campo de senha mostra só bolinhas na tela.
+    if (Number((/\/Ff\s+(\d+)/.exec(a) ?? /\/Ff\s+(\d+)/.exec(pai))?.[1] ?? 0) & 8192 && tipo === 'Tx') return [];
+    if (tipo === 'Btn') { const estado = /\/AS\s*\/([^\s/<>[\]()]+)/.exec(a)?.[1]; return estado ? [{ ...onde, texto: estado === 'Off' ? '[ ]' : '[x]', marca: true }] : []; }
+    const texto = (tipo ? valorDe(a, 'V') || valorDe(pai, 'V') : /\/Subtype\s*\/FreeText\b/.test(a) ? valorDe(a, 'Contents') : '').replace(/\s*[\r\n]+\s*/g, ' / ').trim();
+    return texto ? [{ ...onde, texto, marca: false }] : [];
+  });
+
   const partes: string[] = [];
   let paginas = 0;
   for (const { texto } of naOrdem(objetos, passou)) {
@@ -125,7 +139,7 @@ export function textoDePdf(b: Uint8Array, prazoMs = PRAZO, descomprimir: Inflar 
     for (const m of seguir(recursos, 'Font').matchAll(/\/([^\s/<>[\]()]{1,60})\s+(\d{1,9})\s+\d{1,5}\s+R/g)) if (!nomes.has(m[1]!)) nomes.set(m[1]!, Number(m[2]));
     const conteudo = /\/Contents\s*(\[[^\]]{0,20000}\]|\d{1,9}\s+\d{1,5}\s+R)/.exec(texto)?.[1] ?? '';
     const cenas = [...conteudo.matchAll(/(\d{1,9})\s+\d{1,5}\s+R/g)].map((m) => abrir(objetos.get(Number(m[1]))));
-    partes.push(textoDaPagina(cenas.join('\n'), (nome) => (nomes.has(nome) ? fonte(nomes.get(nome)!) : null), passou));
+    partes.push(textoDaPagina(cenas.join('\n'), (nome) => (nomes.has(nome) ? fonte(nomes.get(nome)!) : null), passou, preenchidos(texto)));
   }
   return partes.map((x) => x.split('\n').map((l) => l.trim()).filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
 }
@@ -198,7 +212,8 @@ type Matriz = [number, number, number, number, number, number];
 const vezes = (a: Matriz, b: Matriz): Matriz => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
 
 const SEM_FONTE: Fonte = { bytes: 1, letras: null, largura: () => undefined };
-function textoDaPagina(t: string, fonte: (nome: string) => Fonte | null, passou: () => boolean): string {
+function textoDaPagina(t: string, fonte: (nome: string) => Fonte | null, passou: () => boolean, campos: Campo[] = []): string {
+  const pedacos: Pedaco[] = [];
   let pecas = 0;
   let saida = '';
   let atual: Fonte | null = null;
@@ -232,6 +247,7 @@ function textoDaPagina(t: string, fonte: (nome: string) => Fonte | null, passou:
       // Sem a medida da letra não dá para saber, e uma palavra partida atrapalha menos que duas grudadas.
       else if (!colado && (ultimo.certo ? longe > letra * 0.15 || longe < -letra : longe !== 0)) saida += ' ';
     }
+    if (campos.length) { if (pedacos.length) pedacos.at(-1)!.fim = saida.endsWith('\n'); pedacos.push({ x: m[4], y: m[5], de: saida.length, fim: false }); }
     saida += pendente;
     ultimo = { x: vezes(texto, folha)[4], y: m[5], letra, certo };
   };
@@ -279,7 +295,38 @@ function textoDaPagina(t: string, fonte: (nome: string) => Fonte | null, passou:
       peca.lastIndex = s.fim;
     }
   }
-  return saida;
+  // Folha digitalizada e preenchida por cima: só os valores, sem os nomes dos campos, enganariam. Ela continua sendo foto, e a IA olha.
+  return campos.length && saida.trim() ? comCampos(saida, pedacos, campos, passou) : saida;
+}
+
+interface Campo { x: number; baixo: number; cima: number; texto: string; /** Uma caixinha de marcar. */ marca: boolean }
+/** O que já foi escrito na página. `fim`: depois dele a linha acaba. */
+interface Pedaco { x: number; y: number; de: number; fim: boolean }
+const MAX_CAMPOS = 2000;
+/** Cada campo entra na linha que está do lado dele, e na coluna certa: "Nome:" vira "Nome: Maria". Sem linha perto, vira uma. */
+function comCampos(saida: string, pedacos: ReadonlyArray<Pedaco>, campos: readonly Campo[], passou: () => boolean): string {
+  const linhas: Array<{ y: number; pedacos: Array<{ x: number; texto: string }> }> = [], soltas: string[] = [];
+  for (const [i, p] of pedacos.entries()) {
+    const texto = saida.slice(p.de, pedacos[i + 1]?.de ?? saida.length), nova = !i || pedacos[i - 1]!.fim;
+    if (nova) linhas.push({ y: p.y, pedacos: [] });
+    linhas.at(-1)!.pedacos.push({ x: p.x, texto: texto.replace(/\n$/, '') });
+  }
+  for (const c of [...campos].sort((a, b) => b.cima - a.cima || a.x - b.x)) {
+    if (passou()) break;
+    // A letra se apoia um pouco acima do fundo da caixa.
+    const longe = (y: number): number => Math.abs(y + 3 - (c.baixo + c.cima) / 2), l = linhas.filter((x) => x.y >= c.baixo - 4 && x.y <= c.cima).sort((a, b) => longe(a.y) - longe(b.y))[0];
+    if (!l) { if (!c.marca) soltas.push(c.texto); continue; }
+    const depois = l.pedacos.findIndex((p) => p.x > c.x + 1);
+    if (depois < 0) l.pedacos.push({ x: c.x, texto: ` ${c.texto}` }); else l.pedacos.splice(depois, 0, { x: c.x, texto: `${c.texto}${c.marca ? ' ' : '\t'}` });
+  }
+  return [...linhas.map((l) => l.pedacos.map((p) => p.texto).join('')), ...soltas].join('\n');
+}
+/** Um texto guardado em um objeto: entre parênteses ou em hexadecimal, com uma ou duas letras de cada vez. */
+function valorDe(t: string, chave: string): string {
+  const m = new RegExp(`/${chave}\\s*(?:<([0-9A-Fa-f\\s]*)>|(\\())`).exec(t);
+  if (!m) return '';
+  const b = m[2] ? lerParenteses(t, m.index + m[0].length).texto : m[1]!.replace(/\s/g, '').replace(/..?/g, (x) => String.fromCharCode(parseInt(x.padEnd(2, '0'), 16)));
+  return b.startsWith('\u00fe\u00ff') ? Array.from({ length: Math.floor(b.length / 2) - 1 }, (_, i) => String.fromCharCode((b.charCodeAt(2 * i + 2) << 8) | b.charCodeAt(2 * i + 3))).join('') : b;
 }
 
 function lerParenteses(t: string, i: number): { texto: string; fim: number } {
