@@ -629,9 +629,12 @@ fieldset { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; d
   .tela.com-previa { grid-template-columns: clamp(330px, 30vw, 460px) minmax(0, 1fr); } .com-previa .lado { display: none; } .com-previa .topo { grid-column: 1 / -1; }
   .com-previa .faixas { left: calc(22px + clamp(330px, 30vw, 460px) / 2); max-width: clamp(330px, 30vw, 460px); }
   body:has(.com-previa) .palco { right: auto; width: calc(clamp(330px, 30vw, 460px) + 44px); } .com-previa .legenda { text-align: left; } .com-previa .paginas { justify-content: flex-start; }
+  /* Com um painel aberto, os cantos da tela têm botões dele ou a caixa de escrever: a bolinha fica no alto da conversa, e as faixas abrem espaço para ela. */
+  .com-previa .limites[class] { top: 82px; bottom: auto; } .com-previa .limites[class*='direita'] { left: calc(22px + clamp(330px, 30vw, 460px) - 48px); right: auto; } .com-previa .limites .lista-de-limites[class] { top: 100%; bottom: auto; left: 0; right: auto; } .com-previa .limites[class*='direita'] .lista-de-limites { left: auto; right: 0; }
+  .com-previa[class*='bolinha-'] .centro { padding-top: 52px; } .com-previa[class*='bolinha-'] .faixas { max-width: calc(clamp(330px, 30vw, 460px) - 60px); } .com-previa[class*='direita'] .faixas { margin-left: -30px; } .com-previa[class*='esquerda'] .faixas { margin-left: 30px; }
 }
 @media (max-width: 1080px) { .previa { position: fixed; inset: 0; z-index: 5; border: 0; border-radius: 0; background: var(--chapa2); } }
-@media (max-width: 1080px) { .limites[class*='baixo'] { top: 82px; bottom: auto; } .limites .lista-de-limites { top: 100%; bottom: auto; } }
+@media (max-width: 1080px) { .limites[class*='baixo'] { top: 82px; bottom: auto; } .limites .lista-de-limites { top: 100%; bottom: auto; } .com-previa .limites { display: none; } }
 @media (max-width: 1080px) {
   .tela { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 24px; }
   .topo { grid-template-columns: 1fr auto; } .relogio { display: none; } .topo nav .so-celular { display: grid; }
