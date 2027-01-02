@@ -67,6 +67,9 @@ const PALAVRAS = new Map(LINGUAS.map(({ id }) => {
   return [id, { so: new Set([...so].filter((p) => !conjunto(NOSSAS).has(p))), nossas: new Set([...conjunto(NOSSAS)].filter((p) => !so.has(p) && !comuns.has(p))) }] as const;
 }));
 const OUTRO_ALFABETO = /[\u0370-\u03ff\u0400-\u04ff]/;
+const ALFABETO: Partial<Record<CodigoDeLingua, RegExp>> = { ru: /\p{Script=Cyrillic}/u, uk: /\p{Script=Cyrillic}/u, bg: /\p{Script=Cyrillic}/u, el: /\p{Script=Greek}/u };
+/** Letra de um alfabeto que nem a língua da tradução nem a frase usam: modelo pequeno às vezes solta uma palavra em chinês. */
+const letraDeFora = (original: string, traducao: string, para: CodigoDeLingua | null): boolean => [...traducao].some((c) => /\p{L}/u.test(c) && !/\p{Script=Latin}/u.test(c) && !(para && ALFABETO[para]?.test(c)) && !/[ªº]/.test(c) && !original.includes(c));
 
 /** De que lado veio a frase, só quando as palavras deixam claro. Na dúvida, nulo, e a IA diz. */
 export function ladoDaFala(texto: string, lingua: CodigoDeLingua): Lado | null {
@@ -114,6 +117,12 @@ export function lerResposta(resposta: string, original: string, l: CodigoDeLingu
   // "EN Breakfast is at...": a sigla colada na frase seria lida em voz alta.
   const COLADA = new RegExp(`^[*\`"]*(PT(?:-BR)?|${sigla(l)})[*\`"]*\\s+(?=\\S)`);
   let marcado: Lado | null = null;
+  // "PT or EN? EN": ele copiou a pergunta antes de responder. Só a terceira sigla é a resposta.
+  const S = `[*\`"]*(?:PT(?:-BR)?|${sigla(l)})`, copiou = new RegExp(`^${S}[*\`"]*\\s*(?:\\/|,|\\||\\?|(?:ou|or|o|e|and)(?=\\s))\\s*${S}(?![\\p{L}])[*\`"\\s?.:,]*(?:(${S})(?![\\p{L}])[*\`"\\s.:]*)?`, 'u').exec(x);
+  if (copiou) {
+    x = x.slice(copiou[0].length);
+    if (copiou[1]) marcado = copiou[1].includes('PT') ? 'voce' : 'outra';
+  }
   for (let n = 0; n < 2; n++) {
     const separada = MARCA.exec(x), marca = separada ?? COLADA.exec(x);
     if (!marca) break;
@@ -144,10 +153,11 @@ const NOME_DE_OUTRO = /(?<!\p{L})(?:nome del[ea]|(?:her|his) name|nombre de (?:e
 export function erroDaTraducao(original: string, traducao: string, lado: Lado, l: CodigoDeLingua, segunda = false): string {
   const para = falado(lado === 'voce' ? 'outra' : 'voce', l);
   if (ladoDaFala(traducao, l) === lado) return `Atenção: a tradução precisa estar em ${para}.`;
+  if (letraDeFora(original, traducao, lado === 'voce' ? l : null)) return `Atenção: a tradução tem letras de outra língua. Escreva só em ${para}.`;
   const ditas = moedas(original);
   if (ditas.length && moedas(traducao).some((m) => !ditas.includes(m))) return `Atenção: o valor está em ${ditas.join(' e ')}. Diga em ${ditas.join(' e ')} na tradução também, sem trocar por outra moeda.`;
   const valores = compararValores(valoresDoLado(original, lado, l), valoresDoLado(traducao, lado === 'voce' ? 'outra' : 'voce', l));
-  if (valores === 'outro' || (valores && !segunda)) return `Atenção: confira a hora e o valor. Em TRECHO: ${valoresEscritos(original, lado, l)}. A tradução precisa dizer isso, sem mudar.`;
+  if (valores === 'outro' || valores === 'sumiu' || (valores && !segunda)) return `Atenção: confira a hora e o valor. Em TRECHO: ${valoresEscritos(original, lado, l)}. A tradução precisa dizer isso, sem mudar.`;
   return !segunda && EU_ME_CHAMO.test(original.toLowerCase()) && NOME_DE_OUTRO.test(traducao.toLowerCase()) ? 'Atenção: quem fala está dizendo o próprio nome. Traduza na primeira pessoa.' : '';
 }
 

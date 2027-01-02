@@ -286,11 +286,11 @@ describe('no disco', () => {
     const vistas = [1, 2, 3, 4, 5, 6].filter((p) => p >= de && p < de + quantas && p !== 2);
     return { imagens: vistas.map(() => UMA), paginas: { total: 6, vistas } } as never;
   });
-  const ler = async (c: string, args: Args, cerebro = 'ollama', origem = 'ia', pedido = '') => {
+  const ler = async (c: string, args: Args, cerebro = 'ollama', origem = 'ia', pedido = '', sinal = new AbortController().signal) => {
     const deposito = new Deposito();
     deposito.mudar((x) => { x.config.acessoArquivos = 'pc'; x.config.cerebro = cerebro as never; });
     const f = ferramentasDeArquivos(async () => undefined, new Lugares(casa, [], false), undefined, undefined, undefined, olhosDePdf({ paginas })).find((x) => x.nome === 'ler_arquivo')!;
-    return f.executar({ caminho: c, ...args }, { deposito, sinal: new AbortController().signal, origem, pedido } as unknown as Contexto);
+    return f.executar({ caminho: c, ...args }, { deposito, sinal, origem, pedido } as unknown as Contexto);
   };
   it('lê um PDF digitalizado olhando as páginas, algumas de cada vez', async () => {
     const d = await PDFDocument.create(), foto = await d.embedPng(png(420));
@@ -333,7 +333,7 @@ describe('no disco', () => {
       const r = await ler(await misto(), {}, 'ollama', 'ia', 'resume esse pdf');
       expect(r.texto).toBe([1, 2, 3, 4, 5, 6].map((i) => `[Página ${i} de 6]\n${i === 3 || i === 5 ? '(sem texto: é só imagem)' : tudo(i)}`).join('\n\n'));
       expect(r.imagens).toBeUndefined();
-      expect(r.notaDoApp).toBe('As páginas 3 e 5 não têm texto, só imagem. Não adivinhe o que está lá: olhe com ver_imagem, dizendo caminho e pagina.');
+      expect(r.notaDoApp).toBe('As páginas 3 e 5 não têm texto, só imagem. Não adivinhe o que está lá: olhe com ver_imagem, dizendo caminho e pagina, ou conte para a pessoa que essas páginas ficaram de fora.');
     });
     it.each([
       ['o que está escrito na página 5 do visitas.pdf?', [5], 'A página 3 não tem texto'],
@@ -353,6 +353,15 @@ describe('no disco', () => {
       expect(r.texto).toContain('O começo vem com linha 1.');
       expect((await ler(c, { linha: 1, quantas: 2 })).texto).toMatch(/^1: \[Página 1 de 6\]\n2: Visitas do mes 1, linha 0/);
       expect((await ler(c, {}, 'ollama', 'comando', 'resume a página 4')).texto).toMatch(/^\[Página 1 de 6\]/);
+    });
+    it('pedindo só um pedaço, a página citada também vai, uma vez em cada pedido', async () => {
+      const c = await misto(), pedido = 'o que está escrito na página 5 do visitas.pdf?', sinal = new AbortController().signal;
+      const r = await ler(c, { quantas: 500 }, 'ollama', 'ia', pedido, sinal);
+      expect([r.imagens?.length, r.texto.startsWith('1: [Página 1 de 6]'), r.notaDoApp]).toEqual([1, true, expect.stringContaining('A imagem da página 5 vem na próxima mensagem')]);
+      const outra = await ler(c, { linha: 3 }, 'ollama', 'ia', pedido, sinal);
+      expect([outra.imagens, outra.notaDoApp]).toEqual([undefined, expect.stringMatching(/^A página 3 não tem texto/)]);
+      expect((await ler(c, { linha: 3 }, 'ollama', 'ia', pedido)).imagens).toHaveLength(1);
+      expect((await ler(c, { linha: 1, quantas: 2 }, 'opencode', 'ia', pedido)).imagens).toBeUndefined();
     });
     it('sem janela ou com uma IA que não vê, continua lendo o texto', async () => {
       paginas.mockRejectedValueOnce(new ErroFerramenta('Preciso da janela aberta para abrir imagens.'));

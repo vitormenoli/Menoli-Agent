@@ -47,6 +47,12 @@ describe('a resposta da IA', () => {
     expect(lerResposta('EN Breakfast is at half past six.', 'O café é às seis e meia.', 'en')).toEqual({ lado: 'voce', traducao: 'Breakfast is at half past six.' });
     expect(lerResposta('PT Queremos uma mesa para quatro às oito e meia.', 'Queremos una mesa', 'es')).toEqual({ lado: 'outra', traducao: 'Queremos uma mesa para quatro às oito e meia.' });
     expect(lerResposta('PT\nEN. Good evening, yes we do.', 'Boa noite. Temos sim.', 'en').traducao).toBe('Good evening, yes we do.');
+    // O modelo pequeno copia a pergunta da língua antes de responder.
+    for (const [r, traducao, lado] of [['PT or EN? EN\nA que horas é o café?', 'A que horas é o café?', 'outra'], ['PT or EN? EN A que horas é o café?', 'A que horas é o café?', 'outra'], ['PT/ES\n¿A qué hora es el desayuno?', '¿A qué hora es el desayuno?', 'voce'], ['**PT** ou **EN**: PT\nHow much is it?', 'How much is it?', 'voce']] as const) {
+      const l = r.includes('ES') ? 'es' : 'en';
+      expect(lerResposta(r, 'x'.repeat(30), l).traducao).toBe(traducao);
+      expect(lerResposta(r, 'x'.repeat(30), l).lado).toBe(lado);
+    }
     expect(lerResposta('En el hotel no hay desayuno.', 'No hotel não tem café.', 'es').traducao).toBe('En el hotel no hay desayuno.');
   });
   it('percebe a moeda trocada e a frase que ficou na mesma língua', () => {
@@ -182,11 +188,22 @@ describe('a conversa', () => {
     expect(errada.pedidos).toHaveLength(2);
     expect(errada.pedidos[0]).toContain('o valor 58,90 reais');
     expect(errada.falas()[0]).toMatchObject({ traducao: '', falhou: true });
-    // Sem achar a hora na tradução, pode ser só um jeito de dizer que o programa não conhece: pede de novo uma vez e fala.
-    const outro = nova(() => 'EN\nO café é bem cedo.');
+    // A hora sumiu: quem ouve ficaria sem saber, ou com uma frase sem sentido.
+    for (const ruim of ['O café é bem cedo.', 'O café é para uma quarto e sete.', 'O café é para sete e quarteirão?']) {
+      const perdeu = nova(() => `EN\n${ruim}`);
+      perdeu.i.chegou(fala('The breakfast is at a quarter to seven, thank you.')); perdeu.i.chegou(quieto); await perdeu.espera();
+      expect([perdeu.pedidos.length, perdeu.falas()[0]]).toMatchObject([2, { traducao: '', falhou: true }]);
+    }
+    // Com o número lá, pode ser só um jeito de dizer que o programa não conhece: pede de novo uma vez e fala.
+    const outro = nova(() => 'EN\nO café começa no seis e quarenta e cinco do relógio.');
     outro.i.chegou(fala('The breakfast is at a quarter to seven, thank you.')); outro.i.chegou(quieto); await outro.espera();
     expect(outro.pedidos).toHaveLength(2);
-    expect(outro.falas()[0]).toMatchObject({ traducao: 'O café é bem cedo.' });
+    expect(outro.falas()[0]).toMatchObject({ traducao: 'O café começa no seis e quarenta e cinco do relógio.' });
+  });
+  it('letra de outro alfabeto não passa, a não ser que a pessoa tenha dito ou a língua use', () => {
+    for (const segunda of [false, true]) expect(erroDaTraducao('Good evening.', 'Bom夜晚', 'outra', 'en', segunda)).toBe('Atenção: a tradução tem letras de outra língua. Escreva só em português.');
+    expect(erroDaTraducao('Bom dia.', 'Good утро', 'voce', 'en')).toMatch(/letras de outra língua/);
+    for (const [o, t, lado, l] of [['Bom dia, tudo bem?', 'Доброе утро, как дела?', 'voce', 'ru'], ['Καλημέρα', 'Bom dia, é o 1º andar.', 'outra', 'el'], ['Bom dia', 'Καλημέρα', 'voce', 'el'], ['O restaurante 北京 é bom.', 'The 北京 restaurant is good.', 'voce', 'en'], ['Café às nove?', 'Śniadanie o dziewiątej?', 'voce', 'pl']] as const) expect(erroDaTraducao(o, t, lado, l)).toBe('');
   });
   it('quem diz o próprio nome continua na primeira pessoa', () => {
     expect(erroDaTraducao('My name is Sarah Collins.', 'O nome dela é Sarah Collins.', 'outra', 'en')).toMatch(/primeira pessoa/);
