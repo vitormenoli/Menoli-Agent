@@ -50,6 +50,17 @@ export function lerPaginas(dito: string, total: number): number[] {
   return r.map((x) => x - 1);
 }
 
+/** As páginas que a pessoa citou no pedido, contando do zero: "o gráfico da página 6", "a última página". */
+export function paginasCitadas(pedido: string, total: number): number[] {
+  const r = new Set<number>();
+  for (const m of normalizar(pedido).matchAll(/\b(primeira|segunda|terceira|quarta|quinta|penultima|ultima) pagina\b|\b(?:paginas?|pags?\.?|pg\.?) ?(?:n\w?\.? ?|numero )?(\d{1,4}(?: ?(?:,|\be\b|\ba\b|\bate\b) ?\d{1,4}\b)*)/g)) {
+    try { for (const p of lerPaginas((m[1] ?? m[2])!, total)) if (r.size < MAX_PAGINAS) r.add(p); } catch { /* uma página que não existe */ }
+  }
+  return [...r].sort((a, b) => a - b);
+}
+/** O que o texto de uma página não conta. */
+export const pedeParaOlhar = (pedido: string): boolean => /\b(?:graficos?|figuras?|fotos?|imagem|imagens|ilustra\w+|desenh\w+|diagramas?|esquemas?|mapas?|carimb\w+|assina\w+|rubric\w+|plantas?|logotipos?|logos?|cor|cores|aparencia|layout|visual\w*|mostra\w*|aparece\w*|olh[ae]r?|vej[ao]|v[eê])\b/.test(normalizar(pedido));
+
 /** Uma página do arquivo novo. `pagina` conta do zero, `giro` é para a direita, além do que ela já tinha. */
 export interface PaginaMontada { pagina: number; giro: 0 | 90 | 180 | 270 }
 /** "3, 1-2, 5@90": a ordem final, com o giro de cada uma. */

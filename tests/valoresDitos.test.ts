@@ -7,6 +7,9 @@ const C: Array<[LinguaDosNumeros, string, string]> = [
   ['fr', 'le petit-déjeuner est à sept heures moins le quart', '6:45'], ['fr', 'à dix-neuf heures trente', '7:30'], ['fr', 'quatre-vingt-dix-sept euros', '$97'], ['fr', 'soixante-quinze euros et cinquante centimes', '$75.5'], ['fr', 'à midi et demi', '12:30'], ['fr', 'deux cents euros', '$200'], ['fr', 'pendant deux heures', ''], ['fr', 'à 19h30', '7:30'], ['fr', "jusqu'à vingt-deux heures", '10:00'], ['fr', 'quatre-vingts euros', '$80'],
   ['it', 'la colazione è alle sette meno un quarto', '6:45'], ['it', 'alle sette e mezza', '7:30'], ['it', 'cinquantotto euro e novanta centesimi', '$58.9'], ['it', 'alle ventuno e quarantacinque', '9:45'], ['it', "all'una", '1:00'], ['it', 'duecentocinquanta euro', '$250'], ['it', 'alle sei e quarantacinque', '6:45'], ['it', 'duemila euro', '$2000'],
   ['de', 'Frühstück gibt es um Viertel vor sieben.', '6:45'], ['de', 'um halb acht', '7:30'], ['de', 'um neunzehn Uhr fünfundvierzig', '7:45'], ['de', 'achtundfünfzig Euro und neunzig Cent', '$58.9'], ['de', 'zehn nach vier', '4:10'], ['de', 'um 18.30 Uhr', '6:30'], ['de', 'zweitausendfünfhundert Euro', '$2500'], ['it', 'alle sette e un quarto', '7:15'], ['it', 'millecinquecento euro', '$1500'], ['de', 'zweihundertfünfzig Euro', '$250'], ['de', 'fünfundvierzig Dollar', '$45'],
+  ['pt', 'O táxi chega às 15 para 7.', '6:45'], ['pt', 'o táxi chega as 15 para 7', '6:45'], ['pt', 'às quinze para sete', '6:45'], ['pt', 'mudou de 15 para 7 reais', '$7'], ['pt', 'das 6:30 a 10', '6:30 10:00'], ['pt', 'das seis e meia às dez', '6:30 10:00'], ['pt', 'o restaurante abre às 7, a 10 minutos daqui', '7:00'],
+  ['en', 'It arrives at fifteen to seven.', '6:45'], ['en', "it's ten to five", '4:50'], ['en', 'a quarter to seven', '6:45'], ['en', 'it is twelve minutes to seven', '6:48'], ['en', 'Breakfast is from six thirty to ten.', '6:30 10:00'], ['en', 'from half past six to ten', '6:30 10:00'], ['en', 'from nine fifteen to six', '6:00 9:15'], ['en', 'from 6:30 to 10 every day', '6:30 10:00'], ['en', 'open from 10 to 5', ''], ['en', 'from a quarter to seven to ten', '6:45 10:00'], ['en', 'breakfast is six thirty to ten', '6:30 10:00'], ['en', 'a quarter past five to ten', '5:15 10:00'], ['en', 'from 6:30 to 10 dollars', '6:30 $10'],
+  ['es', 'El taxi llega quince para las siete.', '6:45'], ['es', 'a un cuarto para las siete', '6:45'], ['es', 'una mesa para diez para las siete', '7:00'], ['es', 'de 6:30 a 10', '6:30 10:00'], ['de', 'von halb sieben bis zehn', '6:30 10:00'], ['fr', 'de 6h30 à 10h', '6:30 10:00'], ['it', 'dalle 6:30 alle 10', '6:30 10:00'],
 ];
 describe('horas e valores ditos', () => {
   it.each(C)('%s: %s', (l, t, q) => {
@@ -19,5 +22,11 @@ describe('horas e valores ditos', () => {
     expect(compararValores(en('at a quarter to seven'), pt('às duas e meia da manhã'))).toBe('outro');
     expect(compararValores(pt('às quinze para as sete'), en('fifteen for seven'))).toBe('falta');
     expect(compararValores(pt('uma viagem longa'), en('at seven'))).toBe('');
+  });
+  it('dinheiro que ninguém disse não passa, e o número dito sem a moeda passa', () => {
+    const pt = (t: string) => valoresDitos(t, 'pt'), es = (t: string) => valoresDitos(t, 'es');
+    expect(compararValores(pt('O táxi chega às 15 para 7.'), es('Los horarios son las tres de la tarde, el monto es ochenta reales por hora.'))).toBe('outro');
+    expect(compararValores(pt('às sete'), es('a las siete, son ochenta reales'))).toBe('outro');
+    expect(compararValores(pt('fica oitenta por pessoa'), es('son ochenta reales por persona'))).toBe('');
   });
 });

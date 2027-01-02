@@ -5,17 +5,16 @@ import { lerTamanho, tamanhoDito } from '../../nucleo/conversao';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../../nucleo/ferramentas/registro';
 import { asPaginas, comoFicou, contarPdf, FAZERES_DO_PDF, lerArquivos, lerFormato, lerGraus, lerMontagem, lerPaginas, lerPartes, MAX_PARTES, nomeDoPdf, type FazerNoPdf, type PdfPronto } from '../../nucleo/mexerPdf';
-import type { Parte } from '../../nucleo/marcas';
 import type { Provedor } from '../../nucleo/provedores/tipos';
 import { normalizar } from '../../nucleo/texto';
-import { montarTexto, temAlgo, temTexto, type PaginaDeTexto } from '../../nucleo/textoDoPdf';
+import { montarTexto } from '../../nucleo/textoDoPdf';
 import { abrirPdf } from '../abrirPdf';
 import { acharPapeis, pastaDoPapel, type Papel } from '../acharPapel';
 import { fazerDasPartes } from '../documentos';
+import { leitorDePdf, SEM_JANELA } from '../lerPdf';
 import type { Acesso, Lugares } from '../lugares';
 import type { MidiaDoPc } from '../midia';
 import type { Entrada, Foto } from '../pdf';
-import { copiarPagina, olhosDePdf } from '../pdfDigitalizado';
 import { existe, nomeLivre } from './mexer';
 
 export interface OpcoesDoPdf { midia: Pick<MidiaDoPc, 'editar' | 'mostrarPaginas' | 'texto' | 'paginas'>; lugares: Lugares; lixeira(c: string[]): Promise<void>; /** A IA em uso, para ler uma página que é foto. */ ia?(): { ia: Provedor; nuvem: boolean } | null }
@@ -23,9 +22,6 @@ export interface OpcoesDoPdf { midia: Pick<MidiaDoPc, 'editar' | 'mostrarPaginas
 const MAX_BYTES = 300 * 1024 * 1024;
 /** Uma folha A4 com 300 pontos por polegada tem uns 3500 pixels. Com 2480 as letras miúdas ainda saem nítidas. */
 const LADO_DA_FOTO = 2480;
-/** Cada página que é foto é um pedido para a IA. */
-const MAX_COPIAS = 40;
-const SEM_JANELA = /janela aberta/;
 const jaTemMarca = (nome: string): string => nome.replace(/ \((?:junto|girado|outra ordem|menor|numerado|arrumado|sem a?s? ?páginas? [^)]*|páginas? [^)]*)\)(?: \(\d+\))?$/, '');
 const VERBO: Record<FazerNoPdf, string> = { juntar: 'Juntar em um PDF só', separar: 'Separar páginas', tirar: 'Tirar páginas', girar: 'Girar páginas', ordenar: 'Mudar a ordem das páginas', diminuir: 'Deixar o arquivo menor', numerar: 'Numerar as páginas', montar: 'Arrumar as páginas', ver: 'Mostrar as páginas', texto: 'Passar o texto para outro arquivo' };
 const digital = (b: Uint8Array): string => createHash('sha256').update(b).digest('base64');
@@ -74,31 +70,7 @@ export function ferramentaDePdf({ midia, lugares, lixeira, ia }: OpcoesDoPdf): F
     };
   };
 
-  /** O que está escrito, página por página. Uma página que é foto é lida pela IA em uso, e uma de cada vez quando ela roda no PC. */
-  const lerTexto = async (caminho: string, quais: number[], ctx: Contexto): Promise<{ paginas: Array<PaginaDeTexto | Parte[]>; fotos: number[]; faltou: number[] }> => {
-    const lidas = await midia.texto(caminho, quais, ctx.sinal, (f) => ctx.contar?.(`Lendo as páginas, ${Math.round(f * 100)}%`)).catch((e: unknown) => { throw e instanceof Error && SEM_JANELA.test(e.message) ? new ErroFerramenta('Para ler um PDF, a janela do Menoli precisa estar aberta.') : e; });
-    const numero = (i: number): number => quais[i] ?? i + 1, paginas: Array<PaginaDeTexto | Parte[]> = lidas.map((p) => p ?? []), sem = lidas.flatMap((p, i) => (p && temTexto(p) ? [] : [i]));
-    if (!sem.length) return { paginas, fotos: [], faltou: [] };
-    const quem = ia?.() ?? null, todas = sem.length === lidas.length, fotos: number[] = [], faltou: number[] = [];
-    if (!quem && todas && !lidas.some((p) => p && temAlgo(p))) throw new ErroFerramenta('Esse PDF é digitalizado: cada página é uma foto. Para ler foto eu preciso de uma IA, e ela se escolhe em Configurações, na aba Cérebro.');
-    if (todas && sem.length > MAX_COPIAS) throw new ErroFerramenta(`Esse PDF é digitalizado e tem ${sem.length} páginas. Como a IA lê uma por uma, eu faço até ${MAX_COPIAS} de cada vez. Diga quais, como "1-${MAX_COPIAS}".`);
-    const fila = quem ? sem.slice(0, MAX_COPIAS) : [], olhar = olhosDePdf(midia);
-    faltou.push(...sem.slice(fila.length));
-    let feitas = 0, erro: unknown;
-    await Promise.all(Array.from({ length: quem?.nuvem ? 3 : 1 }, async () => {
-      for (let i = fila.shift(); i !== undefined; i = fila.shift()) {
-        if (ctx.sinal.aborted) return;
-        ctx.contar?.(`A página ${numero(i)} é foto. Lendo com a IA, ${++feitas} de ${Math.min(sem.length, MAX_COPIAS)}`);
-        try { const p = await copiarPagina(quem!.ia, olhar, caminho, numero(i), ctx.sinal); paginas[i] = p; if (p.length) fotos.push(i); } catch (e) { erro ??= e; faltou.push(i); }
-      }
-    }));
-    if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
-    // Nada deu certo: o motivo, como "esse modelo não entende imagens", vale mais do que um arquivo vazio.
-    if (todas && faltou.length === sem.length && erro) throw erro instanceof Error ? new ErroFerramenta(erro.message) : erro;
-    for (const i of faltou) paginas[i] = [{ tipo: 'paragrafo', trechos: [{ tipo: 'inclinado', dentro: [{ tipo: 'texto', texto: `[A imagem da página ${numero(i)} não foi lida.]` }] }] }, ...montarTexto([lidas[i] ?? []]).partes];
-    const ordem = (l: number[]): number[] => l.map((i) => numero(i) - 1).sort((x, y) => x - y);
-    return { paginas, fotos: ordem(fotos), faltou: ordem(faltou) };
-  };
+  const lerTexto = leitorDePdf({ midia, ia });
 
   return {
     nome: 'mexer_pdf', titulo: 'Mexer em um PDF', grupo: 'arquivos', nivel: 'livre', autonoma: 'sempre',

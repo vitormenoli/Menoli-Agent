@@ -49,7 +49,7 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
     const prontas = f.narrar?.prontas() ?? [], escrito = String(a.texto ?? '').trim(), doArquivo = String(a.arquivo ?? '').trim();
     if (!f.narrar || !prontas.length) return { texto: 'Para narrar eu uso as minhas vozes, e elas ainda não foram baixadas. Baixe em Configurações, na aba Voz, e peça de novo.', paraIa: 'Nada foi gravado: faltam as vozes, e baixar é só com um clique da pessoa em Configurações, na aba Voz. Não tente de novo agora.' };
     if (!escrito && !doArquivo) throw new ErroFerramenta('O que eu narro? Diga o nome do arquivo ou mande o texto.');
-    const lido = escrito ? { titulo: '', texto: escrito } : await f.narrar.ler(a, ctx), { texto, cortou } = caberNaNarracao(lido.texto);
+    const lido: { titulo: string; texto: string; aviso?: string } = escrito ? { titulo: '', texto: escrito } : await f.narrar.ler(a, ctx), { texto, cortou } = caberNaNarracao(lido.texto);
     const { pessoas, trechos } = lerRoteiro(texto), letras = trechos.reduce((n, t) => n + t.texto.length, 0);
     if (!letras) throw new ErroFerramenta('Não achei nada para dizer nesse texto.');
     const ditas = lerVozes(String(a.vozes ?? ''), pessoas, prontas), vozes = escolherVozes(pessoas, ditas.vozes, f.narrar.deSempre(), prontas);
@@ -59,7 +59,7 @@ export function ferramentaDeSom(f: Atelie): Ferramenta {
     const w = f.pedir({ fazer: 'narracao', modelo: 'vozes', titulo: lido.titulo ? `Narração de ${lido.titulo}` : ctx.pedido || trechos[0]!.texto, descricao: texto, forma: forma ?? 'quadrada', quantas: 1, vozes: vozes.map((v) => v.id), ...(trilha ? { trilha } : {}), ...(forma ? { filme: true as const, ...(cenas ? { cenas } : fundos?.length ? { fundos } : {}) } : {}) });
     const comVoz = (v: { nome: string } | undefined): string => `com a ${/^voz /i.test(v!.nome) ? '' : 'voz '}${v!.nome}`;
     const atras = trilha ? `, e ${trilha.nome} tocando atrás` : '', quem = (pessoas.length ? pessoas.map((p, i) => `${p} ${comVoz(vozes[i])}`).join(', ').replace(/, ([^,]*)$/, ' e $1') : comVoz(vozes[0])) + atras;
-    const aviso = [ditas.naoAchei.length ? `Não achei a voz ${ditas.naoAchei.join(' nem ')}.` : '', cortou ? `O texto é comprido demais, então vai só o começo, até ${MAX_NARRACAO.toLocaleString('pt-BR')} letras.` : ''].filter(Boolean).map((x) => ` ${x}`).join('');
+    const aviso = [ditas.naoAchei.length ? `Não achei a voz ${ditas.naoAchei.join(' nem ')}.` : '', cortou ? `O texto é comprido demais, então vai só o começo, até ${MAX_NARRACAO.toLocaleString('pt-BR')} letras.` : '', lido.aviso ?? ''].filter(Boolean).map((x) => ` ${x}`).join('');
     if (!await esperar(w, ctx, cenas ? COMECOU_MS : ESPERA_MS)) {
       const leva = f.quantoLeva('vozes', w.t.vezes);
       if (cenas) return { texto: `${w.t.estado === 'esperando' ? `${w.t.agora}. Começo sozinho depois.` : `Comecei. Desenho ${w.t.cenas === 1 ? 'uma cena' : w.t.cenas ? `${w.t.cenas} cenas` : 'as cenas'}, gravo a narração, ${quem}, e monto o vídeo. ${w.t.leva ? `Costuma levar ${tempoDito(w.t.leva)}.` : 'Leva alguns minutos por cena.'}`} Aviso quando ficar pronto.${aviso}`, paraIa: `Ainda criando o vídeo: cenas, narração e montagem. Ele aparece sozinho na conversa quando ficar pronto, e as imagens ficam na pasta Menoli, dentro de Imagens. Não peça de novo, não crie as imagens por fora nem espere.${aviso}` };

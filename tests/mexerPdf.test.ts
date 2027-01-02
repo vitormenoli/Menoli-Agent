@@ -13,6 +13,7 @@ import { entre, levar, passo, virar } from '../nucleo/arrumarPaginas';
 import { comoFicou, escreverMontagem, interpretarPdf, lerArquivos, lerDito, lerGraus, lerMontagem, lerPaginas, lerPartes, nomeDoPdf, paginasDitas } from '../nucleo/mexerPdf';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentaDePdf } from '../servidor/ferramentas/pdf';
+import { textoCorridoDoPdf } from '../servidor/lerPdf';
 import { lerDocumento } from '../nucleo/documentos/ler';
 import type { PedidoPasso, Provedor } from '../nucleo/provedores/tipos';
 import type { PaginaDeTexto } from '../nucleo/textoDoPdf';
@@ -285,11 +286,11 @@ describe('no disco', () => {
     const vistas = [1, 2, 3, 4, 5, 6].filter((p) => p >= de && p < de + quantas && p !== 2);
     return { imagens: vistas.map(() => UMA), paginas: { total: 6, vistas } } as never;
   });
-  const ler = async (c: string, args: Args, cerebro = 'ollama', origem = 'ia') => {
+  const ler = async (c: string, args: Args, cerebro = 'ollama', origem = 'ia', pedido = '') => {
     const deposito = new Deposito();
     deposito.mudar((x) => { x.config.acessoArquivos = 'pc'; x.config.cerebro = cerebro as never; });
     const f = ferramentasDeArquivos(async () => undefined, new Lugares(casa, [], false), undefined, undefined, undefined, olhosDePdf({ paginas })).find((x) => x.nome === 'ler_arquivo')!;
-    return f.executar({ caminho: c, ...args }, { deposito, sinal: new AbortController().signal, origem } as unknown as Contexto);
+    return f.executar({ caminho: c, ...args }, { deposito, sinal: new AbortController().signal, origem, pedido } as unknown as Contexto);
   };
   it('lê um PDF digitalizado olhando as páginas, algumas de cada vez', async () => {
     const d = await PDFDocument.create(), foto = await d.embedPng(png(420));
@@ -318,6 +319,47 @@ describe('no disco', () => {
     const c = por('texto.pdf', await pdf(2, (d) => { for (const p of d.getPages()) p.drawText('O contrato vence em dezembro e pode ser renovado por mais um ano, se os dois quiserem.', { size: 2 }); }));
     expect(await ler(c, {})).toMatchObject({ texto: expect.stringContaining('vence em dezembro'), notaDoApp: expect.stringContaining('ver_imagem') });
     for (const r of [await ler(c, { linha: 1 }), await ler(c, {}, 'opencode'), await ler(c, {}, 'ollama', 'comando')]) expect(r.notaDoApp).toBeUndefined();
+  });
+
+  describe('com páginas de texto e páginas que são só imagem', () => {
+    /** As páginas 3 e 5 só têm desenho. A 2 tem texto, e a janela não consegue desenhar. */
+    const misto = async (quanto = 1) => {
+      const d = await PDFDocument.create();
+      for (let i = 0; i < 6; i++) { const p = d.addPage([300, 900]); if (i === 2 || i === 4) p.drawRectangle({ x: 1, y: 1, width: 50, height: 50 }); else for (let k = 0; k < quanto; k++) p.drawText(`Visitas do mes ${i + 1}, linha ${k}, com tudo que a loja anotou e guardou sobre quem passou por ali`, { x: 5, y: 880 - k * 4, size: 3 }); }
+      return por('visitas.pdf', Buffer.from(await d.save()));
+    };
+    const tudo = (i: number, k = 0) => `Visitas do mes ${i}, linha ${k}, com tudo que a loja anotou e guardou sobre quem passou por ali`;
+    it('diz de que página é cada parte, e quais ele não leu', async () => {
+      const r = await ler(await misto(), {}, 'ollama', 'ia', 'resume esse pdf');
+      expect(r.texto).toBe([1, 2, 3, 4, 5, 6].map((i) => `[Página ${i} de 6]\n${i === 3 || i === 5 ? '(sem texto: é só imagem)' : tudo(i)}`).join('\n\n'));
+      expect(r.imagens).toBeUndefined();
+      expect(r.notaDoApp).toBe('As páginas 3 e 5 não têm texto, só imagem. Não adivinhe o que está lá: olhe com ver_imagem, dizendo caminho e pagina.');
+    });
+    it.each([
+      ['o que está escrito na página 5 do visitas.pdf?', [5], 'A página 3 não tem texto'],
+      ['o que mostra o gráfico da página 6 do visitas.pdf?', [6], 'As páginas 3 e 5 não têm texto'],
+      ['explica as páginas 3 e 5', [3, 5], 'responda pelo que ela mostra'],
+      ['que cor tem a última página?', [6], 'A imagem da página 6 vem na próxima mensagem'],
+      ['resume a página 4', [], 'As páginas 3 e 5'], ['o gráfico da página 2', [], 'As páginas 3 e 5'], ['o gráfico da página 40', [], 'As páginas 3 e 5'],
+    ])('%s', async (pedido, olhou, nota) => {
+      const r = await ler(await misto(), {}, 'ollama', 'ia', pedido);
+      expect(r.imagens?.length ?? 0).toBe(olhou.length);
+      for (const p of olhou) expect(r.legenda).toMatch(new RegExp(`\\b${p}\\b`));
+      expect(r.notaDoApp).toContain(nota);
+    });
+    it('em um arquivo comprido, a página pedida vai na frente, e o resto dá para pedir', async () => {
+      const c = await misto(200), r = await ler(c, {}, 'ollama', 'ia', 'resume a página 4');
+      expect(r.texto).toMatch(/^\[Página 4 de 6\]/);
+      expect(r.texto).toContain('O começo vem com linha 1.');
+      expect((await ler(c, { linha: 1, quantas: 2 })).texto).toMatch(/^1: \[Página 1 de 6\]\n2: Visitas do mes 1, linha 0/);
+      expect((await ler(c, {}, 'ollama', 'comando', 'resume a página 4')).texto).toMatch(/^\[Página 1 de 6\]/);
+    });
+    it('sem janela ou com uma IA que não vê, continua lendo o texto', async () => {
+      paginas.mockRejectedValueOnce(new ErroFerramenta('Preciso da janela aberta para abrir imagens.'));
+      const r = await ler(await misto(), {}, 'ollama', 'ia', 'o que tem na página 5?');
+      expect([r.imagens, r.notaDoApp]).toEqual([undefined, expect.stringContaining('As páginas 3 e 5 não têm texto')]);
+      expect(await ler(await misto(), {}, 'opencode', 'ia', 'o que tem na página 5?')).toEqual({ externo: true, resumo: 'visitas.pdf', texto: expect.stringContaining('(sem texto: é só imagem)') });
+    });
   });
 
   describe('passa o que está escrito para outro arquivo', () => {
@@ -391,6 +433,18 @@ describe('no disco', () => {
       await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf' })).rejects.toThrow('tem 41 páginas. Como a IA lê uma por uma, eu faço até 40 de cada vez');
       await expect(usar({ fazer: 'texto', arquivos: 'scan.pdf', paginas: '1-5' }, para.signal)).rejects.toThrow();
       expect([vistos.length, readdirSync(docs)]).toEqual([2, ['scan.pdf']]);
+    });
+
+    it('para ouvir, narrar e estudar vai o texto corrido, só o começo de um digitalizado comprido, e ele conta', async () => {
+      const ler = textoCorridoDoPdf({ midia: { texto, paginas: desenhar }, ia: () => quem }), ctx = { sinal: new AbortController().signal };
+      escrito = [folha(p(60, 100, 'Começo')), FOTO]; quem = { ia: olha((n) => `# Aula ${n}\n\nA **célula** tem núcleo.`), nuvem: true };
+      expect(await ler('a.pdf', ctx)).toEqual({ texto: 'Começo\n\nAula 2\n\nA célula tem núcleo.\n', aviso: 'Quem leu a página 2, que é foto, foi a IA: nome e número podem sair errados.' });
+      escrito = Array.from({ length: 41 }, () => FOTO);
+      const r = await ler('a.pdf', ctx);
+      expect(r.texto).toContain('Aula 40'); expect(r.texto).not.toContain('Aula 41');
+      expect(r.aviso).toBe('O PDF é digitalizado e tem 41 páginas: fui só até a 40. Quem leu as páginas, que são foto, foi a IA: nome e número podem sair errados.');
+      escrito = [folha(p(60, 100, 'Só texto'))];
+      expect(await ler('a.pdf', ctx)).toEqual({ texto: 'Só texto\n' });
     });
   });
 });

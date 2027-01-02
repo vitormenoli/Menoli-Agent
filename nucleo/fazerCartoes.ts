@@ -12,7 +12,7 @@ export const CARTOES_DE_COSTUME = 20;
 export const MAX_DE_UMA_VEZ = 60;
 /** Mais partes do que isto demora demais. O que fica de fora se espalha pelo material, e a pessoa fica sabendo. */
 const MAX_PARTES = 12, POR_PEDIDO = 12;
-export interface Material { titulo: string; texto: string; /** De um vídeo: a hora de cada frase. */ frases?: readonly Frase[] }
+export interface Material { titulo: string; texto: string; /** De um vídeo: a hora de cada frase. */ frases?: readonly Frase[]; /** O que a pessoa precisa saber antes de confiar no texto. */ aviso?: string }
 export interface Feitos { pares: Par[]; /** Os que a IA escreveu e não estavam no material. */ inventados: number; /** Quanto do material ela leu, de 0 a 1. */ lido: number }
 
 const REGRAS = `- Uma ideia por cartão. O que tem várias partes vira vários cartões.

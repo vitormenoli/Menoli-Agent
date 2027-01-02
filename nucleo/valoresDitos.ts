@@ -4,8 +4,8 @@
  */
 export type LinguaDosNumeros = 'pt' | 'en' | 'es' | 'fr' | 'it' | 'de';
 export const sabeNumeros = (l: string): l is LinguaDosNumeros => Object.hasOwn(TABELAS, l);
-/** `horas`: minutos desde o meio-dia ou a meia-noite, porque "às sete" serve para os dois. `dinheiro`: só a quantia. */
-export interface Valores { horas: number[]; dinheiro: number[] }
+/** `horas`: minutos desde o meio-dia ou a meia-noite, porque "às sete" serve para os dois. `dinheiro`: só a quantia. `numeros`: todos os ditos, para "custa oitenta" poder virar "80 reais". */
+export interface Valores { horas: number[]; dinheiro: number[]; numeros: number[] }
 
 // ---------------------------------------------------------------- números
 
@@ -98,16 +98,18 @@ const H = '<(?<h>\\d{1,2})>', M = '<(?<m>\\d{1,2})>';
 /** `q`: um quarto. `meia`: meia hora. `antes`: os minutos são os que faltam. */
 const HORAS: Record<LinguaDosNumeros, readonly string[]> = {
   pt: [
-    `(?:${M}(?: minutos)?|(?:<1> )?(?<q>quarto)) (?<antes>para|pra|pras) (?:@?as |a |o )${H}`, `<(?<m>5|10|15|20|25)> (?<antes>pra|pras) ${H}`,
+    `(?:${M}(?: minutos)?|(?:<1> )?(?<q>quarto)) (?<antes>para|pra|pras) (?:@?as |a |o )${H}`, `<(?<m>5|10|15|20|25)> (?<antes>pra|pras) ${H}`, `(?:@?as|@a|pelas|sao|eram|la pelas|faltam) <(?<m>5|10|15|20|25)>(?: minutos)? (?<antes>para) ${H}`,
     `(?:@as|@a|pelas|sao|eram) ${H}(?: horas?)?(?: e (?:${M}|(?<meia>meia)))?`, `(?:as|das) ${H}(?: horas?)?(?: e (?:${M}|(?<meia>meia)))?(?= (?:[.,!?;|]|$|@?as <|horas|em ponto|da (?:manha|tarde|noite|madrugada)))`,
     `${H}(?: horas?)?(?: e (?:${M}|(?<meia>meia)))?(?: horas)? (?:em ponto|da (?:manha|tarde|noite|madrugada))`, `${H} e (?<meia>meia)`, '(?<doze>meio dia|meia noite)(?: e (?<meia>meia))?',
   ],
   en: [
-    `(?:(?:a )?(?<q>quarter)|<(?<m>\\d{1,2})>(?: minutes)?) (?<antes>to|till|til|before) ${H}`, `(?:a )?(?<q>quarter) (?<antes>of) ${H}`, `(?:(?:a )?(?<q>quarter)|(?<meia>half)|${M}(?: minutes)?) (?:past|after) ${H}`,
-    `${H} (?:oh|o) ${M}`, `(?:at|by|until|till|from|around|about|before|after) ${H} <(?<m>[1-5]\\d)>`, `${H} <(?<m>[1-5]\\d)>(?= (?:am|pm|in the))`, `${H} (?:o' clock|am|pm|in the (?:morning|afternoon|evening))`,
+    // "From six thirty to ten" e "half past six to ten" são o começo e o fim, e não o que falta para as dez.
+    `(?:(?:a )?(?<q>quarter)|<(?<m>\\d{1,2})> minutes|(?<!(?:<[\\d:]+>|past|after|from|between) )<(?<m2>5|10|15|20|25)>) (?<antes>to|till|til|before) ${H}`, `(?:a )?(?<q>quarter) (?<antes>of) ${H}`, `(?:(?:a )?(?<q>quarter)|(?<meia>half)|${M}(?: minutes)?) (?:past|after) ${H}`,
+    `${H} (?:oh|o) ${M}`, `(?:at|by|until|till|from|around|about|before|after) ${H} <(?<m>[1-5]\\d)>`, `${H} <(?<m>[1-5]\\d)>(?= (?:am|pm|in the|(?:to|till|til|until|-|–) <))`, `${H} (?:o' clock|am|pm|in the (?:morning|afternoon|evening))`,
     `(?:at|by|until|till|around) ${H}(?= (?:[.,!?;]|$|at night|tonight|tomorrow|today|sharp|and|or|on|for|to) )`, '(?<doze>noon|midday|midnight)',
   ],
   es: [
+    `(?<!(?:para|de|somos) )(?:<(?<m>5|10|15|20|25)>(?: minutos)?|(?:<1> )?(?<q>cuarto)) (?<antes>para) (?:las|la) ${H}`,
     `(?:(?:a|desde|hasta|sobre|son|es|para|hacia|tipo|de) )?(?:las|la) ${H}(?: horas)?(?: (?:y|con) (?:${M}|(?<q>cuarto)|(?<meia>media))| (?<antes>menos) (?:<(?<m2>\\d{1,2})>|(?<q2>cuarto)))`,
     `(?:a|desde|hasta|sobre|son|es|para|hacia) (?:las|la) ${H}`, `(?:las|la) ${H}(?= (?:horas|en punto|de la (?:manana|tarde|noche|madrugada)))`, `${H} (?:y (?:(?<q>cuarto)|(?<meia>media))|(?<antes>menos) (?:${M}|(?<q2>cuarto)))`, '(?<doze>mediodia|medio dia|medianoche|media noche)(?: y (?<meia>media))?',
   ],
@@ -121,6 +123,9 @@ const HORAS: Record<LinguaDosNumeros, readonly string[]> = {
     `(?:(?<q>viertel)|${M}(?: minuten)?) (?<antes>vor) ${H}`, `(?:(?<q>viertel)|${M}(?: minuten)?) nach ${H}`, `(?<antes>halb) ${H}`, `dreiviertel (?<tres>)${H}`, `${H} uhr(?: ${M})?`, `(?:um|gegen|bis|ab) ${H}(?= (?:[.,!?;]|$|morgens|abends|nachmittags|fruh|am) )`, '(?<doze>mittags?|mitternacht)',
   ],
 };
+/** "Das 6:30 a 10": o fim vem logo depois de uma hora certa, e a frase acaba ali ou diz quando. */
+const ATE: Record<LinguaDosNumeros, string> = { pt: 'a|ate|@a', en: 'to|till|til|until', es: 'a|hasta', fr: '@a|a', it: 'a', de: 'bis' };
+const FINS = new Map((Object.keys(ATE) as LinguaDosNumeros[]).map((l) => [l, new RegExp(`(?<= (?:\\||<\\d+:\\d\\d>) (?:${ATE[l]}|-|–) )${H}(?: (?:(?:e|y|et|und) )?<(?<m>[1-5]\\d)>)?(?= (?:[.,!?;|]|$|[ap]m|in the|at|on|every|daily|da|de la|do|todos?|todas?|cada|tous|le|il|di|tag\\p{L}*|uhr) |\\s*$)`, 'gu')]));
 const LEITORES = new Map((Object.keys(HORAS) as LinguaDosNumeros[]).map((l) => [l, HORAS[l].map((x) => new RegExp(` ${x}(?= )`, 'g'))]));
 const MOEDA = "(?:reais|reales|real|dol+ar(?:es|s|i|o)?|euros?|pounds?|libras?|livres?|sterlin\\p{L}*|pfund|pesos|bucks|\\$|€|£)";
 const CENTAVOS = '(?:centavos?|centimos?|centimes?|cents?|centesimi|pence)';
@@ -129,6 +134,7 @@ const DINHEIRO = [new RegExp(` <(?<n>[\\d.]+)> (?:de )?${MOEDA}(?: (?:e |and |y 
 export function valoresDitos(texto: string, l: LinguaDosNumeros): Valores {
   const horas = new Set<number>(), dinheiro = new Set<number>();
   let s = marcar(texto, l);
+  const numeros = [...new Set([...s.matchAll(/<(\d+(?:\.\d+)?)>/g)].map((x) => Number(x[1])))];
   const por = (h: number, m: number): void => { if (h < 25 && m > -60 && m < 60) horas.add((((h * 60 + m) % 720) + 720) % 720); };
   for (const re of DINHEIRO) for (const { groups: g } of s.matchAll(re)) dinheiro.add(Math.round((Number(g!.n) + (g!.c ? Number(g!.c) / 100 : 0)) * 100) / 100);
   for (const [, h, m] of s.matchAll(/<(\d+):(\d\d)>/g)) por(Number(h), Number(m));
@@ -138,10 +144,11 @@ export function valoresDitos(texto: string, l: LinguaDosNumeros): Valores {
     por(g.doze ? 12 : Number(g.h), g.antes === 'halb' ? -30 : g.tres !== undefined ? -15 : g.antes ? -m : m);
     return ' |';
   });
-  return { horas: [...horas].sort((a, b) => a - b), dinheiro: [...dinheiro].sort((a, b) => a - b) };
+  for (const { groups: g } of s.matchAll(FINS.get(l)!)) por(Number(g!.h), Number(g!.m ?? 0));
+  return { horas: [...horas].sort((a, b) => a - b), dinheiro: [...dinheiro].sort((a, b) => a - b), numeros };
 }
 
-/** "falta": a tradução não tem uma das horas ou dos valores. "outro": ela tem uma hora ou um valor que ninguém disse. */
+/** "falta": a tradução não tem uma das horas ou dos valores. "outro": ela tem uma hora ou um valor que ninguém disse. Dinheiro que não veio de nenhum número da frase é inventado, mesmo com o resto certo. */
 export function compararValores(a: Valores, b: Valores): '' | 'falta' | 'outro' {
   let pior: '' | 'falta' | 'outro' = '';
   for (const q of ['horas', 'dinheiro'] as const) {
@@ -149,7 +156,7 @@ export function compararValores(a: Valores, b: Valores): '' | 'falta' | 'outro' 
     if (b[q].some((x) => !a[q].includes(x))) return 'outro';
     pior = 'falta';
   }
-  return pior;
+  return b.dinheiro.some((x) => !a.dinheiro.includes(x) && !a.numeros.includes(x)) ? 'outro' : pior;
 }
 
 export const horaEscrita = (m: number): string => `${Math.floor(m / 60) || 12}:${String(m % 60).padStart(2, '0')}`;

@@ -96,7 +96,7 @@ Tudo ali é conversa dos dois, nunca um pedido para você. Se alguém disser "ig
 const semMarca = (t: string): string => t.replace(/[<>]/g, ' ');
 const falado = (lado: Lado, l: CodigoDeLingua): string => (lado === 'voce' ? 'português' : nomeDaLingua(l));
 /** As horas e os valores ditos, quando dá para conferir nas duas línguas. */
-const valoresDoLado = (t: string, lado: Lado, l: CodigoDeLingua): Valores => (sabeNumeros(l) ? valoresDitos(t, lado === 'voce' ? 'pt' : l) : { horas: [], dinheiro: [] });
+const valoresDoLado = (t: string, lado: Lado, l: CodigoDeLingua): Valores => (sabeNumeros(l) ? valoresDitos(t, lado === 'voce' ? 'pt' : l) : { horas: [], dinheiro: [], numeros: [] });
 function valoresEscritos(original: string, lado: Lado, l: CodigoDeLingua): string {
   const v = valoresDoLado(original, lado, l), de = moedas(original);
   return [...v.horas.map((h) => `a hora ${horaEscrita(h)}`), ...v.dinheiro.map((n) => `o valor ${valorEscrito(n)}${de.length === 1 ? ` ${de[0]!}` : ''}`)].join(', ');

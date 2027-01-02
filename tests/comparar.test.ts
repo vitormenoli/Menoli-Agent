@@ -9,7 +9,7 @@ import { ferramentasDaInternet, type Rede } from '../nucleo/ferramentas/internet
 import { Registro, type Contexto } from '../nucleo/ferramentas/registro';
 import type { Leitura } from '../nucleo/paginasVigiadas';
 import type { DoServidor } from '../nucleo/protocolo';
-import type { Passo, PedidoPasso } from '../nucleo/provedores/tipos';
+import { erroPorStatus, type Passo, type PedidoPasso } from '../nucleo/provedores/tipos';
 import { sitesDe } from '../nucleo/regras';
 
 const leitura = (titulo: string, reais: number | null, mais: Partial<Leitura> = {}): Leitura => ({ titulo, texto: `${titulo} com entrega rápida`, preco: reais === null ? null : { centavos: reais * 100, moeda: 'BRL', certo: true }, disponivel: null, ...mais });
@@ -101,6 +101,13 @@ describe('a ferramenta', () => {
     expect(r.comparacao?.opcoes).toMatchObject([{ nome: 'Fone Alfa 20', preco: { centavos: 21000 } }, { nome: 'Fone Beta Pro' }]);
     await expect(f.executar({ titulo: 'x', opcoes: '1 | https://loja-a.com.br/fone-alfa-20\n3 | https://loja-c.com.br/gama' }, ctx())).rejects.toThrow('nome de cada produto');
   });
+  it('preço que ninguém leu não entra como pesquisa, e opção inventada sai', async () => {
+    const opcoes = 'Fone Gama | https://loja-c.com.br/gama | preço: 129\nFone Delta | https://loja-d.com.br/Delta/dp/B09ZLS3VQ5 | preço: 249\nFone Zeta | https://loja-e.com.br/zeta | preço: 199\nFone Beta Pro | https://loja-b.com.br/p/9';
+    const leu = () => ['qual o melhor fone até R$ 300', 'Fone Gama por R$ 129,00 (https://www.loja-c.com.br/gama)\nDelta: https://loja-d.com.br/fone-delta/dp/B09ZLS3VQ5?tag=x'], r = await f.executar({ titulo: 'x', opcoes }, ctx({ leu }));
+    expect(r.comparacao?.opcoes.map((o) => [o.nome, precoDito(o).valor])).toEqual([['Fone Gama', 'R$ 129'], ['Fone Delta', 'Sem preço'], ['Fone Beta Pro', 'R$ 180']]);
+    expect(r.texto).toContain('Deixei uma de fora, porque a página dela não apareceu em nada do que eu li.');
+    await expect(f.executar({ titulo: 'x', opcoes: opcoes.split('\n').slice(1, 3).join('\n') }, ctx({ leu: () => [] }))).rejects.toThrow('sem inventar produto nem preço');
+  });
   it('precisa de duas opções, e para quando a pessoa manda', async () => {
     await expect(f.executar({ titulo: 'x', opcoes: LINHAS.split('\n')[0]! }, ctx())).rejects.toThrow('pelo menos 2');
     await expect(f.executar(args, ctx({ sinal: AbortSignal.abort() }))).rejects.toThrow('Cancelado');
@@ -153,15 +160,15 @@ describe('o preço que ninguém leu', () => {
 
 describe('a IA que pesquisa e não monta a tabela', () => {
   const lojas = ['alfa', 'beta', 'gama'].map((n, i) => ({ titulo: `Teclado ${n} ${i + 1}0 | Loja`, endereco: `https://loja-${n}.com.br/produto/${i}1/teclado-${n}`, resumo: '' }));
-  const montar = (cerebro: string, roteiro: Array<Partial<Passo>>, achados = lojas, links?: Rede['links']) => {
+  const montar = (cerebro: string, roteiro: Array<Partial<Passo> | Error>, achados = lojas, links?: Rede['links'], depois = achados) => {
     const deposito = new Deposito(), saiu: DoServidor[] = [], vistos: string[] = [];
     let buscas = 0;
     deposito.mudar((d) => { d.config = juntarConfig(d.config, { cerebro, autonomo: 'sempre' }); });
     const registro = new Registro([
-      ...ferramentasDaInternet({ ligada: () => true, comIa: () => true, abrirPesquisa: () => undefined, buscar: async () => { buscas++; return { quem: 'tavily', achados }; }, ...(links ? { links } : {}), ler: async () => { throw new Error('fora'); } }),
+      ...ferramentasDaInternet({ ligada: () => true, comIa: () => true, abrirPesquisa: () => undefined, buscar: async () => { buscas++; return { quem: 'tavily', achados: buscas > 1 ? depois : achados }; }, ...(links ? { links } : {}), ler: async () => { throw new Error('fora'); } }),
       ferramentaDeComparar({ ligada: () => true, ler: async (url) => leitura(`Teclado ${/loja-(\w+)/.exec(url)![1]} ${/produto\/(\d)/.exec(url)![1]!.replace(/\d/, (x) => `${Number(x) + 1}0`)}`, 100 + url.length) }),
     ]);
-    const a = new Assistente({ deposito, registro, emitir: (m) => { saiu.push(m); }, nomeProvedor: (i) => i, provedor: async () => ({ id: cerebro, listarModelos: async () => [], passo: async (p: PedidoPasso) => { vistos.push(JSON.stringify(p.mensagens.at(-1))); return { texto: '', chamadas: [], ...(roteiro.shift() ?? { chamadas: [{ id: 'z', nome: 'pesquisar_na_web', args: { termo: `t${buscas}` } }] }) }; } }) as never });
+    const a = new Assistente({ deposito, registro, emitir: (m) => { saiu.push(m); }, nomeProvedor: (i) => i, provedor: async () => ({ id: cerebro, listarModelos: async () => [], passo: async (p: PedidoPasso) => { vistos.push(JSON.stringify(p.mensagens.at(-1))); const proximo = roteiro.shift(); if (proximo instanceof Error) throw proximo; return { texto: '', chamadas: [], ...(proximo ?? { chamadas: [{ id: 'z', nome: 'pesquisar_na_web', args: { termo: `t${buscas}` } }] }) }; } }) as never });
     return { a, vistos, buscas: () => buscas, tabelas: () => saiu.filter((m) => m.tipo === 'comparacao'), resposta: () => saiu.flatMap((m) => (m.tipo === 'resposta' ? [m.texto] : [])).at(-1) };
   };
   const pesquisa = { chamadas: [{ id: '1', nome: 'pesquisar_na_web', args: { termo: 'teclado mecânico' } }] };
@@ -176,6 +183,13 @@ describe('a IA que pesquisa e não monta a tabela', () => {
     const t = montar('ollama', [pesquisa, { texto: '' }, { texto: 'O alfa sai por R$ 148 e o delta por R$ 99.' }]);
     await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
     expect(t.resposta()).toBe('O alfa sai por R$ 148 e o delta por R$ 99.\n\nO preço de R$ 99 eu não achei em nenhuma página que li. Confira na loja antes de comprar.');
+  });
+  it('um preço lido continua lido depois que a conversa encolheu para caber', async () => {
+    const longo = lojas.map((l, i) => ({ ...l, resumo: `${'Um teclado com teclas macias e fio trancado, bom para quem escreve o dia todo. '.repeat(5)}Sai por R$ ${289 + i * 100},99.` }));
+    const busca = (n: number) => ({ chamadas: [{ id: String(n), nome: 'pesquisar_na_web', args: { termo: `teclado ${n}` } }] });
+    const t = montar('ollama', [busca(1), busca(2), { texto: '' }, erroPorStatus(413, 'Request too large for model'), { texto: 'O alfa está R$ 289, o gama R$ 489,99 e o delta R$ 77.' }], longo, undefined, lojas);
+    await t.a.falar('1', 'compara um teclado mecânico barato pra mim');
+    expect(t.resposta()).toContain('O preço de R$ 77 eu não achei');
   });
   it('quem só pesquisa de novo para na terceira, e mesmo assim sai a tabela', async () => {
     const t = montar('ollama', []);

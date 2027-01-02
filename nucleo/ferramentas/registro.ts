@@ -67,6 +67,8 @@ export interface Contexto {
   contar?(titulo: string): void;
   /** Mostra as partes de um trabalho demorado enquanto ele anda. Não vira a lista de etapas do pedido. */
   andar?(etapas: Etapa[]): void;
+  /** O que a pessoa escreveu e o que as ferramentas trouxeram até aqui, para conferir o que a IA diz que leu. */
+  leu?(): string[];
   /** As imagens que a pessoa mandou neste pedido. Sem nenhuma, as últimas desta conversa. */
   coladas?(): { imagens: Imagem[]; agora: boolean };
   /** Entrega nesta conversa o relatório de um agente que ela chamou. Falso quando a pessoa já foi para outra. `longe`: a conversa não está na janela. */

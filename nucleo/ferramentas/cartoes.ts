@@ -106,7 +106,7 @@ export function ferramentasDeCartoes(p: PartesDosCartoes): Ferramenta[] {
         if (!p.material) throw new ErroFerramenta('Ler arquivo para fazer cartões eu só faço no PC. Daqui, diga um assunto ou os cartões prontos.');
         material = await p.material(arquivo, ctx);
         const lista = material.frases?.length ? null : lerLista(material.texto, material.titulo);
-        if (lista) return entregar(nomeCerto(semFim(material.titulo)), lista, ctx, { fonte: material.titulo, deFora: true });
+        if (lista) return entregar(nomeCerto(semFim(material.titulo)), lista, ctx, { fonte: material.titulo, deFora: true, recados: material.aviso ? [material.aviso] : [] });
       }
       const jaTem = (nome: string): string[] => baralhos().find((b) => normalizar(b.nome) === normalizar(nome))?.cartoes.map((c) => c.frente) ?? [];
       const comIa = await p.ia();
@@ -123,7 +123,7 @@ export function ferramentasDeCartoes(p: PartesDosCartoes): Ferramenta[] {
       if (!feitos.pares.length) throw new ErroFerramenta(feitos.inventados ? `A IA escreveu ${plural(feitos.inventados, 'cartão', 'cartões')}, mas nenhum estava mesmo em ${material.titulo}, então não guardei. Tente com outra IA, em Configurações.` : `Não achei o que perguntar em ${material.titulo}${assunto ? ` sobre ${assunto}` : ''}.`);
       return entregar(nome, feitos.pares, ctx, {
         fonte: material.titulo, deFora: true,
-        recados: [...(feitos.inventados ? [`Deixei ${feitos.inventados} de fora, porque a resposta não estava no material.`] : []), ...(feitos.lido < 1 ? [`O material é grande: li partes do começo ao fim, ${Math.round(feitos.lido * 100)}% dele. Para ir mais fundo, peça um capítulo de cada vez.`] : [])],
+        recados: [...(material.aviso ? [material.aviso] : []), ...(feitos.inventados ? [`Deixei ${feitos.inventados} de fora, porque a resposta não estava no material.`] : []), ...(feitos.lido < 1 ? [`O material é grande: li partes do começo ao fim, ${Math.round(feitos.lido * 100)}% dele. Para ir mais fundo, peça um capítulo de cada vez.`] : [])],
       });
     },
   }, {

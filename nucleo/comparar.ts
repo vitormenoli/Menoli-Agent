@@ -173,13 +173,25 @@ export function precosSemFonte(resposta: string, fontes: readonly string[]): str
   const soltos = precosDe(resposta).filter((x) => !vistos.some((v) => Math.abs(v - x.centavos) < 100) && !CONTA_ANTES.test(normalizar(resposta.slice(Math.max(0, x.em - 40), x.em))) && !CONTA_DEPOIS.test(normalizar(resposta.slice(x.em + x.dito.length, x.em + x.dito.length + 30))));
   return [...new Map(soltos.map((x) => [x.centavos, x.dito])).values()];
 }
+/** O que a IA disse e não está em nada do que foi lido não aparece como pesquisa: o preço some, e a opção cuja página ninguém viu nem abriu sai da lista. */
+export function soOQueLeu(opcoes: readonly OpcaoComparada[], lido: readonly string[]): { opcoes: OpcaoComparada[]; fora: number } {
+  const tudo = lido.join('\n'), vistos = new Set(enderecosNoTexto(tudo).map(mesmoEndereco));
+  // A IA costuma encurtar o endereço da loja, e o código do produto continua nele.
+  const viu = (url: string): boolean => vistos.has(mesmoEndereco(url)) || new URL(url).pathname.split('/').some((p) => p.length > 5 && /\d/.test(p) && tudo.includes(p));
+  const ficam = opcoes.filter((o) => o.preco || o.sem === 'preco' || viu(o.url)).map((o): OpcaoComparada => {
+    if (!o.dito || precosSemFonte(falarPreco(o.dito), lido).length === 0) return o;
+    const { dito: _, ...resto } = o;
+    return resto;
+  });
+  return { opcoes: ficam, fora: opcoes.length - ficam.length };
+}
 export function avisarPrecos(l: readonly string[]): string {
   if (!l.length) return '';
   return `${l.length === 1 ? `O preço de ${l[0]!} eu não achei` : `Estes preços eu não achei: ${l.slice(0, 6).join(', ')}. Eles não estão`} em nenhuma página que li. Confira na loja antes de comprar.`;
 }
-export function contarComparacao(c: Comparacao, deLonge = false): { texto: string; paraIa: string } {
+export function contarComparacao(c: Comparacao, deLonge = false, fora = 0): { texto: string; paraIa: string } {
   const barata = maisBarata(c.opcoes), lidos = c.opcoes.filter((o) => o.preco).length;
-  const texto = `Comparei ${c.opcoes.length} opções${lidos === c.opcoes.length ? '' : lidos ? `, e li o preço de ${lidos} na loja` : ', mas não consegui ler o preço em nenhuma loja'}.${barata ? ` A mais barata agora é ${barata.nome}, por ${falarPreco(barata.preco!)}.` : ''}`;
+  const texto = `Comparei ${c.opcoes.length} opções${lidos === c.opcoes.length ? '' : lidos ? `, e li o preço de ${lidos} na loja` : ', mas não consegui ler o preço em nenhuma loja'}.${barata ? ` A mais barata agora é ${barata.nome}, por ${falarPreco(barata.preco!)}.` : ''}${fora ? ` Deixei ${fora === 1 ? 'uma' : fora} de fora, porque a página dela${fora === 1 ? '' : 's'} não apareceu em nada do que eu li.` : ''}`;
   const linhas = c.opcoes.map((o) => { const p = precoDito(o); return `- ${o.nome} (${lojaDe(o.url)}): ${p.valor}. ${p.nota}.`; });
   if (deLonge) {
     const comTudo = c.opcoes.map((o, i) => `${linhas[i]}${o.bom.length ? ` A favor: ${o.bom.join('; ')}.` : ''}${o.ruim.length ? ` Contra: ${o.ruim.join('; ')}.` : ''} ${o.url}`);
