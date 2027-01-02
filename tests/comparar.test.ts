@@ -101,6 +101,13 @@ describe('a ferramenta', () => {
     expect(r.comparacao?.opcoes).toMatchObject([{ nome: 'Fone Alfa 20', preco: { centavos: 21000 } }, { nome: 'Fone Beta Pro' }]);
     await expect(f.executar({ titulo: 'x', opcoes: '1 | https://loja-a.com.br/fone-alfa-20\n3 | https://loja-c.com.br/gama' }, ctx())).rejects.toThrow('nome de cada produto');
   });
+  it('preço que ninguém leu não entra como pesquisa, e opção inventada sai', async () => {
+    const opcoes = 'Fone Gama | https://loja-c.com.br/gama | preço: 129\nFone Delta | https://loja-d.com.br/Delta/dp/B09ZLS3VQ5 | preço: 249\nFone Zeta | https://loja-e.com.br/zeta | preço: 199\nFone Beta Pro | https://loja-b.com.br/p/9';
+    const leu = () => ['qual o melhor fone até R$ 300', 'Fone Gama por R$ 129,00 (https://www.loja-c.com.br/gama)\nDelta: https://loja-d.com.br/fone-delta/dp/B09ZLS3VQ5?tag=x'], r = await f.executar({ titulo: 'x', opcoes }, ctx({ leu }));
+    expect(r.comparacao?.opcoes.map((o) => [o.nome, precoDito(o).valor])).toEqual([['Fone Gama', 'R$ 129'], ['Fone Delta', 'Sem preço'], ['Fone Beta Pro', 'R$ 180']]);
+    expect(r.texto).toContain('Deixei uma de fora, porque a página dela não apareceu em nada do que eu li.');
+    await expect(f.executar({ titulo: 'x', opcoes: opcoes.split('\n').slice(1, 3).join('\n') }, ctx({ leu: () => [] }))).rejects.toThrow('sem inventar produto nem preço');
+  });
   it('precisa de duas opções, e para quando a pessoa manda', async () => {
     await expect(f.executar({ titulo: 'x', opcoes: LINHAS.split('\n')[0]! }, ctx())).rejects.toThrow('pelo menos 2');
     await expect(f.executar(args, ctx({ sinal: AbortSignal.abort() }))).rejects.toThrow('Cancelado');

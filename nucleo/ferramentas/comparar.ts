@@ -1,4 +1,4 @@
-import { conferirOpcao, contarComparacao, lerEscolha, lerOpcoes, lojaDe, MAX_OPCOES, MIN_OPCOES, nomeNaPagina, repetidas, type Comparacao, type OpcaoComparada } from '../comparar';
+import { conferirOpcao, contarComparacao, lerEscolha, lerOpcoes, lojaDe, MAX_OPCOES, MIN_OPCOES, nomeNaPagina, repetidas, soOQueLeu, type Comparacao, type OpcaoComparada } from '../comparar';
 import { esquema } from '../esquema';
 import { enderecosNoTexto, mesmoEndereco } from '../internet';
 import type { Leitura } from '../paginasVigiadas';
@@ -42,11 +42,12 @@ export function ferramentaDeComparar(p: PartesDaComparacao): Ferramenta {
       };
       await Promise.all(Array.from({ length: Math.min(JUNTAS, pedidas.length) }, trabalhar));
       if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.');
-      const opcoes = todas.filter((o) => o.nome);
+      const { opcoes, fora } = ctx.leu ? soOQueLeu(todas.filter((o) => o.nome), ctx.leu()) : { opcoes: todas.filter((o) => o.nome), fora: 0 };
+      if (fora && opcoes.length < MIN_OPCOES) throw new ErroFerramenta('Esses endereços não apareceram em nada do que você leu, e as páginas não abriram. Use só páginas de produto que a pesquisa trouxe, com o endereço como veio. Se ela não trouxe, diga isso para a pessoa, sem inventar produto nem preço.');
       if (opcoes.length < MIN_OPCOES) throw new ErroFerramenta('Faltou o nome de cada produto. Mande de novo, uma por linha: Nome do produto | endereço da página na loja | bom: ... | ruim: ...');
       const escolha = lerEscolha(String(a.escolha ?? ''), opcoes);
       const comparacao: Comparacao = { titulo: String(a.titulo).replace(/\s+/g, ' ').trim().slice(0, 90), quando: (p.agora?.() ?? new Date()).toISOString(), opcoes, ...(escolha ? { escolha } : {}) };
-      return { ...contarComparacao(comparacao, ctx.deLonge), resumo: comparacao.titulo, externo: true, comparacao };
+      return { ...contarComparacao(comparacao, ctx.deLonge, fora), resumo: comparacao.titulo, externo: true, comparacao };
     },
   };
 }
