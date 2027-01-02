@@ -166,8 +166,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd pronto && sha256sum Menoli-* | tee SHA256SUMS.txt)
           versao="${GITHUB_REF_NAME#v}"
+          # No teste saem só os de computador.
+          case "$versao" in *-*) rm -f pronto/Menoli-iPhone.ipa pronto/Menoli-Android.apk ;; esac
+          (cd pronto && sha256sum Menoli-* | tee SHA256SUMS.txt)
           # v0.5.0-beta.1 usa as novidades da 0.5.0. Quem tem a versão normal não recebe aviso, e o site não muda.
           awk -v v="## ${versao%%-*}" '$0==v{f=1;next} /^## /{f=0} f' docs/NOVIDADES.md > notas.md
           test -s notas.md
