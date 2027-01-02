@@ -411,6 +411,7 @@ Word, Excel, PowerPoint e PDF, sem precisar ter o Office instalado.
 - PDF não se edita: ele faz outro. Para juntar, separar, diminuir ou passar para Word e Excel, veja [Mexer em PDF](#mexer-em-pdf).
 - **O que está desenhado em um PDF** ele também vê: "o que mostra o gráfico da página 3 do relatorio.pdf?", "o contrato.pdf está assinado?". Ele abre a página como ela é, com gráfico, carimbo e figura.
 - **PDF digitalizado**, que é só a foto das páginas, ele lê olhando: "que dia vence o aluguel do contrato.pdf?". São até 4 páginas de cada vez, e ele continua nas próximas se precisar. Vale também para o PDF que você arrasta para a conversa. A IA em uso precisa enxergar imagens, e a janela do Menoli precisa estar aberta. Letra apagada ou torta pode sair errada: confira número e data.
+- **PDF com texto e páginas que são só imagem:** diga o número, como em "o que mostra o gráfico da página 6 do relatorio.pdf?", e ele olha a página antes de responder. Sem o número, ele sabe quais páginas não têm texto e avisa, em vez de adivinhar.
 - Arquivo com senha não abre.
 - Não lê os formatos antigos (.doc, .xls, .ppt): abra e salve como .docx, .xlsx ou .pptx. Imagens, gráficos e macros ficam como estão no arquivo, mas ele não vê nem cria.
 - Acrescentar slides só vale para apresentações que ele mesmo criou. Nas outras, ele troca os textos.
@@ -992,7 +993,7 @@ Ele conta as tarefas que você marcou como feitas, os compromissos que passaram,
 
 "Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.
 
-- **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir.
+- **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir. Se a IA disser um preço que não estava em nada do que foi lido, ele não aparece, e um produto cuja página ninguém viu sai da lista.
 - **A tabela sai mesmo com uma IA pequena.** Se ela pesquisar e esquecer de comparar, o aplicativo monta a tabela com as páginas de produto que a pesquisa achou.
 - **Sem chave de buscador também funciona,** no aplicativo de janela. Se a pesquisa só trouxer listas, como a busca de uma loja, ele abre até três e tira de lá os produtos do que você pediu, sem capa, cabo e suporte.
 - **Preço que ninguém leu sai com aviso.** Se a resposta disser um preço que não está em nenhuma página aberta, o aplicativo escreve isso embaixo.

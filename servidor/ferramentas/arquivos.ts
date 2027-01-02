@@ -6,11 +6,12 @@ import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { tudoLiberado } from '../../nucleo/autonomo';
 import { ehACaptura, pediuAPasta } from '../../nucleo/captura';
 import { AVISO_IMAGEM } from '../../nucleo/anexos';
+import type { Imagem } from '../../nucleo/provedores/tipos';
 import { ErroDeDocumento, PdfSoDeFotos } from '../../nucleo/documentos/erro';
-import { lerDocumento } from '../../nucleo/documentos/ler';
+import { lerDocumento, lerPaginasDoPdf } from '../../nucleo/documentos/ler';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
-import { asPaginas } from '../../nucleo/mexerPdf';
+import { asPaginas, paginasCitadas, pedeParaOlhar } from '../../nucleo/mexerPdf';
 import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
 import { lerDeUmaVez } from '../deUmaVez';
@@ -30,6 +31,10 @@ const LE = new Set('.txt .md .csv .json .log .srt .vtt .yml .yaml .toml .ini .xm
 const DOCUMENTO: Record<string, string> = { '.docx': '.docx', '.docm': '.docx', '.xlsx': '.xlsx', '.xlsm': '.xlsx', '.pptx': '.pptx', '.pptm': '.pptx', '.pdf': '.pdf' };
 const MAX_DOCUMENTO = 40 * 1024 * 1024;
 const MAX_LER = 60_000;
+/** Daqui para cima, um modelo pequeno perde o fim do arquivo: a página pedida vai na frente. */
+const MUITO_TEXTO = 12_000;
+/** Uma página que é imagem costuma ter só o número ou o cabeçalho escritos. */
+const POUCAS_LETRAS = 60;
 const PAGINA = /\.(?:html?|svg)$/i;
 const MAX_PAGINA = 2_000_000;
 async function comeco(caminho: string, max: number): Promise<string> {
@@ -116,6 +121,29 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     return r.caminho;
   };
   /** Um PDF digitalizado: a IA olha as páginas, algumas de cada vez. */
+  /** O texto de um PDF, dizendo de que página é cada parte. A página pedida que o texto não conta vai junto como imagem. */
+  const lerOPdf = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, pedido: string, sinal: AbortSignal): Promise<Resultado> => {
+    const paginas = lerPaginasDoPdf(bytes, descomprimir), total = paginas.length, vazias = paginas.flatMap((p, i) => (p ? [] : [i]));
+    const marcadas = total === 1 ? paginas : paginas.map((p, i) => `[Página ${i + 1} de ${total}]\n${p || '(sem texto: é só imagem)'}`), inteiro = marcadas.join('\n\n');
+    if (pedaco) return { externo: true, resumo: nome, texto: await linhasDe(inteiro.split('\n'), ...pedaco) };
+    const citadas = total > 1 ? paginasCitadas(pedido, total) : [], comeca = inteiro.length > MUITO_TEXTO ? citadas[0] ?? 0 : 0, texto = marcadas.slice(comeca).join('\n\n');
+    const r: Resultado = { externo: true, resumo: nome, texto: `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
+    if (comeca) r.texto += `\n(Aqui vai da página ${comeca + 1}, que é a do pedido, em diante. O começo vem com linha 1.)`;
+    if (!ve || !olharPdf) return r;
+    const olhar = (citadas.length ? citadas : total === 1 ? [0] : []).filter((i) => paginas[i]!.replace(/[^\p{L}\p{N}]/gu, '').length < POUCAS_LETRAS || pedeParaOlhar(pedido)).slice(0, PAGINAS_POR_VEZ), vistas: number[] = [], imagens: Imagem[] = [];
+    for (const i of olhar) {
+      try { const v = await olharPdf(bytes, i + 1, 1, sinal); if (v.imagens[0]) { vistas.push(i); imagens.push(v.imagens[0]); } } catch (e) { if (sinal.aborted) throw e; }
+    }
+    const faltam = vazias.filter((i) => !vistas.includes(i));
+    return {
+      ...r, ...(imagens.length ? { imagens, legenda: `${nome}: ${asPaginas(vistas)}${vistas.length > 1 ? ', na ordem' : ''}. ${AVISO_IMAGEM}` } : {}),
+      notaDoApp: [
+        ...(imagens.length ? [`A imagem d${asPaginas(vistas)} vem na próxima mensagem: responda pelo que ela mostra.`] : []),
+        ...(faltam.length ? [`${asPaginas(faltam).replace(/^a/, 'A')} ${faltam.length === 1 ? 'não tem' : 'não têm'} texto, só imagem. Não adivinhe o que está lá: olhe com ver_imagem, dizendo caminho e pagina.`] : []),
+        ...(imagens.length || faltam.length ? [] : ['Daqui você só recebe o texto do PDF. Se a resposta depender de um gráfico, figura, carimbo ou de como a página ficou, olhe a página com ver_imagem, dizendo caminho e pagina.']),
+      ].join(' '),
+    };
+  };
   const olharPaginas = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, sinal: AbortSignal): Promise<Resultado> => {
     if (!ve || !olharPdf) throw new ErroFerramenta('Esse PDF é digitalizado, só com a foto das páginas, e a IA em uso não recebe imagens. Escolha outra em Configurações, na aba Cérebro.');
     const de = Math.max(1, Math.round(pedaco?.[0] ?? 1)), r = await olharPdf(bytes, de, pedaco && pedaco[1] <= 8 ? pedaco[1] : PAGINAS_POR_VEZ, sinal);
@@ -246,7 +274,7 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
       parametros: esquema({ caminho, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),
       deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await achar(String(a.caminho), c), trabalho),
-      executar: async (a, { deposito, origem, sinal }) => {
+      executar: async (a, { deposito, origem, pedido, sinal }) => {
         const real = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(real)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
         const tipo = extname(real).toLowerCase();
@@ -255,8 +283,9 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
           if ((await stat(real)).size > MAX_DOCUMENTO) throw new ErroFerramenta('Esse arquivo é grande demais para eu ler.');
           const bytes = await readFile(real);
           try {
-            const texto = lerDocumento(bytes, DOCUMENTO[tipo], descomprimir), olha = tipo === '.pdf' && !pedaco && olharPdf && origem === 'ia' && deposito.ler().config.cerebro !== 'opencode';
-            return { externo: true, resumo: basename(real), ...(olha ? { notaDoApp: 'Daqui você só recebe o texto do PDF. Se a resposta depender de um gráfico, figura, carimbo ou de como a página ficou, olhe a página com ver_imagem, dizendo caminho e pagina.' } : {}), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
+            if (tipo === '.pdf') return await lerOPdf(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, origem === 'ia' ? pedido : '', sinal);
+            const texto = lerDocumento(bytes, DOCUMENTO[tipo], descomprimir);
+            return { externo: true, resumo: basename(real), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
           } catch (e) {
             if (e instanceof PdfSoDeFotos) return olharPaginas(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, sinal);
             if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message);

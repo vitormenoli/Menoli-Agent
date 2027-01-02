@@ -4,7 +4,7 @@ import { comContas, lerPlanilha, mostrar } from './planilha';
 import { abrirEntidades, andarNoXml, atributo, semMarcas, todosOs } from './xml';
 import { partes } from '../marcas';
 import { ErroDeDocumento, PdfSoDeFotos } from './erro';
-import { textoDePdf } from './pdf';
+import { paginasDePdf } from './pdf';
 import { leitorDePecas } from './zip';
 
 export const DOCUMENTOS = ['.docx', '.xlsx', '.pptx', '.pdf'] as const;
@@ -203,17 +203,19 @@ export function semMarkdown(md: string): string {
 }
 
 const SENHA = 'Esse arquivo está protegido por senha, então eu não consigo ler.';
+/** O texto de cada página de um PDF. A que é só imagem vem vazia. */
+export function lerPaginasDoPdf(b: Uint8Array, abrir: Inflar = inflar, prazo = 3000): string[] {
+  const paginas = paginasDePdf(b, prazo, abrir, 400);
+  if (paginas.join('').replace(/[^\p{L}\p{N}]/gu, '').length > 3) return paginas;
+  let fim = '';
+  for (let i = 0; i < b.length; i += 32_768) { fim = fim.slice(-20) + String.fromCharCode.apply(null, b.subarray(i, i + 32_768) as unknown as number[]); if (/\/Encrypt\s/.test(fim)) throw new ErroDeDocumento(SENHA); }
+  throw new PdfSoDeFotos('Esse PDF não tem texto por dentro: deve ser digitalizado, só com a foto das páginas. Mande um print da página, que imagem eu consigo ver.');
+}
 /** Lê um Word, um Excel, um PowerPoint ou um PDF para a IA. Diz o motivo quando não dá. */
 export function lerDocumento(b: Uint8Array, tipo: string, abrir: Inflar = inflar, prazoDoPdf = 3000): string {
   // O Office guarda o arquivo com senha dentro de um formato antigo, que também é o do .doc e do .xls.
   if (b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11) throw new ErroDeDocumento(SENHA);
-  if (tipo === '.pdf') {
-    const texto = textoDePdf(b, prazoDoPdf, abrir, 400);
-    if (texto.replace(/[^\p{L}\p{N}]/gu, '').length > 3) return texto;
-    let fim = '';
-    for (let i = 0; i < b.length; i += 32_768) { fim = fim.slice(-20) + String.fromCharCode.apply(null, b.subarray(i, i + 32_768) as unknown as number[]); if (/\/Encrypt\s/.test(fim)) throw new ErroDeDocumento(SENHA); }
-    throw new PdfSoDeFotos('Esse PDF não tem texto por dentro: deve ser digitalizado, só com a foto das páginas. Mande um print da página, que imagem eu consigo ver.');
-  }
+  if (tipo === '.pdf') return lerPaginasDoPdf(b, abrir, prazoDoPdf).filter(Boolean).join('\n\n');
   const texto = (tipo === '.docx' ? lerWord : tipo === '.xlsx' ? lerExcel : lerSlides)(b, abrir);
   if (!texto.trim()) throw new ErroDeDocumento('Não achei texto nesse arquivo. Ele pode estar vazio ou quebrado.');
   return texto;

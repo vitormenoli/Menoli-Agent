@@ -40,11 +40,13 @@ const MAX_LETRAS = 140_000;
 interface Fonte { bytes: number; /** Nulo: o código já é a letra. */ letras: Map<number, string> | null; /** Em milésimos da altura da letra. */ largura(codigo: number): number | undefined }
 
 /** Lê o texto dos PDFs comuns (Word, navegador, bancos). PDF digitalizado é só imagem, e aí não tem texto nenhum. */
-export function textoDePdf(b: Uint8Array, prazoMs = PRAZO, descomprimir: Inflar = inflar, ateAPagina = MAX_PAGINAS): string {
+export const textoDePdf = (...a: Parameters<typeof paginasDePdf>): string => paginasDePdf(...a).filter(Boolean).join('\n\n');
+/** O mesmo texto, uma parte por página. A página que é só imagem vem vazia, no lugar dela. */
+export function paginasDePdf(b: Uint8Array, prazoMs = PRAZO, descomprimir: Inflar = inflar, ateAPagina = MAX_PAGINAS): string[] {
   const limite = Date.now() + prazoMs;
   const passou = () => Date.now() > limite;
   const cru = letrasDe(b);
-  if (/\/Encrypt\s/.test(cru)) return '';
+  if (/\/Encrypt\s/.test(cru)) return [];
   let resta = MAX_ABERTO;
   const objetos = new Map<number, { texto: string; de: number }>();
   const abrir = (o: { texto: string; de: number } | undefined): string => {
@@ -139,9 +141,12 @@ export function textoDePdf(b: Uint8Array, prazoMs = PRAZO, descomprimir: Inflar 
     for (const m of seguir(recursos, 'Font').matchAll(/\/([^\s/<>[\]()]{1,60})\s+(\d{1,9})\s+\d{1,5}\s+R/g)) if (!nomes.has(m[1]!)) nomes.set(m[1]!, Number(m[2]));
     const conteudo = /\/Contents\s*(\[[^\]]{0,20000}\]|\d{1,9}\s+\d{1,5}\s+R)/.exec(texto)?.[1] ?? '';
     const cenas = [...conteudo.matchAll(/(\d{1,9})\s+\d{1,5}\s+R/g)].map((m) => abrir(objetos.get(Number(m[1]))));
-    partes.push(textoDaPagina(cenas.join('\n'), (nome) => (nomes.has(nome) ? fonte(nomes.get(nome)!) : null), passou, preenchidos(texto)));
+    const escrito = textoDaPagina(cenas.join('\n'), (nome) => (nomes.has(nome) ? fonte(nomes.get(nome)!) : null), passou, preenchidos(texto));
+    // Sem tempo ou sem espaço para abrir, "vazia" seria um chute.
+    if (!escrito.trim() && (passou() || resta <= 0)) break;
+    partes.push(escrito);
   }
-  return partes.map((x) => x.split('\n').map((l) => l.trim()).filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
+  return partes.map((x) => x.split('\n').map((l) => l.trim()).filter(Boolean).join('\n'));
 }
 
 const PAGINA = /\/Type\s*\/Page\b/;
