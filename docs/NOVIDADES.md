@@ -2,7 +2,7 @@
 
 ## 0.5.0
 
-Em preparação: ainda não dá para baixar.
+Em teste. Os instaladores para Windows, Mac e Linux estão na [página de versões](https://github.com/vitormenoli/Menoli-Agent/releases), marcados como pré-lançamento. O botão do site continua na 0.3.0 até esta versão ficar pronta, e o aplicativo de celular ainda não dá para baixar. Achou um erro? [Conte aqui](https://github.com/vitormenoli/Menoli-Agent/issues).
 
 - **Menoli para Android e para iPhone.** O aplicativo roda no próprio celular: conversa por texto e voz, lembretes, tarefas, agenda, memória, pesquisa e abrir aplicativos, sem precisar do PC. No Android ele também vê a tela e toca nela por você, com a mãozinha e o botão Parar à vista. No iPhone a Apple não deixa. Não está nas lojas: [veja como instalar](CELULAR.md). Testado em celulares simulados: ainda não em um de verdade.
 - **O celular manda no seu PC.** Com o Menoli nos dois e no mesmo Wi-Fi, diga "abre o OBS no PC", "fecha o Discord no PC" ou "quero falar com o PC". A conversa vai cifrada direto de um para o outro, sem servidor no meio. Você conecta uma vez, conferindo um número nas duas telas, e o que pede autorização pergunta no celular. Ver a tela do PC de longe é uma chave à parte, desligada. Testado com dois aparelhos simulados: ainda não entre um celular e um PC de verdade.
@@ -178,9 +178,7 @@ Em preparação: ainda não dá para baixar.
 - **Segunda opinião.** "Segunda opinião: vale a pena trocar de placa?" e duas IAs respondem sem uma ver a outra. Ele compara, diz com qual ficaria e mostra as duas lado a lado. Também vale para a última pergunta, e dá para escolher: "segunda opinião do Gemini". Precisa de duas IAs configuradas. Ainda não testado com duas IAs de verdade.
 - **"Bom dia, Menoli".** Data, agenda, lembretes, tarefas, onde você parou e um aviso se um disco estiver quase cheio.
 
-## 0.4.0
-
-Em preparação: ainda não dá para baixar.
+### Da 0.4.0, que não foi publicada
 
 - **Memória que não some.** Tudo que ele aprende fica guardado neste PC, sem limite de conversas. Ele leva um resumo curto para cada conversa e procura o resto quando precisa.
 - **Permitir tudo, opcional.** Ele faz o pedido inteiro, em qualquer pasta sua, sem mostrar cartão nenhum. Vem desligado e fica aceso no alto da tela. Senhas, pastas do sistema e apagar de vez continuam fora.
