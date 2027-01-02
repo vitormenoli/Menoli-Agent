@@ -360,6 +360,7 @@ describe('no disco', () => {
       const c = await misto(), pedido = 'o que está escrito na página 5 do visitas.pdf?', sinal = new AbortController().signal;
       const r = await ler(c, { quantas: 500 }, 'ollama', 'ia', pedido, sinal);
       expect([r.imagens?.length, r.texto.startsWith('1: [Página 1 de 6]'), r.notaDoApp]).toEqual([1, true, expect.stringContaining('A imagem da página 5 vem na próxima mensagem')]);
+      expect([r.texto.includes('10: [Página 4'), /\[Página 5 de 6\]\n\d+: \(o que está nesta página vai na imagem/.test(r.texto), /\[Página 3 de 6\]\n\d+: \(sem texto: é só imagem\)/.test(r.texto)]).toEqual([true, true, true]);
       const outra = await ler(c, { linha: 3 }, 'ollama', 'ia', pedido, sinal);
       expect([outra.imagens, outra.notaDoApp]).toEqual([undefined, expect.stringMatching(/^A página 3 não tem texto/)]);
       expect((await ler(c, { linha: 3 }, 'ollama', 'ia', pedido)).imagens).toHaveLength(1);
@@ -370,7 +371,7 @@ describe('no disco', () => {
       const r = await ler(c, { pagina: '4' }, 'ollama', 'ia', pedido);
       expect([r.texto.startsWith('[Página 4 de 6]\nVisitas do mes 4, linha 0'), r.texto.includes('mes 5'), r.imagens]).toEqual([true, false, undefined]);
       const foto = await ler(c, { pagina: '5', linha: 1, quantas: 500 }, 'ollama', 'ia', pedido);
-      expect([foto.texto, foto.imagens?.length, foto.notaDoApp]).toEqual(['[Página 5 de 6]\n(sem texto: é só imagem)', 1, 'A imagem da página 5 vem na próxima mensagem: responda pelo que ela mostra.']);
+      expect([foto.texto, foto.imagens?.length, foto.notaDoApp]).toEqual(['[Página 5 de 6]\n(o que está nesta página vai na imagem da próxima mensagem)', 1, 'A imagem da página 5 vem na próxima mensagem: responda pelo que ela mostra.']);
       const duas = await ler(c, { pagina: '3-4' }, 'opencode', 'ia', pedido);
       expect([duas.texto.startsWith('[Página 3 de 6]\n(sem texto: é só imagem)\n\n[Página 4 de 6]'), duas.imagens]).toEqual([true, undefined]);
       await expect(ler(c, { pagina: '40' }, 'ollama', 'ia', pedido)).rejects.toThrow('Esse PDF tem 6 páginas, e a 40 não existe.');

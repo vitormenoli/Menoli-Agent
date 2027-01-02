@@ -10,7 +10,7 @@ import { pedidoDeAprender, type EtapaDeAprender } from './aprender';
 import { interpretarChamada, resumirChamada, type FalaDaChamada, type RespostaDaChamada } from './chamada';
 import { contarRecados, INTEIRA, lerRecado, MAX_RECADO, MAX_RECADOS, refaz } from './recados';
 import { interpretarReuniao, pedacoPara } from './reuniao';
-import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI } from './disseQueFez';
+import { afirmouQueFez, agenteSoPrometido, chameDeVerdade, contouQueRodou, depoisDeCobrarAgente, depoisDeConferir, depoisDeRodar, disseQueFez, disseQueMudou, disseQueSalvou, FACA_AGORA, NADA_RODOU, nadaFeito, NAO_FIZ, SO_LEU, SO_LI, soPrometeu } from './disseQueFez';
 import { apertar, caber, comecoResumido, emLinhasCurtas, orcamento, tamanho } from './contexto';
 import { semConversa } from './erro';
 import { juntarOnde, limparResumo } from './acoesFeitas';
@@ -1328,6 +1328,7 @@ export class Assistente {
     let aberturas = 0;
     let marcacoes = 0;
     let cobrei = false;
+    let lembrei = false;
     let ultimaConferencia: { comando: string; c: Conferencia } | null = null;
     let voltas = 0;
     /** Quantas vezes cada ferramenta deu o mesmo erro neste pedido. */
@@ -1372,7 +1373,7 @@ export class Assistente {
       if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: `\n\n${r.conta}\n\n` });
       naosAntes = turno.negadas.length;
       [n, fala, feito, dito, ultima, iguais, voltas, encolhidas, aberturas, marcacoes] = [0, '', '', null, '', 0, 0, 0, 0, 0];
-      agiu = mudou = soLeu = falhou = cobrei = direto = false;
+      agiu = mudou = soLeu = falhou = cobrei = lembrei = direto = false;
       prometido = '';
       ultimaConferencia = null;
       erros.clear();
@@ -1467,6 +1468,12 @@ export class Assistente {
           cobrei = true;
           conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: cobrar(this.etapas) });
           if (passo.texto.trim() && !turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
+          continue;
+        }
+        if (dito === null && !lembrei && !turno.solto && !turno.erro && !turno.plano && !turno.negadas.length && abertas.length && n < passos - 1 && soPrometeu(passo.texto)) {
+          lembrei = true;
+          conversa.push({ papel: 'assistente', texto: passo.texto, chamadas: [], ...(passo.nativo ? { nativo: { provedor: id, dados: passo.nativo } } : {}) }, { papel: 'usuario', texto: FACA_AGORA });
+          if (!turno.rotina) this.d.emitir({ tipo: 'trecho', id: turno.id, texto: '\n\n' });
           continue;
         }
         const conferencia = turno.controle.signal.aborted ? null : await this.conferirProjeto(turno);

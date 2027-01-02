@@ -140,6 +140,8 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     for (const i of olhar) {
       try { const v = await olharPdf(bytes, i + 1, 1, sinal); if (v.imagens[0]) { vistas.push(i); imagens.push(v.imagens[0]); ja.add(chave(i)); } } catch (e) { if (sinal.aborted) throw e; }
     }
+    // "Sem texto: é só imagem" ao lado da imagem fazia uma IA pequena responder que não tinha nada escrito nela.
+    for (const i of vistas) r.texto = r.texto.replace(new RegExp(`(\\[Página ${i + 1} de ${total}\\]\\n(?:\\d+: )?)\\(sem texto: é só imagem\\)`), '$1(o que está nesta página vai na imagem da próxima mensagem)');
     const faltam = vazias.filter((i) => !ja.has(chave(i)));
     const nota = [
       ...(imagens.length ? [`A imagem d${asPaginas(vistas)} vem na próxima mensagem: responda pelo que ela mostra.`] : []),

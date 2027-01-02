@@ -44,7 +44,7 @@ export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; cri
         const local = enderecoLocal(String(pagina));
         return local && quando?.ia && !/^http:\/\/[^/]+\/$/.test(local) && !quando.pedido.includes(String(pagina).trim()) ? 'Você não disse este endereço. Confira antes de abrir.' : null;
       },
-      executar: async ({ pagina = '' }, { deposito, pasta, deLonge }) => {
+      executar: async ({ pagina = '' }, { deposito, pasta, deLonge, origem }) => {
         if (deLonge) throw new ErroFerramenta('A prévia aparece na janela do Menoli, no PC. Daqui você não ia ver.');
         const pedido = String(pagina).trim().replace(/^["']|["']$/g, '');
         const local = enderecoLocal(pedido);
@@ -57,6 +57,8 @@ export function ferramentasDePrevia(p: { previas: Previas; lugares: Lugares; cri
           previa = previas.endereco(local);
         } else {
           if (/^[a-z]+:\/\//i.test(pedido)) throw new ErroFerramenta('A prévia só mostra arquivos e servidores deste PC. Um site da internet eu abro no navegador.');
+          // "visitas.pdf, 9" vinha de uma IA que queria ler, e "não achei" fazia ela tentar de novo.
+          if (origem === 'ia' && /\.(?:pdf|docx?|xlsx?|pptx?|txt|csv)(?![\\/.\w])/i.test(pedido)) throw new ErroFerramenta('Só mostro páginas HTML e SVG. Para saber o que está em um PDF, documento ou texto, use ler_arquivo.');
           const caminho = await achar(pedido, deposito.ler().config, pasta);
           if (!daParaVer(caminho)) throw new ErroFerramenta(`Só mostro páginas HTML e SVG. ${basename(caminho)} eu posso abrir no programa dele.`);
           previa = await previas.abrir(caminho);

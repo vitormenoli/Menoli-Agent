@@ -155,6 +155,8 @@ describe('pedir para ver', () => {
 
   it('recusa o que não é página, o que não é deste PC e ele mesmo', async () => {
     await expect(mostrar!.f.executar({ pagina: join(pasta, 'site', 'dados.csv') }, contexto())).rejects.toThrow('Só mostro páginas');
+    for (const pagina of ['visitas-14.pdf, 9', 'visitas-14.pdf', 'C:\\notas\\ata.docx']) await expect(mostrar!.f.executar({ pagina }, contexto({ origem: 'ia' }))).rejects.toThrow('use ler_arquivo');
+    await expect(mostrar!.f.executar({ pagina: 'notas.txt.html' }, contexto({ origem: 'ia' }))).rejects.toThrow('Não achei a página');
     await expect(mostrar!.f.executar({ pagina: 'https://exemplo.com' }, contexto())).rejects.toThrow('deste PC');
     await expect(mostrar!.f.executar({ pagina: `http://localhost:${porta}` }, contexto())).rejects.toThrow('próprio Menoli');
     await expect(mostrar!.f.executar({ pagina: 'localhost:9' }, contexto())).rejects.toThrow('Nada respondeu');

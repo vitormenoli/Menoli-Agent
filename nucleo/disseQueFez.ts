@@ -64,6 +64,16 @@ export const disseQueMudou = (resposta: string, pedido: string): boolean => {
 export const SO_LEU = '(Aviso do app, que a pessoa não vê: neste pedido você só leu, e nenhum arquivo mudou. Se ela pediu para mudar o arquivo, mude agora com editar_arquivo ou criar_arquivo. Se não pediu, diga em uma frase que o arquivo ficou como estava.)';
 export const SO_LI = 'Corrigindo: eu só li. Nenhum arquivo mudou.';
 
+const ESPERA_AI = /(?:^|(?<=[.!]) *)(?:so )?(?:um (?:momento|instante|segundo|minuto)|aguarde(?: um (?:momento|instante))?|ja volto|ja (?:te )?(?:digo|conto|falo)|one moment)[.! ]*$/;
+const PROMETEU = /^(?:(?:ok|certo|claro|beleza|perfeito|show|entendi|combinado|pode deixar|sure|okay)\b[,.! ]*)*(?:agora |entao |primeiro |now )?(?:eu )?(?:vou|irei|deixa eu|deixe[- ]me|let me|i will|i['’]?ll|voy a|dejame) (?:(?:agora|primeiro|ja|te|so|now|first) )?(?:ler|abrir|olhar|dar uma olhada|ver|procurar|pesquisar|verificar|conferir|buscar|checar|analisar|consultar|examinar|read|open|look|check|search|find|leer|mirar|revisar)\b/;
+const MAIS_TARDE = /\b(?:quando|assim que|depois|amanha|sempre|se (?:voce|algo|alguma coisa|mudar|baixar|chegar)|tod[oa]s? (?:os |as )?(?:dias?|horas?|manhas?|noites?|semanas?|segundas?)|(?:cada|em) (?:hora|dia)|avis\w+|later|when|tomorrow|every)\b/;
+/** "Vou ler a página 6 para te mostrar", e a resposta acaba aí: ela fica esperando por nada. */
+export function soPrometeu(resposta: string): boolean {
+  const r = normalizar(resposta).trim().replace(ESPERA_AI, '').trim();
+  return r.length <= CURTA && !/\?\s*$/.test(r) && !MAIS_TARDE.test(r) && PROMETEU.test(r.split(/(?<=[.!])\s+/).at(-1)!);
+}
+export const FACA_AGORA = '(Aviso do app, que a pessoa não vê: você disse que ia fazer e parou sem fazer, e ela ficou sem resposta. Faça agora, com a ferramenta certa, e responda o que ela pediu. Se não der, diga isso em uma frase.)';
+
 /** Vai como fala da pessoa, porque é ela que os modelos seguem. */
 export const NADA_FEITO = '(Aviso do app, que a pessoa não vê: nenhuma ferramenta foi usada neste pedido, então nada mudou de verdade. Se ela pediu uma ação, use agora a ferramenta certa. Se nenhuma serve, diga em uma frase que não deu para fazer. Se ela não pediu uma ação, responda só OK.)';
 /** O mesmo aviso, já com o nome da ferramenta quando dá para saber qual é: um modelo pequeno repetia que tinha salvado. */
