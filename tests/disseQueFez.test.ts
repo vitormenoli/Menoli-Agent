@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Assistente } from '../nucleo/assistente';
 import { juntarConfig } from '../nucleo/config';
 import { Deposito } from '../nucleo/deposito';
-import { depoisDeConferir, disseQueFez, disseQueMudou, disseQueSalvou, nadaFeito, NADA_FEITO, NADA_RODOU, NAO_FIZ, NAO_RODEI, SO_LEU, SO_LI } from '../nucleo/disseQueFez';
+import { depoisDeConferir, disseQueFez, disseQueMudou, disseQueSalvou, FACA_AGORA, nadaFeito, NADA_FEITO, NADA_RODOU, NAO_FIZ, NAO_RODEI, SO_LEU, SO_LI, soPrometeu } from '../nucleo/disseQueFez';
 import { ferramentaDoPedido } from '../nucleo/escolha';
 import { esquema } from '../nucleo/esquema';
 import { ErroFerramenta, Registro } from '../nucleo/ferramentas/registro';
@@ -160,6 +160,22 @@ describe('na conversa', () => {
     ['Não mudei: já estava em 8080.', 'muda a porta do config.json pra 8080', false],
   ])('só leu. Disse que mudou? %s', (r, p, sim) => expect(disseQueMudou(r, p)).toBe(sim));
   it.each([['Salvei em D:\\x\\notas.csv.', true], ['Não salvei nada no arquivo.', false], ['Li o arquivo e está tudo certo.', false], ['Quer que eu salve no arquivo?', false], ['```\nsalvei no arquivo\n```', false]])('disse que salvou? %s', (t, sim) => expect(disseQueSalvou(t, 'revisa')).toBe(sim));
+  // A primeira é de um qwen3.5:4b de verdade, que parou aí.
+  it.each(['Vou ler a página 6 do arquivo visitas-14.pdf para te mostrar o que tem ali.', 'Claro! Vou olhar isso agora.', 'Vou verificar. Um momento...', 'Achei o arquivo. Agora vou abrir a página 9', 'Deixa eu dar uma olhada na agenda.', "Let me check the file.", "Sure, I'll read page 6."])('só prometeu: %s', (t) => expect(soPrometeu(t)).toBe(true));
+  it.each([
+    'Vou ler. A página 6 mostra 390 visitas na quinta.', 'Vou procurar em qual pasta?', 'Vou olhar o preço todos os dias e te aviso.', 'Vou conferir quando você voltar.', 'Não vou ler esse arquivo.', 'Você vai ver o mar.', 'Quinta teve 390 visitas.',
+    'Vou sentir saudade.', 'Combinado, amanhã vou ver isso.', '', `${'A página fala de visitas e de quem passou. '.repeat(8)}Vou ler mais.`,
+  ])('não só prometeu: %s', (t) => expect(soPrometeu(t)).toBe(false));
+  it('disse que ia ler e parou: ganha uma chance de fazer, uma vez só', async () => {
+    const vou = 'Vou ler a página 6 para te mostrar.';
+    passos = [dizer(vou), usar('ler'), dizer('Quinta teve 390 visitas.')];
+    expect(await falar('o que mostra o gráfico?')).toBe(`${vou}\n\nQuinta teve 390 visitas.`);
+    expect(falado()).toBe(`${vou}\n\nQuinta teve 390 visitas.`);
+    expect(pedidos[1]!.mensagens.at(-1)).toMatchObject({ papel: 'usuario', texto: FACA_AGORA });
+    [pedidos, passos] = [[], [dizer(vou), dizer('Vou olhar agora.')]];
+    expect(await falar('e o da página 7?')).toBe(`${vou}\n\nVou olhar agora.`);
+    expect(pedidos).toHaveLength(2);
+  });
   it('se a ferramenta falha, conta o que houve', async () => {
     passos = [dizer('Pronto, agora estou verde.'), usar('quebrar'), dizer('Não consegui mudar a cor.')];
     expect(await falar()).toBe('Pronto, agora estou verde.\n\nNão consegui mudar a cor.');
