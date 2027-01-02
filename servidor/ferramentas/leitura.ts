@@ -80,7 +80,7 @@ export function ferramentasDeLeitura(lugares: Lugares, lista: ListaVista, buscar
       if (config.voz.falar === 'desligado') throw new ErroFerramenta('A minha voz está desligada. Ligue no botão de som para eu poder ler.');
       const { titulo, texto, aviso } = await pegar(a, config, ctx, 'lê o');
       emitir({ tipo: 'leitura', titulo, texto });
-      return { externo: true, resumo: titulo, texto: `Lendo ${titulo}, uns ${quantoDura(texto.length)}. Dá para dizer "pausa", "continua", "mais devagar" ou "para".${aviso ? ` ${aviso}` : ''}` };
+      return { externo: true, resumo: titulo, texto: `Lendo ${titulo}, cerca de ${quantoDura(texto.length)}. Dá para dizer "pausa", "continua", "mais devagar" ou "para".${aviso ? ` ${aviso}` : ''}` };
     },
   }];
 }
