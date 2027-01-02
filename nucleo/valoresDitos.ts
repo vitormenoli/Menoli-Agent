@@ -148,13 +148,15 @@ export function valoresDitos(texto: string, l: LinguaDosNumeros): Valores {
   return { horas: [...horas].sort((a, b) => a - b), dinheiro: [...dinheiro].sort((a, b) => a - b), numeros };
 }
 
-/** "falta": a tradução não tem uma das horas ou dos valores. "outro": ela tem uma hora ou um valor que ninguém disse. Dinheiro que não veio de nenhum número da frase é inventado, mesmo com o resto certo. */
-export function compararValores(a: Valores, b: Valores): '' | 'falta' | 'outro' {
-  let pior: '' | 'falta' | 'outro' = '';
+/** "sumiu": a frase tem hora ou valor, e a tradução nenhum que dê para ler. "falta": a tradução não tem uma das horas ou dos valores. "outro": ela tem uma hora ou um valor que ninguém disse. Dinheiro que não veio de nenhum número da frase é inventado, mesmo com o resto certo. */
+export function compararValores(a: Valores, b: Valores): '' | 'falta' | 'sumiu' | 'outro' {
+  let pior: '' | 'falta' | 'sumiu' = '';
   for (const q of ['horas', 'dinheiro'] as const) {
     if (a[q].every((x) => b[q].includes(x))) continue;
     if (b[q].some((x) => !a[q].includes(x))) return 'outro';
-    pior = 'falta';
+    // "Six forty-five" pode virar só os números, sem nada que diga que é hora.
+    const solto = (x: number): boolean => b.numeros.includes(q === 'dinheiro' ? x : Math.floor(x / 60) || 12);
+    if (!b[q].length && !a[q].some(solto)) pior = 'sumiu'; else pior ||= 'falta';
   }
   return b.dinheiro.some((x) => !a.dinheiro.includes(x) && !a.numeros.includes(x)) ? 'outro' : pior;
 }

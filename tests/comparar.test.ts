@@ -60,7 +60,7 @@ describe('o que vale é o que eu li', () => {
   const [alfa, beta] = lerOpcoes(LINHAS) as [ReturnType<typeof lerOpcoes>[number], ReturnType<typeof lerOpcoes>[number]];
   it('o preço da loja passa na frente do que a pesquisa disse', () => {
     const o = conferirOpcao(alfa, leitura('Fone Alfa 20 preto', 199), false);
-    expect(precoDito(o)).toEqual({ valor: 'R$ 199', nota: 'Lido na loja agora' });
+    expect(precoDito(o)).toEqual({ valor: 'R$ 199', nota: 'Lido na página agora' });
   });
   it('sem conseguir ler, o preço da pesquisa aparece dizendo que não foi conferido', () => {
     expect(precoDito(conferirOpcao(alfa, null, false))).toEqual({ valor: 'R$ 249,90', nota: 'Da pesquisa, sem conferir: não consegui abrir a loja' });

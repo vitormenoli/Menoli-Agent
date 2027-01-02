@@ -114,36 +114,37 @@ export async function procurarNomes(busca: string, pastas: string[], lugares: Lu
 /** O texto de um arquivo que a pessoa disse pelo nome. */
 export const textoPeloNome = (lugares: Lugares, vista: ListaVista, lerPdf?: LerPdf): ReturnType<typeof leitorDeTextos> => leitorDeTextos(lugares, vista, buscar, lerPdf);
 
+/** As páginas que já foram como imagem em cada pedido, para a mesma não ir de novo a cada pedaço lido. */
+const jaOlhou = new WeakMap<AbortSignal, Set<string>>();
 export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => [], olharPdf?: OlharPdf, lerPdf?: LerPdf): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso);
     if (!r.existe) throw new ErroFerramenta('Não achei esse arquivo.');
     return r.caminho;
   };
-  /** Um PDF digitalizado: a IA olha as páginas, algumas de cada vez. */
   /** O texto de um PDF, dizendo de que página é cada parte. A página pedida que o texto não conta vai junto como imagem. */
   const lerOPdf = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, pedido: string, sinal: AbortSignal): Promise<Resultado> => {
     const paginas = lerPaginasDoPdf(bytes, descomprimir), total = paginas.length, vazias = paginas.flatMap((p, i) => (p ? [] : [i]));
     const marcadas = total === 1 ? paginas : paginas.map((p, i) => `[Página ${i + 1} de ${total}]\n${p || '(sem texto: é só imagem)'}`), inteiro = marcadas.join('\n\n');
-    if (pedaco) return { externo: true, resumo: nome, texto: await linhasDe(inteiro.split('\n'), ...pedaco) };
-    const citadas = total > 1 ? paginasCitadas(pedido, total) : [], comeca = inteiro.length > MUITO_TEXTO ? citadas[0] ?? 0 : 0, texto = marcadas.slice(comeca).join('\n\n');
-    const r: Resultado = { externo: true, resumo: nome, texto: `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
+    const citadas = total > 1 ? paginasCitadas(pedido, total) : [], comeca = !pedaco && inteiro.length > MUITO_TEXTO ? citadas[0] ?? 0 : 0, texto = marcadas.slice(comeca).join('\n\n');
+    const r: Resultado = { externo: true, resumo: nome, texto: pedaco ? await linhasDe(inteiro.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
     if (comeca) r.texto += `\n(Aqui vai da página ${comeca + 1}, que é a do pedido, em diante. O começo vem com linha 1.)`;
     if (!ve || !olharPdf) return r;
-    const olhar = (citadas.length ? citadas : total === 1 ? [0] : []).filter((i) => paginas[i]!.replace(/[^\p{L}\p{N}]/gu, '').length < POUCAS_LETRAS || pedeParaOlhar(pedido)).slice(0, PAGINAS_POR_VEZ), vistas: number[] = [], imagens: Imagem[] = [];
+    const ja = jaOlhou.get(sinal) ?? new Set<string>(), chave = (i: number): string => `${nome}|${bytes.length}|${i}`;
+    jaOlhou.set(sinal, ja);
+    const olhar = (citadas.length ? citadas : total === 1 ? [0] : []).filter((i) => !ja.has(chave(i))).filter((i) => paginas[i]!.replace(/[^\p{L}\p{N}]/gu, '').length < POUCAS_LETRAS || pedeParaOlhar(pedido)).slice(0, PAGINAS_POR_VEZ), vistas: number[] = [], imagens: Imagem[] = [];
     for (const i of olhar) {
-      try { const v = await olharPdf(bytes, i + 1, 1, sinal); if (v.imagens[0]) { vistas.push(i); imagens.push(v.imagens[0]); } } catch (e) { if (sinal.aborted) throw e; }
+      try { const v = await olharPdf(bytes, i + 1, 1, sinal); if (v.imagens[0]) { vistas.push(i); imagens.push(v.imagens[0]); ja.add(chave(i)); } } catch (e) { if (sinal.aborted) throw e; }
     }
-    const faltam = vazias.filter((i) => !vistas.includes(i));
-    return {
-      ...r, ...(imagens.length ? { imagens, legenda: `${nome}: ${asPaginas(vistas)}${vistas.length > 1 ? ', na ordem' : ''}. ${AVISO_IMAGEM}` } : {}),
-      notaDoApp: [
-        ...(imagens.length ? [`A imagem d${asPaginas(vistas)} vem na próxima mensagem: responda pelo que ela mostra.`] : []),
-        ...(faltam.length ? [`${asPaginas(faltam).replace(/^a/, 'A')} ${faltam.length === 1 ? 'não tem' : 'não têm'} texto, só imagem. Não adivinhe o que está lá: olhe com ver_imagem, dizendo caminho e pagina.`] : []),
-        ...(imagens.length || faltam.length ? [] : ['Daqui você só recebe o texto do PDF. Se a resposta depender de um gráfico, figura, carimbo ou de como a página ficou, olhe a página com ver_imagem, dizendo caminho e pagina.']),
-      ].join(' '),
-    };
+    const faltam = vazias.filter((i) => !ja.has(chave(i)));
+    const nota = [
+      ...(imagens.length ? [`A imagem d${asPaginas(vistas)} vem na próxima mensagem: responda pelo que ela mostra.`] : []),
+      ...(faltam.length ? [`${asPaginas(faltam).replace(/^a/, 'A')} ${faltam.length === 1 ? 'não tem' : 'não têm'} texto, só imagem. Não adivinhe o que está lá: olhe com ver_imagem, dizendo caminho e pagina, ou conte para a pessoa que ${faltam.length === 1 ? 'essa página ficou' : 'essas páginas ficaram'} de fora.`] : []),
+      ...(imagens.length || faltam.length || pedaco ? [] : ['Daqui você só recebe o texto do PDF. Se a resposta depender de um gráfico, figura, carimbo ou de como a página ficou, olhe a página com ver_imagem, dizendo caminho e pagina.']),
+    ].join(' ');
+    return { ...r, ...(imagens.length ? { imagens, legenda: `${nome}: ${asPaginas(vistas)}${vistas.length > 1 ? ', na ordem' : ''}. ${AVISO_IMAGEM}` } : {}), ...(nota ? { notaDoApp: nota } : {}) };
   };
+  /** Um PDF digitalizado: a IA olha as páginas, algumas de cada vez. */
   const olharPaginas = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, sinal: AbortSignal): Promise<Resultado> => {
     if (!ve || !olharPdf) throw new ErroFerramenta('Esse PDF é digitalizado, só com a foto das páginas, e a IA em uso não recebe imagens. Escolha outra em Configurações, na aba Cérebro.');
     const de = Math.max(1, Math.round(pedaco?.[0] ?? 1)), r = await olharPdf(bytes, de, pedaco && pedaco[1] <= 8 ? pedaco[1] : PAGINAS_POR_VEZ, sinal);

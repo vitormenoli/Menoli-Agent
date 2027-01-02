@@ -157,7 +157,7 @@ export const lojaDe = (url: string): string => { try { return new URL(url).hostn
 const SEM_CONFERIR = 'Da pesquisa, sem conferir';
 /** O que aparece no lugar do preço. */
 export function precoDito(o: OpcaoComparada): { valor: string; nota: string } {
-  if (o.preco) return { valor: falarPreco(o.preco), nota: o.disponivel === false ? 'A loja diz que está sem estoque' : o.preco.certo ? 'Lido na loja agora' : 'Primeiro preço da página: confira' };
+  if (o.preco) return { valor: falarPreco(o.preco), nota: o.disponivel === false ? 'A loja diz que está sem estoque' : o.preco.certo ? 'Lido na página agora' : 'Primeiro preço da página: confira' };
   const porque = o.sem === 'abrir' ? 'não consegui abrir a loja' : o.sem === 'outra' ? 'a página não é só deste produto' : 'a loja não mostra o preço para mim';
   return o.dito ? { valor: falarPreco(o.dito), nota: `${SEM_CONFERIR}: ${porque}` } : { valor: 'Sem preço', nota: porque.charAt(0).toUpperCase() + porque.slice(1) };
 }

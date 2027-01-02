@@ -307,7 +307,7 @@ Para conversar com quem fala outra língua. Diga "seja meu intérprete de inglê
 
 Ele ouve e fala 23 línguas, além do português: inglês, espanhol, francês, italiano, alemão, holandês, polonês, russo, ucraniano, búlgaro, grego, romeno, tcheco, eslovaco, esloveno, croata, húngaro, finlandês, sueco, dinamarquês, estoniano, letão e lituano. Japonês, chinês, coreano, árabe e turco não.
 
-A escuta e a voz rodam neste PC, e precisam das vozes baixadas na aba **Voz**. Só o texto de cada frase vai para a IA em uso, e o cartão diz qual é. Nada é guardado, nem o som nem o texto: feche e a conversa some. Ele entende errado às vezes, principalmente número: **confira preço e horário na tela**. Em inglês, espanhol, francês, italiano e alemão, o aplicativo compara a hora e o valor da frase com os da tradução: se saiu trocado, ele pede de novo, e se sair trocado outra vez ele não fala. Não use em consulta médica, contrato ou emergência.
+A escuta e a voz rodam neste PC, e precisam das vozes baixadas na aba **Voz**. Só o texto de cada frase vai para a IA em uso, e o cartão diz qual é. Nada é guardado, nem o som nem o texto: feche e a conversa some. Ele entende errado às vezes, principalmente número: **confira preço e horário na tela**. Em inglês, espanhol, francês, italiano e alemão, o aplicativo compara a hora e o valor da frase com os da tradução: se saiu trocado ou sumiu, ele pede de novo, e se sair trocado outra vez ele não fala. Não use em consulta médica, contrato ou emergência.
 
 Uma pessoa fala por vez, perto do microfone. Enquanto ele fala, o microfone fica em silêncio para ele não traduzir a si mesmo, então espere ele terminar ou clique em **Parar de falar**. Não funciona junto com a legenda, o ditado ou a anotação de reunião. Depois de meia hora sem ninguém falar, ele encerra sozinho.
 
@@ -993,7 +993,7 @@ Ele conta as tarefas que você marcou como feitas, os compromissos que passaram,
 
 "Compara uns fones sem fio até 300 reais", "qual o melhor notebook custo-benefício?", "compara os planos da Netflix, do Prime e da Disney". Ele pesquisa, lê as páginas e mostra de 2 a 8 opções lado a lado: o preço, o que é bom, o que é ruim e qual ele escolheria.
 
-- **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na loja, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir. Se a IA disser um preço que não estava em nada do que foi lido, ele não aparece, e um produto cuja página ninguém viu sai da lista.
+- **O preço é lido na hora, em cada loja,** pelo aplicativo, e não pela IA. Embaixo dele está escrito de onde veio: lido na página agora, o primeiro preço da página, ou só o que a pesquisa disse, sem conferir. Se a IA disser um preço que não estava em nada do que foi lido, ele não aparece, e um produto cuja página ninguém viu sai da lista.
 - **A tabela sai mesmo com uma IA pequena.** Se ela pesquisar e esquecer de comparar, o aplicativo monta a tabela com as páginas de produto que a pesquisa achou.
 - **Sem chave de buscador também funciona,** no aplicativo de janela. Se a pesquisa só trouxer listas, como a busca de uma loja, ele abre até três e tira de lá os produtos do que você pediu, sem capa, cabo e suporte.
 - **Preço que ninguém leu sai com aviso.** Se a resposta disser um preço que não está em nenhuma página aberta, o aplicativo escreve isso embaixo.

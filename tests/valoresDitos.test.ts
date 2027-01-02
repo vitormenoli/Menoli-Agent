@@ -20,7 +20,10 @@ describe('horas e valores ditos', () => {
     const pt = (t: string) => valoresDitos(t, 'pt'), en = (t: string) => valoresDitos(t, 'en');
     expect(compararValores(en('at a quarter to seven'), pt('às 18h45'))).toBe('');
     expect(compararValores(en('at a quarter to seven'), pt('às duas e meia da manhã'))).toBe('outro');
-    expect(compararValores(pt('às quinze para as sete'), en('fifteen for seven'))).toBe('falta');
+    expect(compararValores(pt('às quinze para as sete'), en('fifteen for seven'))).toBe('sumiu');
+    expect(compararValores(pt('às 6h45'), en('six forty-five, sharp'))).toBe('falta');
+    expect(compararValores(pt('custa noventa reais'), en('it costs a lot'))).toBe('sumiu');
+    expect(compararValores(pt('custa noventa reais'), en('it costs ninety'))).toBe('falta');
     expect(compararValores(pt('uma viagem longa'), en('at seven'))).toBe('');
   });
   it('dinheiro que ninguém disse não passa, e o número dito sem a moeda passa', () => {
