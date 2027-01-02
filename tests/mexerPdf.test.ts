@@ -10,7 +10,7 @@ import type { Args } from '../nucleo/esquema';
 import { ErroFerramenta, type Contexto } from '../nucleo/ferramentas/registro';
 import { interpretar } from '../nucleo/intencoes';
 import { entre, levar, passo, virar } from '../nucleo/arrumarPaginas';
-import { comoFicou, escreverMontagem, interpretarPdf, lerArquivos, lerDito, lerGraus, lerMontagem, lerPaginas, lerPartes, nomeDoPdf, paginasDitas } from '../nucleo/mexerPdf';
+import { comoFicou, escreverMontagem, interpretarPdf, lerArquivos, lerDito, lerGraus, lerMontagem, lerPaginas, lerPartes, nomeDoPdf, paginasDitas, soPergunta } from '../nucleo/mexerPdf';
 import { ferramentasDeArquivos } from '../servidor/ferramentas/arquivos';
 import { ferramentaDePdf } from '../servidor/ferramentas/pdf';
 import { textoCorridoDoPdf } from '../servidor/lerPdf';
@@ -302,6 +302,8 @@ describe('no disco', () => {
     const resto = await ler(c, { linha: 5 });
     expect([resto.imagens!.length, resto.texto.includes('Para continuar')]).toEqual([2, false]);
     await expect(ler(c, { linha: 7 })).rejects.toThrow('Esse PDF tem 6 páginas.');
+    for (const [pagina, quantas, diz] of [['6', 1, 'a página 6 vem'], ['5-6', 2, 'as páginas 5 e 6 vêm'], ['4, 6', 1, 'a página 4 vem']] as const) expect(await ler(c, { pagina })).toMatchObject({ imagens: { length: quantas }, texto: expect.stringContaining(diz) });
+    await expect(ler(c, { pagina: '7' })).rejects.toThrow('Esse PDF tem 6 páginas.');
     await expect(ler(c, { linha: 2, quantas: 1 })).rejects.toThrow('Não consegui desenhar essa página');
     await expect(ler(c, {}, 'opencode')).rejects.toThrow('a IA em uso não recebe imagens');
     await expect(ler(c, {}, 'ollama', 'comando')).rejects.toThrow('a IA em uso não recebe imagens');
@@ -363,6 +365,16 @@ describe('no disco', () => {
       expect((await ler(c, { linha: 3 }, 'ollama', 'ia', pedido)).imagens).toHaveLength(1);
       expect((await ler(c, { linha: 1, quantas: 2 }, 'opencode', 'ia', pedido)).imagens).toBeUndefined();
     });
+    it('a IA pode pedir a página pelo número', async () => {
+      const c = await misto(200), pedido = 'o que o arquivo diz?';
+      const r = await ler(c, { pagina: '4' }, 'ollama', 'ia', pedido);
+      expect([r.texto.startsWith('[Página 4 de 6]\nVisitas do mes 4, linha 0'), r.texto.includes('mes 5'), r.imagens]).toEqual([true, false, undefined]);
+      const foto = await ler(c, { pagina: '5', linha: 1, quantas: 500 }, 'ollama', 'ia', pedido);
+      expect([foto.texto, foto.imagens?.length, foto.notaDoApp]).toEqual(['[Página 5 de 6]\n(sem texto: é só imagem)', 1, 'A imagem da página 5 vem na próxima mensagem: responda pelo que ela mostra.']);
+      const duas = await ler(c, { pagina: '3-4' }, 'opencode', 'ia', pedido);
+      expect([duas.texto.startsWith('[Página 3 de 6]\n(sem texto: é só imagem)\n\n[Página 4 de 6]'), duas.imagens]).toEqual([true, undefined]);
+      await expect(ler(c, { pagina: '40' }, 'ollama', 'ia', pedido)).rejects.toThrow('Esse PDF tem 6 páginas, e a 40 não existe.');
+    });
     it('sem janela ou com uma IA que não vê, continua lendo o texto', async () => {
       paginas.mockRejectedValueOnce(new ErroFerramenta('Preciso da janela aberta para abrir imagens.'));
       const r = await ler(await misto(), {}, 'ollama', 'ia', 'o que tem na página 5?');
@@ -383,6 +395,15 @@ describe('no disco', () => {
     const ler = (nome: string): string => lerDocumento(readFileSync(join(docs, nome)), nome.slice(nome.lastIndexOf('.')));
     beforeEach(() => { escrito = []; quem = null; texto.mockClear(); desenhar.mockClear(); });
 
+    it('uma pergunta sobre o arquivo não cria outro, mas o pedido cria', async () => {
+      por('gastos.pdf', await pdf(1)); escrito = [TABELA];
+      for (const f of ['O que tem na página 9 do gastos.pdf?', 'resume o gastos.pdf', 'quanto deu a luz no gastos.pdf?', 'What is on page 2?', 'e qual o total?']) expect(soPergunta(f), f).toBe(true);
+      for (const f of ['passa o gastos.pdf para Word', 'quero o gastos.pdf em Excel', 'resume o gastos.pdf e salva em um arquivo novo', 'como passo isso para planilha?', 'o que tem no PDF em Word, por favor', 'sim', 'pode fazer', '']) expect(soPergunta(f), f).toBe(false);
+      await expect(usar({ fazer: 'texto', arquivos: 'gastos.pdf' }, undefined, { origem: 'ia', pedido: 'O que tem na página 1 do gastos.pdf?' })).rejects.toThrow('não pediu outro arquivo');
+      expect(readdirSync(docs)).toEqual(['gastos.pdf']);
+      await usar({ fazer: 'texto', arquivos: 'gastos.pdf' }, undefined, { origem: 'ia', pedido: 'passa o gastos.pdf para Word' });
+      expect(readdirSync(docs)).toEqual(['gastos.docx', 'gastos.pdf']);
+    });
     it('Word, Excel e texto, sem passar por cima de nada', async () => {
       por('gastos.pdf', await pdf(1)); por('gastos.docx', Buffer.from('meu')); escrito = [TABELA];
       const r = await usar({ fazer: 'texto', arquivos: 'gastos.pdf' });

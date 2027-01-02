@@ -4,7 +4,7 @@ import { basename, dirname, join, parse } from 'node:path';
 import { lerTamanho, tamanhoDito } from '../../nucleo/conversao';
 import { esquema, type Args } from '../../nucleo/esquema';
 import { ErroFerramenta, type Contexto, type Ferramenta } from '../../nucleo/ferramentas/registro';
-import { asPaginas, comoFicou, contarPdf, FAZERES_DO_PDF, lerArquivos, lerFormato, lerGraus, lerMontagem, lerPaginas, lerPartes, MAX_PARTES, nomeDoPdf, type FazerNoPdf, type PdfPronto } from '../../nucleo/mexerPdf';
+import { asPaginas, comoFicou, contarPdf, FAZERES_DO_PDF, lerArquivos, lerFormato, lerGraus, lerMontagem, lerPaginas, lerPartes, MAX_PARTES, nomeDoPdf, type FazerNoPdf, type PdfPronto, soPergunta } from '../../nucleo/mexerPdf';
 import type { Provedor } from '../../nucleo/provedores/tipos';
 import { normalizar } from '../../nucleo/texto';
 import { montarTexto } from '../../nucleo/textoDoPdf';
@@ -85,6 +85,7 @@ export function ferramentaDePdf({ midia, lugares, lixeira, ia }: OpcoesDoPdf): F
     executar: async (a, ctx: Contexto) => {
       const fazer = fazerDe(a), acesso = ctx.deposito.ler().config, dito = String(a.paginas ?? '').trim(), alvo = fazer === 'diminuir' ? alvoDe(String(a.como ?? '').trim()) : null, formato = fazer === 'texto' ? lerFormato(String(a.como ?? '')) : null;
       if (fazer === 'texto' && !formato) throw new ErroFerramenta('Para esse formato eu não passo. Eu faço Word, Excel, texto simples e Markdown.');
+      if (fazer === 'texto' && ctx.origem === 'ia' && soPergunta(ctx.pedido ?? '')) throw new ErroFerramenta('A pessoa fez uma pergunta, e não pediu outro arquivo. Para ler, use ler_arquivo com caminho e pagina, e responda.');
       const parar = (): void => { if (ctx.sinal.aborted) throw new ErroFerramenta('Cancelado.'); };
       const papeis = await acharPapeis(String(a.arquivos ?? ''), { lugares, acesso, coladas: ctx.coladas?.().imagens ?? [] }, fazer !== 'juntar');
       if (fazer !== 'juntar' && papeis.length > 1) throw new ErroFerramenta('Um PDF de cada vez. Para juntar vários, peça para juntar.');

@@ -61,6 +61,13 @@ export function paginasCitadas(pedido: string, total: number): number[] {
 /** O que o texto de uma página não conta. */
 export const pedeParaOlhar = (pedido: string): boolean => /\b(?:graficos?|figuras?|fotos?|imagem|imagens|ilustra\w+|desenh\w+|diagramas?|esquemas?|mapas?|carimb\w+|assina\w+|rubric\w+|plantas?|logotipos?|logos?|cor|cores|aparencia|layout|visual\w*|mostra\w*|aparece\w*|olh[ae]r?|vej[ao]|v[eê])\b/.test(normalizar(pedido));
 
+/** "o que tem na página 9?" pede uma resposta, e não outro arquivo. Na dúvida, é falso. */
+export const soPergunta = (pedido: string): boolean => {
+  const n = normalizar(pedido).trim();
+  return /^(?:menoli,? )?(?:e )?(?:o que|o q|oq|qual|quais|quant[oa]s?|quem|quando|onde|por ?que|como (?:esta|e|foi|ficou)|resum\w+|explic\w+|me (?:diz|diga|fala|fale|conta|conte|explica|explique) |leia|le |what|how (?:much|many)|who|when|where|summar\w+|explain)\b/.test(n)
+    && !/\b(?:pass[ae]r?|convert\w*|transform\w*|vira\w*|word|excel|planilhas?|docx?|xlsx?|csv|markdown|md|txt|arquivos? (?:novo|de texto)|salv\w+|export\w*|cri[ae]r?|ger[ae]r?|faz|faca|fazer|copi\w+|save|create|make|write)\b/.test(n);
+};
+
 /** Uma página do arquivo novo. `pagina` conta do zero, `giro` é para a direita, além do que ela já tinha. */
 export interface PaginaMontada { pagina: number; giro: 0 | 90 | 180 | 270 }
 /** "3, 1-2, 5@90": a ordem final, com o giro de cada uma. */

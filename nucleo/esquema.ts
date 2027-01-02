@@ -32,10 +32,11 @@ export function validar(e: Esquema, valor: unknown): { ok: true; args: Args } | 
   if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return { ok: false, erro: 'os argumentos precisam ser um objeto' };
   const args: Args = {};
   for (const [nome, cru] of Object.entries(valor)) {
-    if (!Object.hasOwn(e.properties, nome)) return { ok: false, erro: `campo desconhecido: ${nome.slice(0, 40)}` };
+    if (!Object.hasOwn(e.properties, nome)) return { ok: false, erro: `campo desconhecido: ${nome.slice(0, 40)}. ${Object.keys(e.properties).length ? `Os que existem: ${Object.keys(e.properties).join(', ').slice(0, 300)}` : 'Esta ferramenta não tem nenhum'}` };
     const campo = e.properties[nome]!;
     // "monitor: 2" onde também cabe "monitor: principal": o número dito serve.
-    const v = campo.type === 'string' && typeof cru === 'number' && Number.isFinite(cru) ? String(cru) : cru;
+    // E "pagina": "9" também, onde só cabe número.
+    const v = campo.type === 'string' && typeof cru === 'number' && Number.isFinite(cru) ? String(cru) : campo.type === 'number' && typeof cru === 'string' && /^-?\d{1,9}(?:\.\d{1,2})?$/.test(cru.trim()) ? Number(cru) : cru;
     if (v === null || v === undefined || v === '') continue;
     if (typeof v !== campo.type) return { ok: false, erro: `${nome} precisa ser ${campo.type}` };
     if (typeof v === 'number' && !Number.isFinite(v)) return { ok: false, erro: `${nome} não é um número válido` };
