@@ -11,7 +11,7 @@ import { ErroDeDocumento, PdfSoDeFotos } from '../../nucleo/documentos/erro';
 import { lerDocumento, lerPaginasDoPdf } from '../../nucleo/documentos/ler';
 import { esquema } from '../../nucleo/esquema';
 import { ErroFerramenta, type Ferramenta, type Resultado } from '../../nucleo/ferramentas/registro';
-import { asPaginas, paginasCitadas, pedeParaOlhar } from '../../nucleo/mexerPdf';
+import { asPaginas, lerPaginas, paginasCitadas, pedeParaOlhar } from '../../nucleo/mexerPdf';
 import { normalizar } from '../../nucleo/texto';
 import { estaDentro } from '../caminhos';
 import { lerDeUmaVez } from '../deUmaVez';
@@ -116,6 +116,10 @@ export const textoPeloNome = (lugares: Lugares, vista: ListaVista, lerPdf?: LerP
 
 /** As páginas que já foram como imagem em cada pedido, para a mesma não ir de novo a cada pedaço lido. */
 const jaOlhou = new WeakMap<AbortSignal, Set<string>>();
+/** As páginas que a IA pediu pelo número, contando do zero. */
+function paginasPedidas(dito: string, total: number): number[] {
+  try { return [...new Set(lerPaginas(dito, total))]; } catch (e) { throw (e as Error).name === 'ErroDePdf' ? new ErroFerramenta((e as Error).message) : e; }
+}
 export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>, lugares: Lugares, vista = new ListaVista(), emitir: (m: DoServidor) => void = () => undefined, criados: (busca: string) => string[] = () => [], olharPdf?: OlharPdf, lerPdf?: LerPdf): Ferramenta[] {
   const achar = async (pedido: string, acesso: Acesso): Promise<string> => {
     const r = await lugares.conferir(pedido, acesso);
@@ -123,10 +127,10 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     return r.caminho;
   };
   /** O texto de um PDF, dizendo de que página é cada parte. A página pedida que o texto não conta vai junto como imagem. */
-  const lerOPdf = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, pedido: string, sinal: AbortSignal): Promise<Resultado> => {
-    const paginas = lerPaginasDoPdf(bytes, descomprimir), total = paginas.length, vazias = paginas.flatMap((p, i) => (p ? [] : [i]));
+  const lerOPdf = async (bytes: Buffer, nome: string, ve: boolean, pedaco: readonly [number, number] | null, pedido: string, sinal: AbortSignal, pagina = ''): Promise<Resultado> => {
+    const paginas = lerPaginasDoPdf(bytes, descomprimir), total = paginas.length, so = pagina ? paginasPedidas(pagina, total) : null, vazias = (so ?? paginas.map((_, i) => i)).filter((i) => !paginas[i]);
     const marcadas = total === 1 ? paginas : paginas.map((p, i) => `[Página ${i + 1} de ${total}]\n${p || '(sem texto: é só imagem)'}`), inteiro = marcadas.join('\n\n');
-    const citadas = total > 1 ? paginasCitadas(pedido, total) : [], comeca = !pedaco && inteiro.length > MUITO_TEXTO ? citadas[0] ?? 0 : 0, texto = marcadas.slice(comeca).join('\n\n');
+    const citadas = so ?? (total > 1 ? paginasCitadas(pedido, total) : []), comeca = !so && !pedaco && inteiro.length > MUITO_TEXTO ? citadas[0] ?? 0 : 0, texto = (so ? so.map((i) => marcadas[i]!) : marcadas.slice(comeca)).join('\n\n');
     const r: Resultado = { externo: true, resumo: nome, texto: pedaco ? await linhasDe(inteiro.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
     if (comeca) r.texto += `\n(Aqui vai da página ${comeca + 1}, que é a do pedido, em diante. O começo vem com linha 1.)`;
     if (!ve || !olharPdf) return r;
@@ -272,23 +276,27 @@ export function ferramentasDeArquivos(abrir: (caminho: string) => Promise<void>,
     {
       nome: 'ler_arquivo', titulo: 'Ler arquivo', grupo: 'arquivos', nivel: 'confirmar', nivelMinimo: 'confirmar', soLeitura: true, sigilosa: true, autonoma: 'sempre',
       descricao: 'Lê um arquivo de texto, de código, Word, Excel, PowerPoint ou PDF. Pede confirmação, porque o conteúdo vai para a IA escolhida. Para um arquivo grande, diga a linha em que começa: aí as linhas vêm numeradas.',
-      parametros: esquema({ caminho, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
+      parametros: esquema({ caminho, pagina: { type: 'string', description: 'Só estas páginas de um PDF, como 9 ou 2-4' }, linha: { type: 'number', description: 'Começa nesta linha' }, quantas: { type: 'number', description: 'Quantas linhas, até 400. Sem isto, 200' } }, ['caminho']),
       detalhe: (a, c) => achar(String(a.caminho), c),
       deUmaVez: async (a, c, trabalho) => lerDeUmaVez(await achar(String(a.caminho), c), trabalho),
       executar: async (a, { deposito, origem, pedido, sinal }) => {
         const real = await achar(String(a.caminho), deposito.ler().config);
         if (guardaSegredo(real)) throw new ErroFerramenta('Esse arquivo parece guardar senha ou chave, então eu não leio.');
         const tipo = extname(real).toLowerCase();
-        const pedaco = a.linha !== undefined || a.quantas !== undefined ? [Number(a.linha ?? 1), Number(a.quantas ?? 200)] as const : null;
+        const pagina = tipo === '.pdf' ? String(a.pagina ?? '') : '', pedaco = !pagina && (a.linha !== undefined || a.quantas !== undefined) ? [Number(a.linha ?? 1), Number(a.quantas ?? 200)] as const : null;
         if (DOCUMENTO[tipo]) {
           if ((await stat(real)).size > MAX_DOCUMENTO) throw new ErroFerramenta('Esse arquivo é grande demais para eu ler.');
           const bytes = await readFile(real);
           try {
-            if (tipo === '.pdf') return await lerOPdf(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, origem === 'ia' ? pedido : '', sinal);
+            if (tipo === '.pdf') return await lerOPdf(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, origem === 'ia' ? pedido : '', sinal, pagina);
             const texto = lerDocumento(bytes, DOCUMENTO[tipo], descomprimir);
             return { externo: true, resumo: basename(real), texto: pedaco ? await linhasDe(texto.split('\n'), ...pedaco) : `${texto.slice(0, MAX_LER)}${texto.length > MAX_LER ? '\n(arquivo cortado)' : ''}` };
           } catch (e) {
-            if (e instanceof PdfSoDeFotos) return olharPaginas(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', pedaco, sinal);
+            if (e instanceof PdfSoDeFotos) {
+              // Ainda não se sabe quantas páginas ele tem: vai da primeira pedida até onde elas seguem uma à outra.
+              const so = pagina ? paginasPedidas(pagina, 99_999) : [], pula = so.findIndex((p, i) => p !== so[0]! + i);
+              return olharPaginas(bytes, basename(real), origem === 'ia' && deposito.ler().config.cerebro !== 'opencode', so.length ? [so[0]! + 1, pula < 0 ? so.length : pula] : pedaco, sinal);
+            }
             if (e instanceof ErroDeDocumento) throw new ErroFerramenta(e.message);
             throw e;
           }
